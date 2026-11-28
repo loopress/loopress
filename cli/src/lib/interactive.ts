@@ -10,11 +10,16 @@ export function isInteractive(): boolean {
   return process.stdin.isTTY && process.stdout.isTTY && !isCi()
 }
 
-// The "about to uninstall N plugins/themes from the site" gate shared by `plugin push` and
-// `theme push`. Returns whether the caller may proceed: nothing to remove, --yes, or a
-// non-interactive shell all pass straight through; otherwise the user is asked and a "no"
-// returns false so the caller can abort.
+// The "about to uninstall N plugins/themes from the site" gate shared by `plugin push`,
+// `composer push` and `theme version push`. Returns whether the caller may proceed: nothing to
+// remove or --yes pass straight through; otherwise the user is asked and a "no" returns false so
+// the caller can abort. In a non-interactive shell nobody can answer, so it throws instead of
+// uninstalling silently: re-run with --yes.
 export async function confirmUninstall(toRemove: string[], yes: boolean): Promise<boolean> {
-  if (yes || toRemove.length === 0 || !isInteractive()) return true
+  if (yes || toRemove.length === 0) return true
+  if (!isInteractive()) {
+    throw new Error(`Pushing would uninstall ${toRemove.join(', ')} from the site but there is no terminal to confirm. Re-run with --yes to confirm.`)
+  }
+
   return confirm({default: false, message: `Uninstall ${toRemove.join(', ')} from the site?`})
 }

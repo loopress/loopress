@@ -25,7 +25,7 @@ Keys are [WordPress.org](https://wordpress.org/plugins/) plugin slugs. Each valu
 
 Either form keeps the plugin **active**. To keep a plugin installed but inactive, use the object form `{"version": "1.7.2", "active": false}`: `lps plugin pull` writes it for every plugin that is inactive on the site, and `lps plugin push` deactivates the plugin if it is active. The object takes only `version` and `active`: `lps validate` and `lps plugin push` reject any other key (a typo such as `activate` would otherwise be ignored).
 
-**Removing an entry uninstalls the plugin** on the next push (shown in the plan, with a confirmation prompt).
+**Removing an entry uninstalls the plugin** on the next push (shown in the plan, with a confirmation prompt). Without a terminal, in CI for example, the push refuses to uninstall and fails until you pass `--yes`.
 
 ### Where the Composer files live
 
