@@ -9,7 +9,7 @@
 
 Loopress turns the parts of WordPress that are not content, configuration and code, into files in
 your repo. You edit them, review them in a PR, push them to any environment, and roll them back.
-Posts, orders and users never move.
+Production content is never overwritten, it only flows down to your machine.
 
 ```bash
 npm i -g @loopress/cli

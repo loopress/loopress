@@ -59,11 +59,24 @@ describe('confirmUninstall', () => {
     expect(confirm).not.toHaveBeenCalled()
   })
 
-  it('proceeds without asking outside a TTY', async () => {
+  it('refuses outside a TTY without --yes, naming the plugins and the flag', async () => {
     tty(false)
 
-    await expect(confirmUninstall(['akismet'], false)).resolves.toBe(true)
+    await expect(confirmUninstall(['akismet', 'hello'], false)).rejects.toThrow(/akismet, hello.*--yes/)
     expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('proceeds outside a TTY with --yes', async () => {
+    tty(false)
+
+    await expect(confirmUninstall(['akismet'], true)).resolves.toBe(true)
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('proceeds outside a TTY when there is nothing to uninstall', async () => {
+    tty(false)
+
+    await expect(confirmUninstall([], false)).resolves.toBe(true)
   })
 
   it('asks in a TTY, naming every plugin, defaulting to no, and returns the answer', async () => {
