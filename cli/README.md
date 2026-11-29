@@ -163,6 +163,7 @@ credentials are never included.
 * [`lps scf pull [PATH]`](#lps-scf-pull-path)
 * [`lps scf push [PATH]`](#lps-scf-push-path)
 * [`lps scf rollback [PATH]`](#lps-scf-rollback-path)
+* [`lps smoke`](#lps-smoke)
 * [`lps snippet diff [PATH]`](#lps-snippet-diff-path)
 * [`lps snippet list`](#lps-snippet-list)
 * [`lps snippet pull [PATH]`](#lps-snippet-pull-path)
@@ -3828,6 +3829,32 @@ EXAMPLES
 
   $ lps acf rollback --dry-run
 ```
+
+## `lps smoke`
+
+Request the home page and every Loopress page on the targeted environment, and fail on a 5xx, a WordPress critical error or a hook runtime error
+
+```
+USAGE
+  $ lps smoke [--json] [--env <value>]
+
+FLAGS
+  --env=<value>  Target environment by name (default: "local", or the project's only environment)
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Request the home page and every Loopress page on the targeted environment, and fail on a 5xx, a WordPress critical
+  error or a hook runtime error
+
+EXAMPLES
+  $ lps push && lps smoke
+
+  $ lps smoke --env staging --json
+```
+
+_See code: [src/commands/smoke.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/smoke.ts)_
 
 ## `lps snippet diff [PATH]`
 
