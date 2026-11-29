@@ -13,6 +13,7 @@ import {registerContentTools} from './tools/content.js'
 import {registerCptTools} from './tools/cpt.js'
 import {registerDiffTools} from './tools/diff.js'
 import {registerDoctorTools} from './tools/doctor.js'
+import {registerSmokeTools} from './tools/smoke.js'
 import {registerFormTools} from './tools/form.js'
 import {registerBlockTools} from './tools/block.js'
 import {registerHookTools} from './tools/hooks.js'
@@ -61,6 +62,7 @@ registerContentTools(server)
 registerStatusTools(server)
 registerDiffTools(server)
 registerDoctorTools(server)
+registerSmokeTools(server)
 registerValidateTools(server)
 registerProjectResources(server)
 
