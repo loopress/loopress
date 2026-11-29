@@ -17,7 +17,7 @@ description: Bootstrap a full WordPress environment in CI with a single step and
 
 ## Token requirements
 
-No token is required to push, locally, in CI, or to a real site. `LOOPRESS_TOKEN` is only read for best-effort cloud features (deployment record, publish). Get one at [console.loopress.dev/tokens](https://console.loopress.dev/tokens) if you want them.
+No token is required to push, locally, in CI, or to a real site. `LOOPRESS_TOKEN` is only read for best-effort cloud features (deployment record, publish). Get one at [console.loopress.dev/settings?tab=tokens](https://console.loopress.dev/settings?tab=tokens) if you want them.
 
 ## Deploying to a real environment
 
