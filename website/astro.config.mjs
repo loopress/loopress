@@ -61,7 +61,8 @@ export default defineConfig({
     sitemap({ lastmod: new Date() }),
     indexnow({
       key: "3fae972a4f0945b29ae38c454a9f4e81",
-      enabled: true,
+      // Only production deploys notify search engines, not previews or local builds.
+      enabled: process.env.VERCEL_ENV === "production",
     }),
   ],
   adapter: vercel(),
