@@ -81,6 +81,9 @@
                 <!-- PushesController's endpoints are invoked by register_rest_route() like the
                      other RestApi/ directories above. -->
                 <directory name="src/Pushes/RestApi" />
+                <!-- SnapshotsController's endpoints are invoked by register_rest_route() like the
+                     other RestApi/ directories above. -->
+                <directory name="src/Snapshots/RestApi" />
                 <!-- ContentController's endpoints are invoked by register_rest_route() like the
                      other RestApi/ directories above. -->
                 <directory name="src/Content/RestApi" />
@@ -107,6 +110,7 @@
                 <referencedMethod name="Loopress\Menu\Module\MenuModule::__construct" />
                 <referencedMethod name="Loopress\PostTypes\Module\PostTypesModule::__construct" />
                 <referencedMethod name="Loopress\Pushes\Module\PushesModule::__construct" />
+                <referencedMethod name="Loopress\Snapshots\Module\SnapshotsModule::__construct" />
                 <referencedMethod name="Loopress\Content\Module\ContentModule::__construct" />
                 <referencedMethod name="Loopress\Capabilities\Module\CapabilitiesModule::__construct" />
                 <referencedMethod name="Loopress\Update\Infrastructure\UsagePing::__construct" />
@@ -255,11 +259,13 @@
                 <file name="src/Menu/RestApi/MenuController.php" />
                 <file name="src/Options/RestApi/OptionsController.php" />
                 <file name="src/PostTypes/RestApi/DeclaredTypesController.php" />
+                <file name="src/Snapshots/RestApi/SnapshotsController.php" />
             </errorLevel>
         </DocblockTypeContradiction>
         <RedundantConditionGivenDocblockType>
             <errorLevel type="suppress">
                 <file name="src/Content/RestApi/ContentController.php" />
+                <file name="src/Snapshots/RestApi/SnapshotsController.php" />
             </errorLevel>
         </RedundantConditionGivenDocblockType>
 
@@ -282,6 +288,7 @@
                 <file name="src/Options/Service/OptionsService.php" />
                 <file name="src/PostTypes/Service/PostTypeService.php" />
                 <file name="src/Pushes/PushLog.php" />
+                <file name="src/Snapshots/SnapshotStore.php" />
                 <file name="src/Snippets/Service/SnippetService.php" />
                 <file name="src/Update/Infrastructure/GithubReleaseChecker.php" />
                 <file name="src/Update/Infrastructure/UsagePing.php" />

@@ -103,4 +103,5 @@ parameters:
               - src/Menu/RestApi/MenuController.php
               - src/PostTypes/RestApi/DeclaredTypesController.php
               - src/Content/RestApi/ContentController.php
+              - src/Snapshots/RestApi/SnapshotsController.php
 

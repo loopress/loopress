@@ -12,6 +12,13 @@ $loopress_clear_site_report = static function (): void {
     delete_option('loopress_site_token');
     delete_option('loopress_site_token_url');
     wp_clear_scheduled_hook('loopress_site_report');
+
+    // Snapshots (src/Snapshots/): the table holds replaced option values, nothing of it survives.
+    global $wpdb;
+    if (isset($wpdb)) {
+        $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}loopress_snapshots"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        delete_option('loopress_snapshots_db_version');
+    }
 };
 
 if (is_multisite()) {

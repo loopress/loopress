@@ -16,6 +16,7 @@ use Loopress\Menu\Module\MenuModule;
 use Loopress\Options\Module\OptionsModule;
 use Loopress\PostTypes\Module\PostTypesModule;
 use Loopress\Pushes\Module\PushesModule;
+use Loopress\Snapshots\Module\SnapshotsModule;
 use Loopress\RestCache\Module\RestCacheModule;
 use Loopress\Themes\Module\ThemesModule;
 
@@ -43,6 +44,7 @@ final class Plugin
             RestCacheModule::class,
             FormModule::class,
             PushesModule::class,
+            SnapshotsModule::class,
             ContentModule::class,
             CapabilitiesModule::class,
             ThemesModule::class,
