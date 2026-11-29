@@ -81,6 +81,15 @@ When the repository has a `composer.json`, that file is authoritative for plugin
 |-------|-------------|
 | `environments.<name>.exclude` | Globs relative to `rootDir` of files the environment named `<name>` never receives: never pushed, pruned or mirrored away there, held back in `lps diff`. See [holding a feature back](/concepts/#holding-a-feature-back-from-an-environment). |
 
+## Runtime
+
+| Field | Description |
+|-------|-------------|
+| `runtime.wordpress` | The WordPress minor version production runs, such as `6.6`. |
+| `runtime.php` | The PHP minor version production runs, such as `8.1`. |
+
+You don't write it. [`lps pull`](/cli/status/) of an environment of type `production` records it (the minor only, so a security release doesn't change it), and leaves it alone for any other type. A plugin too old to report its versions leaves it untouched. Commit it like the plugin versions, so CI can test on the same stack.
+
 ## Editor validation
 
 The JSON Schema for this file ships with the CLI package, as `@loopress/cli/schema/project-config`. Point your editor's JSON schema setting at it to get completion and validation for every field above.

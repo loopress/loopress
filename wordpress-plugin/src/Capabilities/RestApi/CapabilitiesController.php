@@ -40,6 +40,8 @@ final readonly class CapabilitiesController
             // refuses a step whose module is missing instead of hitting its 404.
             'modules'         => ['acf', 'content', 'form', 'menu', 'options', 'post-types', 'themes'],
             'environmentType' => wp_get_environment_type(),
+            // The stack the site runs on, so the CLI can record it (`runtime` in loopress.json).
+            'runtime'         => ['wordpress' => get_bloginfo('version'), 'php' => PHP_VERSION],
             'integrations'    => ['acf' => $this->acf->isActive(), 'form' => $this->forms->isActive()],
             'theme'           => ['active' => get_stylesheet(), 'template' => get_template(), 'isBlock' => wp_is_block_theme()],
         ]), 200);

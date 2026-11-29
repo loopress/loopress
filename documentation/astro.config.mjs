@@ -251,6 +251,7 @@ export default defineConfig({
 								{
 									label: "Troubleshooting",
 									items: [
+										{ label: "lps status", slug: "cli/status" },
 										{ label: "lps doctor", slug: "cli/doctor" },
 										{ label: "Application Passwords", slug: "application-passwords" },
 									],

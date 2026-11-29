@@ -1,6 +1,8 @@
 import {Command, Flags, ux} from '@oclif/core'
 
 import {configManager} from '../config/project-config.manager.js'
+import {getCapabilities, siteRuntime} from '../lib/capabilities.js'
+import {WpClient} from '../lib/wp-client.js'
 import {type EnvironmentConfig} from '../types/config.js'
 import {isEnvironmentType} from '../types/environment-type.js'
 import {readLocalConfig} from '../utils/loopress-config.js'
@@ -15,8 +17,11 @@ type StatusInfo = {
   // Type of that environment (local | staging | production), absent when the config predates types.
   environmentType?: string
   note?: string
+  // The WordPress and PHP versions the site runs, read from it with --env (the minor, as pull records it).
+  php?: string
   project?: string
   url?: string
+  wordpress?: string
 }
 
 type StatusResult = StatusInfo & {
@@ -37,12 +42,38 @@ export default class Status extends Command {
 
     const {projectId} = await readLocalConfig()
     const info = this.report(projectId, flags.env)
+    if (flags.env && info.environment) Object.assign(info, await this.logRuntime(projectId, info.environment))
 
     this.log('')
     this.log(`Config dir: ${this.config.configDir}`)
     this.log(`Data dir:   ${this.config.dataDir}`)
 
     return {...info, configDir: this.config.configDir, dataDir: this.config.dataDir}
+  }
+
+  // Asks the site, which the other lines of `status` never do: only with --env, and a site that
+  // can't answer costs one line, not the command.
+  private async logRuntime(pinnedProjectId: string | undefined, envName: string): Promise<{php?: string; wordpress?: string}> {
+    const projectId = pinnedProjectId ?? configManager.getCurrentProject()?.id
+    const env = projectId ? configManager.getProject(projectId)?.environments[envName] : undefined
+    if (!env?.token) {
+      this.log('Runtime:  unknown (no credentials for this environment)')
+      return {}
+    }
+
+    try {
+      const runtime = siteRuntime(await getCapabilities(new WpClient(env.url, env.token, env), env.name))
+      if (!runtime) {
+        this.log('Runtime:  unknown (the Loopress plugin on this site does not report it, update it)')
+        return {}
+      }
+
+      this.log(`Runtime:  WordPress ${runtime.wordpress}, PHP ${runtime.php}`)
+      return runtime
+    } catch (error) {
+      this.log(`Runtime:  unknown (${error instanceof Error ? error.message : String(error)})`)
+      return {}
+    }
   }
 
   private logTarget(label: string, env: EnvironmentConfig): StatusInfo {

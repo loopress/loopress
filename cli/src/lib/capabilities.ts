@@ -11,6 +11,8 @@ export type SiteCapabilities = {
   // The plugin features present: Light's own, plus `api`, `apps`, `blocks`, `dependencies`, `hooks`,
   // `pages`, `snippets` on Full.
   modules: string[]
+  // The versions the site runs, in full (`6.6.2`, `8.1.27`). Absent on a plugin from before it.
+  runtime?: undefined | {php: string; wordpress: string}
   theme: {
     active: string
     // The Loopress child of the block theme in use. Absent on Light, null when the site can't
@@ -164,4 +166,18 @@ export async function activateTheme(wp: WpClient, stylesheet: string): Promise<T
   const activation = await wp.post<ThemeActivation>(THEME_ACTIVATE_ENDPOINT, {stylesheet})
   cache.delete(wp)
   return activation
+}
+
+// `6.6.2` -> `6.6`, `8.1.27` -> `8.1`, `8.4.0-dev` -> `8.4`. Undefined for anything else.
+export function minorVersion(version: string): string | undefined {
+  return /^\d+\.\d+/u.exec(version)?.[0]
+}
+
+// The site's WordPress and PHP minors, undefined when the plugin predates `runtime` or sends
+// something that isn't a version.
+export function siteRuntime({runtime}: SiteCapabilities): undefined | {php: string; wordpress: string} {
+  if (!runtime) return undefined
+  const php = minorVersion(runtime.php)
+  const wordpress = minorVersion(runtime.wordpress)
+  return php && wordpress ? {php, wordpress} : undefined
 }

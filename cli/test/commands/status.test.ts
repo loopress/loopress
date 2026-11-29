@@ -2,8 +2,10 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Status from '../../src/commands/status.js'
 import {configManager} from '../../src/config/project-config.manager.js'
+import * as capabilitiesLib from '../../src/lib/capabilities.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
 import {readLocalConfig} from '../../src/utils/loopress-config.js'
+import {makeCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv, makeListedProject} from '../helpers/project-fixtures.js'
 
@@ -28,6 +30,8 @@ const NO_PROJECT = 'No project configured. Run `lps project config` first.'
 describe('status', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // --env asks the site: never the network.
+    vi.spyOn(capabilitiesLib, 'getCapabilities').mockResolvedValue(makeCapabilities())
   })
 
   it('reports when no project is active at all', async () => {
@@ -167,6 +171,43 @@ describe('status', () => {
       await expect(cmd.run()).rejects.toThrow(
         /Environment "nope" not found in project "acme"\. Available: production, staging/u,
       )
+    })
+  })
+
+  describe('with --env', () => {
+    it('prints the WordPress and PHP minors the site runs', async () => {
+      useProject({production: makeEnv('production', 'https://acme.com')}, {pinned: true})
+      vi.spyOn(capabilitiesLib, 'getCapabilities').mockResolvedValue(makeCapabilities({runtime: {php: '8.1.27', wordpress: '6.6.2'}}))
+
+      const cmd = make(['--env', 'production'])
+      const {log} = silenceLogs(cmd)
+      const result = await cmd.run()
+
+      expect(log).toHaveBeenCalledWith('Runtime:  WordPress 6.6, PHP 8.1')
+      expect(result).toMatchObject({php: '8.1', wordpress: '6.6'})
+    })
+
+    it('says so when the plugin does not report them', async () => {
+      useProject({production: makeEnv('production', 'https://acme.com')}, {pinned: true})
+      vi.spyOn(capabilitiesLib, 'getCapabilities').mockResolvedValue(makeCapabilities())
+
+      const cmd = make(['--env', 'production'])
+      const {log} = silenceLogs(cmd)
+      const result = await cmd.run()
+
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('Runtime:  unknown'))
+      expect(result).not.toHaveProperty('wordpress')
+    })
+
+    it('does not fail when the site is unreachable', async () => {
+      useProject({production: makeEnv('production', 'https://acme.com')}, {pinned: true})
+      vi.spyOn(capabilitiesLib, 'getCapabilities').mockRejectedValue(new Error('ECONNREFUSED'))
+
+      const cmd = make(['--env', 'production'])
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(log).toHaveBeenCalledWith('Runtime:  unknown (ECONNREFUSED)')
     })
   })
 })

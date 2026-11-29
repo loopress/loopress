@@ -18,6 +18,7 @@ class CapabilitiesControllerTest extends TestCase
     {
         parent::setUp();
         Monkey\setUp();
+        Functions\when('get_bloginfo')->justReturn('6.8.3');
         Functions\when('wp_get_environment_type')->justReturn('local');
         Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
         Functions\when('get_template')->justReturn('twentytwentyfive');
@@ -50,6 +51,7 @@ class CapabilitiesControllerTest extends TestCase
             'edition'         => 'light',
             'modules'         => ['acf', 'content', 'form', 'menu', 'options', 'post-types', 'themes'],
             'environmentType' => 'local',
+            'runtime'         => ['wordpress' => '6.8.3', 'php' => PHP_VERSION],
             'integrations'    => ['acf' => true, 'form' => false],
             'theme'           => ['active' => 'twentytwentyfive', 'template' => 'twentytwentyfive', 'isBlock' => true],
         ], $response->get_data());

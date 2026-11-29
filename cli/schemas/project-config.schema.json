@@ -173,6 +173,15 @@
       },
       "examples": [{"production": {"exclude": ["hooks/vocabulary-games-page.php"]}}]
     },
+    "runtime": {
+      "type": "object",
+      "description": "The WordPress and PHP minor versions the production environment runs, written by `lps pull` of an environment of type production. Commit it: CI reads it to test on the same stack.",
+      "additionalProperties": false,
+      "properties": {
+        "wordpress": {"type": "string", "description": "WordPress minor version.", "examples": ["6.6"]},
+        "php": {"type": "string", "description": "PHP minor version.", "examples": ["8.1"]}
+      }
+    },
     "activateChildTheme": {
       "type": "boolean",
       "description": "Keep the Loopress child theme (<parent>-loopress) active: `lps theme template push`, and so `lps push`, activates it when it isn't. Off by default, a theme switch changes the settings WordPress stores per theme.",

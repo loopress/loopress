@@ -1,8 +1,9 @@
 import {LoopressCommand} from '../lib/base.js'
-import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../lib/capabilities.js'
+import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../lib/capabilities.js'
 import {declaredPlugins} from '../lib/declared-plugins.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
 import {errorMessage} from '../lib/narrow.js'
+import {writeLocalConfig} from '../utils/loopress-config.js'
 import {pluralize} from '../utils/pluralize.js'
 import {projectUses, resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {globalStylesSkipNote} from '../utils/theme-styles-format.js'
@@ -74,6 +75,8 @@ export default class Pull extends LoopressCommand {
     const results: PullTargetResult[] = []
 
     const capabilities = await this.capabilities()
+    // Before the targets: `plugin:pull` rewrites loopress.json from its own read of it.
+    await this.recordRuntime(capabilities)
     for (const target of PULL_TARGETS) {
       const skipNote = target.commandId === 'theme:style:pull' ? await this.globalStylesSkipNote() : undefined
       if (skipNote) {
@@ -136,6 +139,29 @@ export default class Pull extends LoopressCommand {
   // Composer has no directory: counted as unused, see missingFor.
   private projectUses(target: PullTarget): boolean {
     return target.needsPlugin !== undefined && projectUses(target.needsPlugin, this.localConfig)
+  }
+
+  // The WordPress and PHP minors CI should test on: only a production environment is the reference.
+  // A plugin too old to send them leaves what is there.
+  private async recordRuntime(capabilities: SiteCapabilities): Promise<void> {
+    if (this.siteConfig.type !== 'production') return
+    const runtime = siteRuntime(capabilities)
+    if (!runtime) {
+      this.log('\n→ runtime: this plugin does not report its WordPress and PHP versions, loopress.json left as is')
+      return
+    }
+
+    const current = this.localConfig.runtime
+    if (current?.wordpress === runtime.wordpress && current.php === runtime.php) return
+    const summary = `WordPress ${runtime.wordpress}, PHP ${runtime.php}`
+    if (this.dryRun) {
+      this.log(`\n→ [dry-run] Would write runtime (${summary}) to loopress.json`)
+      return
+    }
+
+    await writeLocalConfig({...this.localConfig, runtime})
+    this.localConfig = {...this.localConfig, runtime}
+    this.log(`\n→ Wrote runtime (${summary}) to loopress.json`)
   }
 
   // A site without ACF (or a form or snippet plugin) is the common case, not a failure, as
