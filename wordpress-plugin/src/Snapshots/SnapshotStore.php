@@ -67,15 +67,20 @@ class SnapshotStore
             KEY resource_site (resource, site_url(191))
         ) {$charset};");
 
-        update_option(self::DB_VERSION_OPTION, self::DB_VERSION, true);
+        // dbDelta() reports no failure: only a table that exists is recorded as migrated, so a
+        // request after a restored permission retries.
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table) {
+            update_option(self::DB_VERSION_OPTION, self::DB_VERSION, true);
+        }
     }
 
     /**
-     * @param array<string, mixed> $before
-     * @param array<string, mixed> $after
-     * @param array<string, mixed>|null $payload
+     * @param array<array-key, mixed> $before
+     * @param array<array-key, mixed> $after
+     * @param array<array-key, mixed>|null $payload
      * @return array{id: int, resource: string, createdAt: string}
      * @throws SnapshotTooLargeException
+     * @throws \RuntimeException When the database refuses the row.
      */
     public function add(string $kind, array $before, array $after, ?array $payload): array
     {
@@ -96,7 +101,7 @@ class SnapshotStore
         global $wpdb;
 
         $createdAt = gmdate('Y-m-d H:i:s');
-        $wpdb->insert(self::table(), [
+        $inserted = $wpdb->insert(self::table(), [
             'resource'     => $kind,
             'site_url'     => home_url(),
             'created_at'   => $createdAt,
@@ -104,6 +109,9 @@ class SnapshotStore
             'after_state'  => $encoded['after'],
             'payload'      => $encoded['payload'],
         ]);
+        if ($inserted === false) {
+            throw new \RuntimeException('The snapshot could not be stored'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
+        }
         $id = (int) $wpdb->insert_id;
 
         $this->prune($kind);
@@ -137,7 +145,7 @@ class SnapshotStore
         return $summaries;
     }
 
-    /** @return array{id: int, resource: string, createdAt: string, before: array<string, mixed>, after: array<string, mixed>, payload: array<string, mixed>|null}|null */
+    /** @return array{id: int, resource: string, createdAt: string, before: array<array-key, mixed>, after: array<array-key, mixed>, payload: array<array-key, mixed>|null}|null */
     public function find(int $id): ?array
     {
         $this->migrate();
@@ -171,12 +179,15 @@ class SnapshotStore
         /** @var \wpdb $wpdb */
         global $wpdb;
 
-        $table = self::table();
-        if ($kind === null) {
-            return Narrow::int($wpdb->query($wpdb->prepare('DELETE FROM %i WHERE site_url = %s', $table, home_url()) ?? '')); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepare() answers null only on a bad placeholder count, query() wants a string
+        $table   = self::table();
+        $deleted = $kind === null
+            ? $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE site_url = %s', $table, home_url()) ?? '') // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepare() answers null only on a bad placeholder count, query() wants a string
+            : $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE site_url = %s AND resource = %s', $table, home_url(), $kind) ?? ''); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- see above
+        if ($deleted === false) {
+            throw new \RuntimeException('The snapshots could not be deleted'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
         }
 
-        return Narrow::int($wpdb->query($wpdb->prepare('DELETE FROM %i WHERE site_url = %s AND resource = %s', $table, home_url(), $kind) ?? '')); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- see above
+        return Narrow::int($deleted);
     }
 
     private function prune(string $kind): void
@@ -192,7 +203,7 @@ class SnapshotStore
         }
     }
 
-    /** @return array<string, mixed>|null */
+    /** @return array<array-key, mixed>|null Keys stay as decoded: an object keyed "123" is a valid state. */
     private function decode(mixed $json): ?array
     {
         if (!is_string($json)) {
@@ -201,6 +212,6 @@ class SnapshotStore
 
         $decoded = json_decode($json, true);
 
-        return is_array($decoded) ? Narrow::map($decoded) : null;
+        return is_array($decoded) ? $decoded : null;
     }
 }

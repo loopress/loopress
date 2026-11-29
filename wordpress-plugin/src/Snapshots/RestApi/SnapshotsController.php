@@ -92,12 +92,14 @@ final readonly class SnapshotsController
             try {
                 return new WP_REST_Response($this->store->add(
                     Narrow::string($request->get_param('resource')),
-                    Narrow::map($before),
-                    Narrow::map($after),
-                    $payload === null ? null : Narrow::map($payload),
+                    $before,
+                    $after,
+                    $payload,
                 ), 201);
             } catch (SnapshotTooLargeException $e) {
                 return new WP_REST_Response(['error' => sprintf('Snapshot too large (%d bytes, limit %d)', $e->size, SnapshotStore::MAX_BYTES)], 413);
+            } catch (\RuntimeException $e) {
+                return new WP_REST_Response(['error' => $e->getMessage()], 500);
             }
         });
     }
@@ -106,7 +108,13 @@ final readonly class SnapshotsController
     {
         $resource = $request->get_param('resource');
 
-        return $this->locked(fn(): WP_REST_Response => new WP_REST_Response(['deleted' => $this->store->clear(is_string($resource) ? $resource : null)], 200));
+        return $this->locked(function () use ($resource): WP_REST_Response {
+            try {
+                return new WP_REST_Response(['deleted' => $this->store->clear(is_string($resource) ? $resource : null)], 200);
+            } catch (\RuntimeException $e) {
+                return new WP_REST_Response(['error' => $e->getMessage()], 500);
+            }
+        });
     }
 
     /**

@@ -75,6 +75,15 @@ class SnapshotsControllerTest extends TestCase
         $this->assertStringStartsWith('SELECT RELEASE_LOCK', $this->wpdb->queries[1]);
     }
 
+    public function test_answers_500_when_the_store_fails(): void
+    {
+        $this->store->method('add')->willThrowException(new \RuntimeException('The snapshot could not be stored'));
+        $this->store->method('clear')->willThrowException(new \RuntimeException('The snapshots could not be deleted'));
+
+        $this->assertSame(500, $this->controller->store($this->request(['resource' => 'acf', 'before' => [], 'after' => []]))->status);
+        $this->assertSame(500, $this->controller->clear(RestRequest::with([]))->status);
+    }
+
     public function test_shows_404_for_an_unknown_snapshot(): void
     {
         $this->store->method('find')->with(9)->willReturn(null);

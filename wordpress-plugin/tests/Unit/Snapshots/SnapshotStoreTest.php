@@ -48,6 +48,26 @@ class SnapshotStoreTest extends TestCase
         );
     }
 
+    public function test_keeps_object_members_named_by_a_number(): void
+    {
+        $this->store->add('option:push', [123 => 'old'], [123 => 'new'], null);
+
+        $found = $this->store->find(1);
+
+        $this->assertNotNull($found);
+        $this->assertSame([123 => 'old'], $found['before']);
+        $this->assertSame([123 => 'new'], $found['after']);
+    }
+
+    public function test_reports_a_row_the_database_refused(): void
+    {
+        $this->wpdb->refuseInserts = true;
+
+        $this->expectException(\RuntimeException::class);
+
+        $this->store->add('acf', [], [], null);
+    }
+
     public function test_keeps_only_the_last_ten_per_resource(): void
     {
         for ($i = 0; $i < 12; ++$i) {

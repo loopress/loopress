@@ -13,6 +13,7 @@ final class FakeSnapshotsWpdb
     public string $prefix  = 'wp_';
     public int $insert_id  = 0;
     private int $deleted   = 0;
+    public bool $refuseInserts = false;
     /** @var list<array<string, mixed>> */
     public array $rows = [];
     /** @var list<string> */
@@ -35,8 +36,12 @@ final class FakeSnapshotsWpdb
     }
 
     /** @param array<string, mixed> $data */
-    public function insert(string $table, array $data): int
+    public function insert(string $table, array $data): int|false
     {
+        if ($this->refuseInserts) {
+            return false;
+        }
+
         $this->insert_id = count($this->rows) + 1 + $this->deleted;
         $this->rows[]    = ['id' => $this->insert_id] + $data;
 
