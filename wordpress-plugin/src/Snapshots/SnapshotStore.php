@@ -6,6 +6,8 @@ namespace Loopress\Snapshots;
 
 use Loopress\Infrastructure\Narrow;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- the snapshots live in a table of their own: there is no WordPress API for it, and a restore point must never be served from a cache.
+
 /**
  * The restore points the CLI builds around each push (`lps <resource> push`), kept in the site's
  * own database so a rollback and the outside-edit guard work from CI, a teammate's laptop and MCP,
@@ -85,7 +87,7 @@ class SnapshotStore
 
         $size = strlen($encoded['before']) + strlen($encoded['after']) + strlen($encoded['payload'] ?? '');
         if ($size > self::MAX_BYTES) {
-            throw new SnapshotTooLargeException($size);
+            throw new SnapshotTooLargeException($size); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- an integer, JSON for the CLI, never HTML
         }
 
         $this->migrate();
