@@ -43,7 +43,8 @@ export function SiteReportSettings() {
                 <>
                     <p style={{ marginTop: 0 }}>
                         Connected with <code>{data.token}</code>. This site reports its versions, plugins, pending
-                        updates and Site Health to the console twice a day.
+                        updates, Site Health and which pushed resources changed since their last push to the console
+                        twice a day.
                     </p>
                     {connect.data?.result === 'unreachable' && (
                         <Notice status="warning" isDismissible={false}>

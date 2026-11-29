@@ -5,15 +5,20 @@ declare(strict_types=1);
 namespace Loopress\SiteReport\Service;
 
 use Loopress\Infrastructure\Narrow;
+use Loopress\Pushes\PushLog;
 
 /**
  * Builds the body of POST /site-reports from what WordPress already knows: the update
  * transients (the plugin never triggers an update check) and the stored Site Health result
- * (the plugin never runs the tests). Never content, users, emails, options or plugin settings.
+ * (the plugin never runs the tests), and the push log. Never content, users, emails, options or plugin settings.
  */
 class ReportPayload
 {
     public const MAX_PLUGINS = 500;
+
+    public const MAX_PUSHES = 50;
+
+    public function __construct(private readonly PushLog $pushLog = new PushLog()) {}
 
     /** @return array<string, mixed> */
     public function build(): array
@@ -31,6 +36,7 @@ class ReportPayload
             'theme'      => $this->theme(),
             'plugins'    => $this->plugins(),
             'siteHealth' => $this->siteHealth(),
+            'pushes'     => $this->pushes(),
         ];
     }
 
@@ -108,6 +114,32 @@ class ReportPayload
         $version = Narrow::string(Narrow::map(is_object($entry) ? get_object_vars($entry) : $entry)['new_version'] ?? '');
 
         return $version !== '' ? $version : null;
+    }
+
+    /**
+     * What the CLI pushed and whether it changed since: the command id, the date and the drift
+     * status only, never the fingerprint, the user's name or the Application Password's name.
+     *
+     * @return list<array{resource: string, lastPushAt: string, drift: ?bool}>
+     */
+    private function pushes(): array
+    {
+        $pushes = [];
+
+        foreach ($this->pushLog->summary()['resources'] as $item) {
+            if (count($pushes) >= self::MAX_PUSHES) {
+                break;
+            }
+            $last     = Narrow::map($item['lastPush'] ?? null);
+            $drift    = $item['drift'] ?? null;
+            $pushes[] = [
+                'resource'   => Narrow::string($item['resource'] ?? ''),
+                'lastPushAt' => Narrow::string($last['at'] ?? ''),
+                'drift'      => is_bool($drift) ? $drift : null,
+            ];
+        }
+
+        return $pushes;
     }
 
     /** @return ?array{good: int, recommended: int, critical: int} */

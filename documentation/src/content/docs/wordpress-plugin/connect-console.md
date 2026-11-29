@@ -3,7 +3,7 @@ title: Connect a site to the console
 description: Paste a site token in Loopress Full so the site reports its WordPress, PHP and plugin versions, pending updates and Site Health to the Loopress console twice a day.
 ---
 
-Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates and Site Health.
+Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates, Site Health and which pushed resources changed since their last push.
 
 The data flows out of the site: Loopress never holds a WordPress credential and never calls into your site. This is a Loopress Full feature, Loopress Light never sends anything.
 
@@ -35,6 +35,7 @@ Reports are sent by WP-cron, which by default runs only when the site gets traff
 | `theme` | The active theme's slug, version, and the newer version available, or `null` |
 | `plugins` | Every installed plugin: slug (its directory, or the file name for a single-file plugin), version, active or not, and the newer version available, or `null`. 500 plugins at most |
 | `siteHealth` | The good, recommended and critical counts of the last Site Health check, or `null` if it never ran |
+| `pushes` | For each resource pushed with the CLI (`acf:push`, `menu:push`...): its command id, the date of its last push, and whether it changed since (`true`, `false`, or `null` when it cannot be told, as for options and theme styles). Never the fingerprint, the name of the user who pushed or of the Application Password. 50 resources at most |
 
 Available updates come from what WordPress already stored after its own update checks, and Site Health counts from its own last run: the plugin never triggers an update check or runs the Site Health tests itself.
 
