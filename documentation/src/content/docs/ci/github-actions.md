@@ -16,7 +16,8 @@ steps:
 
 | Input | Description | Default |
 |---|---|---|
-| `wp-version` | WordPress version | `latest` |
+| `wp-version` | WordPress version, for example `6.6`. Falls back to `runtime.wordpress` in `loopress.json`, then `latest` | |
+| `php-version` | PHP version, for example `8.1`. Falls back to `runtime.php` in `loopress.json`, then the image's PHP | |
 | `site-id` | Loopress site ID | `ci` |
 | `port` | WordPress port on the runner | `8080` |
 | `token` | Optional Loopress cloud token (not needed to push) | |
@@ -26,6 +27,10 @@ steps:
 | Output | Description |
 |---|---|
 | `wp-url` | WordPress URL (`http://localhost:<port>`) |
+
+## Matching production's versions
+
+When `wp-version` or `php-version` is not set, the action reads `runtime` from `loopress.json` (written by `lps pull` of a `production` environment, for example `"runtime": {"wordpress": "6.6", "php": "8.1"}`) and boots the image `wordpress:6.6-php8.1`. Each input wins over `runtime` for its own value. With neither, `latest` is booted, as before. If the resulting image tag does not exist, the job fails and names the tag: set the inputs or fix `runtime`.
 
 ## Full example
 
