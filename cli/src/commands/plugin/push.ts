@@ -34,6 +34,7 @@ import {
   preferredCopy,
 } from '../../utils/plugins.js'
 import {isExactVersion} from '../../utils/version.js'
+import {requestPluginInfo} from '../../utils/wporg.js'
 
 type PushResult = {
   activated: string[]
@@ -41,6 +42,7 @@ type PushResult = {
   installed: string[]
   pinned: string[]
   pruned: string[]
+  pruneSkipped: string[]
   removed: string[]
   status: 'dry-run' | 'in-sync' | 'success'
 }
@@ -50,6 +52,7 @@ const IN_SYNC: PushResult = {
   deactivated: [],
   installed: [],
   pinned: [],
+  pruneSkipped: [],
   pruned: [],
   removed: [],
   status: 'in-sync',
@@ -86,7 +89,7 @@ export default class Push extends PushCommand {
     }),
     prune: Flags.boolean({
       default: false,
-      description: 'Deactivate plugins that are active on the site but absent from loopress.json (or composer.json)',
+      description: 'Deactivate WordPress.org plugins that are active on the site but absent from loopress.json (or composer.json); others are skipped',
     }),
   }
 
@@ -113,7 +116,9 @@ export default class Push extends PushCommand {
 
     this.guardForce(diff, force, source.file)
 
-    const toPrune = prune ? diff.untrackedActive : []
+    const {pruneSkipped, toPrune} = prune
+      ? await this.splitPrunable(diff.untrackedActive)
+      : {pruneSkipped: [], toPrune: []}
     // A "latest" pin (or a Composer constraint) never shows as drift, but its newest upstream
     // release may have moved since the last push, so a push must still run `composer update`.
     const hasFloatingPin = Object.values(source.manifest).some((pin) => !isExactVersion(pinVersion(pin)))
@@ -122,14 +127,14 @@ export default class Push extends PushCommand {
       this.logStillInactive(skippedActivations)
       // The inventory still matters to the console when nothing had to change.
       if (!this.dryRun) await this.recordDeployment('success')
-      return {...IN_SYNC}
+      return {...IN_SYNC, pruneSkipped}
     }
 
     if (isNoop(diff, toPrune)) this.log('Refreshing plugins not pinned to an exact version to their newest releases.')
     logPlan(this, diff, toPrune, force)
 
     if (this.dryRun) {
-      return this.result(diff, {includeCollisions: true, pruned: toPrune, removed: diff.toRemove, status: 'dry-run'})
+      return this.result(diff, {includeCollisions: true, pruneSkipped, pruned: toPrune, removed: diff.toRemove, status: 'dry-run'})
     }
 
     if (!(await confirmUninstall(diff.toRemove, this.yes))) this.error('Aborted.')
@@ -175,6 +180,7 @@ export default class Push extends PushCommand {
     return this.result(diff, {
       activated: toActivate.map((p) => p.slug),
       includeCollisions: force,
+      pruneSkipped,
       pruned: toPrune,
       removed: response.removed ?? diff.toRemove,
       status: 'success',
@@ -383,6 +389,7 @@ export default class Push extends PushCommand {
       activated?: string[]
       includeCollisions: boolean
       pruned: string[]
+      pruneSkipped: string[]
       removed: string[]
       status: PushResult['status']
     },
@@ -393,10 +400,33 @@ export default class Push extends PushCommand {
       deactivated: diff.toDeactivate.map((a) => a.slug),
       installed: [...diff.toInstall.map((a) => a.slug), ...collisionSlugs],
       pinned: diff.toPin.map((p) => p.slug),
+      pruneSkipped: opts.pruneSkipped,
       pruned: opts.pruned,
       removed: opts.removed,
       status: opts.status,
     }
+  }
+
+  // --prune only deactivates plugins WordPress.org knows. Premium and zip plugins can't be
+  // managed by Loopress, and a lookup that fails is doubt: both are skipped, never deactivated.
+  private async splitPrunable(slugs: string[]): Promise<{pruneSkipped: string[]; toPrune: string[]}> {
+    const lookups = await Promise.all(
+      slugs.map(async (slug) => {
+        try {
+          const info = await requestPluginInfo(slug)
+          return info !== null && !isClosed(info) ? slug : null
+        } catch {
+          return null
+        }
+      }),
+    )
+    const known = new Set(lookups)
+    const pruneSkipped = slugs.filter((slug) => !known.has(slug))
+    for (const slug of pruneSkipped) {
+      this.log(`skipped ${slug}: not on WordPress.org, Loopress doesn't manage it`)
+    }
+
+    return {pruneSkipped, toPrune: slugs.filter((slug) => known.has(slug))}
   }
 
   // The rollback snapshots' before side. From a composer.json the whole file is pushed, themes
@@ -496,4 +526,9 @@ function logPlan(cmd: Push, diff: PluginDiff, prune: string[], force: boolean): 
     'To deactivate (--prune)',
     prune.map((s) => `⊘ ${s}`),
   )
+}
+
+function isClosed(info: Record<string, unknown>): boolean {
+  const {error} = info
+  return error === 'closed'
 }

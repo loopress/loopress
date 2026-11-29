@@ -121,7 +121,7 @@ It checks every pinned plugin against [wpvulnerability.net](https://www.wpvulner
 
 ## What it doesn't do
 
-- **Premium plugins.** ACF Pro, Gravity Forms and the like aren't on WordPress.org, so they aren't on WPackagist, and Loopress can't install or version them. `plugin pull` still offers them in its list: leave them unticked. And be careful with `--prune`, which deactivates every active plugin missing from `loopress.json`, premium ones included.
+- **Premium plugins.** ACF Pro, Gravity Forms and the like aren't on WordPress.org, so they aren't on WPackagist, and Loopress can't install or version them. `plugin pull` still offers them in its list: leave them unticked. `--prune` skips them too: it only deactivates plugins WordPress.org knows.
 - **Database rollbacks.** A downgrade replaces files, never data. [`lps plugin rollback`](/plugins/#lps-plugin-rollback) puts the previous versions back, with the same limit.
 - **Multisite.** Plugin pinning isn't supported on multisite networks yet.
 
