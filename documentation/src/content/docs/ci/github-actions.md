@@ -86,20 +86,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: loopress/setup-ci/deploy@main
         with:
-          node-version: 24
-      - run: npm install -g @loopress/cli
-      - name: Restore site credentials
-        env:
-          LOOPRESS_CONFIG: ${{ secrets.LOOPRESS_CONFIG }}
-        run: |
-          mkdir -p ~/.config/loopress
-          printf '%s' "$LOOPRESS_CONFIG" > ~/.config/loopress/config.json
-      - run: lps push --env production --yes
-        env:
+          env: production
+          config: ${{ secrets.LOOPRESS_CONFIG }}
           # Optional: only for the cloud features (deployment record)
-          LOOPRESS_TOKEN: ${{ secrets.LOOPRESS_TOKEN }}
+          token: ${{ secrets.LOOPRESS_TOKEN }}
 ```
 
 Store the secret with `cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`; see [Refreshing the secret](/ci/#refreshing-the-secret) for the 90-day rotation.
@@ -122,38 +114,25 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v4
+      - uses: loopress/setup-ci/deploy@main
         with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm install -g @loopress/cli
-      - name: Restore site credentials
-        env:
-          LOOPRESS_CONFIG: ${{ secrets.LOOPRESS_CONFIG }}
-        run: |
-          mkdir -p ~/.config/loopress
-          printf '%s' "$LOOPRESS_CONFIG" > ~/.config/loopress/config.json
-      - name: Drift guard
-        env:
-          LOOPRESS_SKIP_DRIFT_GUARD: ${{ vars.LOOPRESS_SKIP_DRIFT_GUARD }}
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/loopress/setup-ci/main/scripts/drift-guard.sh -o /tmp/drift-guard.sh
-          bash /tmp/drift-guard.sh production "${{ github.event.before }}"
-      - run: lps push --env production --yes
-      - run: lps diff --env production
+          env: production
+          config: ${{ secrets.LOOPRESS_CONFIG }}
 ```
+
+The `loopress/setup-ci/deploy` action installs the CLI (`cli-version` pins it, default `latest`), restores the credentials from `config`, runs the guard, pushes with `--yes`, then verifies with `lps diff --json`. The job is the confirmation, so put it behind a GitHub `environment` with required reviewers: a person approves every production deploy.
 
 How it works:
 
-- `fetch-depth: 0` gives the job the previous commit, `github.event.before`.
+- The guard compares against the previous commit, `github.event.before`. The action fetches it itself when the checkout is shallow, so the default `actions/checkout` is enough.
 - The guard runs `lps diff --env production --json` twice: in a temporary `git worktree` of the previous commit, and in the checkout being deployed. It needs `jq`, which GitHub-hosted runners include.
 - It blocks only on resources present in both reports. Those differ from the previous commit (so the site was edited outside the repository) and from the commit being deployed (so the push would overwrite the edit). Run `lps pull --env production`, commit the result and deploy again. `lps pull` does not cover static pages (they have no `pull`): for a blocked page, copy the wp-admin edit into the page's file by hand, commit and deploy again.
 - A comparison that exits `2` (a resource could not be compared) only warns.
 - With no previous commit (first push, new branch) or one that cannot be fetched, the guard is skipped with a warning.
-- `lps diff --env production` after the push verifies that the site now matches the repository.
+- `lps diff --env production --json` after the push verifies that the site now matches the repository.
 - `concurrency` keeps two runs from deploying to the same environment at once.
 
 ### Why two diffs
@@ -162,7 +141,7 @@ Comparing the site with the previous commit alone would refuse the very commit t
 
 ### Limit
 
-The guard assumes the previous commit was deployed. After a failed or skipped deploy, the site legitimately differs from it and the guard can raise a false alarm. Set the repository variable `LOOPRESS_SKIP_DRIFT_GUARD` to `1` to skip it for one run, then remove it.
+The guard assumes the previous commit was deployed. After a failed or skipped deploy, the site legitimately differs from it and the guard can raise a false alarm. Pass `skip-drift-guard: true` to the action to skip it for one run, then remove it.
 
 ## Preview what a pull request will change
 
