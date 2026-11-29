@@ -156,7 +156,7 @@ test.describe('lps pull', () => {
     const option = `e2e_opt_pull_${Date.now()}`
     mkdirSync(join(projectDir, 'cpt'), {recursive: true})
     writeFileSync(join(projectDir, 'cpt', `${slug}.json`), JSON.stringify({labels: {name: 'E2E Aggregate'}, public: true}))
-    expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+    expect((await runCli(['cpt', 'push', '--overwrite'])).exitCode).toBe(0)
     expect((await restPut(request, wp, `loopress/v1/options/${option}`, {value: 'from WordPress'})).ok()).toBe(true)
     mkdirSync(join(projectDir, 'options'), {recursive: true})
     writeFileSync(join(projectDir, 'options', `${option}.json`), JSON.stringify({autoload: 'off', name: option, value: 'stale'}))

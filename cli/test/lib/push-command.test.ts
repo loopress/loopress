@@ -35,6 +35,10 @@ class TestPush extends PushCommand {
 
   async run(): Promise<void> {}
 
+  setId(value: string) {
+    this.id = value
+  }
+
   setOverwrite(value: boolean) {
     this.overwrite = value
   }
@@ -327,6 +331,49 @@ describe('PushCommand', () => {
       await lastPushLeft([['1', {name: 'pushed'}]])
 
       await expect(capture({local: [['1', {name: 'pushed'}]], overwrite: true, remote: [['1', {name: 'edited'}]]})).resolves.toBeDefined()
+    })
+
+    describe('with no baseline on this machine (CI)', () => {
+      const lastPush = {appPassword: 'CI', at: new Date(Date.now() - 2 * 86_400_000).toISOString()}
+
+      async function ci(options: {get: () => Promise<unknown>; local?: Array<[string, unknown]>; overwrite?: boolean; remote?: Array<[string, unknown]>}) {
+        const cmd = make(false, SITE)
+        cmd.setRootDir(rootDir)
+        cmd.setId('snippet:push')
+        cmd.setOverwrite(options.overwrite ?? false)
+        const warn = vi.spyOn(cmd, 'warn').mockImplementation(() => cmd as never)
+        ;(cmd as unknown as {wpClient: unknown}).wpClient = {get: options.get}
+        const provider = fakeProvider({local: async () => new Map(options.local ?? [['1', {name: 'mine'}]]), remote: async () => new Map(options.remote ?? [['1', {name: 'site'}]])})
+        return {promise: cmd.testCaptureBeforePushState(provider, rootDir), warn}
+      }
+
+      const log = (drift: boolean | null | undefined) => async () => ({resources: [{drift, lastPush, resource: 'snippet:push'}]})
+
+      it('refuses when the resource drifted and the push changes an object', async () => {
+        const {promise} = await ci({get: log(true)})
+        await expect(promise).rejects.toThrow(/Snippets changed on https:\/\/example\.com since the last push \(2 days ago, from "CI"\)\. Run `lps snippet pull` .*--overwrite/u)
+      })
+
+      it('goes on when the push changes nothing', async () => {
+        const {promise} = await ci({get: log(true), local: [['1', {name: 'same'}]], remote: [['1', {name: 'same'}]]})
+        await expect(promise).resolves.toBeDefined()
+      })
+
+      it('goes on without drift', async () => {
+        await expect((await ci({get: log(null)})).promise).resolves.toBeDefined()
+        await expect((await ci({get: log(false)})).promise).resolves.toBeDefined()
+        await expect((await ci({get: log(undefined)})).promise).resolves.toBeDefined()
+      })
+
+      it('warns and goes on when the route is missing', async () => {
+        const {promise, warn} = await ci({async get() { throw new Error('404') }})
+        await expect(promise).resolves.toBeDefined()
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('push log'))
+      })
+
+      it('goes on with --overwrite', async () => {
+        await expect((await ci({get: log(true), overwrite: true})).promise).resolves.toBeDefined()
+      })
     })
 
     it('skips the check when this machine never pushed to the environment', async () => {

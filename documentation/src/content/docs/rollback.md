@@ -35,6 +35,8 @@ Snapshots are written on the machine that ran the push, in `.loopress/snapshots/
 
 A push run in CI therefore saves its snapshot on the runner, where it disappears with the job. To undo a CI deploy, revert the commit and let the pipeline push again.
 
+The outside-edit check still works there, at resource level: with no snapshot on the runner, the push reads the site's push log (`GET loopress/v1/pushes`) and refuses to overwrite a resource (ACF, menus, post types, taxonomies, post meta, roles, forms) that changed on the site since its last push, when the push would change at least one of its objects. The message names the last push, its Application Password, and the fix: pull to keep the change, or pass `--overwrite`. A plugin too old to report this only prints a warning. Options and theme styles have no fingerprint, so they stay unchecked in CI.
+
 ## How a rollback is applied
 
 1. **Drift check.** The CLI reads the environment and compares it with the state right after the push that saved the snapshot. If something changed since (an edit in wp-admin, another push), it shows the difference and asks before overwriting it. In CI, pass `--yes` to roll back anyway.

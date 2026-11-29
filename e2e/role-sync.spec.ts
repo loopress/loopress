@@ -17,6 +17,13 @@ test.afterEach(async ({request, runCli, wp}) => {
   for (const slug of declared.splice(0)) await runCli(['role', 'rm', slug, '--yes'])
 })
 
+// These tests share one site: what an earlier test removed or edited there leaves the resource
+// drifted since its last push, which a fresh checkout's push refuses to overwrite. An empty
+// push records a clean starting point.
+test.beforeEach(async ({runCli}) => {
+  await runCli(['role', 'push', '--overwrite'])
+})
+
 test('pushes a role WordPress accepts for a user, and rm removes it again', async ({projectDir, request, runCli, wp}) => {
   const slug = uniqueSlug('e2erole')
   declared.push(slug)
