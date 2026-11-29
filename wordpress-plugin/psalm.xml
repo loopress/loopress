@@ -147,6 +147,8 @@
                 <referencedMethod name="Loopress\Hooks\Attribute\Action::__construct" />
                 <referencedMethod name="Loopress\Hooks\Attribute\Filter::__construct" />
                 <referencedMethod name="Loopress\Hooks\Attribute\Cron::__construct" />
+                <!-- Built by the container, whose autowiring Psalm can't trace; the tests pass a lock path. -->
+                <referencedMethod name="Loopress\Pushes\PushLog::__construct" />
             </errorLevel>
         </PossiblyUnusedMethod>
         <!-- src/PostTypes: register_post_type()/register_taxonomy() get a cpt/ or taxonomies/
