@@ -333,6 +333,7 @@ export abstract class DiffCommand extends LoopressCommand {
     for (const {resource, title, unsupported} of skipped) {
       if (!unsupported) {
         this.out(`${c('bold', title)}  ${c('dim', 'not configured, skipped')}`)
+        resources[resource] = {added: [], changed: [], reason: 'not configured', removed: [], status: 'skipped'}
         continue
       }
 

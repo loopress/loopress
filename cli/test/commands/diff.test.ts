@@ -236,8 +236,8 @@ describe('diff', () => {
     const result = await cmd.run()
 
     expect(get).not.toHaveBeenCalledWith('loopress/v1/forms')
-    expect(result.resources.form).toBeUndefined()
-    expect(result.resources['theme-style']).toBeUndefined()
+    expect(result.resources.form?.status).toBe('skipped')
+    expect(result.resources['theme-style']?.status).toBe('skipped')
     expect(process.exitCode).not.toBe(2)
     expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Forms.*not configured, skipped/u))
     expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Theme styles.*not configured, skipped/u))
@@ -251,7 +251,7 @@ describe('diff', () => {
     const result = await cmd.run()
 
     expect(get).not.toHaveBeenCalledWith('loopress/v1/hooks')
-    expect(result.resources.composer).toBeUndefined()
+    expect(result.resources.composer?.status).toBe('skipped')
     expect(process.exitCode).toBe(0)
     expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Hooks.*not configured, skipped/u))
   })
@@ -271,8 +271,8 @@ describe('diff', () => {
 
     expect(result.drift).toBe(false)
     expect(process.exitCode).toBe(0)
-    expect(result.resources.composer).toBeUndefined()
-    expect(result.resources.menu).toBeUndefined()
+    expect(result.resources.composer?.status).toBe('skipped')
+    expect(result.resources.menu?.status).toBe('skipped')
     expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Composer.*not configured, skipped/u))
     expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Menus.*not configured, skipped/u))
   })
