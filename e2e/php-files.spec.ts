@@ -63,6 +63,14 @@ function stampOf(): string {
   return `${Date.now()}${process.hrtime.bigint() % 1000n}`
 }
 
+// The tests share one site: what an earlier test changed there leaves the resource drifted since
+// its last push, which a fresh checkout's push refuses to overwrite. An empty push records a clean
+// starting point (--no-prune: the empty directory would otherwise be refused).
+test.beforeEach(async ({runCli}) => {
+  await runCli(['api', 'push', '--overwrite', '--no-prune'])
+  await runCli(['hook', 'push', '--overwrite', '--no-prune'])
+})
+
 for (const kind of ['api', 'hook'] as const) {
   test.describe(`lps ${kind}`, () => {
     test('rm removes one file from WordPress, refuses without --yes, and reports a file that is not there', async ({

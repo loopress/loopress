@@ -9,6 +9,13 @@ type WpPage = { id: number; slug: string };
 // instance until the afterEach below deletes them.
 let slug: string;
 
+// The tests share one site: what an earlier test changed there leaves the resource drifted since
+// its last push, which a fresh checkout's push refuses to overwrite. An empty push records a clean
+// starting point.
+test.beforeEach(async ({ runCli }) => {
+	await runCli(["page", "push", "--overwrite"]);
+});
+
 test.beforeEach(() => {
 	slug = `e2e-page-${Date.now()}`;
 });
@@ -206,7 +213,7 @@ test("runs shortcodes in the page, including one that nests the_content", async 
 			"",
 		].join("\n"),
 	);
-	expect((await runCli(["hook", "push"])).exitCode).toBe(0);
+	expect((await runCli(["hook", "push", "--overwrite"])).exitCode).toBe(0);
 
 	try {
 		writePage(projectDir, slug, `<!-- status: publish -->\n[e2e_wrap_${stamp}]<span id="e2e-inner">inner</span>[/e2e_wrap_${stamp}]\n`);
