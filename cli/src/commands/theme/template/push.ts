@@ -7,6 +7,7 @@ import {hasExclusions, isExcluded} from '../../../lib/exclude.js'
 import {errorMessage} from '../../../lib/narrow.js'
 import {logChanges, type PushChange, pushChanges, PushCommand} from '../../../lib/push-command.js'
 import {childThemeSnapshotState} from '../../../lib/resource-state.js'
+import {sendSiteSnapshot} from '../../../lib/site-snapshots.js'
 import {readSnapshot, writeSnapshot} from '../../../lib/snapshot-store.js'
 import {formatPageProblems} from '../../../utils/page-format.js'
 import {pluralize} from '../../../utils/pluralize.js'
@@ -214,14 +215,14 @@ export default class Push extends PushCommand {
       }
 
       const beforeCss = cssBeforePush(beforeState, before.css !== undefined, previous)
-      await writeSnapshot({
+      const snapshot = {
         afterState: childThemeSnapshotState(after),
         beforeState,
-        environment,
         payload: {afterCss: css, ...(beforeCss && {beforeCss})},
         resource: CHILD_THEME_RESOURCE,
-        rootDir,
-      })
+      }
+      await writeSnapshot({...snapshot, environment, rootDir})
+      await sendSiteSnapshot(this.siteSnapshots, snapshot)
     } catch (error) {
       this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
     }

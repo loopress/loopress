@@ -31,7 +31,7 @@ describe('template push', () => {
     const {log} = silenceLogs(cmd)
     ;(cmd as unknown as {logSpy: typeof log}).logSpy = log
     const internals = cmd as unknown as PushInternals
-    internals.wpClient = {get: vi.fn().mockResolvedValue(child), put}
+    internals.wpClient = {get: vi.fn().mockResolvedValue(child), post: vi.fn().mockResolvedValue({}), put}
     internals.siteConfig = makeEnv('local')
     internals.recordSuccess = async () => {}
     internals.localConfig = {rootDir: dir}
@@ -169,12 +169,13 @@ describe('template push', () => {
 
     it('leaves the active theme alone without it', async () => {
       const cmd = makeCommand(vi.fn().mockResolvedValue(inactive))
-      const post = vi.fn()
+      const post = vi.fn().mockResolvedValue({})
       cmd.wpClient.post = post
 
       const result = await cmd.run()
 
-      expect(post).not.toHaveBeenCalled()
+      // Only the rollback snapshot goes out, never the activation.
+      expect(post.mock.calls.map(([path]: unknown[]) => path)).toEqual(['loopress/v1/snapshots'])
       expect(result).toMatchObject({active: false})
     })
 

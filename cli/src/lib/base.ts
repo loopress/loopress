@@ -20,6 +20,7 @@ import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
 import {getResourceStateProvider} from './resource-state.js'
 import {isAppPasswordStale, rotateAppPassword} from './rotate-app-password.js'
+import {type SiteContext} from './site-snapshots.js'
 import {withoutSpinner} from './spinner.js'
 import {WpClient} from './wp-client.js'
 
@@ -94,6 +95,13 @@ export abstract class LoopressCommand extends Command {
 
   protected get rootDir(): string {
     return this.localConfig.rootDir ?? '.'
+  }
+
+  // Where the site-side snapshots are read and written (see lib/site-snapshots.ts).
+  protected get siteSnapshots(): SiteContext {
+    return {siteUrl: this.siteConfig.url, warn: (message) => {
+        this.warn(message)
+      }, wp: this.wp}
   }
 
   protected get wp(): WpClient {

@@ -13,12 +13,15 @@ import {isInteractive} from './interactive.js'
 import {errorMessage} from './narrow.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 import {materializeSnapshot} from './rollback-materialize.js'
-import {listSnapshots, readSnapshot, recordToState, type Snapshot, type SnapshotSummary} from './snapshot-store.js'
+import {clearSiteSnapshots, listSnapshotsWithSite, readSnapshotWithSite} from './site-snapshots.js'
+import {clearSnapshots, recordToState, type Snapshot, type SnapshotSummary} from './snapshot-store.js'
 import {type WpClient} from './wp-client.js'
 
 const c = ux.colorize
 
 export type RollbackResult = {
+  // `--clear`: how many snapshots were deleted here and on the site (undefined: the site cannot store any).
+  cleared?: {local: number; site: number | undefined}
   // Present only when the environment's current state didn't match what the original push
   // expected to leave behind, i.e. something else touched it since. Surfaced in the structured
   // (--json/MCP) result too, not just the human-readable log, so a caller reviewing a preview
@@ -27,7 +30,7 @@ export type RollbackResult = {
   id?: string
   restored?: {added: string[]; changed: string[]; removed: string[]}
   snapshots?: SnapshotSummary[]
-  status: 'dry-run' | 'listed' | 'no-op' | 'success'
+  status: 'cleared' | 'dry-run' | 'listed' | 'no-op' | 'success'
 }
 
 function summarize(diff: StateDiff): {added: string[]; changed: string[]; removed: string[]} {
@@ -94,11 +97,13 @@ export function resourceRollbackCommand(
       `$ lps ${command} rollback --list`,
       `$ lps ${command} rollback --to 1732000000000`,
       `$ lps ${command} rollback --dry-run`,
+      `$ lps ${command} rollback --clear`,
     ]
 
     static override flags = {
       ...LoopressCommand.dryRunFlag,
       ...LoopressCommand.yesFlag,
+      clear: Flags.boolean({description: 'Delete the snapshots of this resource, on this machine and on the site, instead of rolling back'}),
       list: Flags.boolean({description: 'List available snapshots instead of rolling back'}),
       to: Flags.string({description: 'Roll back to this snapshot id instead of the most recent one'}),
       ...(options.downgrades && {
@@ -111,8 +116,16 @@ export function resourceRollbackCommand(
       const provider = options.provider ?? getResourceStateProvider(resource)
       const rootDir = resolve(process.cwd(), this.rootDir)
 
+      if (flags.clear) {
+        const local = await clearSnapshots(rootDir, resource, this.siteConfig.name)
+        const site = await clearSiteSnapshots(this.siteSnapshots, resource)
+        const onSite = site === undefined ? '' : ` and ${site} on ${this.siteConfig.url}`
+        this.log(`Deleted ${local} snapshot(s) on this machine${onSite}.`)
+        return {cleared: {local, site}, snapshots: [], status: 'cleared'}
+      }
+
       if (flags.list) {
-        const snapshots = await listSnapshots(rootDir, resource, this.siteConfig.name)
+        const snapshots = await listSnapshotsWithSite(this.siteSnapshots, rootDir, resource, this.siteConfig.name)
         this.renderList(snapshots)
         return {snapshots, status: 'listed'}
       }
@@ -121,7 +134,7 @@ export function resourceRollbackCommand(
 
       let snapshot
       try {
-        snapshot = await readSnapshot(rootDir, resource, this.siteConfig.name, flags.to)
+        snapshot = await readSnapshotWithSite(this.siteSnapshots, rootDir, resource, this.siteConfig.name, flags.to)
       } catch (error) {
         // snapshot-store names the command after the snapshot resource (`theme-style`).
         this.error(errorMessage(error).split(`lps ${resource} `).join(`lps ${command} `))

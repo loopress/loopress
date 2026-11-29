@@ -24,6 +24,7 @@ Plugins, theme versions and Composer go through the site's Composer: the rollbac
 |------|-------------|
 | `--list` | List the available snapshots (id, timestamp, environment) instead of rolling back |
 | `--to <id>` | Restore this snapshot instead of the most recent one |
+| `--clear` | Delete the snapshots of this resource, on your machine and on the site, instead of rolling back |
 | `--dry-run` / `-d` | Show what would be restored without changing anything |
 | `--yes` / `-y` | Roll back even if the environment changed since that push |
 | `--force` | Plugins, theme versions and Composer: roll back even when it downgrades a package |
@@ -31,11 +32,21 @@ Plugins, theme versions and Composer go through the site's Composer: the rollbac
 
 ## Where snapshots live
 
-Snapshots are written on the machine that ran the push, in `.loopress/snapshots/<resource>/<environment>/` at the root of your project. The next push also reads the latest one to detect [changes made outside Loopress](/concepts/#changes-made-outside-loopress) since then. The CLI keeps the last 10 per resource and environment, pruning the oldest. The `.loopress/` directory ignores itself in Git, so snapshots are never committed.
+After a push, the CLI saves the snapshot twice:
 
-A push run in CI therefore saves its snapshot on the runner, where it disappears with the job. To undo a CI deploy, revert the commit and let the pipeline push again.
+- **On your machine**, in `.loopress/snapshots/<resource>/<environment>/` at the root of your project. It is a cache: the `.loopress/` directory ignores itself in Git, so snapshots are never committed.
+- **On the site**, in a table of the Loopress plugin (admin capability only). Each row carries the site's URL, so a site cloned by your host never uses the rows of the original. The last 10 per resource are kept, and a snapshot above 1 MiB is not stored there (the CLI warns, the local copy stays).
 
-The outside-edit check still works there, at resource level: with no snapshot on the runner, the push reads the site's push log (`GET loopress/v1/pushes`) and refuses to overwrite a resource (ACF, menus, post types, taxonomies, post meta, roles, forms) that changed on the site since its last push, when the push would change at least one of its objects. The message names the last push, its Application Password, and the fix: pull to keep the change, or pass `--overwrite`. A plugin too old to report this only prints a warning. Options and theme styles have no fingerprint, so they stay unchecked in CI.
+`rollback` and `rollback --list` read your machine first and fall back to the site when it has none. So you can roll back from a CI job, from a teammate's laptop, from a fresh checkout, or after a push made through the MCP server (which runs from a temporary copy of the project):
+
+```bash
+lps option rollback --list --env production   # the snapshots kept on the site
+lps option rollback --env production --yes
+```
+
+The same fallback feeds the check for [changes made outside Loopress](/concepts/#changes-made-outside-loopress): a push from CI compares the site with the state the latest push left, whoever made it, and refuses to overwrite a wp-admin edit (`--overwrite` to force it). When the site holds no snapshot for the resource yet, a CI push falls back to the site's push log (`GET loopress/v1/pushes`), at resource level: it refuses to overwrite a resource (ACF, menus, post types, taxonomies, post meta, roles, forms) that changed since its last push, when the push would change at least one of its objects. A plugin too old to know either only prints a warning, and the CLI keeps its local snapshots.
+
+An option snapshot holds the values the push replaced, an API key included. They already sit in the same database, but a rotated key stays in the last snapshots: empty them with `lps <resource> rollback --clear`, which deletes the snapshots of that resource on your machine and on the site. Options listed in `exclude` in `loopress.json` are never snapshotted. App builds keep their snapshot on your machine only (a build is larger than a site snapshot may be).
 
 ## How a rollback is applied
 

@@ -1,0 +1,118 @@
+import {mkdtempSync, rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import {
+  clearSiteSnapshots,
+  listSnapshotsWithSite,
+  readSnapshotWithSite,
+  resetSiteSnapshotWarning,
+  sendSiteSnapshot,
+  type SiteContext,
+} from '../../src/lib/site-snapshots.js'
+import {writeSnapshot} from '../../src/lib/snapshot-store.js'
+import {type WpClient} from '../../src/lib/wp-client.js'
+
+// What got throws on a plain HTTP error: the status sits on the cause's response.
+function httpError(statusCode: number, body: Record<string, unknown> = {}): Error {
+  return new Error(`Request failed (${statusCode})`, {cause: {response: {body: JSON.stringify(body), statusCode}}})
+}
+
+function context(wp: Partial<Record<'delete' | 'get' | 'post', ReturnType<typeof vi.fn>>>) {
+  const warn = vi.fn<(message: string) => void>()
+  const ctx: SiteContext = {siteUrl: 'https://acme.com', warn(message) { warn(message) }, wp: wp as unknown as WpClient}
+  return Object.assign(ctx, {warnings: warn})
+}
+
+const ROW = {after: {a: 2}, before: {a: 1}, createdAt: '2026-11-29T10:00:00Z', id: 7, payload: null, resource: 'option'}
+
+describe('site-snapshots', () => {
+  let rootDir: string
+
+  beforeEach(() => {
+    rootDir = mkdtempSync(join(tmpdir(), 'lps-site-snapshots-'))
+    resetSiteSnapshotWarning()
+  })
+
+  afterEach(() => {
+    rmSync(rootDir, {force: true, recursive: true})
+  })
+
+  it('sends the before and after states of a push', async () => {
+    const post = vi.fn().mockResolvedValue({})
+    await sendSiteSnapshot(context({post}), {afterState: new Map([['a', 2]]), beforeState: new Map([['a', 1]]), resource: 'option'})
+
+    expect(post).toHaveBeenCalledWith('loopress/v1/snapshots', {after: {a: 2}, before: {a: 1}, resource: 'option'})
+  })
+
+  it('warns once, whatever the number of calls, against a plugin without the routes', async () => {
+    const post = vi.fn().mockRejectedValue(httpError(404, {code: 'rest_no_route'}))
+    const ctx = context({post})
+    const snapshot = {afterState: new Map(), beforeState: new Map(), resource: 'option'}
+
+    await sendSiteSnapshot(ctx, snapshot)
+    await sendSiteSnapshot(ctx, snapshot)
+
+    expect(ctx.warnings).toHaveBeenCalledTimes(1)
+    expect(ctx.warnings).toHaveBeenCalledWith(expect.stringContaining('without site-side snapshots'))
+  })
+
+  it('only warns when the site refuses the snapshot', async () => {
+    const ctx = context({post: vi.fn().mockRejectedValue(httpError(413, {error: 'Snapshot too large'}))})
+
+    await sendSiteSnapshot(ctx, {afterState: new Map(), beforeState: new Map(), resource: 'option'})
+
+    expect(ctx.warnings).toHaveBeenCalledWith(expect.stringContaining('Could not store the rollback snapshot on https://acme.com'))
+  })
+
+  it('reads the latest snapshot from the site when there is no local one', async () => {
+    const get = vi.fn().mockImplementation(async (path: string) =>
+      path.startsWith('loopress/v1/snapshots?') ? {snapshots: [{createdAt: ROW.createdAt, id: 7}]} : ROW,
+    )
+
+    const snapshot = await readSnapshotWithSite(context({get}), rootDir, 'option', 'production')
+
+    expect(get).toHaveBeenCalledWith('loopress/v1/snapshots?resource=option', expect.anything())
+    expect(snapshot).toMatchObject({afterState: {a: 2}, beforeState: {a: 1}, id: '7', resource: 'option'})
+  })
+
+  it('prefers the local snapshot and never asks the site', async () => {
+    const get = vi.fn()
+    const id = await writeSnapshot({afterState: new Map(), beforeState: new Map(), environment: 'production', resource: 'option', rootDir})
+
+    const snapshot = await readSnapshotWithSite(context({get}), rootDir, 'option', 'production')
+
+    expect(snapshot.id).toBe(id)
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('keeps the "no snapshots" error when the site has none either', async () => {
+    const get = vi.fn().mockResolvedValue({snapshots: []})
+
+    await expect(readSnapshotWithSite(context({get}), rootDir, 'option', 'production')).rejects.toThrow(/No snapshots found for "option"/u)
+  })
+
+  it('never restores a snapshot of another resource by id', async () => {
+    const get = vi.fn().mockResolvedValue({...ROW, resource: 'snippet'})
+
+    await expect(readSnapshotWithSite(context({get}), rootDir, 'option', 'production', '7')).rejects.toThrow(/not found/u)
+  })
+
+  it('lists the site copies when there is no local one, and nothing against an old plugin', async () => {
+    const list = context({get: vi.fn().mockResolvedValue({snapshots: [{createdAt: ROW.createdAt, id: 7}]})})
+    expect(await listSnapshotsWithSite(list, rootDir, 'option', 'production')).toEqual([
+      {createdAt: ROW.createdAt, environment: 'https://acme.com', id: '7', resource: 'option'},
+    ])
+
+    const old = context({get: vi.fn().mockRejectedValue(httpError(404, {code: 'rest_no_route'}))})
+    expect(await listSnapshotsWithSite(old, rootDir, 'option', 'production')).toEqual([])
+  })
+
+  it('clears the site snapshots of one resource', async () => {
+    const del = vi.fn().mockResolvedValue({deleted: 3})
+
+    expect(await clearSiteSnapshots(context({delete: del}), 'option')).toBe(3)
+    expect(del).toHaveBeenCalledWith('loopress/v1/snapshots?resource=option')
+  })
+})

@@ -200,3 +200,10 @@ export async function pruneSnapshots(rootDir: string, resource: string, environm
   const stale = summaries.slice(retain)
   await Promise.all(stale.map(async (summary) => rm(snapshotPath(rootDir, resource, environment, summary.id), {force: true})))
 }
+
+// `rollback --clear`: forgets this environment's local snapshots of `resource`. Returns how many.
+export async function clearSnapshots(rootDir: string, resource: string, environment: string): Promise<number> {
+  const summaries = await listSnapshots(rootDir, resource, environment)
+  await rm(snapshotsDir(rootDir, resource, environment), {force: true, recursive: true})
+  return summaries.length
+}

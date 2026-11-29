@@ -336,7 +336,7 @@ describe('PushCommand', () => {
     describe('with no baseline on this machine (CI)', () => {
       const lastPush = {appPassword: 'CI', at: new Date(Date.now() - 2 * 86_400_000).toISOString()}
 
-      async function ci(options: {get: () => Promise<unknown>; local?: Array<[string, unknown]>; overwrite?: boolean; remote?: Array<[string, unknown]>}) {
+      async function ci(options: {get: (path: string) => Promise<unknown>; local?: Array<[string, unknown]>; overwrite?: boolean; remote?: Array<[string, unknown]>}) {
         const cmd = make(false, SITE)
         cmd.setRootDir(rootDir)
         cmd.setId('snippet:push')
@@ -373,6 +373,23 @@ describe('PushCommand', () => {
 
       it('goes on with --overwrite', async () => {
         await expect((await ci({get: log(true), overwrite: true})).promise).resolves.toBeDefined()
+      })
+
+      describe('with a snapshot on the site', () => {
+        const row = (after: Record<string, unknown>) => ({after, before: {}, createdAt: '2026-11-29T10:00:00Z', id: 4, payload: null, resource: 'snippet'})
+        const site = (after: Record<string, unknown>) => async (path: string) =>
+          path.startsWith('loopress/v1/snapshots?') ? {snapshots: [{createdAt: '2026-11-29T10:00:00Z', id: 4}]} : row(after)
+
+        it('uses it as the baseline, not the push log', async () => {
+          // The site still holds what the last push left: nothing was edited, whatever the log says.
+          const {promise} = await ci({get: site({1: {name: 'site'}})})
+          await expect(promise).resolves.toBeDefined()
+        })
+
+        it('refuses to overwrite what changed since that push', async () => {
+          const {promise} = await ci({get: site({1: {name: 'pushed'}})})
+          await expect(promise).rejects.toThrow(/Changed on https:\/\/example\.com outside Loopress .* would overwrite: 1/u)
+        })
       })
     })
 
