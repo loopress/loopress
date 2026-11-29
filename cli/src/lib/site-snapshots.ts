@@ -51,10 +51,15 @@ export async function sendSiteSnapshot(
   context: SiteContext,
   snapshot: {afterState: ResourceState; beforeState: ResourceState; payload?: Record<string, unknown>; resource: string},
 ): Promise<void> {
+  const after = stateToRecord(snapshot.afterState)
+  const before = stateToRecord(snapshot.beforeState)
+  // A push that changed nothing is no restore point, and ten of them would push the real ones out.
+  if (JSON.stringify(after) === JSON.stringify(before) && !snapshot.payload) return
+
   try {
     await context.wp.post(ROUTE, {
-      after: stateToRecord(snapshot.afterState),
-      before: stateToRecord(snapshot.beforeState),
+      after,
+      before,
       resource: snapshot.resource,
       ...(snapshot.payload && {payload: snapshot.payload}),
     })

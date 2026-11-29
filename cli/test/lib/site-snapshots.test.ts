@@ -46,10 +46,17 @@ describe('site-snapshots', () => {
     expect(post).toHaveBeenCalledWith('loopress/v1/snapshots', {after: {a: 2}, before: {a: 1}, resource: 'option'})
   })
 
+  it('sends nothing for a push that changed nothing', async () => {
+    const post = vi.fn()
+    await sendSiteSnapshot(context({post}), {afterState: new Map([['a', 1]]), beforeState: new Map([['a', 1]]), resource: 'option'})
+
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('warns once, whatever the number of calls, against a plugin without the routes', async () => {
     const post = vi.fn().mockRejectedValue(httpError(404, {code: 'rest_no_route'}))
     const ctx = context({post})
-    const snapshot = {afterState: new Map(), beforeState: new Map(), resource: 'option'}
+    const snapshot = {afterState: new Map([['a', 2]]), beforeState: new Map([['a', 1]]), resource: 'option'}
 
     await sendSiteSnapshot(ctx, snapshot)
     await sendSiteSnapshot(ctx, snapshot)
@@ -61,7 +68,7 @@ describe('site-snapshots', () => {
   it('only warns when the site refuses the snapshot', async () => {
     const ctx = context({post: vi.fn().mockRejectedValue(httpError(413, {error: 'Snapshot too large'}))})
 
-    await sendSiteSnapshot(ctx, {afterState: new Map(), beforeState: new Map(), resource: 'option'})
+    await sendSiteSnapshot(ctx, {afterState: new Map([['a', 2]]), beforeState: new Map([['a', 1]]), resource: 'option'})
 
     expect(ctx.warnings).toHaveBeenCalledWith(expect.stringContaining('Could not store the rollback snapshot on https://acme.com'))
   })

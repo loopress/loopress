@@ -228,6 +228,11 @@ describe('acf push', () => {
       return {cmd, get, logs, post}
     }
 
+    // The writes to ACF's routes, not the rollback snapshot sent after them.
+    function pushes(post: ReturnType<typeof vi.fn>): unknown[][] {
+      return post.mock.calls.filter(([path]: unknown[]) => path !== 'loopress/v1/snapshots')
+    }
+
     function writeObject(type: string, key: string): void {
       mkdirSync(join(dir, 'acf', type), {recursive: true})
       writeFileSync(join(dir, 'acf', type, `${key}.json`), JSON.stringify({key, title: key}))
@@ -242,7 +247,7 @@ describe('acf push', () => {
 
       expect(post).toHaveBeenCalledWith('loopress/v1/acf/field-groups', {key: 'group_1', title: 'group_1'})
       expect(post).toHaveBeenCalledWith('loopress/v1/acf/taxonomies', {key: 'taxonomy_1', title: 'taxonomy_1'})
-      expect(post).toHaveBeenCalledTimes(2)
+      expect(pushes(post)).toHaveLength(2)
       expect(logs.log).toHaveBeenCalledWith('Pushing ACF configuration to https://acme.com')
       expect(logs.log).toHaveBeenCalledWith(`ACF path: ${join(dir, 'acf')}`)
       expect(logs.log).toHaveBeenCalledWith('Found 1 field-groups to push')
@@ -256,7 +261,7 @@ describe('acf push', () => {
 
       await cmd.run()
 
-      expect(post).toHaveBeenCalledTimes(1)
+      expect(pushes(post)).toHaveLength(1)
       expect(post).toHaveBeenCalledWith('loopress/v1/acf/taxonomies', {key: 'taxonomy_1', title: 'taxonomy_1'})
     })
 
