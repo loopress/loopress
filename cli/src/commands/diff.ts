@@ -117,16 +117,17 @@ export default class Diff extends DiffCommand {
     }
   }
 
-  // A resource the site can't hold is skipped when the project doesn't use it, and also when it
-  // does with --skip-unsupported, which then reports why instead of "not configured".
+  // A resource the project doesn't use is skipped, "not configured" as `lps push` says: what the
+  // site has for it (its composer files, its menu locations) is not drift. A resource the site
+  // can't hold is skipped too with --skip-unsupported, which then reports why.
   private withSiteSkip(
     target: DiffTarget,
     lacking: undefined | {missing: MissingIntegration; site: string},
     used: boolean,
     skipUnsupported: boolean,
   ): DiffTarget {
-    if (!lacking) return target
     if (!used) return {...target, skip: true}
+    if (!lacking) return target
     if (!skipUnsupported) {
       return {...target, unsupportedError: `Not supported by ${lacking.site}: ${lacking.missing.reason}. Pass --skip-unsupported to leave it out of the comparison.`}
     }
