@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\Tests\Unit\Snapshots\RestApi;
+
+use Brain\Monkey;
+use Loopress\Snapshots\RestApi\SnapshotsController;
+use Loopress\Snapshots\SnapshotStore;
+use Loopress\Snapshots\SnapshotTooLargeException;
+use Loopress\Tests\Stubs\FakeLockWpdb;
+use Loopress\Tests\Stubs\RestRequest;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+
+class SnapshotsControllerTest extends TestCase
+{
+    private SnapshotStore&MockObject $store;
+    private SnapshotsController $controller;
+    private FakeLockWpdb $wpdb;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Monkey\setUp();
+        $this->store      = $this->createMock(SnapshotStore::class);
+        $this->controller = new SnapshotsController($this->store);
+        $this->wpdb       = new FakeLockWpdb();
+        $GLOBALS['wpdb']  = $this->wpdb;
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['wpdb']);
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    public function test_stores_a_snapshot_under_the_lock_and_releases_it(): void
+    {
+        $this->store->expects($this->once())->method('add')->with('acf', ['a' => 1], ['a' => 2], null)->willReturn(['id' => 4, 'resource' => 'acf', 'createdAt' => 'now']);
+
+        $response = $this->controller->store($this->request(['resource' => 'acf', 'before' => ['a' => 1], 'after' => ['a' => 2]]));
+
+        $this->assertSame(201, $response->status);
+        $this->assertSame([
+            "SELECT GET_LOCK('wp_loopress_snapshots_write', 10)",
+            "SELECT RELEASE_LOCK('wp_loopress_snapshots_write')",
+        ], $this->wpdb->queries);
+    }
+
+    public function test_answers_503_without_writing_when_the_lock_is_held(): void
+    {
+        $this->wpdb->lockResult = '0';
+        $this->store->expects($this->never())->method('add');
+
+        $this->assertSame(503, $this->controller->store($this->request(['resource' => 'acf', 'before' => [], 'after' => []]))->status);
+    }
+
+    public function test_rejects_a_body_without_before_and_after_objects(): void
+    {
+        $this->store->expects($this->never())->method('add');
+
+        $this->assertSame(400, $this->controller->store($this->request(['resource' => 'acf', 'before' => [], 'after' => 'x']))->status);
+    }
+
+    public function test_answers_413_for_a_snapshot_over_the_cap(): void
+    {
+        $this->store->method('add')->willThrowException(new SnapshotTooLargeException(2_000_000));
+
+        $response = $this->controller->store($this->request(['resource' => 'option:push', 'before' => [], 'after' => []]));
+
+        $this->assertSame(413, $response->status);
+        $this->assertCount(2, $this->wpdb->queries);
+        $this->assertStringStartsWith('SELECT RELEASE_LOCK', $this->wpdb->queries[1]);
+    }
+
+    public function test_answers_500_when_the_store_fails(): void
+    {
+        $this->store->method('add')->willThrowException(new \RuntimeException('The snapshot could not be stored'));
+        $this->store->method('clear')->willThrowException(new \RuntimeException('The snapshots could not be deleted'));
+
+        $this->assertSame(500, $this->controller->store($this->request(['resource' => 'acf', 'before' => [], 'after' => []]))->status);
+        $this->assertSame(500, $this->controller->clear(RestRequest::with([]))->status);
+    }
+
+    public function test_shows_404_for_an_unknown_snapshot(): void
+    {
+        $this->store->method('find')->with(9)->willReturn(null);
+
+        $this->assertSame(404, $this->controller->show(RestRequest::with(['id' => '9']))->status);
+    }
+
+    public function test_lists_and_clears_by_resource(): void
+    {
+        $this->store->expects($this->once())->method('list')->with('acf')->willReturn([]);
+        $this->store->expects($this->once())->method('clear')->with(null)->willReturn(3);
+
+        $this->assertSame(200, $this->controller->list(RestRequest::with(['resource' => 'acf']))->status);
+        $this->assertSame(['deleted' => 3], $this->controller->clear(RestRequest::with([]))->data);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function request(array $body): \WP_REST_Request
+    {
+        $request = RestRequest::with(['resource' => $body['resource']]);
+        $request->set_json_params($body);
+
+        return $request;
+    }
+}
