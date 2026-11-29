@@ -130,7 +130,7 @@ class PushLog
             $stored = $log['fingerprints'][$resource] ?? null;
             $drift  = null;
             if ($stored !== null && $this->comparable($stored)) {
-                $now   = $this->fingerprint($resource);
+                $now   = $this->fingerprint($resource, true);
                 $drift = $now === null ? null : $now !== $stored['hash'];
             }
 
@@ -223,7 +223,7 @@ class PushLog
         return false;
     }
 
-    private function fingerprint(string $command): ?string
+    private function fingerprint(string $command, bool $failOnError = false): ?string
     {
         $routes = self::resources()[$command]['routes'] ?? [];
         if ($routes === []) {
@@ -232,10 +232,17 @@ class PushLog
 
         // The same responses the CLI reads, errors included: a route answering the same error
         // twice (ACF not active, say) is stable, one that starts or stops failing is a change.
-        $data = array_map(
-            static fn(string $route): mixed => rest_do_request(new WP_REST_Request('GET', '/loopress/v1' . $route))->get_data(),
-            $routes,
-        );
+        // Comparing for drift ($failOnError), an error means the current state could not be read
+        // (a scheduled run has no admin session, so a manage_options route answers 403): unknown,
+        // never a hash of the error body that would differ from the one stored at push time.
+        $data = [];
+        foreach ($routes as $route) {
+            $response = rest_do_request(new WP_REST_Request('GET', '/loopress/v1' . $route));
+            if ($failOnError && $response->is_error()) {
+                return null;
+            }
+            $data[] = $response->get_data();
+        }
 
         // A change detector, not a security boundary, but sha256 costs nothing over md5 here.
         return hash('sha256', (string) wp_json_encode($data));

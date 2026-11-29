@@ -19,6 +19,7 @@ class PushLogTest extends TestCase
 
     /** @var array<string, mixed> What each loopress/v1 GET route currently answers. */
     private array $routes = [];
+    private bool $denied = false;
 
     private string $homeUrl = 'https://prod.test';
 
@@ -40,7 +41,9 @@ class PushLogTest extends TestCase
         Functions\when('rest_get_authenticated_app_password')->justReturn(null);
         Functions\when('wp_json_encode')->alias(static fn (mixed $data): string|false => json_encode($data));
         Functions\when('rest_do_request')->alias(
-            fn (WP_REST_Request $request): WP_REST_Response => new WP_REST_Response($this->routes[$request->get_route()] ?? null),
+            fn (WP_REST_Request $request): WP_REST_Response => $this->denied
+                ? new WP_REST_Response(['code' => 'rest_forbidden'], 403)
+                : new WP_REST_Response($this->routes[$request->get_route()] ?? null),
         );
     }
 
@@ -88,6 +91,20 @@ class PushLogTest extends TestCase
         // A new push takes the changed state as the new baseline.
         $log->record('menu:push');
         $this->assertFalse($log->summary()['resources'][0]['drift']);
+    }
+
+    public function test_drift_is_unknown_when_the_current_state_cannot_be_read(): void
+    {
+        $this->routes['/loopress/v1/menus'] = [['slug' => 'main', 'revision' => 'a']];
+        $log = new PushLog($this->lockPath);
+        $log->record('menu:push');
+
+        // A scheduled run has no admin session: the route answers 403, which is not a change.
+        $this->denied = true;
+        $this->assertNull($log->summary()['resources'][0]['drift']);
+
+        $this->routes['/loopress/v1/menus'] = [['slug' => 'main', 'revision' => 'b']];
+        $this->assertNull($log->summary()['resources'][0]['drift']);
     }
 
     public function test_drift_is_unknown_for_a_resource_without_routes(): void
