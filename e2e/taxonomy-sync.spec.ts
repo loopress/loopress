@@ -28,6 +28,7 @@ test.afterEach(async ({runCli}) => {
 // push records a clean starting point.
 test.beforeEach(async ({runCli}) => {
   await runCli(['taxonomy', 'push', '--overwrite'])
+  await runCli(['cpt', 'push', '--overwrite'])
 })
 
 test('pushes a taxonomy attached to posts, WordPress registers it and accepts terms in it', async ({projectDir, request, runCli, wp}) => {
