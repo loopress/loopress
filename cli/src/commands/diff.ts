@@ -59,7 +59,7 @@ export default class Diff extends DiffCommand {
           if (provider.resource === 'api') targets.push(this.namespaceTarget(sides))
           return targets.map(async (target) => {
             const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
-            return this.withSiteSkip(target, lacking, await this.projectUses(provider), skipUnsupported)
+            return this.withSiteSkip(target, lacking, await this.projectUses(provider), {againstWp: Boolean(sides.againstWp), skipUnsupported})
           })
         }),
       )),
@@ -82,7 +82,7 @@ export default class Diff extends DiffCommand {
   private async composerSiteTarget(sides: DiffSides, skipUnsupported: boolean): Promise<DiffTarget> {
     const lacking = await this.siteMissing((capabilities) => missingModule('dependencies', 'Composer files', capabilities), sides)
     const used = existsSync(resolve(process.cwd(), this.rootDir, 'composer.json'))
-    return this.withSiteSkip(this.composerTarget(sides), lacking, used, skipUnsupported)
+    return this.withSiteSkip(this.composerTarget(sides), lacking, used, {againstWp: Boolean(sides.againstWp), skipUnsupported})
   }
 
   // Tells apart a resource the project doesn't use from one it does, for the ones a site can lack:
@@ -123,8 +123,11 @@ export default class Diff extends DiffCommand {
     target: DiffTarget,
     lacking: undefined | {missing: MissingIntegration; site: string},
     used: boolean,
-    skipUnsupported: boolean,
+    {againstWp, skipUnsupported}: {againstWp: boolean; skipUnsupported: boolean},
   ): DiffTarget {
+    // Unused by the project: `lps push` skips it as not configured, so what the site holds is not drift.
+    // Two environments compared with each other don't involve the project's files.
+    if (!used && !againstWp) return {...target, skip: true}
     if (!lacking) return target
     if (!used) return {...target, skip: true}
     if (!skipUnsupported) {

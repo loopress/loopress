@@ -125,6 +125,8 @@ lps diff --only snippet --only acf
 lps diff --skip composer
 ```
 
+A resource your project does not use (no `composer.json`, no `menus/` directory, and so on) is reported as `not configured, skipped`, like `lps push` does, and is never drift: what the site holds for it is not compared. Compared with `--against`, nothing is skipped this way.
+
 | Flag | Description |
 |------|-------------|
 | `--against <env>` | Compare the target environment with this second environment instead of local files |

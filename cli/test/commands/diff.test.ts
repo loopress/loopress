@@ -87,6 +87,15 @@ function make(argv: string[], get: ReturnType<typeof vi.fn>, capabilities = make
   return {cmd, logs}
 }
 
+// A project that uses every resource (a directory with something in it), as `lps push` and
+// `lps diff` only compare the resources the project uses.
+function useEveryResource() {
+  for (const name of ['acf', 'api', 'blocks', 'cpt', 'forms', 'hooks', 'meta', 'options', 'pages', 'patterns', 'roles', 'snippets', 'taxonomies']) {
+    mkdirSync(join(dir, name), {recursive: true})
+    writeFileSync(join(dir, name, '.keep'), '')
+  }
+}
+
 describe('diff', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -135,6 +144,7 @@ describe('diff', () => {
   })
 
   it('reports a namespace drift between the site and loopress.json defaults', async () => {
+    useEveryResource()
     const baseline = baselineGet()
     const get = vi.fn(async (path: string) => (path === 'loopress/v1/api-namespace' ? {namespace: 'old-api/v1'} : baseline(path)))
     const {cmd} = make([], get)
@@ -160,6 +170,7 @@ describe('diff', () => {
   })
 
   it('tallies changed and removed counts accurately, not just added', async () => {
+    useEveryResource()
     mkdirSync(join(dir, 'acf', 'field-groups'), {recursive: true})
     writeFileSync(join(dir, 'acf', 'field-groups', '.keep'), '')
     writeFileSync(join(dir, 'acf', 'field-groups', 'group_1.json'), JSON.stringify({key: 'group_1', title: 'Old'}))
@@ -180,11 +191,12 @@ describe('diff', () => {
 
     expect(result.resources.acf?.changed.map((c) => c.id)).toEqual(['field-groups/group_1'])
     expect(result.resources.form?.removed).toEqual(['9'])
-    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('19 compared: 1 changed, 0 added, 1 removed'))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('16 compared: 1 changed, 0 added, 1 removed'))
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('~ field-groups/group_1'))
   })
 
   it('isolates a failing resource but still exits non-zero so a CI gate never passes on it', async () => {
+    useEveryResource()
     const get = vi.fn(async (path: string) => {
       if (path === 'loopress/v1/snippets') throw new Error('boom')
       if (path === 'loopress/v1/menu-locations') return {}
@@ -206,7 +218,7 @@ describe('diff', () => {
     expect(result.resources.form?.added).toEqual([]) // the other resources still ran
     expect(process.exitCode).toBe(2) // 2 = inconclusive, distinct from 1 = drift
     // 16, not 17: the failed resource is excluded from "compared".
-    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('18 compared: 0 changed, 0 added, 0 removed'))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('15 compared: 0 changed, 0 added, 0 removed'))
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('inconclusive'))
   })
 
@@ -244,6 +256,44 @@ describe('diff', () => {
     expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Hooks.*not configured, skipped/u))
   })
 
+  it('skips composer and menus the project does not use, though the site holds them', async () => {
+    rmSync(join(dir, 'composer.json'))
+    rmSync(join(dir, 'menus'), {force: true, recursive: true})
+    const get = vi.fn(async (path: string) => {
+      if (path === 'loopress/v1/menu-locations') return {primary: 1}
+      if (path === 'loopress/v1/composer/json') return {composerJson: '{"require":{}}'}
+      if (path === 'loopress/v1/composer/lock') return {composerLock: '{}'}
+      return themeEndpoints(path) ?? []
+    })
+    const {cmd, logs} = make([], get)
+
+    const result = await cmd.run()
+
+    expect(result.drift).toBe(false)
+    expect(process.exitCode).toBe(0)
+    expect(result.resources.composer).toBeUndefined()
+    expect(result.resources.menu).toBeUndefined()
+    expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Composer.*not configured, skipped/u))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Menus.*not configured, skipped/u))
+  })
+
+  it('still reports menu locations when menus/ exists without menu-locations.json', async () => {
+    rmSync(join(dir, 'menus', 'menu-locations.json'))
+    const get = vi.fn(async (path: string) => {
+      if (path === 'loopress/v1/menu-locations') return {primary: 1}
+      if (path === 'loopress/v1/composer/json') return {composerJson: '{}'}
+      if (path === 'loopress/v1/composer/lock') throw missingComposerLock()
+      return themeEndpoints(path) ?? []
+    })
+    const {cmd} = make([], get)
+
+    const result = await cmd.run()
+
+    expect(result.drift).toBe(true)
+    expect(result.resources.menu?.removed).toEqual(['menu-locations'])
+    expect(process.exitCode).toBe(1)
+  })
+
   it('with --skip-unsupported, skips a used resource the site cannot hold, exits 0 and warns', async () => {
     mkdirSync(join(dir, 'forms'))
     writeFileSync(join(dir, 'forms', '.keep'), '')
@@ -273,6 +323,7 @@ describe('diff', () => {
   })
 
   it('skips nothing when the capabilities cannot be read, so the run stays inconclusive (exit 2), not drift', async () => {
+    useEveryResource()
     const get = vi.fn(async (path: string) => {
       if (path === 'loopress/v1/forms') throw new Error('No supported form plugin is active')
       return baselineGet()(path)
@@ -305,6 +356,7 @@ describe('diff', () => {
   })
 
   it('prints a site-wide failure once instead of once per resource', async () => {
+    useEveryResource()
     const down = 'Could not reach https://staging.acme.com: connection refused'
     const {cmd, logs} = make(
       [],
@@ -354,6 +406,7 @@ describe('diff', () => {
   })
 
   it('compares only the resources named by --only', async () => {
+    useEveryResource()
     const {cmd} = make(['--only', 'snippet', '--only', 'acf'], baselineGet())
 
     const result = await cmd.run()
@@ -362,6 +415,7 @@ describe('diff', () => {
   })
 
   it('compares every resource except those named by --skip', async () => {
+    useEveryResource()
     const {cmd} = make(['--skip', 'composer', '--skip', 'menu'], baselineGet())
 
     const result = await cmd.run()
@@ -467,6 +521,7 @@ describe('diff', () => {
     })
 
     it('sends an inconclusive report when a resource could not be compared', async () => {
+      useEveryResource()
       process.env.LOOPRESS_TOKEN = 'tok'
       const {cmd} = make(['--only', 'snippet'], vi.fn(async (path: string) => {
         if (path === 'loopress/v1/capabilities') return makeCapabilities()
