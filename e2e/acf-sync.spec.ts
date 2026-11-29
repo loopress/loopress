@@ -275,13 +275,13 @@ test('refuses to overwrite a field group edited on the site since the last push,
   })
   expect(edited.ok()).toBe(true)
 
-  // A fresh checkout: no last-seen state, no snapshot.
+  // A fresh checkout: no local state. The site's own snapshot of the earlier push is the baseline.
   rmSync(join(projectDir, '.loopress'), {force: true, recursive: true})
   writeFieldGroup(dir, key, 'Pushed from CI')
 
   const refused = await runCli(['acf', 'push'])
   expect(refused.exitCode).not.toBe(0)
-  expect(unwrap(output(refused))).toContain('changed on')
+  expect(unwrap(output(refused))).toMatch(/changed on/i)
   expect(unwrap(output(refused))).toContain('--overwrite')
 
   const forced = await runCli(['acf', 'push', '--overwrite'])
