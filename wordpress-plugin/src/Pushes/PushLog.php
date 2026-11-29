@@ -189,8 +189,14 @@ class PushLog
         // Local lock file, not a remote URL; flock() needs a real stream handle, like
         // AbstractFilesDirectory::exclusively().
         $handle = fopen($path, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-        if ($handle === false || !flock($handle, LOCK_EX)) {
-            // The log is a convenience: a lock that can't be taken must not fail the push.
+        if ($handle !== false && !$this->acquire($handle)) {
+            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            $handle = false;
+        }
+
+        if ($handle === false) {
+            // The log is a convenience: a lock that can't be taken in time must not fail or
+            // stall the push.
             $work();
 
             return;
@@ -202,6 +208,19 @@ class PushLog
             flock($handle, LOCK_UN);
             fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
         }
+    }
+
+    /** @param resource $handle Waits at most about 5 seconds, so a slow request elsewhere can't stall this one. */
+    private function acquire($handle): bool
+    {
+        for ($attempt = 0; $attempt < 50; ++$attempt) {
+            if (flock($handle, LOCK_EX | LOCK_NB)) {
+                return true;
+            }
+            usleep(100000);
+        }
+
+        return false;
     }
 
     private function fingerprint(string $command): ?string
