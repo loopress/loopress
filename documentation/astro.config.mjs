@@ -323,7 +323,8 @@ export default defineConfig({
 		}),
 		indexnow({
 			key: "e542ad40487f4c508ef8ce9fb107f5e4",
-			enabled: true,
+			// Only production deploys notify search engines, not previews or local builds.
+			enabled: process.env.VERCEL_ENV === "production",
 		}),
 	],
 });
