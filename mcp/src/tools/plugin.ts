@@ -19,7 +19,7 @@ const forceFlag = z
 const pruneFlag = z
   .boolean()
   .optional()
-  .describe('Deactivate plugins that are active on the site but absent from loopress.json (or composer.json)')
+  .describe('Deactivate WordPress.org plugins that are active on the site but absent from loopress.json (or composer.json); others are skipped')
 
 const activateFlag = z
   .boolean()

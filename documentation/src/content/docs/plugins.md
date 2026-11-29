@@ -101,7 +101,7 @@ Install the manifest on the site via Composer + WPackagist, and apply each plugi
 |------|-------------|
 | `--activate` | `composer.json` projects only: activate every plugin it declares |
 | `--force` | Allow downgrades, and let Loopress take over a plugin installed by hand (replaces its files) |
-| `--prune` | Deactivate plugins that are active on the site but absent from `loopress.json` (or `composer.json`) |
+| `--prune` | Deactivate WordPress.org plugins that are active on the site but absent from `loopress.json` (or `composer.json`). Premium and other plugins WordPress.org doesn't list are skipped and reported as `pruneSkipped` in `--json` |
 | `--dry-run` / `-d` | Show the plan without making changes |
 
 The plan lists what will be installed, re-pinned, activated, taken over, or uninstalled:
@@ -190,6 +190,6 @@ Updated 1 plugin(s) in loopress.json. Run `lps plugin push` to apply.
 
 ## Limits
 
-- **WordPress.org plugins only.** Premium plugins (ACF Pro, Gravity Forms, …) aren't on WPackagist, so Loopress can't install or version them. It does still see them on the site: `plugin pull` offers them like any other plugin (leave them unticked), `plugin status` marks them untracked, `--prune` deactivates any active plugin missing from `loopress.json` including premium ones, and `--force` replaces the files of a colliding folder. Keep premium plugins out of `loopress.json`.
+- **WordPress.org plugins only.** Premium plugins (ACF Pro, Gravity Forms, …) aren't on WPackagist, so Loopress can't install or version them. It does still see them on the site: `plugin pull` offers them like any other plugin (leave them unticked), `plugin status` marks them untracked, `--prune` skips them (it only deactivates plugins WordPress.org knows, and lists the others as `skipped <slug>`), and `--force` replaces the files of a colliding folder. Keep premium plugins out of `loopress.json`.
 - **No rollback of database migrations.** A downgrade replaces files only, `lps plugin rollback` included.
 - **Multisite** plugin pinning is not supported yet.

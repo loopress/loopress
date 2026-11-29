@@ -11,6 +11,8 @@ import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
+const {requestPluginInfo} = vi.hoisted(() => ({requestPluginInfo: vi.fn()}))
+vi.mock('../../../src/utils/wporg.js', () => ({requestPluginInfo}))
 vi.mock('../../../src/lib/interactive.js', () => ({confirmUninstall: vi.fn(async () => true)}))
 
 const SYNC_OK = {composerJson: '{}', composerLock: null, message: 'ok', output: 'Nothing to install', removed: []}
@@ -55,6 +57,8 @@ describe('plugin push', () => {
   let dir: string
 
   beforeEach(() => {
+    requestPluginInfo.mockReset()
+    requestPluginInfo.mockResolvedValue({version: '1.0.0'})
     dir = mkdtempSync(join(tmpdir(), 'lps-plugin-push-test-'))
     vi.spyOn(process, 'cwd').mockReturnValue(dir)
   })
@@ -530,6 +534,7 @@ describe('plugin push', () => {
         deactivated: [],
         installed: ['akismet'],
         pinned: ['woocommerce'],
+        pruneSkipped: [],
         pruned: [],
         removed: ['jetpack'],
         status: 'success',
@@ -601,6 +606,33 @@ describe('plugin push', () => {
       expect(result.pruned).toEqual(['hello'])
     })
 
+    it('skips unknown and unverifiable plugins with --prune, one line each', async () => {
+      const {cmd, get, logs, put} = make({plugins: {akismet: '5.3.3'}}, ['--prune'])
+      get.mockImplementation(async (path: string) =>
+        path === 'loopress/v1/composer/lock'
+          ? {composerLock: lockOf('akismet')}
+          : [native('akismet', '5.3.3'), native('hello'), native('acf-pro'), native('flaky')],
+      )
+      requestPluginInfo.mockImplementation(async (slug: string) => {
+        if (slug === 'acf-pro') return null
+        if (slug === 'flaky') throw new Error('timeout')
+        return {version: '1.0.0'}
+      })
+
+      const result = await cmd.run()
+
+      expect(put).toHaveBeenCalledTimes(1)
+      expect(put).toHaveBeenCalledWith('wp/v2/plugins/hello/hello.php', {status: 'inactive'})
+      expect(lines(logs)).toEqual(
+        expect.arrayContaining([
+          "skipped acf-pro: not on WordPress.org, Loopress doesn't manage it",
+          "skipped flaky: could not check WordPress.org, left untouched",
+        ]),
+      )
+      expect(result.pruned).toEqual(['hello'])
+      expect(result.pruneSkipped).toEqual(['acf-pro', 'flaky'])
+    })
+
     it('leaves untracked plugins alone without --prune, and then has nothing to do', async () => {
       const {cmd, get, logs, post} = make({plugins: {akismet: '5.3.3'}})
       get.mockImplementation(async (path: string) =>
@@ -618,6 +650,7 @@ describe('plugin push', () => {
         deactivated: [],
         installed: [],
         pinned: [],
+        pruneSkipped: [],
         pruned: [],
         removed: [],
         status: 'in-sync',
