@@ -411,22 +411,32 @@ export default class Push extends PushCommand {
   // managed by Loopress, and a lookup that fails is doubt: both are skipped, never deactivated.
   private async splitPrunable(slugs: string[]): Promise<{pruneSkipped: string[]; toPrune: string[]}> {
     const lookups = await Promise.all(
-      slugs.map(async (slug) => {
+      slugs.map(async (slug): Promise<{slug: string; status: 'failed' | 'known' | 'missing'}> => {
         try {
           const info = await requestPluginInfo(slug)
-          return info !== null && !isClosed(info) ? slug : null
+          return {slug, status: info !== null && !isClosed(info) ? 'known' : 'missing'}
         } catch {
-          return null
+          return {slug, status: 'failed'}
         }
       }),
     )
-    const known = new Set(lookups)
-    const pruneSkipped = slugs.filter((slug) => !known.has(slug))
-    for (const slug of pruneSkipped) {
-      this.log(`skipped ${slug}: not on WordPress.org, Loopress doesn't manage it`)
+    const pruneSkipped: string[] = []
+    const toPrune: string[] = []
+    for (const {slug, status} of lookups) {
+      if (status === 'known') {
+        toPrune.push(slug)
+        continue
+      }
+
+      pruneSkipped.push(slug)
+      this.log(
+        status === 'failed'
+          ? `skipped ${slug}: could not check WordPress.org, left untouched`
+          : `skipped ${slug}: not on WordPress.org, Loopress doesn't manage it`,
+      )
     }
 
-    return {pruneSkipped, toPrune: slugs.filter((slug) => known.has(slug))}
+    return {pruneSkipped, toPrune}
   }
 
   // The rollback snapshots' before side. From a composer.json the whole file is pushed, themes

@@ -626,7 +626,7 @@ describe('plugin push', () => {
       expect(lines(logs)).toEqual(
         expect.arrayContaining([
           "skipped acf-pro: not on WordPress.org, Loopress doesn't manage it",
-          "skipped flaky: not on WordPress.org, Loopress doesn't manage it",
+          "skipped flaky: could not check WordPress.org, left untouched",
         ]),
       )
       expect(result.pruned).toEqual(['hello'])
