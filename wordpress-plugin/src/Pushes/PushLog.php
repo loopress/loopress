@@ -17,12 +17,20 @@ use WP_REST_Request;
  * (wp-admin, WP-CLI, another plugin), whatever the path, without listening to one WordPress hook
  * per resource. A resource with no reliable route (option values, theme styles, which live in
  * WordPress core) has no fingerprint and reports drift as unknown.
+ *
+ * A fingerprint is only comparable on the site and the software it was taken on: it records the
+ * home URL and the versions of WordPress, Loopress and the plugins whose routes are read. After a
+ * clone to another URL, or an update that may change what a route returns (new default keys in an
+ * ACF field group), drift is unknown (null) until the next push, never a false positive.
  */
 class PushLog
 {
     public const OPTION = 'loopress_push_log';
 
     private const MAX_ENTRIES = 50;
+
+    /** Version constants of the plugins behind the fingerprinted routes. */
+    private const VERSION_CONSTANTS = ['loopress' => 'LOOPRESS_VERSION', 'acf' => 'ACF_VERSION', 'wpforms' => 'WPFORMS_VERSION'];
 
     public const RESOURCES_FILTER = 'loopress_push_resources';
 
@@ -49,6 +57,8 @@ class PushLog
         // Theme styles go through WordPress core's own REST API, nothing Loopress can fingerprint.
         'theme:style:push' => ['label' => 'Theme styles', 'routes' => []],
     ];
+
+    public function __construct(private readonly ?string $lockPath = null) {}
 
     /** @return array<string, array{label: string, routes: list<string>, screens?: list<string>}> */
     public static function resources(): array
@@ -82,16 +92,19 @@ class PushLog
             'appPassword' => $this->appPasswordName(),
         ];
 
-        $log = $this->read();
-        array_unshift($log['entries'], $entry);
-        $log['entries'] = array_slice($log['entries'], 0, self::MAX_ENTRIES);
+        // Read-modify-write under a lock, so two pushes at the same moment don't lose an entry.
+        $this->locked(function () use ($command, $entry): void {
+            $log = $this->read();
+            array_unshift($log['entries'], $entry);
+            $log['entries'] = array_slice($log['entries'], 0, self::MAX_ENTRIES);
 
-        $fingerprint = $this->fingerprint($command);
-        if ($fingerprint !== null) {
-            $log['fingerprints'][$command] = $fingerprint;
-        }
+            $hash = $this->fingerprint($command);
+            if ($hash !== null) {
+                $log['fingerprints'][$command] = ['hash' => $hash, 'url' => home_url(), 'versions' => $this->versions()];
+            }
 
-        update_option(self::OPTION, $log, false);
+            update_option(self::OPTION, $log, false);
+        });
 
         return $entry;
     }
@@ -115,14 +128,18 @@ class PushLog
             }
 
             $stored = $log['fingerprints'][$resource] ?? null;
-            $now    = $stored === null ? null : $this->fingerprint($resource);
+            $drift  = null;
+            if ($stored !== null && $this->comparable($stored)) {
+                $now   = $this->fingerprint($resource);
+                $drift = $now === null ? null : $now !== $stored['hash'];
+            }
 
             $resources[$resource] = [
                 'resource' => $resource,
                 'label'    => $definitions[$resource]['label'],
                 'command'  => 'lps ' . str_replace(':', ' ', $resource),
                 'lastPush' => $entry,
-                'drift'    => $now === null ? null : $now !== $stored,
+                'drift'    => $drift,
             ];
         }
 
@@ -139,6 +156,71 @@ class PushLog
         }
 
         return null;
+    }
+
+    /** @param array{hash: string, url: string, versions: array<string, string>} $stored */
+    private function comparable(array $stored): bool
+    {
+        return $stored['url'] === home_url() && $stored['versions'] === $this->versions();
+    }
+
+    /** @return array<string, string> */
+    private function versions(): array
+    {
+        global $wp_version;
+
+        $versions = ['wordpress' => Narrow::string($wp_version ?? '')];
+        foreach (self::VERSION_CONSTANTS as $name => $constant) {
+            $versions[$name] = defined($constant) ? Narrow::string(constant($constant)) : '';
+        }
+        ksort($versions);
+
+        return $versions;
+    }
+
+    /** @param callable(): void $work */
+    private function locked(callable $work): void
+    {
+        $path = $this->lockPath ?? WP_CONTENT_DIR . '/loopress/push-log.lock';
+        if (!is_dir(dirname($path))) {
+            wp_mkdir_p(dirname($path));
+        }
+
+        // Local lock file, not a remote URL; flock() needs a real stream handle, like
+        // AbstractFilesDirectory::exclusively().
+        $handle = fopen($path, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        if ($handle !== false && !$this->acquire($handle)) {
+            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            $handle = false;
+        }
+
+        if ($handle === false) {
+            // The log is a convenience: a lock that can't be taken in time must not fail or
+            // stall the push.
+            $work();
+
+            return;
+        }
+
+        try {
+            $work();
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+        }
+    }
+
+    /** @param resource $handle Waits at most about 5 seconds, so a slow request elsewhere can't stall this one. */
+    private function acquire($handle): bool
+    {
+        for ($attempt = 0; $attempt < 50; ++$attempt) {
+            if (flock($handle, LOCK_EX | LOCK_NB)) {
+                return true;
+            }
+            usleep(100000);
+        }
+
+        return false;
     }
 
     private function fingerprint(string $command): ?string
@@ -173,7 +255,7 @@ class PushLog
         return is_array($password) ? $password['name'] : null;
     }
 
-    /** @return array{entries: list<array{resource: string, label: string, at: string, user: string, appPassword: ?string}>, fingerprints: array<string, string>} */
+    /** @return array{entries: list<array{resource: string, label: string, at: string, user: string, appPassword: ?string}>, fingerprints: array<string, array{hash: string, url: string, versions: array<string, string>}>} */
     private function read(): array
     {
         $log          = get_option(self::OPTION, []);
@@ -182,8 +264,21 @@ class PushLog
 
         return [
             'entries'      => array_values(array_filter(array_map($this->validEntry(...), is_array($entries) ? $entries : []))),
-            'fingerprints' => Narrow::stringMap($fingerprints),
+            'fingerprints' => array_filter(array_map($this->validFingerprint(...), Narrow::map($fingerprints))),
         ];
+    }
+
+    /** @return array{hash: string, url: string, versions: array<string, string>}|null */
+    private function validFingerprint(mixed $fingerprint): ?array
+    {
+        $map  = Narrow::map($fingerprint);
+        $hash = $map['hash'] ?? null;
+        $url  = $map['url'] ?? null;
+        if (!is_string($hash) || !is_string($url)) {
+            return null;
+        }
+
+        return ['hash' => $hash, 'url' => $url, 'versions' => Narrow::stringMap($map['versions'] ?? null)];
     }
 
     /** @return array{resource: string, label: string, at: string, user: string, appPassword: ?string}|null */

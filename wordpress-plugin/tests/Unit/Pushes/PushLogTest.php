@@ -20,9 +20,14 @@ class PushLogTest extends TestCase
     /** @var array<string, mixed> What each loopress/v1 GET route currently answers. */
     private array $routes = [];
 
+    private string $homeUrl = 'https://prod.test';
+
+    private string $lockPath = '';
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->lockPath = sys_get_temp_dir() . '/loopress-push-log-test-' . getmypid() . '.lock';
         Monkey\setUp();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
@@ -30,6 +35,7 @@ class PushLogTest extends TestCase
             $this->options[$name] = $value;
             return true;
         });
+        Functions\when('home_url')->alias(fn (): string => $this->homeUrl);
         Functions\when('wp_get_current_user')->justReturn((object) ['display_name' => 'Site Admin']);
         Functions\when('rest_get_authenticated_app_password')->justReturn(null);
         Functions\when('wp_json_encode')->alias(static fn (mixed $data): string|false => json_encode($data));
@@ -40,13 +46,16 @@ class PushLogTest extends TestCase
 
     protected function tearDown(): void
     {
+        if (is_file($this->lockPath)) {
+            unlink($this->lockPath);
+        }
         Monkey\tearDown();
         parent::tearDown();
     }
 
     public function test_record_logs_the_push_newest_first(): void
     {
-        $log = new PushLog();
+        $log = new PushLog($this->lockPath);
         $log->record('acf:push');
         $entry = $log->record('menu:push');
 
@@ -57,7 +66,7 @@ class PushLogTest extends TestCase
 
     public function test_the_log_keeps_the_last_fifty_pushes(): void
     {
-        $log = new PushLog();
+        $log = new PushLog($this->lockPath);
         for ($i = 0; $i < 55; $i++) {
             $log->record('acf:push');
         }
@@ -68,7 +77,7 @@ class PushLogTest extends TestCase
     public function test_drift_is_false_until_the_resource_changes_outside_a_push(): void
     {
         $this->routes['/loopress/v1/menus'] = [['slug' => 'main', 'revision' => 'a']];
-        $log = new PushLog();
+        $log = new PushLog($this->lockPath);
         $log->record('menu:push');
 
         $this->assertFalse($log->summary()['resources'][0]['drift']);
@@ -83,7 +92,7 @@ class PushLogTest extends TestCase
 
     public function test_drift_is_unknown_for_a_resource_without_routes(): void
     {
-        $log = new PushLog();
+        $log = new PushLog($this->lockPath);
         $log->record('option:push');
 
         $resource = $log->summary()['resources'][0];
@@ -93,7 +102,7 @@ class PushLogTest extends TestCase
 
     public function test_each_resource_is_summarised_by_its_latest_push(): void
     {
-        $log = new PushLog();
+        $log = new PushLog($this->lockPath);
         $log->record('acf:push');
         $log->record('menu:push');
         $log->record('acf:push');
@@ -122,10 +131,51 @@ class PushLogTest extends TestCase
 
     public function test_last_push_is_null_for_a_resource_never_pushed(): void
     {
-        $log = new PushLog();
+        $log = new PushLog($this->lockPath);
         $log->record('acf:push');
 
         $this->assertNull($log->lastPush('menu:push'));
         $this->assertSame('acf:push', $log->lastPush('acf:push')['resource'] ?? null);
+    }
+
+    public function test_drift_is_unknown_when_the_site_url_changed_since_the_push(): void
+    {
+        $this->routes['/loopress/v1/menus'] = [['slug' => 'main']];
+        $log = new PushLog($this->lockPath);
+        $log->record('menu:push');
+
+        // A database restored or cloned to staging: the fingerprint belongs to another site.
+        $this->homeUrl = 'https://staging.test';
+        $this->routes['/loopress/v1/menus'] = [['slug' => 'other']];
+        $this->assertNull($log->summary()['resources'][0]['drift']);
+
+        $log->record('menu:push');
+        $this->assertFalse($log->summary()['resources'][0]['drift']);
+    }
+
+    public function test_drift_is_unknown_when_a_plugin_version_changed_since_the_push(): void
+    {
+        $log = new PushLog($this->lockPath);
+
+        // Pushed while ACF was at another version: the routes may answer differently now.
+        $this->options[PushLog::OPTION] = [
+            'entries'      => [['resource' => 'menu:push', 'label' => 'Menus', 'at' => 'x', 'user' => 'u', 'appPassword' => null]],
+            'fingerprints' => ['menu:push' => ['hash' => 'old', 'url' => $this->homeUrl, 'versions' => ['acf' => '0.0.1']]],
+        ];
+        $this->routes['/loopress/v1/menus'] = [['slug' => 'changed']];
+        $this->assertNull($log->summary()['resources'][0]['drift']);
+
+        $log->record('menu:push');
+        $this->assertFalse($log->summary()['resources'][0]['drift']);
+    }
+
+    public function test_a_fingerprint_stored_without_url_or_versions_reads_as_unknown(): void
+    {
+        $this->options[PushLog::OPTION] = [
+            'entries'      => [['resource' => 'menu:push', 'label' => 'Menus', 'at' => 'x', 'user' => 'u', 'appPassword' => null]],
+            'fingerprints' => ['menu:push' => 'abc'],
+        ];
+
+        $this->assertNull((new PushLog($this->lockPath))->summary()['resources'][0]['drift']);
     }
 }

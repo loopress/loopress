@@ -160,7 +160,7 @@ Administrators also get a **Loopress** link in the WordPress top bar, on wp-admi
 Every successful `lps <resource> push` (not a dry run) tells the plugin it happened, once per command. The **Overview** tab lists each pushed resource with:
 
 - **Last push**: when, by which WordPress user, and through which [application password](/application-passwords/) (its name, e.g. "CI"), so a push from CI is told apart from one from a laptop
-- **Status**: **In sync**, or **Changed since** when the resource changed on the site after that push, outside the CLI (an edit in wp-admin, WP-CLI, another plugin). Run [`lps diff`](/workflow/#lps-diff) to see what changed, then pull to keep the change or push again to undo it. Options and theme styles show **Not tracked**: Loopress can't fingerprint them.
+- **Status**: **In sync**, or **Changed since** when the resource changed on the site after that push, outside the CLI (an edit in wp-admin, WP-CLI, another plugin). Run [`lps diff`](/workflow/#lps-diff) to see what changed, then pull to keep the change or push again to undo it. Options and theme styles show **Not tracked**: Loopress can't fingerprint them. A resource also shows **Not tracked** when it can't be compared with its last push: the site URL changed since (a clone or a restored database), or WordPress, Loopress, ACF or WPForms was updated, which can change what a resource looks like without anyone editing it. The next push takes a new baseline.
 
 The last 50 pushes are kept. Before the first push, the tab shows how to connect the CLI, with this site's URL ready to copy.
 
