@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "./helpers/environment.js";
@@ -99,6 +99,40 @@ test("push, break something, roll back, and land back on the exact prior state",
 	expect(restored?.code.trim()).toBe('<?php\n\necho "version one";');
 });
 
+test("rolls back from a fresh checkout, with the snapshot kept on the site", async ({
+	page,
+	projectDir,
+	runCli,
+	wp,
+}) => {
+	const suffix = Date.now();
+	const nameV1 = `E2E site snapshot v1 ${suffix}`;
+	const nameV2 = `E2E site snapshot v2 ${suffix}`;
+	const snippetsDir = join(projectDir, "snippets");
+
+	writeSnippet(snippetsDir, "site-snapshot", nameV1, '<?php\n\necho "one";\n');
+	expect((await runCli(["snippet", "push"])).exitCode).toBe(0);
+	const [{ base, id }] = readSidecars(snippetsDir);
+	writeSnippet(snippetsDir, base, nameV2, '<?php\n\necho "two";\n', Number(id));
+	expect((await runCli(["snippet", "push"])).exitCode).toBe(0);
+	await expect(await findWpCodeSnippetRow(page, wp, nameV2)).toBeVisible();
+
+	// A CI runner or a new laptop: the project is checked out, `.loopress/` is not there.
+	rmSync(join(projectDir, ".loopress"), { recursive: true, force: true });
+
+	const list = await runCli(["snippet", "rollback", "--list"]);
+	expect(list.exitCode, list.stderr).toBe(0);
+	expect(list.stdout).toMatch(/Snapshots for "snippet"/);
+
+	const rollback = await runCli(["snippet", "rollback", "--yes"]);
+	expect(
+		rollback.exitCode,
+		`stdout:\n${rollback.stdout}\n\nstderr:\n${rollback.stderr}`,
+	).toBe(0);
+	expect(rollback.stdout).toContain("Rolled back");
+	await expect(await findWpCodeSnippetRow(page, wp, nameV1)).toBeVisible();
+});
+
 test("rollback --list reports the snapshot written by the previous push", async ({
 	projectDir,
 	runCli,
@@ -124,8 +158,10 @@ test("rollback refuses when there is nothing to roll back to yet", async ({
 	projectDir,
 	runCli,
 }) => {
-	// A brand new project directory: `snippet push` never ran here, so no snapshot exists.
+	// A brand new project directory: `snippet push` never ran here, so no local snapshot exists,
+	// and the shared site's snapshots are cleared first (`--clear` also empties the site's).
 	mkdirSync(join(projectDir, "snippets"), { recursive: true });
+	expect((await runCli(["snippet", "rollback", "--clear"])).exitCode).toBe(0);
 
 	const result = await runCli(["snippet", "rollback"]);
 

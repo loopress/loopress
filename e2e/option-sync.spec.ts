@@ -146,7 +146,9 @@ test('WordPress refuses to write a protected core option even when the file is n
   const {value} = (await before.json()) as {value: string}
   writeOption(projectDir, {autoload: 'on', name: 'default_role', readonly: false, value: 'administrator'})
 
-  const push = await runCli(['option', 'push'])
+  // --overwrite: the shared site now holds snapshots from earlier pushes of other projects, and
+  // the outside-edit check would stop this one first. This test is about the site's refusal.
+  const push = await runCli(['option', 'push', '--overwrite'])
 
   expect(push.exitCode).not.toBe(0)
   expect(output(push)).toContain('"default_role" is a protected option')

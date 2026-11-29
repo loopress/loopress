@@ -21,7 +21,8 @@ import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
 import {errorMessage} from './narrow.js'
 import {type ResourceStateProvider} from './resource-state.js'
-import {listSnapshots, readSnapshot, recordToState, writeSnapshot} from './snapshot-store.js'
+import {readSnapshotWithSite, sendSiteSnapshot} from './site-snapshots.js'
+import {listSnapshots, recordToState, writeSnapshot} from './snapshot-store.js'
 import {withoutSpinner, withSpinner} from './spinner.js'
 import {warnIfUnlinked} from './unlinked-report.js'
 
@@ -378,6 +379,7 @@ export abstract class PushCommand extends LoopressCommand {
         resource: provider.resource,
         rootDir: resolve(process.cwd(), this.rootDir),
       })
+      await sendSiteSnapshot(this.siteSnapshots, {afterState, beforeState, resource: provider.resource})
       // A menu's state keys are `menu/<slug>`, a pull matches its files by the bare slug.
       const keys = afterState.keys().map((key) => (provider.resource === 'menu' && key.startsWith('menu/') ? key.slice('menu/'.length) : key)).toArray()
       await writeLastSeen(resolve(process.cwd(), this.rootDir), provider.resource, this.siteConfig.name, {keys, state: afterState})
@@ -442,8 +444,9 @@ export abstract class PushCommand extends LoopressCommand {
   // only ids the site still has with readable content: pushing over a deletion (`lps <resource>
   // rm`, or wp-admin) loses nothing, and a file the site lists without its content (too large
   // to send) can't be compared, so it would otherwise block every push.
-  // Ceiling: snapshots live in git-ignored `.loopress/`, so only the machine that pushed last
-  // is protected; a record kept on the site would cover teammates and CI.
+  // The baseline is, in order: what this machine last saw, its latest local snapshot, the
+  // latest snapshot kept on the site (CI, a teammate's laptop, a fresh checkout), and when the
+  // site has none, its push log.
   private async guardOutsideEdits(provider: ResourceStateProvider, dir: string, remote: ResourceState, writes?: (id: string) => boolean): Promise<void> {
     if (this.overwrite) return
 
@@ -453,11 +456,11 @@ export abstract class PushCommand extends LoopressCommand {
     const rootDir = resolve(process.cwd(), this.rootDir)
     // The last time this machine saw the site, by a pull or a push: a pull moves the baseline.
     const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
-    let snapshot: Awaited<ReturnType<typeof readSnapshot>> | undefined
+    let snapshot: Awaited<ReturnType<typeof readSnapshotWithSite>> | undefined
     try {
-      snapshot = await readSnapshot(rootDir, provider.resource, this.siteConfig.name)
+      snapshot = await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)
     } catch {
-      // No earlier push from this machine.
+      // No earlier push, from this machine or recorded on the site.
     }
 
     // The newest observation wins: a push whose last-seen write failed leaves a snapshot newer
@@ -469,7 +472,7 @@ export abstract class PushCommand extends LoopressCommand {
       expected = recordToState(snapshot.afterState)
       pushedAt = snapshot.createdAt
     } else {
-      // Never pulled nor pushed from this machine (CI): the site's own push log tells.
+      // Never pulled nor pushed from this machine, and no snapshot on the site: its push log tells.
       await this.guardFromPushLog(provider, dir, remote, writes)
       return
     }

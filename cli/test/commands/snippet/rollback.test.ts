@@ -9,7 +9,7 @@ import Rollback from '../../../src/commands/snippet/rollback.js'
 import {type LoopressCommand} from '../../../src/lib/base.js'
 import {type CommandClass} from '../../../src/lib/php-files-command.js'
 import {type RollbackResult} from '../../../src/lib/rollback-command.js'
-import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
+import {listSnapshots, writeSnapshot} from '../../../src/lib/snapshot-store.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -121,6 +121,29 @@ describe('snippet rollback', () => {
     const result = await cmd.run()
 
     expect(result.snapshots).toEqual([])
+  })
+
+  it('--clear deletes the snapshots here and on the site, and restores nothing', async () => {
+    await writeSnapshot({afterState: new Map(), beforeState: new Map(), environment: 'staging', resource: 'snippet', rootDir})
+    const del = vi.fn().mockResolvedValue({deleted: 2})
+    const {cmd} = make(['--clear'], vi.fn())
+    ;(cmd as unknown as {wpClient: unknown}).wpClient = {delete: del}
+
+    const result = await cmd.run()
+
+    expect(result).toMatchObject({cleared: {local: 1, site: 2}, status: 'cleared'})
+    expect(del).toHaveBeenCalledWith('loopress/v1/snapshots?resource=snippet')
+    expect(await listSnapshots(rootDir, 'snippet', 'staging')).toEqual([])
+    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+  })
+
+  it('--list falls back to the snapshots kept on the site', async () => {
+    const get = vi.fn().mockResolvedValue({snapshots: [{createdAt: '2026-11-29T10:00:00Z', id: 5}]})
+    const {cmd} = make(['--list'], get)
+
+    const result = await cmd.run()
+
+    expect(result.snapshots).toMatchObject([{id: '5', resource: 'snippet'}])
   })
 
   it('rejects when there is no snapshot to roll back to', async () => {

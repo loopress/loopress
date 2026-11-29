@@ -14,7 +14,7 @@ type PushInternals = {
   dryRun: boolean
   failedCount: number
   pushOption(option: LocalOption, task?: {output: string}): Promise<void>
-  wpClient: {get: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
+  wpClient: {get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
 }
 
 function makeCmd(): {cmd: PushInternals} {
@@ -34,7 +34,7 @@ describe('option push', () => {
       const {cmd} = makeCmd()
       const get = vi.fn().mockResolvedValueOnce({autoload: 'no', name: 'wpseo_titles', revision: 'rev-1', value: {titleSep: '_'}})
       const put = vi.fn().mockResolvedValueOnce({})
-      cmd.wpClient = {get, put}
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
       const task = {output: ''}
 
       await cmd.pushOption({autoload: 'no', name: 'wpseo_titles', value: {titleSep: '-'}}, task)
@@ -52,7 +52,7 @@ describe('option push', () => {
       const {cmd} = makeCmd()
       const get = vi.fn().mockRejectedValueOnce(notFoundError())
       const put = vi.fn().mockResolvedValueOnce({})
-      cmd.wpClient = {get, put}
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
       const task = {output: ''}
 
       await cmd.pushOption({autoload: 'yes', name: 'brand_new_option', value: 'first value'}, task)
@@ -65,7 +65,7 @@ describe('option push', () => {
       const {cmd} = makeCmd()
       const get = vi.fn().mockRejectedValueOnce(notFoundError())
       const put = vi.fn().mockResolvedValueOnce({})
-      cmd.wpClient = {get, put}
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
       const refs = {purchase_page: 'page'}
 
       await cmd.pushOption({autoload: 'yes', name: 'edd_settings', refs, value: {purchase_page: 'checkout'}})
@@ -78,7 +78,7 @@ describe('option push', () => {
       cmd.dryRun = true
       const get = vi.fn()
       const put = vi.fn()
-      cmd.wpClient = {get, put}
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
       const task = {output: ''}
 
       await cmd.pushOption({autoload: 'yes', name: 'blogname', value: 'Hello'}, task)
@@ -94,7 +94,7 @@ describe('option push', () => {
       const put = vi
         .fn()
         .mockRejectedValueOnce(new Error('Request failed (412) on .../options/blogname: "blogname" changed on WordPress since it was last read.'))
-      cmd.wpClient = {get, put}
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
       const task = {output: ''}
 
       await expect(cmd.pushOption({autoload: 'yes', name: 'blogname', value: 'Hello'}, task)).rejects.toThrow('412')
@@ -107,7 +107,7 @@ describe('option push', () => {
       const {cmd} = makeCmd()
       const get = vi.fn().mockRejectedValueOnce(new Error('server error', {cause: {response: {statusCode: 500}}}))
       const put = vi.fn()
-      cmd.wpClient = {get, put}
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
       const task = {output: ''}
 
       await expect(cmd.pushOption({autoload: 'yes', name: 'blogname', value: 'Hello'}, task)).rejects.toThrow('server error')
@@ -147,7 +147,7 @@ describe('option push', () => {
       const logs = silenceLogs(cmd)
       const get = vi.fn().mockRejectedValue(notFoundError())
       const put = vi.fn().mockResolvedValue({})
-      ;(cmd as unknown as {wpClient: unknown}).wpClient = {get, put}
+      ;(cmd as unknown as {wpClient: unknown}).wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
       return {cmd, logs, put}
     }
 
