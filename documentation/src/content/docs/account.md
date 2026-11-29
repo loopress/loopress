@@ -50,4 +50,4 @@ When a token is available, `lps diff` also sends its result to the console once 
 
 ## Tokens for CI
 
-A CI runner can't run `lps login`. Create a token at [console.loopress.dev/tokens](https://console.loopress.dev/tokens) and expose it as the `LOOPRESS_TOKEN` environment variable: the CLI uses it in place of the stored login token. See [CI/CD Integration](/ci/#deploying-to-a-real-environment).
+A CI runner can't run `lps login`. Create a token at [console.loopress.dev/settings?tab=tokens](https://console.loopress.dev/settings?tab=tokens) and expose it as the `LOOPRESS_TOKEN` environment variable: the CLI uses it in place of the stored login token. See [CI/CD Integration](/ci/#deploying-to-a-real-environment).
