@@ -173,6 +173,25 @@ test('acf diff reports no drift after a push + pull, then flags a local edit', a
   expect(drifted.stdout).toContain('Drift detected')
 })
 
+// The pull records what it wrote as the push guard's baseline: a push right after a pull, with
+// a local edit and no change on the site, must not read as an edit made outside Loopress.
+test('a push right after a pull raises no outside-edits warning', async ({projectDir, runCli}) => {
+  const dir = join(projectDir, 'acf', 'field-groups')
+  const key = `group_e2e_baseline_${Date.now()}`
+  writeFieldGroup(dir, key, `E2E acf baseline ${Date.now()}`)
+
+  expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
+  expect((await runCli(['acf', 'pull'])).exitCode).toBe(0)
+
+  const file = join(dir, `${key}.json`)
+  const group = JSON.parse(readFileSync(file, 'utf8')) as {title: string}
+  writeFileSync(file, JSON.stringify({...group, title: `${group.title} (edited)`}))
+
+  const pushed = await runCli(['acf', 'push'])
+  expect(pushed.exitCode, pushed.stdout + pushed.stderr).toBe(0)
+  expect(unwrap(pushed.stdout + pushed.stderr)).not.toContain('outside Loopress')
+})
+
 // No pull in between: a hand- or agent-written file holds none of the defaults ACF stores
 // (`wrapper`, `aria-label`, a checkbox's `custom_choice_button_text`...), and the site's copy
 // of it must still read as in sync.
