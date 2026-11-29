@@ -5,9 +5,15 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Pull from '../../src/commands/pull.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
+import {writeLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
+
+vi.mock('../../src/utils/loopress-config.js', () => ({
+  readLocalConfig: vi.fn().mockResolvedValue({}),
+  writeLocalConfig: vi.fn(),
+}))
 
 const ALL_COMMAND_IDS = [
   'composer:pull',
@@ -345,5 +351,42 @@ describe('pull', () => {
     const {cmd} = make()
 
     await expect(cmd.run()).rejects.toThrow('2 resources failed to pull.')
+  })
+
+  describe('runtime', () => {
+    const runtime = {php: '8.1.27', wordpress: '6.6.2'}
+
+    it('writes the WordPress and PHP minors of a production environment', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('production', 'https://acme.com')})
+      await cmd.run()
+
+      expect(writeLocalConfig).toHaveBeenCalledWith({runtime: {php: '8.1', wordpress: '6.6'}})
+    })
+
+    it('leaves it alone for a staging environment', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('staging', 'https://staging.acme.com')})
+      await cmd.run()
+
+      expect(writeLocalConfig).not.toHaveBeenCalled()
+    })
+
+    it('leaves it alone when the plugin is too old to send it, with one line', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd, logs} = make({capabilities: makeCapabilities(), siteConfig: makeEnv('production', 'https://acme.com')})
+      await cmd.run()
+
+      expect(writeLocalConfig).not.toHaveBeenCalled()
+      expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('does not report its WordPress and PHP versions'))
+    })
+
+    it('does not write on a dry run', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd} = make({capabilities: makeCapabilities({runtime}), dryRun: true, siteConfig: makeEnv('production', 'https://acme.com')})
+      await cmd.run()
+
+      expect(writeLocalConfig).not.toHaveBeenCalled()
+    })
   })
 })
