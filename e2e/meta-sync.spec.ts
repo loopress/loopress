@@ -42,6 +42,14 @@ async function setupHost(projectDir: string, runCli: (args: string[]) => Promise
   return slug
 }
 
+// These tests share one site: what an earlier test removed or edited there leaves the resource
+// drifted since its last push, which a fresh checkout's push refuses to overwrite. An empty
+// push records a clean starting point.
+test.beforeEach(async ({runCli}) => {
+  await runCli(['cpt', 'push', '--overwrite'])
+  await runCli(['meta', 'push', '--overwrite'])
+})
+
 test('pushed meta keys are registered by WordPress: a post stores and returns them over REST with their types', async ({
   projectDir,
   request,

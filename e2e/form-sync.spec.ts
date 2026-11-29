@@ -22,6 +22,13 @@ function soleJsonFile(dir: string): string {
   return file
 }
 
+// These tests share one site: what an earlier test removed or edited there leaves the resource
+// drifted since its last push, which a fresh checkout's push refuses to overwrite. An empty
+// push records a clean starting point.
+test.beforeEach(async ({runCli}) => {
+  await runCli(['form', 'push', '--overwrite'])
+})
+
 test('pushes a new form, renames the local file to <id>-<slug>, and it reads back identically', async ({
   projectDir,
   request,

@@ -50,6 +50,13 @@ function menuFile(slug: string, name: string, items: unknown[]): string {
   return JSON.stringify({items, name, slug, warnings: []})
 }
 
+// These tests share one site: what an earlier test removed or edited there leaves the resource
+// drifted since its last push, which a fresh checkout's push refuses to overwrite. An empty
+// push records a clean starting point.
+test.beforeEach(async ({runCli}) => {
+  await runCli(['menu', 'push', '--overwrite'])
+})
+
 test('pushes a menu whose items resolve to the real object ids on this environment, verified via the native wp/v2/menu-items endpoint', async ({
   projectDir,
   request,

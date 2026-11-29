@@ -386,6 +386,52 @@ export abstract class PushCommand extends LoopressCommand {
     }
   }
 
+  // The outside-edit check for a machine with no baseline (CI, a fresh checkout): the site records
+  // each resource's last push and whether it changed since (`drift`). Resource level: refuses when
+  // the resource drifted and this push would change at least one object. A plugin without the
+  // route or the field, or a failing request, only warns: the guard must not block a deploy on it.
+  private async guardFromPushLog(provider: ResourceStateProvider, dir: string, remote: ResourceState, writes?: (id: string) => boolean): Promise<void> {
+    if (!this.id) return
+
+    let entry: undefined | {drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}}
+    try {
+      const summary = await this.wp.get<{resources?: Array<{drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}>}>('loopress/v1/pushes', {timeoutMs: 5000})
+      entry = summary.resources?.find((resource) => resource.resource === this.id)
+    } catch (error) {
+      this.warn(`Could not read the push log of ${this.siteConfig.url}, so changes made there outside Loopress cannot be checked: ${errorMessage(error)}`)
+      return
+    }
+
+    if (entry?.drift !== true) return
+
+    let local: ResourceState
+    try {
+      local = await provider.local(dir, () => {/* no progress output */}, this.wp)
+    } catch (error) {
+      this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
+    }
+
+    const changing = local.keys().some((id) => (writes?.(id) ?? true) && !sameEntry(local, remote, id))
+    if (!changing) return
+
+    const pushedAt = entry.lastPush?.at
+    const by = entry.lastPush?.appPassword
+    const details = [pushedAt && relativeAge(pushedAt), by && `from "${by}"`].filter(Boolean).join(', ')
+    const since = details ? ` (${details})` : ''
+    const message =
+      `${provider.title} changed on ${this.siteConfig.url} since the last push${since}. ` +
+      `Run \`lps ${this.id.replace(/:push$/u, '').replaceAll(':', ' ')} pull\` to keep the change, or pass --overwrite.`
+    if (this.dryRun) {
+      this.warn(message)
+      return
+    }
+
+    if (!isInteractive()) this.error(message)
+
+    this.warn(message)
+    if (!(await confirm({default: false, message: 'Overwrite those changes?'}))) this.error('Aborted.')
+  }
+
   // Refuses to silently overwrite a change made on the site outside Loopress (wp-admin, another
   // tool) since this machine's last push. Flags an id only when both hold:
   // - the site no longer matches what that push left (the latest snapshot's `afterState`, the
@@ -423,7 +469,8 @@ export abstract class PushCommand extends LoopressCommand {
       expected = recordToState(snapshot.afterState)
       pushedAt = snapshot.createdAt
     } else {
-      // Never pulled nor pushed from this machine.
+      // Never pulled nor pushed from this machine (CI): the site's own push log tells.
+      await this.guardFromPushLog(provider, dir, remote, writes)
       return
     }
 
@@ -476,6 +523,15 @@ export abstract class PushCommand extends LoopressCommand {
     if (message.startsWith('Skipping "')) this.skipFile(message)
     else this.warn(message)
   }
+}
+
+function relativeAge(iso: string): string {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000))
+  if (Number.isNaN(minutes)) return iso
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  return `${Math.round(hours / 24)} days ago`
 }
 
 function sameEntry(left: ResourceState, right: ResourceState, id: string): boolean {

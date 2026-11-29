@@ -1,9 +1,10 @@
 /* eslint-disable camelcase -- these object literals mirror ACF/WordPress's own REST payload
    shape (post_type, show_in_rest, menu_slug, singular_name, ...), which is snake_case. */
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-import {expect, test, unwrap} from './helpers/environment.js'
+import {expect, output, test, unwrap} from './helpers/environment.js'
+import {restPost} from './helpers/rest.js'
 import {findAcfFieldGroupRow, setPluginActive, trashAcfFieldGroup} from './helpers/wp-admin.js'
 
 function writeFieldGroup(dir: string, key: string, title: string): void {
@@ -19,6 +20,14 @@ function writeFieldGroup(dir: string, key: string, title: string): void {
     }),
   )
 }
+
+// The tests share one site: a field group a previous test trashed or edited there leaves ACF
+// drifted since its last push, which a fresh checkout's push now refuses to overwrite. An empty
+// push (nothing to change, so never refused) records a clean starting point. Ignored when ACF is
+// inactive.
+test.beforeEach(async ({runCli}) => {
+  await runCli(['acf', 'push'])
+})
 
 test('pushes a new field group and it appears correctly in the ACF admin list', async ({page, projectDir, runCli, wp}) => {
   const title = `E2E field group ${Date.now()}`
@@ -143,7 +152,9 @@ test('push fails clearly for an options page on ACF Free instead of silently no-
     JSON.stringify({key: 'ui_options_page_e2e', menu_slug: 'e2e-options', title: 'E2E Options'}),
   )
 
-  const result = await runCli(['acf', 'push', '--type', 'options-pages'])
+  // --overwrite: the outside-edit check would otherwise try to read the options pages first,
+  // which fails on ACF Free for the same reason, and it is the push's own error under test.
+  const result = await runCli(['acf', 'push', '--type', 'options-pages', '--overwrite'])
 
   expect(result.exitCode).not.toBe(0)
   expect(unwrap(result.stderr)).toContain('make sure it was added with acf_add_options_page()')
@@ -238,4 +249,41 @@ test.describe('ACF plugin inactive', () => {
     expect(result.exitCode).not.toBe(0)
     expect(unwrap(result.stderr)).toContain('ACF is not active')
   })
+})
+
+// The CI deploy: a machine with no pull or push of its own (a fresh checkout) learns of a change
+// made on the site since the last push from the site's push log, at resource level.
+test('refuses to overwrite a field group edited on the site since the last push, from a fresh checkout', async ({
+  projectDir,
+  request,
+  runCli,
+  wp,
+}) => {
+  const dir = join(projectDir, 'acf', 'field-groups')
+  const key = `group_e2e_outside_${Date.now()}`
+  writeFieldGroup(dir, key, 'Pushed from the first checkout')
+  const first = await runCli(['acf', 'push'])
+  expect(first.exitCode, output(first)).toBe(0)
+
+  // The wp-admin edit.
+  const edited = await restPost(request, wp, 'loopress/v1/acf/field-groups', {
+    active: true,
+    fields: [],
+    key,
+    location: [[{operator: '==', param: 'post_type', value: 'post'}]],
+    title: 'Edited in wp-admin',
+  })
+  expect(edited.ok()).toBe(true)
+
+  // A fresh checkout: no last-seen state, no snapshot.
+  rmSync(join(projectDir, '.loopress'), {force: true, recursive: true})
+  writeFieldGroup(dir, key, 'Pushed from CI')
+
+  const refused = await runCli(['acf', 'push'])
+  expect(refused.exitCode).not.toBe(0)
+  expect(unwrap(output(refused))).toContain('changed on')
+  expect(unwrap(output(refused))).toContain('--overwrite')
+
+  const forced = await runCli(['acf', 'push', '--overwrite'])
+  expect(forced.exitCode, output(forced)).toBe(0)
 })

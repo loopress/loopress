@@ -23,6 +23,14 @@ test.afterEach(async ({runCli}) => {
   for (const slug of declared.splice(0)) await runCli(['taxonomy', 'rm', slug, '--yes'])
 })
 
+// These tests share one site: what an earlier test removed or edited there leaves the resource
+// drifted since its last push, which a fresh checkout's push refuses to overwrite. An empty
+// push records a clean starting point.
+test.beforeEach(async ({runCli}) => {
+  await runCli(['taxonomy', 'push', '--overwrite'])
+  await runCli(['cpt', 'push', '--overwrite'])
+})
+
 test('pushes a taxonomy attached to posts, WordPress registers it and accepts terms in it', async ({projectDir, request, runCli, wp}) => {
   const slug = uniqueSlug('e2etax')
   declared.push(slug)

@@ -16,6 +16,14 @@ function pattern(text: string): string {
 }
 
 let slug: string
+// The tests share one site: what an earlier test changed there leaves the resource drifted since
+// its last push, which a fresh checkout's push refuses to overwrite. An empty push records a clean
+// starting point.
+test.beforeEach(async ({runCli}) => {
+  await runCli(['pattern', 'push', '--overwrite'])
+  await runCli(['page', 'push', '--overwrite'])
+})
+
 test.beforeEach(() => {
   slug = uniqueSlug('e2e-pattern-')
 })

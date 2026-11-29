@@ -97,7 +97,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
   )
   write(projectDir, `pages/${pageSlug}.html`, `<!--\ntitle: Ejected page\nstatus: publish\nhide-title: true\n-->\n<p>[${type}_hello]</p>\n<!-- wp:pattern {"slug":"loopress/${type}"} /-->\n`)
 
-  const push = await runCli(['push', '--yes'])
+  const push = await runCli(['push', '--yes', '--overwrite'])
   expect(push.exitCode, output(push)).toBe(0)
 
   const post = await restPost(request, wp, `wp/v2/${type}`, {meta: {weight: '400 g'}, status: 'publish', title: 'An ejected thing'})

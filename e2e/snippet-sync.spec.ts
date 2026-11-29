@@ -15,6 +15,14 @@ test.beforeAll(async ({ requestUtils }) => {
 	await setPluginActive(requestUtils, "insert-headers-and-footers", true);
 });
 
+// The tests share one site: what an earlier test changed there leaves the resource drifted since
+// its last push, which a fresh checkout's push refuses to overwrite. An empty push records a clean
+// starting point (--no-prune: the empty directory would otherwise be refused).
+test.beforeEach(async ({ projectDir, runCli }) => {
+	mkdirSync(join(projectDir, "snippets"), { recursive: true });
+	await runCli(["snippet", "push", "--overwrite", "--no-prune"]);
+});
+
 function writeSnippet(
 	dir: string,
 	basename: string,
