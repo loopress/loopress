@@ -2,7 +2,7 @@ import {confirm} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 import {Listr} from 'listr2'
 import {mkdir, rm} from 'node:fs/promises'
-import {join, resolve} from 'node:path'
+import {dirname, join, resolve} from 'node:path'
 
 import {configManager} from '../config/project-config.manager.js'
 import {type EnvironmentConfig} from '../types/config.js'
@@ -13,6 +13,7 @@ import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {commandNeedsCapabilities, getCapabilities, missingForCommand, type SiteCapabilities, unsupportedMessage} from './capabilities.js'
 import {isCi} from './ci.js'
 import {declaredPlugins} from './declared-plugins.js'
+import {type ResourceState} from './diff-state.js'
 import {activateExclusions} from './exclude.js'
 import {findOrphanedFiles, findUnpushedFiles, type OrphanMatcher} from './find-orphaned-files.js'
 import {isInteractive} from './interactive.js'
@@ -37,6 +38,9 @@ export function listrRenderer(silent: boolean): 'default' | 'silent' | 'simple' 
   if (silent) return 'silent'
   return process.stdout.columns > 0 ? 'default' : 'simple'
 }
+
+// The pull itself warns about unreadable files.
+const noWarn = (): void => {/* warned by the pull itself */}
 
 export abstract class LoopressCommand extends Command {
   // On every subclass without opt-in. Without it, commands target the "local" environment, so
@@ -83,7 +87,7 @@ export abstract class LoopressCommand extends Command {
   protected siteConfig!: EnvironmentConfig
   protected yes = false
   // Keys to record as last seen once the pull has written its files, per resource.
-  private readonly pendingSeen = new Map<string, {keys: Set<string>; scope?: string}>()
+  private readonly pendingSeen = new Map<string, {extraStateIds: Set<string>; keys: Set<string>; scope?: string}>()
   private typeChecked = false
 
   private wpClient?: WpClient
@@ -121,15 +125,9 @@ export abstract class LoopressCommand extends Command {
   // failure only warns, the pull itself is done.
   protected async commitLastSeen(dir: string): Promise<void> {
     const rootDir = resolve(process.cwd(), this.rootDir)
-    for (const [resource, {keys, scope}] of this.pendingSeen) {
+    for (const [resource, {extraStateIds, keys, scope}] of this.pendingSeen) {
       try {
-        const provider = getResourceStateProvider(resource)
-        const remote = await provider.remote(this.wp, () => {/* warned by the pull itself */}, dir)
-        // ACF reads every type at once, a pull of some types records only theirs. Except on the
-        // first record: the other types then have no baseline at all, and without one the push
-        // guard would take each of their ids for an item created outside Loopress.
-        const firstRecord = (await readLastSeen(rootDir, resource, this.siteConfig.name))?.state === undefined
-        const state = resource === 'acf' && scope && !firstRecord ? new Map([...remote].filter(([key]) => key.startsWith(scope))) : remote
+        const state = await this.writtenState(rootDir, resource, dir, {extraStateIds, keys, scope})
         await writeLastSeen(rootDir, resource, this.siteConfig.name, {keys, state, ...(scope && {scope})})
       } catch (error) {
         this.warn(`Could not record what ${this.siteConfig.url} holds for ${resource}: ${error instanceof Error ? error.message : String(error)}`)
@@ -153,7 +151,7 @@ export abstract class LoopressCommand extends Command {
       this.log(`Kept ${pluralize(unpushed.length, 'local file')} not on the site yet: ${unpushed.join(', ')}`)
     }
 
-    this.pendingSeen.set(resource, {keys: new Set([...keep].map((key) => `${scope}${key}`)), ...(scope && {scope})})
+    this.pendingSeen.set(resource, {extraStateIds: new Set(), keys: new Set([...keep].map((key) => `${scope}${key}`)), ...(scope && {scope})})
     return orphans
   }
 
@@ -304,6 +302,12 @@ export abstract class LoopressCommand extends Command {
     this.log(options.pulledMessage)
   }
 
+  // A state id the pull wrote without it being a file key (the menu locations): its written
+  // content joins the baseline too.
+  protected recordWrittenStateId(resource: string, id: string): void {
+    this.pendingSeen.get(resource)?.extraStateIds.add(id)
+  }
+
   // Orphan cleanup shared by every pull command (see Push Deletion Rules in the product docs):
   // in a TTY the list is shown and confirmed first (Enter accepts), --yes skips the prompt, and
   // outside a TTY the files are removed with a warning, the behavior scripts relied on before
@@ -443,5 +447,29 @@ export abstract class LoopressCommand extends Command {
     this.warn(
       `"${this.siteConfig.name}" is configured as type "${this.siteConfig.type}", but the site reports "${environmentType}" (wp_get_environment_type()). Set WP_ENVIRONMENT_TYPE on the site, or fix the type with \`lps project config\`.`,
     )
+  }
+
+  // The baseline of the push guard after a pull: what the pull wrote, read back from the files
+  // with the provider's own `local`, never a second read of the site. A site change between the
+  // pull's list read and now must stay visible to the guard. An id the site lists but this pull
+  // did not write (excluded, unreadable) keeps its previous baseline, or the site's value on a
+  // first record.
+  private async writtenState(
+    rootDir: string,
+    resource: string,
+    dir: string,
+    pulled: {extraStateIds: Set<string>; keys: Set<string>; scope: string | undefined},
+  ): Promise<ResourceState> {
+    const provider = getResourceStateProvider(resource)
+    const previous = (await readLastSeen(rootDir, resource, this.siteConfig.name))?.state
+    // ACF's `dir` is one type's, its provider reads the parent of every type.
+    const written = await provider.local(resource === 'acf' ? dirname(dir) : dir, noWarn, this.wp)
+    const remote = await provider.remote(this.wp, noWarn, dir)
+    // ACF reads every type at once, a pull of some types records only theirs. Except on the
+    // first record: the other types then have no baseline at all, and without one the push
+    // guard would take each of their ids for an item created outside Loopress.
+    const {scope} = pulled
+    const listed = resource === 'acf' && scope && previous !== undefined ? [...remote].filter(([key]) => key.startsWith(scope)) : [...remote]
+    return new Map(listed.map(([id, value]) => [id, (pulled.keys.has(id) || pulled.extraStateIds.has(id) ? written.get(id) : undefined) ?? previous?.get(id) ?? value]))
   }
 }

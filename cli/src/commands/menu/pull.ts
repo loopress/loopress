@@ -52,6 +52,7 @@ export default class Pull extends LoopressCommand {
 
     await mkdir(basePath, {recursive: true})
     await writeFile(file, JSON.stringify(locations, null, 2) + '\n')
+    this.recordWrittenStateId('menu', 'menu-locations')
     this.log(`Pulled locations to ${file}`)
   }
 
