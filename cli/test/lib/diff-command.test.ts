@@ -74,7 +74,7 @@ describe('DiffCommand.report', () => {
     expect(result.drift).toBe(true)
     expect(result.left).toBe('staging')
     expect(result.right).toBe('local')
-    expect(Object.keys(result.resources)).toEqual(['snippets', 'forms'])
+    expect(Object.keys(result.resources)).toEqual(['snippets', 'forms', 'acf'])
     expect(process.exitCode).toBe(1)
   })
 
