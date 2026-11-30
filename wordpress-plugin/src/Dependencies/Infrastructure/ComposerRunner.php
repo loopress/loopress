@@ -73,8 +73,9 @@ class ComposerRunner
     }
 
     // Composer's home and cache, under wp-content/loopress/ with the same guards as vendor/ (index
-    // file, deny-all .htaccess). The cache only holds public package archives and no auth.json is
-    // ever written, so a folder readable under Nginx (which ignores .htaccess) exposes nothing secret.
+    // file, deny-all .htaccess). No auth.json is ever written. The cache holds the archives Composer
+    // downloaded, which come from a private repository if the site owner configured one: under Nginx
+    // (which ignores .htaccess) this folder is as exposed as vendor/, which holds the same sources.
     private function ensureComposerHome(): string
     {
         $dir = rtrim($this->environment->getLoopressDir(), '/') . '/.composer/';

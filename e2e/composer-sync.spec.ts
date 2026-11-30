@@ -182,12 +182,14 @@ test('a push of a Composer plugin other than composer/installers is refused and 
   expect(baseline.exitCode, baseline.stderr).toBe(0)
   const before = await manifests()
 
-  const result = await push({'phpstan/extension-installer': '^1.4'})
-  expect(result.exitCode).not.toBe(0)
-  expect(`${result.stderr}${result.stdout}`, 'push output').toMatch(/Composer plugin which is blocked[\s\S]*allow-plugins config/)
-  expect(await manifests()).toEqual(before)
-
-  // Leave the shared instance clean: the project no longer asks for the plugin.
-  const cleanup = await push({'psr/log': '^3.0'})
-  expect(cleanup.exitCode, cleanup.stderr).toBe(0)
+  try {
+    const result = await push({'phpstan/extension-installer': '^1.4'})
+    expect(result.exitCode).not.toBe(0)
+    expect(`${result.stderr}${result.stdout}`, 'push output').toMatch(/Composer plugin which is blocked[\s\S]*allow-plugins config/)
+    expect(await manifests()).toEqual(before)
+  } finally {
+    // Leave the shared instance clean: the project no longer asks for the plugin.
+    const cleanup = await push({'psr/log': '^3.0'})
+    expect(cleanup.exitCode, cleanup.stderr).toBe(0)
+  }
 })

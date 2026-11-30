@@ -75,6 +75,8 @@ class ComposerRunnerRunTest extends TestCase
 
     public function test_composer_home_and_cache_live_under_the_loopress_folder_never_in_the_shared_tmp(): void
     {
+        $cacheDirBefore = getenv('COMPOSER_CACHE_DIR');
+
         // `config --list --global` prints the resolved home and cache-dir.
         $result = $this->runner->run(['config'], ['--list' => true, '--global' => true]);
         $this->assertSame(0, $result['exit_code'], $result['output']);
@@ -86,7 +88,7 @@ class ComposerRunnerRunTest extends TestCase
 
         $this->assertFileExists($this->dir . '.composer/index.php');
         $this->assertFileExists($this->dir . '.composer/.htaccess');
-        $this->assertFalse(getenv('COMPOSER_CACHE_DIR'));
+        $this->assertSame($cacheDirBefore, getenv('COMPOSER_CACHE_DIR'));
     }
 
     public function test_a_second_operation_while_one_runs_is_refused(): void
