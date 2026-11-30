@@ -1,4 +1,4 @@
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -58,16 +58,6 @@ describe('plugin status', () => {
 
   afterEach(() => {
     rmSync(dir, {force: true, recursive: true})
-  })
-
-  it('bails out when the project uses a composer.json', async () => {
-    writeFileSync(join(dir, 'composer.json'), '{}')
-    const {cmd, logs} = make({plugins: {akismet: '5.3.3'}}, getWith([]))
-
-    const result = await cmd.run()
-
-    expect(result.status).toBe('composer-managed')
-    expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('lps composer'))
   })
 
   it('reports in-sync when everything matches: installed, managed, active, at the pinned version', async () => {

@@ -1,24 +1,13 @@
 import {checkbox} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
-import {existsSync} from 'node:fs'
-import {readFile} from 'node:fs/promises'
-import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {type InstalledPlugin, type PluginManifest, type WpNativePlugin} from '../../types/plugin.js'
-import {
-  type ComposerPullResult,
-  getComposerManagedSlugs,
-  NOT_ON_WORDPRESS_ORG,
-  parseComposerJson,
-  pullIntoComposerJson,
-} from '../../utils/composer.js'
 import {writeLocalConfig} from '../../utils/loopress-config.js'
 import {mergePluginManifest, type MergeResult, parseInstalledPlugins} from '../../utils/plugins.js'
 
 type PullResult = MergeResult & {
-  skipped?: ComposerPullResult['skipped']
   status: 'dry-run' | 'success'
   // Installed on the site but not tracked by this project (left unticked, or no terminal to ask).
   untracked: string[]
@@ -26,7 +15,7 @@ type PullResult = MergeResult & {
 
 export default class Pull extends LoopressCommand {
   static override description =
-    'Pull installed plugins from WordPress into loopress.json (or composer.json), pinned to their live versions. ' +
+    'Pull installed plugins from WordPress into loopress.json, pinned to their live versions. ' +
     'Plugins already tracked are refreshed; new ones are offered as a list to tick, so plugins that only belong ' +
     'on this environment (cache, security, backups) stay out of the project.'
 
@@ -48,11 +37,7 @@ export default class Pull extends LoopressCommand {
     this.log(`Pulling plugins from ${url}`)
 
     const raw = await this.wp.get<WpNativePlugin[]>('wp/v2/plugins')
-    const composerJsonPath = join(process.cwd(), this.rootDir, 'composer.json')
-    const composerJson = existsSync(composerJsonPath)
-      ? parseComposerJson(await readFile(composerJsonPath, 'utf8'))
-      : undefined
-    const declared = new Set(composerJson ? getComposerManagedSlugs(composerJson) : Object.keys(this.localConfig.plugins ?? {}))
+    const declared = new Set(Object.keys(this.localConfig.plugins ?? {}))
 
     const all = parseInstalledPlugins(raw)
     const selected = await this.selectPlugins(all, declared, flags.plugin ?? [], flags.yes)
@@ -63,22 +48,8 @@ export default class Pull extends LoopressCommand {
     }
 
     // Pin every plugin to the version actually running on the site, and record the inactive ones
-    // as such so a later `plugin push` doesn't switch them on. A later `plugin push` installs
-    // exactly this set via Composer + WPackagist; drift only surfaces when the pinned version and
-    // the live version disagree.
-    const versions = Object.fromEntries(installed.map((p) => [p.slug, p.version]))
-
-    // A composer.json is authoritative over loopress.json: pin the live versions there instead.
-    if (composerJson) {
-      const result = await pullIntoComposerJson(composerJsonPath, 'plugin', versions, {
-        dryRun: this.dryRun,
-        log: this.log.bind(this),
-      })
-      // Ticked, but Composer can't install it (premium or custom): still not tracked by the project.
-      const notInstallable = result.skipped.filter((s) => s.reason === NOT_ON_WORDPRESS_ORG).map((s) => s.slug)
-      return {...result, status: this.dryRun ? 'dry-run' : 'success', untracked: [...untracked, ...notInstallable]}
-    }
-
+    // as such so a later `plugin push` doesn't switch them on. Always loopress.json, even when a
+    // composer.json exists: it holds libraries, the site describes its plugins here.
     const pins: PluginManifest = Object.fromEntries(
       installed.map((p) => [p.slug, p.active ? p.version : {active: false, version: p.version}]),
     )

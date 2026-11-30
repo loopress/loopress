@@ -1,4 +1,4 @@
-import {existsSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, test} from './helpers/environment.js'
@@ -56,6 +56,30 @@ test('pushes composer.json with no lock file, and the package is actually instal
   expect(installedResponse.ok()).toBe(true)
   const installed = (await installedResponse.json()) as Array<{name: string}>
   expect(installed.map((pkg) => pkg.name)).toContain('psr/log')
+})
+
+// loopress.json owns the plugins, composer.json the libraries: a project with both files pushes a
+// plugin pinned inactive and a library, and each push leaves the other's section alone.
+test('a project with both files lands an inactive plugin and a library on the site', async ({projectDir, request, runCli, wp}) => {
+  const headers = {Authorization: `Basic ${Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')}`}
+  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({name: 'loopress/e2e-both', require: {'psr/log': '^3.0'}}))
+  rmSync(join(projectDir, 'composer.lock'), {force: true})
+  const config = JSON.parse(readFileSync(join(projectDir, 'loopress.json'), 'utf8')) as Record<string, unknown>
+  writeFileSync(
+    join(projectDir, 'loopress.json'),
+    JSON.stringify({...config, plugins: {'classic-editor': {active: false, version: '1.6.7'}}}, null, 2),
+  )
+
+  const plugins = await runCli(['plugin', 'push', '--yes'])
+  expect(plugins.exitCode, plugins.stderr).toBe(0)
+  const libraries = await runCli(['composer', 'push', '--yes'])
+  expect(libraries.exitCode, libraries.stderr).toBe(0)
+
+  const list = (await (await request.get(`${wp.url}/wp-json/wp/v2/plugins`, {headers})).json()) as Array<{plugin: string; status: string}>
+  expect(list.find((plugin) => plugin.plugin.startsWith('classic-editor/'))?.status).toBe('inactive')
+  const installed = (await (await request.get(`${wp.url}/wp-json/loopress/v1/composer/installed`, {headers})).json()) as Array<{name: string}>
+  expect(installed.map((pkg) => pkg.name)).toContain('psr/log')
+  expect(installed.map((pkg) => pkg.name)).toContain('wpackagist-plugin/classic-editor')
 })
 
 // Regression coverage: `lps composer init`'s own generated scaffold requires `composer/installers`

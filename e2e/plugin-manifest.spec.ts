@@ -76,13 +76,14 @@ test.describe('lps plugin status', () => {
     expect(status.stdout).toContain('Installed outside Loopress (run `plugin push --force`): advanced-custom-fields')
   })
 
-  test('a composer.json makes plugin status step aside in favour of lps composer', async ({projectDir, runCli}) => {
-    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {}}))
+  test('a composer.json of libraries does not change what plugin status reads', async ({projectDir, runCli}) => {
+    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'psr/log': '^3.0'}}))
+    setPlugins(projectDir, {'e2e-not-a-real-plugin': 'latest'})
 
-    const status = await runCli(['plugin', 'status', '--json'])
+    const status = await runCli(['plugin', 'status'])
 
-    expect(status.exitCode).toBe(0)
-    expect(JSON.parse(status.stdout)).toMatchObject({drift: false, status: 'composer-managed'})
+    expect(status.exitCode).toBe(1)
+    expect(status.stdout).toContain('Not installed: e2e-not-a-real-plugin')
   })
 })
 
@@ -125,13 +126,18 @@ test.describe('lps plugin push guards', () => {
     expect(status.stdout).toContain('Not installed: classic-editor')
   })
 
-  test('--activate is refused for a loopress.json project, which records active state itself', async ({projectDir, runCli}) => {
+  test('refuses a plugin declared in composer.json and prints the block for loopress.json', async ({projectDir, runCli}) => {
+    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/classic-editor': '1.6.7'}}))
     setPlugins(projectDir, {'hello-dolly': 'latest'})
 
-    const push = await runCli(['plugin', 'push', '--activate', '--yes'])
+    const push = await runCli(['plugin', 'push', '--yes'])
 
     expect(push.exitCode).not.toBe(0)
-    expect(output(push)).toContain('--activate only applies to projects with a composer.json')
+    expect(output(push)).toContain('"classic-editor": {"version": "1.6.7", "active": true}')
+
+    const validate = await runCli(['validate'])
+    expect(validate.exitCode).toBe(1)
+    expect(output(validate)).toContain('"classic-editor": {"version": "1.6.7", "active": true}')
   })
 })
 

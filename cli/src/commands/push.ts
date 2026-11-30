@@ -1,5 +1,4 @@
 import {existsSync} from 'node:fs'
-import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../lib/base.js'
@@ -10,9 +9,8 @@ import {errorMessage} from '../lib/narrow.js'
 import {PruneRefusedError} from '../lib/php-files-command.js'
 import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../lib/push-command.js'
 import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
-import {isLocalEnvironment} from '../lib/wp-client.js'
 import {pinActive} from '../types/plugin.js'
-import {parseComposerJson, wpackagistRequire} from '../utils/composer.js'
+import {assertNoWpackagist} from '../utils/composer.js'
 import {projectHasChildThemeFiles, projectUses, resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {globalStylesSkipNote} from '../utils/theme-styles-format.js'
 
@@ -104,7 +102,7 @@ export default class Push extends LoopressCommand {
     const argv = this.buildArgv()
     const results: PushTargetResult[] = []
 
-    const skips = await this.skippedTargets(selected, skipFlag.includes('composer'))
+    const skips = await this.skippedTargets(selected)
 
     // The steps run in process and would each post their own record: collect, and post once.
     const collected = startDeploymentCollector()
@@ -164,7 +162,7 @@ export default class Push extends LoopressCommand {
   // A step the project uses on a site that can't hold it would only fail at its turn, after
   // everything before it was pushed: refuse the whole run upfront, saying how to fix it. An unused
   // one is skipped, saying why when the site lacks it.
-  private applySiteSteps(steps: SiteStep[], skips: Map<string, Skip>, declared: {fromComposer: boolean; plugins: string[]}): void {
+  private applySiteSteps(steps: SiteStep[], skips: Map<string, Skip>, declared: string[]): void {
     const blockers: string[] = []
     for (const {commandId, missing, skipUnused, used} of steps) {
       if (used && missing) {
@@ -196,18 +194,6 @@ export default class Push extends LoopressCommand {
 
   private composerJsonPath(): string {
     return join(process.cwd(), this.rootDir, 'composer.json')
-  }
-
-  // The wordpress.org plugins the project declares: composer.json's wpackagist plugins when it
-  // exists, loopress.json's otherwise. Unreadable or invalid composer.json: none, the commands report it.
-  private async declaredPlugins(hasComposerJson: boolean): Promise<string[]> {
-    if (!hasComposerJson) return Object.keys(this.localConfig.plugins ?? {})
-    try {
-      const composerJson = parseComposerJson(await readFile(this.composerJsonPath(), 'utf8'))
-      return Object.keys(wpackagistRequire(composerJson, 'plugin', isLocalEnvironment(this.siteConfig)))
-    } catch {
-      return []
-    }
   }
 
   // A run narrowed by --only / --skip must not read as a full push. Unused resources skipped
@@ -250,32 +236,21 @@ export default class Push extends LoopressCommand {
 
   // Unconfigured is not a failure: a project that doesn't manage plugins or composer through
   // Loopress must not stop the run before anything else gets pushed.
-  // `composerSkipped`: `composer` was named in --skip, as opposed to just left out of --only.
-  private async skippedTargets(selected: Set<string>, composerSkipped: boolean): Promise<Map<string, Skip>> {
+    private async skippedTargets(selected: Set<string>): Promise<Map<string, Skip>> {
     const skips = new Map<string, Skip>()
     const isSelected = (commandId: string): boolean => selected.has(PUSH_TARGETS.find((target) => target.commandId === commandId)?.id ?? '')
     const notConfigured = {note: 'not configured, skipped', status: 'skipped'} as const
     const hasComposerJson = existsSync(this.composerJsonPath())
-    const declaredPlugins = await this.declaredPlugins(hasComposerJson)
-    // A composer.json that declares plugins is pushed whole by `plugin:push` (with its activation
-    // safety), so `composer:push` would only run Composer on the server a second time.
-    const composerPushedByPlugins = hasComposerJson && declaredPlugins.length > 0 && isSelected('plugin:push')
-    // That push runs Composer on the server, so a run told to skip Composer can't push plugins.
-    if (composerPushedByPlugins && composerSkipped) {
-      this.error('--skip composer conflicts with pushing plugins: composer.json declares them, so plugin push runs Composer on the server. Skip plugin too, or drop --skip composer.')
-    }
-
-    if (composerPushedByPlugins) skips.set('composer:push', {note: 'already pushed whole by plugins', status: 'pushed'})
-    else if (!hasComposerJson) skips.set('composer:push', notConfigured)
-
-    // With a composer.json, plugins come from it only; otherwise from loopress.json.
+    // composer.json holds the PHP libraries, loopress.json the plugins: a plugin in composer.json is refused.
+    if (hasComposerJson) await assertNoWpackagist(this.composerJsonPath()).catch((error: unknown) => this.error(errorMessage(error)))
+    const declaredPlugins = Object.keys(this.localConfig.plugins ?? {})
+    if (!hasComposerJson) skips.set('composer:push', notConfigured)
     if (declaredPlugins.length === 0) skips.set('plugin:push', notConfigured)
 
     const capabilities = await this.capabilities()
     // Installed and activated by this run's first step, before the steps that need them: a fresh
     // site (CI, a new staging) gets ACF from loopress.json and its field groups in one push.
-    // composer.json records no active state, so its plugins stay inactive until --activate.
-    const activatedByPush = hasComposerJson || !isSelected('plugin:push') ? [] : declaredPlugins.filter((slug) => pinActive(this.localConfig.plugins?.[slug]))
+    const activatedByPush = isSelected('plugin:push') ? declaredPlugins.filter((slug) => pinActive(this.localConfig.plugins?.[slug])) : []
     const missingDependencies = missingModule('dependencies', 'plugins and Composer', capabilities)
     // A target left out by --only / --skip is reported skipped and never reaches the site checks,
     // so it can't block the run.
@@ -300,14 +275,12 @@ export default class Push extends LoopressCommand {
       {commandId: 'theme:template:push', missing: missingIntegration('template', capabilities), skipUnused: true, used: projectHasChildThemeFiles(this.localConfig)},
     ]
     const steps = allSteps.filter((step) => isSelected(step.commandId))
-    this.applySiteSteps(steps, skips, {fromComposer: hasComposerJson, plugins: declaredPlugins})
+    this.applySiteSteps(steps, skips, declaredPlugins)
 
     const stylesNote = isSelected('theme:style:push') ? await this.globalStylesSkipNote() : undefined
     if (stylesNote) skips.set('theme:style:push', {note: stylesNote, status: 'skipped'})
 
     for (const target of PUSH_TARGETS) {
-      // Composer left out of --only still runs when plugin push syncs composer.json: say so.
-      if (composerPushedByPlugins && target.commandId === 'composer:push') continue
       if (!selected.has(target.id)) skips.set(target.commandId, {note: 'not selected, skipped', status: 'skipped'})
     }
 
@@ -315,7 +288,7 @@ export default class Push extends LoopressCommand {
   }
 
   // "<resources>: <why> on <site>. <fix>", for the refusal and for the --skip-unsupported warning.
-  private unsupportedLine(commandId: string, missing: MissingIntegration, declared: {fromComposer: boolean; plugins: string[]}): string {
+  private unsupportedLine(commandId: string, missing: MissingIntegration, declared: string[]): string {
     const label = PUSH_TARGETS.find((target) => target.commandId === commandId)?.label
     const fix = integrationFix(missing, declared)
     const fixSentence = fix ? ` ${fix}.` : ''

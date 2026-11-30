@@ -1,8 +1,4 @@
-import {existsSync} from 'node:fs'
-import {join} from 'node:path'
-
 import {LoopressCommand} from '../../../lib/base.js'
-import {type ComposerPullResult, pullIntoComposerJson} from '../../../utils/composer.js'
 import {writeLocalConfig} from '../../../utils/loopress-config.js'
 import {mergePluginManifest} from '../../../utils/plugins.js'
 import {parseInstalledThemes, type WpNativeTheme} from '../../../utils/themes.js'
@@ -10,7 +6,6 @@ import {parseInstalledThemes, type WpNativeTheme} from '../../../utils/themes.js
 type PullResult = {
   added: string[]
   merged: Record<string, string>
-  skipped?: ComposerPullResult['skipped']
   status: 'dry-run' | 'success'
   updated: Array<{from: string; slug: string; to: string}>
 }
@@ -35,16 +30,6 @@ export default class Pull extends LoopressCommand {
     const unversioned = installed.filter((t) => t.version === '').map((t) => t.slug)
     const incoming = Object.fromEntries(installed.filter((t) => t.version !== '').map((t) => [t.slug, t.version]))
     if (unversioned.length > 0) this.log(`  - Skipped: ${unversioned.join(', ')} (no version to pin)`)
-
-    // A composer.json is authoritative over loopress.json: pin the live versions there instead.
-    const composerJsonPath = join(process.cwd(), this.rootDir, 'composer.json')
-    if (existsSync(composerJsonPath)) {
-      const result = await pullIntoComposerJson(composerJsonPath, 'theme', incoming, {
-        dryRun: this.dryRun,
-        log: this.log.bind(this),
-      })
-      return {...result, status: this.dryRun ? 'dry-run' : 'success'}
-    }
 
     const {added, merged, updated} = mergePluginManifest(this.localConfig.themes ?? {}, incoming)
 

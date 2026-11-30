@@ -63,15 +63,12 @@ describe('theme push', () => {
     rmSync(dir, {force: true, recursive: true})
   })
 
-  it('bails out when the project uses a composer.json', async () => {
-    writeFileSync(join(dir, 'composer.json'), '{}')
-    const {cmd, get, logs} = make({themes: {astra: '4.0.0'}})
+  it('refuses a theme declared in composer.json, with the block to paste in loopress.json', async () => {
+    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'wpackagist-theme/astra': '4.0.0'}}))
+    const {cmd, get} = make({themes: {astra: '4.0.0'}})
 
-    const result = await cmd.run()
-
-    expect(result.status).toBe('composer-managed')
+    await expect(cmd.run()).rejects.toThrow('"astra": "4.0.0"')
     expect(get).not.toHaveBeenCalled()
-    expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('lps composer push'))
   })
 
   it('errors when loopress.json has no themes', async () => {

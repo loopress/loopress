@@ -1,6 +1,4 @@
 import {Flags} from '@oclif/core'
-import {existsSync} from 'node:fs'
-import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {guardProductionPush} from '../../lib/guard-production-push.js'
@@ -44,10 +42,9 @@ export default class Push extends LoopressCommand {
       yes: this.yes,
     })
 
-    // Nothing to install and no composer.json: the versions step would only fail on an empty
+    // Nothing to install: the versions step would only fail on an empty
     // manifest, which must not fail a templates or styles only project.
-    const hasVersions =
-      Object.keys(this.localConfig.themes ?? {}).length > 0 || existsSync(join(process.cwd(), this.rootDir, 'composer.json'))
+    const hasVersions = Object.keys(this.localConfig.themes ?? {}).length > 0
     // Same for templates: without templates, parts or CSS the step would refuse (nothing to push).
     const hasChildTheme = projectHasChildThemeFiles(this.localConfig)
     const targets = PUSH_TARGETS.filter(

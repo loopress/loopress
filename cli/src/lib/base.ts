@@ -12,7 +12,6 @@ import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {commandNeedsCapabilities, getCapabilities, missingForCommand, type SiteCapabilities, unsupportedMessage} from './capabilities.js'
 import {isCi} from './ci.js'
-import {declaredPlugins} from './declared-plugins.js'
 import {type ResourceState} from './diff-state.js'
 import {activateExclusions} from './exclude.js'
 import {findOrphanedFiles, findUnpushedFiles, type OrphanMatcher} from './find-orphaned-files.js'
@@ -394,7 +393,7 @@ export abstract class LoopressCommand extends Command {
     }
 
     if (!missing) return
-    const declared = await declaredPlugins({localConfig: this.localConfig, rootDir: this.rootDir, siteConfig: this.siteConfig})
+    const declared = Object.keys(this.localConfig.plugins ?? {})
     this.error(unsupportedMessage(missing, this.siteConfig.name, declared))
   }
 

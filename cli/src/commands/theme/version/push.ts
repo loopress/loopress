@@ -1,11 +1,12 @@
 import {Flags} from '@oclif/core'
-import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {confirmUninstall} from '../../../lib/interactive.js'
 import {themeLockProvider} from '../../../lib/lockfile-rollback.js'
+import {errorMessage} from '../../../lib/narrow.js'
 import {PushCommand} from '../../../lib/push-command.js'
 import {isNotFoundError} from '../../../lib/wp-client.js'
+import {assertNoWpackagist} from '../../../utils/composer.js'
 import {isDowngrade, parseCollisions, SYNC_TIMEOUT_MS, type SyncResponse} from '../../../utils/plugin-sync.js'
 import {lockedWpackagistSlugs} from '../../../utils/plugins.js'
 import {diffThemes, parseInstalledThemes, type ThemeDiff, type WpNativeTheme} from '../../../utils/themes.js'
@@ -14,7 +15,7 @@ type PushResult = {
   installed: string[]
   pinned: string[]
   removed: string[]
-  status: 'composer-managed' | 'dry-run' | 'in-sync' | 'success'
+  status: 'dry-run' | 'in-sync' | 'success'
 }
 
 const IN_SYNC: PushResult = {installed: [], pinned: [], removed: [], status: 'in-sync'}
@@ -33,10 +34,7 @@ export default class Push extends PushCommand {
     const {flags} = await this.parse(Push)
     const {force} = flags
 
-    if (existsSync(join(process.cwd(), this.rootDir, 'composer.json'))) {
-      this.warn('This project has a composer.json, which is authoritative. Run `lps composer push` instead.')
-      return {...IN_SYNC, status: 'composer-managed'}
-    }
+    await assertNoWpackagist(join(process.cwd(), this.rootDir, 'composer.json')).catch((error: unknown) => this.error(errorMessage(error)))
 
     const manifest = this.localConfig.themes ?? {}
     if (Object.keys(manifest).length === 0) {

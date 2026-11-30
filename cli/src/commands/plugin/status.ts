@@ -1,6 +1,3 @@
-import {existsSync} from 'node:fs'
-import {join} from 'node:path'
-
 import {LoopressCommand} from '../../lib/base.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {type WpNativePlugin} from '../../types/plugin.js'
@@ -10,7 +7,7 @@ type StatusResult = {
   drift: boolean
   inactive: string[]
   missing: string[]
-  status: 'composer-managed' | 'drift' | 'in-sync'
+  status: 'drift' | 'in-sync'
   // Recorded as inactive in loopress.json but active on the site.
   unexpectedlyActive?: string[]
   untrackedActive: string[]
@@ -25,20 +22,6 @@ export default class Status extends LoopressCommand {
 
   async run(): Promise<StatusResult> {
     const {url} = this.siteConfig
-
-    if (existsSync(join(process.cwd(), this.rootDir, 'composer.json'))) {
-      this.warn(
-        'This project has a composer.json, which is authoritative for plugins. Run `lps composer` commands instead.',
-      )
-      return {
-        drift: false,
-        inactive: [],
-        missing: [],
-        status: 'composer-managed',
-        untrackedActive: [],
-        wrongVersion: [],
-      }
-    }
 
     const manifest = this.localConfig.plugins ?? {}
 

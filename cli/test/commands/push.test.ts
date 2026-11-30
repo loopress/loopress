@@ -125,16 +125,23 @@ describe('push', () => {
     rmSync(projectDir, {force: true, recursive: true})
   })
 
-  it('skips composer:push when plugin:push already pushes a composer.json that declares plugins', async () => {
-    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '5.3.3'}}))
+  it('pushes composer on its own, next to plugins, when composer.json holds libraries', async () => {
+    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3.0'}}))
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-    const {cmd, logs} = make()
+    const {cmd} = make()
 
     await cmd.run()
 
     const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
-    expect(ran).toEqual(ALL_COMMAND_IDS.filter((id) => id !== 'composer:push'))
-    expect(logs.log).toHaveBeenCalledWith('\n→ composer: already pushed whole by plugins')
+    expect(ran).toEqual(ALL_COMMAND_IDS)
+  })
+
+  it('refuses a plugin declared in composer.json before pushing anything, with the block to paste', async () => {
+    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '5.3.3'}}))
+    const {cmd} = make()
+
+    await expect(cmd.run()).rejects.toThrow('"akismet": {"version": "5.3.3", "active": true}')
+    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
   })
 
   it('--only pushes just those resources, in push order, and reports the rest skipped', async () => {
@@ -167,25 +174,6 @@ describe('push', () => {
 
     expect(logs.log).toHaveBeenCalledWith('\nSelected resources pushed, the others are skipped.')
     expect(logs.log).not.toHaveBeenCalledWith('\nAll resources pushed.')
-  })
-
-  it('refuses --skip composer when plugin push would run Composer from composer.json', async () => {
-    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '5.3.3'}}))
-    const {cmd} = make({argv: ['--skip', 'composer']})
-
-    await expect(cmd.run()).rejects.toThrow('--skip composer conflicts with pushing plugins')
-    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
-  })
-
-  it('reports composer pushed by plugins when --only plugin syncs composer.json', async () => {
-    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '5.3.3'}}))
-    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-    const {cmd} = make({argv: ['--only', 'plugin']})
-
-    const {results} = await cmd.run()
-
-    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).toEqual(['plugin:push'])
-    expect(results.find((r) => r.label === 'composer')?.status).toBe('pushed')
   })
 
   it('rejects an unknown --only resource', async () => {
@@ -364,13 +352,6 @@ describe('push', () => {
       })
 
       await expect(cmd.run()).rejects.toThrow(/ACF: ACF is not active on staging\. The project declares advanced-custom-fields, activate it/u)
-    })
-
-    it('says to activate a plugin composer.json already declares', async () => {
-      writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/code-snippets': '3.6.0'}}))
-      const {cmd} = make({capabilities: makeCapabilities({integrations: {snippets: false}})})
-
-      await expect(cmd.run()).rejects.toThrow(/The project declares code-snippets, activate it: `lps plugin push --activate`/u)
     })
 
     it('names every blocked resource at once, dry run included', async () => {
@@ -627,14 +608,12 @@ describe('push', () => {
     expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/^\n→ hooks: hooks need Loopress Full.*, skipped$/u))
   })
 
-  it('treats an unreadable composer.json as declaring no plugin', async () => {
+  it('names composer.json when it is not valid JSON', async () => {
     writeFileSync(join(projectDir, 'composer.json'), '{not json')
-    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-    const {cmd, logs} = make()
+    const {cmd} = make()
 
-    await cmd.run()
-
-    expect(logs.log).toHaveBeenCalledWith('\n→ plugins: not configured, skipped')
+    await expect(cmd.run()).rejects.toThrow(/composer\.json/u)
+    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
   })
 
   it('puts each blocked resource on its own indented line', async () => {

@@ -1,4 +1,4 @@
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -57,16 +57,6 @@ describe('theme status', () => {
 
   afterEach(() => {
     rmSync(dir, {force: true, recursive: true})
-  })
-
-  it('bails out when the project uses a composer.json', async () => {
-    writeFileSync(join(dir, 'composer.json'), '{}')
-    const {cmd, logs} = make({themes: {generatepress: '3.4.0'}}, getWith([]))
-
-    const result = await cmd.run()
-
-    expect(result).toEqual({drift: false, missing: [], status: 'composer-managed', wrongVersion: []})
-    expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('lps composer'))
   })
 
   it('reports in-sync when everything matches', async () => {

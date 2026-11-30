@@ -1,14 +1,12 @@
 import {Flags} from '@oclif/core'
-import {existsSync} from 'node:fs'
-import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {type ResourceState} from '../../lib/diff-state.js'
 import {confirmUninstall} from '../../lib/interactive.js'
-import {composerProvider, pluginLockProvider} from '../../lib/lockfile-rollback.js'
-import {causeOf, isRecord} from '../../lib/narrow.js'
+import {pluginLockProvider} from '../../lib/lockfile-rollback.js'
+import {causeOf, errorMessage, isRecord} from '../../lib/narrow.js'
 import {PushCommand} from '../../lib/push-command.js'
-import {isLocalEnvironment, isNotFoundError, parseBody, responseOf} from '../../lib/wp-client.js'
+import {isNotFoundError, parseBody, responseOf} from '../../lib/wp-client.js'
 import {
   type InstalledPlugin,
   pinActive,
@@ -18,7 +16,7 @@ import {
   type PluginManifest,
   type WpNativePlugin,
 } from '../../types/plugin.js'
-import {parseComposerJson, requireToInstall, toIntent, wpackagistRequire} from '../../utils/composer.js'
+import {assertNoWpackagist} from '../../utils/composer.js'
 import {
   isDowngrade,
   parseCollisions,
@@ -60,61 +58,44 @@ const IN_SYNC: PushResult = {
 
 type Plugin = {file: string; slug: string}
 
-// Where the wanted plugins come from. A composer.json is authoritative when present, and the
-// server always resolves it whole: pushing its plugins pushes its themes and libraries too.
+// The wanted plugins: loopress.json only. composer.json holds libraries, `lps composer push`.
 type Source = {
-  file: 'composer.json' | 'loopress.json'
   intent: SyncIntent
   manifest: PluginManifest
-  packageCount: number
 }
 
 export default class Push extends PushCommand {
   static override description =
-    'Install WordPress.org plugins on WordPress to match loopress.json (active state included) or composer.json, via Composer + WPackagist'
+    'Install WordPress.org plugins on WordPress to match loopress.json (active state included), via Composer + WPackagist'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps plugin push', '$ lps plugin push --dry-run', '$ lps plugin push --force --prune']
   static override flags = {
     ...PushCommand.dryRunFlag,
     ...PushCommand.yesFlag,
-    activate: Flags.boolean({
-      default: false,
-      description:
-        'composer.json projects only: activate every plugin it declares. Without it, plugins keep their current state and new ones stay inactive',
-    }),
     force: Flags.boolean({
       default: false,
       description: 'Allow downgrades and let Loopress take over plugins installed outside it (replaces their files)',
     }),
     prune: Flags.boolean({
       default: false,
-      description: 'Deactivate WordPress.org plugins that are active on the site but absent from loopress.json (or composer.json); others are skipped',
+      description: 'Deactivate WordPress.org plugins that are active on the site but absent from loopress.json; others are skipped',
     }),
   }
 
   async run(): Promise<PushResult> {
     const {flags} = await this.parse(Push)
-    const {activate, force, prune} = flags
-    const source = await this.loadSource(activate)
-    const fromComposer = source.file === 'composer.json'
+    const {force, prune} = flags
+    const source = await this.loadSource()
 
     this.log(`Pushing plugins to ${this.siteConfig.url}`)
-    if (fromComposer) {
-      this.log(
-        `From composer.json, pushed whole (${source.packageCount} packages): themes and libraries it declares are synced too.`,
-      )
-    }
 
     const raw = await this.wp.get<WpNativePlugin[]>('wp/v2/plugins')
     const installed = parseInstalledPlugins(raw)
     const managed = lockedWpackagistSlugs(await this.fetchInstanceLock(), 'plugin')
     const diff = diffPlugins(source.manifest, installed, managed)
-    // composer.json records no active state: leave inactive plugins alone unless --activate.
-    const skippedActivations = fromComposer && !activate ? diff.toActivate : []
-    if (fromComposer && !activate) diff.toActivate = []
 
-    this.guardForce(diff, force, source.file)
+    this.guardForce(diff, force)
 
     const {pruneSkipped, toPrune} = prune
       ? await this.splitPrunable(diff.untrackedActive)
@@ -124,7 +105,6 @@ export default class Push extends PushCommand {
     const hasFloatingPin = Object.values(source.manifest).some((pin) => !isExactVersion(pinVersion(pin)))
     if (!hasFloatingPin && isNoop(diff, toPrune)) {
       this.log('Everything is already in sync.')
-      this.logStillInactive(skippedActivations)
       // The inventory still matters to the console when nothing had to change.
       if (!this.dryRun) await this.recordDeployment('success')
       return {...IN_SYNC, pruneSkipped}
@@ -138,11 +118,11 @@ export default class Push extends PushCommand {
     }
 
     if (!(await confirmUninstall(diff.toRemove, this.yes))) this.error('Aborted.')
-    const snapshots = await this.statesBeforePush(fromComposer)
+    const snapshots = await this.statesBeforePush()
     const switchedOff = await this.deactivateEndangered(installed, diff, force)
     // Plugins switched off for the file swap come back on, unless loopress.json wants them inactive.
     const deactivated = switchedOff.filter(
-      (p) => !diff.toRemove.includes(p.slug) && (fromComposer || pinActive(source.manifest[p.slug])),
+      (p) => !diff.toRemove.includes(p.slug) && pinActive(source.manifest[p.slug]),
     )
 
     let response: SyncResponse
@@ -155,13 +135,17 @@ export default class Push extends PushCommand {
       throw error
     }
 
-    const wasActive = new Set(switchedOff.map((p) => p.slug))
-    const activateNew = (slug: string) =>
-      fromComposer ? activate || wasActive.has(slug) : pinActive(source.manifest[slug])
+    const activateNew = (slug: string) => pinActive(source.manifest[slug])
     const {newlyInstalled, takenOver} = await this.installedBySync(installed, diff, force)
+    // A re-pinned plugin that was inactive is not in diff.toActivate (the pin diff wins) and was
+    // not switched off by us, so it must be switched on here when its pin wants it active.
+    const repinnedInactive = installed.filter(
+      (p) => !p.active && diff.toPin.some((t) => t.slug === p.slug) && pinActive(source.manifest[p.slug]),
+    )
     const toActivate = [
       ...deactivated.filter((p) => takenOver.every((t) => t.slug !== p.slug)),
       ...diff.toActivate,
+      ...repinnedInactive,
       ...[...newlyInstalled, ...takenOver].filter((p) => activateNew(p.slug)),
     ]
     const toDeactivate = [...diff.toDeactivate, ...installed.filter((p) => toPrune.includes(p.slug))]
@@ -171,10 +155,7 @@ export default class Push extends PushCommand {
 
     if (response.output.trim()) this.log(response.output.trim())
     this.log('Plugins synced.')
-    this.logStillInactive([...skippedActivations, ...newlyInstalled.filter((p) => !activateNew(p.slug))], fromComposer)
     await this.writeAfterPushSnapshot(pluginLockProvider, '', snapshots.plugins)
-    // Undefined when not from a composer.json: writes nothing.
-    await this.writeAfterPushSnapshot(composerProvider, '', snapshots.composer)
     await this.recordSuccess()
 
     return this.result(diff, {
@@ -260,7 +241,7 @@ export default class Push extends PushCommand {
     }
   }
 
-  private guardForce(diff: PluginDiff, force: boolean, file: Source['file']): void {
+  private guardForce(diff: PluginDiff, force: boolean): void {
     if (force) return
 
     if (diff.collisions.length > 0) {
@@ -268,7 +249,7 @@ export default class Push extends PushCommand {
       this.error(
         `${diff.collisions.length} plugin(s) are already installed outside Loopress: ${list}. ` +
           'Re-run with --force to let Loopress manage them (this replaces their files with the WPackagist build, ' +
-          `local modifications are lost), or remove them from ${file}.`,
+          `local modifications are lost), or remove them from loopress.json.`,
       )
     }
 
@@ -277,7 +258,7 @@ export default class Push extends PushCommand {
       const list = downgrades.map((p) => `${p.slug} ${p.from} to ${p.to}`).join(', ')
       this.error(
         `Refusing to downgrade: ${list}. A downgrade only replaces plugin files, it does not undo database ` +
-          `migrations the newer version ran, which can break the site. Re-run with --force, or bump the version in ${file}.`,
+          `migrations the newer version ran, which can break the site. Re-run with --force, or bump the version in loopress.json.`,
       )
     }
   }
@@ -302,27 +283,10 @@ export default class Push extends PushCommand {
     }
   }
 
-  private async loadSource(activate: boolean): Promise<Source> {
-    const composerJsonPath = join(process.cwd(), this.rootDir, 'composer.json')
-    if (existsSync(composerJsonPath)) {
-      const composerJson = parseComposerJson(await readFile(composerJsonPath, 'utf8'))
-      const includeDev = isLocalEnvironment(this.siteConfig)
-      const manifest = wpackagistRequire(composerJson, 'plugin', includeDev)
-      if (Object.keys(manifest).length === 0) {
-        this.error(
-          'No wpackagist-plugin/* package in composer.json. Run `lps plugin pull` first, or `lps composer push` to push it as is.',
-        )
-      }
-
-      const require = requireToInstall(composerJson, includeDev)
-      return {file: 'composer.json', intent: toIntent(require), manifest, packageCount: Object.keys(require).length}
-    }
-
-    if (activate) {
-      this.error(
-        '--activate only applies to projects with a composer.json: loopress.json already records whether each plugin is active.',
-      )
-    }
+  private async loadSource(): Promise<Source> {
+    // The libraries of composer.json are `lps composer push`'s business, but a plugin there would
+    // be pushed twice with two meanings: refuse it with the block to paste in loopress.json.
+    await assertNoWpackagist(join(process.cwd(), this.rootDir, 'composer.json')).catch((error: unknown) => this.error(errorMessage(error)))
 
     const manifest = this.localConfig.plugins ?? {}
     if (Object.keys(manifest).length === 0) {
@@ -334,18 +298,9 @@ export default class Push extends PushCommand {
     if (problems.length > 0) this.error(`Invalid loopress.json: ${problems.join('; ')}. Fix it, then push again.`)
 
     return {
-      file: 'loopress.json',
       intent: {plugins: pinVersions(manifest)},
       manifest,
-      packageCount: Object.keys(manifest).length,
     }
-  }
-
-  // composer.json projects: plugins this push left inactive, and how to change that.
-  private logStillInactive(plugins: Plugin[], fromComposer = true): void {
-    if (!fromComposer || plugins.length === 0) return
-    this.log(`${plugins.length} plugin(s) from composer.json are inactive: ${plugins.map((p) => p.slug).join(', ')}.`)
-    this.log('Re-run with --activate to activate them, or activate them in wp-admin.')
   }
 
   // A takeover installs `wp-content/plugins/<slug>/`, but the plugin it replaces may live
@@ -439,13 +394,9 @@ export default class Push extends PushCommand {
     return {pruneSkipped, toPrune}
   }
 
-  // The rollback snapshots' before side. From a composer.json the whole file is pushed, themes
-  // and libraries too: a Composer snapshot lets `lps composer rollback` undo all of it.
-  private async statesBeforePush(fromComposer: boolean): Promise<{composer: ResourceState | undefined; plugins: ResourceState | undefined}> {
-    return {
-      composer: fromComposer ? await this.readStateForSnapshot(composerProvider) : undefined,
-      plugins: await this.readStateForSnapshot(pluginLockProvider),
-    }
+  // The rollback snapshot's before side.
+  private async statesBeforePush(): Promise<{plugins: ResourceState | undefined}> {
+    return {plugins: await this.readStateForSnapshot(pluginLockProvider)}
   }
 
   private async sync(intent: SyncIntent, force: boolean): Promise<SyncResponse> {

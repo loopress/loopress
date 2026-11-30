@@ -99,24 +99,21 @@ describe('missingIntegration', () => {
 describe('integrationFix', () => {
   const snippets = {plugins: ['code-snippets', 'insert-headers-and-footers'], reason: 'no supported snippet plugin is active'}
 
-  it('asks to declare the plugin where the project declares its plugins', () => {
-    expect(integrationFix(snippets, {fromComposer: true, plugins: ['akismet']})).toBe(
-      'Declare code-snippets (or insert-headers-and-footers) (wpackagist-plugin/code-snippets in composer.json), then activate it: `lps plugin push --activate`',
-    )
-    expect(integrationFix(snippets, {fromComposer: false, plugins: []})).toBe(
+  it('asks to declare the plugin in loopress.json', () => {
+    expect(integrationFix(snippets, [])).toBe(
       'Declare code-snippets (or insert-headers-and-footers) ("code-snippets" in loopress.json plugins), then activate it: "code-snippets": {"active": true, ...} in loopress.json, then `lps plugin push`',
     )
   })
 
   it('asks to activate a plugin the project already declares', () => {
-    expect(integrationFix(snippets, {fromComposer: true, plugins: ['insert-headers-and-footers']})).toBe(
-      'The project declares insert-headers-and-footers, activate it: `lps plugin push --activate`',
+    expect(integrationFix(snippets, ['insert-headers-and-footers'])).toBe(
+      'The project declares insert-headers-and-footers, activate it: "insert-headers-and-footers": {"active": true, ...} in loopress.json, then `lps plugin push`',
     )
   })
 
   it('gives the fixed remedy, or nothing when there is none', () => {
-    expect(integrationFix({fix: 'Install Loopress Full', reason: 'x'}, {fromComposer: true, plugins: []})).toBe('Install Loopress Full')
-    expect(integrationFix({reason: 'classic theme'}, {fromComposer: true, plugins: []})).toBeUndefined()
+    expect(integrationFix({fix: 'Install Loopress Full', reason: 'x'}, [])).toBe('Install Loopress Full')
+    expect(integrationFix({reason: 'classic theme'}, [])).toBeUndefined()
   })
 })
 

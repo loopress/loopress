@@ -19,7 +19,7 @@ export function registerComposerTools(server: McpServer): void {
     'composer_push',
     {
       description:
-        'Push composer.json to WordPress and run Composer to resolve and install dependencies.' +
+        'Push the PHP libraries of composer.json to WordPress and run Composer to resolve and install them. Plugins and themes are declared in loopress.json.' +
         PREVIEW_SUFFIX,
       inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, force: forceFlag},
     },
