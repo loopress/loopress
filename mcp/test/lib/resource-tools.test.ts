@@ -95,14 +95,14 @@ describe('registerResourceTools', () => {
     expect(args).not.toContain('--yes')
   })
 
-  it('snippet_push is additive: appends --prune only when prune is true, and has no noPrune input', async () => {
+  it('snippet_push is additive: sends --prune when prune is true, --no-prune otherwise, and has no noPrune input', async () => {
     const tools = register({pruneOptIn: true, resource: 'snippet', supportsPrune: true})
 
     await tools.get('snippet_push')!({prune: true})
     expect(runMutatingTool).toHaveBeenLastCalledWith('snippet_push', ['snippet', 'push', '--prune'], undefined)
 
     await tools.get('snippet_push')!({})
-    expect(runMutatingTool).toHaveBeenLastCalledWith('snippet_push', ['snippet', 'push'], undefined)
+    expect(runMutatingTool).toHaveBeenLastCalledWith('snippet_push', ['snippet', 'push', '--no-prune'], undefined)
   })
 
   it('registers api_rollback only when opted in', () => {

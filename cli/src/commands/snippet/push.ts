@@ -280,7 +280,13 @@ export default class Push extends PushCommand {
   // left in place, say so once and how to delete them.
   private async reportSiteOnly(path: string, keep: Set<number>): Promise<void> {
     if (this.skippedFiles > 0) return
-    const orphans = await this.siteOnlySnippets(path, keep)
+    let orphans: PushedSnippet[]
+    try {
+      orphans = await this.siteOnlySnippets(path, keep)
+    } catch (error) {
+      this.warn(`Could not list the site snippets to report: ${errorMessage(error)}`)
+      return
+    }
     if (orphans.length === 0) return
     this.log(
       `Left ${pluralize(orphans.length, 'site snippet')} in place, not present locally: ${orphans.map((o) => o.id + ' "' + o.name + '"').join(', ')}. ` +

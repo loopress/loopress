@@ -165,6 +165,7 @@ export function registerResourceTools(
         // Production is refused upstream (CLI only), so no --yes is needed: other environments prune without a prompt.
         if (noPrune) args.push('--no-prune')
         if (prune) args.push('--prune')
+        else if (pruneOptIn) args.push('--no-prune')
         return toCallToolResult(await runMutatingTool(`${resource}_push`, args, confirmToken))
       },
     )
