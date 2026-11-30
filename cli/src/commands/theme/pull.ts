@@ -29,7 +29,7 @@ export default class Pull extends LoopressCommand {
     for (const target of PULL_TARGETS) {
       this.log(`\n→ Pulling ${target.label}...`)
       try {
-        await stdoutToStderr(this.jsonEnabled(), async () => this.config.runCommand(target.commandId, argv))
+        await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, argv))
         this.log(`✓ ${target.label} pulled`)
         results.push({label: target.label, status: 'pulled'})
       } catch (error) {

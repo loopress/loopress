@@ -15,10 +15,10 @@ export function isInteractive(): boolean {
 // remove or --yes pass straight through; otherwise the user is asked and a "no" returns false so
 // the caller can abort. In a non-interactive shell nobody can answer, so it throws instead of
 // uninstalling silently: re-run with --yes.
-export async function confirmUninstall(toRemove: string[], yes: boolean): Promise<boolean> {
-  if (yes || toRemove.length === 0) return true
+export function confirmUninstall(toRemove: string[], yes: boolean): Promise<boolean> {
+  if (yes || toRemove.length === 0) return Promise.resolve(true)
   if (!isInteractive()) {
-    throw new Error(`Pushing would uninstall ${toRemove.join(', ')} from the site but there is no terminal to confirm. Re-run with --yes to confirm.`)
+    return Promise.reject(new Error(`Pushing would uninstall ${toRemove.join(', ')} from the site but there is no terminal to confirm. Re-run with --yes to confirm.`))
   }
 
   return confirm({default: false, message: `Uninstall ${toRemove.join(', ')} from the site?`})

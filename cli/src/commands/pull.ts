@@ -91,7 +91,7 @@ export default class Pull extends LoopressCommand {
 
       this.log(`\n→ Pulling ${target.label}...`)
       try {
-        await stdoutToStderr(this.jsonEnabled(), async () => this.config.runCommand(target.commandId, this.buildArgv(target)))
+        await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, this.buildArgv(target)))
         this.log(`✓ ${target.label} pulled`)
         results.push({label: target.label, status: 'pulled'})
       } catch (error) {
@@ -103,7 +103,7 @@ export default class Pull extends LoopressCommand {
     }
 
     if (this.failedCount > 0) {
-      await this.warnUnsupported()
+      this.warnUnsupported()
       // Each failure's own reason, not just the count: under --json the per-resource lines above
       // never reach stdout, and this message is all an MCP caller or a script gets to see.
       const failures = results.filter((result) => result.status === 'failed').map((result) => `${result.label}: ${result.error}`)
@@ -111,7 +111,7 @@ export default class Pull extends LoopressCommand {
     }
 
     this.log('\nAll resources pulled.')
-    await this.warnUnsupported()
+    this.warnUnsupported()
     return {results}
   }
 
@@ -187,7 +187,7 @@ export default class Pull extends LoopressCommand {
     return {error, label: target.label, status: 'failed'}
   }
 
-  private async warnUnsupported(): Promise<void> {
+  private warnUnsupported(): void {
     if (this.unsupported.length === 0) return
     const declared = Object.keys(this.localConfig.plugins ?? {})
     const lines = this.unsupported.map(({label, missing}) => {

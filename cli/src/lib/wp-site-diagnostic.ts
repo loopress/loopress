@@ -32,7 +32,7 @@ type WpIndexResponse = undefined | {authentication?: Record<string, unknown>}
 export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult> {
   let index: WpIndexResponse
   try {
-    index = await withSpinner(`Checking ${siteUrl}`, async () =>
+    index = await withSpinner(`Checking ${siteUrl}`, () =>
       got.get(`${siteUrl}/wp-json/`, {timeout: {request: REQUEST_TIMEOUT_MS}}).json<WpIndexResponse>(),
     )
   } catch (error) {
@@ -73,7 +73,7 @@ async function detectWpVersion(siteUrl: string): Promise<string | undefined> {
 
   for (const {pattern, url} of sources) {
     try {
-      const body = await withSpinner(`Checking ${siteUrl}`, async () =>
+      const body = await withSpinner(`Checking ${siteUrl}`, () =>
         got.get(url, {timeout: {request: REQUEST_TIMEOUT_MS}}).text(),
       )
       const version = pattern.exec(body)?.[1]

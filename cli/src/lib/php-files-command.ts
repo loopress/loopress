@@ -251,8 +251,9 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       await this.runPushTasks(
         files,
         (file) => file.filename,
-        async (file, task) => {
+        (file, task) => {
           this.validateFileLocally(file, task)
+          return Promise.resolve()
         },
       )
 

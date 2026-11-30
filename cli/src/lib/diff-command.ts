@@ -108,7 +108,7 @@ export abstract class DiffCommand extends LoopressCommand {
     return {
       left: async () => remoteNamespaceState(this.wp),
       resource: 'api-namespace',
-      right: againstWp ? async () => remoteNamespaceState(againstWp) : async () => new Map([['namespace', localApiNamespace(this.localConfig)]]),
+      right: againstWp ? async () => remoteNamespaceState(againstWp) : () => Promise.resolve(new Map([['namespace', localApiNamespace(this.localConfig)]])),
       title: 'API namespace',
     }
   }
@@ -216,7 +216,7 @@ export abstract class DiffCommand extends LoopressCommand {
       const token = process.env.LOOPRESS_TOKEN ?? authManager.getAuth()?.token ?? null
       if (!token) return
 
-      await withCloudBudget(async (timeoutMs) =>
+      await withCloudBudget((timeoutMs) =>
         got.post(`${API_URL}/drift-reports`, {
           headers: {Authorization: `Bearer ${token}`},
           json: {exitCode: process.exitCode ?? 0, items, status, url: this.siteConfig.url},

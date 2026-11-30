@@ -43,7 +43,7 @@ export async function walkFiles(dir: string): Promise<string[]> {
   return files
 }
 
-async function isFile(path: string): Promise<boolean> {
+function isFile(path: string): Promise<boolean> {
   return stat(path)
     .then((s) => s.isFile())
     .catch(() => false)

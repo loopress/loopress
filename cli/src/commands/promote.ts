@@ -65,7 +65,7 @@ export default class Promote extends Command {
     try {
       this.log(`\n=== Pulling from ${from.name} (${from.url}) ===`)
       try {
-        await stdoutToStderr(this.jsonEnabled(), async () => this.config.runCommand('pull', this.delegateArgv(from.name, false, skipUnsupported)))
+        await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand('pull', this.delegateArgv(from.name, false, skipUnsupported)))
       } catch (error) {
         // A partial pull must never be pushed onward: stop before touching <to>.
         // "untouched" is only true of <to>: a real (non dry-run) pull has already rewritten the files.
@@ -74,7 +74,7 @@ export default class Promote extends Command {
       }
 
       this.log(`\n=== Pushing to ${to.name} (${to.url}) ===`)
-      await stdoutToStderr(this.jsonEnabled(), async () => this.config.runCommand('push', [...this.delegateArgv(to.name, dryRun, skipUnsupported), ...(overwrite ? ['--overwrite'] : [])]))
+      await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand('push', [...this.delegateArgv(to.name, dryRun, skipUnsupported), ...(overwrite ? ['--overwrite'] : [])]))
     } finally {
       if (scratch) {
         if (previousNoRotate === undefined) delete process.env.LOOPRESS_NO_AUTO_ROTATE

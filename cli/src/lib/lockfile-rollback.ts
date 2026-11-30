@@ -93,9 +93,7 @@ export async function themeLockState(wp: WpClient): Promise<ResourceState> {
 }
 
 function remoteOnly(title: string): ResourceStateProvider['local'] {
-  return async () => {
-    throw new Error(`${title} are only compared on the site.`)
-  }
+  return () => Promise.reject(new Error(`${title} are only compared on the site.`))
 }
 
 // Not in RESOURCE_STATE_PROVIDERS: `lps diff` compares no local directory for them. `dirKind`

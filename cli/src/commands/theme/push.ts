@@ -60,7 +60,7 @@ export default class Push extends LoopressCommand {
 
       this.log(`\n→ Pushing ${target.label}...`)
       try {
-        const result = await stdoutToStderr(this.jsonEnabled(), async () => this.config.runCommand(target.commandId, argv))
+        const result = await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, argv))
         this.log(`✓ ${target.label} pushed`)
         results.push({label: target.label, result, status: 'pushed'})
       } catch (error) {

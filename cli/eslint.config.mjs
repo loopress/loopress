@@ -125,6 +125,16 @@ export default defineConfig([
     },
   },
   {
+    // Sources only: the test fakes are async by contract with the mocked signature.
+    // xo's promise-function-async asks for `async` on anything returning a promise, the opposite
+    // of require-await (an `async` with no `await` is just a wrapper), so only one can hold.
+    files: ['src/**/*.ts'],
+    rules: {
+      '@typescript-eslint/promise-function-async': 'off',
+      '@typescript-eslint/require-await': 'error',
+    },
+  },
+  {
     files: ['test/**/*.ts'],
     ...vitest.configs.recommended,
     rules: {

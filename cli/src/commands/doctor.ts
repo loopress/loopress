@@ -156,7 +156,7 @@ export default class Doctor extends LoopressCommand {
       lookup = {error}
     }
 
-    await this.check('Hooks load and run without errors', async () => {
+    await this.check('Hooks load and run without errors', () => {
       if ('error' in lookup) throw lookup.error
       const files = Array.isArray(lookup.files) ? lookup.files : []
       const problems = files.flatMap((file) => [
@@ -164,6 +164,7 @@ export default class Doctor extends LoopressCommand {
         ...(file.runtimeError ? [`hooks/${file.filename}.php: ${formatRuntimeError(file.runtimeError)}`] : []),
       ])
       if (problems.length > 0) throw new Error(problems.join('\n  '))
+      return Promise.resolve()
     })
   }
 
@@ -183,12 +184,14 @@ export default class Doctor extends LoopressCommand {
       return
     }
 
-    await this.check('No leftover temporary admin accounts', async () => {
+    await this.check('No leftover temporary admin accounts', () => {
       if ('error' in lookup) throw lookup.error
       if (lookup.leftovers.length > 0) {
         const names = lookup.leftovers.map((admin) => admin.username).join(', ')
         throw new Error(`Found ${names}, left by an interrupted Loopress Full install. Re-run \`lps project config\` to remove them, or delete them in wp-admin > Users.`)
       }
+
+      return Promise.resolve()
     })
   }
 
