@@ -26,6 +26,9 @@ deptrac:
           value: '#^Loopress\\Infrastructure\\.+$#'
         # The declared-type base (`lps cpt`, `lps role`... in Light) that `lps pattern` (Pages, Full)
         # extends: generic, nothing Light-specific in it.
+        # The push log (Light and Full alike): the site report reads its drift summary.
+        - type: classNameRegex
+          value: '#^Loopress\\Pushes\\PushLog$#'
         - type: classNameRegex
           value: '#^Loopress\\PostTypes\\(Service\\AbstractDeclaredTypeService|RestApi\\DeclaredTypesController|Exception\\.+)$#'
 
@@ -40,7 +43,7 @@ deptrac:
         - type: classNameRegex
           value: '#^Loopress\\Form\\.+$#'
         - type: classNameRegex
-          value: '#^Loopress\\Pushes\\.+$#'
+          value: '#^Loopress\\Pushes\\(?!PushLog$).+$#'
         - type: classNameRegex
           value: '#^Loopress\\Snapshots\\.+$#'
         - type: classNameRegex

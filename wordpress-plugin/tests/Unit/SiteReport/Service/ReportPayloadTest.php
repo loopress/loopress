@@ -6,6 +6,7 @@ namespace Loopress\Tests\Unit\SiteReport\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Pushes\PushLog;
 use Loopress\SiteReport\Service\ReportPayload;
 use PHPUnit\Framework\TestCase;
 
@@ -15,6 +16,9 @@ class ReportPayloadTest extends TestCase
     private array $siteTransients = [];
 
     private mixed $siteHealth = false;
+
+    /** @var list<array<string, mixed>> */
+    private array $pushed = [];
 
     /** @var array<string, array{Version: string}> */
     private array $plugins = [];
@@ -61,7 +65,8 @@ class ReportPayloadTest extends TestCase
             'theme'      => ['slug' => 'twentytwentyfive', 'version' => '1.3', 'update' => null],
             'plugins'    => [['slug' => 'woocommerce', 'version' => '10.2.1', 'active' => true, 'update' => null]],
             'siteHealth' => null,
-        ], (new ReportPayload())->build());
+            'pushes'     => [],
+        ], $this->payload()->build());
     }
 
     public function test_reads_pending_updates_and_site_health_from_the_transients(): void
@@ -74,7 +79,7 @@ class ReportPayloadTest extends TestCase
         ];
         $this->siteHealth = '{"good":18,"recommended":3,"critical":0}';
 
-        $payload = (new ReportPayload())->build();
+        $payload = $this->payload()->build();
 
         $this->assertSame('6.9.0', $payload['coreUpdate']);
         $this->assertSame(['slug' => 'twentytwentyfive', 'version' => '1.3', 'update' => '1.4'], $payload['theme']);
@@ -86,14 +91,14 @@ class ReportPayloadTest extends TestCase
     {
         $this->siteTransients['update_core'] = (object) ['updates' => [(object) ['response' => 'latest', 'current' => '6.8.3']]];
 
-        $this->assertNull((new ReportPayload())->build()['coreUpdate']);
+        $this->assertNull($this->payload()->build()['coreUpdate']);
     }
 
     public function test_a_single_file_plugin_is_named_after_its_file(): void
     {
         $this->plugins = ['hello.php' => ['Version' => '1.7.2']];
 
-        $this->assertSame([['slug' => 'hello', 'version' => '1.7.2', 'active' => false, 'update' => null]], (new ReportPayload())->build()['plugins']);
+        $this->assertSame([['slug' => 'hello', 'version' => '1.7.2', 'active' => false, 'update' => null]], $this->payload()->build()['plugins']);
     }
 
     public function test_plugins_are_capped(): void
@@ -102,6 +107,52 @@ class ReportPayloadTest extends TestCase
             $this->plugins["plugin-{$i}/plugin.php"] = ['Version' => '1.0'];
         }
 
-        $this->assertCount(ReportPayload::MAX_PLUGINS, (array) (new ReportPayload())->build()['plugins']);
+        $this->assertCount(ReportPayload::MAX_PLUGINS, (array) $this->payload()->build()['plugins']);
+    }
+
+    public function test_reports_each_pushed_resource_with_its_drift_and_nothing_personal(): void
+    {
+        $this->pushed = [
+            [
+                'resource' => 'acf:push',
+                'label'    => 'ACF',
+                'command'  => 'lps acf push',
+                'lastPush' => ['resource' => 'acf:push', 'label' => 'ACF', 'at' => '2026-11-28T10:00:00+00:00', 'user' => 'Jane Doe', 'appPassword' => 'CI key'],
+                'drift'    => true,
+            ],
+            [
+                'resource' => 'option:push',
+                'label'    => 'Options',
+                'command'  => 'lps option push',
+                'lastPush' => ['resource' => 'option:push', 'label' => 'Options', 'at' => '2026-11-27T10:00:00+00:00', 'user' => 'Jane Doe', 'appPassword' => null],
+                'drift'    => null,
+            ],
+        ];
+
+        $pushes = $this->payload()->build()['pushes'];
+
+        $this->assertSame([
+            ['resource' => 'acf:push', 'lastPushAt' => '2026-11-28T10:00:00+00:00', 'drift' => true],
+            ['resource' => 'option:push', 'lastPushAt' => '2026-11-27T10:00:00+00:00', 'drift' => null],
+        ], $pushes);
+        $this->assertStringNotContainsString('Jane', (string) json_encode($pushes));
+        $this->assertStringNotContainsString('CI key', (string) json_encode($pushes));
+    }
+
+    public function test_pushes_are_capped(): void
+    {
+        for ($i = 0; $i < ReportPayload::MAX_PUSHES + 5; $i++) {
+            $this->pushed[] = ['resource' => "r{$i}:push", 'lastPush' => ['at' => '2026-11-28T10:00:00+00:00'], 'drift' => false];
+        }
+
+        $this->assertCount(ReportPayload::MAX_PUSHES, (array) $this->payload()->build()['pushes']);
+    }
+
+    private function payload(): ReportPayload
+    {
+        $log = $this->createStub(PushLog::class);
+        $log->method('summary')->willReturn(['entries' => [], 'resources' => $this->pushed]);
+
+        return new ReportPayload($log);
     }
 }
