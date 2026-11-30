@@ -178,7 +178,7 @@ describe('composer utils', () => {
 
     it('keeps a library whose name only starts with wpackagist-', () => {
       const raw = '{"require": {"wpackagist-tools/client": "^1.0", "wpackagist-plugin/akismet": "5.3"}}'
-      expect(JSON.parse(withoutWpackagist(raw)).require).toEqual({'wpackagist-tools/client': '^1.0'})
+      expect((JSON.parse(withoutWpackagist(raw)) as {require: Record<string, string>}).require).toEqual({'wpackagist-tools/client': '^1.0'})
     })
   })
 })
