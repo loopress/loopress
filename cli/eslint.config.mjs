@@ -1,8 +1,7 @@
+import quality from '@loopress/eslint-config/quality'
 import vitest from '@vitest/eslint-plugin'
 import oclif from 'eslint-config-oclif'
 import prettier from 'eslint-config-prettier'
-import regexp from 'eslint-plugin-regexp'
-import sonarjs from 'eslint-plugin-sonarjs'
 import {defineConfig, globalIgnores, includeIgnoreFile} from 'eslint/config'
 import {fileURLToPath} from 'node:url'
 
@@ -14,8 +13,7 @@ export default defineConfig([
   // ponytail: eslint-plugin-mocha v10 (pinned by eslint-config-oclif) crashes on ESLint 10,
   // drop this filter once eslint-config-oclif ships eslint-plugin-mocha v11
   ...oclif.filter((config) => config.name !== 'mocha/recommended'),
-  sonarjs.configs.recommended,
-  regexp.configs.recommended,
+  ...quality,
   prettier,
   {
     files: ['**/*.ts'],
@@ -25,10 +23,6 @@ export default defineConfig([
           allowDefaultProject: ['vitest.config.ts', 'scripts/*.ts'],
         },
       },
-    },
-    rules: {
-      // Type-aware, so scoped to the TypeScript files the project service covers.
-      '@typescript-eslint/no-unnecessary-condition': 'error',
     },
   },
   {
@@ -147,6 +141,8 @@ export default defineConfig([
       '@typescript-eslint/no-unsafe-type-assertion': 'off',
       // Mock stubs (`() => {}`) are the point of a test double.
       '@typescript-eslint/no-empty-function': ['error', {allow: ['arrowFunctions', 'asyncMethods']}],
+      // The test fakes are async by contract with the mocked signature.
+      '@typescript-eslint/require-await': 'off',
       // Mock factories and request handlers read best inline, next to the test that uses them.
       'unicorn/consistent-function-scoping': 'off',
     },

@@ -140,7 +140,7 @@ test("rollback puts back the build of the previous push: a file it changed, one 
 
 	const after = await manifestOf();
 	expect(after.buildId).toBe(before.buildId);
-	expect(after.files.map((file) => file.path).toSorted()).toEqual(before.files.map((file) => file.path).toSorted());
+	expect(after.files.map((file) => file.path).toSorted((a, b) => a.localeCompare(b))).toEqual(before.files.map((file) => file.path).toSorted((a, b) => a.localeCompare(b)));
 	const asset = await request.get(`${wp.url}/wp-content/loopress/apps/${name}/assets/index-abc.js`);
 	expect(await asset.text()).toContain("export const v = 1");
 

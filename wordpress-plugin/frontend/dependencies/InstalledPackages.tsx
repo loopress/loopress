@@ -137,14 +137,17 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                         isDismissible={true}
                         onRemove={() => setActionResult(null)}
                     >
-                        {actionResult.error
-                            ? `Failed to ${actionResult.action === 'removed' ? 'remove' : 'update'} ${actionResult.name}: ${actionResult.error}`
-                            : `${actionResult.name} ${actionResult.action}.`
-                        }
+                        {actionMessage(actionResult)}
                     </Notice>
                     <ComposerOutput output={actionResult.output} />
                 </div>
             )}
         </Section>
     );
+}
+
+function actionMessage(result: ActionState): string {
+    if (!result.error) return `${result.name} ${result.action}.`;
+    const verb = result.action === 'removed' ? 'remove' : 'update';
+    return `Failed to ${verb} ${result.name}: ${result.error}`;
 }

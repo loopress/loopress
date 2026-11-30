@@ -8,7 +8,8 @@
     "start": "astro dev",
     "build": "astro build && node scripts/check-llms.mjs && node scripts/check-cli-commands.mjs && node ../scripts/check-seo-meta.mjs dist --max-only && node ../scripts/check-structured-data.mjs dist --docs",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",
@@ -22,5 +23,10 @@
     "starlight-image-zoom": "^0.16.2",
     "starlight-llms-txt": "^0.12.0",
     "starlight-sidebar-topics": "^0.9.0"
+  },
+  "devDependencies": {
+    "@loopress/eslint-config": "workspace:*",
+    "eslint": "^10.14.0",
+    "eslint-plugin-astro": "^1.7.0"
   }
 }

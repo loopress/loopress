@@ -8,6 +8,7 @@ const cache = new Map<string, Date | undefined>();
 let shallow: Set<string> | undefined;
 
 // Build-time only, fixed arguments plus a content file path from the docs loader.
+// eslint-disable-next-line sonarjs/no-os-command-from-path -- build script, git from PATH like every other build tool
 const git = (args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim(); // NOSONAR: build script, git from PATH like every other build tool
 
 function shallowCommits(): Set<string> {

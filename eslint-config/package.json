@@ -7,6 +7,7 @@
     "./base": "./base.js",
     "./nest": "./nest.js",
     "./node": "./node.js",
+    "./quality": "./quality.js",
     "./react": "./react.js"
   },
   "dependencies": {
@@ -16,6 +17,9 @@
     "eslint-plugin-n": "^18.5.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
+    "eslint-plugin-regexp": "^3.3.3",
+    "eslint-plugin-sonarjs": "^4.2.2",
+    "eslint-plugin-unicorn": "^72.0.0",
     "globals": "^17.14.0",
     "typescript-eslint": "^8.72.1"
   }

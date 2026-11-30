@@ -81,6 +81,7 @@ const cells = [...config.map((m) => [...m, "light"]), ...code.map((m) => [...m, 
 });
 
 // One id per instance, the gallery renders the toggle more than once.
+// eslint-disable-next-line sonarjs/pseudo-random -- a DOM id, not a secret
 const toggleId = `ed-toggle-${Math.random().toString(36).slice(2, 8)}`;
 ---
 

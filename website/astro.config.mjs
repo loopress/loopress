@@ -44,9 +44,17 @@ function devOnlyRoutes() {
         for (const file of readdirSync(pagesDir, { recursive: true })) {
           if (!file.endsWith(".astro")) continue;
           const route = file.replace(/\.astro$/, "").replace(/(^|\/)index$/, "");
-          injectRoute({ pattern: `/dev/${route}`, entrypoint: `./src/dev/pages/${file}`, prerender: false });
+          injectRoute({
+            pattern: `/dev/${route}`,
+            entrypoint: `./src/dev/pages/${file}`,
+            prerender: false,
+          });
         }
-        injectRoute({ pattern: "/dev/[...kind]", entrypoint: "./src/dev/index.astro", prerender: false });
+        injectRoute({
+          pattern: "/dev/[...kind]",
+          entrypoint: "./src/dev/index.astro",
+          prerender: false,
+        });
       },
     },
   };

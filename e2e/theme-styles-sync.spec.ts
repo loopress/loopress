@@ -18,7 +18,7 @@ function authHeader(wp: WpCredentials): string {
 test.describe('theme style sync (block theme)', () => {
   let previousActiveTheme: string
 
-  test.beforeAll(async ({requestUtils, wp}) => {
+  test.beforeAll(async ({requestUtils}) => {
     const themes = await requestUtils.rest<Array<{status: string; stylesheet: string}>>({path: '/wp/v2/themes'})
     previousActiveTheme = themes.find((theme) => theme.status === 'active')!.stylesheet
 

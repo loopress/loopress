@@ -28,7 +28,7 @@ describe('registerPageTools', () => {
   })
 
   it('registers push, list and rollback for pages and templates', () => {
-    expect([...register().keys()].sort()).toEqual([
+    expect([...register().keys()].sort((a, b) => a.localeCompare(b))).toEqual([
       'page_list',
       'page_push',
       'page_rollback',

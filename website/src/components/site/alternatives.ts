@@ -59,7 +59,10 @@ const acfShip = `$ lps acf diff --env production
 $ lps acf push --env production`;
 
 // Bring a resource from staging into the repo, then ship it to production.
-const stagingToProduction = (resource: string, message: string) => `$ lps ${resource} pull --env staging
+const stagingToProduction = (
+  resource: string,
+  message: string,
+) => `$ lps ${resource} pull --env staging
 $ git commit -am "${message}"
 $ lps ${resource} push --env production`;
 
@@ -78,20 +81,49 @@ export const alternatives: Alternative[] = [
       "Loopress keeps ACF configuration as JSON files too, in your project rather than your theme, and pushes them to a site over the REST API. The same workflow covers menus, the options you choose to track, post types, roles and theme styles, so a field group and the menu that links to its pages ship together, from the terminal or from CI.",
     ],
     rows: [
-      ["What it versions", "ACF field groups, post types, taxonomies, options pages", "The same, plus menus, tracked options, roles, theme styles, and code with Full"],
-      ["What it moves", "Nothing by itself: the JSON travels with your theme", "The files you changed, one resource at a time"],
-      ["How it deploys", "Deploy the theme, then run wp acf json sync on each site (ACF 6.8+, WP-CLI on the server). Older ACF, or no shell: click Sync in each site's admin", "lps acf push --env production, over the REST API"],
+      [
+        "What it versions",
+        "ACF field groups, post types, taxonomies, options pages",
+        "The same, plus menus, tracked options, roles, theme styles, and code with Full",
+      ],
+      [
+        "What it moves",
+        "Nothing by itself: the JSON travels with your theme",
+        "The files you changed, one resource at a time",
+      ],
+      [
+        "How it deploys",
+        "Deploy the theme, then run wp acf json sync on each site (ACF 6.8+, WP-CLI on the server). Older ACF, or no shell: click Sync in each site's admin",
+        "lps acf push --env production, over the REST API",
+      ],
       ["Content touched", "No", "No: posts, orders and users are never pushed"],
-      ["Changes made in wp-admin", "Written to the JSON file of the site they were made on", "lps acf pull brings them back from any environment"],
-      ["Before shipping", "wp acf json status lists pending items on the install it runs on, usually over SSH. It doesn't compare two environments", "lps acf diff against any environment, or two environments against each other, with no SSH"],
-      ["Undo", "Revert the commit and sync again", "lps acf rollback, to the snapshot taken before the push"],
+      [
+        "Changes made in wp-admin",
+        "Written to the JSON file of the site they were made on",
+        "lps acf pull brings them back from any environment",
+      ],
+      [
+        "Before shipping",
+        "wp acf json status lists pending items on the install it runs on, usually over SSH. It doesn't compare two environments",
+        "lps acf diff against any environment, or two environments against each other, with no SSH",
+      ],
+      [
+        "Undo",
+        "Revert the commit and sync again",
+        "lps acf rollback, to the snapshot taken before the push",
+      ],
     ],
     task: {
       title: "Ship a field group change to production",
-      them: ["Commit acf-json/ in the theme", "Deploy the theme to production", "Run wp acf json status, then wp acf json sync on each site (older ACF: click Sync in wp-admin)"],
+      them: [
+        "Commit acf-json/ in the theme",
+        "Deploy the theme to production",
+        "Run wp acf json status, then wp acf json sync on each site (older ACF: click Sync in wp-admin)",
+      ],
       us: acfShip,
     },
-    theirs: "ACF is the only configuration you care about, you already deploy the theme from Git, and WP-CLI is available on every server, so wp acf json sync in your deploy script is enough.",
+    theirs:
+      "ACF is the only configuration you care about, you already deploy the theme from Git, and WP-CLI is available on every server, so wp acf json sync in your deploy script is enough.",
     ours: "Field groups are one piece among menus and options, or you want to diff your files against any environment, or two environments against each other, and ship from the terminal or CI without SSH access to each server.",
     matrix: ["yes", "yes", "no", "in the theme's Git history", "yes", "yes"],
     gaps: noGaps,
@@ -113,8 +145,14 @@ export const alternatives: Alternative[] = [
         a: "lps acf pull brings the edit back into your files, where you review and commit it. If you push without pulling first, the push from the same machine stops and names the field group changed on the site, unless you pass --overwrite.",
       },
     ],
-    docs: [["ACF field groups in Git", `${docs}/acf/`], ["Changes made outside Loopress", `${docs}/concepts/#changes-made-outside-loopress`]],
-    recipe: ["Query ACF fields with GraphQL in your own API route", `${docs}/cookbook/search-and-data-services/graphql-wordpress-rest-api-route/`],
+    docs: [
+      ["ACF field groups in Git", `${docs}/acf/`],
+      ["Changes made outside Loopress", `${docs}/concepts/#changes-made-outside-loopress`],
+    ],
+    recipe: [
+      "Query ACF fields with GraphQL in your own API route",
+      `${docs}/cookbook/search-and-data-services/graphql-wordpress-rest-api-route/`,
+    ],
   },
   {
     slug: "wp-staging",
@@ -128,21 +166,48 @@ export const alternatives: Alternative[] = [
       "Loopress takes the other approach. The configuration and code you change every week, field groups, menus, post types, options, hooks, live as files in Git. A push sends only those files, after a diff you can read, and never reads or writes posts, orders or users. Your staging plugin keeps its job, it just stops being your deploy tool.",
     ],
     rows: [
-      ["What it versions", "Nothing: backups and clones, by date", "Configuration and code, as files in Git"],
-      ["What it moves", "A snapshot of the site, files and database", "One file at a time: a field group, a menu, a hook"],
-      ["How it deploys", "Push the staging copy back, choosing tables", "lps push over the REST API, no SSH"],
-      ["Content touched", "Copied along, so live edits can be overwritten", "Posts, orders and users are never pulled into the repo or pushed"],
-      ["Before pushing", "No diff against the last copy", "lps diff shows exactly what will change"],
+      [
+        "What it versions",
+        "Nothing: backups and clones, by date",
+        "Configuration and code, as files in Git",
+      ],
+      [
+        "What it moves",
+        "A snapshot of the site, files and database",
+        "One file at a time: a field group, a menu, a hook",
+      ],
+      [
+        "How it deploys",
+        "Push the staging copy back, choosing tables",
+        "lps push over the REST API, no SSH",
+      ],
+      [
+        "Content touched",
+        "Copied along, so live edits can be overwritten",
+        "Posts, orders and users are never pulled into the repo or pushed",
+      ],
+      [
+        "Before pushing",
+        "No diff against the last copy",
+        "lps diff shows exactly what will change",
+      ],
       ["History", "Backups, by date", "Git history, with a PR per change"],
       ["Undo", "Restore a backup", "Roll back one resource to its pre-push snapshot"],
     ],
     task: {
       title: "Ship a new ACF field while orders keep coming in",
-      them: ["Clone production to staging", "Add the field on staging", "Push staging back, choosing which tables to include", "Hope no order or comment landed in those tables since the clone"],
+      them: [
+        "Clone production to staging",
+        "Add the field on staging",
+        "Push staging back, choosing which tables to include",
+        "Hope no order or comment landed in those tables since the clone",
+      ],
       us: acfShip,
     },
-    together: "Keep them for what Loopress doesn't do: full backups, cloning a site, moving to a new host. Use Loopress for the changes you make every week.",
-    theirs: "You need to clone a whole site, move it to a new host, or keep full backups. Loopress doesn't do any of that.",
+    together:
+      "Keep them for what Loopress doesn't do: full backups, cloning a site, moving to a new host. Use Loopress for the changes you make every week.",
+    theirs:
+      "You need to clone a whole site, move it to a new host, or keep full backups. Loopress doesn't do any of that.",
     ours: "You change the same site again and again, and want to ship a field group without touching the orders that came in since the last copy.",
     matrix: tableCopyMatrix,
     gaps: ["yes", "yes", "yes", "no"],
@@ -164,8 +229,14 @@ export const alternatives: Alternative[] = [
         a: "Not by default: a push creates and updates. The exceptions are explicit and listed first, such as API routes and hooks, which mirror the repo. A push to a production environment asks for confirmation.",
       },
     ],
-    docs: [["The push and pull workflow", `${docs}/workflow/`], ["Rollback and snapshots", `${docs}/rollback/`]],
-    recipe: ["An events catalog: a custom post type in Git", `${docs}/cookbook/site-as-code/upcoming-events-custom-post-type-wordpress-rest-api/`],
+    docs: [
+      ["The push and pull workflow", `${docs}/workflow/`],
+      ["Rollback and snapshots", `${docs}/rollback/`],
+    ],
+    recipe: [
+      "An events catalog: a custom post type in Git",
+      `${docs}/cookbook/site-as-code/upcoming-events-custom-post-type-wordpress-rest-api/`,
+    ],
   },
   {
     slug: "wp-migrate",
@@ -179,20 +250,42 @@ export const alternatives: Alternative[] = [
       "If you are looking for a WP Migrate alternative for that upward direction, Loopress moves configuration as files instead of tables. You pull the options, menus or field groups you care about into Git, review the diff, and push only those to production. Run lps diff first and you see, file by file, what the push would change on the site. Content keeps flowing the other way.",
     ],
     rows: [
-      ["What it versions", "Nothing of its own: it exports and moves databases", "Configuration and code, as files in Git"],
-      ["What it moves", "Database tables, and files with the Pro add-ons", "Files: one per field group, menu, option, hook"],
-      ["How it deploys", "Push or pull tables, find and replace on URLs", "lps push over the REST API, no SSH"],
-      ["Content touched", "Travels with the tables you pick", "Never pushed. lps content copy brings it down to local only"],
+      [
+        "What it versions",
+        "Nothing of its own: it exports and moves databases",
+        "Configuration and code, as files in Git",
+      ],
+      [
+        "What it moves",
+        "Database tables, and files with the Pro add-ons",
+        "Files: one per field group, menu, option, hook",
+      ],
+      [
+        "How it deploys",
+        "Push or pull tables, find and replace on URLs",
+        "lps push over the REST API, no SSH",
+      ],
+      [
+        "Content touched",
+        "Travels with the tables you pick",
+        "Never pushed. lps content copy brings it down to local only",
+      ],
       ["Before pushing", "Pick tables, no row-level diff", "lps diff, per file"],
       ["History", "None of its own", "Git, with a PR per change"],
     ],
     task: {
       title: "Move a plugin's settings from staging to production",
-      them: ["Find which wp_options rows hold that plugin's settings", "Push the options table to production", "Overwrite any setting changed on production meanwhile"],
+      them: [
+        "Find which wp_options rows hold that plugin's settings",
+        "Push the options table to production",
+        "Overwrite any setting changed on production meanwhile",
+      ],
       us: stagingToProduction("option", "feat: cookie banner settings"),
     },
-    together: "Pull production content down to your local site with WP Migrate, ship configuration and code up with Loopress. Content goes down, changes go up.",
-    theirs: "You need real content locally, or you're moving a whole database between environments.",
+    together:
+      "Pull production content down to your local site with WP Migrate, ship configuration and code up with Loopress. Content goes down, changes go up.",
+    theirs:
+      "You need real content locally, or you're moving a whole database between environments.",
     ours: "What you're moving is configuration, and you want a reviewable diff instead of a table overwrite.",
     matrix: tableCopyMatrix,
     gaps: ["database export", "yes", "yes", "no"],
@@ -214,8 +307,14 @@ export const alternatives: Alternative[] = [
         a: "The push from the same machine stops and names it. Review it with lps diff, bring it into your files with a pull, or pass --overwrite to replace it.",
       },
     ],
-    docs: [["Options in Git", `${docs}/options/`], ["lps content copy", `${docs}/workflow/#lps-content-copy`]],
-    recipe: ["A client editor role in Git", `${docs}/cookbook/site-as-code/client-editor-role-wordpress/`],
+    docs: [
+      ["Options in Git", `${docs}/options/`],
+      ["lps content copy", `${docs}/workflow/#lps-content-copy`],
+    ],
+    recipe: [
+      "A client editor role in Git",
+      `${docs}/cookbook/site-as-code/client-editor-role-wordpress/`,
+    ],
   },
   {
     slug: "bedrock",
@@ -230,21 +329,45 @@ export const alternatives: Alternative[] = [
       "Bedrock still makes sense for a new build on a server you control. This page is for the other case: a site that is already live, maybe on managed hosting with no SSH, where the change that breaks things is a menu edited in wp-admin, or a plugin at one version on staging and another on production.",
     ],
     rows: [
-      ["What it versions", "Code, core and plugins through Composer", "Configuration and code, the site's layout unchanged"],
-      ["What it moves", "Your repo, through your deploy tool", "The files you changed, one resource at a time"],
-      ["How it deploys", "Usually Trellis, which needs SSH and control of the server", "lps push over the REST API, no SSH"],
+      [
+        "What it versions",
+        "Code, core and plugins through Composer",
+        "Configuration and code, the site's layout unchanged",
+      ],
+      [
+        "What it moves",
+        "Your repo, through your deploy tool",
+        "The files you changed, one resource at a time",
+      ],
+      [
+        "How it deploys",
+        "Usually Trellis, which needs SSH and control of the server",
+        "lps push over the REST API, no SSH",
+      ],
       ["Content touched", "No", "No: posts, orders and users are never pushed"],
-      ["Project layout", "Its own: core in web/wp, code in web/app, settings in .env", "The stock wp-content layout your host already runs"],
+      [
+        "Project layout",
+        "Its own: core in web/wp, code in web/app, settings in .env",
+        "The stock wp-content layout your host already runs",
+      ],
       ["Plugins", "Composer, in your repo", "A lockfile in loopress.json, or your composer.json"],
-      ["Configuration in the database (menus, options)", "Not covered", "Pulled as files, pushed back, diffed"],
+      [
+        "Configuration in the database (menus, options)",
+        "Not covered",
+        "Pulled as files, pushed back, diffed",
+      ],
       ["Existing sites", "A migration to the new layout", "Connect and pull, nothing to move"],
     ],
     task: {
       title: "Ship a menu change from staging to production",
-      them: ["Nothing in the repo describes the menu", "Redo the change by hand in production's wp-admin"],
+      them: [
+        "Nothing in the repo describes the menu",
+        "Redo the change by hand in production's wp-admin",
+      ],
       us: stagingToProduction("menu", "feat: footer menu"),
     },
-    theirs: "You start a site from scratch, own the server, and want Composer to manage everything including WordPress core.",
+    theirs:
+      "You start a site from scratch, own the server, and want Composer to manage everything including WordPress core.",
     ours: "You look after sites that already exist, on hosts you don't control, and the risky changes are the ones made in wp-admin.",
     matrix: ["no", "no", "no", "code only", "yes", "Trellis needs it"],
     gaps: ["no", "no", "no", "yes, via Composer"],
@@ -266,8 +389,14 @@ export const alternatives: Alternative[] = [
         a: "Light, free on WordPress.org, covers configuration: field groups, menus, options, post types, roles and theme styles. Composer packages, plugins, hooks and API routes need Loopress Full.",
       },
     ],
-    docs: [["Composer packages without SSH", `${docs}/composer/`], ["Plugins in a lockfile", `${docs}/plugins/`]],
-    recipe: ["Render a post as a PDF with a Composer package", `${docs}/cookbook/documents-and-files/post-to-pdf-dompdf-wordpress-rest-api/`],
+    docs: [
+      ["Composer packages without SSH", `${docs}/composer/`],
+      ["Plugins in a lockfile", `${docs}/plugins/`],
+    ],
+    recipe: [
+      "Render a post as a PDF with a Composer package",
+      `${docs}/cookbook/documents-and-files/post-to-pdf-dompdf-wordpress-rest-api/`,
+    ],
   },
   {
     slug: "versionpress",
@@ -284,9 +413,21 @@ export const alternatives: Alternative[] = [
     rows: [
       ["What it versions", "Database and content", "Configuration and code only"],
       ["What it moves", "Database changes, as commits", "Plain files: JSON and PHP"],
-      ["How it deploys", "Its own clone, push and pull commands", "lps push over the REST API, no SSH"],
-      ["Content touched", "Versioned, so merged like code", "Stays in WordPress, where editors work"],
-      ["Requirements", "Git installed on the web server", "The Loopress plugin on the site, the CLI on your machine"],
+      [
+        "How it deploys",
+        "Its own clone, push and pull commands",
+        "lps push over the REST API, no SSH",
+      ],
+      [
+        "Content touched",
+        "Versioned, so merged like code",
+        "Stays in WordPress, where editors work",
+      ],
+      [
+        "Requirements",
+        "Git installed on the web server",
+        "The Loopress plugin on the site, the CLI on your machine",
+      ],
       ["Status", "Archived, never left developer preview", "Alpha, actively developed"],
       ["Undo", "Revert a commit", "Roll back one resource to its pre-push snapshot"],
     ],
@@ -312,8 +453,14 @@ export const alternatives: Alternative[] = [
         a: "It is in alpha and actively developed. A push to a production environment asks for confirmation, and lps diff or lps push --dry-run shows what will change first.",
       },
     ],
-    docs: [["Rollback and snapshots", `${docs}/rollback/`], ["Core concepts", `${docs}/concepts/`]],
-    recipe: ["Undo a bad deploy with lps diff and rollback", `${docs}/cookbook/site-as-code/undo-bad-deploy-lps-diff-rollback-wordpress/`],
+    docs: [
+      ["Rollback and snapshots", `${docs}/rollback/`],
+      ["Core concepts", `${docs}/concepts/`],
+    ],
+    recipe: [
+      "Undo a bad deploy with lps diff and rollback",
+      `${docs}/cookbook/site-as-code/undo-bad-deploy-lps-diff-rollback-wordpress/`,
+    ],
   },
   {
     slug: "wp-cfm",
@@ -329,26 +476,66 @@ export const alternatives: Alternative[] = [
       "There is no import command for a WP-CFM bundle. Migrating is manual and short: open each bundle file, list the option names in it, run lps option add <name> for each one on the site that has the right values, then commit the files in options/. Option values are copied as is, so check that none embeds a post, term or user id before you push it to another environment. WP-CFM's other data types are covered unevenly, see the table.",
     ],
     rows: [
-      ["What it versions", "wp_options, multisite wp_sitemeta, taxonomy terms and Custom Field Suite field groups, in bundles", "The options you choose to track, plus ACF field groups, menus, post types, taxonomy registration, roles, theme styles, and code with Full"],
-      ["What it moves", "One file per bundle (JSON, or YAML through a filter), in wp-content/config/ by default", "One JSON file per option or resource, in your project"],
-      ["How it deploys", "Commit the files, deploy them to the server by other means, then run wp config pull <bundle> on that site", "lps option push --env production, over the REST API"],
-      ["Content touched", "Taxonomy terms are part of its data", "No: posts, terms and users are never pushed. lps taxonomy push registers a taxonomy and never touches its terms"],
-      ["Multisite", "wp_sitemeta bundles, with --network", "No network-wide options: each site is its own environment"],
-      ["Before shipping", "wp config diff <bundle>, and a diff viewer in the admin, on the site the files are on", "lps option diff against any environment, or two environments against each other, with no SSH"],
-      ["Status", "Closed on WordPress.org, permanently, last release 1.7.10", "Alpha, actively developed"],
+      [
+        "What it versions",
+        "wp_options, multisite wp_sitemeta, taxonomy terms and Custom Field Suite field groups, in bundles",
+        "The options you choose to track, plus ACF field groups, menus, post types, taxonomy registration, roles, theme styles, and code with Full",
+      ],
+      [
+        "What it moves",
+        "One file per bundle (JSON, or YAML through a filter), in wp-content/config/ by default",
+        "One JSON file per option or resource, in your project",
+      ],
+      [
+        "How it deploys",
+        "Commit the files, deploy them to the server by other means, then run wp config pull <bundle> on that site",
+        "lps option push --env production, over the REST API",
+      ],
+      [
+        "Content touched",
+        "Taxonomy terms are part of its data",
+        "No: posts, terms and users are never pushed. lps taxonomy push registers a taxonomy and never touches its terms",
+      ],
+      [
+        "Multisite",
+        "wp_sitemeta bundles, with --network",
+        "No network-wide options: each site is its own environment",
+      ],
+      [
+        "Before shipping",
+        "wp config diff <bundle>, and a diff viewer in the admin, on the site the files are on",
+        "lps option diff against any environment, or two environments against each other, with no SSH",
+      ],
+      [
+        "Status",
+        "Closed on WordPress.org, permanently, last release 1.7.10",
+        "Alpha, actively developed",
+      ],
       ["Undo", "Not compared here", "lps option rollback, to the snapshot taken before the push"],
     ],
     task: {
       title: "Ship a changed option to production",
-      them: ["Edit the setting, then export its bundle to the filesystem (wp config push <bundle>)", "Commit the bundle file and deploy it to production by other means", "Run wp config diff <bundle>, then wp config pull <bundle> on production"],
+      them: [
+        "Edit the setting, then export its bundle to the filesystem (wp config push <bundle>)",
+        "Commit the bundle file and deploy it to production by other means",
+        "Run wp config diff <bundle>, then wp config pull <bundle> on production",
+      ],
       us: `$ lps option pull --env staging
 $ git commit -am "Update the site title"
 $ lps option diff --env production
 $ lps option push --env production`,
     },
-    theirs: "You already run it, your needs are options and taxonomy terms in bundles, and you accept a plugin closed on WordPress.org, whose last listed release is 1.7.10.",
+    theirs:
+      "You already run it, your needs are options and taxonomy terms in bundles, and you accept a plugin closed on WordPress.org, whose last listed release is 1.7.10.",
     ours: "You want a maintained way to keep options in Git, you need ACF, menus or code too, or you want to diff and ship to any environment from the terminal or CI, without deploying files to each server first.",
-    matrix: ["yes", "no", "options only", "yes, on the site the files are on", "no, it can copy terms", "no"],
+    matrix: [
+      "yes",
+      "no",
+      "options only",
+      "yes, on the site the files are on",
+      "no, it can copy terms",
+      "no",
+    ],
     gaps: ["no", "no", "taxonomy terms only", "no"],
     faq: [
       {
@@ -372,8 +559,14 @@ $ lps option push --env production`,
         a: "lps option pull --env staging writes the tracked options to your files, you commit them, and lps option push --env production sends them. lps option diff shows what a push would change first, and an option marked readonly in its file is skipped by push.",
       },
     ],
-    docs: [["Options in Git", `${docs}/options/`], ["Rollback and snapshots", `${docs}/rollback/`]],
-    recipe: ["Undo a bad deploy with lps diff and rollback", `${docs}/cookbook/site-as-code/undo-bad-deploy-lps-diff-rollback-wordpress/`],
+    docs: [
+      ["Options in Git", `${docs}/options/`],
+      ["Rollback and snapshots", `${docs}/rollback/`],
+    ],
+    recipe: [
+      "Undo a bad deploy with lps diff and rollback",
+      `${docs}/cookbook/site-as-code/undo-bad-deploy-lps-diff-rollback-wordpress/`,
+    ],
   },
   {
     slug: "code-snippets",
@@ -388,26 +581,56 @@ $ lps option push --env production`,
       "The other path is to stop using a snippet plugin for a given piece of code: move it to a hook file, a PHP class in hooks/ whose methods carry #[Action], #[Filter] or #[Cron]. A hook file is checked for PHP syntax when you push, and nothing is written if the check finds an error. If the host cannot run the check, the CLI reports that it was skipped and the file is written. A hook that throws at run time is caught and logged, and the other hooks keep running. Snippet sync and hook files need Loopress Full.",
     ],
     rows: [
-      ["What it versions", "Snippets stored in the database, edited in wp-admin", "Each snippet as a code file and a JSON sidecar, or a hook file in hooks/"],
-      ["What it moves", "Snippets, inside the plugin", "Plain files: PHP, CSS, JS, HTML or text for snippets, PHP for hooks"],
-      ["How it deploys", "Edit on each site, in wp-admin", "lps snippet push or lps hook push over the REST API, no SSH"],
+      [
+        "What it versions",
+        "Snippets stored in the database, edited in wp-admin",
+        "Each snippet as a code file and a JSON sidecar, or a hook file in hooks/",
+      ],
+      [
+        "What it moves",
+        "Snippets, inside the plugin",
+        "Plain files: PHP, CSS, JS, HTML or text for snippets, PHP for hooks",
+      ],
+      [
+        "How it deploys",
+        "Edit on each site, in wp-admin",
+        "lps snippet push or lps hook push over the REST API, no SSH",
+      ],
       ["Content touched", "No", "No: posts and media are never read or written"],
-      ["Before shipping", "No diff against your files", "lps snippet diff against any environment, or two environments against each other"],
-      ["Undo", "Not compared here", "lps snippet rollback and lps hook rollback, to the snapshot taken before the push"],
-      ["Bad code", "Not compared here", "A hook file with a PHP syntax error is refused at push; a throwing hook is caught and logged"],
+      [
+        "Before shipping",
+        "No diff against your files",
+        "lps snippet diff against any environment, or two environments against each other",
+      ],
+      [
+        "Undo",
+        "Not compared here",
+        "lps snippet rollback and lps hook rollback, to the snapshot taken before the push",
+      ],
+      [
+        "Bad code",
+        "Not compared here",
+        "A hook file with a PHP syntax error is refused at push; a throwing hook is caught and logged",
+      ],
     ],
     task: {
       title: "Put the snippets of a site in Git, then change one",
-      them: ["Open the snippet in wp-admin and edit it", "Hope nobody else edited it in the meantime", "No diff, no review, no copy of the old version"],
+      them: [
+        "Open the snippet in wp-admin and edit it",
+        "Hope nobody else edited it in the meantime",
+        "No diff, no review, no copy of the old version",
+      ],
       us: `$ lps snippet pull --env production
 $ git add -A && git commit -m "Snippets as they are on the site"
 # edit the price formatter in your editor
 $ lps snippet diff --env production
 $ lps snippet push --env production`,
     },
-    theirs: "You are happy managing snippets in wp-admin on one site, or your clients edit them there and you want the plugin's own interface.",
+    theirs:
+      "You are happy managing snippets in wp-admin on one site, or your clients edit them there and you want the plugin's own interface.",
     ours: "You manage more than one environment, you want a diff and a pull request before a snippet goes live, an undo after it, or you want a piece of code to be a PHP file in the repo instead of a row in a table.",
-    together: "Keep the plugin and put its snippets in Git: lps snippet pull brings them into your repo, and lps snippet push sends your files back to the site, where Code Snippets or WPCode keeps running them. Later, move a snippet to a hook file with lps hook when you want it to be plain PHP in the repo, syntax checked at push and isolated when it throws, then delete the snippet from the plugin so it doesn't run twice.",
+    together:
+      "Keep the plugin and put its snippets in Git: lps snippet pull brings them into your repo, and lps snippet push sends your files back to the site, where Code Snippets or WPCode keeps running them. Later, move a snippet to a hook file with lps hook when you want it to be plain PHP in the repo, syntax checked at push and isolated when it throws, then delete the snippet from the plugin so it doesn't run twice.",
     matrix: ["yes", "no", "no", "no", "always", "yes"],
     gaps: ["no", "no", "no", "no"],
     faq: [
@@ -432,7 +655,14 @@ $ lps snippet push --env production`,
         a: "Yes. Every real push saves a snapshot of what it replaced. lps snippet rollback restores it, --list shows the snapshots and --dry-run shows what would be restored first.",
       },
     ],
-    docs: [["Snippets in Git", `${docs}/snippets/`], ["Hooks as PHP files", `${docs}/hooks/`], ["Safe by default", `${docs}/safety/`]],
-    recipe: ["Version control your WordPress code snippets", `${docs}/blog/version-control-wordpress-code-snippets/`],
+    docs: [
+      ["Snippets in Git", `${docs}/snippets/`],
+      ["Hooks as PHP files", `${docs}/hooks/`],
+      ["Safe by default", `${docs}/safety/`],
+    ],
+    recipe: [
+      "Version control your WordPress code snippets",
+      `${docs}/blog/version-control-wordpress-code-snippets/`,
+    ],
   },
 ];

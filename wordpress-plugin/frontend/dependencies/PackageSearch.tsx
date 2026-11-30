@@ -24,7 +24,7 @@ interface VersionForm {
     version: string;
 }
 
-export function PackageSearch({ onInstall, disabled }: Props) {
+export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
     const [query, setQuery]           = useState('');
     const [debouncedQuery]            = useDebounce(query, 500);
     const [selected, setSelected]     = useState<PackagistPackage | null>(null);
@@ -104,6 +104,8 @@ export function PackageSearch({ onInstall, disabled }: Props) {
 
     // ── Step 2 : version picker ───────────────────────────────────────────────
 
+    const installLabel = version ? `Install ${version}` : 'Install';
+
     return (
         <form style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onSubmit={onSubmit}>
             <div style={{
@@ -166,7 +168,7 @@ export function PackageSearch({ onInstall, disabled }: Props) {
                 type="submit"
                 disabled={disabled || versionsLoading || !version || isSubmitting}
             >
-                {isSubmitting ? 'Installing…' : `Install${version ? ` ${version}` : ''}`}
+                {isSubmitting ? 'Installing…' : installLabel}
             </Button>
         </form>
     );

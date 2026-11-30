@@ -38,13 +38,13 @@ describe('registerResourceTools', () => {
   })
 
   it('registers rm and a prune-capable push only when opted in', () => {
-    expect([...register({supportsPrune: true, supportsRm: true}).keys()].sort()).toEqual([
+    expect([...register({supportsPrune: true, supportsRm: true}).keys()].sort((a, b) => a.localeCompare(b))).toEqual([
       'api_list',
       'api_pull',
       'api_push',
       'api_rm',
     ])
-    expect([...register().keys()].sort()).toEqual(['api_list', 'api_pull', 'api_push'])
+    expect([...register().keys()].sort((a, b) => a.localeCompare(b))).toEqual(['api_list', 'api_pull', 'api_push'])
   })
 
   it('api_rm runs `api rm <file> --yes` through the confirm handshake', async () => {

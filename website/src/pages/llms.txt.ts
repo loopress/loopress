@@ -21,9 +21,7 @@ export const GET: APIRoute = () => {
     "- [FAQ](https://loopress.dev/faq): common questions",
     "- [Changelog](https://loopress.dev/changelog): releases",
     "- [Comparisons](https://loopress.dev/vs): Loopress next to other tools",
-    ...alternatives.map(
-      (a) => `- [Loopress vs ${a.name}](https://loopress.dev/vs/${a.slug})`,
-    ),
+    ...alternatives.map((a) => `- [Loopress vs ${a.name}](https://loopress.dev/vs/${a.slug})`),
     "",
     "## Documentation",
     "",

@@ -1,4 +1,3 @@
-/* eslint-disable camelcase -- option values mirror real plugin settings, which are snake_case. */
 import {randomInt} from 'node:crypto'
 import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
