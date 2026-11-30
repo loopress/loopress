@@ -178,3 +178,42 @@ test('composer rollback undoes the last push, reinstalling what it removed and r
   expect(after).toContain('psr/log')
   expect(after).not.toContain('psr/container')
 })
+
+// Only `composer/installers` is trusted as a Composer plugin (`allow-plugins` written by
+// LoopressEnvironment::applyScaffold()). Any other package of type `composer-plugin` must be refused
+// by Composer 2.2+ (non-interactive; the CLI wraps the message across lines), and the failed sync must put the previous manifests back.
+test('a push of a Composer plugin other than composer/installers is refused and leaves the site manifests unchanged', async ({
+  projectDir,
+  request,
+  runCli,
+  wp,
+}) => {
+  const headers = {Authorization: `Basic ${Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')}`}
+  const manifests = async () => {
+    const [json, lock] = await Promise.all([
+      request.get(`${wp.url}/wp-json/loopress/v1/composer/json`, {headers}),
+      request.get(`${wp.url}/wp-json/loopress/v1/composer/lock`, {headers}),
+    ])
+    return {json: await json.text(), lock: await lock.text()}
+  }
+  const push = async (require: Record<string, string>) => {
+    writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({name: 'loopress/e2e-plugin-refusal', require}))
+    rmSync(join(projectDir, 'composer.lock'), {force: true})
+    return runCli(['composer', 'push', '--yes'])
+  }
+
+  const baseline = await push({'psr/log': '^3.0'})
+  expect(baseline.exitCode, baseline.stderr).toBe(0)
+  const before = await manifests()
+
+  try {
+    const result = await push({'phpstan/extension-installer': '^1.4'})
+    expect(result.exitCode).not.toBe(0)
+    expect(`${result.stderr}${result.stdout}`, 'push output').toMatch(/Composer plugin which is blocked[\s\S]*allow-plugins config/)
+    expect(await manifests()).toEqual(before)
+  } finally {
+    // Leave the shared instance clean: the project no longer asks for the plugin.
+    const cleanup = await push({'psr/log': '^3.0'})
+    expect(cleanup.exitCode, cleanup.stderr).toBe(0)
+  }
+})

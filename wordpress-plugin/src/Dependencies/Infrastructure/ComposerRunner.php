@@ -6,6 +6,7 @@ namespace Loopress\Dependencies\Infrastructure;
 
 use Composer\Console\Application;
 use Loopress\Dependencies\Exception\ConcurrentOperationException;
+use Loopress\Infrastructure\DirectoryGuard;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -29,13 +30,20 @@ class ComposerRunner
         $lockHandle = $this->acquireLock();
 
         // Composer needs HOME and COMPOSER_HOME; web processes often have neither.
+        // They point inside the Loopress folder, never into sys_get_temp_dir(): on a shared host
+        // the tmp folder is shared between tenants, and another tenant could plant a config.json
+        // (extra repositories) or poison the download cache that the next run reads.
         // Save the previous values so a reused PHP worker isn't left with a modified env.
+        $composerHome         = $this->ensureComposerHome();
         $previousHome         = getenv('HOME');
         $previousComposerHome = getenv('COMPOSER_HOME');
+        $previousCacheDir     = getenv('COMPOSER_CACHE_DIR');
         // Composer's Application reads these via getenv() internally; there's no WP-native way
         // to configure a third-party library's environment, and the previous values are restored below.
-        putenv('HOME=' . sys_get_temp_dir()); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
-        putenv('COMPOSER_HOME=' . sys_get_temp_dir() . '/.composer-loopress'); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+        putenv('HOME=' . $composerHome); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+        putenv('COMPOSER_HOME=' . $composerHome); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+        // On Linux Composer may resolve its cache outside COMPOSER_HOME (XDG), so pin it.
+        putenv('COMPOSER_CACHE_DIR=' . $composerHome . 'cache'); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
 
         // Composer installs can take well over the default 30 s execution limit.
         // set_time_limit may be disabled on some hosts; skip silently in that case.
@@ -58,9 +66,27 @@ class ComposerRunner
         } finally {
             putenv($previousHome === false ? 'HOME' : "HOME={$previousHome}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
             putenv($previousComposerHome === false ? 'COMPOSER_HOME' : "COMPOSER_HOME={$previousComposerHome}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+            putenv($previousCacheDir === false ? 'COMPOSER_CACHE_DIR' : "COMPOSER_CACHE_DIR={$previousCacheDir}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
             flock($lockHandle, LOCK_UN);
             fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
         }
+    }
+
+    // Composer's home and cache, under wp-content/loopress/ with the same guards as vendor/ (index
+    // file, deny-all .htaccess). No auth.json is ever written. The cache holds the archives Composer
+    // downloaded, which come from a private repository if the site owner configured one: under Nginx
+    // (which ignores .htaccess) this folder is as exposed as vendor/, which holds the same sources.
+    private function ensureComposerHome(): string
+    {
+        $dir = rtrim($this->environment->getLoopressDir(), '/') . '/.composer/';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+        }
+
+        DirectoryGuard::writeIndexIfMissing($dir);
+        DirectoryGuard::writeHtaccess($dir, LoopressEnvironment::VENDOR_HTACCESS);
+
+        return $dir;
     }
 
     /**
