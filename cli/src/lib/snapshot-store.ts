@@ -198,7 +198,7 @@ export async function readSnapshot(rootDir: string, resource: string, environmen
 export async function pruneSnapshots(rootDir: string, resource: string, environment: string, retain: number): Promise<void> {
   const summaries = await listSnapshots(rootDir, resource, environment)
   const stale = summaries.slice(retain)
-  await Promise.all(stale.map(async (summary) => rm(snapshotPath(rootDir, resource, environment, summary.id), {force: true})))
+  await Promise.all(stale.map((summary) => rm(snapshotPath(rootDir, resource, environment, summary.id), {force: true})))
 }
 
 // `rollback --clear`: forgets this environment's local snapshots of `resource`. Returns how many.

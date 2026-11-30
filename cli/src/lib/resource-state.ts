@@ -396,9 +396,7 @@ export function childThemeSnapshotState(child: ChildTheme): ResourceState {
 
 export const childThemeProvider: ResourceStateProvider = {
   dirKind: 'template',
-  async local() {
-    throw new Error('The child theme is only compared on the site, see `lps diff --only template --only part`.')
-  },
+  local: () => Promise.reject(new Error('The child theme is only compared on the site, see `lps diff --only template --only part`.')),
   remote: async (wp) => childThemeSnapshotState(await wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)),
   resource: 'theme-template',
   title: 'Child theme (templates, parts and CSS)',

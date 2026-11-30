@@ -65,7 +65,7 @@ export async function postDeployment(body: {command: string | undefined; plugins
 
   try {
     await withSpinner('Recording the deployment', async () =>
-      withCloudBudget(async (timeoutMs) =>
+      withCloudBudget((timeoutMs) =>
         got.post(`${API_URL}/deployments`, {
           headers: {Authorization: `Bearer ${token}`},
           json: {...body, ...gitState()},

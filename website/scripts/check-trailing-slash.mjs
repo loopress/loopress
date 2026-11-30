@@ -53,7 +53,7 @@ for (const file of htmlFiles(dir)) {
   for (const m of html.matchAll(/href="([^"]*)"/g)) {
     let url;
     try {
-      url = new URL(m[1].replace(/&amp;/g, "&"), pageUrl);
+      url = new URL(m[1].replaceAll("&amp;", "&"), pageUrl);
     } catch {
       continue;
     }

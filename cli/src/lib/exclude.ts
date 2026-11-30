@@ -71,7 +71,7 @@ export function heldBackPaths(): string[] {
 }
 
 // Runs `fn` with every file listed, excluded ones included.
-export async function withoutExclusions<T>(fn: () => Promise<T>): Promise<T> {
+export function withoutExclusions<T>(fn: () => Promise<T>): Promise<T> {
   return suspended.run(true, fn)
 }
 

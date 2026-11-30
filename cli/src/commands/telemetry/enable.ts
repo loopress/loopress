@@ -6,13 +6,14 @@ export default class TelemetryEnable extends Command {
   static override description = 'Opt in to error reporting to Sentry (off until you say yes)'
   static override examples = ['$ lps telemetry enable']
 
-  async run(): Promise<void> {
+  run(): Promise<void> {
     if (configManager.getTelemetryConsent() === true) {
       this.log('Error reporting is already enabled.')
-      return
+      return Promise.resolve()
     }
 
     configManager.setTelemetryDisabled(false)
     this.log('Error reporting enabled.')
+    return Promise.resolve()
   }
 }

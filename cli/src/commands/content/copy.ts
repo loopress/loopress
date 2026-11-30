@@ -94,7 +94,7 @@ export default class Copy extends LoopressCommand {
     }
 
     this.log(`\n→ Pushing the project to ${this.siteConfig.name}...`)
-    await stdoutToStderr(this.jsonEnabled(), async () => this.config.runCommand('push', ['--env', this.siteConfig.name, '--yes']))
+    await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand('push', ['--env', this.siteConfig.name, '--yes']))
     // The push may have activated it already, through the project's activateChildTheme.
     if (pendingChild && (await activateTheme(this.wp, pendingChild)).changed) this.log(`Activated ${pendingChild}, like on ${from}.`)
 

@@ -155,7 +155,7 @@ export function unwrap(text: string): string {
 export function output(result: CliResult): string {
   // eslint-disable-next-line no-control-regex -- ANSI color codes, which oclif wraps around the marker
   const plain = (result.stdout + result.stderr).replaceAll(/\u001B\[[\d;]*m/g, '')
-  return unwrap(plain.replaceAll(/\s*›\s*/g, ' '))
+  return unwrap(plain.replaceAll('›', ' '))
 }
 
 export {expect} from '@playwright/test'

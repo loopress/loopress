@@ -6,7 +6,8 @@ export const fakeOclifConfig = {
   configDir: '/fake/config',
   dataDir: '/fake/data',
   runCommand: vi.fn(),
-  runHook: async () => ({failures: [], successes: []}),
+  // eslint-disable-next-line @typescript-eslint/promise-function-async -- fake of an async method, no await needed
+  runHook: () => Promise.resolve({failures: [], successes: []}),
 } as unknown as Config
 
 // fakeOclifConfig is a shared singleton imported across many test files. `restoreMocks` in

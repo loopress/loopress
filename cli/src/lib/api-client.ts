@@ -41,7 +41,7 @@ export class ApiClient {
 
   private async request<T>(method: HttpMethod, path: string, json?: Record<string, unknown>): Promise<T> {
     try {
-      const response = await withSpinner('Waiting for the Loopress API', async () => this.client(path, {json, method}))
+      const response = await withSpinner('Waiting for the Loopress API', () => this.client(path, {json, method}))
       // The API contract boundary: each endpoint's shape is the caller's `T`, not checked here.
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
       return (response.body ? JSON.parse(response.body) : undefined) as T

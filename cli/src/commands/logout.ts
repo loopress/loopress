@@ -6,16 +6,17 @@ export default class Logout extends Command {
   static override description = 'Log out from the Loopress console'
   static override examples = ['$ lps logout']
 
-  async run(): Promise<void> {
+  run(): Promise<void> {
     const auth = authManager.getAuth()
 
     if (!auth) {
       this.log('You are not logged in.')
-      return
+      return Promise.resolve()
     }
 
     authManager.clearAuth()
     const emailSuffix = auth.email ? ` (${auth.email})` : ''
     this.log(`Logged out${emailSuffix}.`)
+    return Promise.resolve()
   }
 }

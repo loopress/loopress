@@ -61,7 +61,7 @@ export default class Pull extends LoopressCommand {
       orphanReason: `in ${dir} no longer present on WordPress`,
       pulledMessage: `Pulled ${withKey.length} ${type} to ${dir}`,
       title: ({key}) => key,
-      write: async ({key, object}, writeDir) => writeFile(join(writeDir, `${key}.json`), JSON.stringify(object, null, 2) + '\n'),
+      write: ({key, object}, writeDir) => writeFile(join(writeDir, `${key}.json`), JSON.stringify(object, null, 2) + '\n'),
     })
 
     if (this.dryRun) return

@@ -108,7 +108,7 @@ export class WpClient {
   ): Promise<T> {
     const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS
     try {
-      const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, async () =>
+      const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
         this.client(path, {json, method, timeout: {request: timeoutMs}}),
       )
       // The REST contract boundary: each endpoint's shape is the caller's `T`, not checked here.

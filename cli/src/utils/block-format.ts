@@ -117,7 +117,7 @@ export function assertSafeBlock(block: LocalBlock): void {
 export async function writeBlock(dir: string, block: LocalBlock): Promise<void> {
   assertSafeBlock(block)
   await mkdir(join(dir, block.slug), {recursive: true})
-  await Promise.all(Object.entries(block.files).map(async ([name, content]) => writeFile(join(dir, block.slug, name), content)))
+  await Promise.all(Object.entries(block.files).map(([name, content]) => writeFile(join(dir, block.slug, name), content)))
 }
 
 export type RemoteBlock = LocalBlock & {error?: string; runtimeError?: {at: string; message: string}}
