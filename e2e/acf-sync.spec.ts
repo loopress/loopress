@@ -285,3 +285,13 @@ test('refuses to overwrite a field group edited on the site since the last push,
   const forced = await runCli(['acf', 'push', '--overwrite'])
   expect(forced.exitCode, output(forced)).toBe(0)
 })
+
+// A site Loopress never pushed to has nothing to overwrite: the check passes from a fresh checkout.
+test('pushes from a fresh checkout to a site never pushed to', async ({projectDir, runCli}) => {
+  const dir = join(projectDir, 'acf', 'field-groups')
+  rmSync(join(projectDir, '.loopress'), {force: true, recursive: true})
+  writeFieldGroup(dir, `group_e2e_fresh_${Date.now()}`, 'First push from CI')
+
+  const result = await runCli(['acf', 'push'])
+  expect(result.exitCode, output(result)).toBe(0)
+})

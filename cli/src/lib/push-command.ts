@@ -25,6 +25,9 @@ import {readSnapshotWithSite, sendSiteSnapshot} from './site-snapshots.js'
 import {listSnapshots, recordToState, writeSnapshot} from './snapshot-store.js'
 import {withoutSpinner, withSpinner} from './spinner.js'
 import {warnIfUnlinked} from './unlinked-report.js'
+import {isNotFoundError} from './wp-client.js'
+
+type PushLogEntry = {drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
 
 // The Git state the deployment record carries: the HEAD commit, its subject line and whether the
 // working tree has uncommitted changes. Empty outside a Git repository (or without git), so nothing is sent then.
@@ -391,17 +394,22 @@ export abstract class PushCommand extends LoopressCommand {
   // The outside-edit check for a machine with no baseline (CI, a fresh checkout): the site records
   // each resource's last push and whether it changed since (`drift`). Resource level: refuses when
   // the resource drifted and this push would change at least one object. A plugin without the
-  // route or the field, or a failing request, only warns: the guard must not block a deploy on it.
+  // route or the field, or a failing request, cannot be checked: the push refuses (a dry run warns)
+  // unless `--overwrite`. A site Loopress never pushed to (no entry, no last push) has nothing to
+  // overwrite and passes.
   private async guardFromPushLog(provider: ResourceStateProvider, dir: string, remote: ResourceState, writes?: (id: string) => boolean): Promise<void> {
     if (!this.id) return
 
-    let entry: undefined | {drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}}
-    try {
-      const summary = await this.wp.get<{resources?: Array<{drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}>}>('loopress/v1/pushes', {timeoutMs: 5000})
-      entry = summary.resources?.find((resource) => resource.resource === this.id)
-    } catch (error) {
-      this.warn(`Could not read the push log of ${this.siteConfig.url}, so changes made there outside Loopress cannot be checked: ${errorMessage(error)}`)
-      return
+    const {entry, unreadable} = await this.readPushLog()
+
+    if (unreadable !== undefined) {
+      const message = `${this.siteConfig.url} cannot be checked for changes made outside Loopress: ${unreadable}. Update Loopress Full, or pass --overwrite.`
+      if (this.dryRun) {
+        this.warn(message)
+        return
+      }
+
+      this.error(message)
     }
 
     if (entry?.drift !== true) return
@@ -518,6 +526,19 @@ export abstract class PushCommand extends LoopressCommand {
     if (status !== 'success' || this.id !== 'plugin:push') return {}
     const plugins = Object.entries(this.localConfig.plugins ?? {}).map(([slug, pin]) => ({active: pinActive(pin), slug, version: pinVersion(pin)}))
     return {plugins}
+  }
+
+  // The site's push log entry for this resource, or why the log cannot be relied on.
+  private async readPushLog(): Promise<{entry?: PushLogEntry | undefined; unreadable?: string}> {
+    try {
+      const summary = await this.wp.get<{resources?: PushLogEntry[]}>('loopress/v1/pushes', {timeoutMs: 5000})
+      if (!Array.isArray(summary.resources)) return {unreadable: 'the push log has an unexpected format'}
+      const entry = summary.resources.find((resource) => resource.resource === this.id)
+      if (entry?.lastPush && entry.drift === undefined) return {unreadable: 'the push log does not report changes made on the site'}
+      return {entry}
+    } catch (error) {
+      return {unreadable: isNotFoundError(error) ? 'its Loopress plugin has no push log' : errorMessage(error)}
+    }
   }
 
   // What a resource state reader reports: a file it skipped is left out of the run, anything

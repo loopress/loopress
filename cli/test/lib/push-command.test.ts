@@ -362,13 +362,37 @@ describe('PushCommand', () => {
       it('goes on without drift', async () => {
         await expect((await ci({get: log(null)})).promise).resolves.toBeDefined()
         await expect((await ci({get: log(false)})).promise).resolves.toBeDefined()
-        await expect((await ci({get: log(undefined)})).promise).resolves.toBeDefined()
       })
 
-      it('warns and goes on when the route is missing', async () => {
-        const {promise, warn} = await ci({async get() { throw new Error('404') }})
-        await expect(promise).resolves.toBeDefined()
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining('push log'))
+      it('refuses when the push log does not report changes', async () => {
+        await expect((await ci({get: log(undefined)})).promise).rejects.toThrow(/cannot be checked for changes made outside Loopress.*Update Loopress Full, or pass --overwrite/u)
+      })
+
+      it('goes on for a site Loopress never pushed to', async () => {
+        await expect((await ci({get: async () => ({resources: []})})).promise).resolves.toBeDefined()
+        await expect((await ci({get: async () => ({resources: [{drift: null, resource: 'snippet:push'}]})})).promise).resolves.toBeDefined()
+      })
+
+      it('refuses when the push log route is missing, and passes with --overwrite', async () => {
+        const missing = {async get() { throw new Error('404', {cause: {response: {statusCode: 404}}}) }}
+        await expect((await ci(missing)).promise).rejects.toThrow(/cannot be checked for changes made outside Loopress: its Loopress plugin has no push log\. Update Loopress Full, or pass --overwrite\./u)
+        await expect((await ci({...missing, overwrite: true})).promise).resolves.toBeDefined()
+      })
+
+      it('refuses when the request fails', async () => {
+        const {promise} = await ci({async get() { throw new Error('timeout') }})
+        await expect(promise).rejects.toThrow(/cannot be checked for changes made outside Loopress: timeout\./u)
+      })
+
+      it('only warns on a dry run', async () => {
+        const cmd = make(true, SITE)
+        cmd.setRootDir(rootDir)
+        cmd.setId('snippet:push')
+        const warn = vi.spyOn(cmd, 'warn').mockImplementation(() => cmd as never)
+        ;(cmd as unknown as {wpClient: unknown}).wpClient = {async get() { throw new Error('timeout') }}
+        const provider = fakeProvider({local: async () => new Map(), remote: async () => new Map()})
+        await expect(cmd.testCaptureBeforePushState(provider, rootDir)).resolves.toBeUndefined()
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('cannot be checked'))
       })
 
       it('goes on with --overwrite', async () => {
