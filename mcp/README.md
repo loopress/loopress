@@ -133,8 +133,8 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `form_list` | No | `env?` | List forms currently on WordPress |
 | `form_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore forms to the snapshot saved automatically before an earlier `form_push` (`list` shows what's available) |
 | `plugin_add` | No | `slug`, `version?` | Add a WordPress.org plugin to `loopress.json`, or change its pinned version, plus the plugins it requires (local file only) |
-| `plugin_push` | Yes | `env?`, `force?`, `prune?`, `activate?`, `confirmToken?` | Install WordPress.org plugins to match `loopress.json` (active state included), or push the whole `composer.json` when there is one, via Composer + WPackagist |
-| `plugin_pull` | No | `env?`, `plugins?` | Refresh the tracked plugins from WordPress into `loopress.json` (or `composer.json`), pinned to their live versions; other installed plugins are reported as `untracked` unless named in `plugins` |
+| `plugin_push` | Yes | `env?`, `force?`, `prune?`, `confirmToken?` | Install WordPress.org plugins to match `loopress.json` (active state included), via Composer + WPackagist |
+| `plugin_pull` | No | `env?`, `plugins?` | Refresh the tracked plugins from WordPress into `loopress.json`, pinned to their live versions; other installed plugins are reported as `untracked` unless named in `plugins` |
 | `plugin_rollback` | Yes | `env?`, `list?`, `to?`, `force?`, `confirmToken?` | Restore plugin versions and active state to the snapshot saved automatically before an earlier `plugin_push` (`list` shows what's available, `force` allows a downgrade) |
 | `plugin_status` | No | `env?` | Compare the plugins on WordPress against `loopress.json` and report drift |
 | `plugin_audit` | No | none | Check `loopress.json` plugins for known vulnerabilities and health issues |
@@ -151,7 +151,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `theme_style_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push the local Global Styles file to the active block theme's Site Editor > Styles on WordPress |
 | `theme_style_pull` | No | `env?`, `path?` | Pull the active block theme's Global Styles customizations from WordPress into a local file |
 | `theme_style_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore Global Styles to the snapshot saved automatically before an earlier `theme_style_push` (`list` shows what's available) |
-| `composer_push` | Yes | `env?`, `force?`, `confirmToken?` | Push `composer.json` and run Composer on WordPress to resolve and install dependencies |
+| `composer_push` | Yes | `env?`, `force?`, `confirmToken?` | Push the PHP libraries of `composer.json` and run Composer on WordPress to resolve and install them |
 | `composer_pull` | No | `env?` | Pull `composer.json`/`composer.lock` from WordPress |
 | `composer_rollback` | Yes | `env?`, `list?`, `to?`, `force?`, `confirmToken?` | Restore the site's `composer.json` to the snapshot saved automatically before an earlier `composer_push` and run Composer (`list` shows what's available, `force` allows a downgrade) |
 | `push` | Yes | `env?`, `only?`, `skip?`, `overwrite?`, `skipUnsupported?`, `confirmToken?` | Push every local resource to WordPress in one run (`lps push`), or only some of them (`only`, `skip`). Skips what the project does not use, and on Loopress Light what needs Full; refuses before pushing anything when the project uses something the site cannot hold, unless `skipUnsupported` skips it with a warning. |

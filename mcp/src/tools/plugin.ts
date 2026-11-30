@@ -19,12 +19,7 @@ const forceFlag = z
 const pruneFlag = z
   .boolean()
   .optional()
-  .describe('Deactivate WordPress.org plugins that are active on the site but absent from loopress.json (or composer.json); others are skipped')
-
-const activateFlag = z
-  .boolean()
-  .optional()
-  .describe('composer.json projects only: activate every plugin it declares (by default they keep their current state)')
+  .describe('Deactivate WordPress.org plugins that are active on the site but absent from loopress.json; others are skipped')
 
 export function registerPluginTools(server: McpServer): void {
   registerAddTool(server, {
@@ -38,13 +33,11 @@ export function registerPluginTools(server: McpServer): void {
     {
       description:
         'Install WordPress.org plugins on WordPress to match loopress.json (active state included), via Composer + WPackagist. ' +
-        'With a composer.json, pushes that whole file instead and activates nothing unless `activate` is set.' +
         PREVIEW_SUFFIX,
-      inputSchema: {activate: activateFlag, confirmToken: confirmTokenFlag, env: envFlag, force: forceFlag, prune: pruneFlag},
+      inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, force: forceFlag, prune: pruneFlag},
     },
-    async ({activate, confirmToken, env, force, prune}) => {
+    async ({confirmToken, env, force, prune}) => {
       const args = buildArgs(['plugin', 'push'], {env})
-      if (activate) args.push('--activate')
       if (force) args.push('--force')
       if (prune) args.push('--prune')
       return toCallToolResult(
@@ -58,8 +51,7 @@ export function registerPluginTools(server: McpServer): void {
     {
       description:
         'Refresh the plugins this project already tracks from WordPress into loopress.json, pinned to their live versions ' +
-        'with their active state. Other installed plugins are listed as `untracked` and left out unless named in `plugins`. ' +
-        'With a composer.json, pins them there instead (constraints kept, plugins not on WordPress.org skipped).',
+        'with their active state. Other installed plugins are listed as `untracked` and left out unless named in `plugins`.',
       inputSchema: {
         env: envFlag,
         plugins: z.array(z.string()).optional().describe('Installed plugin slugs to start tracking too'),

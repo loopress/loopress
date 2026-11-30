@@ -1,6 +1,3 @@
-import {existsSync} from 'node:fs'
-import {join} from 'node:path'
-
 import {LoopressCommand} from '../../lib/base.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {lockedWpackagistSlugs} from '../../utils/plugins.js'
@@ -9,7 +6,7 @@ import {diffThemes, parseInstalledThemes, type WpNativeTheme} from '../../utils/
 type StatusResult = {
   drift: boolean
   missing: string[]
-  status: 'composer-managed' | 'drift' | 'in-sync'
+  status: 'drift' | 'in-sync'
   wrongVersion: Array<{live: string; pinned: string; slug: string}>
 }
 
@@ -21,11 +18,6 @@ export default class Status extends LoopressCommand {
 
   async run(): Promise<StatusResult> {
     const {url} = this.siteConfig
-
-    if (existsSync(join(process.cwd(), this.rootDir, 'composer.json'))) {
-      this.warn('This project has a composer.json, which is authoritative. Run `lps composer` commands instead.')
-      return {drift: false, missing: [], status: 'composer-managed', wrongVersion: []}
-    }
 
     const manifest = this.localConfig.themes ?? {}
     const raw = await this.wp.get<WpNativeTheme[]>('wp/v2/themes')

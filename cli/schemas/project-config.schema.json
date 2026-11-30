@@ -133,7 +133,7 @@
     },
     "plugins": {
       "type": "object",
-      "description": "WordPress.org plugins managed by Loopress, installed via Composer + WPackagist on the site. Keys are plugin slugs. A value is either an exact version to pin (e.g. \"9.4.2\") or \"latest\" to track the newest release on every push, and the plugin is kept active. An object with \"active\": false keeps the plugin installed but inactive. Removing an entry uninstalls the plugin on the next push. Ignored when a composer.json exists in rootDir (that file becomes authoritative).",
+      "description": "WordPress.org plugins managed by Loopress, installed via Composer + WPackagist on the site. Keys are plugin slugs. A value is either an exact version to pin (e.g. \"9.4.2\") or \"latest\" to track the newest release on every push, and the plugin is kept active. An object with \"active\": false keeps the plugin installed but inactive. Removing an entry uninstalls the plugin on the next push.",
       "additionalProperties": {
         "anyOf": [
           {"type": "string", "examples": ["9.4.2", "latest"]},
@@ -189,7 +189,7 @@
     },
     "themes": {
       "type": "object",
-      "description": "WordPress.org themes managed by Loopress, installed via Composer + WPackagist on the site. Keys are theme slugs; values are an exact version or \"latest\". Loopress manages installed theme versions only, it never switches the active theme (see activateChildTheme and `lps theme activate`). Ignored when a composer.json exists in rootDir.",
+      "description": "WordPress.org themes managed by Loopress, installed via Composer + WPackagist on the site. Keys are theme slugs; values are an exact version or \"latest\". Loopress manages installed theme versions only, it never switches the active theme (see activateChildTheme and `lps theme activate`).",
       "additionalProperties": {
         "type": "string",
         "examples": ["3.4.0", "latest"]

@@ -93,16 +93,14 @@ test('theme version push --dry-run plans the install of a missing theme', async 
   expect(JSON.parse(push.stdout)).toMatchObject({installed: ['generatepress'], status: 'dry-run'})
 })
 
-test('a composer.json makes theme status and version push step aside', async ({projectDir, runCli}) => {
-  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {}}))
+test('a theme declared in composer.json is refused with the block for loopress.json', async ({projectDir, runCli}) => {
+  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {[`wpackagist-theme/${BLOCK_THEME}`]: '1.0.0'}}))
   setThemes(projectDir, {[BLOCK_THEME]: 'latest'})
 
-  const status = await runCli(['theme', 'status', '--json'])
-  expect(JSON.parse(status.stdout)).toMatchObject({status: 'composer-managed'})
+  const push = await runCli(['theme', 'version', 'push', '--yes'])
 
-  const push = await runCli(['theme', 'version', 'push', '--yes', '--json'])
-  expect(push.exitCode).toBe(0)
-  expect(JSON.parse(push.stdout)).toMatchObject({status: 'composer-managed'})
+  expect(push.exitCode).not.toBe(0)
+  expect(output(push)).toContain(`"${BLOCK_THEME}": "1.0.0"`)
 })
 
 test.describe('theme pull / push aggregates (block theme active)', () => {

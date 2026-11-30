@@ -76,7 +76,7 @@ lps pull --env staging
 lps pull --dry-run
 ```
 
-Composer runs before plugins, so that with a `composer.json` the live plugin versions are merged into the freshly pulled file. ACF, forms and snippets are skipped, not failed, when the site lacks their plugin and the project has no directory for them. On Loopress Light, Composer is always skipped, and the Full-only resources (API routes, hooks, patterns, snippets) are skipped the same way when the project has no directory for them, and fail when it does. A failing resource doesn't stop the others: the command reports each one, then exits non-zero with every failure's reason.
+Plugins are written to `loopress.json` and left out of the pulled `composer.json`, so the order of the two does not matter. ACF, forms and snippets are skipped, not failed, when the site lacks their plugin and the project has no directory for them. On Loopress Light, Composer is always skipped, and the Full-only resources (API routes, hooks, patterns, snippets) are skipped the same way when the project has no directory for them, and fail when it does. A failing resource doesn't stop the others: the command reports each one, then exits non-zero with every failure's reason.
 
 With `--skip-unsupported`, a resource the project uses but the site can't hold is reported `skipped` with its reason instead of failing, and the run exits `0`. Without it, the refusal ends with a hint to pass the flag. See [skipping what a site can't hold](#skipping-what-a-site-cant-hold).
 
@@ -97,9 +97,7 @@ lps push --skip-unsupported
 
 `lps diff` and `lps dev` use the same singular ids, each for the resources it covers: `lps dev` takes `snippet`, `template`, `part`, `css`, `block`, `page`, `api`, `hook`, `plugin`, and `lps diff` takes the [resource names listed below](#lps-diff).
 
-With a `composer.json` that declares plugins, `plugin` push runs Composer on the server, so `--skip composer` is refused unless `plugin` is skipped too. Left out of `--only plugin`, Composer is reported as pushed by plugins.
-
-When the repository has a `composer.json` that declares plugins, `plugin push` already pushes it whole, so `composer push` is skipped and Composer runs only once on the server.
+`plugin` push sends the plugins of `loopress.json` and `composer` push the libraries of `composer.json`, each leaving the other's packages on the site as they are. A `wpackagist-plugin/*` or `wpackagist-theme/*` entry in `composer.json` stops `lps push` before anything is pushed, with the block to paste in `loopress.json`.
 
 A resource with no local files (no directory for it) is reported "not configured, skipped" instead of pushed empty: post types, taxonomies, post meta, roles, menus, options, API routes, hooks, dynamic blocks and patterns, like pages, forms, ACF and snippets. Templates and parts are skipped when the project has no template, part or CSS directory, even with `"activateChildTheme": true`: the step would only write an empty child theme. Run `lps theme activate` to activate it anyway. On Loopress Light, what needs Full (plugins, Composer, API routes, hooks, patterns, templates and parts, pages, snippets) is skipped when the project doesn't use it. When it does, the push refuses before pushing anything and names each resource, dry run included.
 
@@ -179,7 +177,7 @@ lps content copy staging --dry-run
 
 It is not a `pull`: nothing is written to your project files. It replaces the posts of every public post type (posts, pages, products, ...) and the terms of every public taxonomy on the `local` environment, always the target, with the source's, IDs unchanged, activates locally the theme and plugins active on the source, then runs `lps push` to the local site so your tracked configuration (menus, ACF, snippets, templates...) wins over the source's. The local content is **deleted** first, so it asks for confirmation (`--yes` to skip it).
 
-- Theme and plugins are only activated, never installed. One active on the source but missing locally is reported, declare it in `composer.json`. When the source runs the Loopress child theme, its parent is activated first and the child once the push has written it.
+- Theme and plugins are only activated, never installed. One active on the source but missing locally is reported, declare it in `loopress.json`. When the source runs the Loopress child theme, its parent is activated first and the child once the push has written it.
 - Media are not downloaded: an image missing locally is served from the source site's uploads URL. Files you upload locally keep their local URL.
 - A local row whose ID is also used by an incoming post or term is replaced, whatever its type. Tracked configuration (ACF, menus, snippets, templates...) comes back with the push that follows. Anything else that only exists locally, a test order for example, is lost.
 - If the copy stops halfway (network, timeout), run it again: it starts over from a clean local content.

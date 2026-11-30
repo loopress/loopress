@@ -4,6 +4,8 @@ description: Sync composer.json and composer.lock between your local machine and
 edition: full
 ---
 
+`loopress.json` is what WordPress sees (plugins, themes, their active state). `composer.json` is what your PHP code needs (libraries). This section covers the second one.
+
 Composer dependency management lets you manage PHP packages on your WordPress server without SSH access, from the CLI or from the WordPress admin.
 
 ## Pages

@@ -77,23 +77,31 @@ lps composer push
 
 ## Push it
 
-The project has a `composer.json` with both the library and WooCommerce itself, which WPackagist serves like any other plugin:
+The library goes in `composer.json`, WooCommerce itself in `loopress.json`, which WPackagist serves like any other plugin:
 
 ```json title="composer.json"
 {
   "require": {
-    "phpoffice/phpspreadsheet": "^5.9",
-    "wpackagist-plugin/woocommerce": "*"
+    "phpoffice/phpspreadsheet": "^5.9"
+  }
+}
+```
+
+```json title="loopress.json"
+{
+  "plugins": {
+    "woocommerce": "latest"
   }
 }
 ```
 
 ```bash
-lps plugin push --activate
+lps plugin push
+lps composer push
 lps api push
 ```
 
-With a `composer.json`, [`lps plugin push`](/plugins/#with-a-composerjson) runs Composer on the server for the whole file (the library and the plugin) and `--activate` switches WooCommerce on. Without the flag the plugin is installed but stays inactive, and the route has no `wc_get_orders()` to call. If WooCommerce is already installed on the site outside Loopress, the push stops and asks for `--force`, since it would replace the plugin's files with the WPackagist build.
+[`lps plugin push`](/plugins/) installs and activates WooCommerce, `lps composer push` installs the library, and each leaves the other's packages as they are. A plugin pinned `{"version": "latest", "active": false}` would be installed but stay inactive, and the route would have no `wc_get_orders()` to call. If WooCommerce is already installed on the site outside Loopress, the push stops and asks for `--force`, since it would replace the plugin's files with the WPackagist build.
 
 ## Now call it
 

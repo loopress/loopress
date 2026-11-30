@@ -72,7 +72,7 @@ The versions-only half of `pull` and `push`: `version pull` snapshots the instal
 
 Every real `lps theme version push` (and `lps theme push`) saves a [snapshot](/rollback/) of the installed themes. `lps theme version rollback` syncs Composer back to it: a theme the push installed is uninstalled, one it uninstalled is reinstalled, a re-pinned one goes back to its earlier version. It never switches the active theme, and refuses to uninstall it. A downgrade needs `--force`, with the same warning as [plugins](/plugins/#lps-plugin-rollback).
 
-If your repo has a `composer.json`, it is authoritative: `lps theme version pull` pins live versions into it as `wpackagist-theme/<slug>` entries (same rules as [plugins](/plugins/#lps-plugin-pull): constraints kept, themes not on WordPress.org skipped), and `lps theme version push` defers to [`lps composer push`](/composer/cli/).
+Themes live in `loopress.json`, even when your repo has a `composer.json`: that file holds PHP libraries only, and a `wpackagist-theme/*` entry in it is refused with the line to paste in `loopress.json`. `lps theme version pull` always writes `loopress.json`, and `lps theme version push` leaves the libraries to [`lps composer push`](/composer/cli/).
 
 :::note
 The aggregate [`lps push`](/workflow/#what-each-command-covers) includes templates and parts and, once the project tracks them, [Global Styles](/theme-styles/). `lps pull` includes Global Styles too. Theme versions stay out of both, and so of `lps promote`: run `lps theme push` / `lps theme pull` explicitly.

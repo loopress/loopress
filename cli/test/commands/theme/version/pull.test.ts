@@ -73,39 +73,17 @@ describe('theme pull', () => {
     expect(logs.log).toHaveBeenCalledWith('  - Skipped: twentytwentyfive-loopress (no version to pin)')
   })
 
-  it('pins live versions into composer.json instead of loopress.json when one exists', async () => {
-    writeFileSync(
-      join(dir, 'composer.json'),
-      JSON.stringify({
-        name: 'acme/site',
-        require: {'wpackagist-theme/astra': '4.0.0', 'wpackagist-plugin/akismet': '5.3.3'},
-      }),
-    )
-    const fetch = vi.fn().mockResolvedValue(new Response('{}', {status: 200}))
-    vi.stubGlobal('fetch', fetch)
-    const {cmd, get} = make(false, {themes: {ignored: '1.0.0'}})
-    get.mockResolvedValue([nativeTheme('astra', '4.1.0'), nativeTheme('generatepress', '3.4.0')])
+  it('writes loopress.json and leaves composer.json alone when a composer.json exists', async () => {
+    const composerJson = JSON.stringify({name: 'acme/site', require: {'monolog/monolog': '^3.0'}})
+    writeFileSync(join(dir, 'composer.json'), composerJson)
+    const {cmd, get} = make(false)
+    get.mockResolvedValue([nativeTheme('astra', '4.1.0')])
 
-    const result = await cmd.run()
+    await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'composer.json'), 'utf8'))
-    expect(written).toEqual({
-      name: 'acme/site',
-      require: {
-        'wpackagist-plugin/akismet': '5.3.3',
-        'wpackagist-theme/astra': '4.1.0',
-        'wpackagist-theme/generatepress': '3.4.0',
-      },
-    })
-    expect(result).toEqual({
-      added: ['generatepress'],
-      merged: {astra: '4.1.0', generatepress: '3.4.0'},
-      skipped: [],
-      status: 'success',
-      updated: [{from: '4.0.0', slug: 'astra', to: '4.1.0'}],
-    })
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('themes/info/1.2/?action=theme_information&slug=generatepress'))
-    expect(existsSync(join(dir, 'loopress.json'))).toBe(false)
+    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    expect(written.themes).toEqual({astra: '4.1.0'})
+    expect(await readFile(join(dir, 'composer.json'), 'utf8')).toBe(composerJson)
   })
 
   it('merges with the existing manifest, preserving themes no longer reported by the site', async () => {

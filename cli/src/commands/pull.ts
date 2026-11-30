@@ -1,6 +1,5 @@
 import {LoopressCommand} from '../lib/base.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../lib/capabilities.js'
-import {declaredPlugins} from '../lib/declared-plugins.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
 import {errorMessage} from '../lib/narrow.js'
 import {writeLocalConfig} from '../utils/loopress-config.js'
@@ -19,9 +18,8 @@ type PullTargetResult = {error?: string; label: string; reason?: string; status:
 
 type PullResult = {results: PullTargetResult[]}
 
-// composer before plugins: when a composer.json exists, `plugin:pull` merges the live plugins
-// into it, so it must run on the freshly pulled one or `composer:pull` would overwrite its work. The rest write to independent
-// directories and their order does not matter, it mirrors `lps push` for familiarity.
+// Every target writes to its own files (plugins go to loopress.json, composer pull leaves them
+// out of composer.json), so the order does not matter: it mirrors `lps push` for familiarity.
 const PULL_TARGETS: PullTarget[] = [
   {commandId: 'composer:pull', label: 'composer'},
   {commandId: 'plugin:pull', label: 'plugins'},
@@ -191,7 +189,7 @@ export default class Pull extends LoopressCommand {
 
   private async warnUnsupported(): Promise<void> {
     if (this.unsupported.length === 0) return
-    const declared = await declaredPlugins({localConfig: this.localConfig, rootDir: this.rootDir, siteConfig: this.siteConfig})
+    const declared = Object.keys(this.localConfig.plugins ?? {})
     const lines = this.unsupported.map(({label, missing}) => {
       const fix = integrationFix(missing, declared)
       const fixSentence = fix ? ` ${fix}.` : ''

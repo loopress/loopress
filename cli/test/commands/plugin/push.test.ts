@@ -108,92 +108,40 @@ describe('plugin push', () => {
       expect(result.deactivated).toEqual(['hello-dolly'])
       expect(result.activated).toEqual([])
     })
-
-    it('rejects --activate, which only makes sense for composer.json', async () => {
-      const {cmd} = make({plugins: {akismet: '5.3.3'}}, ['--activate'])
-      await expect(cmd.run()).rejects.toThrow('--activate only applies to projects with a composer.json')
-    })
   })
 
   describe('with a composer.json', () => {
-    const composerJson = {
-      require: {
-        'monolog/monolog': '^3.0',
-        'wpackagist-plugin/akismet': '5.3.3',
-        'wpackagist-plugin/hello-dolly': '^1.7',
-        'wpackagist-plugin/woocommerce': '9.5.0',
-        'wpackagist-theme/astra': '4.1.0',
-      },
-    }
-    const before = [native('hello-dolly', '1.7.2', 'inactive'), native('woocommerce', '9.4.2')]
-    const after = [...before, native('akismet', '5.3.3', 'inactive')]
-
-    beforeEach(() => {
-      writeFileSync(join(dir, 'composer.json'), JSON.stringify(composerJson))
-    })
-
-    it('pushes the whole file, restores plugins it switched off, and activates nothing else', async () => {
-      const {cmd, get, logs, post, put} = make({plugins: {ignored: '1.0.0'}})
-      site({get, post}, {after, before, locked: ['hello-dolly', 'woocommerce']})
+    it('reads loopress.json and sends only its plugins when composer.json holds libraries', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3.0'}}))
+      const {cmd, get, post, put} = make({plugins: {akismet: {active: false, version: '5.3.3'}, woocommerce: '9.5.0'}})
+      site(
+        {get, post},
+        {
+          after: [native('woocommerce', '9.5.0'), native('akismet', '5.3.3', 'inactive')],
+          before: [native('woocommerce', '9.4.2')],
+          locked: ['woocommerce'],
+        },
+      )
 
       const result = await cmd.run()
 
       expect(post).toHaveBeenCalledWith(
         'loopress/v1/composer/sync',
-        {
-          force: false,
-          intent: {
-            libraries: {'monolog/monolog': '^3.0'},
-            plugins: {akismet: '5.3.3', 'hello-dolly': '^1.7', woocommerce: '9.5.0'},
-            themes: {astra: '4.1.0'},
-          },
-          lock: null,
-        },
+        {force: false, intent: {plugins: {akismet: '5.3.3', woocommerce: '9.5.0'}}, lock: null},
         expect.anything(),
       )
-      // woocommerce is switched off for its file swap, then back on; nothing else is touched.
+      // woocommerce is switched off for its file swap, then back on; akismet stays inactive.
       expect(statusCalls(put)).toEqual(['woocommerce inactive', 'woocommerce active'])
       expect(result.activated).toEqual(['woocommerce'])
-      expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('pushed whole (5 packages)'))
-      expect(logs.log).toHaveBeenCalledWith('2 plugin(s) from composer.json are inactive: hello-dolly, akismet.')
     })
 
-    // Query Monitor on the developer's machine, never on a remote site.
-    it.each([
-      ['production', undefined],
-      ['local', '^3.0'],
-    ])('sends require-dev plugins to the local environment only (%s)', async (envName, queryMonitor) => {
-      writeFileSync(
-        join(dir, 'composer.json'),
-        JSON.stringify({...composerJson, 'require-dev': {'wpackagist-plugin/query-monitor': '^3.0'}}),
-      )
-      const {cmd, get, post} = make({}, [], envName)
-      site({get, post}, {after, before, locked: ['hello-dolly', 'woocommerce']})
+    it('refuses a plugin declared in composer.json and gives the block to paste in loopress.json', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '5.3.3'}}))
+      const {cmd, get, post} = make({plugins: {akismet: '5.3.3'}})
 
-      await cmd.run()
-
-      const {intent} = post.mock.calls[0]?.[1] as {intent: {plugins: Record<string, string>}}
-      expect(intent.plugins['query-monitor']).toBe(queryMonitor)
-    })
-
-    it('activates every plugin it declares with --activate', async () => {
-      const {cmd, get, post, put} = make({}, ['--activate'])
-      site({get, post}, {after, before, locked: ['hello-dolly', 'woocommerce']})
-
-      await cmd.run()
-
-      expect(statusCalls(put)).toEqual([
-        'woocommerce inactive',
-        'woocommerce active',
-        'hello-dolly active',
-        'akismet active',
-      ])
-    })
-
-    it('errors when composer.json declares no plugin', async () => {
-      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3.0'}}))
-      const {cmd} = make({})
-      await expect(cmd.run()).rejects.toThrow('No wpackagist-plugin/* package in composer.json')
+      await expect(cmd.run()).rejects.toThrow('"akismet": {"version": "5.3.3", "active": true}')
+      expect(get).not.toHaveBeenCalled()
+      expect(post).not.toHaveBeenCalled()
     })
   })
 

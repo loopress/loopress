@@ -12,7 +12,6 @@ import {type WpNativePlugin} from '../../../src/types/plugin.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
-import {readJson} from '../../helpers/read-json.js'
 
 const prompts = vi.hoisted(() => ({checkbox: vi.fn(), interactive: false}))
 vi.mock('@inquirer/prompts', () => ({checkbox: prompts.checkbox}))
@@ -95,123 +94,21 @@ describe('plugin pull', () => {
     expect(written.plugins).toEqual({akismet: '5.3.3'})
   })
 
-  describe('with a composer.json', () => {
-    const site = [
+  it('writes loopress.json and leaves composer.json alone when a composer.json exists', async () => {
+    const composerJson = JSON.stringify({name: 'acme/site', require: {'monolog/monolog': '^3.0'}})
+    writeFileSync(join(dir, 'composer.json'), composerJson)
+    const {cmd, get} = make(false, {plugins: {akismet: '5.3.0'}}, ['--plugin', 'woocommerce'])
+    get.mockResolvedValue([
       nativePlugin({plugin: 'akismet/akismet.php', version: '5.3.3'}),
-      nativePlugin({plugin: 'woocommerce/woocommerce.php', version: '9.5.0'}),
-      nativePlugin({plugin: 'redirection/redirection.php', version: '5.5.0'}),
-      nativePlugin({plugin: 'query-monitor/query-monitor.php', version: '3.1.0'}),
-      nativePlugin({plugin: 'acme-blocks/acme-blocks.php', version: '2.0.0'}),
-      nativePlugin({plugin: 'advanced-custom-fields-pro/acf.php', version: '6.3.0'}),
-    ]
-    const composerJson = {
-      name: 'acme/site',
-      require: {
-        'acme/acme-blocks': '^2.0',
-        'monolog/monolog': '^3.0',
-        'wpackagist-plugin/redirection': '5.4.0',
-        'wpackagist-plugin/woocommerce': '^9.4',
-      },
-      'require-dev': {'wpackagist-plugin/query-monitor': '3.0.0'},
-    }
-    let fetch: ReturnType<typeof vi.fn>
+      nativePlugin({plugin: 'woocommerce/woocommerce.php', status: 'inactive', version: '9.5.0'}),
+    ])
 
-    beforeEach(() => {
-      writeFileSync(join(dir, 'composer.json'), JSON.stringify(composerJson))
-      // Only akismet is on WordPress.org among the undeclared slugs; ACF Pro is premium.
-      fetch = vi.fn(async (url: string) => new Response('{}', {status: url.endsWith('slug=akismet') ? 200 : 404}))
-      vi.stubGlobal('fetch', fetch)
-    })
+    const result = await cmd.run()
 
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-
-    it('adds what WPackagist serves, moves exact pins, and leaves constraints and other packages alone', async () => {
-      const {cmd, get, logs} = make(false, {plugins: {ignored: '1.0.0'}}, ['--plugin', 'akismet', '--plugin', 'acme-blocks', '--plugin', 'advanced-custom-fields-pro'])
-      get.mockResolvedValue(site)
-
-      const result = await cmd.run()
-
-      const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'composer.json'), 'utf8'))
-      expect(written).toEqual({
-        ...composerJson,
-        require: {
-          ...composerJson.require,
-          'wpackagist-plugin/akismet': '5.3.3',
-          'wpackagist-plugin/redirection': '5.5.0',
-        },
-      })
-      expect(result).toEqual({
-        added: ['akismet'],
-        merged: {akismet: '5.3.3', redirection: '5.5.0'},
-        skipped: [
-          {reason: 'keeps constraint ^9.4, live 9.5.0', slug: 'woocommerce'},
-          {reason: 'declared in require-dev', slug: 'query-monitor'},
-          {reason: 'provided by acme/acme-blocks', slug: 'acme-blocks'},
-          {reason: 'not on WordPress.org', slug: 'advanced-custom-fields-pro'},
-        ],
-        status: 'success',
-        // Ticked, but premium: Composer can't install it, so the project still doesn't track it.
-        untracked: ['advanced-custom-fields-pro'],
-        updated: [{from: '5.4.0', slug: 'redirection', to: '5.5.0'}],
-      })
-      expect(fetch).toHaveBeenCalledTimes(2)
-      expect(logs.log).toHaveBeenCalledWith('  - Skipped: advanced-custom-fields-pro (not on WordPress.org)')
-      expect(existsSync(join(dir, 'loopress.json'))).toBe(false)
-    })
-
-    it('writes nothing on a dry run', async () => {
-      const {cmd, get, logs} = make(true, {}, ['--plugin', 'akismet', '--plugin', 'acme-blocks', '--plugin', 'advanced-custom-fields-pro'])
-      get.mockResolvedValue(site)
-
-      const result = await cmd.run()
-
-      expect(result.status).toBe('dry-run')
-      expect(logs.log).toHaveBeenCalledWith('[dry-run] Would pin 2 plugins in composer.json')
-      expect(readJson(dir, 'composer.json')).toEqual(composerJson)
-    })
-
-    it('fails with an explicit message, without touching composer.json, when WordPress.org answers an error', async () => {
-      fetch.mockResolvedValue(new Response('', {status: 503}))
-      const {cmd, get} = make(false, {}, ['--plugin', 'akismet', '--plugin', 'acme-blocks', '--plugin', 'advanced-custom-fields-pro'])
-      get.mockResolvedValue(site)
-
-      await expect(cmd.run()).rejects.toThrow(
-        'Could not check whether the plugin "akismet" is on WordPress.org (HTTP 503), so composer.json was not modified.',
-      )
-      expect(readJson(dir, 'composer.json')).toEqual(composerJson)
-    })
-
-    it('names the network error when WordPress.org is unreachable', async () => {
-      fetch.mockRejectedValue(new TypeError('fetch failed'))
-      const {cmd, get} = make(false, {}, ['--plugin', 'akismet', '--plugin', 'acme-blocks', '--plugin', 'advanced-custom-fields-pro'])
-      get.mockResolvedValue(site)
-
-      await expect(cmd.run()).rejects.toThrow('(network error: fetch failed)')
-    })
-
-    it.each([
-      ['4 spaces', ' '.repeat(4)],
-      ['tabs', '\t'],
-    ])('keeps the original indentation (%s) and trailing newline', async (_label, indent) => {
-      writeFileSync(join(dir, 'composer.json'), JSON.stringify(composerJson, null, indent) + '\n')
-      const {cmd, get, logs} = make(false, {}, ['--plugin', 'akismet', '--plugin', 'acme-blocks', '--plugin', 'advanced-custom-fields-pro'])
-      get.mockResolvedValue(site)
-
-      await cmd.run()
-
-      const expected = {
-        ...composerJson,
-        require: {
-          ...composerJson.require,
-          'wpackagist-plugin/akismet': '5.3.3',
-          'wpackagist-plugin/redirection': '5.5.0',
-        },
-      }
-      expect(await readFile(join(dir, 'composer.json'), 'utf8')).toBe(JSON.stringify(expected, null, indent) + '\n')
-      expect(logs.log).toHaveBeenCalledWith('Run `lps composer push` to apply.')
-    })
+    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    expect(written.plugins).toEqual({akismet: '5.3.3', woocommerce: {active: false, version: '9.5.0'}})
+    expect(result.added).toEqual(['woocommerce'])
+    expect(await readFile(join(dir, 'composer.json'), 'utf8')).toBe(composerJson)
   })
 
   it('merges with the existing manifest, preserving plugins no longer reported by the site', async () => {

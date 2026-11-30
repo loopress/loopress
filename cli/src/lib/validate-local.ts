@@ -6,7 +6,7 @@ import {configManager} from '../config/project-config.manager.js'
 import {pinProblem} from '../types/plugin.js'
 import {apiNamespaceProblem} from '../utils/api-namespace.js'
 import {readLocalBlocks} from '../utils/block-format.js'
-import {COMPOSER_JSON} from '../utils/composer.js'
+import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
 import {CPT_SPEC, declaredFileChecker, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
 import {parseLocalOption} from '../utils/option-format.js'
 import {readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
@@ -229,7 +229,10 @@ async function checkComposerJson(cwd: string, problems: Problem[]): Promise<numb
   }
 
   const result = COMPOSER_JSON.safeParse(parsed)
-  if (!result.success) {
+  if (result.success) {
+    const problem = wpackagistProblem(result.data)
+    if (problem) problems.push({file: 'composer.json', message: problem})
+  } else {
     for (const {message} of result.error.issues) problems.push({file: 'composer.json', message})
   }
 

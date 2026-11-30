@@ -364,6 +364,17 @@ describe('validateLocal', () => {
     expect(result.problems).toEqual([])
   })
 
+  it('flags a wpackagist plugin in composer.json and gives the block for loopress.json', async () => {
+    write('composer.json', JSON.stringify({require: {'monolog/monolog': '^3.0', 'wpackagist-plugin/akismet': '5.3.3'}}))
+
+    const result = await validateLocal(dir)
+
+    expect(result.valid).toBe(false)
+    expect(result.problems).toEqual([
+      {file: 'composer.json', message: expect.stringContaining('"akismet": {"version": "5.3.3", "active": true}')},
+    ])
+  })
+
   it('flags composer.json that is not a JSON object', async () => {
     write('composer.json', 'null')
 

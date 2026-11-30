@@ -4,6 +4,8 @@ description: Pin WordPress.org plugin versions in a lockfile and install the ide
 edition: full
 ---
 
+**`loopress.json` is what WordPress sees (plugins, themes, their active state). `composer.json` is what your PHP code needs (libraries).** Each file has one job: adding a PHP library to `composer.json` never changes how your plugins are declared.
+
 The `plugin` command group tracks WordPress.org plugins as a lockfile in `loopress.json`. Loopress installs them on the site by running **Composer with the [WPackagist](https://wpackagist.org/) repository** inside WordPress, with no SSH and no need for a `composer.json` in your repo. Entries pinned to an exact version install identically on every environment. `latest` entries are re-resolved by Composer on each push, so environments pushed at different times can land on different versions.
 
 ## The lockfile
@@ -29,9 +31,9 @@ Either form keeps the plugin **active**. To keep a plugin installed but inactive
 
 ### Where the Composer files live
 
-For a `loopress.json`-only project, the generated `composer.json` / `composer.lock` stay **on the site** (`wp-content/loopress/`), not in your repo. Exact-version pins in `loopress.json` reproduce identically on every environment; `latest` pins are resolved per push and do not.
+The `composer.json` and `composer.lock` Composer generates for your plugins stay **on the site** (`wp-content/loopress/`), not in your repo. Exact-version pins in `loopress.json` reproduce identically on every environment; `latest` pins are resolved per push and do not.
 
-If your repo has a `composer.json` (from `lps composer init`), that file is authoritative for plugins and themes instead, `lps plugin pull` / `lps theme version pull` write into it, and `lps plugin push` pushes it whole (see [below](#with-a-composerjson)). See the [`composer` command group](/composer/cli/).
+A `composer.json` in your repo (from `lps composer init`) is for PHP libraries only, see the [`composer` command group](/composer/cli/). A `wpackagist-plugin/*` or `wpackagist-theme/*` entry in it is an error: `lps validate`, `lps plugin push`, `lps theme version push`, `lps composer push` and `lps push` refuse it and print the block to paste in `loopress.json`.
 
 ## Commands
 
@@ -72,26 +74,7 @@ Wrote 4 plugins to loopress.json
   ~ Updated: woocommerce 9.4.2 → 9.5.0
 ```
 
-If the repo has a `composer.json`, the live versions are pinned there instead, as `wpackagist-plugin/<slug>` entries under `require`. Every other key is left as is. Some plugins are listed as skipped instead of pinned:
-
-- a version constraint you wrote (`^9.4`, `*`) is kept, only an exact pin moves to the live version;
-- a plugin declared in `require-dev` stays there (see [local-only plugins](#local-only-plugins));
-- a plugin provided by another package (`acme/<slug>`) is not duplicated;
-- a plugin that isn't on WordPress.org (premium or custom, so not on WPackagist) is not added, since it would make the whole `composer update` fail.
-
-```console
-Pulling plugins from https://example.com
-Pinned 2 plugins in composer.json
-  + Added: akismet
-  ~ Updated: redirection 5.4.0 → 5.5.0
-  - Skipped: woocommerce (keeps constraint ^9.4, live 9.5.0)
-  - Skipped: advanced-custom-fields-pro (not on WordPress.org)
-Run `lps composer push` to apply.
-```
-
-Checking WordPress.org needs network access to `api.wordpress.org`. If that check fails (network error, WordPress.org down), the pull stops with the reason and leaves `composer.json` untouched: retry later. The file keeps its original indentation, so the git diff only shows the entries that changed.
-
-This is not the same as `lps composer pull`, which overwrites `composer.json` with the server's copy: see [which pull to use](/composer/cli/#lps-composer-pull).
+The plugins always go to `loopress.json`, even when the repo has a `composer.json`: that file holds libraries, and the site describes its plugins here.
 
 ### `lps plugin push`
 
@@ -99,9 +82,8 @@ Install the manifest on the site via Composer + WPackagist, and apply each plugi
 
 | Flag | Description |
 |------|-------------|
-| `--activate` | `composer.json` projects only: activate every plugin it declares |
 | `--force` | Allow downgrades, and let Loopress take over a plugin installed by hand (replaces its files) |
-| `--prune` | Deactivate WordPress.org plugins that are active on the site but absent from `loopress.json` (or `composer.json`). Premium and other plugins WordPress.org doesn't list are skipped and reported as `pruneSkipped` in `--json` |
+| `--prune` | Deactivate WordPress.org plugins that are active on the site but absent from `loopress.json`. Premium and other plugins WordPress.org doesn't list are skipped and reported as `pruneSkipped` in `--json` |
 | `--dry-run` / `-d` | Show the plan without making changes |
 
 The plan lists what will be installed, re-pinned, activated, taken over, or uninstalled:
@@ -119,25 +101,7 @@ Activation follows dependencies: WordPress refuses to activate a plugin while a 
 
 **Downgrades** are refused without `--force`: reinstalling older plugin files does not undo database migrations the newer version ran. **Plugins installed outside Loopress** are refused without `--force`, because Composer can't cleanly install over an unmanaged folder. With `--force`, the push replaces them and leaves each one in the state `loopress.json` asks for (active unless pinned `"active": false`). A copy outside the plugin's folder is deleted: on a fresh WordPress, taking over `hello-dolly` installs `wp-content/plugins/hello-dolly/` and removes core's `hello.php`, so the two never coexist.
 
-#### With a composer.json
-
-When the repo has a `composer.json`, `lps plugin push` reads its `wpackagist-plugin/*` entries instead of `loopress.json`. The server always resolves that file whole, so **the push also syncs the themes and libraries it declares**, exactly like `lps composer push`. What `plugin push` adds on top is the plugin plan and its safety: a plugin whose files are replaced is deactivated during the swap and switched back on afterwards.
-
-A `composer.json` has no notion of active or inactive, so the push **activates nothing** by default: plugins keep their current state, and newly installed ones stay inactive. The output lists them. Pass `--activate` to activate every plugin the file declares. A version constraint such as `^9.4` is never reported as drift.
-
-`lps push` runs `plugin push` and skips `composer push` in that case, so Composer only runs once on the server.
-
-#### Local-only plugins
-
-Plugins under `require-dev` are installed on the `local` environment only, never on a remote site, like `composer install --no-dev` on a production server. Use it for development tools such as Query Monitor:
-
-```json
-"require-dev": {
-  "wpackagist-plugin/query-monitor": "^3.16"
-}
-```
-
-It also helps with a premium plugin you can't install from WordPress.org: put its free edition in `require-dev` (for example `wpackagist-plugin/easy-digital-downloads` while production runs EDD Pro). Not every premium feature can be tested that way, but the local site gets the plugin's core.
+A `composer.json` of libraries next to `loopress.json` changes nothing here: `lps plugin push` sends the plugins only, and `lps composer push` sends the libraries only. Each push leaves the other's packages as they are on the site.
 
 ### `lps plugin rollback`
 

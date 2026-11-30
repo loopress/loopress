@@ -29,7 +29,6 @@ function make(dryRun: boolean, argv: string[] = [], envName = 'production') {
   cmd.setup({dryRun, siteConfig: makeEnv(envName, 'https://acme.com')})
   const logs = silenceLogs(cmd)
   const post = vi.fn().mockResolvedValue(OK)
-  // The site's current composer.json, read to name what the push would uninstall.
   const get = vi.fn().mockResolvedValue({composerJson: '{"require":{}}'})
   ;(cmd as unknown as {wpClient: unknown}).wpClient = {get, post}
   return {cmd, get, logs, post}
@@ -53,7 +52,7 @@ describe('composer push', () => {
   })
 
   it('does not call the API on dry-run', async () => {
-    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '^5.3'}}))
+    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3.0'}}))
     const {cmd, logs, post} = make(true)
 
     await cmd.run()
@@ -63,30 +62,19 @@ describe('composer push', () => {
     expect(logs.log).toHaveBeenCalledWith('Pushing composer.json (1 package) to https://acme.com')
   })
 
-  it('names the WordPress.org packages the site has and composer.json lacks, even on a dry run', async () => {
-    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/hello-dolly': '*'}}))
-    const {cmd, get, logs} = make(true)
-    get.mockResolvedValue({
-      composerJson: JSON.stringify({require: {'composer/installers': '^2.0', 'psr/log': '^3.0', 'wpackagist-plugin/advanced-custom-fields': '*', 'wpackagist-plugin/hello-dolly': '*'}}),
-    })
-
-    await cmd.run()
-
-    expect(logs.log).toHaveBeenCalledWith('Would uninstall from the site, absent from composer.json: wpackagist-plugin/advanced-custom-fields')
-  })
-
-  it('splits the require map into libraries / plugins / themes intent namespaces', async () => {
+  it('refuses a plugin or theme in composer.json, with the block to paste in loopress.json', async () => {
     writeFileSync(
       join(dir, 'composer.json'),
-      JSON.stringify({
-        require: {
-          'composer/installers': '^2.0',
-          'monolog/monolog': '^3.0',
-          'wpackagist-plugin/akismet': '^5.3',
-          'wpackagist-theme/generatepress': '3.4.0',
-        },
-      }),
+      JSON.stringify({require: {'monolog/monolog': '^3.0', 'wpackagist-plugin/akismet': '5.3.3', 'wpackagist-theme/generatepress': '3.4.0'}}),
     )
+    const {cmd, post} = make(false)
+
+    await expect(cmd.run()).rejects.toThrow(/"akismet": \{"version": "5\.3\.3", "active": true\}[\s\S]*"generatepress": "3\.4\.0"/u)
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('sends the libraries only, so the plugins and themes of the site are left as they are', async () => {
+    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'composer/installers': '^2.0', 'monolog/monolog': '^3.0'}}))
     writeFileSync(join(dir, 'composer.lock'), '{"packages": []}')
     const {cmd, post} = make(false)
 
@@ -94,33 +82,25 @@ describe('composer push', () => {
 
     expect(post).toHaveBeenCalledWith(
       'loopress/v1/composer/sync',
-      {
-        force: false,
-        intent: {
-          libraries: {'monolog/monolog': '^3.0'},
-          plugins: {akismet: '^5.3'},
-          themes: {generatepress: '3.4.0'},
-        },
-        lock: '{"packages": []}',
-      },
+      {force: false, intent: {libraries: {'monolog/monolog': '^3.0'}}, lock: '{"packages": []}'},
       {timeoutMs: 600_000},
     )
     expect(cmd.deployments).toEqual(['success'])
   })
 
   it.each([
-    ['production', {akismet: '^5.3'}],
-    ['local', {akismet: '^5.3', 'query-monitor': '^3.0'}],
-  ])('sends require-dev to the local environment only (%s)', async (envName, plugins) => {
+    ['production', {'monolog/monolog': '^3.0'}],
+    ['local', {'monolog/monolog': '^3.0', 'phpunit/phpunit': '^11.0'}],
+  ])('sends require-dev to the local environment only (%s)', async (envName, libraries) => {
     writeFileSync(
       join(dir, 'composer.json'),
-      JSON.stringify({require: {'wpackagist-plugin/akismet': '^5.3'}, 'require-dev': {'wpackagist-plugin/query-monitor': '^3.0'}}),
+      JSON.stringify({require: {'monolog/monolog': '^3.0'}, 'require-dev': {'phpunit/phpunit': '^11.0'}}),
     )
     const {cmd, post} = make(false, [], envName)
 
     await cmd.run()
 
-    expect(post.mock.calls[0]?.[1]).toMatchObject({intent: {plugins}})
+    expect(post.mock.calls[0]?.[1]).toMatchObject({intent: {libraries}})
   })
 
   it('sends lock: null when composer.lock is missing', async () => {
@@ -178,7 +158,7 @@ describe('composer push', () => {
   })
 
   it('tells the user to use --force when the server reports an unmanaged-package collision', async () => {
-    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/woocommerce': '9.4.2'}}))
+    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3.0'}}))
     const {cmd, post} = make(false)
     post.mockRejectedValue(
       new Error('rejected', {

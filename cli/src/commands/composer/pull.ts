@@ -3,6 +3,7 @@ import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isApplicative404} from '../../lib/wp-client.js'
+import {withoutWpackagist} from '../../utils/composer.js'
 
 type ComposerJsonResponse = {
   composerJson: string
@@ -26,7 +27,9 @@ type PullResult = {
 }
 
 export default class ComposerPull extends LoopressCommand {
-  static override description = 'Pull composer.json and composer.lock from WordPress into local files'
+  static override description =
+    'Pull composer.json and composer.lock from WordPress into local files. WordPress.org plugins and themes stay out of composer.json: loopress.json owns them (`lps plugin pull`)'
+
   static override enableJsonFlag = true
   static override examples = ['$ lps composer pull', '$ lps composer pull --dry-run']
   static override flags = {
@@ -58,7 +61,7 @@ export default class ComposerPull extends LoopressCommand {
     }
 
     const composerJsonPath = join(process.cwd(), this.rootDir, 'composer.json')
-    await writeFile(composerJsonPath, composerJson, 'utf8')
+    await writeFile(composerJsonPath, withoutWpackagist(composerJson), 'utf8')
 
     if (composerLock === undefined) {
       this.log('Wrote composer.json (no composer.lock on this site yet)')

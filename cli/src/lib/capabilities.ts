@@ -98,24 +98,21 @@ export function missingIntegration(kind: ResourceDirKind, capabilities: SiteCapa
   return INTEGRATION_CHECKS[kind]?.(capabilities)
 }
 
-// How to fix a missing integration, given the plugins the project declares (composer.json, or
-// loopress.json without one): declared but inactive needs activating, otherwise declaring.
-export function integrationFix(missing: MissingIntegration, declared: {fromComposer: boolean; plugins: string[]}): string | undefined {
+const activateFix = (plugin: string): string => `"${plugin}": {"active": true, ...} in loopress.json, then \`lps plugin push\``
+
+// How to fix a missing integration, given the plugins loopress.json declares: declared but
+// inactive needs activating, otherwise declaring.
+export function integrationFix(missing: MissingIntegration, declared: string[]): string | undefined {
   if (missing.fix) return missing.fix
   if (!missing.plugins) return undefined
 
-  // composer.json records no active state, loopress.json pins it per plugin.
-  const activate = (plugin: string) =>
-    declared.fromComposer ? '`lps plugin push --activate`' : `"${plugin}": {"active": true, ...} in loopress.json, then \`lps plugin push\``
-
-  const plugin = missing.plugins.find((candidate) => declared.plugins.includes(candidate))
-  if (plugin) return `The project declares ${plugin}, activate it: ${activate(plugin)}`
+  const plugin = missing.plugins.find((candidate) => declared.includes(candidate))
+  if (plugin) return `The project declares ${plugin}, activate it: ${activateFix(plugin)}`
 
   const [first, ...alternatives] = missing.plugins
   if (first === undefined) return undefined
   const or = alternatives.length > 0 ? ` (or ${alternatives.join(', ')})` : ''
-  const where = declared.fromComposer ? `wpackagist-plugin/${first} in composer.json` : `"${first}" in loopress.json plugins`
-  return `Declare ${first}${or} (${where}), then activate it: ${activate(first)}`
+  return `Declare ${first}${or} ("${first}" in loopress.json plugins), then activate it: ${activateFix(first)}`
 }
 
 // The command topics that act on one kind of resource the site may be unable to hold
@@ -154,7 +151,7 @@ export function missingForCommand(commandId: string | undefined, capabilities: S
 }
 
 // "Not supported by <site>: <reason>. <fix>.", for the single-resource commands.
-export function unsupportedMessage(missing: MissingIntegration, site: string, declared: {fromComposer: boolean; plugins: string[]}): string {
+export function unsupportedMessage(missing: MissingIntegration, site: string, declared: string[]): string {
   const fix = integrationFix(missing, declared)
   const fixSentence = fix ? ` ${fix}.` : ''
   return `Not supported by ${site}: ${missing.reason}.${fixSentence}`

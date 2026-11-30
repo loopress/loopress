@@ -3,12 +3,11 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import {confirmUninstall} from '../../lib/interactive.js'
 import {composerProvider} from '../../lib/lockfile-rollback.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {PushCommand} from '../../lib/push-command.js'
 import {isLocalEnvironment, isTimeoutError} from '../../lib/wp-client.js'
-import {parseComposerJson, requireToInstall, toIntent} from '../../utils/composer.js'
+import {assertNoWpackagist, librariesIntent, parseComposerJson, requireToInstall} from '../../utils/composer.js'
 import {
   type LockDriftEntry,
   parseCollisions,
@@ -24,7 +23,7 @@ type PushResult = {
 }
 
 export default class ComposerPush extends PushCommand {
-  static override description = 'Push composer.json to WordPress and run Composer to resolve and install dependencies'
+  static override description = 'Push the PHP libraries of composer.json to WordPress and run Composer to resolve and install them. Plugins and themes are declared in loopress.json'
   static override enableJsonFlag = true
   static override examples = ['$ lps composer push', '$ lps composer push --dry-run']
   static override flags = {
@@ -45,10 +44,11 @@ export default class ComposerPush extends PushCommand {
       this.error(`No composer.json found at ${composerJsonPath}. Run \`lps composer init\` first.`)
     }
 
+    await assertNoWpackagist(composerJsonPath).catch((error: unknown) => this.error(errorMessage(error)))
     const parsed = parseComposerJson(await readFile(composerJsonPath, 'utf8'))
     const require = requireToInstall(parsed, isLocalEnvironment(this.siteConfig))
     const packageCount = Object.keys(require).length
-    const intent = toIntent(require)
+    const intent = librariesIntent(require)
 
     const hasLock = existsSync(composerLockPath)
     // The server resolves composer.json itself; it never installs from this lock (a crafted
@@ -60,14 +60,7 @@ export default class ComposerPush extends PushCommand {
     this.log(`Pushing composer.json (${packageCount} ${packageCount === 1 ? 'package' : 'packages'}) to ${url}`)
     if (lock) this.log('  + composer.lock sent for drift comparison (the server resolves versions from composer.json)')
 
-    // The server renders composer.json from this intent alone, so a WordPress.org plugin or theme
-    // the site has and this file lacks gets uninstalled, active or not: say so before it happens.
-    const toRemove = await this.wpackagistToRemove(require)
-    if (toRemove.length > 0) this.log(`Would uninstall from the site, absent from composer.json: ${toRemove.join(', ')}`)
-
     if (this.dryRun) return {hasLock, lockDrift: [], packageCount, status: 'dry-run'}
-
-    if (!(await confirmUninstall(toRemove, this.yes))) this.error('Aborted.')
 
     const beforeState = await this.readStateForSnapshot(composerProvider)
     this.log('Running Composer on the server, this can take a few minutes...')
@@ -118,11 +111,5 @@ export default class ComposerPush extends PushCommand {
     }
 
     this.log('Run `lps composer pull` to update your local composer.json and composer.lock.')
-  }
-
-  private async wpackagistToRemove(require: Record<string, string>): Promise<string[]> {
-    const {composerJson} = await this.wp.get<{composerJson: string}>('loopress/v1/composer/json')
-    const current = parseComposerJson(composerJson).require ?? {}
-    return Object.keys(current).filter((name) => name.startsWith('wpackagist-') && !Object.hasOwn(require, name))
   }
 }

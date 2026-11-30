@@ -2,7 +2,6 @@ import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 
 import {getCapabilities, integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../lib/capabilities.js'
-import {declaredPlugins} from '../lib/declared-plugins.js'
 import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget} from '../lib/diff-command.js'
 import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
 import {RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../lib/resource-state.js'
@@ -67,7 +66,7 @@ export default class Diff extends DiffCommand {
     ]
 
     if (skipUnsupported) {
-      const declared = await declaredPlugins({localConfig: this.localConfig, rootDir: this.rootDir, siteConfig: this.siteConfig})
+      const declared = Object.keys(this.localConfig.plugins ?? {})
       for (const {unsupported} of targets) {
         if (unsupported) unsupported.fix = integrationFix(unsupported.missing, declared)
       }
