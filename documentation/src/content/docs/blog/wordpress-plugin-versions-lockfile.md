@@ -1,6 +1,6 @@
 ---
-title: A Lockfile for WordPress Plugins, So Staging and Production Run the Same Versions
-description: Pin exact WordPress.org plugin versions in loopress.json, install the same set on every environment without SSH, and turn every plugin update into a pull request you review.
+title: "WordPress Plugin Lockfile: Same Versions Everywhere"
+description: Pin exact WordPress.org plugin versions in loopress.json, install the same set on every environment without SSH, and review every plugin update as a pull request.
 date: 2026-11-30
 draft: false
 cliVersion: 0.37.0
