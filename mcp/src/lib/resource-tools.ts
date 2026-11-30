@@ -42,6 +42,8 @@ type ResourceToolsSpec = {
   resource: string
   // api and hooks only: `push` deletes server-side files with no local counterpart unless `--no-prune`.
   supportsPrune?: boolean
+  // snippets: `push` is additive, `--prune` (the `prune` input) deletes what has no local file.
+  pruneOptIn?: boolean
   // Every resource-state-backed resource (see cli's resource-state.ts) gets a `<resource>_rollback`
   // tool mirroring `lps <resource> rollback`; app/plugin/theme version/composer don't have one (no
   // `lps <resource> push` snapshot to roll back to).
@@ -139,7 +141,7 @@ export function registerAddTool(
 // `prune` on push (supportsPrune), they and the declared types a `rm` tool (supportsRm). Resources with an extra flag (acf's `type`) register their tools directly instead.
 export function registerResourceTools(
   server: McpServer,
-  {descriptions, pathNoun, resource, supportsPrune, supportsRm, supportsRollback}: ResourceToolsSpec,
+  {descriptions, pathNoun, pruneOptIn, resource, supportsPrune, supportsRm, supportsRollback}: ResourceToolsSpec,
 ): void {
   const pathArg = z.string().optional().describe(`Path to the ${pathNoun} (overrides project config)`)
 
@@ -151,15 +153,18 @@ export function registerResourceTools(
         inputSchema: {
           confirmToken: confirmTokenFlag,
           env: envFlag,
-          noPrune: z.boolean().optional().describe(`Keep server-side ${resource} files not present locally (by default they are deleted)`),
+          ...(pruneOptIn
+            ? {prune: z.boolean().optional().describe(`Delete site ${resource}s not present locally (by default they are kept)`)}
+            : {noPrune: z.boolean().optional().describe(`Keep server-side ${resource} files not present locally (by default they are deleted)`)}),
           overwrite: overwriteFlag,
           path: pathArg,
         },
       },
-      async ({confirmToken, env, noPrune, overwrite, path}) => {
+      async ({confirmToken, env, noPrune, overwrite, path, prune}: {confirmToken?: string; env?: string; noPrune?: boolean; overwrite?: boolean; path?: string; prune?: boolean}) => {
         const args = buildArgs([resource, 'push'], {env, overwrite, path})
         // Production is refused upstream (CLI only), so no --yes is needed: other environments prune without a prompt.
         if (noPrune) args.push('--no-prune')
+        if (prune) args.push('--prune')
         return toCallToolResult(await runMutatingTool(`${resource}_push`, args, confirmToken))
       },
     )

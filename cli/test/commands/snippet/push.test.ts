@@ -653,7 +653,7 @@ describe('snippet push', () => {
 
     function makeRunCmd(options: {argv?: string[]; env?: string; existing?: Record<string, unknown>; remote?: Array<Record<string, unknown>>} = {}) {
       const argv = options.argv ?? []
-      const cmd = new TestPush(argv.filter((a) => a === '--no-prune'), fakeOclifConfig)
+      const cmd = new TestPush(argv.filter((a) => a === '--no-prune' || a === '--prune'), fakeOclifConfig)
       cmd.setup({rootDir: dir}, makeEnv(options.env ?? 'production', 'https://acme.com'))
       Object.assign(cmd, {dryRun: argv.includes('--dry-run'), overwrite: argv.includes('--overwrite'), yes: argv.includes('--yes')})
       const logs = silenceLogs(cmd)
@@ -698,7 +698,7 @@ describe('snippet push', () => {
     it('prunes site snippets with no local file', async () => {
       writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
       const {cmd, del} = makeRunCmd({
-        argv: ['--yes'],
+        argv: ['--yes', '--prune'],
         remote: [{id: 7, name: 'Existing'}, {id: 9, name: 'Gone'}],
       })
 
@@ -707,6 +707,18 @@ describe('snippet push', () => {
       expect(del).toHaveBeenCalledTimes(1)
       expect(del).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/9`)
       expect(result.pruned).toEqual([{id: 9, name: 'Gone'}])
+    })
+
+    it('keeps site-only snippets by default and names them once', async () => {
+      writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+      const {cmd, del, logs} = makeRunCmd({remote: [{id: 7, name: 'Existing'}, {id: 9, name: 'Gone'}]})
+
+      const result = await cmd.run()
+
+      expect(del).not.toHaveBeenCalled()
+      expect(result.pruned).toEqual([])
+      expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Left 1 site snippet in place, not present locally: 9 "Gone"'))
+      expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('--prune'))
     })
 
     it('keeps site snippets with --no-prune', async () => {
@@ -720,7 +732,7 @@ describe('snippet push', () => {
 
     it('lists what it would prune on a dry run and deletes nothing', async () => {
       writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
-      const {cmd, del, logs} = makeRunCmd({argv: ['--dry-run'], remote: [{id: 9, name: 'Gone'}]})
+      const {cmd, del, logs} = makeRunCmd({argv: ['--dry-run', '--prune'], remote: [{id: 9, name: 'Gone'}]})
 
       const result = await cmd.run()
 
@@ -731,7 +743,7 @@ describe('snippet push', () => {
 
     it('refuses to prune when the directory holds no snippet but the site does', async () => {
       mkdirSync(join(dir, 'snippets'), {recursive: true})
-      const {cmd, del} = makeRunCmd({argv: ['--yes'], remote: [{id: 9, name: 'Gone'}]})
+      const {cmd, del} = makeRunCmd({argv: ['--yes', '--prune'], remote: [{id: 9, name: 'Gone'}]})
 
       await expect(cmd.run()).rejects.toThrow('Refusing to prune')
       expect(del).not.toHaveBeenCalled()
@@ -739,7 +751,7 @@ describe('snippet push', () => {
 
     it('is a no-op on an empty directory and an empty site', async () => {
       mkdirSync(join(dir, 'snippets'), {recursive: true})
-      const {cmd, del} = makeRunCmd({argv: ['--yes']})
+      const {cmd, del} = makeRunCmd({argv: ['--yes', '--prune']})
 
       const result = await cmd.run()
 
@@ -751,7 +763,7 @@ describe('snippet push', () => {
       writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
       writeFileSync(join(dir, 'snippets', '9-gone.php'), '<?php echo 1;')
       writeFileSync(join(dir, 'snippets', '9-gone.json'), '{broken')
-      const {cmd, del} = makeRunCmd({argv: ['--yes'], remote: [{id: 9, name: 'Gone'}]})
+      const {cmd, del} = makeRunCmd({argv: ['--yes', '--prune'], remote: [{id: 9, name: 'Gone'}]})
 
       await expect(cmd.run()).rejects.toThrow('1 file left out')
 

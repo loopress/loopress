@@ -47,7 +47,7 @@ When an agent connects, the server tells it what a Loopress project is and links
 
 | Tool | Mutating | Description |
 |------|----------|-------------|
-| `snippet_push` | Yes | Push local snippet files to WordPress (also removes site snippets absent locally, `noPrune` keeps them) |
+| `snippet_push` | Yes | Push local snippet files to WordPress (site snippets absent locally are kept and named, `prune` deletes them) |
 | `snippet_pull` | No | Pull snippets from WordPress into local files |
 | `snippet_list` | No | List snippets currently on WordPress |
 | `snippet_rm` | Yes | Remove one snippet from WordPress by id |
