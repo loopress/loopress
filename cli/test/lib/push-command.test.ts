@@ -360,11 +360,11 @@ describe('PushCommand', () => {
       })
 
       it('goes on without drift', async () => {
-        await expect((await ci({get: log(null)})).promise).resolves.toBeDefined()
         await expect((await ci({get: log(false)})).promise).resolves.toBeDefined()
       })
 
       it('refuses when the push log does not report changes', async () => {
+        await expect((await ci({get: log(null)})).promise).rejects.toThrow(/cannot be checked for changes made outside Loopress/u)
         await expect((await ci({get: log(undefined)})).promise).rejects.toThrow(/cannot be checked for changes made outside Loopress.*Update Loopress Full, or pass --overwrite/u)
       })
 

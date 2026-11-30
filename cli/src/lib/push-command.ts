@@ -534,7 +534,7 @@ export abstract class PushCommand extends LoopressCommand {
       const summary = await this.wp.get<{resources?: PushLogEntry[]}>('loopress/v1/pushes', {timeoutMs: 5000})
       if (!Array.isArray(summary.resources)) return {unreadable: 'the push log has an unexpected format'}
       const entry = summary.resources.find((resource) => resource.resource === this.id)
-      if (entry?.lastPush && entry.drift === undefined) return {unreadable: 'the push log does not report changes made on the site'}
+      if (entry?.lastPush && typeof entry.drift !== 'boolean') return {unreadable: 'the push log does not report changes made on the site'}
       return {entry}
     } catch (error) {
       return {unreadable: isNotFoundError(error) ? 'its Loopress plugin has no push log' : errorMessage(error)}
