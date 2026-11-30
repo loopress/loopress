@@ -34,7 +34,6 @@ class ComposerRunnerRunTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove($this->dir);
-        (new \ReflectionProperty(ComposerRunner::class, 'installersAutoloaderRegistered'))->setValue(null, false);
         parent::tearDown();
     }
 

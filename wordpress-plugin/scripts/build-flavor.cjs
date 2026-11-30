@@ -188,6 +188,45 @@ if (require.main === module) {
   }
   run('composer', ['install', '--no-dev', '--no-interaction', '--prefer-dist', '--optimize-autoloader'], stageDir)
 
+  // 5a. Prefix every bundled library, Composer included, under LoopressVendor\ (scoper.inc.php):
+  // the autoload stack is shared by every plugin of a request, so an unprefixed copy lets another
+  // plugin's version of a library load in place of ours, or ours in place of theirs.
+  // PHP-Scoper is a build-time tool only (PHP_SCOPER, a php-scoper.phar), nothing of it ships.
+  const wpExcludes = path.join(stageDir, '.wordpress-excludes.json')
+  const stubs = path.join(root, 'vendor', 'php-stubs', 'wordpress-stubs', 'wordpress-stubs.php')
+  fs.writeFileSync(wpExcludes, execFileSync('php', [path.join(root, 'scripts', 'wordpress-excludes.php'), stubs]))
+  execFileSync(
+    'php',
+    ['-d', 'memory_limit=2G', process.env.PHP_SCOPER || 'php-scoper.phar', 'add-prefix', `--config=${path.join(root, 'scoper.inc.php')}`, '--force', '--no-interaction', '--quiet'],
+    { cwd: stageDir, stdio: 'inherit', env: { ...process.env, LOOPRESS_SCOPE_DIR: stageDir, LOOPRESS_WP_EXCLUDES: wpExcludes } },
+  )
+  const scopedDir = path.join(stageDir, '.scoped')
+  // Our own code is not run through PHP-Scoper (it reprints files and loses the phpcs annotations
+  // Plugin Check reads): prefix-src.php rewrites only its references to the bundled libraries.
+  run('php', [path.join(root, 'scripts', 'prefix-src.php'), 'LoopressVendor', path.join(stageDir, 'vendor', 'composer', 'installed.json'), path.join(stageDir, 'src'), path.join(stageDir, 'uninstall.php')], stageDir)
+  for (const entry of ['vendor', 'composer.json']) {
+    if (!fs.existsSync(path.join(scopedDir, entry))) continue
+    fs.rmSync(path.join(stageDir, entry), { recursive: true, force: true })
+    fs.renameSync(path.join(scopedDir, entry), path.join(stageDir, entry))
+  }
+  fs.rmSync(scopedDir, { recursive: true, force: true })
+  fs.rmSync(wpExcludes, { force: true })
+  // The scoped installed.json carries the prefixed namespaces: regenerate the autoloader from it.
+  run('composer', ['dump-autoload', '--no-dev', '--no-interaction', '--classmap-authoritative'], stageDir)
+  // Composer includes each `files` entry once per request, keyed by md5(package:path) in
+  // $GLOBALS['__composer_autoload_files']. Scoping keeps package and path, so another plugin's
+  // unprefixed copy of the same package (react/promise, php-di, sentry...) would make PHP skip our
+  // prefixed functions, or ours theirs. Re-key ours so the two copies are both included.
+  for (const file of ['autoload_static.php', 'autoload_files.php']) {
+    const filePath = path.join(stageDir, 'vendor', 'composer', file)
+    if (!fs.existsSync(filePath)) continue
+    const source = fs.readFileSync(filePath, 'utf8')
+    fs.writeFileSync(
+      filePath,
+      source.replace(/'([0-9a-f]{32})' =>/g, (_, id) => `'${require('node:crypto').createHash('md5').update(`LoopressVendor:${id}`).digest('hex')}' =>`),
+    )
+  }
+
   // 5b. Block direct HTTP access to the bundled vendor/. wp-content/ is under the public
   // webroot, so without this vendor/composer/installed.json and installed.php hand the full
   // dependency tree and exact versions to anyone who requests them (CVE targeting), and the
