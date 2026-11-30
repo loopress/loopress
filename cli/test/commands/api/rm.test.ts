@@ -27,7 +27,7 @@ function make(argv: string[], {dryRun = false, yes = false} = {}) {
   internals.dryRun = dryRun
   internals.yes = yes
   internals.localConfig = {}
-  internals.siteConfig = makeEnv('production', 'https://acme.com')
+  internals.siteConfig = makeEnv('staging', 'https://acme.com')
   const del = vi.fn().mockResolvedValue({deleted: true, filename: 'hello'})
   internals.wpClient = {delete: del}
   return {cmd, del, logs}

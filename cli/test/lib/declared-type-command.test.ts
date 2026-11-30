@@ -56,7 +56,7 @@ function make<T extends AnyCommand>(
   internals.dryRun = dryRun
   internals.yes = yes
   internals.localConfig = {}
-  internals.siteConfig = makeEnv('production', 'https://acme.com')
+  internals.siteConfig = makeEnv('staging', 'https://acme.com')
   internals.wpClient = {delete: vi.fn().mockResolvedValue({}), get}
   return {cmd, internals, logs}
 }
