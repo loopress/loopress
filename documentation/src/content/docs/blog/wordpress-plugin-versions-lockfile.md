@@ -1,8 +1,8 @@
 ---
 title: A Lockfile for WordPress Plugins, So Staging and Production Run the Same Versions
 description: Pin exact WordPress.org plugin versions in loopress.json, install the same set on every environment without SSH, and turn every plugin update into a pull request you review.
-date: 2026-12-01
-draft: true
+date: 2026-11-30
+draft: false
 cliVersion: 0.37.0
 wordpressPluginVersion: 2026.21.0
 authors:
@@ -95,7 +95,7 @@ The same caution applies to a plugin that was installed by hand, by uploading a 
 
 ## Removing a line uninstalls the plugin
 
-The lockfile is declarative in both directions. Delete `contact-form-7` from `loopress.json`, push, and Loopress uninstalls it. The plan lists it under "To uninstall", and in a terminal you're asked to confirm. In CI, with nobody to ask, the push goes ahead, so the review happens where it should: a careless edit to `loopress.json` shows up in the pull request as what it is, an uninstall.
+The lockfile is declarative in both directions. Delete `contact-form-7` from `loopress.json`, push, and Loopress uninstalls it. The plan lists it under "To uninstall", and in a terminal you're asked to confirm. In CI, with nobody to ask, the push refuses to run unless you pass `--yes`. Either way, a careless edit to `loopress.json` also shows up in the pull request as what it is, an uninstall.
 
 ## Check drift in CI
 
