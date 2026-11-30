@@ -9,11 +9,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const commandsDir = join(root, "cli", "src", "commands");
 const docsDir = join(root, "documentation", "src", "content", "docs");
 const errors = [];
+const byName = (a, b) => a.localeCompare(b);
 
 // Command folders: every folder of commands/, plus every nested one (theme/style, theme/template, theme/version).
 function folders(dir, prefix = "") {
 	const found = [];
-	for (const name of readdirSync(dir).sort()) {
+	for (const name of readdirSync(dir).sort(byName)) {
 		if (name.startsWith(".") || !statSync(join(dir, name)).isDirectory()) continue;
 		found.push(prefix + name, ...folders(join(dir, name), `${prefix}${name}/`));
 	}
@@ -58,17 +59,20 @@ for (const line of index.split("\n")) {
 }
 
 const all = folders(commandsDir);
+for (const group of documented.keys()) {
+	if (!all.includes(group.slice("lps ".length).replaceAll(" ", "/"))) errors.push(`${group}: documented in cli/index.md but has no folder in cli/src/commands`);
+}
 for (const folder of all) {
 	const group = `lps ${folder.replaceAll("/", " ")}`;
 	const nested = new Set(all.filter((f) => f.startsWith(`${folder}/`) && !f.slice(folder.length + 1).includes("/")).map((f) => f.split("/").pop()));
 	const inCode = new Set(codeSubcommands(folder));
 	const inDocs = new Set([...(documented.get(group) ?? [])].filter((s) => !nested.has(s)));
 	if (!documented.has(group)) {
-		errors.push(`${group}: no row in cli/index.md (code has: ${[...inCode].sort().join(", ")})`);
+		errors.push(`${group}: no row in cli/index.md (code has: ${[...inCode].sort(byName).join(", ")})`);
 		continue;
 	}
-	const missing = [...inCode].filter((s) => !inDocs.has(s)).sort();
-	const extra = [...inDocs].filter((s) => !inCode.has(s)).sort();
+	const missing = [...inCode].filter((s) => !inDocs.has(s)).sort(byName);
+	const extra = [...inDocs].filter((s) => !inCode.has(s)).sort(byName);
 	if (missing.length > 0) errors.push(`${group}: in the code but not in cli/index.md: ${missing.join(", ")}`);
 	if (extra.length > 0) errors.push(`${group}: in cli/index.md but not in the code: ${extra.join(", ")}`);
 }
