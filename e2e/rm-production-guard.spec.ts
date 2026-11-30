@@ -1,4 +1,3 @@
-/* eslint-disable camelcase -- register_post_type() arguments are snake_case. */
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 

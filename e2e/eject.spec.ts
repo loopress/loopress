@@ -26,7 +26,7 @@ function zipDirectory(dir: string, root: string): Buffer {
   const centrals: Buffer[] = []
   let offset = 0
   for (const file of files) {
-    const name = Buffer.from(`${root}/${relative(dir, file).split('\\').join('/')}`)
+    const name = Buffer.from(`${root}/${relative(dir, file).replaceAll('\\', '/')}`)
     const data = readFileSync(file)
     const crc = crc32(data)
     const local = Buffer.alloc(30)

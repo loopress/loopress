@@ -86,7 +86,7 @@ test.describe('theme template sync (block theme)', () => {
       parts: ['header'],
       stylesheet: CHILD_THEME,
     })
-    expect((JSON.parse(list.stdout) as {templates: string[]}).templates.sort()).toEqual(['front-page', 'home'])
+    expect((JSON.parse(list.stdout) as {templates: string[]}).templates.toSorted((a, b) => a.localeCompare(b))).toEqual(['front-page', 'home'])
   })
 
   test('the child mirrors the project: a template removed locally is removed from it on the next push', async ({
@@ -121,7 +121,7 @@ test.describe('theme template sync (block theme)', () => {
     expect(rollback.exitCode, output(rollback)).toBe(0)
 
     const list = JSON.parse((await runCli(['theme', 'template', 'list', '--json'])).stdout) as {parts: string[]; templates: string[]}
-    expect(list.templates.toSorted()).toEqual(['archive', 'single'])
+    expect(list.templates.toSorted((a, b) => a.localeCompare(b))).toEqual(['archive', 'single'])
     expect(list.parts).toEqual([])
     // The local files are v2 again: the site holds v1 of single.html.
     const diff = await runCli(['diff', '--only', 'template'])

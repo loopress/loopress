@@ -1,5 +1,3 @@
-/* eslint-disable camelcase -- these object literals mirror ACF/WordPress's own REST payload
-   shape (post_type, show_in_rest, menu_slug, singular_name, ...), which is snake_case. */
 import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 

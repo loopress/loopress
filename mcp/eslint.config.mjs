@@ -33,4 +33,29 @@ export default [
       'n/no-missing-import': 'off',
     },
   },
+  {
+    files: ['test/**/*.ts'],
+    rules: {
+      // The test fakes are async by contract with the mocked signature.
+      '@typescript-eslint/require-await': 'off',
+      // The /tmp paths are fixture strings handed to code under test, not directories this
+      // suite creates files in.
+      'sonarjs/publicly-writable-directories': 'off',
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      // Warn, not error: the 8 findings below (surfaced by the shared lint block) each need a
+      // judgment call or a refactor, not a mechanical fix.
+      // 4: mutating-tool.ts, preview-fingerprint.ts, run-lps.ts (there `isTimedOut` is flagged
+      // as always falsy because TypeScript does not see the timer callback assign it).
+      '@typescript-eslint/no-unnecessary-condition': 'warn',
+      // 2: mutating-tool.ts (23), snapshot.ts (16).
+      'sonarjs/cognitive-complexity': 'warn',
+      // 1 each: preview-fingerprint.ts, mutating-tool.ts.
+      'sonarjs/no-nested-conditional': 'warn',
+      'sonarjs/no-nested-template-literals': 'warn',
+    },
+  },
 ]
