@@ -364,8 +364,11 @@ describe('PushCommand', () => {
       })
 
       it('refuses when the push log does not report changes', async () => {
-        await expect((await ci({get: log(null)})).promise).rejects.toThrow(/cannot be checked for changes made outside Loopress/u)
         await expect((await ci({get: log(undefined)})).promise).rejects.toThrow(/cannot be checked for changes made outside Loopress.*Update Loopress Full, or pass --overwrite/u)
+      })
+
+      it('goes on when the plugin says it cannot tell (a resource it has no fingerprint for)', async () => {
+        await expect((await ci({get: log(null)})).promise).resolves.toBeDefined()
       })
 
       it('goes on for a site Loopress never pushed to', async () => {
