@@ -134,6 +134,7 @@ export default defineConfig({
 						"post-meta",
 						"releases",
 						"roles",
+						"cli/eject",
 						"cli/status",
 						"safety",
 						"snippets",
