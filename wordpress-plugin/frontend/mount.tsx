@@ -13,6 +13,7 @@ class ErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBounda
         return { error };
     }
 
+    // eslint-disable-next-line sonarjs/function-return-type -- React render returns the fallback or the children
     render() {
         if (this.state.error) {
             return (

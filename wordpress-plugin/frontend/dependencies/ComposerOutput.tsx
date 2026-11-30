@@ -4,7 +4,7 @@ interface Props {
     output?: string | null;
 }
 
-export function ComposerOutput({ output }: Props) {
+export function ComposerOutput({ output }: Readonly<Props>) {
     if (!output) return null;
     return (
         <pre style={{

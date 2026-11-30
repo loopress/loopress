@@ -66,6 +66,7 @@ export function DependencyManagement() {
                 >
                     <div style={{ maxWidth: 560 }}>
                         <PackageSearch
+                            // eslint-disable-next-line @typescript-eslint/require-await -- the prop is typed as returning a Promise
                             onInstall={async (packageName, version) => {
                                 if (!confirmChange(`Install ${packageName} ${version}?`)) return;
                                 resetInstall();
