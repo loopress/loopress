@@ -348,7 +348,7 @@ class LoopressEnvironment
         DirectoryGuard::writeHtaccess($vendorDir, self::VENDOR_HTACCESS);
     }
 
-    private const VENDOR_HTACCESS = <<<'HTACCESS'
+    public const VENDOR_HTACCESS = <<<'HTACCESS'
         # Loopress: bundled Composer dependencies, not meant to be reached over HTTP.
         # Updated by Loopress. To manage this file yourself, remove the line above.
         <IfModule mod_authz_core.c>
