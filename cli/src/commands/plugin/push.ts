@@ -137,9 +137,15 @@ export default class Push extends PushCommand {
 
     const activateNew = (slug: string) => pinActive(source.manifest[slug])
     const {newlyInstalled, takenOver} = await this.installedBySync(installed, diff, force)
+    // A re-pinned plugin that was inactive is not in diff.toActivate (the pin diff wins) and was
+    // not switched off by us, so it must be switched on here when its pin wants it active.
+    const repinnedInactive = installed.filter(
+      (p) => !p.active && diff.toPin.some((t) => t.slug === p.slug) && pinActive(source.manifest[p.slug]),
+    )
     const toActivate = [
       ...deactivated.filter((p) => takenOver.every((t) => t.slug !== p.slug)),
       ...diff.toActivate,
+      ...repinnedInactive,
       ...[...newlyInstalled, ...takenOver].filter((p) => activateNew(p.slug)),
     ]
     const toDeactivate = [...diff.toDeactivate, ...installed.filter((p) => toPrune.includes(p.slug))]

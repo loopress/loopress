@@ -100,7 +100,7 @@ export function librariesIntent(require: Record<string, string>): SyncIntent {
 const WPACKAGIST = /^wpackagist-(plugin|theme)\/(.+)$/u
 
 function isWpackagist(name: string): boolean {
-  return name.startsWith('wpackagist-')
+  return name.startsWith('wpackagist-plugin/') || name.startsWith('wpackagist-theme/')
 }
 
 // The loopress.json pin for a Composer constraint: an exact version is kept, anything else

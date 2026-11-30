@@ -175,5 +175,10 @@ describe('composer utils', () => {
       const raw = '{"name": "demo/site", "require": {"monolog/monolog": "^3.0"}}'
       expect(withoutWpackagist(raw)).toBe(raw)
     })
+
+    it('keeps a library whose name only starts with wpackagist-', () => {
+      const raw = '{"require": {"wpackagist-tools/client": "^1.0", "wpackagist-plugin/akismet": "5.3"}}'
+      expect(JSON.parse(withoutWpackagist(raw)).require).toEqual({'wpackagist-tools/client': '^1.0'})
+    })
   })
 })
