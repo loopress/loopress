@@ -287,6 +287,7 @@ export default class Push extends PushCommand {
       this.warn(`Could not list the site snippets to report: ${errorMessage(error)}`)
       return
     }
+
     if (orphans.length === 0) return
     this.log(
       `Left ${pluralize(orphans.length, 'site snippet')} in place, not present locally: ${orphans.map((o) => o.id + ' "' + o.name + '"').join(', ')}. ` +
