@@ -40,14 +40,14 @@ export default class Push extends PushCommand {
     'Push local snippet files to WordPress. Local snippet files created or updated remotely are renamed on disk to the `<id>-<slug>` convention.'
 
   static override enableJsonFlag = true
-  static override examples = ['$ lps snippet push', '$ lps snippet push ./snippets', '$ lps snippet push --no-prune']
+  static override examples = ['$ lps snippet push', '$ lps snippet push ./snippets', '$ lps snippet push --prune']
   static override flags = {
     ...PushCommand.dryRunFlag,
     ...PushCommand.yesFlag,
     prune: Flags.boolean({
       allowNo: true,
-      default: true,
-      description: 'Delete site snippets not present locally (default), --no-prune keeps them',
+      default: false,
+      description: 'Delete site snippets not present locally (they are kept by default, --no-prune is accepted)',
     }),
   }
 
@@ -93,6 +93,7 @@ export default class Push extends PushCommand {
     const keep = new Set<number>(loaded.flatMap((snippet) => (snippet.id === undefined ? [] : [snippet.id])))
     for (const {id} of pushed) if (id !== undefined) keep.add(id)
     const pruned = flags.prune ? await this.pruneRemote(path, keep, loaded.length) : []
+    if (!flags.prune) await this.reportSiteOnly(path, keep)
 
     await this.writeAfterPushSnapshot(provider, path, beforeState)
 
@@ -174,12 +175,9 @@ export default class Push extends PushCommand {
     }
   }
 
-  // Mirror of `hook push` / `api push`: a snippet on the site with no local file is deleted
-  // (the repo is the reference), `--no-prune` opts out. Production asks first.
+  // `--prune`: a snippet on the site with no local file is deleted. Production asks first.
   private async pruneRemote(path: string, keep: Set<number>, localCount: number): Promise<PushedSnippet[]> {
-    const remote = (await this.wp.get<Array<Record<string, unknown>>>(SNIPPETS_ENDPOINT)).map((r) => normalizeSnippet(r))
-    for (const id of await this.excludedIds(path)) keep.add(id)
-    const orphans = remote.filter((snippet) => !keep.has(snippet.id)).map(({id, name}) => ({id, name}))
+    const orphans = await this.siteOnlySnippets(path, keep)
 
     if (this.skippedFiles > 0) {
       if (orphans.length > 0) this.warn(`Not pruning: ${pluralize(this.skippedFiles, 'local file')} could not be read, so the site's snippets cannot be compared safely.`)
@@ -189,7 +187,7 @@ export default class Push extends PushCommand {
     if (localCount === 0 && orphans.length > 0) {
       this.error(
         `Refusing to prune: ${path} is missing or holds no snippet, so every snippet on ${this.siteConfig.url} would be deleted. ` +
-          'Check the path, or pass --no-prune to push without deleting.',
+          'Check the path, or push without --prune.',
       )
     }
 
@@ -203,7 +201,7 @@ export default class Push extends PushCommand {
 
     if (!this.yes && this.siteConfig.type === 'production') {
       if (!isInteractive()) {
-        this.error(`Pushing would prune ${pluralize(orphans.length, 'site snippet')} but stdin is not a TTY. Re-run with --yes to confirm, or with --no-prune.`)
+        this.error(`Pushing would prune ${pluralize(orphans.length, 'site snippet')} but stdin is not a TTY. Re-run with --yes to confirm, or without --prune.`)
       }
 
       if (!(await confirm({default: false, message: `Prune ${summary}?`}))) {
@@ -276,6 +274,31 @@ export default class Push extends PushCommand {
     } catch (error) {
       this.reportTaskFailure(`Failed to push ${snippet.name}: ${errorMessage(error)}`, error, task)
     }
+  }
+
+  // A push is additive: snippets created in wp-admin are not Loopress's to delete. When some are
+  // left in place, say so once and how to delete them.
+  private async reportSiteOnly(path: string, keep: Set<number>): Promise<void> {
+    if (this.skippedFiles > 0) return
+    let orphans: PushedSnippet[]
+    try {
+      orphans = await this.siteOnlySnippets(path, keep)
+    } catch (error) {
+      this.warn(`Could not list the site snippets to report: ${errorMessage(error)}`)
+      return
+    }
+
+    if (orphans.length === 0) return
+    this.log(
+      `Left ${pluralize(orphans.length, 'site snippet')} in place, not present locally: ${orphans.map((o) => o.id + ' "' + o.name + '"').join(', ')}. ` +
+        'Delete them with --prune, or `lps snippet rm <id>`.',
+    )
+  }
+
+  private async siteOnlySnippets(path: string, keep: Set<number>): Promise<PushedSnippet[]> {
+    const remote = (await this.wp.get<Array<Record<string, unknown>>>(SNIPPETS_ENDPOINT)).map((r) => normalizeSnippet(r))
+    for (const id of await this.excludedIds(path)) keep.add(id)
+    return remote.filter((snippet) => !keep.has(snippet.id)).map(({id, name}) => ({id, name}))
   }
 
   private toPayload(snippet: Snippet): Record<string, unknown> {

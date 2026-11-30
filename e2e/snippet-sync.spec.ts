@@ -164,7 +164,7 @@ test("never touches a hand-created file with no numeric id prefix while cleaning
 	expect(existsSync(join(snippetsDir, "hand-written.php"))).toBe(true);
 });
 
-test("deletes a snippet removed from the repo on push, and keeps it with --no-prune", async ({
+test("keeps a snippet removed from the repo on push and names it, deletes it with --prune", async ({
 	page,
 	projectDir,
 	runCli,
@@ -182,15 +182,22 @@ test("deletes a snippet removed from the repo on push, and keeps it with --no-pr
 	expect(goneFiles.length).toBeGreaterThan(0);
 	for (const file of goneFiles) rmSync(join(snippetsDir, file));
 
-	const kept = await runCli(["snippet", "push", "--no-prune"]);
+	const kept = await runCli(["snippet", "push"]);
 	expect(kept.exitCode).toBe(0);
+	expect(kept.stdout).toContain("in place, not present locally");
+	expect(kept.stdout).toContain(goneName);
 	await expect(await findWpCodeSnippetRow(page, wp, goneName)).toBeVisible();
 
-	const dry = await runCli(["snippet", "push", "--dry-run"]);
-	expect(dry.stdout).toContain("Would prune 1 snippet");
+	const noPrune = await runCli(["snippet", "push", "--no-prune"]);
+	expect(noPrune.exitCode).toBe(0);
 	await expect(await findWpCodeSnippetRow(page, wp, goneName)).toBeVisible();
 
-	const pruned = await runCli(["snippet", "push", "--yes"]);
+	const dry = await runCli(["snippet", "push", "--dry-run", "--prune"]);
+	expect(dry.stdout).toContain("Would prune");
+	expect(dry.stdout).toContain(goneName);
+	await expect(await findWpCodeSnippetRow(page, wp, goneName)).toBeVisible();
+
+	const pruned = await runCli(["snippet", "push", "--prune", "--yes"]);
 	expect(pruned.exitCode).toBe(0);
 	expect(pruned.stdout).toContain("Pruned");
 	await expect(await findWpCodeSnippetRow(page, wp, keepName)).toBeVisible();
