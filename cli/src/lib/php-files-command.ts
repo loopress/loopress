@@ -13,6 +13,7 @@ import {LoopressCommand} from './base.js'
 import {type ResourceState} from './diff-state.js'
 import {isExcluded} from './exclude.js'
 import {basenameKey} from './find-orphaned-files.js'
+import {guardProductionPush} from './guard-production-push.js'
 import {isInteractive} from './interactive.js'
 import {loadFiles as loadDirectoryFiles} from './load-files.js'
 import {errorMessage} from './narrow.js'
@@ -577,6 +578,13 @@ export function resourceRmCommand(spec: PhpFilesResource): CommandClass<RmFilesC
         this.log(`[dry-run] Would remove ${filename} from ${url}`)
         return {filename, removed: false, status: 'dry-run'}
       }
+
+      await guardProductionPush({
+        dryRun: this.dryRun,
+        error: (message) => this.error(message),
+        siteConfig: this.siteConfig,
+        yes: this.yes,
+      })
 
       if (!this.yes) {
         if (!isInteractive()) {

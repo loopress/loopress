@@ -2,6 +2,7 @@ import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
 
 import {LoopressCommand} from '../../lib/base.js'
+import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {SNIPPETS_ENDPOINT} from '../../utils/snippet-format.js'
@@ -30,6 +31,13 @@ export default class Rm extends LoopressCommand {
       this.log(`[dry-run] Would remove snippet ${id} from ${url}`)
       return {id, removed: false, status: 'dry-run'}
     }
+
+    await guardProductionPush({
+      dryRun: this.dryRun,
+      error: (message) => this.error(message),
+      siteConfig: this.siteConfig,
+      yes: this.yes,
+    })
 
     if (!this.yes) {
       if (!isInteractive()) {

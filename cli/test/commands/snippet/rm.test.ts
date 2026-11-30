@@ -7,7 +7,7 @@ import {makeEnv} from '../../helpers/project-fixtures.js'
 
 function make(argv: string[], del: ReturnType<typeof vi.fn>) {
   const cmd = new Rm(argv.filter((a) => !a.startsWith('--')), fakeOclifConfig)
-  ;(cmd as unknown as {siteConfig: unknown}).siteConfig = makeEnv('production', 'https://acme.com')
+  ;(cmd as unknown as {siteConfig: unknown}).siteConfig = makeEnv('staging', 'https://acme.com')
   ;(cmd as unknown as {wpClient: unknown}).wpClient = {delete: del}
   Object.assign(cmd, {dryRun: argv.includes('--dry-run'), yes: argv.includes('--yes')})
   silenceLogs(cmd)

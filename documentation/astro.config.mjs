@@ -127,6 +127,7 @@ export default defineConfig({
 						"editor-setup",
 						"forms",
 						"hooks",
+						"leaving-loopress",
 						"menus",
 						"options",
 						"pages",

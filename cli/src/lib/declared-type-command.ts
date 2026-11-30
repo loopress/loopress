@@ -17,6 +17,7 @@ import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {LoopressCommand} from './base.js'
 import {basenameKey} from './find-orphaned-files.js'
+import {guardProductionPush} from './guard-production-push.js'
 import {isInteractive} from './interactive.js'
 import {loadFiles} from './load-files.js'
 import {errorMessage} from './narrow.js'
@@ -234,6 +235,13 @@ export function declaredRmCommand(spec: DeclaredTypeSpec, description: string, k
         this.log(`[dry-run] Would remove ${spec.noun} ${slug} from ${url}`)
         return {removed: false, slug, status: 'dry-run'}
       }
+
+      await guardProductionPush({
+        dryRun: this.dryRun,
+        error: (message) => this.error(message),
+        siteConfig: this.siteConfig,
+        yes: this.yes,
+      })
 
       if (!this.yes) {
         if (!isInteractive()) this.error(`Removing ${spec.noun} ${slug} needs confirmation. Re-run with --yes.`)

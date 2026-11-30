@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {join, relative} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
+import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {readdirTolerant} from '../../lib/readdir-tolerant.js'
 import {isApplicative404} from '../../lib/wp-client.js'
@@ -46,6 +47,13 @@ export default class Rm extends LoopressCommand {
       this.log(`[dry-run] Would remove loopress/${slug} from ${url}`)
       return {references, removed: false, slug, status: 'dry-run'}
     }
+
+    await guardProductionPush({
+      dryRun: this.dryRun,
+      error: (message) => this.error(message),
+      siteConfig: this.siteConfig,
+      yes: this.yes,
+    })
 
     if (!this.yes) {
       if (!isInteractive()) this.error(`Removing loopress/${slug} needs confirmation. Re-run with --yes.`)
