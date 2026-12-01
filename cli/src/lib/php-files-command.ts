@@ -440,7 +440,7 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
     static override description = spec.pullDescription
     static override enableJsonFlag = true
     static override examples = [`$ lps ${spec.cliName} pull`, `$ lps ${spec.cliName} pull ./${RESOURCE_DIR_DEFAULTS[spec.dirKind]}`]
-    static override flags = {...LoopressCommand.dryRunFlag, ...LoopressCommand.yesFlag}
+    static override flags = {...LoopressCommand.dryRunFlag, ...LoopressCommand.overwriteFlag, ...LoopressCommand.yesFlag}
 
     async run(): Promise<PullResult> {
       const {args} = await this.parse(ResourcePull)

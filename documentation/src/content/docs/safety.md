@@ -83,6 +83,7 @@ See [`lps promote`](/workflow/#lps-promote).
 The cases above are about your code. These are about the site changing under it:
 
 - **A push stops on an outside edit.** It names any tracked item edited on the site since this machine last pulled or pushed, and writes nothing (in a terminal, it asks), unless you pass `--overwrite`. In CI, where nothing was pulled or pushed before, it uses the site's push log and stops per resource instead of per item. See [changes made outside Loopress](/concepts/#changes-made-outside-loopress).
+- **A pull stops on uncommitted local changes.** Before overwriting or deleting local files, `lps pull` and every `<resource> pull` check `git status` and refuse, naming the files, when they have uncommitted changes, unless you pass `--overwrite`. Outside a Git repository the check is skipped, with a notice. See [`lps pull`](/workflow/#lps-pull).
 - **A push to production asks first.** An environment of type `production` needs a confirmation at the terminal, or `--yes` in a recognized CI. `--yes` alone in a plain shell is refused.
 - **A rollback checks for later edits.** Before restoring a snapshot, it compares the site with what that push left, shows the differences and asks before it goes on (`--yes` to go on anyway). See [Rollback](/rollback/).
 

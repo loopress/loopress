@@ -20,6 +20,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps option pull']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
     ...LoopressCommand.yesFlag,
   }
 
@@ -43,6 +44,8 @@ export default class Pull extends LoopressCommand {
       this.log('Nothing tracked locally. Run `lps option add <name>` first.')
       return []
     }
+
+    this.guardLocalChanges([dir])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would refresh ${pluralize(tracked.length, 'option')}: ${tracked.map((option) => option.name).join(', ')}`)

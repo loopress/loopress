@@ -57,6 +57,12 @@ function make(options: {argv?: string[]; capabilities?: ReturnType<typeof makeCa
   return {cmd, logs}
 }
 
+// The one local changes check runs in `lps pull` itself, so every target but Global Styles (whose
+// file is not part of it) is told to skip its own.
+function withOverwrite(commandId: string, argv: string[]): string[] {
+  return commandId === 'theme:style:pull' ? argv : [...argv, '--overwrite']
+}
+
 describe('pull', () => {
   beforeEach(() => {
     resetFakeOclifConfig()
@@ -71,7 +77,7 @@ describe('pull', () => {
 
     expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(ALL_COMMAND_IDS.length)
     for (const [index, commandId] of ALL_COMMAND_IDS.entries()) {
-      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(index + 1, commandId, ['--env', 'staging'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(index + 1, commandId, withOverwrite(commandId, ['--env', 'staging']))
     }
   })
 
@@ -82,7 +88,7 @@ describe('pull', () => {
     await cmd.run()
 
     for (const commandId of ALL_COMMAND_IDS) {
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, ['--env', 'staging', '--dry-run'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, withOverwrite(commandId, ['--env', 'staging', '--dry-run']))
     }
   })
 
@@ -94,7 +100,7 @@ describe('pull', () => {
 
     for (const commandId of ALL_COMMAND_IDS) {
       const expected = SUPPORTS_YES.has(commandId) ? ['--env', 'staging', '--yes'] : ['--env', 'staging']
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, expected)
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, withOverwrite(commandId, expected))
     }
   })
 
@@ -105,7 +111,7 @@ describe('pull', () => {
     await cmd.run()
 
     for (const commandId of ALL_COMMAND_IDS) {
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, ['--env', 'staging'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, withOverwrite(commandId, ['--env', 'staging']))
     }
   })
 
@@ -322,7 +328,7 @@ describe('pull', () => {
       expect(fakeOclifConfig.runCommand).not.toHaveBeenCalledWith(commandId, expect.anything())
     }
 
-    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('menu:pull', ['--env', 'staging'])
+    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('menu:pull', ['--env', 'staging', '--overwrite'])
     expect(logs.log).toHaveBeenCalledWith('\n→ composer: Composer files need Loopress Full, skipped')
     expect(logs.log).toHaveBeenCalledWith('\n→ API routes: API routes need Loopress Full, skipped')
     vi.mocked(process.cwd).mockRestore()

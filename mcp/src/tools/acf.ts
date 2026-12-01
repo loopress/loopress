@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, registerRollbackTool} from '../lib/resource-tools.js'
+import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -34,10 +34,10 @@ export function registerAcfTools(server: McpServer): void {
     'acf_pull',
     {
       description: 'Pull ACF field groups, post types, taxonomies, and options pages from WordPress into local files.',
-      inputSchema: {env: envFlag, path: pathArg, type: typeFlag},
+      inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg, type: typeFlag},
     },
-    async ({env, path, type}) =>
-      toCallToolResult(unwrap(await runLps(buildArgs(['acf', 'pull'], {env, path, repeatFlags: {type}})))),
+    async ({env, overwrite, path, type}) =>
+      toCallToolResult(unwrap(await runLps(buildArgs(['acf', 'pull'], {env, overwrite, path, repeatFlags: {type}})))),
   )
 
   server.registerTool(

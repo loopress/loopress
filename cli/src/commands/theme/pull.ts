@@ -19,11 +19,13 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps theme pull', '$ lps theme pull --env staging', '$ lps theme pull --dry-run']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
   }
 
   async run(): Promise<PullResult> {
     const argv = ['--env', this.siteConfig.name]
     if (this.dryRun) argv.push('--dry-run')
+    if (this.overwrite) argv.push('--overwrite')
 
     const results: PullTargetResult[] = []
     for (const target of PULL_TARGETS) {

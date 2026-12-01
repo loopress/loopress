@@ -22,6 +22,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps menu pull']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
     ...LoopressCommand.yesFlag,
   }
 

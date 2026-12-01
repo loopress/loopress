@@ -25,6 +25,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps theme style pull']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
   }
 
   async run(): Promise<ThemeStylePullResult> {
@@ -37,6 +38,8 @@ export default class Pull extends LoopressCommand {
     const {id, stylesheet} = await getActiveThemeGlobalStyles(this.wp)
     const item = await this.wp.get<GlobalStylesRecord>(globalStylesEndpoint(id))
     const file = join(dir, themeStylesFileName(stylesheet))
+
+    this.guardLocalChanges([file])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would pull Global Styles for "${stylesheet}" to ${file}`)

@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {confirmTokenFlag, envFlag, PREVIEW_SUFFIX, registerRollbackTool} from '../lib/resource-tools.js'
+import {confirmTokenFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -29,8 +29,8 @@ export function registerAppTools(server: McpServer): void {
 
   server.registerTool(
     'app_pull',
-    {description: 'Pull single-page app bundles from WordPress into local files.', inputSchema: {env: envFlag, path: pathArg}},
-    async ({env, path}) => toCallToolResult(unwrap(await runLps(buildArgs(['app', 'pull'], {env, path})))),
+    {description: 'Pull single-page app bundles from WordPress into local files.', inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg}},
+    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runLps(buildArgs(['app', 'pull'], {env, overwrite, path})))),
   )
 
   server.registerTool(

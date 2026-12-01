@@ -23,6 +23,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps plugin pull', '$ lps plugin pull --env production --plugin query-monitor']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
     ...LoopressCommand.yesFlag,
     plugin: Flags.string({
       description: 'Start tracking this installed plugin too, without asking (repeatable)',
@@ -55,6 +56,8 @@ export default class Pull extends LoopressCommand {
     )
 
     const {added, merged, updated} = mergePluginManifest(this.localConfig.plugins ?? {}, pins)
+
+    this.guardLocalChanges(['loopress.json'])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would write ${Object.keys(merged).length} plugins to loopress.json`)

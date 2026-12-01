@@ -38,6 +38,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps snippet pull', '$ lps snippet pull ./snippets']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
     ...LoopressCommand.yesFlag,
   }
 

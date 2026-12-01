@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, PREVIEW_SUFFIX, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
+import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -58,8 +58,8 @@ export function registerThemeTools(server: McpServer): void {
     },
   ]
   for (const {command, description, name} of pulls) {
-    server.registerTool(name, {description, inputSchema: {env: envFlag}}, async ({env}) =>
-      toCallToolResult(unwrap(await runLps(buildArgs(command, {env})))),
+    server.registerTool(name, {description, inputSchema: {env: envFlag, overwrite: pullOverwriteFlag}}, async ({env, overwrite}) =>
+      toCallToolResult(unwrap(await runLps(buildArgs(command, {env, overwrite})))),
     )
   }
 

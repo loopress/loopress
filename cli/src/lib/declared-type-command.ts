@@ -145,7 +145,7 @@ export function declaredPullCommand(spec: DeclaredTypeSpec, description: string)
     static override description = description
     static override enableJsonFlag = true
     static override examples = [`$ lps ${spec.cliName} pull`]
-    static override flags = {...LoopressCommand.dryRunFlag, ...LoopressCommand.yesFlag}
+    static override flags = {...LoopressCommand.dryRunFlag, ...LoopressCommand.overwriteFlag, ...LoopressCommand.yesFlag}
 
     async run(): Promise<PullResult> {
       const {args} = await this.parse(DeclaredPull)

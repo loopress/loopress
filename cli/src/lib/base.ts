@@ -17,6 +17,7 @@ import {activateExclusions} from './exclude.js'
 import {findOrphanedFiles, findUnpushedFiles, type OrphanMatcher} from './find-orphaned-files.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
+import {findLocalChanges} from './local-changes.js'
 import {errorMessage} from './narrow.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 import {isAppPasswordStale, rotateAppPassword} from './rotate-app-password.js'
@@ -44,6 +45,9 @@ export function listrRenderer(silent: boolean): 'default' | 'silent' | 'simple' 
 // The pull itself warns about unreadable files.
 const noWarn = (): void => {/* warned by the pull itself */}
 
+// Said once per process, however many resources an aggregate pull goes through.
+let noGitNoticeShown = false
+
 export abstract class LoopressCommand extends Command {
   // On every subclass without opt-in. Without it, commands target the "local" environment, so
   // reaching a remote site is always spelled out in the command itself.
@@ -64,6 +68,13 @@ export abstract class LoopressCommand extends Command {
   // `siteConfig` is then undefined when none resolves (like `lps validate`, `lps plugin outdated`).
   static optionalEnvironment = false
 
+  // Opt-in on every pull: without it, a pull refuses to write over uncommitted local changes.
+  static overwriteFlag = {
+    overwrite: Flags.boolean({
+      description: 'Pull even over files with uncommitted changes (Git cannot bring them back)',
+    }),
+  }
+
   // Opt-in on push, pull, diff and promote: a resource the project uses but the site can't hold
   // (see lib/capabilities.ts) is reported skipped, with a final warning, instead of failing the run.
   static skipUnsupportedFlag = {
@@ -79,7 +90,7 @@ export abstract class LoopressCommand extends Command {
   protected dryRun = false
 
   protected localConfig: LoopressLocalConfig = {}
-  // Set by PushCommand's --overwrite, see PushCommand.guardOutsideEdits.
+  // Set by --overwrite: PushCommand.guardOutsideEdits, and the local changes guard of every pull.
   protected overwrite = false
   // Set by PushCommand's hidden --production-confirmed, see there.
   protected productionConfirmed = false
@@ -164,6 +175,33 @@ export abstract class LoopressCommand extends Command {
 
     this.pendingSeen.set(resource, {extraStateIds: new Set(), keys: new Set([...keep].map((key) => `${scope}${key}`)), ...(scope && {scope})})
     return orphans
+  }
+
+  // Rule 6: a pull rewrites files Git may not have, so it stops before any write when `paths`
+  // hold uncommitted changes, unless --overwrite. A dry run lists them and refuses nothing.
+  // Outside a Git repository there is no undo to protect: said once, then the pull goes on.
+  protected guardLocalChanges(paths: string[]): void {
+    if (this.overwrite) return
+
+    const {dirty, status} = findLocalChanges(paths)
+    if (status === 'no-git') {
+      if (!noGitNoticeShown) {
+        noGitNoticeShown = true
+        this.log('Not in a Git repository (or git is missing): local changes are not checked before pulling, and a pull cannot be undone.')
+      }
+
+      return
+    }
+
+    if (dirty.length === 0) return
+
+    const list = `${pluralize(dirty.length, 'file')} with uncommitted changes: ${dirty.join(', ')}`
+    if (this.dryRun) {
+      this.log(`[dry-run] This pull would be refused, ${list}. Commit or stash them, or pass --overwrite.`)
+      return
+    }
+
+    this.error(`Refusing to pull over ${list}. Commit or stash them, or pass --overwrite to replace them.`)
   }
 
   override async init(): Promise<void> {
@@ -283,6 +321,7 @@ export abstract class LoopressCommand extends Command {
     },
   ): Promise<void> {
     if (this.dryRun) {
+      this.guardLocalChanges([dir])
       this.log(`[dry-run] ${options.dryRunMessage}`)
       if (orphans.length > 0) {
         this.log(`[dry-run] Would remove ${pluralize(orphans.length, 'local file')} ${options.orphanReason}: ${orphans.join(', ')}`)
@@ -291,6 +330,7 @@ export abstract class LoopressCommand extends Command {
       return
     }
 
+    this.guardLocalChanges([dir])
     if (options.alwaysCreateDir === true || items.length > 0) await mkdir(dir, {recursive: true})
 
     await withoutSpinner(async () => {

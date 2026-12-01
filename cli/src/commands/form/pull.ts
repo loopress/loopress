@@ -20,6 +20,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps form pull']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
     ...LoopressCommand.yesFlag,
   }
 
