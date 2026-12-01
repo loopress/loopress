@@ -228,7 +228,9 @@ describe('app rollback', () => {
     expect(site.records.blog).toBeDefined()
 
     const warn = vi.fn()
-    const result = await command(ConcreteRollback, wp, warn).run()
+    const confirming = command(ConcreteRollback, wp, warn)
+    Object.assign(confirming, {yes: true})
+    const result = await confirming.run()
 
     expect(result.status).toBe('success')
     expect(wp.delete.mock.calls).toEqual([['loopress/v1/apps/blog']])
@@ -248,7 +250,7 @@ describe('app rollback', () => {
     await push(wp)
 
     const rollback = command(ConcreteRollback, wp)
-    Object.assign(rollback, {yes: true})
+    Object.assign(rollback, {overwrite: true, yes: true})
     await rollback.run()
 
     expect(wp.delete).not.toHaveBeenCalled()
@@ -266,7 +268,7 @@ describe('app rollback', () => {
 
     const warn = vi.fn()
     const rollback = command(ConcreteRollback, wp, warn)
-    Object.assign(rollback, {yes: true})
+    Object.assign(rollback, {overwrite: true, yes: true})
     const result = await rollback.run()
 
     expect(result.status).toBe('success')

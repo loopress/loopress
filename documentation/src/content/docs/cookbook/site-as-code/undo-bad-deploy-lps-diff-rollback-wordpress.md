@@ -201,7 +201,7 @@ Your local files are not changed by a rollback. Fix `menus/main.json` in Git (`g
 
 ## Good to know
 
-- **If the site changed after the push you are undoing**, the rollback shows the difference and stops: pass `--yes` to roll back anyway. Nothing is overwritten by surprise, in either direction.
+- **If the site changed after the push you are undoing**, the rollback shows the difference and stops: pass `--overwrite` to roll back anyway. Nothing is overwritten by surprise, in either direction.
 - **A rollback creates and updates, it does not delete.** An object created by the push you undo stays, and the command warns about it. Remove it by hand if it should go.
 - **Snapshots live on the machine that pushed**, in a folder Git ignores, and the last 10 are kept. A push run in CI saves its snapshot on the runner and loses it with the job: to undo a CI deploy, revert the commit and let the pipeline push again.
 - **`lps diff` in CI** exits `1` whenever the site and your files differ, including for the change you are about to deploy, so it cannot be an unconditional gate before the deploy job: it would block every normal deploy. It tells you the two sides differ, not who changed what. Use it on a schedule against the deployed branch to spot outside edits, where there should be no pending change. For all resources at once, drop `--only menu`, see [`lps diff`](/workflow/#lps-diff).

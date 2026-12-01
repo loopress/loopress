@@ -88,13 +88,14 @@ export function registerRollbackTool(
         confirmToken: confirmTokenFlag,
         env: envFlag,
         list: z.boolean().optional().describe('List available snapshots instead of rolling back'),
+        overwrite: overwriteFlag,
         ...pathArg,
         ...forceArg,
         to: z.string().optional().describe('Roll back to this snapshot id instead of the most recent one (see list: true)'),
       },
     },
-    async ({confirmToken, env, force: forced, list, path, to}: {confirmToken?: string; env?: string; force?: boolean; list?: boolean; path?: string; to?: string}) => {
-      const args = buildArgs([...resource.split(' '), 'rollback'], {env, path})
+    async ({confirmToken, env, force: forced, list, overwrite, path, to}: {confirmToken?: string; env?: string; force?: boolean; list?: boolean; overwrite?: boolean; path?: string; to?: string}) => {
+      const args = buildArgs([...resource.split(' '), 'rollback'], {env, overwrite, path})
       if (forced) args.push('--force')
 
       if (list) {
@@ -103,8 +104,9 @@ export function registerRollbackTool(
       }
 
       if (to) args.push('--to', to)
-      // --yes: the confirmToken handshake below is the actual approval gate, same reasoning as
-      // rm above.
+      // --yes only skips the prompts (the list of what a rollback deletes): the confirmToken
+      // handshake below is the actual approval gate, same reasoning as rm above. It no longer
+      // overrides the outside change check, `overwrite` does.
       args.push('--yes')
       const result = timeoutMs === undefined
         ? await runMutatingTool(`${toolName}_rollback`, args, confirmToken)

@@ -44,7 +44,7 @@ describe('theme template rollback', () => {
   function command<T extends {run(): Promise<unknown>}>(Command: new (argv: string[], config: typeof fakeOclifConfig) => T, argv: string[], wp: ReturnType<typeof fakeSite>, warn = vi.fn()): T {
     const cmd = new Command(argv, fakeOclifConfig)
     silenceLogs(cmd as unknown as LoopressCommand)
-    Object.assign(cmd, {dryRun: false, localConfig: {rootDir: dir}, async recordSuccess() {}, siteConfig: makeEnv('staging'), warn, wpClient: wp, yes: false})
+    Object.assign(cmd, {dryRun: false, localConfig: {rootDir: dir}, async recordSuccess() {}, siteConfig: makeEnv('staging'), warn, wpClient: wp, yes: true})
     return cmd
   }
 
@@ -121,7 +121,7 @@ describe('theme template rollback', () => {
     wp.put.mockClear()
 
     const cmd = command(ConcreteRollback, ['--yes'], wp)
-    Object.assign(cmd, {yes: true})
+    Object.assign(cmd, {overwrite: true, yes: true})
 
     await expect(cmd.run()).rejects.toThrow(/snapshot is of tt5-loopress, the child theme of the active theme is now tt4-loopress/u)
     expect(wp.put).not.toHaveBeenCalled()

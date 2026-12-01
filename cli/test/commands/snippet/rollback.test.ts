@@ -37,8 +37,8 @@ async function wait(ms: number): Promise<void> {
 const ConcreteRollback = Rollback as unknown as CommandClass<Omit<LoopressCommand, 'run'> & {run(): Promise<RollbackResult>}>
 
 class TestRollback extends ConcreteRollback {
-  setup(siteConfig: EnvironmentConfig, options: {dryRun?: boolean | undefined; yes?: boolean | undefined} = {}) {
-    Object.assign(this, {dryRun: options.dryRun ?? false, localConfig: {rootDir}, siteConfig, yes: options.yes ?? false})
+  setup(siteConfig: EnvironmentConfig, options: {dryRun?: boolean | undefined; overwrite?: boolean | undefined; yes?: boolean | undefined} = {}) {
+    Object.assign(this, {dryRun: options.dryRun ?? false, localConfig: {rootDir}, overwrite: options.overwrite ?? false, siteConfig, yes: options.yes ?? false})
   }
 }
 
@@ -81,10 +81,10 @@ function remoteRow(id: number, overrides: Partial<Record<string, unknown>> = {})
 function make(
   argv: string[],
   get: ReturnType<typeof vi.fn>,
-  options: {dryRun?: boolean; siteConfig?: EnvironmentConfig; yes?: boolean} = {},
+  options: {dryRun?: boolean; overwrite?: boolean; siteConfig?: EnvironmentConfig; yes?: boolean} = {},
 ) {
   const cmd = new TestRollback(argv, fakeOclifConfig)
-  cmd.setup(options.siteConfig ?? makeEnv('staging', 'https://staging.acme.com'), {dryRun: options.dryRun, yes: options.yes})
+  cmd.setup(options.siteConfig ?? makeEnv('staging', 'https://staging.acme.com'), {dryRun: options.dryRun, overwrite: options.overwrite, yes: options.yes})
   const logs = silenceLogs(cmd)
   ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
   return {cmd, logs}
@@ -257,7 +257,7 @@ describe('snippet rollback', () => {
     expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
   })
 
-  it('rejects a rollback when the environment drifted since the push, without --yes, non-interactively', async () => {
+  it('rejects a rollback when the environment drifted since the push, without --overwrite, non-interactively', async () => {
     await writeSnapshot({
       afterState: new Map([['7', canonical({name: 'Expected after push'})]]),
       beforeState: new Map([['7', canonical({name: 'Before push'})]]),
@@ -270,12 +270,12 @@ describe('snippet rollback', () => {
     const {cmd} = make([], get)
 
     await expect(cmd.run()).rejects.toThrow(
-      'The environment has changed since this snapshot was taken. Re-run with --yes to roll back anyway (overwriting those later changes).',
+      'The environment has changed outside Loopress since this snapshot was taken. Re-run with --overwrite to roll back anyway (overwriting those later changes).',
     )
     expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
   })
 
-  it('rolls back despite drift when --yes is passed', async () => {
+  it('rolls back despite drift when --overwrite is passed', async () => {
     await writeSnapshot({
       afterState: new Map([['7', canonical({name: 'Expected after push'})]]),
       beforeState: new Map([['7', canonical({name: 'Before push'})]]),
@@ -285,7 +285,7 @@ describe('snippet rollback', () => {
     })
     const get = vi.fn(async () => [remoteRow(7, {name: 'Changed by someone else'})])
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-    const {cmd} = make(['--yes'], get, {yes: true})
+    const {cmd} = make(['--overwrite'], get, {overwrite: true})
 
     const result = await cmd.run()
 
@@ -368,7 +368,7 @@ describe('snippet rollback', () => {
     })
     const get = vi.fn(async () => [remoteRow(7, {name: 'Changed by someone else'})])
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-    const {cmd} = make(['--yes'], get, {yes: true})
+    const {cmd} = make(['--overwrite'], get, {overwrite: true})
 
     const result = await cmd.run()
 
@@ -475,7 +475,7 @@ describe('snippet rollback', () => {
       })
       const get = vi.fn(async () => [remoteRow(7, {name: 'Changed by someone else'}), remoteRow(9, {name: 'New'})])
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-      const {cmd, logs} = make(['--yes'], get, {yes: true})
+      const {cmd, logs} = make(['--overwrite'], get, {overwrite: true})
 
       await cmd.run()
       const output = lines(logs)
@@ -581,7 +581,7 @@ describe('snippet rollback', () => {
 
       expect(confirm).toHaveBeenCalledWith({
         default: false,
-        message: 'The environment has changed since this snapshot was taken. Roll back anyway, overwriting those later changes?',
+        message: 'The environment has changed outside Loopress since this snapshot was taken. Roll back anyway, overwriting those later changes?',
       })
       expect(result.status).toBe('success')
     })

@@ -56,12 +56,12 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `api_pull` | No | Pull custom API route files from WordPress |
 | `api_list` | No | List custom API route files currently on WordPress (flags each route `public` when it needs no authentication) |
 | `api_rm` | Yes | Remove one custom API route file from WordPress |
-| `api_rollback` | Yes | Restore API route files to the snapshot saved automatically before an earlier `api_push` (`list` shows what's available) |
+| `api_rollback` | Yes | Restore API route files to the snapshot saved automatically before an earlier `api_push`, deleting what that push added (`list` shows what's available) |
 | `hook_push` | Yes | Push local hook files to WordPress (also removes server-side files absent locally, `noPrune` keeps them) |
 | `hook_pull` | No | Pull hook files from WordPress |
 | `hook_list` | No | List hook files (WordPress actions, filters, and cron jobs) currently on WordPress |
 | `hook_rm` | Yes | Remove one hook file (action, filter, cron) from WordPress |
-| `hook_rollback` | Yes | Restore hook files to the snapshot saved automatically before an earlier `hook_push` (`list` shows what's available) |
+| `hook_rollback` | Yes | Restore hook files to the snapshot saved automatically before an earlier `hook_push`, deleting what that push added (`list` shows what's available) |
 | `block_push` | Yes | Push local dynamic blocks (`blocks/<slug>/` folders) to WordPress |
 | `block_pull` | No | Pull dynamic blocks from WordPress |
 | `block_list` | No | List the dynamic blocks Loopress registers, with their load and render errors |

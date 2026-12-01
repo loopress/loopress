@@ -139,6 +139,29 @@ for (const kind of ['api', 'hook'] as const) {
       await runCli([kind, 'rm', filename, '--yes'])
     })
 
+    test('rollback deletes the file the last push added, listed first, and --dry-run deletes nothing', async ({projectDir, runCli}) => {
+      const stamp = stampOf()
+      const filename = `e2e-rollback-added-${stamp}`
+      writeFile(projectDir, kind, filename, source(kind, stamp, 'one'))
+      expect((await runCli([kind, 'push'])).exitCode).toBe(0)
+      expect((await runCli([kind, 'list'])).stdout).toContain(filename)
+
+      const dryRun = await runCli([kind, 'rollback', '--dry-run'])
+      expect(dryRun.exitCode, output(dryRun)).toBe(0)
+      expect(output(dryRun)).toContain(`Would remove what that push created: ${filename}`)
+      expect((await runCli([kind, 'list'])).stdout).toContain(filename)
+
+      const refused = await runCli([kind, 'rollback'])
+      expect(refused.exitCode).not.toBe(0)
+      expect(output(refused)).toContain('Re-run with --yes to confirm')
+      expect((await runCli([kind, 'list'])).stdout).toContain(filename)
+
+      const rollback = await runCli([kind, 'rollback', '--yes'])
+      expect(rollback.exitCode, output(rollback)).toBe(0)
+      expect(output(rollback)).toContain(`Removes what that push created: ${filename}`)
+      expect((await runCli([kind, 'list'])).stdout).not.toContain(filename)
+    })
+
     test('push prunes the server files absent locally by default: listed in --dry-run, kept with --no-prune, restored by rollback', async ({
       projectDir,
       runCli,
