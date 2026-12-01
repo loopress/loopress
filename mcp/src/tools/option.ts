@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, registerRollbackTool} from '../lib/resource-tools.js'
+import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -30,9 +30,9 @@ export function registerOptionTools(server: McpServer): void {
     'option_pull',
     {
       description: 'Refresh locally tracked options from WordPress. Options not yet tracked are never pulled, use option_add for those first.',
-      inputSchema: {env: envFlag, path: pathArg},
+      inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg},
     },
-    async ({env, path}) => toCallToolResult(unwrap(await runLps(buildArgs(['option', 'pull'], {env, path})))),
+    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runLps(buildArgs(['option', 'pull'], {env, overwrite, path})))),
   )
 
   server.registerTool(

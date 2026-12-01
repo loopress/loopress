@@ -16,6 +16,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps theme version pull']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
   }
 
   async run(): Promise<PullResult> {
@@ -32,6 +33,8 @@ export default class Pull extends LoopressCommand {
     if (unversioned.length > 0) this.log(`  - Skipped: ${unversioned.join(', ')} (no version to pin)`)
 
     const {added, merged, updated} = mergePluginManifest(this.localConfig.themes ?? {}, incoming)
+
+    this.guardLocalChanges(['loopress.json'])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would write ${Object.keys(merged).length} themes to loopress.json`)

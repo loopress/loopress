@@ -13,6 +13,12 @@ export const confirmTokenFlag = z
   .optional()
   .describe('Token from a prior preview call of this same tool, to apply it for real')
 
+// On every pull: it refuses to write over files with uncommitted changes (`lps <resource> pull --overwrite`).
+export const pullOverwriteFlag = z
+  .boolean()
+  .optional()
+  .describe('Pull even over files with uncommitted changes, which the pull otherwise refuses, naming them. Git cannot bring them back')
+
 // On every push that checks for changes made on the site outside Loopress (`lps <resource> push --overwrite`).
 export const overwriteFlag = z
   .boolean()
@@ -185,8 +191,8 @@ export function registerResourceTools(
 
   server.registerTool(
     `${resource}_pull`,
-    {description: descriptions.pull, inputSchema: {env: envFlag, path: pathArg}},
-    async ({env, path}) => toCallToolResult(unwrap(await runLps(buildArgs([resource, 'pull'], {env, path})))),
+    {description: descriptions.pull, inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg}},
+    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runLps(buildArgs([resource, 'pull'], {env, overwrite, path})))),
   )
 
   server.registerTool(

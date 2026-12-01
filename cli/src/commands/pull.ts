@@ -1,3 +1,5 @@
+import {join} from 'node:path'
+
 import {LoopressCommand} from '../lib/base.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../lib/capabilities.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
@@ -56,6 +58,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps pull', '$ lps pull --env staging', '$ lps pull --dry-run']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
     ...LoopressCommand.yesFlag,
     ...LoopressCommand.skipUnsupportedFlag,
   }
@@ -73,6 +76,7 @@ export default class Pull extends LoopressCommand {
     const results: PullTargetResult[] = []
 
     const capabilities = await this.capabilities()
+    this.guardLocalChanges(this.localChangePaths())
     // Before the targets: `plugin:pull` rewrites loopress.json from its own read of it.
     await this.recordRuntime(capabilities)
     for (const target of PULL_TARGETS) {
@@ -121,6 +125,9 @@ export default class Pull extends LoopressCommand {
     const argv = ['--env', this.siteConfig.name]
     if (this.dryRun) argv.push('--dry-run')
     if (this.yes && target.supportsYes) argv.push('--yes')
+    // The check ran once for the whole pull, and the runtime written to loopress.json just before
+    // would trip every target's own. Global Styles keeps its own: its file is not in that check.
+    if (this.overwrite || target.commandId !== 'theme:style:pull') argv.push('--overwrite')
     return argv
   }
 
@@ -132,6 +139,18 @@ export default class Pull extends LoopressCommand {
     } catch {
       return undefined
     }
+  }
+
+  // What the targets write, for the one local changes check (the Global Styles file is left to its
+  // own command, the theme directory holds much more than it).
+  private localChangePaths(): string[] {
+    const kinds: ResourceDirKind[] = ['cpt', 'taxonomy', 'meta', 'role', 'acf', 'api', 'hooks', 'block', 'form', 'pattern', 'menu', 'options', 'snippets']
+    return [
+      ...kinds.map((kind) => resolveResourceDir(kind, this.localConfig)),
+      join(this.rootDir, 'composer.json'),
+      join(this.rootDir, 'composer.lock'),
+      'loopress.json',
+    ]
   }
 
   // Composer has no directory: counted as unused, see missingFor.

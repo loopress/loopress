@@ -24,7 +24,7 @@ export default class Pull extends LoopressCommand {
   static override description = 'Pull the dynamic blocks Loopress registers on WordPress into blocks/<slug>/ folders'
   static override enableJsonFlag = true
   static override examples = ['$ lps block pull']
-  static override flags = {...LoopressCommand.dryRunFlag, ...LoopressCommand.yesFlag}
+  static override flags = {...LoopressCommand.dryRunFlag, ...LoopressCommand.overwriteFlag, ...LoopressCommand.yesFlag}
 
   async run(): Promise<PullResult> {
     const {args} = await this.parse(Pull)
@@ -44,6 +44,8 @@ export default class Pull extends LoopressCommand {
     const remoteSlugs = new Set(remote.map((block) => block.slug))
     const orphans = (await readLocalBlocks(path)).blocks.map((block) => block.slug).filter((slug) => !remoteSlugs.has(slug))
     const pulled = remote.map((block) => block.slug)
+
+    this.guardLocalChanges([path])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would pull ${pluralize(remote.length, 'block')} to ${path}`)

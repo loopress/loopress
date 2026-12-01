@@ -19,6 +19,7 @@ export default class Pull extends LoopressCommand {
   static override examples = ['$ lps acf pull', '$ lps acf pull --type field-groups']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
     ...LoopressCommand.yesFlag,
     type: Flags.option({description: 'Limit to specific ACF object types', multiple: true, options: ACF_OBJECT_TYPES})(),
   }

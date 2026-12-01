@@ -59,22 +59,22 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | Tool | Mutating | Args | Description |
 |------|----------|------|-------------|
 | `snippet_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmToken?` | Push local snippet files to WordPress (also deletes site snippets not present locally, `noPrune` keeps them) |
-| `snippet_pull` | No | `env?`, `path?` | Pull snippets from WordPress into local files |
+| `snippet_pull` | No | `env?`, `overwrite?`, `path?` | Pull snippets from WordPress into local files |
 | `snippet_list` | No | `env?` | List snippets currently on WordPress |
 | `snippet_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one snippet from WordPress by id |
 | `snippet_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore snippets to the snapshot saved automatically before an earlier `snippet_push` (`list` shows what's available) |
 | `api_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmToken?` | Push local custom API route files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
-| `api_pull` | No | `env?`, `path?` | Pull custom API route files from WordPress |
+| `api_pull` | No | `env?`, `overwrite?`, `path?` | Pull custom API route files from WordPress |
 | `api_list` | No | `env?` | List custom API route files currently on WordPress (flags each route `public`) |
 | `api_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one custom API route file from WordPress |
 | `api_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore API route files to the snapshot saved automatically before an earlier `api_push` (`list` shows what's available) |
 | `hook_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmToken?` | Push local hook files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
-| `hook_pull` | No | `env?`, `path?` | Pull hook files from WordPress |
+| `hook_pull` | No | `env?`, `overwrite?`, `path?` | Pull hook files from WordPress |
 | `hook_list` | No | `env?` | List hook files (WordPress actions, filters, and cron jobs) currently on WordPress |
 | `hook_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one hook file (action, filter, cron) from WordPress |
 | `hook_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore hook files to the snapshot saved automatically before an earlier `hook_push` (`list` shows what's available) |
 | `block_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push local dynamic blocks (`blocks/<slug>/` folders) to WordPress |
-| `block_pull` | No | `env?`, `path?` | Pull dynamic blocks from WordPress |
+| `block_pull` | No | `env?`, `overwrite?`, `path?` | Pull dynamic blocks from WordPress |
 | `block_list` | No | `env?` | List the dynamic blocks Loopress registers, with their load and render errors |
 | `block_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one dynamic block from WordPress |
 | `block_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore dynamic blocks to the snapshot saved automatically before an earlier `block_push` (`list` shows what's available) |
@@ -85,56 +85,56 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `theme_template_list` | No | `env?` | Show the Loopress child theme: active or not, its templates and parts, and Site Editor edits |
 | `theme_template_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore the Loopress child theme (templates, parts, theme CSS) to the snapshot saved automatically before an earlier `theme_template_push`, removing what that push added (`list` shows what's available) |
 | `app_push` | Yes | `env?`, `name?`, `noBuild?`, `confirmToken?` | Build (package.json `build` script) and push single-page app bundles (`apps/<name>/dist/`) to WordPress |
-| `app_pull` | No | `env?`, `path?` | Pull single-page app bundles from WordPress into local files |
+| `app_pull` | No | `env?`, `overwrite?`, `path?` | Pull single-page app bundles from WordPress into local files |
 | `app_list` | No | `env?` | List single-page apps currently deployed to WordPress |
 | `app_rm` | Yes | `env?`, `name`, `confirmToken?` | Remove a single-page app from WordPress |
 | `app_rollback` | Yes | `env?`, `list?`, `to?`, `confirmToken?` | Restore app builds to the snapshot saved automatically before an earlier `app_push` (`list` shows what's available) |
 | `acf_push` | Yes | `env?`, `path?`, `type?`, `overwrite?`, `confirmToken?` | Push local ACF field groups, post types, taxonomies and options pages to WordPress |
-| `acf_pull` | No | `env?`, `path?`, `type?` | Pull ACF objects from WordPress into local files |
+| `acf_pull` | No | `env?`, `overwrite?`, `path?`, `type?` | Pull ACF objects from WordPress into local files |
 | `acf_list` | No | `env?`, `type?` | List ACF objects currently on WordPress |
 | `acf_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore ACF objects to the snapshot saved automatically before an earlier `acf_push` (`list` shows what's available) |
 | `menu_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push local nav menus and the active theme menu locations to WordPress |
-| `menu_pull` | No | `env?`, `path?` | Pull nav menus and the active theme menu locations from WordPress into local files |
+| `menu_pull` | No | `env?`, `overwrite?`, `path?` | Pull nav menus and the active theme menu locations from WordPress into local files |
 | `menu_list` | No | `env?` | List nav menus and the active theme menu locations currently on WordPress |
 | `menu_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore nav menus and menu locations to the snapshot saved automatically before an earlier `menu_push` (`list` shows what's available) |
 | `cpt_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push local `cpt/<slug>.json` custom post types to WordPress (create or update only) |
-| `cpt_pull` | No | `env?`, `path?` | Pull the custom post types Loopress manages into `cpt/<slug>.json` files |
+| `cpt_pull` | No | `env?`, `overwrite?`, `path?` | Pull the custom post types Loopress manages into `cpt/<slug>.json` files |
 | `cpt_list` | No | `env?` | List the post types registered on WordPress and where each comes from |
 | `cpt_rm` | Yes | `slug`, `env?`, `confirmToken?` | Stop registering a Loopress custom post type (its posts stay in the database, hidden) |
 | `cpt_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore custom post types to the snapshot saved automatically before an earlier `cpt_push` (`list` shows what's available) |
 | `taxonomy_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push local `taxonomies/<slug>.json` taxonomies to WordPress (create or update only, never their terms) |
-| `taxonomy_pull` | No | `env?`, `path?` | Pull the taxonomies Loopress manages into `taxonomies/<slug>.json` files |
+| `taxonomy_pull` | No | `env?`, `overwrite?`, `path?` | Pull the taxonomies Loopress manages into `taxonomies/<slug>.json` files |
 | `taxonomy_list` | No | `env?` | List the taxonomies registered on WordPress, where each comes from and the post types it attaches to |
 | `taxonomy_rm` | Yes | `slug`, `env?`, `confirmToken?` | Stop registering a Loopress taxonomy (its terms stay in the database, hidden) |
 | `taxonomy_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore taxonomies to the snapshot saved automatically before an earlier `taxonomy_push` (`list` shows what's available) |
 | `meta_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push local `meta/<post-type>.json` meta keys to WordPress (create or update only, never their values) |
-| `meta_pull` | No | `env?`, `path?` | Pull the post meta keys Loopress manages into `meta/<post-type>.json` files |
+| `meta_pull` | No | `env?`, `overwrite?`, `path?` | Pull the post meta keys Loopress manages into `meta/<post-type>.json` files |
 | `meta_list` | No | `env?` | List the meta keys registered for each post type on WordPress, and whether Loopress declares them |
 | `meta_rm` | Yes | `slug`, `env?`, `confirmToken?` | Stop registering the Loopress meta keys of one post type (their values stay in the database) |
 | `meta_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore post meta keys to the snapshot saved automatically before an earlier `meta_push` (`list` shows what's available) |
 | `role_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push local `roles/<slug>.json` roles to WordPress (create or update only, never changes which users have them) |
-| `role_pull` | No | `env?`, `path?` | Pull the roles Loopress manages into `roles/<slug>.json` files |
+| `role_pull` | No | `env?`, `overwrite?`, `path?` | Pull the roles Loopress manages into `roles/<slug>.json` files |
 | `role_list` | No | `env?` | List the user roles on WordPress, where each comes from and how many users have it |
 | `role_rm` | Yes | `slug`, `env?`, `confirmToken?` | Stop registering a Loopress role (its users keep it, with no capability) |
 | `role_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore roles to the snapshot saved automatically before an earlier `role_push` (`list` shows what's available) |
 | `pattern_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push local `patterns/<slug>.html` block patterns to WordPress, registered as `loopress/<slug>` (create or update only) |
-| `pattern_pull` | No | `env?`, `path?` | Pull the block patterns Loopress manages into `patterns/<slug>.html` files |
+| `pattern_pull` | No | `env?`, `overwrite?`, `path?` | Pull the block patterns Loopress manages into `patterns/<slug>.html` files |
 | `pattern_list` | No | `env?` | List the block patterns registered by Loopress, the theme and plugins |
 | `pattern_rm` | Yes | `slug`, `env?`, `confirmToken?` | Stop registering a Loopress block pattern (references to it render nothing) |
 | `pattern_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore block patterns to the snapshot saved automatically before an earlier `pattern_push` (`list` shows what's available) |
 | `option_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push locally tracked, non-readonly options to WordPress |
-| `option_pull` | No | `env?`, `path?` | Refresh locally tracked options from WordPress |
+| `option_pull` | No | `env?`, `overwrite?`, `path?` | Refresh locally tracked options from WordPress |
 | `option_list` | No | `env?`, `noCore?` | List WordPress option names and autoload flags currently on the site (names only, never values) |
 | `option_add` | No | `env?`, `name` | Fetch a WordPress option by name and start tracking it locally |
 | `option_rm` | Yes | `env?`, `name`, `path?`, `localOnly?`, `confirmToken?` | Stop tracking an option locally and delete it from WordPress (`localOnly` skips the delete) |
 | `option_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore tracked options to the snapshot saved automatically before an earlier `option_push` (`list` shows what's available) |
 | `form_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push local form files to WordPress |
-| `form_pull` | No | `env?`, `path?` | Pull forms from WordPress into local files |
+| `form_pull` | No | `env?`, `overwrite?`, `path?` | Pull forms from WordPress into local files |
 | `form_list` | No | `env?` | List forms currently on WordPress |
 | `form_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore forms to the snapshot saved automatically before an earlier `form_push` (`list` shows what's available) |
 | `plugin_add` | No | `slug`, `version?` | Add a WordPress.org plugin to `loopress.json`, or change its pinned version, plus the plugins it requires (local file only) |
 | `plugin_push` | Yes | `env?`, `force?`, `prune?`, `confirmToken?` | Install WordPress.org plugins to match `loopress.json` (active state included), via Composer + WPackagist |
-| `plugin_pull` | No | `env?`, `plugins?` | Refresh the tracked plugins from WordPress into `loopress.json`, pinned to their live versions; other installed plugins are reported as `untracked` unless named in `plugins` |
+| `plugin_pull` | No | `env?`, `overwrite?`, `plugins?` | Refresh the tracked plugins from WordPress into `loopress.json`, pinned to their live versions; other installed plugins are reported as `untracked` unless named in `plugins` |
 | `plugin_rollback` | Yes | `env?`, `list?`, `to?`, `force?`, `confirmToken?` | Restore plugin versions and active state to the snapshot saved automatically before an earlier `plugin_push` (`list` shows what's available, `force` allows a downgrade) |
 | `plugin_status` | No | `env?` | Compare the plugins on WordPress against `loopress.json` and report drift |
 | `plugin_audit` | No | none | Check `loopress.json` plugins for known vulnerabilities and health issues |
@@ -144,18 +144,18 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `theme_version_push` | Yes | `env?`, `force?`, `confirmToken?` | Install WordPress.org themes to match `loopress.json` (never switches the active theme) |
 | `theme_push` | Yes | `env?`, `force?`, `confirmToken?` | Push everything theme related: versions, then templates and parts (skipped without a template, part or CSS directory), then Global Styles (activates the Loopress child when `activateChildTheme` is true) |
 | `theme_version_rollback` | Yes | `env?`, `list?`, `to?`, `force?`, `confirmToken?` | Restore theme versions to the snapshot saved automatically before an earlier `theme_version_push` (`list` shows what's available, `force` allows a downgrade) |
-| `theme_version_pull` | No | `env?` | Pull installed themes from WordPress into `loopress.json`, pinned to their live versions |
-| `theme_pull` | No | `env?` | Pull everything theme related: versions, then Global Styles |
+| `theme_version_pull` | No | `env?`, `overwrite?` | Pull installed themes from WordPress into `loopress.json`, pinned to their live versions |
+| `theme_pull` | No | `env?`, `overwrite?` | Pull everything theme related: versions, then Global Styles |
 | `theme_activate` | Yes | `stylesheet?`, `env?`, `confirmToken?` | Activate a theme, the Loopress child theme by default (a child without settings of its own starts from its parent's theme mods and Global Styles) |
 | `theme_status` | No | `env?` | Compare the themes on WordPress against `loopress.json` and report version drift |
 | `theme_style_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmToken?` | Push the local Global Styles file to the active block theme's Site Editor > Styles on WordPress |
-| `theme_style_pull` | No | `env?`, `path?` | Pull the active block theme's Global Styles customizations from WordPress into a local file |
+| `theme_style_pull` | No | `env?`, `overwrite?`, `path?` | Pull the active block theme's Global Styles customizations from WordPress into a local file |
 | `theme_style_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore Global Styles to the snapshot saved automatically before an earlier `theme_style_push` (`list` shows what's available) |
 | `composer_push` | Yes | `env?`, `force?`, `confirmToken?` | Push the PHP libraries of `composer.json` and run Composer on WordPress to resolve and install them |
-| `composer_pull` | No | `env?` | Pull `composer.json`/`composer.lock` from WordPress |
+| `composer_pull` | No | `env?`, `overwrite?` | Pull `composer.json`/`composer.lock` from WordPress |
 | `composer_rollback` | Yes | `env?`, `list?`, `to?`, `force?`, `confirmToken?` | Restore the site's `composer.json` to the snapshot saved automatically before an earlier `composer_push` and run Composer (`list` shows what's available, `force` allows a downgrade) |
 | `push` | Yes | `env?`, `only?`, `skip?`, `overwrite?`, `skipUnsupported?`, `confirmToken?` | Push every local resource to WordPress in one run (`lps push`), or only some of them (`only`, `skip`). Skips what the project does not use, and on Loopress Light what needs Full; refuses before pushing anything when the project uses something the site cannot hold, unless `skipUnsupported` skips it with a warning. |
-| `pull` | No | `env?`, `skipUnsupported?` | Pull every resource from WordPress into local files in one run (`lps pull`). On Loopress Light, Composer is always skipped and the Full-only resources the project does not use are skipped. |
+| `pull` | No | `env?`, `overwrite?`, `skipUnsupported?` | Pull every resource from WordPress into local files in one run (`lps pull`). On Loopress Light, Composer is always skipped and the Full-only resources the project does not use are skipped. |
 | `promote` | Yes | `from`, `to`, `overwrite?`, `skipUnsupported?`, `confirmToken?` | Copy every tracked resource from one environment to another, pulling from `from` then pushing to `to` (`lps promote`) |
 | `content_copy` | Yes | `from`, `confirmToken?` | Replace the local site's posts, pages and terms with `from`'s, then push the project to local (`lps content copy`) |
 | `status` | No | `env?` | Show which project and environment the other tools will target |

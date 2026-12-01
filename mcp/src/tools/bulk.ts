@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, skipUnsupportedFlag} from '../lib/resource-tools.js'
+import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, skipUnsupportedFlag} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -64,9 +64,9 @@ export function registerBulkTools(server: McpServer): void {
     {
       description:
         'Pull every tracked resource from WordPress into local files in one run, the equivalent of `lps pull`: composer dependencies, plugins, post types, taxonomies, post meta, roles, ACF, API routes, hooks, forms, patterns, Global Styles, menus, options, and snippets. Global Styles only once the project tracks them, on a block theme. On Loopress Light, composer is always skipped, and the Full-only resources (API routes, hooks, patterns, snippets) are skipped when the project has no directory for them and fail when it does, unless `skipUnsupported` is set: those are then skipped and listed in a warning.',
-      inputSchema: {env: envFlag, skipUnsupported: skipUnsupportedFlag},
+      inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, skipUnsupported: skipUnsupportedFlag},
     },
-    async ({env, skipUnsupported}) =>
-      toCallToolResult(unwrap(await runLps(buildArgs(['pull'], {env, skipUnsupported}), {timeoutMs: BULK_TIMEOUT_MS}))),
+    async ({env, overwrite, skipUnsupported}) =>
+      toCallToolResult(unwrap(await runLps(buildArgs(['pull'], {env, overwrite, skipUnsupported}), {timeoutMs: BULK_TIMEOUT_MS}))),
   )
 }

@@ -34,6 +34,7 @@ export default class ComposerPull extends LoopressCommand {
   static override examples = ['$ lps composer pull', '$ lps composer pull --dry-run']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.overwriteFlag,
   }
 
   async run(): Promise<PullResult> {
@@ -54,6 +55,9 @@ export default class ComposerPull extends LoopressCommand {
     } catch (error) {
       if (!isMissingComposerLock(error)) throw error
     }
+
+    const composerFiles = [join(process.cwd(), this.rootDir, 'composer.json'), join(process.cwd(), this.rootDir, 'composer.lock')]
+    this.guardLocalChanges(composerFiles)
 
     if (this.dryRun) {
       this.log(composerLock ? '[dry-run] Would write composer.json and composer.lock' : '[dry-run] Would write composer.json')

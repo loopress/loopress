@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {confirmTokenFlag, envFlag, PREVIEW_SUFFIX, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
+import {confirmTokenFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -54,11 +54,12 @@ export function registerPluginTools(server: McpServer): void {
         'with their active state. Other installed plugins are listed as `untracked` and left out unless named in `plugins`.',
       inputSchema: {
         env: envFlag,
+        overwrite: pullOverwriteFlag,
         plugins: z.array(z.string()).optional().describe('Installed plugin slugs to start tracking too'),
       },
     },
-    async ({env, plugins}) => {
-      const args = buildArgs(['plugin', 'pull'], {env})
+    async ({env, overwrite, plugins}) => {
+      const args = buildArgs(['plugin', 'pull'], {env, overwrite})
       for (const slug of plugins ?? []) args.push('--plugin', slug)
       return toCallToolResult(unwrap(await runLps(args)))
     },
