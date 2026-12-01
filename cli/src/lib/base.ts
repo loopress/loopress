@@ -109,12 +109,12 @@ export abstract class LoopressCommand extends Command {
 
   protected get wp(): WpClient {
     if (!this.wpClient) {
-      const {token, url} = this.siteConfig
-      if (!token) {
+      const {appPassword, url} = this.siteConfig
+      if (!appPassword) {
         this.error(`No credentials configured for ${url}. Run \`lps project config\` to add them.`)
       }
 
-      this.wpClient = new WpClient(url, token, this.siteConfig)
+      this.wpClient = new WpClient(url, appPassword, this.siteConfig)
     }
 
     return this.wpClient
@@ -237,8 +237,8 @@ export abstract class LoopressCommand extends Command {
   protected async maybeAutoRotate(): Promise<void> {
     if (this.dryRun) return
 
-    const {token} = this.siteConfig
-    if (!token || !isAppPasswordStale(this.siteConfig.addedAt)) return
+    const {appPassword} = this.siteConfig
+    if (!appPassword || !isAppPasswordStale(this.siteConfig.addedAt)) return
 
     // Set by `lps promote --dry-run` around its delegated pull: a preview must not revoke anything.
     if (process.env.LOOPRESS_NO_AUTO_ROTATE) return
@@ -251,7 +251,7 @@ export abstract class LoopressCommand extends Command {
     }
 
     try {
-      const rotated = await rotateAppPassword({...this.siteConfig, token})
+      const rotated = await rotateAppPassword({...this.siteConfig, appPassword})
       this.siteConfig = rotated
       configManager.setEnvironment(this.projectId, rotated.name, rotated)
       this.logCiRefreshHint(rotated.name)

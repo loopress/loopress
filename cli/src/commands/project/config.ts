@@ -93,13 +93,13 @@ export default class Config extends Command {
 
     const {appPassword, user} = await this.resolveCredentials(url)
 
-    const token = `${user}:${appPassword}`
+    const credentials = `${user}:${appPassword}`
 
     const env: EnvironmentConfig = {
       addedAt: new Date().toISOString(),
       ...(existingEnv?.apiEnvironmentId && {apiEnvironmentId: existingEnv.apiEnvironmentId}),
+      appPassword: credentials,
       name: envName,
-      token,
       type: envType,
       url,
     }
@@ -122,10 +122,10 @@ export default class Config extends Command {
   }
 
   private async maybeBootstrapLoopressFull(env: EnvironmentConfig): Promise<void> {
-    const {token, url} = env
-    if (!token) return // env was just built with one a few lines up; guard only narrows the type
+    const {appPassword, url} = env
+    if (!appPassword) return // env was just built with one a few lines up; guard only narrows the type
 
-    const wp = new WpClient(url, token, env)
+    const wp = new WpClient(url, appPassword, env)
 
     // Before the "already active" early return: an install killed mid-way (SIGKILL, power loss)
     // may have activated Full and still left its temp admin behind, and re-running this command

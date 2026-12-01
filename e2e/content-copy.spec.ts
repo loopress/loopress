@@ -30,7 +30,7 @@ test('an unknown source environment fails listing the available ones', async ({r
 })
 
 test('a source environment without credentials is refused', async ({homeDir, runCli}) => {
-  addEnvironment(homeDir, 'staging', {token: '', url: 'https://staging.example.com'})
+  addEnvironment(homeDir, 'staging', {appPassword: '', url: 'https://staging.example.com'})
 
   const copy = await runCli(['content', 'copy', 'staging', '--yes'])
 

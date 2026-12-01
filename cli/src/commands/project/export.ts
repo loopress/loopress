@@ -22,7 +22,7 @@ export default class Export extends LoopressCommand {
     const project = configManager.getProject(this.projectId)
     if (!project) this.error(`Project "${this.projectId}" not found.`)
 
-    if (!this.siteConfig.token) {
+    if (!this.siteConfig.appPassword) {
       this.error(`The "${this.siteConfig.name}" environment has no credentials. Run \`lps project config\` to set them, then export again.`)
     }
 

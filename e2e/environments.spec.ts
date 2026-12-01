@@ -7,7 +7,7 @@ import {expect, output, test} from './helpers/environment.js'
 // local-only config commands (project list/switch, telemetry), against the real config file the
 // CLI reads, not a mock.
 
-type Env = {addedAt: string; name: string; token: string; type?: string; url: string}
+type Env = {addedAt: string; name: string; appPassword: string; type?: string; url: string}
 type Config = {
   currentProject: {id: string}
   projects: Record<string, {addedAt?: string; environments: Record<string, Env>; name: string}>
@@ -89,7 +89,7 @@ test.describe('environment resolution', () => {
 
   test('wrong credentials surface as an authentication error, not a crash', async ({homeDir, runCli}) => {
     const config = readConfig(homeDir)
-    config.projects.e2e.environments.local.token = 'admin:not-a-real-app-password'
+    config.projects.e2e.environments.local.appPassword = 'admin:not-a-real-app-password'
     writeFileSync(configPath(homeDir), JSON.stringify(config))
 
     const list = await runCli(['option', 'add', 'blogname'])

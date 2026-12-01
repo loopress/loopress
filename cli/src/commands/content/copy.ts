@@ -110,9 +110,9 @@ export default class Copy extends LoopressCommand {
       this.error(`Environment "${from}" not found. Available: ${Object.keys(project?.environments ?? {}).join(', ')}`)
     }
 
-    if (!env.token) this.error(`No credentials configured for ${env.url}. Run \`lps project config\` to add them.`)
+    if (!env.appPassword) this.error(`No credentials configured for ${env.url}. Run \`lps project config\` to add them.`)
 
-    return new WpClient(env.url, env.token, env)
+    return new WpClient(env.url, env.appPassword, env)
   }
 
   // Activates locally the plugins active on <from> but inactive here. Never installs: a plugin

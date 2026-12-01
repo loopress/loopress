@@ -28,7 +28,7 @@ export default class Doctor extends LoopressCommand {
   private readonly checks: DoctorCheck[] = []
 
   async run(): Promise<DoctorResult> {
-    const {name, token, url} = this.siteConfig
+    const {appPassword, name, url} = this.siteConfig
     const project = this.localConfig.projectId
       ? configManager.getProject(this.localConfig.projectId)
       : configManager.getCurrentProject()
@@ -47,7 +47,7 @@ export default class Doctor extends LoopressCommand {
     })
 
     if (isReachable) {
-      if (token) {
+      if (appPassword) {
         // The namespace index answers regardless of which Loopress features are active, so a
         // 404 here can only mean the plugin itself is missing or outdated (WpClient's 404
         // message already says exactly that).

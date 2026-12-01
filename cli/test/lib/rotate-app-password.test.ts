@@ -37,7 +37,7 @@ describe('rotateAppPassword', () => {
     server = undefined
   })
 
-  async function serve(): Promise<{env: EnvironmentConfig & {token: string}; url: string}> {
+  async function serve(): Promise<{env: EnvironmentConfig & {appPassword: string}; url: string}> {
     requests = []
     createdNames = []
     isVerifyShouldFail = false
@@ -75,7 +75,7 @@ describe('rotateAppPassword', () => {
     const {port} = server.address() as AddressInfo
     const url = `http://127.0.0.1:${port}`
 
-    return {env: {addedAt: '2024-01-01T00:00:00.000Z', name: 'local', type: 'local', token: OLD_TOKEN, url}, url}
+    return {env: {addedAt: '2024-01-01T00:00:00.000Z', name: 'local', type: 'local', appPassword: OLD_TOKEN, url}, url}
   }
 
   it('creates, verifies, then revokes the old credential, in that order', async () => {
@@ -83,7 +83,7 @@ describe('rotateAppPassword', () => {
 
     const rotated = await rotateAppPassword(env)
 
-    expect(rotated.token).toBe(`user:${NEW_TOKEN_PASSWORD}`)
+    expect(rotated.appPassword).toBe(`user:${NEW_TOKEN_PASSWORD}`)
     expect(rotated.addedAt).not.toBe(env.addedAt)
     expect(createdNames).toEqual([`Loopress CLI (${hostname()})`])
 

@@ -39,7 +39,7 @@ If Loopress Full isn't active on the site yet, `project config` then offers to i
 
 ### Exporting an environment for CI
 
-`lps project export --env <name>` prints to stdout a `config.json` holding only the current project (from `loopress.json`) and that one environment: no other project, no telemetry setting. It has the same format as the real file, so a CI job restores it unchanged. Pipe it straight into your CI secret store:
+`lps project export --env <name>` prints to stdout a `config.json` holding only the current project (from `loopress.json`) and that one environment: no other project, no telemetry setting. It has the same format as the real file, so a CI job restores it unchanged. Each environment holds its WordPress Application Password in an `appPassword` field (not a Loopress token). Configs and CI secrets made before the rename, with the field called `token`, are still read as is; the CLI only writes `appPassword`. Pipe it straight into your CI secret store:
 
 ```bash
 cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"

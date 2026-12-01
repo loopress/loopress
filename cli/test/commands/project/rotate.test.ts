@@ -37,7 +37,7 @@ describe('project rotate', () => {
     const {cmd, logs} = make()
     await cmd.run()
 
-    expect(rotateAppPassword).toHaveBeenCalledWith(expect.objectContaining({token: 'user:pass', url: 'https://acme.com'}))
+    expect(rotateAppPassword).toHaveBeenCalledWith(expect.objectContaining({appPassword: 'user:pass', url: 'https://acme.com'}))
     expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'production', rotated)
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('✓'))
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining("lps project export --env 'production'"))

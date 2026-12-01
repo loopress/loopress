@@ -9,7 +9,7 @@ import {restDelete, restPut, uniqueSlug} from './helpers/rest.js'
 
 type Config = {
   currentProject: {id: string}
-  projects: Record<string, {environments: Record<string, {addedAt: string; name: string; token: string; type: string; url: string}>; name: string}>
+  projects: Record<string, {environments: Record<string, {addedAt: string; name: string; appPassword: string; type: string; url: string}>; name: string}>
 }
 
 function configPath(homeDir: string): string {

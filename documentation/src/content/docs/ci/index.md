@@ -12,7 +12,7 @@ description: Bootstrap a full WordPress environment in CI with a single step and
 3. Installs WP-CLI inside the WordPress container
 4. Runs `wp core install` and creates an application password
 5. Exports a clean database snapshot so you can reset back to it later between groups of tests, see each platform's "Restoring between groups of tests" section
-6. Writes `$XDG_CONFIG_HOME/loopress/config.json` (or `~/.config/loopress/config.json`) with the site credentials
+6. Writes `$XDG_CONFIG_HOME/loopress/config.json` (or `~/.config/loopress/config.json`) with the site credentials (the Application Password is the environment's `appPassword` field; a secret that still calls it `token` keeps working)
 7. Installs `@loopress/cli`
 
 ## Token requirements

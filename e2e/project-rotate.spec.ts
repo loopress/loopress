@@ -17,9 +17,9 @@ function configPath(homeDir: string): string {
 
 function readLocalToken(homeDir: string): string {
   const config = JSON.parse(readFileSync(configPath(homeDir), 'utf8')) as {
-    projects: {e2e: {environments: {local: {token: string}}}}
+    projects: {e2e: {environments: {local: {appPassword: string}}}}
   }
-  return config.projects.e2e.environments.local.token
+  return config.projects.e2e.environments.local.appPassword
 }
 
 // Bootstraps a disposable application password and points the seeded local config at it, so
@@ -40,7 +40,7 @@ async function seedDisposableCredential(request: APIRequestContext, wp: WpCreden
   const config = JSON.parse(readFileSync(path, 'utf8')) as {
     projects: {e2e: {environments: {local: Record<string, unknown>}}}
   }
-  config.projects.e2e.environments.local.token = seedToken
+  config.projects.e2e.environments.local.appPassword = seedToken
   writeFileSync(path, JSON.stringify(config, null, 2))
 
   return seedToken
