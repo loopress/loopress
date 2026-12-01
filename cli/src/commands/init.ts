@@ -55,7 +55,9 @@ export default class Init extends Command {
       this.log('✓ .gitattributes: LF line endings, so files match across macOS, Linux and Windows')
     }
 
-    this.log('\n→ Next: run `lps pull` to fetch what is already on the site, or `lps doctor` to verify the connection.')
+    this.log(
+      '\n→ Next: commit these files (run `git init` first if this is not a Git repository, then `git add loopress.json .gitattributes && git commit`), because `lps pull` refuses to run over uncommitted files. Then run `lps pull` to fetch what is already on the site, or `lps doctor` to verify the connection.',
+    )
   }
 
   // When nothing is configured yet, the useful path is configuring a project right here, not

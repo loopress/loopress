@@ -34,24 +34,30 @@ mkdir client-site && cd client-site && git init
 lps init
 ```
 
-`lps init` writes [`loopress.json`](/loopress-json/), tying the repository to the site you just configured.
+`lps init` writes [`loopress.json`](/loopress-json/), tying the repository to the site you just configured. Commit it before the first pull:
+
+```bash
+git add loopress.json .gitattributes && git commit -m "chore: connect the site"
+```
+
+`lps pull` counts an untracked file as work Git cannot bring back, so it refuses to run over `loopress.json` until it is committed.
 
 ## 3. Pull what the site already has
 
 ```bash
 lps pull
-lps theme style pull   # block themes only, see below
-lps app pull
-lps theme pull
 git add . && git commit -m "chore: import the existing site"
+lps app pull   # needs Loopress Full
+lps theme pull
+git add . && git commit -m "chore: import apps and themes"
 ```
 
 [`lps pull`](/workflow/#lps-pull) writes every resource the site holds as files:
 
-- With Light: ACF field groups, forms, menus, custom post types, taxonomies, post meta keys, roles and options. Options are tracked one by one, see [Options](/options/).
-- With Full as well: hooks, API routes, snippets, block patterns, dynamic blocks, plugins and Composer packages.
+- With Light: ACF field groups, forms, menus, custom post types, taxonomies, post meta keys, roles, options, plugins and installed themes. Options are tracked one by one, see [Options](/options/). Plugin and theme pulls read WordPress core endpoints, so they work on Light.
+- With Full as well: hooks, API routes, snippets, block patterns, dynamic blocks and Composer packages.
 
-Two things are pulled by their own command, so the first commit has them: `lps theme style pull` for a block theme's Site Editor customizations (the aggregate pull only updates styles already tracked), and, with Full, `lps app pull` and `lps theme pull` for app bundles and installed theme versions. Skip what the site does not have.
+Two things are pulled by their own command, so they follow the first commit: `lps theme pull` (installed theme versions, and a block theme's Site Editor customizations: Global Styles come with it) and, with Full, `lps app pull` for app bundles. Skip what the site does not have. Pushing plugins and themes needs Full, only their pull works on Light.
 
 A resource the site does not use is skipped.
 
@@ -65,9 +71,17 @@ From now on the loop is the one from [Getting Started](/getting-started/#4-run-y
 
 ### Undoing a change made on the site
 
-To put your version back, push it. A push stops before overwriting something changed on the site since your last pull or push, and names it, so you see what you are about to replace. This check compares against what this working copy last saw, so it does not exist in a fresh clone or a CI runner that never pulled: before the first push from a new working copy, run `lps pull` or `lps diff` and reconcile the site's state. Review the list, then run `lps push --overwrite`. Most pushes can also be [rolled back](/rollback/).
+To put your version back, push it. A push stops before overwriting something changed on the site since your last pull or push, and names it, so you see what you are about to replace. The check compares against what this working copy last saw. A fresh clone or a CI runner has no such record: it reads the latest snapshot kept on the site, then the site's push log, and refuses to push when it cannot check. See [Rollback](/rollback/) and [Concepts](/concepts/). Review the list, then run `lps push --overwrite`. Most pushes can also be [rolled back](/rollback/).
 
 A push is additive: it creates and updates, and it does not delete by default. Something the client created in wp-admin, a menu or an ACF field group for example, stays on the site after your push. To remove it, delete it in wp-admin, or pull it into your files first and remove it explicitly. See [push never deletes by default](/concepts/#push-never-deletes-by-default).
+
+### The first push refuses the plugins you ticked
+
+The plugins pulled from the site were installed by hand, outside Loopress. The first `lps push` after the import refuses them: "plugin(s) are already installed outside Loopress ... Re-run with --force". `--force` lets Loopress take them over: it replaces each plugin's files with the WPackagist build, on the site you push to, which is production for an inherited site. Only run it once you have checked the versions, and keep premium plugins out of `loopress.json`. See [Plugins](/plugins/).
+
+## WooCommerce
+
+On a shop, Loopress reaches the `woocommerce_*` options (store address, currency, checkout and account settings), tracked one by one: run `lps option add`, commit the new files in `options/`, then `lps pull` (it refuses to run over uncommitted files), see [Options](/options/). Tax rates, shipping zones and part of the payment gateway setup live in WooCommerce's own database tables, which no resource covers: configure them in wp-admin, they are not in the repository.
 
 ## Next steps
 

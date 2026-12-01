@@ -67,8 +67,21 @@ describe('init', () => {
     await cmd.run()
 
     expect(ensureLfGitattributes).toHaveBeenCalledOnce()
-    const reported = log.mock.calls.some(([line]) => String(line).includes('.gitattributes'))
+    const reported = log.mock.calls.some(([line]) => String(line).includes('✓ .gitattributes'))
     expect(reported).toBe(isChanged)
+  })
+
+  it('tells the user to commit before the first pull', async () => {
+    vi.mocked(select).mockResolvedValueOnce('id-acme')
+    vi.mocked(input).mockResolvedValueOnce('.')
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    const next = log.mock.calls.map(([line]) => String(line)).find((line) => line.includes('Next:'))
+    expect(next).toContain('git add loopress.json .gitattributes && git commit')
+    expect(next).toContain('lps pull')
   })
 
   it('aborts without prompting further when the user declines to overwrite an existing config', async () => {
