@@ -66,7 +66,7 @@ Every command below also accepts the [common flags](/concepts/#common-flags): `-
 | `lps pattern push [path]` | Create or update each pattern from `patterns/*.html`. Never deletes a pattern. Refused if the pattern changed on WordPress since it was last read. |
 | `lps pattern pull [path]` | Write the patterns Loopress manages to `patterns/<slug>.html`. Patterns from the theme or a plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps pattern list` | The patterns registered by Loopress, the theme and plugins. WordPress core's own patterns are left out. |
-| `lps pattern rm <slug>` | Stop registering a Loopress pattern. A `wp:pattern` reference to it renders nothing until it's pushed again, copies already inserted in posts stay. The local file is left alone. Asks for confirmation, `--yes` skips it. |
+| `lps pattern rm <slug>` | Stop registering a Loopress pattern. A `wp:pattern` reference to it renders nothing until it's pushed again, copies already inserted in posts stay. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot first: `lps pattern rollback` puts it back. |
 | `lps pattern diff [path]` | What differs between `patterns/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only pattern`). |
 | `lps pattern rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 

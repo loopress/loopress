@@ -45,7 +45,7 @@ Every command below also accepts the [common flags](/concepts/#common-flags): `-
 | `lps role push [path]` | Create or update each role from `roles/*.json`. Never deletes a role, never changes which users have it. Refused if the role changed on WordPress since it was last read. |
 | `lps role pull [path]` | Write the roles Loopress manages to `roles/<slug>.json`. Built-in roles and roles created by a plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps role list` | Every role on the site, where it comes from (Loopress, WordPress, a plugin) and how many users have it. |
-| `lps role rm <slug>` | Stop registering a Loopress role. Its users keep it in their profile, with no capability until it's pushed again. The local file is left alone. Asks for confirmation, `--yes` skips it. |
+| `lps role rm <slug>` | Stop registering a Loopress role. Its users keep it in their profile, with no capability until it's pushed again. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot first: `lps role rollback` puts it back. |
 | `lps role diff [path]` | What differs between `roles/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only role`). |
 | `lps role rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 

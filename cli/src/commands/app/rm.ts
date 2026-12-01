@@ -1,6 +1,7 @@
 import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
 
+import {appProvider, removedAppPayload} from '../../lib/app-snapshot.js'
 import {LoopressCommand} from '../../lib/base.js'
 import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {isInteractive} from '../../lib/interactive.js'
@@ -52,8 +53,20 @@ export default class Remove extends LoopressCommand {
       }
     }
 
-    await this.wp.delete(`loopress/v1/apps/${name}`)
-    this.log(`Removed app "${name}" from ${url}`)
+    await this.removeWithSnapshot({
+      payload: async (before) => {
+        const {overCap, payload} = await removedAppPayload(this.wp, name, before.get(name))
+        if (overCap) this.warn(`\`lps app rollback\` cannot put back "${name}": ${overCap}.`)
+        return payload
+      },
+      provider: appProvider,
+      remove: async () => {
+        await this.wp.delete(`loopress/v1/apps/${name}`)
+        return true
+      },
+      removed: `Removed app "${name}" from ${url}`,
+    })
+
     return {deleted: true, name, status: 'success'}
   }
 }

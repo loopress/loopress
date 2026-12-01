@@ -122,7 +122,7 @@ Every command below also accepts the [common flags](/concepts/#common-flags): `-
 | `lps block push [path]` | Create or update each block from `blocks/<slug>/`, each one replaced as a whole. Never deletes a block. Refused if the block changed on WordPress since your last push. |
 | `lps block pull [path]` | Write the blocks Loopress manages to `blocks/<slug>/`. Local blocks no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps block list` | The blocks Loopress registers, with their load and render errors. |
-| `lps block rm <slug>` | Remove a block from WordPress. A `wp:loopress/<slug>` left in a page or template renders nothing until it's pushed again: the command warns when your `pages/`, `theme/templates/`, `theme/parts/` or `patterns/` files still use it. Local files are left alone. |
+| `lps block rm <slug>` | Remove a block from WordPress. A `wp:loopress/<slug>` left in a page or template renders nothing until it's pushed again: the command warns when your `pages/`, `theme/templates/`, `theme/parts/` or `patterns/` files still use it. Local files are left alone. It saves a snapshot first, `lps block rollback` puts the block back. |
 | `lps block diff [path]` | What differs between `blocks/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only block`). |
 | `lps block rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 

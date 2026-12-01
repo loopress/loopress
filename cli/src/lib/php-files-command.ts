@@ -599,17 +599,24 @@ export function resourceRmCommand(spec: PhpFilesResource): CommandClass<RmFilesC
         }
       }
 
-      try {
-        await this.wp.delete(`${spec.endpoint}?filename=${encodeURIComponent(filename)}`)
-      } catch (error) {
-        if (isApplicative404(error, 'File not found')) {
-          this.error(`${filename} is not on ${url}.`)
-        }
+      await this.removeWithSnapshot({
+        provider: getResourceStateProvider(spec.cliName),
+        removed: `Removed ${filename} from ${url}`,
+        remove: async () => {
+          try {
+            await this.wp.delete(`${spec.endpoint}?filename=${encodeURIComponent(filename)}`)
+          } catch (error) {
+            if (isApplicative404(error, 'File not found')) {
+              this.error(`${filename} is not on ${url}.`)
+            }
 
-        throw error
-      }
+            throw error
+          }
 
-      this.log(`Removed ${filename} from ${url}`)
+          return true
+        },
+      })
+
       return {filename, removed: true, status: 'success'}
     }
   }

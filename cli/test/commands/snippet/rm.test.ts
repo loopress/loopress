@@ -5,10 +5,12 @@ import {SNIPPETS_ENDPOINT} from '../../../src/utils/snippet-format.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
+vi.mock('../../../src/lib/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
+
 function make(argv: string[], del: ReturnType<typeof vi.fn>) {
   const cmd = new Rm(argv.filter((a) => !a.startsWith('--')), fakeOclifConfig)
   ;(cmd as unknown as {siteConfig: unknown}).siteConfig = makeEnv('staging', 'https://acme.com')
-  ;(cmd as unknown as {wpClient: unknown}).wpClient = {delete: del}
+  ;(cmd as unknown as {wpClient: unknown}).wpClient = {delete: del, get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({})}
   Object.assign(cmd, {dryRun: argv.includes('--dry-run'), yes: argv.includes('--yes')})
   silenceLogs(cmd)
   return cmd

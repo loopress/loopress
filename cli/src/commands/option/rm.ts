@@ -6,8 +6,9 @@ import {join} from 'node:path'
 import {LoopressCommand} from '../../lib/base.js'
 import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {isInteractive} from '../../lib/interactive.js'
+import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {optionEndpoint, optionFileName} from '../../utils/option-format.js'
+import {optionEndpoint, optionFileName, type RemoteOption} from '../../utils/option-format.js'
 
 type RemoveResult = {
   deletedRemote: boolean
@@ -69,20 +70,42 @@ export default class Remove extends LoopressCommand {
       }
     }
 
-    let deletedRemote = true
-    try {
-      await this.wp.delete(optionEndpoint(name))
-    } catch (error) {
-      if (!isNotFoundError(error)) throw error
-      deletedRemote = false
+    const provider = getResourceStateProvider('option')
+    // The tracked options, plus this one when it is not tracked: an option with no file in the
+    // repo is the one a deletion loses for good.
+    const read = async () => {
+      const state = await provider.remote(this.wp, (message) => { this.warn(message) }, dir)
+      if (!state.has(name)) {
+        try {
+          const option = await this.wp.get<RemoteOption>(optionEndpoint(name))
+          state.set(name, {autoload: option.autoload, value: option.value})
+        } catch (error) {
+          if (!isNotFoundError(error)) throw error
+        }
+      }
+
+      return state
     }
 
-    await rm(file, {force: true})
-    this.log(
-      deletedRemote
-        ? `Removed "${name}" from ${url} and untracked it locally`
-        : `"${name}" was already absent on ${url}; untracked it locally`,
-    )
+    const deletedRemote = await this.removeWithSnapshot({
+      read,
+      provider,
+      remove: async () => {
+        try {
+          await this.wp.delete(optionEndpoint(name))
+        } catch (error) {
+          if (!isNotFoundError(error)) throw error
+          await rm(file, {force: true})
+          return false
+        }
+
+        await rm(file, {force: true})
+        return true
+      },
+      removed: `Removed "${name}" from ${url} and untracked it locally`,
+    })
+
+    if (!deletedRemote) this.log(`"${name}" was already absent on ${url}; untracked it locally`)
     return {deletedRemote, name, status: 'success'}
   }
 }

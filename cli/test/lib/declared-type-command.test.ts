@@ -31,6 +31,7 @@ vi.mock('listr2', async () => {
 
 const {confirm} = vi.hoisted(() => ({confirm: vi.fn()}))
 vi.mock('@inquirer/prompts', () => ({confirm}))
+vi.mock('../../src/lib/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
 
 const interactive = vi.hoisted(() => ({value: true}))
 vi.mock('../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
@@ -39,7 +40,7 @@ type Internals = {
   dryRun: boolean
   localConfig: LoopressLocalConfig
   siteConfig: EnvironmentConfig
-  wpClient: {delete: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>}
+  wpClient: {delete: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>}
   yes: boolean
 }
 
@@ -48,7 +49,7 @@ type AnyCommand = {run(): Promise<unknown>}
 function make<T extends AnyCommand>(
   Command: new (argv: string[], config: typeof fakeOclifConfig) => T,
   argv: string[],
-  {dryRun = false, get = vi.fn(), yes = false}: {dryRun?: boolean; get?: ReturnType<typeof vi.fn>; yes?: boolean} = {},
+  {dryRun = false, get = vi.fn().mockResolvedValue([]), yes = false}: {dryRun?: boolean; get?: ReturnType<typeof vi.fn>; yes?: boolean} = {},
 ) {
   const cmd = new Command(argv, fakeOclifConfig)
   const logs = silenceLogs(cmd as never)
@@ -57,7 +58,7 @@ function make<T extends AnyCommand>(
   internals.yes = yes
   internals.localConfig = {}
   internals.siteConfig = makeEnv('staging', 'https://acme.com')
-  internals.wpClient = {delete: vi.fn().mockResolvedValue({}), get}
+  internals.wpClient = {delete: vi.fn().mockResolvedValue({}), get, post: vi.fn().mockResolvedValue({})}
   return {cmd, internals, logs}
 }
 

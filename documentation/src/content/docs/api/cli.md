@@ -150,7 +150,7 @@ lps api rollback --to <id>  # an older one
 
 ### `lps api rm`
 
-Delete one route file from WordPress. This is the only way to take a route off the server through the CLI: route files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them.
+Delete one route file from WordPress. This is the only way to take a route off the server through the CLI: route files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them. Saves a snapshot first, so `lps api rollback` puts it back: see [Rollback and Snapshots](/rollback/).
 
 ```bash
 lps api rm <filename>

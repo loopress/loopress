@@ -17,9 +17,11 @@ import {activateExclusions} from './exclude.js'
 import {findOrphanedFiles, findUnpushedFiles, type OrphanMatcher} from './find-orphaned-files.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
-import {getResourceStateProvider} from './resource-state.js'
+import {errorMessage} from './narrow.js'
+import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 import {isAppPasswordStale, rotateAppPassword} from './rotate-app-password.js'
-import {type SiteContext} from './site-snapshots.js'
+import {sendSiteSnapshot, type SiteContext} from './site-snapshots.js'
+import {writeSnapshot} from './snapshot-store.js'
 import {withoutSpinner} from './spinner.js'
 import {WpClient} from './wp-client.js'
 
@@ -342,6 +344,63 @@ export abstract class LoopressCommand extends Command {
     } else {
       this.warn(`Removed ${description}`)
     }
+  }
+
+  // Runs the deletion of an `rm` command (`remove`, which returns whether it deleted anything)
+  // between two reads of the site's state, and saves them as a rollback snapshot, the same store
+  // a push writes to: `lps <command> rollback` then puts the deleted objects back. The state is
+  // read before anything is deleted, and the read failing stops the `rm` (rule: nothing is
+  // deleted that cannot be undone). `read` overrides the provider's own read for a resource whose
+  // read does not cover the object (an untracked option). `payload` is extra snapshot data a
+  // custom restore needs (an app's files). Prints the undo line after a deletion.
+  protected async removeWithSnapshot(options: {
+    command?: string
+    payload?: (before: ResourceState) => Promise<Record<string, unknown> | undefined>
+    provider: ResourceStateProvider
+    read?: () => Promise<ResourceState>
+    remove: () => Promise<boolean>
+    // What to print once deleted, before the undo line.
+    removed: string
+  }): Promise<boolean> {
+    const {provider} = options
+    const command = options.command ?? provider.resource
+    const dir = resolveResourceDir(provider.dirKind, this.localConfig)
+    const warn = (message: string) => {
+      this.warn(message)
+    }
+
+    const read = options.read ?? (async () => provider.remote(this.wp, warn, dir))
+
+    let beforeState: ResourceState
+    let payload: Record<string, unknown> | undefined
+    try {
+      beforeState = await read()
+      payload = await options.payload?.(beforeState)
+    } catch (error) {
+      this.error(`Could not read the state of ${this.siteConfig.url}, so no snapshot can be saved and nothing was removed: ${errorMessage(error)}`)
+    }
+
+    if (!(await options.remove())) return false
+    this.log(options.removed)
+
+    try {
+      const afterState = await read()
+      await writeSnapshot({
+        afterState,
+        beforeState,
+        environment: this.siteConfig.name,
+        ...(payload !== undefined && {payload}),
+        resource: provider.resource,
+        rootDir: resolve(process.cwd(), this.rootDir),
+      })
+      await sendSiteSnapshot(this.siteSnapshots, {afterState, beforeState, ...(payload !== undefined && {payload}), resource: provider.resource})
+    } catch (error) {
+      this.warn(`Could not save a rollback snapshot after this removal: ${errorMessage(error)}`)
+      return true
+    }
+
+    this.log(`Undo with \`lps ${command} rollback\`.`)
+    return true
   }
 
   protected resolveAcfPath(override?: string): string {

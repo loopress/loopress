@@ -225,7 +225,7 @@ lps hook rollback --to <id>  # an older one
 
 ### `lps hook rm`
 
-Delete one hook file from WordPress. Hook files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them; `rm` is the way to take one off the server through the CLI.
+Delete one hook file from WordPress. Hook files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them; `rm` is the way to take one off the server through the CLI. Saves a snapshot first, so `lps hook rollback` puts it back: see [Rollback and Snapshots](/rollback/).
 
 ```bash
 lps hook rm <filename>

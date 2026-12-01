@@ -43,7 +43,7 @@ Every command below also accepts the [common flags](/concepts/#common-flags): `-
 | `lps taxonomy push [path]` | Create or update each taxonomy from `taxonomies/*.json`. Never deletes a taxonomy, never touches terms. Refused if the taxonomy changed on WordPress since it was last read. |
 | `lps taxonomy pull [path]` | Write the taxonomies Loopress manages to `taxonomies/<slug>.json`. Taxonomies from WordPress, a theme or another plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps taxonomy list` | Every taxonomy on the site, where it comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin), how many terms it has and which post types it's attached to. |
-| `lps taxonomy rm <slug>` | Stop registering a Loopress taxonomy. Its terms are **not** deleted: they stay in the database, hidden until it's registered again. The local file is left alone. Asks for confirmation, `--yes` skips it. |
+| `lps taxonomy rm <slug>` | Stop registering a Loopress taxonomy. Its terms are **not** deleted: they stay in the database, hidden until it's registered again. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot first: `lps taxonomy rollback` puts it back. |
 | `lps taxonomy diff [path]` | What differs between `taxonomies/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only taxonomy`). |
 | `lps taxonomy rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 

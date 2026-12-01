@@ -102,7 +102,7 @@ A post type declared in `cpt/` whose slug was already registered by something el
 
 ### `lps cpt rm`
 
-Stop registering a Loopress post type.
+Stop registering a Loopress post type. Saves a snapshot first, so `lps cpt rollback` puts it back: see [Rollback and Snapshots](/rollback/).
 
 ```bash
 lps cpt rm <slug>

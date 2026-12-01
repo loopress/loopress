@@ -8,6 +8,7 @@ import {makeEnv} from '../../helpers/project-fixtures.js'
 
 vi.mock('../../../src/lib/ci.js', () => ({isCi: () => Boolean(process.env.CI), isKnownCiProvider: () => true}))
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
+vi.mock('../../../src/lib/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
 
 const interactive = vi.hoisted(() => ({value: false}))
 vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
@@ -15,7 +16,7 @@ vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interact
 type RemoveInternals = {
   dryRun: boolean
   siteConfig: EnvironmentConfig
-  wpClient: {delete: ReturnType<typeof vi.fn>}
+  wpClient: {delete: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>}
   yes: boolean
 }
 
@@ -27,7 +28,7 @@ function makeCmd(opts: {dryRun?: boolean; env?: EnvironmentConfig; yes?: boolean
   internals.yes = opts.yes ?? false
   internals.siteConfig = opts.env ?? makeEnv('staging', 'https://staging.acme.com')
   const del = vi.fn().mockResolvedValue({})
-  internals.wpClient = {delete: del}
+  internals.wpClient = {delete: del, get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({})}
   return {cmd, del, logs}
 }
 
