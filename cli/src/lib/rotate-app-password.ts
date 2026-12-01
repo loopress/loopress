@@ -1,4 +1,5 @@
 import {type EnvironmentConfig} from '../types/config.js'
+import {appPasswordName} from './app-password-name.js'
 import {WpClient} from './wp-client.js'
 
 const APPLICATION_PASSWORDS_PATH = 'wp/v2/users/me/application-passwords'
@@ -21,7 +22,7 @@ export async function rotateAppPassword(env: EnvironmentConfig & {token: string}
   const oldClient = new WpClient(env.url, env.token, env)
 
   const old = await oldClient.get<ApplicationPasswordEntry>(`${APPLICATION_PASSWORDS_PATH}/introspect`)
-  const created = await oldClient.post<ApplicationPasswordEntry>(APPLICATION_PASSWORDS_PATH, {name: 'Loopress'})
+  const created = await oldClient.post<ApplicationPasswordEntry>(APPLICATION_PASSWORDS_PATH, {name: appPasswordName()})
 
   if (!created.password) {
     throw new Error(`WordPress did not return a password when creating the new application password on ${env.url}.`)

@@ -1,6 +1,7 @@
 import {Buffer} from 'node:buffer'
 import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
 import {type AddressInfo} from 'node:net'
+import {hostname} from 'node:os'
 import {afterEach, describe, expect, it} from 'vitest'
 
 import {isAppPasswordStale, rotateAppPassword} from '../../src/lib/rotate-app-password.js'
@@ -27,6 +28,7 @@ describe('isAppPasswordStale', () => {
 describe('rotateAppPassword', () => {
   let server: Server | undefined
   let requests: Array<{auth: string; method: string; url: string}>
+  let createdNames: string[]
   let isVerifyShouldFail: boolean
   let isCreateOmitsPassword: boolean
 
@@ -37,6 +39,7 @@ describe('rotateAppPassword', () => {
 
   async function serve(): Promise<{env: EnvironmentConfig & {token: string}; url: string}> {
     requests = []
+    createdNames = []
     isVerifyShouldFail = false
     isCreateOmitsPassword = false
 
@@ -50,6 +53,13 @@ describe('rotateAppPassword', () => {
       if (req.method === 'GET' && req.url?.endsWith('/introspect')) {
         res.end(JSON.stringify({uuid: isNewToken ? NEW_UUID : OLD_UUID}))
       } else if (req.method === 'POST') {
+        let body = ''
+        req.on('data', (chunk) => {
+          body += String(chunk)
+        })
+        req.on('end', () => {
+          createdNames.push((JSON.parse(body) as {name: string}).name)
+        })
         res.end(JSON.stringify(isCreateOmitsPassword ? {uuid: NEW_UUID} : {password: NEW_TOKEN_PASSWORD, uuid: NEW_UUID}))
       } else if (req.method === 'DELETE') {
         res.end(JSON.stringify({deleted: true}))
@@ -75,6 +85,7 @@ describe('rotateAppPassword', () => {
 
     expect(rotated.token).toBe(`user:${NEW_TOKEN_PASSWORD}`)
     expect(rotated.addedAt).not.toBe(env.addedAt)
+    expect(createdNames).toEqual([`Loopress CLI (${hostname()})`])
 
     const methods = requests.map((r) => `${r.method} ${r.url}`)
     expect(methods).toEqual([
