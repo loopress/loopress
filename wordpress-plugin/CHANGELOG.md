@@ -1,5 +1,21 @@
 # @loopress/wordpress-plugin
 
+## 2026.22.0
+
+### Minor Changes
+
+- 89d12ed: The capabilities endpoint now reports the site's WordPress and PHP versions, which the CLI records as `runtime` when pulling a production environment.
+- 8e8c816: The site report sent to the console by Loopress Full now lists, for each resource pushed with the CLI, the date of its last push and whether it changed on the site since. Never the content, the user who pushed or the Application Password name.
+- 0dd7c2f: New admin-only REST routes under `loopress/v1/snapshots` store, list, read and clear the before and after state of each push in the site's own database table (last 10 per resource, 1 MiB per snapshot, rows tied to the site URL), so a rollback and the outside-edit guard can work from CI, another machine or MCP once the CLI uses them.
+
+### Patch Changes
+
+- 350ae09: Committing an app build now saves the new manifest before removing the previous build's stale files, so a failed commit no longer leaves the stored manifest pointing at deleted files.
+- 881f449: Composer's home and cache no longer live in the server's shared temporary folder.
+- 827c057: A push of API routes or hooks that would take the directory over the total size budget (8 MB by default, `loopress_max_files_total_bytes` filter) is now refused with an error naming the budget and the resulting size, and nothing is written. Before, the push reported success while the files past the budget were skipped at load time.
+- 29c5880: The push history no longer reports every resource as changed after an update of ACF, WPForms, WordPress or Loopress, or after the site was cloned to another URL: a resource whose last push was taken on another version or another URL now shows as not tracked until the next push. Two pushes at the same moment also no longer lose a history entry.
+- 7dbe894: The admin screens and the readme call REST routes "REST routes" instead of "API routes". The REST endpoints and the module id are unchanged.
+
 ## 2026.21.0
 
 ### Minor Changes
