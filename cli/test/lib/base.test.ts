@@ -102,7 +102,7 @@ describe('LoopressCommand.init', () => {
     const cmd = await initWith([])
 
     expect(cmd.resolvedSiteConfig.url).toBe('https://acme.com')
-    expect(cmd.resolvedSiteConfig.token).toBe('user:pass')
+    expect(cmd.resolvedSiteConfig.appPassword).toBe('user:pass')
     expect(cmd.resolvedProjectId).toBe('id-acme')
   })
 
@@ -333,7 +333,7 @@ describe('LoopressCommand.maybeAutoRotate', () => {
     const cmd = await initWith([])
 
     expect(rotateAppPassword).not.toHaveBeenCalled()
-    expect(cmd.resolvedSiteConfig.token).toBe('user:pass')
+    expect(cmd.resolvedSiteConfig.appPassword).toBe('user:pass')
   })
 
   it('rotates and persists when the app password is older than 90 days', async () => {
@@ -346,7 +346,7 @@ describe('LoopressCommand.maybeAutoRotate', () => {
     const cmd = await initWith([])
 
     expect(rotateAppPassword).toHaveBeenCalledExactlyOnceWith(staleEnv)
-    expect(cmd.resolvedSiteConfig.token).toBe('user:new-pass')
+    expect(cmd.resolvedSiteConfig.appPassword).toBe('user:new-pass')
     expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'production', rotated)
   })
 
@@ -376,7 +376,7 @@ describe('LoopressCommand.maybeAutoRotate', () => {
 
     const cmd = await initWith([])
 
-    expect(cmd.resolvedSiteConfig.token).toBe('user:pass')
+    expect(cmd.resolvedSiteConfig.appPassword).toBe('user:pass')
   })
 
   it('does not rotate in CI and warns instead, the runner cannot persist the new password', async () => {
@@ -507,7 +507,7 @@ describe('LoopressCommand.wp', () => {
     const {cmd} = makeCmd()
     ;(cmd as unknown as {siteConfig: EnvironmentConfig}).siteConfig = {
       ...makeEnv('production', 'https://acme.com'),
-      token: '',
+      appPassword: '',
     }
 
     expect(() => cmd.resolvedWp).toThrow(/No credentials configured/u)

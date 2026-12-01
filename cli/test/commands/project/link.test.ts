@@ -115,7 +115,7 @@ describe('project link', () => {
   it('creates the project and environment on the API when not yet pushed, and persists the returned ids', async () => {
     vi.spyOn(configManager, 'listProjects').mockReturnValue([project('id-acme', 'acme', true)])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), token: 'admin:app-pass'},
+      {...makeListedEnv('production', 'https://acme.com'), appPassword: 'admin:app-pass'},
     ])
     post.mockResolvedValueOnce({id: 'api-project-1'}).mockResolvedValueOnce({id: 'api-env-1'})
     const setProjectApiId = vi.spyOn(configManager, 'setProjectApiId').mockImplementation(() => {})
@@ -143,7 +143,7 @@ describe('project link', () => {
       linkedProject('id-acme', 'acme', 'api-project-1', true),
     ])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), apiEnvironmentId: 'api-env-1', token: 'admin:pass'},
+      {...makeListedEnv('production', 'https://acme.com'), apiEnvironmentId: 'api-env-1', appPassword: 'admin:pass'},
     ])
 
     const cmd = make()
@@ -215,7 +215,7 @@ describe('project link', () => {
       linkedProject('id-acme', 'Acme', 'api-project-1', true),
     ])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), token: 'admin:pass'},
+      {...makeListedEnv('production', 'https://acme.com'), appPassword: 'admin:pass'},
     ])
     get.mockResolvedValue([
       {environments: [{id: 'api-env-1', name: 'production'}], id: 'api-project-1', name: 'Acme', slug: 'acme'},
@@ -281,7 +281,7 @@ describe('project link', () => {
       linkedProject('id-acme', 'Acme', 'api-project-1', true),
     ])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), token: 'admin:pass'},
+      {...makeListedEnv('production', 'https://acme.com'), appPassword: 'admin:pass'},
     ])
     get.mockResolvedValue([
       {environments: [{id: 'api-env-1', name: 'production'}], id: 'api-project-1', name: 'Acme', slug: 'acme'},
@@ -343,8 +343,8 @@ describe('project link', () => {
     ])
     vi.spyOn(configManager, 'listEnvironments').mockImplementation((projectId: string) =>
       projectId === 'id-acme'
-        ? [{...makeListedEnv('production', 'https://acme.com'), token: 'admin:pass'}]
-        : [{...makeListedEnv('staging', 'https://beta.com'), token: 'admin:pass'}],
+        ? [{...makeListedEnv('production', 'https://acme.com'), appPassword: 'admin:pass'}]
+        : [{...makeListedEnv('staging', 'https://beta.com'), appPassword: 'admin:pass'}],
     )
     post
       .mockResolvedValueOnce({id: 'api-project-1'})
@@ -416,7 +416,7 @@ describe('project link', () => {
       linkedProject('id-acme', 'acme', 'api-project-1', true),
     ])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), token: 'admin:pass'},
+      {...makeListedEnv('production', 'https://acme.com'), appPassword: 'admin:pass'},
     ])
     post.mockResolvedValueOnce({})
 
@@ -432,7 +432,7 @@ describe('project link', () => {
   it('does not upgrade a new project\'s environment plan to synced even if it already carries an api environment id', async () => {
     vi.spyOn(configManager, 'listProjects').mockReturnValue([project('id-acme', 'acme', true)])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), apiEnvironmentId: 'stale-env-id', token: 'admin:pass'},
+      {...makeListedEnv('production', 'https://acme.com'), apiEnvironmentId: 'stale-env-id', appPassword: 'admin:pass'},
     ])
     post.mockResolvedValueOnce({id: 'api-project-1'}).mockResolvedValueOnce({id: 'api-env-1'})
     vi.spyOn(configManager, 'setProjectApiId').mockImplementation(() => {})
@@ -450,7 +450,7 @@ describe('project link', () => {
       linkedProject('id-acme', 'acme', 'api-project-1', true),
     ])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), token: 'admin:pass'},
+      {...makeListedEnv('production', 'https://acme.com'), appPassword: 'admin:pass'},
     ])
     get.mockResolvedValue([
       {environments: [{id: 'api-env-1', name: 'staging'}], id: 'api-project-1', name: 'acme', slug: 'acme'},
@@ -484,7 +484,7 @@ describe('project link', () => {
   it('does not attempt to link or create environments for a project that failed to get an api id', async () => {
     vi.spyOn(configManager, 'listProjects').mockReturnValue([project('id-acme', 'acme', true)])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), token: 'admin:pass'},
+      {...makeListedEnv('production', 'https://acme.com'), appPassword: 'admin:pass'},
     ])
     post.mockRejectedValueOnce(new Error('Free plan is limited to 3 projects.'))
 
@@ -501,8 +501,8 @@ describe('project link', () => {
       linkedProject('id-acme', 'acme', 'api-project-1', true),
     ])
     vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
-      {...makeListedEnv('production', 'https://acme.com'), token: 'admin:pass'},
-      {...makeListedEnv('staging', 'https://staging.acme.com'), token: 'admin:pass'},
+      {...makeListedEnv('production', 'https://acme.com'), appPassword: 'admin:pass'},
+      {...makeListedEnv('staging', 'https://staging.acme.com'), appPassword: 'admin:pass'},
     ])
     post.mockRejectedValueOnce(new Error('quota exceeded')).mockResolvedValueOnce({id: 'api-env-2'})
 

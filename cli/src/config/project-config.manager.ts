@@ -200,6 +200,23 @@ export class ProjectConfigManager {
     return isRecord(value) && typeof value.name === 'string' && isRecord(value.environments)
   }
 
+  // Configs written before the rename (and CI secrets made from them) keep the Application Password
+  // in `token`: read it as `appPassword`, silently. Only `appPassword` is ever written back.
+  private migrateEnvironments(project: ProjectConfig): ProjectConfig {
+    const environments: Record<string, EnvironmentConfig> = {}
+    for (const [name, env] of Object.entries(project.environments)) {
+      if (!isRecord(env)) {
+        environments[name] = env
+        continue
+      }
+
+      const {token, ...rest} = env as EnvironmentConfig & {token?: unknown}
+      environments[name] = typeof token === 'string' && rest.appPassword === undefined ? {...rest, appPassword: token} : rest
+    }
+
+    return {...project, environments}
+  }
+
   // Real CLI runs get this from the `init` hook (src/hooks/init.ts) before any command runs.
   // Throwing when it's unset (rather than falling back to a hardcoded path) surfaces tests that
   // forgot to configure the manager instead of silently touching some default location.
@@ -229,7 +246,7 @@ export class ProjectConfigManager {
 
     const projects: Record<string, ProjectConfig> = {}
     for (const [id, project] of Object.entries(value)) {
-      if (this.isProjectConfig(project)) projects[id] = project
+      if (this.isProjectConfig(project)) projects[id] = this.migrateEnvironments(project)
     }
 
     return projects

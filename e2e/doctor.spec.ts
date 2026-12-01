@@ -24,10 +24,10 @@ test('reports every check green against a healthy environment', async ({runCli})
 test('fails the credentials check, and only that one, when the stored app password is wrong', async ({homeDir, runCli}) => {
   const path = join(homeDir, '.config', 'loopress', 'config.json')
   const config = JSON.parse(readFileSync(path, 'utf8')) as {
-    projects: {e2e: {environments: {local: {token: string}}}}
+    projects: {e2e: {environments: {local: {appPassword: string}}}}
   }
-  const [username] = config.projects.e2e.environments.local.token.split(':')
-  config.projects.e2e.environments.local.token = `${username}:not-a-real-application-password`
+  const [username] = config.projects.e2e.environments.local.appPassword.split(':')
+  config.projects.e2e.environments.local.appPassword = `${username}:not-a-real-application-password`
   writeFileSync(path, JSON.stringify(config, null, 2))
 
   const result = await runCli(['doctor'])

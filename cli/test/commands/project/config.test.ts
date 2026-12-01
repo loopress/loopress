@@ -116,7 +116,7 @@ describe('project config', () => {
         production: {
           addedAt: expect.any(String),
           name: 'production',
-          token: 'admin:secret',
+          appPassword: 'admin:secret',
           type: 'production',
           url: 'https://example.com',
         },
@@ -146,7 +146,7 @@ describe('project config', () => {
     expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'staging', {
       addedAt: expect.any(String),
       name: 'staging',
-      token: 'admin:secret',
+      appPassword: 'admin:secret',
       type: 'staging',
       url: 'https://staging.acme.com',
     })
@@ -531,7 +531,7 @@ describe('project config', () => {
     expect(setProject).toHaveBeenCalledWith(
       'new-id',
       expect.objectContaining({
-        environments: {production: expect.objectContaining({token: 'admin:app-pass-1234'})},
+        environments: {production: expect.objectContaining({appPassword: 'admin:app-pass-1234'})},
       }),
     )
   })
@@ -565,7 +565,7 @@ describe('project config', () => {
     expect(setProject).toHaveBeenCalledWith(
       'new-id',
       expect.objectContaining({
-        environments: {production: expect.objectContaining({token: 'admin:secret'})},
+        environments: {production: expect.objectContaining({appPassword: 'admin:secret'})},
       }),
     )
   })
@@ -598,7 +598,7 @@ describe('project config', () => {
     expect(setProject).toHaveBeenCalledWith(
       'new-id',
       expect.objectContaining({
-        environments: {production: expect.objectContaining({token: 'admin:secret'})},
+        environments: {production: expect.objectContaining({appPassword: 'admin:secret'})},
       }),
     )
   })

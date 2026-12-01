@@ -11,7 +11,7 @@ import {type EnvironmentConfig, type ProjectConfig} from '../../src/types/config
 const makeEnv = (name: string, url = 'https://example.com'): EnvironmentConfig => ({
   addedAt: '2024-01-01T00:00:00.000Z',
   name,
-  token: `user:secret`,
+  appPassword: `user:secret`,
   type: 'staging',
   url,
 })
@@ -560,6 +560,25 @@ describe('ProjectConfigManager', () => {
       manager.setProject('id-acme', makeProject('acme'))
       expect(manager.getConfigFilePath()).toBe(join(tmpDir, 'config.json'))
       expect(existsSync(manager.getConfigFilePath())).toBe(true)
+    })
+  })
+
+  describe('appPassword', () => {
+    it('reads a legacy token as appPassword, and writes appPassword only', () => {
+      const legacyEnv = {addedAt: '2024-01-01T00:00:00.000Z', name: 'production', token: 'user:old', type: 'production', url: 'https://acme.com'}
+      writeFileSync(manager.getConfigFilePath(), JSON.stringify({currentProject: null, projects: {acme: {addedAt: '2024-01-01T00:00:00.000Z', environments: {production: legacyEnv}, name: 'acme'}}}))
+      expect(manager.getEnvironment('acme', 'production')?.appPassword).toBe('user:old')
+      manager.setCurrent('acme')
+      const written = readFileSync(manager.getConfigFilePath(), 'utf8')
+      expect(written).toContain('"appPassword": "user:old"')
+      expect(written).not.toContain('"token"')
+    })
+
+    it('prefers appPassword over a leftover token', () => {
+      const env = {addedAt: '2024-01-01T00:00:00.000Z', appPassword: 'user:new', name: 'production', token: 'user:old', type: 'production', url: 'https://acme.com'}
+      writeFileSync(manager.getConfigFilePath(), JSON.stringify({currentProject: null, projects: {acme: {addedAt: '2024-01-01T00:00:00.000Z', environments: {production: env}, name: 'acme'}}}))
+      expect(manager.getEnvironment('acme', 'production')).not.toHaveProperty('token')
+      expect(manager.getEnvironment('acme', 'production')?.appPassword).toBe('user:new')
     })
   })
 })

@@ -94,9 +94,9 @@
           "enum": ["local", "staging", "production"],
           "description": "What the environment is, WordPress's own vocabulary (`wp_get_environment_type()`). Drives the production guard, not the name."
         },
-        "token": {
+        "appPassword": {
           "type": "string",
-          "description": "WordPress Application Password credentials for this environment, as \"user:password\". Not the Loopress account token."
+          "description": "WordPress Application Password credentials for this environment, as \"user:password\". Not the Loopress account token. Older configs call this field `token`, still read when this one is absent."
         },
         "url": {
           "type": "string",

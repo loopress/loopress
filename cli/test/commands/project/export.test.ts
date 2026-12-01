@@ -94,4 +94,15 @@ describe('project export', () => {
   it('requires --env', async () => {
     await expect(exported([])).rejects.toThrow(/Pass --env/u)
   })
+
+  it('prints appPassword, and reads a legacy config that only has token', async () => {
+    const legacy = {
+      currentProject: {id: 'acme'},
+      projects: {acme: {addedAt: '2024-01-01T00:00:00.000Z', environments: {production: {addedAt: '2024-01-01T00:00:00.000Z', name: 'production', token: 'admin:legacy', type: 'production', url: 'https://acme.com'}}, name: 'Acme'}},
+    }
+    writeFileSync(join(dir, 'config.json'), JSON.stringify(legacy))
+    const out = JSON.parse(await exported(['--env', 'production']))
+    expect(out.projects.acme.environments.production.appPassword).toBe('admin:legacy')
+    expect(out.projects.acme.environments.production).not.toHaveProperty('token')
+  })
 })

@@ -13,13 +13,13 @@ export default class Rotate extends LoopressCommand {
   }
 
   async run(): Promise<void> {
-    const {name, token, url} = this.siteConfig
-    if (!token) {
+    const {appPassword, name, url} = this.siteConfig
+    if (!appPassword) {
       this.error(`No credentials configured for ${url}. Run \`lps project config\` first.`)
     }
 
     this.log(`Rotating application password for ${url}...`)
-    const rotated = await rotateAppPassword({...this.siteConfig, token})
+    const rotated = await rotateAppPassword({...this.siteConfig, appPassword})
     configManager.setEnvironment(this.projectId, name, rotated)
 
     this.log('✓ New application password created and verified, previous one revoked.')

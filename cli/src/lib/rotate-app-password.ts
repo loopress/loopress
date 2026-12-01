@@ -16,9 +16,9 @@ export function isAppPasswordStale(addedAt: string): boolean {
 
 // Create the new credential, confirm it actually authenticates on its own, only then revoke
 // the old one. Reversing this order risks locking the user out if the new one is somehow bad.
-export async function rotateAppPassword(env: EnvironmentConfig & {token: string}): Promise<EnvironmentConfig> {
-  const [user] = env.token.split(':', 1)
-  const oldClient = new WpClient(env.url, env.token, env)
+export async function rotateAppPassword(env: EnvironmentConfig & {appPassword: string}): Promise<EnvironmentConfig> {
+  const [user] = env.appPassword.split(':', 1)
+  const oldClient = new WpClient(env.url, env.appPassword, env)
 
   const old = await oldClient.get<ApplicationPasswordEntry>(`${APPLICATION_PASSWORDS_PATH}/introspect`)
   const created = await oldClient.post<ApplicationPasswordEntry>(APPLICATION_PASSWORDS_PATH, {name: 'Loopress'})
@@ -46,5 +46,5 @@ export async function rotateAppPassword(env: EnvironmentConfig & {token: string}
 
   await newClient.delete(`${APPLICATION_PASSWORDS_PATH}/${old.uuid}`)
 
-  return {...env, addedAt: new Date().toISOString(), token: newToken}
+  return {...env, addedAt: new Date().toISOString(), appPassword: newToken}
 }
