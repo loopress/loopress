@@ -26,7 +26,7 @@ test.afterEach(async ({request, wp}) => {
   for (const name of created.splice(0)) await restDelete(request, wp, `loopress/v1/options/${name}`)
 })
 
-test('refuses to roll back over a WordPress-side change made since the push, unless --yes', async ({
+test('refuses to roll back over a WordPress-side change made since the push, unless --overwrite', async ({
   projectDir,
   request,
   runCli,
@@ -43,10 +43,10 @@ test('refuses to roll back over a WordPress-side change made since the push, unl
   const refused = await runCli(['option', 'rollback'])
   expect(refused.exitCode).not.toBe(0)
   expect(output(refused)).toContain('has changed on')
-  expect(output(refused)).toContain('Re-run with --yes to roll back anyway')
+  expect(output(refused)).toContain('Re-run with --overwrite to roll back anyway')
   expect(await remoteValue(request, wp, name)).toBe('edited in wp-admin')
 
-  const forced = await runCli(['option', 'rollback', '--yes'])
+  const forced = await runCli(['option', 'rollback', '--overwrite'])
   expect(forced.exitCode, output(forced)).toBe(0)
   expect(await remoteValue(request, wp, name)).toBe('v1')
 })
@@ -80,7 +80,7 @@ test('--to restores an older snapshot than the latest one', async ({projectDir, 
   const {snapshots} = JSON.parse(list.stdout) as {snapshots: Array<{id: string}>}
   expect(snapshots.length).toBeGreaterThanOrEqual(3)
 
-  const rollback = await runCli(['option', 'rollback', '--to', snapshots[1].id, '--yes'])
+  const rollback = await runCli(['option', 'rollback', '--to', snapshots[1].id, '--overwrite'])
   expect(rollback.exitCode, output(rollback)).toBe(0)
   expect(await remoteValue(request, wp, name)).toBe('v1')
 })

@@ -33,6 +33,34 @@ test('acf rollback restores a field group title from before the last push', asyn
   expect(pulled.title).toBe(`E2E acf rollback one ${key}`)
 })
 
+test('acf rollback keeps a field group the push created, and names it', async ({projectDir, runCli}) => {
+  const stamp = Date.now()
+  const dir = join(projectDir, 'acf', 'field-groups')
+  mkdirSync(dir, {recursive: true})
+  const group = (key: string, title: string) =>
+    writeFileSync(
+      join(dir, `${key}.json`),
+      JSON.stringify({active: true, fields: [], key, location: [[{operator: '==', param: 'post_type', value: 'post'}]], title}),
+    )
+  const existing = `group_e2e_keep_a_${stamp}`
+  const created = `group_e2e_keep_b_${stamp}`
+
+  group(existing, 'E2E acf keep one')
+  expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
+  group(existing, 'E2E acf keep two')
+  group(created, 'E2E acf keep created')
+  expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
+
+  const rollback = await runCli(['acf', 'rollback', '--yes'])
+  expect(rollback.exitCode, output(rollback)).toBe(0)
+  expect(output(rollback)).toContain('will NOT be removed')
+  expect(output(rollback)).toContain(created)
+
+  expect((await runCli(['acf', 'pull', '--yes'])).exitCode).toBe(0)
+  expect(JSON.parse(readFileSync(join(dir, `${existing}.json`), 'utf8')) as {title: string}).toMatchObject({title: 'E2E acf keep one'})
+  expect(readFileSync(join(dir, `${created}.json`), 'utf8')).toContain('E2E acf keep created')
+})
+
 test('menu rollback restores the menu name from before the last push', async ({projectDir, request, runCli, wp}) => {
   const slug = `e2e-menu-rb-${Date.now()}`
   const dir = join(projectDir, 'menus')

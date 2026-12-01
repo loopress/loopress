@@ -54,7 +54,7 @@ function indentPatch(patch: string): string {
 // and now, otherwise it silently overwrites a legitimate later change. So before restoring
 // anything, this runs the equivalent of `lps <resource> diff` between the environment's current
 // state and the state the original push expected to leave behind, and requires explicit
-// confirmation (the same interactive/`--yes` shape as guardProductionPush) when they differ.
+// confirmation (a prompt, or `--overwrite`) when they differ.
 // `command` is the CLI topic when it isn't the resource key (e.g. `theme style` for theme-style).
 // A resource whose push can't take the snapshot back as a directory of files (pages push by
 // slug, the child theme in one PUT) passes `restore`, which writes `ids` (the snapshot's
@@ -103,6 +103,7 @@ export function resourceRollbackCommand(
     static override flags = {
       ...LoopressCommand.dryRunFlag,
       ...LoopressCommand.yesFlag,
+      overwrite: Flags.boolean({description: 'Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them'}),
       clear: Flags.boolean({description: 'Delete the snapshots of this resource, on this machine and on the site, instead of rolling back'}),
       list: Flags.boolean({description: 'List available snapshots instead of rolling back'}),
       to: Flags.string({description: 'Roll back to this snapshot id instead of the most recent one'}),
@@ -154,6 +155,8 @@ export function resourceRollbackCommand(
       }
 
       const currentState = await provider.remote(this.wp, warn, dir)
+      // Set once a confirmation prompt was shown: the plan is then re-checked against the site.
+      let prompted = false
 
       // Has anything else changed the environment since the original push? Compare its current
       // state against what that push expected to leave behind (`afterState`), not against the
@@ -167,7 +170,7 @@ export function resourceRollbackCommand(
       const driftSummary = isEmptyDiff(drift) ? undefined : summarize(drift)
       if (driftSummary) {
         this.renderDiff(`${provider.title} has changed on ${this.siteConfig.url} since that push:`, drift)
-        await this.confirmDespiteDrift()
+        prompted = (await this.confirmOutsideChanges()) || prompted
       }
 
       const restoreState = recordToState(snapshot.beforeState)
@@ -181,6 +184,10 @@ export function resourceRollbackCommand(
       this.renderDiff(`This would restore ${provider.title} to:`, restoreDiff)
 
       const remove = this.planRemovals(snapshot, restoreDiff.removed)
+      // What the rollback deletes (planRemovals listed it): confirmed before any write.
+      if (remove.length > 0) prompted = (await this.confirmDeletions(remove)) || prompted
+
+      if (prompted) await this.ensureUnchanged(currentState, () => provider.remote(this.wp, warn, dir))
 
       const force = (flags as {force?: boolean}).force === true
       this.guardDowngrades(options.downgrades?.({current: currentState, snapshot}) ?? [], force)
@@ -230,10 +237,7 @@ export function resourceRollbackCommand(
           this.siteConfig.name,
           '--yes',
           '--overwrite',
-          // api and hook pushes mirror the repo by default: this temp dir only holds the files to
-          // restore, so pruning would delete every other file on the site.
-          ...(resource === 'api' || resource === 'hook' ? ['--no-prune'] : []),
-        ])
+          ])
       } finally {
         // A cleanup failure here must never hide a real error from the push above: warn about
         // it and let the original error (if any) keep propagating instead of being replaced.
@@ -246,20 +250,44 @@ export function resourceRollbackCommand(
       return {drift: driftSummary, id: snapshot.id, restored: summarize(restoreDiff), status: 'success'}
     }
 
-    private async confirmDespiteDrift(): Promise<void> {
-      if (this.dryRun || this.yes) return
+    // Returns true when a prompt was shown.
+    private async confirmDeletions(remove: string[]): Promise<boolean> {
+      if (this.dryRun || this.yes) return false
 
       if (!isInteractive()) {
-        this.error(
-          'The environment has changed since this snapshot was taken. Re-run with --yes to roll back anyway (overwriting those later changes).',
-        )
+        this.error(`This rollback deletes ${pluralize(remove.length, 'item')} from ${this.siteConfig.url} (${remove.join(', ')}). Re-run with --yes to confirm, or with --dry-run to only list them.`)
+      }
+
+      const proceed = await confirm({default: false, message: `Delete ${pluralize(remove.length, 'item')} from ${this.siteConfig.url} (${remove.join(', ')})?`})
+      if (!proceed) this.error('Aborted.')
+      return true
+    }
+
+    // The outside change check: `--overwrite` skips it, `--yes` does not (it only skips prompts).
+    // Returns true when a prompt was shown.
+    private async confirmOutsideChanges(): Promise<boolean> {
+      if (this.dryRun || this.overwrite) return false
+
+      if (!isInteractive()) {
+        this.error('The environment has changed outside Loopress since this snapshot was taken. Re-run with --overwrite to roll back anyway (overwriting those later changes).')
       }
 
       const proceed = await confirm({
         default: false,
-        message: 'The environment has changed since this snapshot was taken. Roll back anyway, overwriting those later changes?',
+        message: 'The environment has changed outside Loopress since this snapshot was taken. Roll back anyway, overwriting those later changes?',
       })
       if (!proceed) this.error('Aborted.')
+      return true
+    }
+
+    // What a mirroring rollback deletes (what the push added, see `mirror`) was listed by
+    // planRemovals: a TTY confirms it, --yes skips the prompt, a dry run only lists.
+    // A prompt can wait for minutes: refuse to apply a plan built on a state that moved meanwhile.
+    private async ensureUnchanged(planned: ResourceState, read: () => Promise<ResourceState>): Promise<void> {
+      const latest = await read()
+      if (!isEmptyDiff(compareStates(planned, latest, {left: 'planned', right: 'now'}))) {
+        this.error('The environment changed while waiting for confirmation. Nothing was rolled back, re-run the rollback.')
+      }
     }
 
     private guardDowngrades(downgrades: string[], force: boolean): void {
@@ -277,10 +305,12 @@ export function resourceRollbackCommand(
     // the resource is `removable` and the original push created it. Returns those to remove.
     private planRemovals(snapshot: Snapshot, removed: string[]): string[] {
       const created = new Set(options.removable?.(snapshot))
-      const remove = removed.filter((id) => created.has(id))
-      const kept = removed.filter((id) => !created.has(id))
+      // A mirroring rollback removes everything the snapshot doesn't hold.
+      const remove = removed.filter((id) => options.mirror === true || created.has(id))
+      const kept = removed.filter((id) => !remove.includes(id))
       if (remove.length > 0) {
-        this.log(`${this.dryRun ? 'Would remove' : 'Removes'} what that push created: ${remove.join(', ')}`)
+        const what = options.mirror ? 'what is not in the snapshot' : 'what that push created'
+        this.log(`${this.dryRun ? 'Would remove' : 'Removes'} ${what}: ${remove.join(', ')}`)
       }
 
       if (kept.length > 0 && !options.mirror) {

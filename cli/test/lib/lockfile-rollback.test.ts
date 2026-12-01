@@ -63,7 +63,7 @@ describe('lockfile rollbacks', () => {
     const cmd = new (Command as Rollback)(argv, fakeOclifConfig)
     silenceLogs(cmd)
     const warn = vi.fn()
-    Object.assign(cmd, {dryRun, localConfig: {rootDir}, siteConfig: makeEnv('staging'), warn, wpClient: wp, yes: false})
+    Object.assign(cmd, {dryRun, localConfig: {rootDir}, siteConfig: makeEnv('staging'), warn, wpClient: wp, yes: true})
     return {cmd, warn}
   }
 

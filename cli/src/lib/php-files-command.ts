@@ -19,6 +19,7 @@ import {loadFiles as loadDirectoryFiles} from './load-files.js'
 import {errorMessage} from './narrow.js'
 import {type PushChange, PushCommand} from './push-command.js'
 import {getResourceStateProvider} from './resource-state.js'
+import {type RollbackRestore} from './rollback-command.js'
 import {isApplicative404} from './wp-client.js'
 
 // api/ and hooks/ are the same thing from the CLI's point of view: a recursive directory of
@@ -622,6 +623,23 @@ export function resourceRmCommand(spec: PhpFilesResource): CommandClass<RmFilesC
   }
 
   return ResourceRm
+}
+
+// `lps api rollback` / `lps hook rollback`: the push mirrors the repo, so the rollback writes back
+// the snapshot's files that differ and deletes the ones the push added (`remove`), in the same
+// batch request a push uses (all swapped in together, or none). The outside change check and the
+// confirmation of the deletions already ran, so no revision is sent.
+export function restorePhpFiles(spec: Pick<PhpFilesResource, 'endpoint'>): RollbackRestore {
+  return async ({current, ids, log, remove = [], snapshot, wp}) => {
+    const files = ids
+      .filter((id) => current.get(id) !== snapshot.beforeState[id])
+      .map((id) => ({content: String(snapshot.beforeState[id]), filename: id}))
+    if (files.length === 0 && remove.length === 0) return
+
+    await wp.post(`${spec.endpoint}/batch`, {files, prune: remove})
+    for (const file of files) log(`Restored: ${file.filename}`)
+    for (const filename of remove) log(`Deleted: ${filename}`)
+  }
 }
 
 export const API_FILES_RESOURCE: PhpFilesResource = {
