@@ -28,7 +28,9 @@ final class ContainerFactory
             try {
                 $builder = new ContainerBuilder();
                 $builder->addDefinitions($definitions);
-                $builder->enableCompilation(self::cacheDir());
+                // A class name of our own: php-di's default `CompiledContainer` is global, a second
+                // plugin compiling php-di with the default name would redeclare it.
+                $builder->enableCompilation(self::cacheDir(), 'LoopressCompiledContainer');
 
                 return $builder->build();
             } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
@@ -48,8 +50,14 @@ final class ContainerFactory
         // wp-content/ is expected to be writable by the webserver (uploads, caches, ...),
         // unlike the plugin's own directory, which a real install may have extracted as a
         // different user (e.g. `wp plugin install` run as root).
-        return defined('WP_CONTENT_DIR')
+        // Keyed by the plugin version: php-di reuses a compiled file whenever it exists, so an
+        // upgrade would otherwise keep the previous version's container (and its class names).
+        $base = defined('WP_CONTENT_DIR')
             ? WP_CONTENT_DIR . '/loopress/container-cache'
             : sys_get_temp_dir() . '/loopress-container-cache';
+
+        $version = defined('LOOPRESS_VERSION') ? (string) preg_replace('/[^A-Za-z0-9._-]/', '', LOOPRESS_VERSION) : '';
+
+        return $base . '/' . ($version !== '' ? $version : 'dev');
     }
 }

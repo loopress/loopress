@@ -34,6 +34,9 @@ return [
         array_map('strval', iterator_to_array(Finder::create()->files()->in($stage . '/vendor/symfony')->path('/^polyfill-[^\/]+\/(bootstrap.*\.php|Resources\/stubs\/)/'), false)),
         // Copied verbatim into the site's vendor/composer/ by Composer's AutoloadGenerator.
         [$stage . '/vendor/composer/composer/src/Composer/Autoload/ClassLoader.php', $stage . '/vendor/composer/composer/src/Composer/InstalledVersions.php'],
+        // Our own copies of the same two files: the classmap maps their real names here. Scoped, the
+        // global Composer\InstalledVersions only exists if another plugin happens to declare it.
+        [$stage . '/vendor/composer/ClassLoader.php', $stage . '/vendor/composer/InstalledVersions.php'],
         // php-di's container template is text with inline PHP echo holes, no symbol: scoping breaks it.
         [$stage . '/vendor/php-di/php-di/src/Compiler/Template.php'],
     ),
@@ -45,12 +48,16 @@ return [
                 return $contents;
             }
 
-            return preg_replace(
+            $contents = preg_replace(
                 '/^namespace ' . preg_quote($prefix, '/') . '\\\\Composer\\\\Autoload;$/m',
                 "\\0\n\nuse Composer\\Autoload\\ClassLoader;",
                 $contents,
                 1,
             ) ?? $contents;
+
+            // It also writes the real name of InstalledVersions into the site's classmap, as a string
+            // PHP-Scoper took for one of ours.
+            return str_replace("'{$prefix}\\Composer\\InstalledVersions'", "'Composer\\InstalledVersions'", $contents);
         },
     ],
     'expose-global-constants' => false,

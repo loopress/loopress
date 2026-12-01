@@ -226,6 +226,13 @@ if (require.main === module) {
       source.replace(/'([0-9a-f]{32})' =>/g, (_, id) => `'${require('node:crypto').createHash('md5').update(`LoopressVendor:${id}`).digest('hex')}' =>`),
     )
   }
+  // Fails the build if anything of ours is still in the global space another plugin shares:
+  // a new dependency, a Composer upgrade or a src/ reference the rewrite missed.
+  run('php', [path.join(root, 'scripts', 'check-scoped.php'), 'LoopressVendor', stageDir], stageDir)
+  // And that the scoped vendor works alone, with no other plugin around to mask a mistake (a
+  // shared class prefixed by accident only shows on a site where nothing else declares it).
+  const hasComposer = !flavor.fullOnlyComposerPackages.includes('composer/composer')
+  run('php', [path.join(root, 'scripts', 'smoke-scoped.php'), 'LoopressVendor', stageDir, ...(hasComposer ? ['--composer'] : [])], stageDir)
 
   // 5b. Block direct HTTP access to the bundled vendor/. wp-content/ is under the public
   // webroot, so without this vendor/composer/installed.json and installed.php hand the full

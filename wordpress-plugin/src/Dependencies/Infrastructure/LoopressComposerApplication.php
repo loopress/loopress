@@ -26,6 +26,7 @@ final class LoopressComposerApplication extends Application
         if ($composer !== $this->decorated) {
             $this->decorated = $composer;
             $composer->getInstallationManager()->addInstaller(new WordPressPackageInstaller($this->getIO(), $composer));
+            $composer->getInstallationManager()->addInstaller(new ComposerPluginRefusal($this->getIO(), $composer));
         }
 
         return $composer;
