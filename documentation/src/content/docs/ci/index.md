@@ -24,7 +24,7 @@ No token is required to push, locally, in CI, or to a real site. `LOOPRESS_TOKEN
 The ephemeral instance above is for tests. To deploy to a real site (staging, production), provide the project configuration as a CI secret and pick the environment per command with `--env`, instead of fabricating the active-environment state in the config file:
 
 1. Configure the project once on your machine (`lps project config`).
-2. Store the export of the environment as a CI secret named `LOOPRESS_CONFIG`: `cfg=$(lps project export --env staging) && gh secret set LOOPRESS_CONFIG --body "$cfg"` (GitLab: `cfg=$(lps project export --env staging) && glab variable set LOOPRESS_CONFIG "$cfg" --type file --protected`). It holds that one environment only, not the other projects of your machine. Optionally set `LOOPRESS_TOKEN` for the cloud features.
+2. Store the export of the environment as a CI secret named `LOOPRESS_CONFIG`: `cfg=$(lps project export --env staging) && gh secret set LOOPRESS_CONFIG --body "$cfg"` (GitLab: `cfg=$(lps project export --env staging) && glab variable set LOOPRESS_CONFIG "$cfg" --type file --protected`). It holds that one environment only, not the other projects of your machine. Optionally set `LOOPRESS_TOKEN` for the cloud features. The export carries your machine's Application Password, so the CI shows in wp-admin under your machine name (`Loopress CLI (<machine>)`). For a long-lived setup, create a dedicated Application Password named `Loopress CI` instead, from wp-admin or with `lps project config` run from the CI's point of view.
 3. Target the environment explicitly in the pipeline:
 
 ```bash

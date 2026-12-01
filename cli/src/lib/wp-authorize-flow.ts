@@ -1,3 +1,4 @@
+import {appPasswordName} from './app-password-name.js'
 import {renderResultPage, waitForLocalCallback} from './local-callback-server.js'
 
 export type AuthorizeResult = {password: string; userLogin: string}
@@ -24,7 +25,7 @@ export async function authorizeWithBrowser(siteUrl: string, log: (message: strin
     buildUrl(callbackBaseUrl, state) {
       const callbackUrl = `${callbackBaseUrl}/?state=${state}`
       const params = new URLSearchParams({
-        app_name: 'Loopress',
+        app_name: appPasswordName(),
         reject_url: `${callbackUrl}&cancelled=1`,
         success_url: callbackUrl,
       })

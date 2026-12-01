@@ -1,4 +1,5 @@
 import got from 'got'
+import {hostname} from 'node:os'
 import {assert, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {openBrowser} from '../../src/lib/open-browser.js'
@@ -40,7 +41,7 @@ describe('authorizeWithBrowser', () => {
     const {authorizeUrl, successUrl} = await openedAuthorizeUrl()
 
     expect(authorizeUrl.origin + authorizeUrl.pathname).toBe('https://my-wp-site.com/wp-admin/authorize-application.php')
-    expect(authorizeUrl.searchParams.get('app_name')).toBe('Loopress')
+    expect(authorizeUrl.searchParams.get('app_name')).toBe(`Loopress CLI (${hostname()})`)
 
     await got(approvedBy(successUrl, {password: 'p', user_login: 'u'}))
     await result
