@@ -585,6 +585,7 @@ export function resourceRmCommand(spec: PhpFilesResource): CommandClass<RmFilesC
         dryRun: this.dryRun,
         error: (message) => this.error(message),
         siteConfig: this.siteConfig,
+        verb: 'Remove from',
         yes: this.yes,
       })
 

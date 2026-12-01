@@ -13,4 +13,4 @@ Every recipe states which kind it is at the top. The **Site as Code** recipes ne
 
 The other recipes rely on [Composer dependency management](/composer/), a Loopress Full feature, to install their package on the site. If verb methods, `permission()`, Composer autoloading or failure isolation are new to you, start with [Writing REST Routes](/routes/routes/), in particular [using your own Composer dependencies](/routes/routes/#using-your-own-composer-dependencies).
 
-Browse by category below or in the sidebar.
+Browse by category in the sidebar.

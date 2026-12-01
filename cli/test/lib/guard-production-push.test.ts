@@ -15,7 +15,7 @@ class RefusedError extends Error {
   override name = 'RefusedError'
 }
 
-function run(options: {dryRun?: boolean; name?: string; type?: string; yes?: boolean}) {
+function run(options: {dryRun?: boolean; name?: string; type?: string; verb?: 'Push to' | 'Remove from' | 'Roll back'; yes?: boolean}) {
   let refusals = 0
   const onRefuse = (): void => {
     refusals += 1
@@ -29,6 +29,7 @@ function run(options: {dryRun?: boolean; name?: string; type?: string; yes?: boo
     error,
     onRefuse,
     siteConfig: {name: options.name ?? 'production', type: options.type ?? 'production', url: 'https://acme.com'},
+    ...(options.verb && {verb: options.verb}),
     yes: options.yes ?? false,
   })
   return {done, refusals: () => refusals}
@@ -108,6 +109,15 @@ describe('guardProductionPush', () => {
     await expect(done).resolves.toBeUndefined()
     expect(confirm).toHaveBeenCalledWith({default: true, message: 'Push to production (https://acme.com)?'})
     expect(refusals()).toBe(0)
+  })
+
+  it('asks with the verb of the operation (removal, rollback)', async () => {
+    interactive.value = true
+    vi.mocked(confirm).mockResolvedValue(true)
+    await run({verb: 'Remove from'}).done
+    await run({verb: 'Roll back'}).done
+    expect(confirm).toHaveBeenCalledWith({default: true, message: 'Remove from production (https://acme.com)?'})
+    expect(confirm).toHaveBeenCalledWith({default: true, message: 'Roll back production (https://acme.com)?'})
   })
 
   it('aborts in a TTY when declined, after notifying onRefuse', async () => {

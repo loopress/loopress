@@ -215,7 +215,7 @@ lps app push search --env staging
 lps app push search --env production --yes
 ```
 
-`--yes` is required outside a terminal (CI, scripts) because pushing to an environment named `production` asks for confirmation first.
+`--yes` is required outside a terminal (CI, scripts) because pushing to an environment of type `production` asks for confirmation first.
 
 ## Things to keep in mind
 

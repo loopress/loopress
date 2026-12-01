@@ -103,7 +103,7 @@ Store the secret with `cfg=$(lps project export --env production) && gh secret s
 
 ## Guard against wp-admin edits before a deploy
 
-`lps push` overwrites what was changed on the site outside the repository. On a laptop, `lps push` checks this against its last snapshot. A CI job has no snapshot, so this workflow runs the setup-ci drift guard before the push. It fails the deploy when it would overwrite an edit made in wp-admin, and names the resources.
+`lps push` overwrites what was changed on the site outside the repository. `lps push` already checks outside changes against the site's snapshot. The setup-ci drift guard adds a comparison of the site with the previous commit, which the push's own check does not make. This workflow runs it before the push. It fails the deploy when it would overwrite an edit made in wp-admin, and names the resources.
 
 ```yaml
 name: Deploy

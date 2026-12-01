@@ -156,6 +156,17 @@ describe('push', () => {
     expect(results.find((r) => r.label === 'pages')?.status).toBe('pushed')
   })
 
+  it('--only snippet pushes even when composer.json is invalid', async () => {
+    writeFileSync(join(projectDir, 'composer.json'), '{not json')
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const {cmd} = make({argv: ['--only', 'snippet']})
+
+    await cmd.run()
+
+    const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
+    expect(ran).toEqual(['snippet:push'])
+  })
+
   it('--skip leaves a target out of the site checks so it cannot block the run', async () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
     const {cmd} = make({argv: ['--skip', 'plugin,template,api,hook,block,page,pattern', '--skip', 'snippet'], capabilities: makeLightCapabilities()})

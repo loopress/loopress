@@ -130,7 +130,7 @@ Before going further, know what these commands do to your files and your site:
 
 - `pull` [mirrors the site](/concepts/#pull-mirrors-the-site): it overwrites local files and removes the ones whose object no longer exists on WordPress, after asking.
 - `push` [never deletes by default](/concepts/#push-never-deletes-by-default), and [stops](/concepts/#changes-made-outside-loopress) rather than overwrite a change made in wp-admin since your last push.
-- Most pushes, options included, can be [undone with `rollback`](/rollback/). Pushing to an environment named `production` asks for confirmation first (`--yes` in CI).
+- Most pushes, options included, can be [undone with `rollback`](/rollback/). Pushing to an environment of type `production` asks for confirmation first (`--yes` in CI), see [Safety](/safety/).
 
 ### Beyond options
 

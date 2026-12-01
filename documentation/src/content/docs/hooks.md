@@ -105,7 +105,9 @@ class InvoiceCleanup
 }
 ```
 
-`recurrence` is any WordPress schedule name: the built-in `hourly`, `twicedaily`, and `daily`, or a custom one your own code registers via the [`cron_schedules`](https://developer.wordpress.org/reference/hooks/cron_schedules/) filter.
+`recurrence` is any WordPress schedule name: the built-in `hourly`, `twicedaily`, `daily` and `weekly` (`weekly` is core since WordPress 5.4, and the plugin needs 6.2), or a custom one your own code registers via the [`cron_schedules`](https://developer.wordpress.org/reference/hooks/cron_schedules/) filter.
+
+An unknown recurrence is not scheduled: it is only written to PHP's error log, and `lps hook list` does not show it. WP-Cron fires on site traffic, so a quiet site needs a system cron calling `wp-cron.php`.
 
 The event is scheduled the first time the method is seen, and left alone after that: WordPress's own [`wp_next_scheduled()`](https://developer.wordpress.org/reference/functions/wp_next_scheduled/) check means it's only ever scheduled once. Changing `#[Cron('daily')]` to `#[Cron('hourly')]` later doesn't reschedule the already-running event, clear it yourself first with [`wp_clear_scheduled_hook()`](https://developer.wordpress.org/reference/functions/wp_clear_scheduled_hook/) if you need the new recurrence to take effect immediately.
 

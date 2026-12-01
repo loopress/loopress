@@ -7,6 +7,8 @@ Every real `push` (not a `--dry-run`) saves a snapshot of the environment's stat
 
 A rollback undoes a push or an `rm`. Every `rm` (`cpt`, `taxonomy`, `meta`, `role`, `pattern`, `route`, `hook`, `block`, `snippet`, `option`, `app`) reads the state before deleting and saves a snapshot of the objects it deletes, then prints ``Undo with `lps <resource> rollback`.`` That includes an object with no file in your repo, such as a snippet created in wp-admin, which a deletion would otherwise lose for good. A `--dry-run` saves nothing. Rolling back such a snapshot puts the deleted objects back and nothing else. An app comes back only when its files fit in the snapshot (the size limit of a push).
 
+An `rm` refuses when it cannot read the site's state first ("no snapshot can be saved and nothing was removed"), so nothing is deleted without an undo. If the object is removed but saving the snapshot afterwards fails, the `rm` only warns, and `rollback` cannot bring that object back. Production confirmation is asked as for a push, see [Safety](/safety/).
+
 ```bash
 lps snippet rollback            # undo the most recent snippet push
 lps snippet rollback --list     # list the available snapshots
@@ -66,4 +68,5 @@ Each rollback is also an [MCP tool](/cli/mcp/#tools) (`snippet_rollback`, `acf_r
 
 ## Related
 
+- [Safety](/safety/): what stops or asks before a change goes through
 - [Undo a Bad WordPress Deploy: lps diff and Rollback](/cookbook/site-as-code/undo-bad-deploy-lps-diff-rollback-wordpress/)

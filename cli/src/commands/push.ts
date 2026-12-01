@@ -242,7 +242,8 @@ export default class Push extends LoopressCommand {
     const notConfigured = {note: 'not configured, skipped', status: 'skipped'} as const
     const hasComposerJson = existsSync(this.composerJsonPath())
     // composer.json holds the PHP libraries, loopress.json the plugins: a plugin in composer.json is refused.
-    if (hasComposerJson) await assertNoWpackagist(this.composerJsonPath()).catch((error: unknown) => this.error(errorMessage(error)))
+    // Only when a selected step reads composer.json: `--only snippet` must not fail on it.
+    if (hasComposerJson && (isSelected('composer:push') || isSelected('plugin:push'))) await assertNoWpackagist(this.composerJsonPath()).catch((error: unknown) => this.error(errorMessage(error)))
     const declaredPlugins = Object.keys(this.localConfig.plugins ?? {})
     if (!hasComposerJson) skips.set('composer:push', notConfigured)
     if (declaredPlugins.length === 0) skips.set('plugin:push', notConfigured)

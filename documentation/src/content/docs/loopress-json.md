@@ -89,7 +89,7 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 | `runtime.wordpress` | The WordPress minor version production runs, such as `6.6`. |
 | `runtime.php` | The PHP minor version production runs, such as `8.1`. |
 
-You don't write it. [`lps pull`](/cli/status/) of an environment of type `production` records it (the minor only, so a security release doesn't change it), and leaves it alone for any other type. A plugin too old to report its versions leaves it untouched. Commit it like the plugin versions, so CI can test on the same stack.
+You don't write it. [`lps pull`](/workflow/#lps-pull) of an environment of type `production` records it (the minor only, so a security release doesn't change it), and leaves it alone for any other type. A plugin too old to report its versions leaves it untouched. Commit it like the plugin versions, so CI can test on the same stack.
 
 ## Editor validation
 

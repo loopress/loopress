@@ -51,7 +51,7 @@ Report version drift between the themes on WordPress and `loopress.json`. Exits 
 
 ### `lps theme activate`
 
-Activate a theme, the Loopress child theme (`<parent>-loopress`, see [templates and parts](/pages/#templates-and-parts)) when you name none. Supports `--dry-run`, and asks for confirmation when the target is named `production`. Works on Loopress Light too, for a theme you name.
+Activate a theme, the Loopress child theme (`<parent>-loopress`, see [templates and parts](/pages/#templates-and-parts)) when you name none. Supports `--dry-run`, and asks for confirmation when the target is an environment of type `production`. Works on Loopress Light too, for a theme you name.
 
 ```bash
 lps theme activate

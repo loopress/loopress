@@ -129,6 +129,8 @@ lps diff --only snippet --only acf
 lps diff --skip composer
 ```
 
+Apps, the child theme, plugins and themes are only compared on the site: `lps diff` reports what the site holds for them, not a comparison with your local files.
+
 A resource your project does not use (no `composer.json`, no `menus/` directory, and so on) is reported as `not configured, skipped`, like `lps push` does, and is never drift: what the site holds for it is not compared. Compared with `--against`, nothing is skipped this way.
 
 | Flag | Description |

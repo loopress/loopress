@@ -116,7 +116,9 @@ class InvoiceCleanup
 }
 ```
 
-`recurrence` is any schedule WordPress knows: the built-in `hourly`, `twicedaily`, `daily`, or a custom one registered through the [`cron_schedules`](https://developer.wordpress.org/reference/hooks/cron_schedules/) filter. The event is scheduled the first time the method is seen and left alone after that, so pushing the same file twice does not stack duplicate jobs.
+`recurrence` is any schedule WordPress knows: the built-in `hourly`, `twicedaily`, `daily` and `weekly` (core since WordPress 5.4, the plugin needs 6.2), or a custom one registered through the [`cron_schedules`](https://developer.wordpress.org/reference/hooks/cron_schedules/) filter. The event is scheduled the first time the method is seen and left alone after that, so pushing the same file twice does not stack duplicate jobs.
+
+An unknown recurrence is only written to PHP's error log, and `lps hook list` does not show it. WP-Cron also fires on site traffic: a quiet site needs a system cron calling `wp-cron.php`.
 
 One sharp edge worth knowing up front: changing `#[Cron('daily')]` to `#[Cron('hourly')]` later does not reschedule the running event. Clear it yourself with [`wp_clear_scheduled_hook()`](https://developer.wordpress.org/reference/functions/wp_clear_scheduled_hook/) if you need the new interval to take effect now. If another part of your code needs to trigger the same job on demand, name the action yourself and `do_action()` it:
 
@@ -156,7 +158,7 @@ lps hook push --env staging
 lps hook push --env production --yes
 ```
 
-`--yes` is required outside a terminal because pushing to an environment named `production` asks for confirmation first. A local `.php` file whose hook no longer exists on the site is removed on the next `pull`, so the directory stays an honest mirror.
+`--yes` is required outside a terminal because pushing to an environment of type `production` asks for confirmation first. A local `.php` file whose hook no longer exists on the site is removed on the next `pull`, so the directory stays an honest mirror.
 
 Hooks stop being something you wire up on a site and become something your repository declares.
 

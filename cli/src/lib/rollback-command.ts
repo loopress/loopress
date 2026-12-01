@@ -145,6 +145,7 @@ export function resourceRollbackCommand(
         dryRun: this.dryRun,
         error: (message) => this.error(message),
         siteConfig: this.siteConfig,
+        verb: 'Roll back',
         yes: this.yes,
       })
 
