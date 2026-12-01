@@ -46,9 +46,10 @@ git add loopress.json .gitattributes && git commit -m "chore: connect the site"
 
 ```bash
 lps pull
+git add . && git commit -m "chore: import the existing site"
 lps app pull   # needs Loopress Full
 lps theme pull
-git add . && git commit -m "chore: import the existing site"
+git add . && git commit -m "chore: import apps and themes"
 ```
 
 [`lps pull`](/workflow/#lps-pull) writes every resource the site holds as files:
@@ -56,7 +57,7 @@ git add . && git commit -m "chore: import the existing site"
 - With Light: ACF field groups, forms, menus, custom post types, taxonomies, post meta keys, roles, options, plugins and installed themes. Options are tracked one by one, see [Options](/options/). Plugin and theme pulls read WordPress core endpoints, so they work on Light.
 - With Full as well: hooks, API routes, snippets, block patterns, dynamic blocks and Composer packages.
 
-Two things are pulled by their own command, so the first commit has them: `lps theme pull` (installed theme versions, and a block theme's Site Editor customizations: Global Styles come with it) and, with Full, `lps app pull` for app bundles. Skip what the site does not have. Pushing plugins and themes needs Full, only their pull works on Light.
+Two things are pulled by their own command, so they follow the first commit: `lps theme pull` (installed theme versions, and a block theme's Site Editor customizations: Global Styles come with it) and, with Full, `lps app pull` for app bundles. Skip what the site does not have. Pushing plugins and themes needs Full, only their pull works on Light.
 
 A resource the site does not use is skipped.
 
@@ -80,7 +81,7 @@ The plugins pulled from the site were installed by hand, outside Loopress. The f
 
 ## WooCommerce
 
-On a shop, Loopress reaches the `woocommerce_*` options (store address, currency, checkout and account settings), tracked one by one with `lps option add` before `lps pull`, see [Options](/options/). Tax rates, shipping zones and part of the payment gateway setup live in WooCommerce's own database tables, which no resource covers: configure them in wp-admin, they are not in the repository.
+On a shop, Loopress reaches the `woocommerce_*` options (store address, currency, checkout and account settings), tracked one by one: run `lps option add`, commit the new files in `options/`, then `lps pull` (it refuses to run over uncommitted files), see [Options](/options/). Tax rates, shipping zones and part of the payment gateway setup live in WooCommerce's own database tables, which no resource covers: configure them in wp-admin, they are not in the repository.
 
 ## Next steps
 

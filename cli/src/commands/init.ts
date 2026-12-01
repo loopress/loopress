@@ -56,7 +56,7 @@ export default class Init extends Command {
     }
 
     this.log(
-      '\n→ Next: commit these files (`git add loopress.json .gitattributes && git commit`), because `lps pull` refuses to run over uncommitted files. Then run `lps pull` to fetch what is already on the site, or `lps doctor` to verify the connection.',
+      '\n→ Next: commit these files (run `git init` first if this is not a Git repository, then `git add loopress.json .gitattributes && git commit`), because `lps pull` refuses to run over uncommitted files. Then run `lps pull` to fetch what is already on the site, or `lps doctor` to verify the connection.',
     )
   }
 
