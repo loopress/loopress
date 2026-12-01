@@ -1,5 +1,40 @@
 # @loopress/mcp
 
+## 0.38.0
+
+### Minor Changes
+
+- dfaba02: `loopress.json` is what WordPress sees (plugins, themes, their active state), `composer.json` is what your PHP code needs (libraries). A `composer.json` no longer takes over the plugins and themes of `loopress.json`: adding a library does not change how your plugins are declared. `lps plugin push` and `lps theme version push` always read `loopress.json`, `lps plugin pull` and `lps theme version pull` always write it, `lps composer push` sends the libraries only, and `lps composer pull` leaves the `wpackagist-*` entries out of `composer.json`. A `wpackagist-plugin/*` or `wpackagist-theme/*` entry in `composer.json` is now an error for `lps validate` and the push commands, and the message gives the block to paste in `loopress.json`. The `--activate` flag of `lps plugin push` (and the `activate` input of the `plugin_push` tool) is removed, `loopress.json` records the active state.
+- 7dbe894: REST routes are now named after WordPress's own word. `lps api` becomes `lps route` (`lps route push`, `pull`, `list`, `diff`, `rm`, `rollback`), `--only api` and `--skip api` become `route`, the `loopress.json` key `apiDir` becomes `routeDir`, its default directory `api/` becomes `routes/`, and the MCP tools `api_*` become `route_*`. The old command, flag value, key and an existing `api/` directory are still read with a warning, and will be removed at 1.0. Rename them now: `git mv api routes`, and `apiDir` to `routeDir` in `loopress.json`.
+- 6b99c25: `lps hook rollback` and `lps api rollback` now do what their push did: a hook file or a REST route file the push added is deleted from the site. The objects to delete are listed first, a terminal asks and `--yes` skips the prompt (without a terminal, the rollback refuses without `--yes`). Configuration rollbacks stay additive and still name what they keep. `--overwrite` now overrides the outside change check on every rollback, as on a push, and `--yes` only skips prompts: a CI job that used `rollback --yes` over a change made on the site needs `--overwrite`. The MCP rollback tools take `overwrite`.
+- 89d12ed: `lps pull` of an environment of type `production` now records the WordPress and PHP minor versions it runs in `loopress.json` (`"runtime": {"wordpress": "6.6", "php": "8.1"}`), and `lps status --env <name>` prints them. Other environment types never write it, and a plugin too old to report the versions leaves it untouched.
+- 77bd0d3: New `lps smoke` command: after a push, it requests the home page and the link of every page Loopress manages, and fails on a 5xx, a WordPress critical error page or a hook that recorded a runtime error. It prints one line per URL, supports `--json`, and exits `1` on a failure. A 404 or 403 is not a failure. The MCP server gets a matching `smoke` tool.
+
+### Patch Changes
+
+- 1146e89: `lps plugin push --prune` no longer deactivates premium plugins. It only deactivates active plugins missing from `loopress.json` that WordPress.org knows. The others, and any plugin whose WordPress.org lookup fails, are skipped with one `skipped <slug>` line each, and listed as `pruneSkipped` in `--dry-run` and `--json`.
+- Updated dependencies [c333690]
+- Updated dependencies [d491697]
+- Updated dependencies [c94b2ba]
+- Updated dependencies [a76c24b]
+- Updated dependencies [739871b]
+- Updated dependencies [dfaba02]
+- Updated dependencies [1146e89]
+- Updated dependencies [281cbab]
+- Updated dependencies [3638ab1]
+- Updated dependencies [313de90]
+- Updated dependencies [7dbe894]
+- Updated dependencies [05f1cbb]
+- Updated dependencies [0b01bbe]
+- Updated dependencies [6b99c25]
+- Updated dependencies [89d12ed]
+- Updated dependencies [82833ba]
+- Updated dependencies [77bd0d3]
+- Updated dependencies [2f45ce6]
+- Updated dependencies [3e44504]
+- Updated dependencies [a613c8b]
+  - @loopress/cli@0.38.0
+
 ## 0.37.0
 
 ### Minor Changes

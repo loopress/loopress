@@ -1,5 +1,11 @@
 # @loopress/eslint-config
 
+## 1.2.0
+
+### Minor Changes
+
+- b9558c8: Add a `quality` preset (sonarjs, regexp, type-aware promise rules, `prefer-string-replace-all`) included by the `base` preset, and lint JavaScript files.
+
 ## 1.1.0
 
 ### Minor Changes
