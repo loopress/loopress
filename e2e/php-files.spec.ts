@@ -148,7 +148,7 @@ for (const kind of ['api', 'hook'] as const) {
 
       const dryRun = await runCli([kind, 'rollback', '--dry-run'])
       expect(dryRun.exitCode, output(dryRun)).toBe(0)
-      expect(output(dryRun)).toContain(`Would remove what that push created: ${filename}`)
+      expect(output(dryRun)).toContain(`Would remove what is not in the snapshot: ${filename}`)
       expect((await runCli([kind, 'list'])).stdout).toContain(filename)
 
       const refused = await runCli([kind, 'rollback'])
@@ -158,7 +158,7 @@ for (const kind of ['api', 'hook'] as const) {
 
       const rollback = await runCli([kind, 'rollback', '--yes'])
       expect(rollback.exitCode, output(rollback)).toBe(0)
-      expect(output(rollback)).toContain(`Removes what that push created: ${filename}`)
+      expect(output(rollback)).toContain(`Removes what is not in the snapshot: ${filename}`)
       expect((await runCli([kind, 'list'])).stdout).not.toContain(filename)
     })
 
