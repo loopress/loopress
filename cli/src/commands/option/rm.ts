@@ -60,6 +60,7 @@ export default class Remove extends LoopressCommand {
       dryRun: this.dryRun,
       error: (message) => this.error(message),
       siteConfig: this.siteConfig,
+      verb: 'Remove from',
       yes: this.yes,
     })
 

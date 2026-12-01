@@ -12,8 +12,9 @@ Run `lps <command> --help` for the exact arguments and flags of any command.
 | Command | Description |
 |---------|-------------|
 | [`lps init`](/cli/init/) | Create a `loopress.json` config file interactively |
-| [`lps status`](/workflow/#lps-status) | Show which project and environment commands will target |
+| [`lps status`](/cli/status/) | Show which project and environment commands will target |
 | [`lps doctor`](/cli/doctor/) | Diagnose connectivity, plugin, credential and hook problems |
+| [`lps smoke`](/cli/smoke/) | Request the home page and every page Loopress manages, and read the hook runtime errors |
 | [`lps validate`](/workflow/#lps-validate) | Check local tracked files are push-ready, without contacting WordPress |
 | [`lps eject`](/cli/eject/) | Turn the project into one standard WordPress plugin, to leave Loopress |
 | [`lps telemetry enable` / `disable`](/concepts/#error-reporting) | Turn crash reporting to Sentry on or off |
@@ -76,5 +77,7 @@ Every `rm` also answers to `remove` (`lps app remove`, `lps option remove`...), 
 | [`lps login` / `logout`](/account/#log-in) | Log in to or out of the Loopress console |
 | [`lps project link`](/account/#share-projects-between-machines) | Create or link local projects and environments on your Loopress account |
 | [`lps project import`](/account/#share-projects-between-machines) | Import projects and environments from your account that aren't configured locally yet |
+
+Looking for what changed in a version? See the [releases](/releases/).
 
 Connecting an AI agent instead of a human? The [MCP server](/cli/mcp/) exposes these commands as tool calls.

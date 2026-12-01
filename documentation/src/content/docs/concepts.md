@@ -139,6 +139,8 @@ Excluded means "leave alone", not "absent": an excluded file is never pushed, an
 
 ### Changes made outside Loopress
 
+See also [Safety](/safety/), which lists what stops or asks before a change goes through.
+
 Before writing, a push compares the site with the state this machine last saw, left by its last `pull` or `push`. If an object was changed there since (an edit in wp-admin, another tool) and the push would write a different version over it, the push stops and names those objects:
 
 ```text

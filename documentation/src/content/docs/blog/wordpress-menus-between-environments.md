@@ -102,7 +102,7 @@ lps menu diff --env production  # what production has right now vs. the files
 lps menu push --env production --yes
 ```
 
-`--yes` is there because pushing to an environment named `production` asks for confirmation, and a CI job can't answer a prompt. If the push was a mistake, `lps menu rollback` restores the menus as they were right before it.
+`--yes` is there because pushing to an environment of type `production` asks for confirmation, and a CI job can't answer a prompt. If the push was a mistake, `lps menu rollback` restores the menus as they were right before it.
 
 ---
 

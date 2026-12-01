@@ -78,7 +78,7 @@ Plugins, theme versions and Composer dependencies go through the site's Composer
 
 **For most resources, restoring creates and updates, it never deletes.** If your bad push *added* a new snippet, rolling back restores everything that push changed, but the new snippet stays. The command tells you so, naming each item present now but absent from the snapshot, so you can remove it by hand. This is deliberate: a snippet push never deletes, so a rollback, which is a push of the old state, doesn't either. The exceptions are the resources whose push installs a whole set: a plugin, theme or Composer package the push installed is uninstalled by the rollback, an app the push created is removed, and a theme template rollback writes the whole child theme back.
 
-**Snapshots live on the machine that pushed.** They're written to `.loopress/snapshots/` at the root of your project, and that directory ignores itself in Git: a snapshot holds the environment's full state for that resource, not something to commit. The flip side is that a push from a CI runner leaves its snapshot on the runner, which is gone once the job ends. If production deploys only happen in CI, a rollback from your laptop has nothing to restore. For that setup, the undo path is Git: revert the commit, let CI push again.
+**Snapshots live on the site.** A snapshot holds the environment's full state for that resource, so it is kept on the site rather than committed to Git, and the last 10 are kept. A push from a CI runner saves its snapshot there too: a deploy made in CI can be rolled back from your laptop with the same `rollback` command.
 
 ## Where this fits
 

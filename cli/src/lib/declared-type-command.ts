@@ -240,6 +240,7 @@ export function declaredRmCommand(spec: DeclaredTypeSpec, description: string, k
         dryRun: this.dryRun,
         error: (message) => this.error(message),
         siteConfig: this.siteConfig,
+        verb: 'Remove from',
         yes: this.yes,
       })
 

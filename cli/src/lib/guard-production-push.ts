@@ -8,6 +8,8 @@ type GuardProductionPushOptions = {
   error: (message: string) => never
   onRefuse?: () => void
   siteConfig: {name: string; type: string; url: string}
+  // What the prompt asks about: "Push to" (default), "Remove from" or "Roll back".
+  verb?: 'Push to' | 'Remove from' | 'Roll back'
   yes: boolean
 }
 
@@ -28,7 +30,7 @@ export function productionRefusal(siteConfig: {name: string}, yes: boolean): nul
 // Shared by PushCommand (lib/push-command.ts, guards a single resource push) and the
 // top-level `lps push` (commands/push.ts, guards once before delegating to 8 sub-commands).
 export async function guardProductionPush(options: GuardProductionPushOptions): Promise<void> {
-  const {dryRun, error, onRefuse, siteConfig, yes} = options
+  const {dryRun, error, onRefuse, siteConfig, verb = 'Push to', yes} = options
   if (dryRun || siteConfig.type !== 'production') return
 
   if (!isInteractive()) {
@@ -41,7 +43,7 @@ export async function guardProductionPush(options: GuardProductionPushOptions): 
   if (yes) return
 
   const target = siteConfig.name === 'production' ? 'production' : siteConfig.name + ' (production)'
-  const isProceed = await confirm({default: true, message: `Push to ${target} (${siteConfig.url})?`})
+  const isProceed = await confirm({default: true, message: `${verb} ${target} (${siteConfig.url})?`})
   if (!isProceed) {
     onRefuse?.()
     error('Aborted.')

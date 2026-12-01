@@ -52,7 +52,7 @@ lps app push [name]
 |------|-------------|
 | `--no-build` | Skip the `build` script and push `dist/` as is, for a CI that already built in an earlier step |
 | `--dry-run` / `-d` | List what would be uploaded and committed without touching the site |
-| `--yes` / `-y` | Skip the confirmation prompt shown when the target environment is named `production` |
+| `--yes` / `-y` | Skip the confirmation prompt shown when the target environment is of type `production` |
 | `--json` | Print the result as JSON (`{ pushed: [{ name, buildId, uploaded }], status }`) |
 
 Pushing never deletes anything on WordPress. A build that fails to upload or commit leaves the previous build serving.

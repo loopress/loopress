@@ -12,7 +12,7 @@ No token is needed, and no real site is touched. The only credentials involved a
 1. `lps plugin update --json` rewrites the versions in `loopress.json` and lists the changes (`changes` with `slug`, `from`, `to` and `jump`, plus `skipped`). It exits `1` when WordPress.org could not be reached for a plugin.
 2. `loopress/setup-ci` boots a throwaway WordPress and writes the site credentials for it (see [GitHub Actions](/ci/github-actions/)).
 3. `lps push` applies the updated project to that site. A version that does not install fails the job, so no pull request is opened for it.
-4. `lps smoke` requests the home page and every page Loopress manages on that site, and reads the hook runtime errors. It exits non-zero on a 5xx, a WordPress critical error page or a hook error, which is reported in the pull request instead of failing the job. It checks that these pages answer, not that your site works on real data.
+4. [`lps smoke`](/cli/smoke/) requests the home page and every page Loopress manages on that site, and reads the hook runtime errors. It exits non-zero on a 5xx, a WordPress critical error page or a hook error, which is reported in the pull request instead of failing the job. It checks that these pages answer, not that your site works on real data.
 5. `lps plugin audit` checks the new versions against a vulnerability database. It exits non-zero when a known vulnerability affects a pinned version, which is reported in the pull request instead of failing the job.
 6. `peter-evans/create-pull-request` commits `loopress.json` on a branch and opens (or updates) the pull request.
 
