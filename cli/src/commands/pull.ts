@@ -30,7 +30,7 @@ const PULL_TARGETS: PullTarget[] = [
   {commandId: 'meta:pull', label: 'post meta', supportsYes: true},
   {commandId: 'role:pull', label: 'roles', supportsYes: true},
   {commandId: 'acf:pull', label: 'ACF', needsPlugin: 'acf', supportsYes: true},
-  {commandId: 'api:pull', label: 'API routes', needsPlugin: 'api', supportsYes: true},
+  {commandId: 'route:pull', label: 'REST routes', needsPlugin: 'route', supportsYes: true},
   {commandId: 'hook:pull', label: 'hooks', needsPlugin: 'hooks', supportsYes: true},
   {commandId: 'block:pull', label: 'dynamic blocks', needsPlugin: 'block', supportsYes: true},
   {commandId: 'form:pull', label: 'forms', needsPlugin: 'form', supportsYes: true},
@@ -52,7 +52,7 @@ function missingFor(target: PullTarget, capabilities: SiteCapabilities): Missing
 
 export default class Pull extends LoopressCommand {
   static override description =
-    'Pull every tracked resource from WordPress into local files in one run: composer dependencies, plugins, post types, taxonomies, post meta, roles, ACF, API routes, hooks, dynamic blocks, forms, patterns, Global Styles, menus, options, and snippets'
+    'Pull every tracked resource from WordPress into local files in one run: composer dependencies, plugins, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, Global Styles, menus, options, and snippets'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps pull', '$ lps pull --env staging', '$ lps pull --dry-run']
@@ -144,7 +144,7 @@ export default class Pull extends LoopressCommand {
   // What the targets write, for the one local changes check (the Global Styles file is left to its
   // own command, the theme directory holds much more than it).
   private localChangePaths(): string[] {
-    const kinds: ResourceDirKind[] = ['cpt', 'taxonomy', 'meta', 'role', 'acf', 'api', 'hooks', 'block', 'form', 'pattern', 'menu', 'options', 'snippets']
+    const kinds: ResourceDirKind[] = ['cpt', 'taxonomy', 'meta', 'role', 'acf', 'route', 'hooks', 'block', 'form', 'pattern', 'menu', 'options', 'snippets']
     return [
       ...kinds.map((kind) => resolveResourceDir(kind, this.localConfig)),
       join(this.rootDir, 'composer.json'),

@@ -27,7 +27,7 @@ export function ApiRoutes() {
 
     return (
         <ResourceSection
-            title="API routes"
+            title="REST routes"
             actions={(
                 <Dropdown
                     popoverProps={{ placement: 'bottom-end' }}
@@ -39,8 +39,8 @@ export function ApiRoutes() {
             )}
             query={query}
             isEmpty={files.length === 0}
-            errorText="Failed to load API routes."
-            empty={<>No API route files uploaded yet. Push some with <code>lps api push</code>.</>}
+            errorText="Failed to load REST routes."
+            empty={<>No REST route files uploaded yet. Push some with <code>lps route push</code>.</>}
         >
             <Table columns={['File', 'Route']}>
                 {files.map((file) => (

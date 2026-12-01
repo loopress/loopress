@@ -5,16 +5,16 @@ import {expect, output, test} from './helpers/environment.js'
 
 // rm, diff, rollback and the default prune for the two PHP-file resources (api/, hooks/), which share one
 // command implementation (php-files-command.ts). Push/pull and syntax checks live in
-// api-routes-sync.spec.ts and hook-push.spec.ts. Every class name is unique per run: a hooks/ file
+// route-sync.spec.ts and hook-push.spec.ts. Every class name is unique per run: a hooks/ file
 // is require()d on every request, and a reused name could hit a stale OPcache copy.
 
-type Kind = 'api' | 'hook'
+type Kind = 'route' | 'hook'
 
-const DIR: Record<Kind, string> = {api: 'api', hook: 'hooks'}
+const DIR: Record<Kind, string> = {hook: 'hooks', route: 'routes'}
 
 function source(kind: Kind, stamp: string, version: string): string {
-  const className = `E2ePhp${kind === 'api' ? 'Api' : 'Hook'}${stamp}`
-  return kind === 'api'
+  const className = `E2ePhp${kind === 'route' ? 'Api' : 'Hook'}${stamp}`
+  return kind === 'route'
     ? [
         '<?php',
         '',
@@ -67,11 +67,11 @@ function stampOf(): string {
 // its last push, which a fresh checkout's push refuses to overwrite. An empty push records a clean
 // starting point (--no-prune: the empty directory would otherwise be refused).
 test.beforeEach(async ({runCli}) => {
-  await runCli(['api', 'push', '--overwrite', '--no-prune'])
+  await runCli(['route', 'push', '--overwrite', '--no-prune'])
   await runCli(['hook', 'push', '--overwrite', '--no-prune'])
 })
 
-for (const kind of ['api', 'hook'] as const) {
+for (const kind of ['route', 'hook'] as const) {
   test.describe(`lps ${kind}`, () => {
     test('rm removes one file from WordPress, refuses without --yes, and reports a file that is not there', async ({
       projectDir,
@@ -220,17 +220,17 @@ for (const kind of ['api', 'hook'] as const) {
   })
 }
 
-test('api rm takes the route off the site, not just the file list', async ({projectDir, request, runCli, wp}) => {
+test('route rm takes the route off the site, not just the file list', async ({projectDir, request, runCli, wp}) => {
   const stamp = stampOf()
   const filename = `e2e-live-rm-${stamp}`
-  writeFile(projectDir, 'api', filename, source('api', stamp, 'live'))
-  expect((await runCli(['api', 'push'])).exitCode).toBe(0)
+  writeFile(projectDir, 'route', filename, source('route', stamp, 'live'))
+  expect((await runCli(['route', 'push'])).exitCode).toBe(0)
 
   const live = await request.get(`${wp.url}/wp-json/loopress-api/v1/${filename}`)
   expect(live.status()).toBe(200)
   expect(await live.json()).toEqual({version: 'live'})
 
-  expect((await runCli(['api', 'rm', filename, '--yes'])).exitCode).toBe(0)
+  expect((await runCli(['route', 'rm', filename, '--yes'])).exitCode).toBe(0)
   const gone = await request.get(`${wp.url}/wp-json/loopress-api/v1/${filename}`)
   expect(gone.status()).toBe(404)
 })

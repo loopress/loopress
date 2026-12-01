@@ -8,7 +8,7 @@ Requires PHP: 8.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Loopress Light plus hooks, API routes, apps, pages, templates, snippets and Composer, deployed from Git with the Loopress CLI.
+Loopress Light plus hooks, REST routes, apps, pages, templates, snippets and Composer, deployed from Git with the Loopress CLI.
 
 == Description ==
 
@@ -18,7 +18,7 @@ Features:
 
 * Everything in Loopress Light: ACF, WPForms forms, menus, custom post types, taxonomies, post meta keys, roles and options
 * Hooks, filters and cron events as PHP classes: `lps hook push`
-* Custom REST API routes: `lps api push`
+* REST routes: `lps route push`
 * Single-page apps (Vue, React, Svelte bundles) mounted with a shortcode: `lps app push`
 * Static pages, block templates, parts and patterns: `lps page push`, `lps theme template push`, `lps pattern push`
 * Works with Code Snippets and WPCode, no migration needed

@@ -88,7 +88,7 @@ There's no `permission()` here, `woocommerce_order_status_changed` only ever fir
 
 ## Guard the whole callback, not just the API call
 
-The `try`/`catch (\Throwable $e)` wraps configuring the QuickBooks connection and building the invoice together, not just the final `Add()` call. A route only ever fails the one request it's answering, [isolated automatically](/api/routes/#failure-isolation) by Loopress, but a hook callback executes inline with whatever fired it. An uncaught error here, `quickbooks/v3-php-sdk` not installed, an expired token, would surface as a fatal error in the middle of WooCommerce's own order-status transition, not just a failed sync. Catching broadly and logging is what keeps this snippet's own failure from becoming WooCommerce's failure.
+The `try`/`catch (\Throwable $e)` wraps configuring the QuickBooks connection and building the invoice together, not just the final `Add()` call. A route only ever fails the one request it's answering, [isolated automatically](/routes/routes/#failure-isolation) by Loopress, but a hook callback executes inline with whatever fired it. An uncaught error here, `quickbooks/v3-php-sdk` not installed, an expired token, would surface as a fatal error in the middle of WooCommerce's own order-status transition, not just a failed sync. Catching broadly and logging is what keeps this snippet's own failure from becoming WooCommerce's failure.
 
 ## What this opens up
 

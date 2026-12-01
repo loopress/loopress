@@ -24,7 +24,6 @@ describe('resolveResourceDir', () => {
 
   it.each([
     ['acf', 'acfDir'],
-    ['api', 'apiDir'],
     ['apps', 'appDir'],
     ['form', 'formDir'],
     ['hooks', 'hookDir'],
@@ -34,6 +33,7 @@ describe('resolveResourceDir', () => {
     ['part', 'partDir'],
     ['pattern', 'patternDir'],
     ['role', 'roleDir'],
+    ['route', 'routeDir'],
     ['snippets', 'snippetsDir'],
     ['template', 'templateDir'],
     ['themeStyles', 'themeStyleDir'],
@@ -44,7 +44,6 @@ describe('resolveResourceDir', () => {
   it('has the documented defaults', () => {
     expect(RESOURCE_DIR_DEFAULTS).toEqual({
       acf: 'acf',
-      api: 'api',
       apps: 'apps',
       block: 'blocks',
       blockCss: 'theme/blocks',
@@ -59,6 +58,7 @@ describe('resolveResourceDir', () => {
       part: 'theme/parts',
       pattern: 'patterns',
       role: 'roles',
+      route: 'routes',
       snippets: 'snippets',
       taxonomy: 'taxonomies',
       template: 'theme/templates',
@@ -70,10 +70,30 @@ describe('resolveResourceDir', () => {
 describe('projectUses', () => {
   it('is false for a missing or empty directory, true once it holds a file', () => {
     const root = mkdtempSync(join(tmpdir(), 'lps-uses-'))
-    expect(projectUses('api', {rootDir: root})).toBe(false)
+    expect(projectUses('route', {rootDir: root})).toBe(false)
+    mkdirSync(join(root, 'routes'))
+    expect(projectUses('route', {rootDir: root})).toBe(false)
+    writeFileSync(join(root, 'routes', 'a.php'), '')
+    expect(projectUses('route', {rootDir: root})).toBe(true)
+  })
+})
+
+describe('REST route directory, renamed from api', () => {
+  it('defaults to routes/', () => {
+    const root = mkdtempSync(join(tmpdir(), 'lps-route-'))
+    expect(resolveResourceDir('route', {rootDir: root})).toBe(join(root, 'routes'))
+  })
+
+  it('reads the old apiDir when routeDir is absent, and routeDir wins', () => {
+    expect(resolveResourceDir('route', {apiDir: 'legacy', rootDir: 'r'})).toBe(join('r', 'legacy'))
+    expect(resolveResourceDir('route', {apiDir: 'legacy', rootDir: 'r', routeDir: 'new'})).toBe(join('r', 'new'))
+  })
+
+  it('falls back to an existing api/ directory when routes/ does not exist', () => {
+    const root = mkdtempSync(join(tmpdir(), 'lps-route-'))
     mkdirSync(join(root, 'api'))
-    expect(projectUses('api', {rootDir: root})).toBe(false)
-    writeFileSync(join(root, 'api', 'a.php'), '')
-    expect(projectUses('api', {rootDir: root})).toBe(true)
+    expect(resolveResourceDir('route', {rootDir: root})).toBe(join(root, 'api'))
+    mkdirSync(join(root, 'routes'))
+    expect(resolveResourceDir('route', {rootDir: root})).toBe(join(root, 'routes'))
   })
 })

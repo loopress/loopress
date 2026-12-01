@@ -1,12 +1,12 @@
 ---
-title: Custom API Routes
+title: REST routes
 description: Deploy custom WordPress REST API endpoints from version-controlled PHP files, and see what's live from the plugin's admin UI.
 edition: full
 ---
 
-Custom API Routes let you version-control custom WordPress REST API endpoints as plain PHP files in Git. Each file becomes one REST route on the site, no other plugin required.
+REST routes let you version-control custom WordPress REST API endpoints as plain PHP files in Git. Each file becomes one REST route on the site, no other plugin required.
 
-Write a PHP class with one public method per HTTP verb, push it with `lps api push`, and the endpoint is live:
+Write a PHP class with one public method per HTTP verb, push it with `lps route push`, and the endpoint is live:
 
 ```php
 <?php
@@ -30,7 +30,7 @@ Routes are closed by default (admin credentials required), and every file can op
 
 ## Pages
 
-- [CLI](/api/cli/): the `lps api pull/push/list` commands and how they treat your local directory
-- [Writing Route Files](/api/routes/): the complete file reference, request handling, responses, authentication, CORS, namespaces, and the security model
+- [CLI](/routes/cli/): the `lps route pull/push/list` commands and how they treat your local directory
+- [Writing REST Routes](/routes/routes/): the complete file reference, request handling, responses, authentication, CORS, namespaces, and the security model
 - [Editor Setup](/editor-setup/): WordPress autocomplete and static analysis in your project via WordPress stubs
-- [Admin UI](/api/admin-ui/): the **API** tab that lists every route currently deployed on the site, and the namespace setting
+- [Admin UI](/routes/admin-ui/): the **API** tab that lists every route currently deployed on the site, and the namespace setting

@@ -85,7 +85,7 @@ test('the aggregate `lps diff` evaluates every selected resource and isolates dr
   const marker = `echo "agg-${stamp}"`
   writeSnippet(snippetsDir, 'agg-me', `E2E diff agg ${stamp}`, `<?php\n\n${marker};\n`)
 
-  const apiDir = join(projectDir, 'api')
+  const apiDir = join(projectDir, 'routes')
   mkdirSync(apiDir, {recursive: true})
   writeFileSync(
     join(apiDir, `agg-route-${stamp}.php`),
@@ -93,22 +93,22 @@ test('the aggregate `lps diff` evaluates every selected resource and isolates dr
   )
 
   await runCli(['snippet', 'push'])
-  await runCli(['api', 'push'])
+  await runCli(['route', 'push'])
   await runCli(['snippet', 'pull'])
-  await runCli(['api', 'pull'])
+  await runCli(['route', 'pull'])
 
-  const inSync = await runCli(['diff', '--only', 'snippet', '--only', 'api'])
+  const inSync = await runCli(['diff', '--only', 'snippet', '--only', 'route'])
   expect(inSync.exitCode, inSync.stdout + inSync.stderr).toBe(0)
   expect(inSync.stdout).toContain('Everything is in sync')
 
   writeFileSync(findByMarker(snippetsDir, marker), `<?php\n\necho "agg-changed-${stamp}";\n`)
 
-  const drifted = await runCli(['diff', '--only', 'snippet', '--only', 'api'])
+  const drifted = await runCli(['diff', '--only', 'snippet', '--only', 'route'])
   expect(drifted.exitCode).toBe(1)
   expect(drifted.stdout).toContain('Drift detected')
   // The API provider still ran and came back clean; only the snippet is flagged. `in sync` is
   // colour-wrapped (Playwright runs the CLI with FORCE_COLOR), so strip ANSI before matching.
   const plain = unwrap(drifted.stdout.replaceAll(/\u001b\[[0-9;]*m/g, ''))
-  expect(plain).toContain('API routes in sync')
+  expect(plain).toContain('REST routes in sync')
   expect(plain).toMatch(/~ \d+/)
 })

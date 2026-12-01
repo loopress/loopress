@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import Push from '../../../src/commands/api/push.js'
+import Push from '../../../src/commands/route/push.js'
 import {type ResourceState} from '../../../src/lib/diff-state.js'
 import {activateExclusions} from '../../../src/lib/exclude.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
@@ -309,7 +309,7 @@ describe('api push', () => {
         'Pruned: stale',
       ])
       expect(logs.warn.mock.calls.map(([line]) => line)).toEqual([
-        'open: PUBLIC route, no authentication required. Anyone on the internet can call it. See https://docs.loopress.dev/api/routes/#authentication-and-permissions',
+        'open: PUBLIC route, no authentication required. Anyone on the internet can call it. See https://docs.loopress.dev/routes/routes/#authentication-and-permissions',
       ])
     })
 

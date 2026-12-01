@@ -12,7 +12,7 @@ test("rejects a route file with invalid PHP syntax instead of silently accepting
 	projectDir,
 	runCli,
 }) => {
-	const apiDir = join(projectDir, "api");
+	const apiDir = join(projectDir, "routes");
 	mkdirSync(apiDir, { recursive: true });
 	writeFileSync(
 		join(apiDir, "broken.php"),
@@ -32,11 +32,11 @@ test("rejects a route file with invalid PHP syntax instead of silently accepting
 		].join("\n"),
 	);
 
-	const pushResult = await runCli(["api", "push"]);
+	const pushResult = await runCli(["route", "push"]);
 	expect(pushResult.exitCode).not.toBe(0);
 	expect(unwrap(pushResult.stderr)).toContain("syntax");
 
-	const listResult = await runCli(["api", "list"]);
+	const listResult = await runCli(["route", "list"]);
 	expect(listResult.exitCode).toBe(0);
 	expect(listResult.stdout).not.toContain("broken");
 });
@@ -49,7 +49,7 @@ test("rejects the whole batch, including an otherwise-valid file, when a sibling
 	projectDir,
 	runCli,
 }) => {
-	const apiDir = join(projectDir, "api");
+	const apiDir = join(projectDir, "routes");
 	mkdirSync(apiDir, { recursive: true });
 	writeFileSync(
 		join(apiDir, "broken.php"),
@@ -60,10 +60,10 @@ test("rejects the whole batch, including an otherwise-valid file, when a sibling
 		"<?php\n\ndeclare(strict_types=1);\n\nfinal class Good\n{\n    public function get(WP_REST_Request $request): array\n    {\n        return ['ok' => true];\n    }\n}\n",
 	);
 
-	const pushResult = await runCli(["api", "push"]);
+	const pushResult = await runCli(["route", "push"]);
 	expect(pushResult.exitCode).not.toBe(0);
 
-	const listResult = await runCli(["api", "list"]);
+	const listResult = await runCli(["route", "list"]);
 	expect(listResult.exitCode).toBe(0);
 	expect(listResult.stdout).not.toContain("good");
 });
@@ -79,7 +79,7 @@ test("a route file still using the pre-direct-callback permission() convention d
 	runCli,
 	wp,
 }) => {
-	const apiDir = join(projectDir, "api");
+	const apiDir = join(projectDir, "routes");
 	mkdirSync(apiDir, { recursive: true });
 	writeFileSync(
 		join(apiDir, "qa-old-style-deny.php"),
@@ -106,7 +106,7 @@ test("a route file still using the pre-direct-callback permission() convention d
 		].join("\n"),
 	);
 
-	const pushResult = await runCli(["api", "push"]);
+	const pushResult = await runCli(["route", "push"]);
 	expect(pushResult.exitCode, pushResult.stderr).toBe(0);
 
 	// No Authorization header: this is the real anonymous-request scenario the bug exposed.
@@ -133,7 +133,7 @@ test("pushes a valid public route that then serves live traffic, and pulls back 
 }) => {
 	const stamp = Date.now();
 	const routeName = `e2e-ping-${stamp}`;
-	const apiDir = join(projectDir, "api");
+	const apiDir = join(projectDir, "routes");
 	const source = [
 		"<?php",
 		"",
@@ -154,7 +154,7 @@ test("pushes a valid public route that then serves live traffic, and pulls back 
 	mkdirSync(apiDir, { recursive: true });
 	writeFileSync(join(apiDir, `${routeName}.php`), source);
 
-	const pushResult = await runCli(["api", "push"]);
+	const pushResult = await runCli(["route", "push"]);
 	expect(pushResult.exitCode, pushResult.stderr).toBe(0);
 
 	// No Authorization header: the route is public, and this proves it is actually reachable
@@ -164,7 +164,7 @@ test("pushes a valid public route that then serves live traffic, and pulls back 
 	expect(await response.json()).toEqual({ pong: true, route: routeName });
 
 	rmSync(join(apiDir, `${routeName}.php`));
-	const pullResult = await runCli(["api", "pull"]);
+	const pullResult = await runCli(["route", "pull"]);
 	expect(pullResult.exitCode, pullResult.stderr).toBe(0);
 	expect(readFileSync(join(apiDir, `${routeName}.php`), "utf8")).toBe(source);
 });

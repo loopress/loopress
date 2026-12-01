@@ -1,11 +1,11 @@
 import {createHash} from 'node:crypto'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
-import ApiRm from '../../src/commands/api/rm.js'
 import AppRm from '../../src/commands/app/rm.js'
 import BlockRm from '../../src/commands/block/rm.js'
 import CptRm from '../../src/commands/cpt/rm.js'
 import OptionRm from '../../src/commands/option/rm.js'
+import ApiRm from '../../src/commands/route/rm.js'
 import SnippetRm from '../../src/commands/snippet/rm.js'
 import {type ResourceState} from '../../src/lib/diff-state.js'
 import {type ResourceStateProvider} from '../../src/lib/resource-state.js'
@@ -48,7 +48,7 @@ function setup(Command: new (argv: string[], config: typeof fakeOclifConfig) => 
 
 const cases = [
   {argv: ['book'], Command: CptRm, id: 'book', resource: 'cpt'},
-  {argv: ['hello'], Command: ApiRm, id: 'hello', resource: 'api'},
+  {argv: ['hello'], Command: ApiRm, id: 'hello', resource: 'route'},
   {argv: ['hero'], Command: BlockRm, id: 'hero', resource: 'block'},
   {argv: ['12'], Command: SnippetRm, id: '12', resource: 'snippet'},
 ]

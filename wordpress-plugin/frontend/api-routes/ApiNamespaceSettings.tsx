@@ -10,16 +10,16 @@ export function ApiNamespaceSettings() {
     });
 
     // Read-only: the namespace is code configuration, so it lives in the repo (loopress.json)
-    // and `lps api push` sends it. Rendered twice: on the Settings tab, and in the gear popover of
-    // the API routes card, since changing it changes every route URL listed there.
+    // and `lps route push` sends it. Rendered twice: on the Settings tab, and in the gear popover of
+    // the REST routes card, since changing it changes every route URL listed there.
     return (
         <div style={{ maxWidth: 480 }}>
             <TextControl
-                label="API routes namespace"
+                label="REST routes namespace"
                 value={data?.namespace ?? ''}
                 disabled
                 onChange={() => {}}
-                help={<>REST namespace your api/ files register under, e.g. hello.php becomes {'{namespace}'}/hello. Read-only here: change <code>api.namespace</code> in <code>loopress.json</code> and run <code>lps api push</code>. Changing it changes every route&apos;s URL.</>}
+                help={<>REST namespace your api/ files register under, e.g. hello.php becomes {'{namespace}'}/hello. Read-only here: change <code>api.namespace</code> in <code>loopress.json</code> and run <code>lps route push</code>. Changing it changes every route&apos;s URL.</>}
             />
         </div>
     );

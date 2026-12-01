@@ -13,7 +13,7 @@ Language identification from a short string is a statistical classification prob
 
 ## The route
 
-```php title="api/detect-language.php"
+```php title="routes/detect-language.php"
 <?php
 
 declare(strict_types=1);
@@ -73,7 +73,7 @@ Detecting the language of a piece of text a caller already supplies doesn't read
 
 ## A missing package fails the one request, not the site
 
-Without `patrickschur/language-detection` installed, `LanguageDetection\Language` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `patrickschur/language-detection` installed, `LanguageDetection\Language` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

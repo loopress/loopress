@@ -15,6 +15,8 @@ tags:
 excerpt: Most "SPA in WordPress" setups fall apart on the second deploy. Here's how to ship a real React widget to a WordPress page, with content-hashed cache busting and one shortcode, using the `lps app` commands.
 ---
 
+> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
+
 You want a real front-end app inside a WordPress page. A live product search, a booking widget, an interactive configurator, something React or Vue does well and PHP templates don't. The moment you try to actually ship it, you hit a wall: WordPress wasn't built to serve a Vite or webpack bundle, and every workaround feels like it fights the platform.
 
 ## How people try to solve this today
@@ -123,7 +125,7 @@ The shortcode also exposes a small config object your app reads at runtime, `win
 }
 ```
 
-Pair that with a [custom API route](/api/) for the search endpoint itself. A minimal one, public since anonymous shoppers need to search too:
+Pair that with a [custom API route](/routes/) for the search endpoint itself. A minimal one, public since anonymous shoppers need to search too:
 
 ```php
 <?php

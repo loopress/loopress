@@ -5,7 +5,7 @@ import {createRequire} from 'node:module'
 
 import {registerProjectResources} from './resources/project.js'
 import {registerAcfTools} from './tools/acf.js'
-import {registerApiTools} from './tools/api.js'
+import {registerRouteTools} from './tools/route.js'
 import {registerAppTools} from './tools/app.js'
 import {registerBulkTools} from './tools/bulk.js'
 import {registerComposerTools} from './tools/composer.js'
@@ -38,7 +38,7 @@ const {version} = createRequire(import.meta.url)('../package.json') as {version:
 const server = new McpServer({name: 'loopress', version}, {instructions: SERVER_INSTRUCTIONS})
 
 registerSnippetTools(server)
-registerApiTools(server)
+registerRouteTools(server)
 registerHookTools(server)
 registerBlockTools(server)
 registerPageTools(server)

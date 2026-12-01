@@ -19,7 +19,7 @@ import {
 import {type LoopressLocalConfig} from '../utils/loopress-config.js'
 import {readLocalPages} from '../utils/page-format.js'
 import {pluralize} from '../utils/pluralize.js'
-import {resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
+import {resolveResourceDir, resolveRouteDir, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {errorMessage, isRecord} from './narrow.js'
 import {walkFiles} from './readdir-tolerant.js'
 
@@ -151,7 +151,7 @@ export async function planEject(cwd: string, config: LoopressLocalConfig, slug: 
 
 type Shipped = {api: EjectedRoute[]; composer: Awaited<ReturnType<typeof readComposer>>; lib: EjectFile[]}
 
-// The code a project ships as files: Composer libraries, lib/ and API routes.
+// The code a project ships as files: Composer libraries, lib/ and REST routes.
 function shipCode(ctx: Context, {api, composer, lib}: Shipped, out: {files: EjectFile[]; generated: string[]; notes: string[]; sections: string[]}): void {
   if (composer) {
     out.generated.push(`${pluralize(composer.libraries.length, 'Composer library', 'Composer libraries')}: composer.json and vendor/autoload.php`)
@@ -167,7 +167,7 @@ function shipCode(ctx: Context, {api, composer, lib}: Shipped, out: {files: Ejec
   }
 
   if (api.length > 0) {
-    out.generated.push(`${pluralize(api.length, 'API route file')} (api/): register_rest_route()`)
+    out.generated.push(`${pluralize(api.length, 'REST route file')} (api/): register_rest_route()`)
     out.sections.push(apiSection(api, localApiNamespace(ctx.config)))
     out.files.push({content: API_ATTRIBUTES_FILE, path: 'runtime/api-attributes.php'})
     for (const route of api) out.files.push({content: route.content, path: `api/${route.file}`})
@@ -175,6 +175,7 @@ function shipCode(ctx: Context, {api, composer, lib}: Shipped, out: {files: Ejec
 }
 
 function dir(ctx: Context, kind: ResourceDirKind): string {
+  if (kind === 'route') return resolve(ctx.cwd, ctx.config.rootDir ?? '.', resolveRouteDir(ctx.config, ctx.config.rootDir ?? '.', ctx.cwd))
   return resolve(ctx.cwd, resolveResourceDir(kind, ctx.config))
 }
 
@@ -266,7 +267,7 @@ function routeFor(slug: string): string {
 }
 
 async function readApi(ctx: Context): Promise<EjectedRoute[]> {
-  const path = dir(ctx, 'api')
+  const path = dir(ctx, 'route')
   const routes: EjectedRoute[] = []
   const seen = new Map<string, string>()
   const names = (await walkFiles(path)).filter((name) => name.endsWith('.php') && name !== 'index.php' && name.split('/').every((part) => !part.startsWith('.')))
@@ -324,7 +325,7 @@ final class Permission
 
 function apiSection(routes: EjectedRoute[], namespace: string): string {
   const table = routes.map(({className, file, route}) => `    [${php(file)}, ${php(route)}, ${className}::class],`).join('\n')
-  return String.raw`// API routes (api/): one REST route per file under ${namespace}, one endpoint per public
+  return String.raw`// REST routes (api/): one REST route per file under ${namespace}, one endpoint per public
 // get/post/put/patch/delete method. Permission: #[Permission] on the method, on the class, the file's
 // permission(), else manage_options. A throwing callback answers 500 (permission: denies), never a fatal.
 require_once __DIR__ . '/runtime/api-attributes.php';

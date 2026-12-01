@@ -25,7 +25,7 @@ export function SettingsPanel() {
 
     return (
         <>
-            <Section title="API routes">
+            <Section title="REST routes">
                 <ApiNamespaceSettings />
             </Section>
             <Section title="Console" description="Show this site's versions, plugins and pending updates in the Loopress console.">
@@ -40,7 +40,7 @@ export function SettingsPanel() {
                 size="small"
                 disabled={isPending}
                 onClick={() => {
-                    if (window.confirm('Reset every Loopress setting to its default, including the API routes namespace and the console connection?')) resetAll();
+                    if (window.confirm('Reset every Loopress setting to its default, including the REST routes namespace and the console connection?')) resetAll();
                 }}
             >
                 Reset all settings to default

@@ -1,7 +1,7 @@
 # @loopress/mcp
 
 An MCP (Model Context Protocol) server exposing Loopress CLI operations as tool calls, so an AI
-agent can pull and push snippets, API routes, hooks, ACF objects, forms, nav menus, custom post types, taxonomies, post meta, roles, block patterns, options, Global Styles, plugins, themes and Composer dependencies on a WordPress
+agent can pull and push snippets, REST routes, hooks, ACF objects, forms, nav menus, custom post types, taxonomies, post meta, roles, block patterns, options, Global Styles, plugins, themes and Composer dependencies on a WordPress
 site (plus push, list and diff static pages and block templates, which don't support pull, and deploy
 single-page apps), one resource at a time or all at once, plus check project status. Ships as the
 `lps-mcp` binary.
@@ -63,11 +63,11 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `snippet_list` | No | `env?` | List snippets currently on WordPress |
 | `snippet_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one snippet from WordPress by id |
 | `snippet_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmToken?` | Restore snippets to the snapshot saved automatically before an earlier `snippet_push` (`list` shows what's available) |
-| `api_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmToken?` | Push local custom API route files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
-| `api_pull` | No | `env?`, `overwrite?`, `path?` | Pull custom API route files from WordPress |
-| `api_list` | No | `env?` | List custom API route files currently on WordPress (flags each route `public`) |
-| `api_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one custom API route file from WordPress |
-| `api_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmToken?` | Restore API route files to the snapshot saved automatically before an earlier `api_push`, deleting what that push added (`list` shows what's available) |
+| `route_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmToken?` | Push local REST route files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
+| `route_pull` | No | `env?`, `overwrite?`, `path?` | Pull REST route files from WordPress |
+| `route_list` | No | `env?` | List REST route files currently on WordPress (flags each route `public`) |
+| `route_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one REST route file from WordPress |
+| `route_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmToken?` | Restore REST route files to the snapshot saved automatically before an earlier `route_push` (`list` shows what's available) |
 | `hook_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmToken?` | Push local hook files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
 | `hook_pull` | No | `env?`, `overwrite?`, `path?` | Pull hook files from WordPress |
 | `hook_list` | No | `env?` | List hook files (WordPress actions, filters, and cron jobs) currently on WordPress |
@@ -167,7 +167,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 `env` picks the environment for that call, instead of the project's default (`local`, or its only one). `path` overrides the directory
 configured in `loopress.json` for that feature. `type` (ACF) is an optional
 array that scopes the operation to specific object types, matching the CLI's `--type` flag. `diff`'s `only`/`skip` are optional arrays of resource names
-(`snippet`, `form`, `acf`, `api`, `hook`, `template`, `part`, `page`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`,
+(`snippet`, `form`, `acf`, `route`, `hook`, `template`, `part`, `page`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`,
 `theme-style`, `composer`) and `against`
 compares two environments instead of an environment against local files. Each `_rollback` tool
 restores the snapshot its resource's `_push` tool saved automatically right before the last real

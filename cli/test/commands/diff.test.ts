@@ -90,7 +90,7 @@ function make(argv: string[], get: ReturnType<typeof vi.fn>, capabilities = make
 // A project that uses every resource (a directory with something in it), as `lps push` and
 // `lps diff` only compare the resources the project uses.
 function useEveryResource() {
-  for (const name of ['acf', 'api', 'blocks', 'cpt', 'forms', 'hooks', 'meta', 'options', 'pages', 'patterns', 'roles', 'snippets', 'taxonomies']) {
+  for (const name of ['acf', 'routes', 'blocks', 'cpt', 'forms', 'hooks', 'meta', 'options', 'pages', 'patterns', 'roles', 'snippets', 'taxonomies']) {
     mkdirSync(join(dir, name), {recursive: true})
     writeFileSync(join(dir, name, '.keep'), '')
   }

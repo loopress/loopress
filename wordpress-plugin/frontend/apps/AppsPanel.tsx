@@ -12,7 +12,7 @@ function humanBytes(bytes: number): string {
     return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
-// Read-only view of the single-page apps deployed to this site, same lane as the API Routes
+// Read-only view of the single-page apps deployed to this site, same lane as the REST routes
 // section: the CLI (`lps app push`) is the source of truth, this panel just reports what landed.
 export function AppsPanel() {
     const query = useQuery<RemoteApp[]>({

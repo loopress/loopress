@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import Pull from '../../../src/commands/api/pull.js'
+import Pull from '../../../src/commands/route/pull.js'
 import {basenameKey, findOrphanedFiles as findOrphanedFilesLib} from '../../../src/lib/find-orphaned-files.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
@@ -133,8 +133,8 @@ describe('api pull', () => {
       await cmd.run()
 
       expect(get).toHaveBeenCalledWith('loopress/v1/api-files')
-      expect(logs.log).toHaveBeenCalledWith('Pulling API routes from https://acme.com')
-      expect(logs.log).toHaveBeenCalledWith(`API path: ${dir}`)
+      expect(logs.log).toHaveBeenCalledWith('Pulling REST routes from https://acme.com')
+      expect(logs.log).toHaveBeenCalledWith(`Routes path: ${dir}`)
     })
 
     it('writes each route to <filename>.php, creating nested directories for path-param routes', async () => {

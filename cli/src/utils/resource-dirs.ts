@@ -7,7 +7,6 @@ import {type LoopressLocalConfig} from './loopress-config.js'
 // loopress.json has no `<kind>Dir` key, which is the case for a fresh `lps init`.
 export const RESOURCE_DIR_DEFAULTS = {
   acf: 'acf',
-  api: 'api',
   apps: 'apps',
   block: 'blocks',
   blockCss: 'theme/blocks',
@@ -22,6 +21,7 @@ export const RESOURCE_DIR_DEFAULTS = {
   part: 'theme/parts',
   pattern: 'patterns',
   role: 'roles',
+  route: 'routes',
   snippets: 'snippets',
   taxonomy: 'taxonomies',
   template: 'theme/templates',
@@ -32,7 +32,6 @@ export type ResourceDirKind = keyof typeof RESOURCE_DIR_DEFAULTS
 
 const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   acf: 'acfDir',
-  api: 'apiDir',
   apps: 'appDir',
   block: 'blockDir',
   blockCss: 'blockCssDir',
@@ -47,10 +46,36 @@ const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   part: 'partDir',
   pattern: 'patternDir',
   role: 'roleDir',
+  route: 'routeDir',
   snippets: 'snippetsDir',
   taxonomy: 'taxonomyDir',
   template: 'templateDir',
   themeStyles: 'themeStyleDir',
+}
+
+const warned = new Set<string>()
+
+function warnOnce(message: string): void {
+  if (warned.has(message)) return
+  warned.add(message)
+  process.stderr.write(`Warning: ${message}\n`)
+}
+
+// REST routes used to live under `apiDir` / `api/`. Both are still read when the new `routeDir` /
+// `routes/` is absent, with a warning. To remove at 1.0.
+export function resolveRouteDir(localConfig: LoopressLocalConfig, rootDir: string, base = '.'): string {
+  if (typeof localConfig.routeDir === 'string') return localConfig.routeDir
+  if (typeof localConfig.apiDir === 'string') {
+    warnOnce('"apiDir" in loopress.json is now "routeDir", rename it. "apiDir" is still read for now.')
+    return localConfig.apiDir
+  }
+
+  if (!existsSync(resolve(base, rootDir, RESOURCE_DIR_DEFAULTS.route)) && existsSync(resolve(base, rootDir, 'api'))) {
+    warnOnce('the default REST route directory is now "routes/", rename "api/". "api/" is still read for now.')
+    return 'api'
+  }
+
+  return RESOURCE_DIR_DEFAULTS.route
 }
 
 // Resolves where a resource's files live: an explicit override wins, otherwise the
@@ -61,6 +86,8 @@ export function resolveResourceDir(kind: ResourceDirKind, localConfig: LoopressL
   if (override) return override
 
   const rootDir = localConfig.rootDir ?? '.'
+  if (kind === 'route') return join(rootDir, resolveRouteDir(localConfig, rootDir))
+
   const configured = localConfig[CONFIG_KEY[kind]]
   return join(rootDir, typeof configured === 'string' ? configured : RESOURCE_DIR_DEFAULTS[kind])
 }

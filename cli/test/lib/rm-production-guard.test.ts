@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
-import ApiRm from '../../src/commands/api/rm.js'
 import BlockRm from '../../src/commands/block/rm.js'
 import CptRm from '../../src/commands/cpt/rm.js'
+import ApiRm from '../../src/commands/route/rm.js'
 import SnippetRm from '../../src/commands/snippet/rm.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'

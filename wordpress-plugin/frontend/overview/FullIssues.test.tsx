@@ -46,7 +46,7 @@ describe('FullIssues', () => {
         render(<FullIssues />, { wrapper });
 
         expect(await screen.findByText('Server configuration issue')).toBeInTheDocument();
-        expect(await screen.findByText('API route broken.php failed to load')).toBeInTheDocument();
+        expect(await screen.findByText('REST route broken.php failed to load')).toBeInTheDocument();
         expect(await screen.findByText(/Role client: already registered/)).toBeInTheDocument();
     });
 });

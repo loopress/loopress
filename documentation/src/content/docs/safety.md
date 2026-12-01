@@ -1,6 +1,6 @@
 ---
 title: Safe by Default
-description: What Loopress does when a hook, an API route or a cron job you pushed is wrong, and what it cannot catch.
+description: What Loopress does when a hook, an REST route or a cron job you pushed is wrong, and what it cannot catch.
 edition: full
 ---
 
@@ -20,7 +20,7 @@ You will push a bug one day. This page lists what the Loopress plugin does with 
 
 ### A PHP syntax error
 
-A hook or route file that does not parse is refused at push with a 400, and the error names the line. The check runs before the write, so nothing is written and the site keeps the previous version of the file.
+A hook or REST route file that does not parse is refused at push with a 400, and the error names the line. The check runs before the write, so nothing is written and the site keeps the previous version of the file.
 
 The check uses PHP's own parser in-process (`token_get_all()` with `TOKEN_PARSE`), so it works on managed hosts that disable `exec`. Where `exec` and a `php` binary are available, `php -l` runs as well.
 
@@ -60,7 +60,7 @@ A route's `get()`, `post()` or other verb method that throws answers that reques
 
 ### A route you forgot to protect
 
-A route is closed by default: only a user with the `manage_options` capability (an administrator) can call it, until you mark it public with `#[Permission(public: true)]` or write its `permission()` method, see [Authentication and permissions](/api/routes/#authentication-and-permissions). A permission check that throws denies the request and logs the error.
+A route is closed by default: only a user with the `manage_options` capability (an administrator) can call it, until you mark it public with `#[Permission(public: true)]` or write its `permission()` method, see [Authentication and permissions](/routes/routes/#authentication-and-permissions). A permission check that throws denies the request and logs the error.
 
 - Code: `RouteLoader.php`, `resolvePermission()` (the `manage_options` default) and `wrapCallableMethod()` (a throw returns `false`)
 - Tests: `test_endpointsFor_wraps_a_throwing_permission_to_fail_closed` and `test_endpointsFor_denies_the_pre_direct_callback_permission_convention_instead_of_granting_it` in `RouteLoaderTest.php`
@@ -90,6 +90,6 @@ The cases above are about your code. These are about the site changing under it:
 ## Related
 
 - [Hooks](/hooks/)
-- [Writing route files](/api/routes/), including [failure isolation](/api/routes/#failure-isolation)
+- [Writing REST route files](/routes/routes/), including [failure isolation](/routes/routes/#failure-isolation)
 - [Multi-environment workflow](/workflow/)
 - [Rollback](/rollback/)

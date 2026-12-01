@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { expect, test, unwrap } from "./helpers/environment.js";
 
-// Same regression as api-routes-sync.spec.ts's own syntax-check test: HookFilesController's
+// Same regression as route-sync.spec.ts's own syntax-check test: HookFilesController's
 // push_file() must reject a file with a valid `declare(strict_types=1);` line but otherwise
 // broken PHP, not accept it and let it 404/no-op silently once HookLoader tries to require it
 // at boot.
@@ -88,7 +88,7 @@ test("rejects the whole batch, including an otherwise-valid file, when a sibling
 		join(hooksDir, "broken.php"),
 		"<?php\n\ndeclare(strict_types=1);\n\nfinal class Broken\n{\n    public function run(): void\n    {\n        $x = 1\n    }\n}\n",
 	);
-	// Named distinctly from api-routes-sync.spec.ts's own "Good" class: unlike an api/ file
+	// Named distinctly from route-sync.spec.ts's own "Good" class: unlike an api/ file
 	// (only ever require()d while handling a REST request), a hooks/ file is require()d on
 	// every single request once pushed (see HookLoader), so its class name is effectively
 	// reserved site-wide, including against unrelated api/ e2e fixtures sharing this same

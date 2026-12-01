@@ -34,7 +34,7 @@ type Spec = {
 // Keyed by the row's link text in the table.
 const RESOURCES: Record<string, Spec> = {
   ACF: {dir: 'acf', module: 'Acf'},
-  'API routes': {dev: ['api'], dir: 'api', ejectLabel: 'API routes (api/)', module: 'Api'},
+  'REST routes': {dev: ['route'], dir: 'route', ejectLabel: 'REST routes (api/)', module: 'Api'},
   Composer: {dir: 'composer', ejectLabel: 'composer.json', module: 'Dependencies', unchecked: ['diff']},
   'Custom post types': {dir: 'cpt', module: 'PostTypes'},
   'Block patterns': {dir: 'pattern', module: 'Pages'},

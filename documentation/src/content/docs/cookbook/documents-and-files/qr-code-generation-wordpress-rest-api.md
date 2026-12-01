@@ -31,7 +31,7 @@ Tickets are declared as data, not PHP: one [`cpt/`](/custom-post-types/) file fo
   "_customer_id": {
     "type": "integer",
     "single": true,
-    "description": "The buyer's user id: api/ticket-qr/[ticket_id].php only answers them, or an admin."
+    "description": "The buyer's user id: routes/ticket-qr/[ticket_id].php only answers them, or an admin."
   }
 }
 ```
@@ -49,7 +49,7 @@ A QR code is a specific 2D barcode format with its own encoding rules, error cor
 
 ## The route
 
-```php title="api/ticket-qr/[ticket_id].php"
+```php title="routes/ticket-qr/[ticket_id].php"
 <?php
 
 declare(strict_types=1);
@@ -160,7 +160,7 @@ The full app (about forty lines of React) is in the [demo project](https://githu
 
 ## A missing package is scoped to this route
 
-Without `endroid/qr-code` installed, `Builder` and `PngWriter` are undefined classes, an ordinary PHP error on this one request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `endroid/qr-code` installed, `Builder` and `PngWriter` are undefined classes, an ordinary PHP error on this one request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 
@@ -168,5 +168,5 @@ The same shape covers a Wi-Fi credential QR code for a venue, a link to a produc
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing REST route files](/routes/routes/)
 - [Composer packages](/composer/)

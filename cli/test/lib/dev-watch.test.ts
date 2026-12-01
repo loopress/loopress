@@ -7,19 +7,19 @@ import {buildWatchTargets, createDebouncedBatcher, resolveResourceTypes, resourc
 
 describe('resolveResourceTypes', () => {
   it('defaults to every resource type when neither --only nor --skip is given', () => {
-    expect(resolveResourceTypes()).toEqual(['snippet', 'template', 'part', 'css', 'block', 'page', 'api', 'hook', 'plugin'])
+    expect(resolveResourceTypes()).toEqual(['snippet', 'template', 'part', 'css', 'block', 'page', 'route', 'hook', 'plugin'])
   })
 
   it('narrows to --only', () => {
-    expect(resolveResourceTypes(['snippet', 'api'])).toEqual(['snippet', 'api'])
+    expect(resolveResourceTypes(['snippet', 'route'])).toEqual(['snippet', 'route'])
   })
 
   it('removes --skip from the default set', () => {
-    expect(resolveResourceTypes(undefined, ['plugin'])).toEqual(['snippet', 'template', 'part', 'css', 'block', 'page', 'api', 'hook'])
+    expect(resolveResourceTypes(undefined, ['plugin'])).toEqual(['snippet', 'template', 'part', 'css', 'block', 'page', 'route', 'hook'])
   })
 
   it('applies --skip on top of --only', () => {
-    expect(resolveResourceTypes(['snippet', 'api'], ['api'])).toEqual(['snippet'])
+    expect(resolveResourceTypes(['snippet', 'route'], ['route'])).toEqual(['snippet'])
   })
 })
 
@@ -38,7 +38,7 @@ describe('buildWatchTargets', () => {
     mkdirSync(join(dir, 'snippets'))
     // no api/ dir created
 
-    const targets = buildWatchTargets(['snippet', 'api'], {}, dir)
+    const targets = buildWatchTargets(['snippet', 'route'], {}, dir)
 
     expect(targets.map((t) => t.type)).toEqual(['snippet'])
   })
@@ -92,7 +92,7 @@ describe('resourceTypeForPath', () => {
   })
 
   it('returns undefined for a path outside every target', () => {
-    expect(resourceTypeForPath(join('/proj', 'api', 'ping.php'), targets)).toBeUndefined()
+    expect(resourceTypeForPath(join('/proj', 'routes', 'ping.php'), targets)).toBeUndefined()
   })
 })
 

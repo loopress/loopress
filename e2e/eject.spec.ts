@@ -90,7 +90,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
   )
   write(
     projectDir,
-    `api/${routeSlug}.php`,
+    `routes/${routeSlug}.php`,
     `<?php\ndeclare(strict_types=1);\n\nuse Loopress\\Api\\Attribute\\Permission;\n\nfinal class ${routeClass}\n{\n` +
       `    #[Permission(public: true)]\n    public function get(WP_REST_Request $request): array\n    {\n        return ['hello' => 'from a route', 'echo' => $request->get_param('q')];\n    }\n\n` +
       `    public function post(): array\n    {\n        return ['secret' => true];\n    }\n}\n`,
@@ -155,7 +155,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
     await restDelete(request, wp, `wp/v2/${type}/${postId}?force=true`)
     const pages = (await (await restGet(request, wp, `wp/v2/pages?slug=${pageSlug}&status=any`)).json()) as Array<{id: number}>
     for (const {id} of pages) await restDelete(request, wp, `wp/v2/pages/${id}?force=true`)
-    for (const args of [['cpt', 'rm', type], ['taxonomy', 'rm', tax], ['meta', 'rm', type], ['role', 'rm', role], ['pattern', 'rm', type], ['hook', 'rm', hookFile], ['api', 'rm', routeSlug]]) {
+    for (const args of [['cpt', 'rm', type], ['taxonomy', 'rm', tax], ['meta', 'rm', type], ['role', 'rm', role], ['pattern', 'rm', type], ['hook', 'rm', hookFile], ['route', 'rm', routeSlug]]) {
       await runCli([...args, '--yes'])
     }
   }

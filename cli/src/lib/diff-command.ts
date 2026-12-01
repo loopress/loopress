@@ -102,7 +102,7 @@ export abstract class DiffCommand extends LoopressCommand {
     }
   }
 
-  // The REST namespace of the API routes: loopress.json's api.namespace against the site's.
+  // The REST namespace of the REST routes: loopress.json's api.namespace against the site's.
   protected namespaceTarget(sides: DiffSides): DiffTarget {
     const {againstWp} = sides
     return {
@@ -389,7 +389,7 @@ export function resourceDiffCommand(
       const {args, flags} = await this.parse(ResourceDiff)
       const sides = this.resolveSides(flags.against)
       const targets = [this.providerTarget(getResourceStateProvider(resource), sides, args.path)]
-      if (resource === 'api') targets.push(this.namespaceTarget(sides))
+      if (resource === 'route') targets.push(this.namespaceTarget(sides))
       return this.report(targets, sides)
     }
   }

@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
-import Pull from '../../../src/commands/api/pull.js'
-import Push from '../../../src/commands/api/push.js'
+import Pull from '../../../src/commands/route/pull.js'
+import Push from '../../../src/commands/route/push.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 

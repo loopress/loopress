@@ -12,7 +12,7 @@ description: Every field of the project-level loopress.json file, its default, a
   "projectId": "my-site",
   "rootDir": ".",
   "snippetsDir": "snippets",
-  "apiDir": "api",
+  "routeDir": "routes",
   "plugins": {
     "code-snippets": "latest",
     "woocommerce": "9.4.2"
@@ -48,7 +48,8 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 | `roleDir` | `roles` | User roles, one `<slug>.json` file with a name and capabilities | [`lps role`](/roles/) |
 | `optionDir` | `options` | Tracked `wp_options` rows, only the ones added with `lps option add` | [`lps option`](/options/) |
 | `themeStyleDir` | `theme` | The active block theme's Global Styles | [`lps theme style`](/theme-styles/) |
-| `apiDir` | `api` | Custom API route files | [`lps api`](/api/cli/) |
+| `routeDir` | `routes` | REST route files | [`lps route`](/routes/cli/) |
+| `apiDir` | | Deprecated, renamed `routeDir`. Still read when `routeDir` is absent, with a warning. Removed at 1.0 | [`lps route`](/routes/cli/) |
 | `hookDir` | `hooks` | Hook files (actions, filters, cron) | [`lps hook`](/hooks/) |
 | `blockDir` | `blocks` | Dynamic blocks, one `<slug>/` folder holding `block.json` and `render.php`, registered as `loopress/<slug>` | [`lps block`](/dynamic-blocks/) |
 | `pageDir` | `pages` | Static HTML pages | [`lps page`](/pages/) |
@@ -63,7 +64,7 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `api.namespace` | `loopress-api/v1` | REST namespace the [custom API routes](/api/routes/#the-route-namespace) register under. Lowercase letters, digits and hyphens, then a version segment (`acme/v1`); `loopress/v1` is reserved. Changing it moves every route URL. [`lps api push`](/api/cli/) sends it before the routes, `lps api pull` writes it, `lps api diff` and `lps diff` report a difference, `lps validate` checks it. |
+| `api.namespace` | `loopress-api/v1` | REST namespace the [REST routes](/routes/routes/#the-route-namespace) register under. Lowercase letters, digits and hyphens, then a version segment (`acme/v1`); `loopress/v1` is reserved. Changing it moves every route URL. [`lps route push`](/routes/cli/) sends it before the routes, `lps route pull` writes it, `lps route diff` and `lps diff` report a difference, `lps validate` checks it. |
 
 ## Plugins and themes
 

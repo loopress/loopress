@@ -195,7 +195,7 @@ describe('validateLocal', () => {
     const result = await validateLocal(dir)
 
     expect(result.problems).toEqual([
-      expect.objectContaining({file: join(dir, 'api', 'ping.php'), message: 'API route file is empty'}),
+      expect.objectContaining({file: join(dir, 'api', 'ping.php'), message: 'REST route file is empty'}),
     ])
   })
 
@@ -209,7 +209,7 @@ describe('validateLocal', () => {
     expect(result.problems).toEqual([
       expect.objectContaining({
         file: join(dir, 'api', 'invoice-pdf', '[order_id].php'),
-        message: 'API route file is empty',
+        message: 'REST route file is empty',
       }),
     ])
   })

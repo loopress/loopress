@@ -170,7 +170,7 @@ test.describe('lps pull', () => {
       if (failed.length > 0) expect(text).toContain(`${failed.length} resource`)
       // Every resource ran or was skipped upfront (forms without a form plugin), in order, whatever
       // failed before it.
-      const order = ['composer', 'plugins', 'post types', 'taxonomies', 'post meta', 'ACF', 'API routes', 'hooks', 'forms', 'menus', 'options', 'snippets']
+      const order = ['composer', 'plugins', 'post types', 'taxonomies', 'post meta', 'ACF', 'REST routes', 'hooks', 'forms', 'menus', 'options', 'snippets']
       const positions = order.map((label) => Math.max(text.indexOf(`→ Pulling ${label}...`), text.indexOf(`→ ${label}: not configured, skipped`)))
       expect(positions.every((position) => position >= 0), text).toBe(true)
       expect([...positions].sort((a, b) => a - b)).toEqual(positions)
@@ -189,7 +189,7 @@ test.describe('lps pull', () => {
 
     expectOnlyAllowedFailures(output(pull))
     expect(output(pull)).toContain('[dry-run]')
-    for (const dir of ['cpt', 'taxonomies', 'meta', 'acf', 'api', 'hooks', 'menus', 'snippets']) {
+    for (const dir of ['cpt', 'taxonomies', 'meta', 'acf', 'routes', 'hooks', 'menus', 'snippets']) {
       expect(existsSync(join(projectDir, dir)), `${dir}/ should not be created by a dry run`).toBe(false)
     }
   })

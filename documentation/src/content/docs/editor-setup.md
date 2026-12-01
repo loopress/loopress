@@ -3,7 +3,7 @@ title: Editor Setup
 description: Get WordPress autocomplete and static analysis in your project with WordPress stubs, without installing WordPress in your repo.
 ---
 
-Your Loopress project holds plain PHP files, [route files](/api/routes/) in `api/` and [snippets](/snippets/) in `snippets/`, that call WordPress functions and classes: `get_option()`, `WP_REST_Request`, `sanitize_text_field()`. WordPress itself is not in the repo, so out of the box your editor flags all of them as undefined: no autocomplete, no signature help, and false errors on every line.
+Your Loopress project holds plain PHP files, [REST route files](/routes/routes/) in `routes/` and [snippets](/snippets/) in `snippets/`, that call WordPress functions and classes: `get_option()`, `WP_REST_Request`, `sanitize_text_field()`. WordPress itself is not in the repo, so out of the box your editor flags all of them as undefined: no autocomplete, no signature help, and false errors on every line.
 
 The fix is **WordPress stubs**: declaration-only versions of every WordPress function, class, and constant. They give your tooling the full WordPress API surface without installing or running WordPress. Pick the setup matching your editor below; they are independent, use one or combine them.
 
@@ -46,12 +46,12 @@ PhpStorm indexes `vendor/` automatically, so WordPress symbols resolve as soon a
 The stubs are declarations only, nothing in them executes, and as a dev dependency they never end up anywhere near your WordPress site.
 
 :::note
-This `composer.json` is your project's own tooling, unrelated to [Loopress's Composer feature](/composer/) which manages the dependencies installed on the WordPress site itself. Your `api/` route files can `use` packages from the latter, not from your local dev dependencies.
+This `composer.json` is your project's own tooling, unrelated to [Loopress's Composer feature](/composer/) which manages the dependencies installed on the WordPress site itself. Your `routes/` REST route files can `use` packages from the latter, not from your local dev dependencies.
 :::
 
 ## Static analysis with PHPStan
 
-To go beyond autocomplete and actually type-check your route files, pair the stubs with [PHPStan](https://phpstan.org/) and the [`szepeviktor/phpstan-wordpress`](https://github.com/szepeviktor/phpstan-wordpress) extension, which teaches PHPStan WordPress-specific behavior on top of the raw declarations:
+To go beyond autocomplete and actually type-check your REST route files, pair the stubs with [PHPStan](https://phpstan.org/) and the [`szepeviktor/phpstan-wordpress`](https://github.com/szepeviktor/phpstan-wordpress) extension, which teaches PHPStan WordPress-specific behavior on top of the raw declarations:
 
 ```bash
 composer require --dev phpstan/phpstan szepeviktor/phpstan-wordpress php-stubs/wordpress-stubs
@@ -75,11 +75,11 @@ parameters:
 vendor/bin/phpstan analyse
 ```
 
-This catches a wrong argument type or a misspelled WordPress function before `lps api push` does, and it runs fine in CI since it needs no WordPress installation. The Loopress plugin itself is checked this way at level 9.
+This catches a wrong argument type or a misspelled WordPress function before `lps route push` does, and it runs fine in CI since it needs no WordPress installation. The Loopress plugin itself is checked this way at level 9.
 
 ## Loopress attribute classes
 
-Route files and hook files also reference a handful of Loopress attribute classes: `#[Permission]` in `api/` files, `#[Action]`, `#[Filter]`, and `#[Cron]` in `hooks/` files. WordPress stubs don't cover these, so `use Loopress\Hooks\Attribute\Action;` stays flagged as undefined until you pull them in.
+REST route files and hook files also reference a handful of Loopress attribute classes: `#[Permission]` in `routes/` files, `#[Action]`, `#[Filter]`, and `#[Cron]` in `hooks/` files. WordPress stubs don't cover these, so `use Loopress\Hooks\Attribute\Action;` stays flagged as undefined until you pull them in.
 
 They ship as their own zero-dependency Composer package, `loopress/php-attributes`. It isn't on Packagist yet, so point Composer at the repository in your project's `composer.json`:
 
@@ -102,7 +102,7 @@ The package holds only the attribute class declarations, nothing executes and no
 
 ## Stubs for other plugins
 
-The `php-stubs` organization publishes stubs for major plugins too, useful when your route files or snippets call their functions:
+The `php-stubs` organization publishes stubs for major plugins too, useful when your REST route files or snippets call their functions:
 
 | Package | Covers |
 |---------|--------|

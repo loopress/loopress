@@ -3,7 +3,7 @@ import { HooksPanel } from './hooks/HooksPanel';
 import { AppsPanel } from './apps/AppsPanel';
 import { MUTED } from './helpers';
 
-// API routes, hooks and apps share one lane: code pushed from the repo with `lps`, listed here
+// REST routes, hooks and apps share one lane: code pushed from the repo with `lps`, listed here
 // read-only. One tab for the three instead of three near-identical tabs.
 export function CodePanel() {
     return (

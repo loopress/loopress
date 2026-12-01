@@ -13,7 +13,7 @@ PHP's own `DateTime` can do the underlying math, but formatting it well, ISO 860
 
 ## The route
 
-```php title="api/posts-with-dates.php"
+```php title="routes/posts-with-dates.php"
 <?php
 
 declare(strict_types=1);
@@ -72,7 +72,7 @@ Post dates are exactly as public as the posts themselves already are through `wp
 
 ## A missing package fails the one request, not the site
 
-Without `nesbot/carbon` installed, `Carbon` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `nesbot/carbon` installed, `Carbon` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

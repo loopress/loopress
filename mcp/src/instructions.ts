@@ -7,7 +7,7 @@ export const SERVER_INSTRUCTIONS = `Loopress keeps a WordPress site's code and c
 Each resource has a strict file format, different from plain WordPress code: read its page before writing or changing one of its files.
 - hooks/ (actions, filters, cron): https://docs.loopress.dev/hooks/
 - blocks/ (dynamic blocks, block.json + render.php): https://docs.loopress.dev/dynamic-blocks/
-- api/ (custom REST API routes): https://docs.loopress.dev/api/routes/
+- routes/ (REST routes): https://docs.loopress.dev/routes/routes/
 - apps/ (Vue, React or Svelte bundles): https://docs.loopress.dev/apps/
 - snippets/ (Code Snippets or WPCode): https://docs.loopress.dev/snippets/
 - acf/ (ACF field groups): https://docs.loopress.dev/acf/

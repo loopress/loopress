@@ -13,7 +13,7 @@ Generating data that merely varies is easy, `rand()` and a scrambled string does
 
 ## The route
 
-```php title="api/seed-demo-products.php"
+```php title="routes/seed-demo-products.php"
 <?php
 
 declare(strict_types=1);
@@ -43,7 +43,7 @@ class SeedDemoProducts
 
     public function permission(): bool
     {
-        // Admin-only, and never on production: `lps push` sends every route file to
+        // Admin-only, and never on production: `lps push` sends every REST route file to
         // every environment, so the environment check has to live in the route itself.
         return current_user_can('manage_options')
             && wp_get_environment_type() !== 'production';
@@ -73,13 +73,13 @@ curl -X POST https://your-site.com/wp-json/loopress-api/v1/seed-demo-products \
 
 ## Permission, and the environment question underneath it
 
-`current_user_can('manage_options')` keeps this out of reach of anyone but an admin, the standard bar for anything mutating content in bulk. It doesn't answer a different question: whether this route should work on production at all. It shouldn't, and it can't be left out of production by choice of files either: `lps api push` and `lps push` send every file in `api/` to whichever environment you target.
+`current_user_can('manage_options')` keeps this out of reach of anyone but an admin, the standard bar for anything mutating content in bulk. It doesn't answer a different question: whether this route should work on production at all. It shouldn't, and it can't be left out of production by choice of files either: `lps route push` and `lps push` send every file in `routes/` to whichever environment you target.
 
 So the route checks where it's running. [`wp_get_environment_type()`](https://developer.wordpress.org/reference/functions/wp_get_environment_type/) is WordPress core, it returns `production` unless the site sets `WP_ENVIRONMENT_TYPE` to `local`, `development`, or `staging` in `wp-config.php`. Production answers `rest_forbidden` even to an administrator. The flip side of that default: a staging site that never set the constant is `production` too, and refuses to seed until it does, which is the safe way round.
 
 ## A missing package fails the one request, not the site
 
-Without `fakerphp/faker` installed, `Faker\Factory` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `fakerphp/faker` installed, `Faker\Factory` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

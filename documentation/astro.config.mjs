@@ -54,7 +54,7 @@ export default defineConfig({
 					description:
 						"Loopress puts the configuration and code of a WordPress site (hooks, REST routes, ACF, options, menus, themes, plugins) in Git: pull, diff, push and roll back with the lps CLI, on the site you already have.",
 					details:
-						"Site: https://loopress.dev/. Sections of these docs: Getting started, Concepts and Workflow (the core loop), CLI reference, resource guides (hooks, api, acf, options, menus, themes, plugins, ...), CI, WordPress plugin, Cookbook (recipes) and Blog.",
+						"Site: https://loopress.dev/. Sections of these docs: Getting started, Concepts and Workflow (the core loop), CLI reference, resource guides (hooks, routes, acf, options, menus, themes, plugins, ...), CI, WordPress plugin, Cookbook (recipes) and Blog.",
 					customSets: [
 						{
 							label: "Core concepts",
@@ -68,11 +68,11 @@ export default defineConfig({
 						},
 						{
 							label: "Resource guides",
-							description: "one guide per WordPress resource (hooks, api, acf, options, menus, ...)",
+							description: "one guide per WordPress resource (hooks, routes, acf, options, menus, ...)",
 							paths: [
 								"account",
 								"acf",
-								"api/**",
+								"routes/**",
 								"apps/**",
 								"application-passwords",
 								"block-patterns",
@@ -114,7 +114,7 @@ export default defineConfig({
 					exclude: [
 						"account",
 						"acf",
-						"api/**",
+						"routes/**",
 						"apps/**",
 						"application-passwords",
 						"block-patterns",
@@ -173,12 +173,12 @@ export default defineConfig({
 										{ label: "Snippets", slug: "snippets" },
 										{ label: "Hooks", slug: "hooks" },
 										{
-											label: "API Routes",
+											label: "REST Routes",
 											items: [
-												{ label: "Overview", slug: "api" },
-												{ label: "CLI", slug: "api/cli" },
-												{ label: "Writing Route Files", slug: "api/routes" },
-												{ label: "Admin UI", slug: "api/admin-ui" },
+												{ label: "Overview", slug: "routes" },
+												{ label: "CLI", slug: "routes/cli" },
+												{ label: "Writing REST Routes", slug: "routes/routes" },
+												{ label: "Admin UI", slug: "routes/admin-ui" },
 											],
 										},
 										{

@@ -11,11 +11,11 @@ The usual way to get GraphQL on WordPress is a plugin like WPGraphQL, which is t
 
 ## Why this needs a package
 
-Parsing a GraphQL query string, validating it against a schema, and executing it against resolvers is the reference GraphQL algorithm, not something worth reimplementing. [`webonyx/graphql-php`](https://packagist.org/packages/webonyx/graphql-php) is the standard PHP implementation of the GraphQL spec, and it's schema-first in code, not schema-via-plugin-UI: you define types and resolvers as PHP, which is exactly what fits in a route file already written in PHP.
+Parsing a GraphQL query string, validating it against a schema, and executing it against resolvers is the reference GraphQL algorithm, not something worth reimplementing. [`webonyx/graphql-php`](https://packagist.org/packages/webonyx/graphql-php) is the standard PHP implementation of the GraphQL spec, and it's schema-first in code, not schema-via-plugin-UI: you define types and resolvers as PHP, which is exactly what fits in a REST route file already written in PHP.
 
 ## The route
 
-```php title="api/graphql.php"
+```php title="routes/graphql.php"
 <?php
 
 declare(strict_types=1);
@@ -94,7 +94,7 @@ composer require webonyx/graphql-php
 lps composer push
 ```
 
-The schema is built inline, on every request, on purpose: for two types this costs nothing measurable, and it keeps the whole schema readable in the one file that defines it, rather than split across a schema builder, a resolver map, and a registration step. That trade stops making sense somewhere around a dozen types, at which point this stops being a good candidate for a single route file and starts being the argument for a real GraphQL plugin.
+The schema is built inline, on every request, on purpose: for two types this costs nothing measurable, and it keeps the whole schema readable in the one file that defines it, rather than split across a schema builder, a resolver map, and a registration step. That trade stops making sense somewhere around a dozen types, at which point this stops being a good candidate for a single REST route file and starts being the argument for a real GraphQL plugin.
 
 ## Now call it
 
@@ -123,7 +123,7 @@ public function permission(): bool
 
 ## A missing package is scoped to this one route
 
-Without `webonyx/graphql-php` installed, `ObjectType` and `Schema` are undefined classes, an ordinary PHP error on this request. As with every other package used in a route, Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not one missing package inside an intact `vendor/`, so install it through [Composer dependency management](/composer/) first.
+Without `webonyx/graphql-php` installed, `ObjectType` and `Schema` are undefined classes, an ordinary PHP error on this request. As with every other package used in a route, Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not one missing package inside an intact `vendor/`, so install it through [Composer dependency management](/composer/) first.
 
 ## Fields backed by ACF, not raw postmeta
 
@@ -141,9 +141,9 @@ Nothing about the route changes to support this, `get_field()` is a drop-in for 
 
 ## A GraphiQL route, for exploring it interactively
 
-The route above only accepts POST, nothing a browser can poke at directly. A second route, `api/graphiql.php`, serves [GraphiQL](https://github.com/graphql/graphiql) pointed at it, so a teammate can explore the schema and run queries without a separate tool:
+The route above only accepts POST, nothing a browser can poke at directly. A second route, `routes/graphiql.php`, serves [GraphiQL](https://github.com/graphql/graphiql) pointed at it, so a teammate can explore the schema and run queries without a separate tool:
 
-```php title="api/graphiql.php"
+```php title="routes/graphiql.php"
 public function get(): void
 {
     $endpoint = wp_json_encode(esc_url_raw(rest_url('loopress-api/v1/graphql')));
@@ -189,5 +189,5 @@ The same file grows by adding fields and types, not by adding endpoints, a `rela
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing REST route files](/routes/routes/)
 - [ACF field groups](/acf/)

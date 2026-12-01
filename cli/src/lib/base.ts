@@ -460,7 +460,7 @@ export abstract class LoopressCommand extends Command {
   }
 
   protected resolveApiPath(override?: string): string {
-    return resolveResourceDir('api', this.localConfig, override)
+    return resolveResourceDir('route', this.localConfig, override)
   }
 
   protected resolveAppsPath(override?: string): string {

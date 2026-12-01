@@ -5,9 +5,9 @@ import {type LoopressLocalConfig} from '../utils/loopress-config.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {selectResources} from './resource-selection.js'
 
-export type ResourceType = 'api' | 'block' | 'css' | 'hook' | 'page' | 'part' | 'plugin' | 'snippet' | 'template'
+export type ResourceType = 'block' | 'css' | 'hook' | 'page' | 'part' | 'plugin' | 'route' | 'snippet' | 'template'
 
-export const RESOURCE_TYPES: ResourceType[] = ['snippet', 'template', 'part', 'css', 'block', 'page', 'api', 'hook', 'plugin']
+export const RESOURCE_TYPES: ResourceType[] = ['snippet', 'template', 'part', 'css', 'block', 'page', 'route', 'hook', 'plugin']
 
 export type WatchTarget = {
   commandId: string
@@ -25,7 +25,7 @@ export function resolveResourceTypes(only?: ResourceType[], skip: ResourceType[]
 // the plugin manifest is a field in it, not its own directory.
 export function buildWatchTargets(types: ResourceType[], localConfig: LoopressLocalConfig, cwd: string): WatchTarget[] {
   const candidates: Record<ResourceType, WatchTarget> = {
-    api: {commandId: 'api:push', path: join(cwd, resolveResourceDir('api', localConfig)), type: 'api'},
+    route: {commandId: 'route:push', path: join(cwd, resolveResourceDir('route', localConfig)), type: 'route'},
     // The theme CSS is bundled into the child theme with the templates, by the same push.
     block: {commandId: 'theme:template:push', path: join(cwd, resolveResourceDir('blockCss', localConfig)), type: 'block'},
     css: {commandId: 'theme:template:push', path: join(cwd, resolveResourceDir('css', localConfig)), type: 'css'},

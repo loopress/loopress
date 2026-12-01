@@ -12,7 +12,7 @@ Converting HTML to Markdown correctly is more than stripping tags: headings beco
 
 ## The route
 
-```php title="api/markdown/[post_id].php"
+```php title="routes/markdown/[post_id].php"
 <?php
 
 declare(strict_types=1);
@@ -61,7 +61,7 @@ class PostMarkdown
 
 ```bash
 lps composer push
-lps api push
+lps route push
 ```
 
 `apply_filters('the_content', ...)` renders the post exactly as the theme would, blocks, shortcodes and embeds included, so the Markdown matches what a visitor actually reads, not the raw block comments stored in the database. `strip_tags` drops the markup Markdown can't express (a `<figure>` wrapper, a `<div>`) but keeps its text, and `header_style: atx` writes `## Heading` instead of the underlined style, which is what most LLM tooling expects.
@@ -83,7 +83,7 @@ Read the [docs](https://loopress.dev), *then* ship.
 - CI
 
 ```
-lps api push
+lps route push
 ```
 ````
 
@@ -91,18 +91,18 @@ That's a real Gutenberg post (heading, paragraph, list and code blocks), convert
 
 ## Permission
 
-The route is [public on purpose](/api/routes/#authentication-and-permissions): an AI crawler or an assistant fetching a page has no WordPress account. It only ever returns what's already public, published posts of a publicly viewable post type, without a password, the same text the site shows any visitor. The `post_status`, `is_post_type_viewable()` and `post_password_required()` checks are what make that true, don't remove them to "also support drafts": a draft served here would be readable by anyone who guesses its id. For drafts, see [signed draft previews](/cookbook/auth-and-security/headless-draft-preview-php-jwt-wordpress-rest-api/).
+The route is [public on purpose](/routes/routes/#authentication-and-permissions): an AI crawler or an assistant fetching a page has no WordPress account. It only ever returns what's already public, published posts of a publicly viewable post type, without a password, the same text the site shows any visitor. The `post_status`, `is_post_type_viewable()` and `post_password_required()` checks are what make that true, don't remove them to "also support drafts": a draft served here would be readable by anyone who guesses its id. For drafts, see [signed draft previews](/cookbook/auth-and-security/headless-draft-preview-php-jwt-wordpress-rest-api/).
 
 ## A missing package is scoped to this route
 
-Without `league/html-to-markdown` installed, `HtmlConverter` is an undefined class, a PHP `Error` thrown inside `get()`. Loopress [catches it](/api/routes/#failure-isolation), logs a `Loopress api/:` line and answers that request with a 500, the other routes keep working. Install the package through [Composer dependency management](/composer/) before pushing this route.
+Without `league/html-to-markdown` installed, `HtmlConverter` is an undefined class, a PHP `Error` thrown inside `get()`. Loopress [catches it](/routes/routes/#failure-isolation), logs a `Loopress routes/:` line and answers that request with a 500, the other routes keep working. Install the package through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 
-The [`llms.txt`](https://llmstxt.org/) convention expects two things: a `/llms.txt` file at the site root listing the pages worth reading, and a Markdown version of each page, usually at the page's own URL with `.md` appended. This recipe covers the second half, at `/wp-json/loopress-api/v1/markdown/<id>`, which you link from `llms.txt` rather than serving at the `.md` URL. A plain `/llms.txt` at the root and `.md` URLs next to each permalink need a rewrite rule, which a Custom API Route does not provide. If you want the index, add a second route, `api/llms.php`, that lists published posts with their title and Markdown URL, and link it from your `llms.txt`. The recipe stays on one route because the conversion is the part that needs a package.
+The [`llms.txt`](https://llmstxt.org/) convention expects two things: a `/llms.txt` file at the site root listing the pages worth reading, and a Markdown version of each page, usually at the page's own URL with `.md` appended. This recipe covers the second half, at `/wp-json/loopress-api/v1/markdown/<id>`, which you link from `llms.txt` rather than serving at the `.md` URL. A plain `/llms.txt` at the root and `.md` URLs next to each permalink need a rewrite rule, which a Custom API Route does not provide. If you want the index, add a second route, `routes/llms.php`, that lists published posts with their title and Markdown URL, and link it from your `llms.txt`. The recipe stays on one route because the conversion is the part that needs a package.
 
 With one Markdown URL per post, that index is a second small route listing them. The same conversion feeds a RAG pipeline's ingestion step, a newsletter tool that wants Markdown, or a migration away from WordPress entirely. It's the reverse of [rendering Markdown with CommonMark](/cookbook/content-and-data/markdown-rendering-commonmark-wordpress-rest-api/), which turns Markdown written elsewhere into HTML for WordPress.
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing REST route files](/routes/routes/)
