@@ -66,7 +66,7 @@ describe.each([
     expect(result.status).toBe('success')
     expect(wp.post).toHaveBeenCalledWith(`${endpoint}/batch`, {files: [], prune: ['fresh']})
     const output = logs.log.mock.calls.map(([message]) => message).join('\n')
-    expect(output).toContain('Removes what that push created: fresh')
+    expect(output).toContain('Removes what is not in the snapshot: fresh')
   })
 
   it('brings back a file the push pruned, and puts a changed one back', async () => {
@@ -91,7 +91,7 @@ describe.each([
     const result = await cmd.run()
 
     expect(result.status).toBe('dry-run')
-    expect(logs.log.mock.calls.map(([message]) => message).join('\n')).toContain('Would remove what that push created: fresh')
+    expect(logs.log.mock.calls.map(([message]) => message).join('\n')).toContain('Would remove what is not in the snapshot: fresh')
     expect(wp.post).not.toHaveBeenCalled()
   })
 
@@ -110,6 +110,19 @@ describe.each([
     const {cmd, wp} = make(Command, [], {fresh: '<?php // fresh'})
 
     await expect(cmd.run()).rejects.toThrow('Aborted.')
+    expect(wp.post).not.toHaveBeenCalled()
+  })
+
+  it('refuses when the site changed while waiting for the confirmation', async () => {
+    interactive.value = true
+    await snapshot(resource, {}, {fresh: '<?php // fresh'})
+    const {cmd, wp} = make(Command, [], {fresh: '<?php // fresh'})
+    vi.mocked(confirm).mockImplementationOnce(async () => {
+      wp.get.mockResolvedValue(files({fresh: '<?php // fresh', late: '<?php // late'}))
+      return true
+    })
+
+    await expect(cmd.run()).rejects.toThrow('changed while waiting for confirmation')
     expect(wp.post).not.toHaveBeenCalled()
   })
 })

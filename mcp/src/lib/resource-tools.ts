@@ -25,6 +25,12 @@ export const overwriteFlag = z
   .optional()
   .describe('Push even over changes made on the site outside Loopress since the last push, which the push otherwise refuses, naming them')
 
+// On every rollback tool (`lps <resource> rollback --overwrite`).
+export const rollbackOverwriteFlag = z
+  .boolean()
+  .optional()
+  .describe('Roll back even over changes made outside Loopress since the push being undone, which the rollback otherwise refuses, naming them. It can delete or overwrite those changes')
+
 // On the bulk tools (push, pull, diff, promote): `--skip-unsupported`.
 export const skipUnsupportedFlag = z
   .boolean()
@@ -88,7 +94,7 @@ export function registerRollbackTool(
         confirmToken: confirmTokenFlag,
         env: envFlag,
         list: z.boolean().optional().describe('List available snapshots instead of rolling back'),
-        overwrite: overwriteFlag,
+        overwrite: rollbackOverwriteFlag,
         ...pathArg,
         ...forceArg,
         to: z.string().optional().describe('Roll back to this snapshot id instead of the most recent one (see list: true)'),
