@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import ApiRm from '../../src/commands/api/rm.js'
@@ -132,7 +133,7 @@ describe('app rm snapshot', () => {
 
   it('keeps the files of the committed build so that a rollback can upload them', async () => {
     let deleted = false
-    const manifest = {buildId: 'b1', entry: {scripts: [], styles: []}, files: [{path: 'app.js', sha256: 'x'}], mountSelector: '#root', routing: 'hash'}
+    const manifest = {buildId: 'b1', entry: {scripts: [], styles: []}, files: [{path: 'app.js', sha256: createHash('sha256').update('code').digest('hex')}], mountSelector: '#root', routing: 'hash'}
     const {cmd, logs} = setup(AppRm, ['search'], {
       delete: vi.fn().mockImplementation(async () => {
         deleted = true

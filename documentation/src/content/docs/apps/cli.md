@@ -111,7 +111,7 @@ Apps (1):
 
 ### `lps app rm`
 
-Delete an app's bundle from `wp-content/loopress/apps/` and unregister its shortcode. Local files are left untouched. Saves a snapshot first, so `lps app rollback` puts it back: see [Rollback and Snapshots](/rollback/).
+Delete an app's bundle from `wp-content/loopress/apps/` and unregister its shortcode. Local files are left untouched. Saves a snapshot, so `lps app rollback` puts it back: see [Rollback and Snapshots](/rollback/).
 
 ```bash
 lps app rm <name>

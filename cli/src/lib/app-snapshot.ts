@@ -193,6 +193,11 @@ export async function removedAppPayload(wp: WpClient, name: string, manifest: un
     for (const file of filesOf(manifest)) {
       const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`)
       bytes += content.length
+      // The site's committed manifest names the build: a file with other bytes comes from a push that never committed.
+      if (createHash('sha256').update(Buffer.from(content, 'base64')).digest('hex') !== file.sha256) {
+        throw new Error(`${file.path} on the site does not match the build it has committed`)
+      }
+
       if (bytes > APP_SNAPSHOT_MAX_BYTES) {
         const reason = `its build took more than ${megabytes(APP_SNAPSHOT_MAX_BYTES)}, above what a snapshot keeps`
         return {overCap: reason, payload: {bundles: {}, missing: {[name]: reason}}}

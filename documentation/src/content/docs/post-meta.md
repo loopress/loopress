@@ -41,7 +41,7 @@ Every command below also accepts the [common flags](/concepts/#common-flags): `-
 | `lps meta push [path]` | Create or update the keys of each post type from `meta/*.json`. Never deletes, never touches values. Refused if the post type's keys changed on WordPress since they were last read. |
 | `lps meta pull [path]` | Write the keys Loopress manages to `meta/<post-type>.json`. Keys registered by a theme or another plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps meta list` | Every meta key registered for a post type on the site, whether Loopress declares it, its type, and whether it's in REST. |
-| `lps meta rm <post-type>` | Stop registering the Loopress keys of one post type. Their values are **not** deleted. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot first: `lps meta rollback` puts it back. |
+| `lps meta rm <post-type>` | Stop registering the Loopress keys of one post type. Their values are **not** deleted. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps meta rollback` puts it back. |
 | `lps meta diff [path]` | What differs between `meta/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only meta`). |
 | `lps meta rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 

@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {LoopressCommand} from '../../lib/base.js'
 import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {isInteractive} from '../../lib/interactive.js'
+import {errorMessage} from '../../lib/narrow.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {optionEndpoint, optionFileName, type RemoteOption} from '../../utils/option-format.js'
@@ -95,11 +96,11 @@ export default class Remove extends LoopressCommand {
           await this.wp.delete(optionEndpoint(name))
         } catch (error) {
           if (!isNotFoundError(error)) throw error
-          await rm(file, {force: true})
+          await this.untrack(file)
           return false
         }
 
-        await rm(file, {force: true})
+        await this.untrack(file)
         return true
       },
       removed: `Removed "${name}" from ${url} and untracked it locally`,
@@ -107,5 +108,12 @@ export default class Remove extends LoopressCommand {
 
     if (!deletedRemote) this.log(`"${name}" was already absent on ${url}; untracked it locally`)
     return {deletedRemote, name, status: 'success'}
+  }
+
+  // The deletion on the site is done by now: a local file that cannot be removed only warns.
+  private async untrack(file: string): Promise<void> {
+    await rm(file, {force: true}).catch((error: unknown) => {
+      this.warn(`Could not remove ${file}: ${errorMessage(error)}`)
+    })
   }
 }

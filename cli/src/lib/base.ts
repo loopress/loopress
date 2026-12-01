@@ -90,6 +90,8 @@ export abstract class LoopressCommand extends Command {
   protected yes = false
   // Keys to record as last seen once the pull has written its files, per resource.
   private readonly pendingSeen = new Map<string, {extraStateIds: Set<string>; keys: Set<string>; scope?: string}>()
+  // The `--env` the command ran with, for the undo line of an `rm`.
+  private requestedEnv?: string | undefined
   private typeChecked = false
 
   private wpClient?: WpClient
@@ -184,6 +186,7 @@ export abstract class LoopressCommand extends Command {
     this.overwrite = Boolean(flags.overwrite)
     this.productionConfirmed = Boolean(flags['production-confirmed'])
     this.localConfig = await readLocalConfig()
+    this.requestedEnv = flags.env
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
     if ((this.ctor as typeof LoopressCommand).optionalEnvironment && !flags.env) {
@@ -383,8 +386,16 @@ export abstract class LoopressCommand extends Command {
     if (!(await options.remove())) return false
     this.log(options.removed)
 
+    // The deletion is done: a failed second read must not cost the snapshot. The state read before
+    // stands in for it, a rollback then reports the missing object as a change made since.
+    let afterState = beforeState
     try {
-      const afterState = await read()
+      afterState = await read()
+    } catch (error) {
+      this.warn(`Could not read the state of ${this.siteConfig.url} after the removal: ${errorMessage(error)}`)
+    }
+
+    try {
       await writeSnapshot({
         afterState,
         beforeState,
@@ -399,7 +410,8 @@ export abstract class LoopressCommand extends Command {
       return true
     }
 
-    this.log(`Undo with \`lps ${command} rollback\`.`)
+    const env = this.requestedEnv ? ` --env ${this.requestedEnv}` : ''
+    this.log(`Undo with \`lps ${command} rollback${env}\`.`)
     return true
   }
 
