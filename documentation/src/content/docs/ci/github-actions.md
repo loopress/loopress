@@ -148,6 +148,52 @@ Comparing the site with the previous commit alone would refuse the very commit t
 
 The guard assumes the previous commit was deployed. After a failed or skipped deploy, the site legitimately differs from it and the guard can raise a false alarm. Pass `skip-drift-guard: true` to the action to skip it for one run, then remove it.
 
+## Staging then production from the same commit
+
+To ship one reviewed commit to staging, then to production after approval, deploy the same commit twice, one job per environment. Do not use [`lps promote`](/workflow/#lps-promote) here: it pulls the source environment first, so it pushes what staging holds at that moment, not what was committed and reviewed.
+
+Export one secret per environment, each holding that environment's `config.json`. Run `lps project export --env <name>` for each one and store the output as its own secret, for example `LOOPRESS_CONFIG_STAGING` and `LOOPRESS_CONFIG_PRODUCTION` (same command as in [Test and deploy workflow](#test-and-deploy-workflow), once per environment).
+
+Then chain the two jobs. `production` waits for `staging` with `needs`, and sits behind a GitHub `environment` with required reviewers, so a person approves before anything reaches production:
+
+```yaml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: loopress-deploy
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: loopress/setup-ci/deploy@main
+        with:
+          env: staging
+          config: ${{ secrets.LOOPRESS_CONFIG_STAGING }}
+
+  production:
+    runs-on: ubuntu-latest
+    needs: staging
+    environment: production # add required reviewers in the repository settings
+    steps:
+      - uses: actions/checkout@v4
+      - uses: loopress/setup-ci/deploy@main
+        with:
+          env: production
+          config: ${{ secrets.LOOPRESS_CONFIG_PRODUCTION }}
+```
+
+Both jobs check out the same commit, so production receives exactly what staging just received. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `token`, `cli-version`, `skip-drift-guard`) are the ones used above.
+
+Use `lps promote` when you built a state on staging by hand and want to copy it to production from your machine. It does not fit CI.
+
 ## Preview what a pull request will change
 
 On a pull request, `lps diff` previews tracked resource changes on an environment, so a reviewer sees more than file diffs. The preview excludes plugins declared in `loopress.json`; see [Drift detection](/ci/drift-detection/#preview-a-pull-request). The job needs no secret beyond `LOOPRESS_CONFIG`, and it does not post a comment: the summary is in the job log.
