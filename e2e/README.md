@@ -52,7 +52,7 @@ matching what that script sets).
 CI spins up a fresh container per run; a local instance you keep around needs two things the
 container gets for free:
 
-- **A `php` binary on the web server's `$PATH`.** `api-routes-sync.spec.ts` and `hook-push.spec.ts`
+- **A `php` binary on the web server's `$PATH`.** `route-sync.spec.ts` and `hook-push.spec.ts`
   assert that pushing a file with broken PHP is *rejected*; the plugin does that check by
   shelling out to `php -l` (`ApiFilesController::checkSyntax()`), and when `php` isn't on the
   PATH of the process serving requests it degrades to "couldn't verify" and accepts the file,

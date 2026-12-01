@@ -109,9 +109,6 @@
       "acf": {
         "description": "Manage ACF or SCF field groups, post types, taxonomies, and options pages (alias: scf)"
       },
-      "api": {
-        "description": "Manage custom WordPress REST API routes"
-      },
       "app": {
         "description": "Build and ship single-page app bundles (Vue, React, Svelte...), mounted with a shortcode"
       },
@@ -144,6 +141,9 @@
       },
       "project": {
         "description": "Manage WordPress project and environment configurations"
+      },
+      "route": {
+        "description": "Manage WordPress REST routes"
       },
       "snippet": {
         "description": "Manage WordPress code snippets"

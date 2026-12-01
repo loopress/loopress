@@ -13,7 +13,7 @@ WordPress has no PDF renderer. The `the_content` filter gives you a post's fully
 
 ## The route
 
-```php title="api/post-pdf/[post_id].php"
+```php title="routes/post-pdf/[post_id].php"
 <?php
 
 declare(strict_types=1);
@@ -93,7 +93,7 @@ A post a visitor can read on the site is as public as the PDF of it, so this rou
 
 ## If dompdf isn't installed
 
-Without `dompdf/dompdf` installed, `Dompdf` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `dompdf/dompdf` installed, `Dompdf` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 
@@ -101,5 +101,5 @@ The same shape covers any post type with a "download" or "print" need, documenta
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing REST route files](/routes/routes/)
 - [Composer packages](/composer/)

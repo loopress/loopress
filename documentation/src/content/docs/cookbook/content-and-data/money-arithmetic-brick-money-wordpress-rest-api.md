@@ -13,7 +13,7 @@ Fixing it by hand means rounding at every step, deciding how (banker's rounding,
 
 ## The route
 
-```php title="api/quote/[product_id].php"
+```php title="routes/quote/[product_id].php"
 <?php
 
 declare(strict_types=1);
@@ -82,7 +82,7 @@ A price quote from a public product price isn't sensitive, this route stays open
 
 ## A missing package fails the one request, not the site
 
-Without `brick/money` installed, `Money::of()` is an undefined method on an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `brick/money` installed, `Money::of()` is an undefined method on an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

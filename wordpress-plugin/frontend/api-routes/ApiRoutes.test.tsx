@@ -30,9 +30,9 @@ describe('ApiRoutes', () => {
         apiFetchMock.mockReset();
     });
 
-    test('renders "No API route files uploaded" when the list is empty', () => {
+    test('renders "No REST route files uploaded" when the list is empty', () => {
         render(<ApiRoutes />, { wrapper: wrapperWithFiles([]) });
-        expect(screen.getByText(/No API route files uploaded yet/i)).toBeInTheDocument();
+        expect(screen.getByText(/No REST route files uploaded yet/i)).toBeInTheDocument();
     });
 
     test('renders one row per uploaded file with its derived route', () => {
@@ -52,7 +52,7 @@ describe('ApiRoutes', () => {
     test('shows an error notice when the fetch fails', async () => {
         apiFetchMock.mockRejectedValue(new Error('network error'));
         render(<ApiRoutes />, { wrapper: errorWrapper });
-        expect(await screen.findByText('Failed to load API routes.')).toBeInTheDocument();
+        expect(await screen.findByText('Failed to load REST routes.')).toBeInTheDocument();
     });
 
     test('shows a load-failure badge and the reason for a file with an error', () => {
@@ -92,8 +92,8 @@ describe('ApiRoutes', () => {
         apiFetchMock.mockResolvedValue({ namespace: 'site/v1' });
         render(<ApiRoutes />, { wrapper: wrapperWithFiles([{ filename: 'hello', content: '<?php' }]) });
 
-        expect(screen.queryByLabelText(/API routes namespace/i)).not.toBeInTheDocument();
+        expect(screen.queryByLabelText(/REST routes namespace/i)).not.toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Routes namespace' }));
-        expect(await screen.findByLabelText(/API routes namespace/i)).toBeInTheDocument();
+        expect(await screen.findByLabelText(/REST routes namespace/i)).toBeInTheDocument();
     });
 });

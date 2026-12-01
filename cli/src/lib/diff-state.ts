@@ -6,7 +6,7 @@ import {isRecord} from './narrow.js'
 
 // One resource's comparable state: identity -> canonical value. The value is whatever the
 // resource's provider decides is worth comparing (a normalized object for snippets, the
-// raw plugin object for forms/ACF, a file's text for API routes), projected identically from
+// raw plugin object for forms/ACF, a file's text for REST routes), projected identically from
 // both sides so a deep-equal check is meaningful.
 export type ResourceState = Map<string, unknown>
 
@@ -48,7 +48,7 @@ function ensureTrailingNewline(text: string): string {
   return text.endsWith('\n') ? text : `${text}\n`
 }
 
-// Two strings (an API route file, a hook file, composer.json): a real line diff. Only the
+// Two strings (a REST route file, a hook file, composer.json): a real line diff. Only the
 // `Index:` / `===` preamble createTwoFilesPatch emits is dropped; the `--- <left>` / `+++
 // <right>` lines are kept so each hunk still states its own direction.
 function renderTextChange(id: string, left: string, right: string, labels: {left: string; right: string}): string {

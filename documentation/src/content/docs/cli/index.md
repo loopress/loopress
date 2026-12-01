@@ -48,7 +48,7 @@ Each feature syncs one kind of WordPress data as files. Most share the same subc
 |---------------|-------------|---------|
 | `lps snippet` | `pull` `push` `list` `diff` `rm` `rollback` | [Snippets](/snippets/) |
 | `lps hook` | `pull` `push` `list` `diff` `rm` `rollback` | [Hooks](/hooks/) |
-| `lps api` | `pull` `push` `list` `diff` `rm` `rollback` | [Custom API Routes](/api/cli/) |
+| `lps route` | `pull` `push` `list` `diff` `rm` `rollback` | [REST routes](/routes/cli/) |
 | `lps app` | `pull` `push` `list` `rm` `rollback` | [Single-Page Apps](/apps/cli/) |
 | `lps page` | `push` `list` `diff` `rollback` | [Static Pages](/pages/) |
 | `lps pattern` | `pull` `push` `list` `diff` `rm` `rollback` | [Block Patterns](/block-patterns/) |

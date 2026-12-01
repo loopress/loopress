@@ -22,7 +22,7 @@ describe('ApiNamespaceSettings', () => {
 
         render(<ApiNamespaceSettings />, { wrapper });
 
-        const input = await screen.findByLabelText(/API routes namespace/i);
+        const input = await screen.findByLabelText(/REST routes namespace/i);
         await waitFor(() => expect(input).toHaveValue('site/v1'));
         expect(input).toBeDisabled();
         expect(screen.getByText('loopress.json')).toBeInTheDocument();

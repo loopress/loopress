@@ -15,6 +15,8 @@ tags:
 excerpt: Composer dependency management and Custom API Routes were built as two separate Loopress Full features. They were also built to fit together. Here's the mechanism connecting them, and what it opens up.
 ---
 
+> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
+
 *Updated 2026-11-27: installing from the admin works only on a development site. Other sites get the same packages from the repository with `lps composer push`.*
 
 Two Loopress Full features, each useful on their own: [Composer dependency management](/blog/wordpress-composer-without-ssh/) installs any Packagist package from the admin of a development site, or from your repo with `lps composer push`, and [Custom API Routes](/blog/custom-wordpress-endpoint-without-writing-a-plugin/) turn a version-controlled PHP file into a live REST endpoint, deployed with the [Loopress CLI](/getting-started/) once it's set up for the project. They were built separately, but not independently: a route file can `use` any package Composer installed, no extra step in between.
@@ -59,11 +61,11 @@ class Webhook
 }
 ```
 
-No `require_once`, no path to get wrong, no difference between this and any Composer project you've worked on. The full reference is in [Writing Route Files](/api/routes/#using-your-own-composer-dependencies).
+No `require_once`, no path to get wrong, no difference between this and any Composer project you've worked on. The full reference is in [Writing Route Files](/routes/routes/#using-your-own-composer-dependencies).
 
 ## If the package isn't there
 
-A corrupted or missing `wp-content/loopress/vendor/autoload.php` is caught and [logged](/api/routes/#failure-isolation) once, before any route file loads, every other route still registers normally. A single package missing from an intact `vendor/`, Guzzle never installed, say, isn't something Loopress catches on your behalf: it surfaces as an ordinary PHP error on that request, the same as calling any undefined class anywhere else in PHP. WordPress serves each request in its own process, so the error stays contained to the one endpoint that hit it, everything else on the site keeps working, but push the package before you push the route that depends on it.
+A corrupted or missing `wp-content/loopress/vendor/autoload.php` is caught and [logged](/routes/routes/#failure-isolation) once, before any route file loads, every other route still registers normally. A single package missing from an intact `vendor/`, Guzzle never installed, say, isn't something Loopress catches on your behalf: it surfaces as an ordinary PHP error on that request, the same as calling any undefined class anywhere else in PHP. WordPress serves each request in its own process, so the error stays contained to the one endpoint that hit it, everything else on the site keeps working, but push the package before you push the route that depends on it.
 
 ## What this opens up
 
@@ -77,9 +79,9 @@ Both features ship with Loopress Full, free:
 npm install -g @loopress/cli
 ```
 
-[Composer dependency management](/composer/) covers installing and auditing packages from the admin of a development site, and `lps composer push` for the other sites. [Writing Route Files](/api/routes/) covers everything a route can do beyond this: authentication, CORS, the security model.
+[Composer dependency management](/composer/) covers installing and auditing packages from the admin of a development site, and `lps composer push` for the other sites. [Writing Route Files](/routes/routes/) covers everything a route can do beyond this: authentication, CORS, the security model.
 
 ## Related docs
 
 - [Composer packages](/composer/)
-- [Writing route files](/api/routes/)
+- [Writing route files](/routes/routes/)

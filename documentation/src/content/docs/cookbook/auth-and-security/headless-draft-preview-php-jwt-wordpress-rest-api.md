@@ -16,7 +16,7 @@ The token is a [JWT](https://datatracker.ietf.org/doc/html/rfc7519): a small JSO
 
 The first route issues a token, for editors only:
 
-```php title="api/preview-link/[post_id].php"
+```php title="routes/preview-link/[post_id].php"
 <?php
 
 declare(strict_types=1);
@@ -64,7 +64,7 @@ class PreviewLink
 
 The second one reads a draft, for anyone holding a valid token for that exact post:
 
-```php title="api/preview/[post_id].php"
+```php title="routes/preview/[post_id].php"
 <?php
 
 declare(strict_types=1);
@@ -117,10 +117,10 @@ class Preview
 ```bash
 composer require firebase/php-jwt
 lps composer push
-lps api push --no-prune
+lps route push --no-prune
 ```
 
-`--no-prune` keeps the routes already on the site that are not in your local `api/` directory, a push otherwise [deletes them](/api/cli/). Drop it once `api/` mirrors the whole site.
+`--no-prune` keeps the routes already on the site that are not in your local `routes/` directory, a push otherwise [deletes them](/routes/cli/). Drop it once `routes/` mirrors the whole site.
 
 The signing key is a site secret, never a line of the repo. Define `PREVIEW_JWT_SECRET` in `wp-config.php`, or set the `preview_jwt_secret` option:
 
@@ -165,7 +165,7 @@ Keep the token out of logs and analytics where you can: it's a bearer credential
 
 ## A missing package is scoped to this route
 
-Without `firebase/php-jwt` installed, `JWT` and `Key` are undefined classes, an ordinary PHP error on these two requests. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing these routes.
+Without `firebase/php-jwt` installed, `JWT` and `Key` are undefined classes, an ordinary PHP error on these two requests. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing these routes.
 
 ## What this opens up
 
@@ -173,4 +173,4 @@ The same signed-link shape covers anything that should be reachable without an a
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing REST route files](/routes/routes/)

@@ -13,7 +13,7 @@ Real shipping rates come from the carriers themselves, USPS, UPS, FedEx, each wi
 
 ## The route
 
-```php title="api/shipping-rates.php"
+```php title="routes/shipping-rates.php"
 <?php
 
 declare(strict_types=1);
@@ -86,7 +86,7 @@ A shipping quote isn't customer-specific or sensitive, and it needs to work for 
 
 ## A missing package fails the one request, not the site
 
-Without `easypost/easypost-php` installed, `EasyPostClient` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `easypost/easypost-php` installed, `EasyPostClient` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

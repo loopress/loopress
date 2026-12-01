@@ -75,7 +75,7 @@ describe('missingIntegration', () => {
   it('sends a Light site to Full for snippets and the other Full-only features', () => {
     const light = makeLightCapabilities()
     expect(missingIntegration('snippets', light)).toEqual({fix: 'Install Loopress Full', needsFull: true, reason: 'snippets need Loopress Full'})
-    expect(missingIntegration('api', light)?.reason).toBe('API routes need Loopress Full')
+    expect(missingIntegration('route', light)?.reason).toBe('REST routes need Loopress Full')
     expect(missingIntegration('hooks', light)?.reason).toBe('hooks need Loopress Full')
     expect(missingIntegration('page', light)?.reason).toBe('pages need Loopress Full')
     expect(missingIntegration('pattern', light)?.reason).toBe('block patterns need Loopress Full')
@@ -84,7 +84,7 @@ describe('missingIntegration', () => {
   })
 
   it('lets Full through for its own features', () => {
-    expect(missingIntegration('api', makeCapabilities())).toBeUndefined()
+    expect(missingIntegration('route', makeCapabilities())).toBeUndefined()
     expect(missingModule('dependencies', 'plugins', makeCapabilities())).toBeUndefined()
     expect(missingModule('dependencies', 'plugins', makeLightCapabilities())?.needsFull).toBe(true)
   })

@@ -16,6 +16,8 @@ tags:
 excerpt: Tickets, events, speakers, case studies. Every serious WordPress site grows its own content types, and on most of them the definition lives in a database row nobody can diff. It doesn't have to.
 ---
 
+> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
+
 Every WordPress site that does more than blog ends up with its own content types: tickets, events, speakers, case studies, job offers. The content inside them belongs in the database. The definition of the type itself, its name, its labels, whether it's public, which fields it supports, does not. It's a schema. Code depends on it: a route that looks up `get_post($id)->post_type === 'ticket'` breaks the day someone renames the type in an admin screen on production and not on staging.
 
 On most sites that schema lives in one of three places: a plugin's settings screen (CPT UI, ACF), a `register_post_type()` call pasted into `functions.php`, or a snippets plugin. None of them gives you a diff, a review, or a guarantee that staging and production agree.
@@ -106,7 +108,7 @@ Post types defined in the CPT UI plugin are the one case neither path covers tod
 
 ## What this looks like in a real project
 
-The [ticket QR code recipe](https://github.com/loopress/demo/tree/main/qr-code-generation-wordpress-rest-api) in our demo repo uses the hook path: `hooks/ticket-post-type.php` defines the type, `api/ticket-qr/[ticket_id].php` is a [custom API route](/api/routes/) that only answers for posts of that type, and CI pushes them in that order:
+The [ticket QR code recipe](https://github.com/loopress/demo/tree/main/qr-code-generation-wordpress-rest-api) in our demo repo uses the hook path: `hooks/ticket-post-type.php` defines the type, `api/ticket-qr/[ticket_id].php` is a [custom API route](/routes/routes/) that only answers for posts of that type, and CI pushes them in that order:
 
 ```bash
 lps composer push && lps hook push && lps api push

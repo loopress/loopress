@@ -13,7 +13,7 @@ Creating a HubSpot contact through its REST API means authenticating, building t
 
 ## The route
 
-```php title="api/contact-form.php"
+```php title="routes/contact-form.php"
 <?php
 
 declare(strict_types=1);
@@ -84,7 +84,7 @@ A contact form is meant to be public, so this stays open the same way [the featu
 
 ## A missing package fails the one request, not the site
 
-Without `hubspot/api-client` installed, `Factory` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `hubspot/api-client` installed, `Factory` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

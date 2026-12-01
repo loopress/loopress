@@ -48,13 +48,13 @@ credentials are never included.
 * [`lps acf pull [PATH]`](#lps-acf-pull-path)
 * [`lps acf push [PATH]`](#lps-acf-push-path)
 * [`lps acf rollback [PATH]`](#lps-acf-rollback-path)
-* [`lps api diff [PATH]`](#lps-api-diff-path)
-* [`lps api list`](#lps-api-list)
-* [`lps api pull [PATH]`](#lps-api-pull-path)
-* [`lps api push [PATH]`](#lps-api-push-path)
-* [`lps api remove FILENAME`](#lps-api-remove-filename)
-* [`lps api rm FILENAME`](#lps-api-rm-filename)
-* [`lps api rollback [PATH]`](#lps-api-rollback-path)
+* [`lps route diff [PATH]`](#lps-route-diff-path)
+* [`lps route list`](#lps-route-list)
+* [`lps route pull [PATH]`](#lps-route-pull-path)
+* [`lps route push [PATH]`](#lps-route-push-path)
+* [`lps route remove FILENAME`](#lps-route-remove-filename)
+* [`lps route rm FILENAME`](#lps-route-rm-filename)
+* [`lps route rollback [PATH]`](#lps-route-rollback-path)
 * [`lps app list`](#lps-app-list)
 * [`lps app pull [PATH]`](#lps-app-pull-path)
 * [`lps app push [NAME]`](#lps-app-push-name)
@@ -378,16 +378,16 @@ EXAMPLES
 
 _See code: [src/commands/acf/rollback.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/acf/rollback.ts)_
 
-## `lps api diff [PATH]`
+## `lps route diff [PATH]`
 
-Show what differs in custom API route files between your local files and a WordPress environment, or between two environments
+Show what differs in REST route files between your local files and a WordPress environment, or between two environments
 
 ```
 USAGE
-  $ lps api diff [PATH] [--json] [--env <value>] [--against <value>]
+  $ lps route diff [PATH] [--json] [--env <value>] [--against <value>]
 
 ARGUMENTS
-  [PATH]  Path to api directory (overrides project config)
+  [PATH]  Path to route directory (overrides project config)
 
 FLAGS
   --against=<value>  Compare the primary environment against this second environment instead of against local files
@@ -397,26 +397,26 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Show what differs in custom API route files between your local files and a WordPress environment, or between two
+  Show what differs in REST route files between your local files and a WordPress environment, or between two
   environments
 
 EXAMPLES
-  $ lps api diff
+  $ lps route diff
 
-  $ lps api diff --env staging
+  $ lps route diff --env staging
 
-  $ lps api diff --env staging --against production
+  $ lps route diff --env staging --against production
 ```
 
 _See code: [src/commands/api/diff.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/api/diff.ts)_
 
-## `lps api list`
+## `lps route list`
 
-List custom API route files currently on WordPress
+List REST route files currently on WordPress
 
 ```
 USAGE
-  $ lps api list [--json] [--env <value>]
+  $ lps route list [--json] [--env <value>]
 
 FLAGS
   --env=<value>  Target environment by name (default: "local", or the project's only environment)
@@ -425,24 +425,24 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  List custom API route files currently on WordPress
+  List REST route files currently on WordPress
 
 EXAMPLES
-  $ lps api list
+  $ lps route list
 ```
 
 _See code: [src/commands/api/list.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/api/list.ts)_
 
-## `lps api pull [PATH]`
+## `lps route pull [PATH]`
 
-Pull custom API route files, and their namespace, from WordPress into local files
+Pull REST route files, and their namespace, from WordPress into local files
 
 ```
 USAGE
-  $ lps api pull [PATH] [--json] [--env <value>] [-d] [-y]
+  $ lps route pull [PATH] [--json] [--env <value>] [-d] [-y]
 
 ARGUMENTS
-  [PATH]  Path to api directory (overrides project config)
+  [PATH]  Path to route directory (overrides project config)
 
 FLAGS
   -d, --dry-run      Show what would change without making changes
@@ -453,26 +453,26 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Pull custom API route files, and their namespace, from WordPress into local files
+  Pull REST route files, and their namespace, from WordPress into local files
 
 EXAMPLES
-  $ lps api pull
+  $ lps route pull
 
-  $ lps api pull ./api
+  $ lps route pull ./api
 ```
 
 _See code: [src/commands/api/pull.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/api/pull.ts)_
 
-## `lps api push [PATH]`
+## `lps route push [PATH]`
 
-Push local custom API route files, and their namespace, to WordPress
+Push local REST route files, and their namespace, to WordPress
 
 ```
 USAGE
-  $ lps api push [PATH] [--json] [--env <value>] [--overwrite] [-d] [-y] [--prune]
+  $ lps route push [PATH] [--json] [--env <value>] [--overwrite] [-d] [-y] [--prune]
 
 ARGUMENTS
-  [PATH]  Path to api directory (overrides project config)
+  [PATH]  Path to route directory (overrides project config)
 
 FLAGS
   -d, --dry-run      Show what would change without making changes
@@ -486,25 +486,25 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Push local custom API route files, and their namespace, to WordPress
+  Push local REST route files, and their namespace, to WordPress
 
 EXAMPLES
-  $ lps api push
+  $ lps route push
 
-  $ lps api push ./api
+  $ lps route push ./api
 
-  $ lps api push --no-prune
+  $ lps route push --no-prune
 ```
 
 _See code: [src/commands/api/push.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/api/push.ts)_
 
-## `lps api remove FILENAME`
+## `lps route remove FILENAME`
 
 Remove one custom API route file from WordPress
 
 ```
 USAGE
-  $ lps api remove FILENAME [--json] [--env <value>] [-d] [-y]
+  $ lps route remove FILENAME [--json] [--env <value>] [-d] [-y]
 
 ARGUMENTS
   FILENAME  The route file to remove, its slug without the .php extension (e.g. "hello" or "invoice-pdf/[order_id]")
@@ -521,21 +521,21 @@ DESCRIPTION
   Remove one custom API route file from WordPress
 
 ALIASES
-  $ lps api remove
+  $ lps route remove
 
 EXAMPLES
-  $ lps api rm hello
+  $ lps route rm hello
 
-  $ lps api remove hello --yes
+  $ lps route remove hello --yes
 ```
 
-## `lps api rm FILENAME`
+## `lps route rm FILENAME`
 
 Remove one custom API route file from WordPress
 
 ```
 USAGE
-  $ lps api rm FILENAME [--json] [--env <value>] [-d] [-y]
+  $ lps route rm FILENAME [--json] [--env <value>] [-d] [-y]
 
 ARGUMENTS
   FILENAME  The route file to remove, its slug without the .php extension (e.g. "hello" or "invoice-pdf/[order_id]")
@@ -552,26 +552,26 @@ DESCRIPTION
   Remove one custom API route file from WordPress
 
 ALIASES
-  $ lps api remove
+  $ lps route remove
 
 EXAMPLES
-  $ lps api rm hello
+  $ lps route rm hello
 
-  $ lps api remove hello --yes
+  $ lps route remove hello --yes
 ```
 
 _See code: [src/commands/api/rm.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/api/rm.ts)_
 
-## `lps api rollback [PATH]`
+## `lps route rollback [PATH]`
 
-Restore API route files to a snapshot taken automatically before an earlier `lps api push`
+Restore API route files to a snapshot taken automatically before an earlier `lps route push`
 
 ```
 USAGE
-  $ lps api rollback [PATH] [--json] [--env <value>] [-d] [-y] [--list] [--to <value>]
+  $ lps route rollback [PATH] [--json] [--env <value>] [-d] [-y] [--list] [--to <value>]
 
 ARGUMENTS
-  [PATH]  Path to api directory (overrides project config)
+  [PATH]  Path to route directory (overrides project config)
 
 FLAGS
   -d, --dry-run      Show what would change without making changes
@@ -584,16 +584,16 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Restore API route files to a snapshot taken automatically before an earlier `lps api push`
+  Restore API route files to a snapshot taken automatically before an earlier `lps route push`
 
 EXAMPLES
-  $ lps api rollback
+  $ lps route rollback
 
-  $ lps api rollback --list
+  $ lps route rollback --list
 
-  $ lps api rollback --to 1732000000000
+  $ lps route rollback --to 1732000000000
 
-  $ lps api rollback --dry-run
+  $ lps route rollback --dry-run
 ```
 
 _See code: [src/commands/api/rollback.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/api/rollback.ts)_

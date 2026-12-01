@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 
-import List from '../../../src/commands/api/list.js'
+import List from '../../../src/commands/route/list.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 
 type ListWithWpClient = {wpClient: {get: ReturnType<typeof vi.fn>}}
@@ -44,7 +44,7 @@ describe('api list', () => {
 
     await cmd.run()
 
-    expect(logs.log).toHaveBeenCalledWith('No API route files found')
+    expect(logs.log).toHaveBeenCalledWith('No REST route files found')
   })
 
   it('returns the raw files array so oclif can print it as JSON under --json', async () => {

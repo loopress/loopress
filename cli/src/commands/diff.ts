@@ -16,7 +16,7 @@ const RESOURCES = [...RESOURCE_STATE_PROVIDERS.map((provider) => provider.resour
 export default class Diff extends DiffCommand {
   static override description = [
     'Show what differs between your local tracked files and a WordPress environment, or between two environments.',
-    'Covers snippets, forms, ACF, API routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own `lps plugin status` / `lps theme status`.',
+    'Covers snippets, forms, ACF, REST routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own `lps plugin status` / `lps theme status`.',
     'Exit code: 0 in sync, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.',
   ].join(' ')
 
@@ -55,7 +55,7 @@ export default class Diff extends DiffCommand {
         providers.flatMap((provider) => {
           const targets = [this.providerTarget(provider, sides)]
           // The namespace is the API module's own setting: it is skipped with it.
-          if (provider.resource === 'api') targets.push(this.namespaceTarget(sides))
+          if (provider.resource === 'route') targets.push(this.namespaceTarget(sides))
           return targets.map(async (target) => {
             const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
             return this.withSiteSkip(target, lacking, await this.projectUses(provider), {againstWp: Boolean(sides.againstWp), skipUnsupported})

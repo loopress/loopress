@@ -4,8 +4,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import ApiRollback from '../../../src/commands/api/rollback.js'
 import HookRollback from '../../../src/commands/hook/rollback.js'
+import RouteRollback from '../../../src/commands/route/rollback.js'
 import {type LoopressCommand} from '../../../src/lib/base.js'
 import {type CommandClass} from '../../../src/lib/php-files-command.js'
 import {type RollbackResult} from '../../../src/lib/rollback-command.js'
@@ -44,7 +44,7 @@ async function snapshot(resource: string, before: Record<string, string>, after:
 
 describe.each([
   ['hook', HookRollback, 'loopress/v1/hook-files'],
-  ['api', ApiRollback, 'loopress/v1/api-files'],
+  ['route', RouteRollback, 'loopress/v1/api-files'],
 ])('%s rollback mirrors the push', (resource, Command, endpoint) => {
   beforeEach(() => {
     rootDir = mkdtempSync(join(tmpdir(), 'lps-rollback-php-'))

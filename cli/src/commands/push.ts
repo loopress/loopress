@@ -36,7 +36,7 @@ const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form
 
 // Features of Loopress Full only: on Light, skipped while the project doesn't use them, refused
 // upfront when it does. Like every other resource, skipped when the project doesn't use them.
-const FULL_ONLY: Record<string, ResourceDirKind> = {'api:push': 'api', 'block:push': 'block', 'hook:push': 'hooks', 'page:push': 'page', 'pattern:push': 'pattern'}
+const FULL_ONLY: Record<string, ResourceDirKind> = {'route:push': 'route', 'block:push': 'block', 'hook:push': 'hooks', 'page:push': 'page', 'pattern:push': 'pattern'}
 
 // Always available on the site: nothing to refuse, but a project without the resource's
 // directory has nothing to push, so the step is skipped instead of running on an empty directory.
@@ -53,7 +53,7 @@ const PUSH_TARGETS: PushTarget[] = [
   {commandId: 'meta:push', id: 'meta', label: 'post meta'},
   {commandId: 'role:push', id: 'role', label: 'roles'},
   {commandId: 'acf:push', id: 'acf', label: 'ACF'},
-  {commandId: 'api:push', id: 'api', label: 'API routes'},
+  {commandId: 'route:push', id: 'route', label: 'REST routes'},
   {commandId: 'hook:push', id: 'hook', label: 'hooks'},
   // Before templates and pages, which place them (`wp:loopress/<slug>`).
   {commandId: 'block:push', id: 'block', label: 'dynamic blocks'},
@@ -75,7 +75,7 @@ const PUSH_IDS = PUSH_TARGETS.map((target) => target.id)
 
 export default class Push extends LoopressCommand {
   static override description =
-    'Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, API routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, pages, menus, options, and snippets'
+    'Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, pages, menus, options, and snippets'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps push', '$ lps push --env staging', '$ lps push --dry-run', '$ lps push --only acf,page', '$ lps push --skip plugin --skip composer']

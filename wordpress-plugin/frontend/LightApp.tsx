@@ -33,7 +33,7 @@ export default function LightApp() {
             </TabPanel>
 
             <p style={{ color: MUTED, fontSize: 13, marginTop: 32 }}>
-                Loopress Full adds hooks, custom API routes, single-page apps, static pages, block
+                Loopress Full adds hooks, REST routes, single-page apps, static pages, block
                 templates and patterns, snippets and Composer dependencies, free, from loopress.dev
                 instead of wordpress.org.{' '}
                 <Button variant="link" href="https://docs.loopress.dev/wordpress-plugin/" target="_blank" rel="noreferrer">

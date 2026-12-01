@@ -22,4 +22,4 @@ It prints one line per URL, then a summary, and exits `1` when anything failed. 
 
 ## What it does not check
 
-API routes in `api/` (they may need parameters or have side effects), what a page looks like, and anything that depends on real content. It is not run automatically against production: you choose the environment.
+REST routes in `routes/` (they may need parameters or have side effects), what a page looks like, and anything that depends on real content. It is not run automatically against production: you choose the environment.

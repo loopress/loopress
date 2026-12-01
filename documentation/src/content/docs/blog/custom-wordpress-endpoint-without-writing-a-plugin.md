@@ -14,6 +14,8 @@ tags:
 excerpt: Every WordPress project eventually needs a custom REST endpoint, a data feed for a frontend, a webhook receiver, an integration hook. Loopress Full now lets you ship one as a single PHP file in Git.
 ---
 
+> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
+
 Your JavaScript frontend needs a list of featured products from WordPress. Not the whole REST API surface, not raw post objects with forty fields, just the ten items the homepage carousel shows, shaped the way the frontend wants them.
 
 The endpoint is ten minutes of work: query, map, return. The question that eats the rest of the afternoon: where does that code go?
@@ -153,4 +155,4 @@ The [documentation](https://docs.loopress.dev/api/) covers the complete file ref
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing route files](/routes/routes/)

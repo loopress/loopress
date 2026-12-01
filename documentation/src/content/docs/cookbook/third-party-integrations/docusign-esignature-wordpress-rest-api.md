@@ -13,11 +13,11 @@ DocuSign's eSignature API is the standard for legally binding electronic signatu
 
 ## Authentication is the part worth calling out separately
 
-Unlike most integrations in this series, DocuSign doesn't authenticate with a single static API key. Production access uses JWT Grant: an RSA keypair registered with a DocuSign integration key, used to sign a JWT that's exchanged for a short-lived access token, refreshed on a schedule, not per request. That token acquisition is its own piece of infrastructure, not something worth cramming into a route file, so the route below assumes a valid access token is already sitting in an option, refreshed by a separate scheduled process, and focuses on the one thing that's actually route-shaped: building and sending the envelope.
+Unlike most integrations in this series, DocuSign doesn't authenticate with a single static API key. Production access uses JWT Grant: an RSA keypair registered with a DocuSign integration key, used to sign a JWT that's exchanged for a short-lived access token, refreshed on a schedule, not per request. That token acquisition is its own piece of infrastructure, not something worth cramming into a REST route file, so the route below assumes a valid access token is already sitting in an option, refreshed by a separate scheduled process, and focuses on the one thing that's actually route-shaped: building and sending the envelope.
 
 ## The route
 
-```php title="api/send-for-signature/[project_id].php"
+```php title="routes/send-for-signature/[project_id].php"
 <?php
 
 declare(strict_types=1);
@@ -107,7 +107,7 @@ Sending a contract is an action tied to one specific project, gated the same way
 
 ## A missing package fails the one request, not the site
 
-Without `docusign/esign-client` installed, `ApiClient` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `docusign/esign-client` installed, `ApiClient` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

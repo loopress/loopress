@@ -13,7 +13,7 @@ The ZIP format has its own binary structure, local file headers, a central direc
 
 ## The route
 
-```php title="api/order-downloads/[order_id].php"
+```php title="routes/order-downloads/[order_id].php"
 <?php
 
 declare(strict_types=1);
@@ -67,7 +67,7 @@ composer require maennchen/zipstream-php
 lps composer push
 ```
 
-ZipStream's whole reason to exist is writing an archive without buffering it fully in memory first, useful for a genuinely large bundle streamed straight to a browser. That specific advantage doesn't carry over cleanly into a route file: the response still has to be a value the route returns, base64 inside the documented JSON response shape, the same pattern as every other binary output in this series, not bytes echoed directly mid-request. The package still earns its place here for the simpler reason of building a correct zip archive without hand-rolling one, the streaming benefit just isn't the part being used.
+ZipStream's whole reason to exist is writing an archive without buffering it fully in memory first, useful for a genuinely large bundle streamed straight to a browser. That specific advantage doesn't carry over cleanly into a REST route file: the response still has to be a value the route returns, base64 inside the documented JSON response shape, the same pattern as every other binary output in this series, not bytes echoed directly mid-request. The package still earns its place here for the simpler reason of building a correct zip archive without hand-rolling one, the streaming benefit just isn't the part being used.
 
 ## Now call it
 
@@ -98,7 +98,7 @@ public function permission(WP_REST_Request $request): bool
 
 ## A missing package fails the one request, not the site
 
-Without `maennchen/zipstream-php` installed, `ZipStream` is an undefined class, an ordinary PHP error on this one request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `maennchen/zipstream-php` installed, `ZipStream` is an undefined class, an ordinary PHP error on this one request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

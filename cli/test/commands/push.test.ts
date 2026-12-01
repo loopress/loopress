@@ -32,7 +32,7 @@ const ALL_COMMAND_IDS = [
   'meta:push',
   'role:push',
   'acf:push',
-  'api:push',
+  'route:push',
   'hook:push',
   'block:push',
   'form:push',
@@ -50,7 +50,7 @@ const ALL_COMMAND_IDS = [
 const DELEGATED_IDS = ALL_COMMAND_IDS.filter((id) => id !== 'composer:push')
 
 // Directories of the resources every site can hold: a project without one skips its step.
-const CORE_DIRS = ['cpt', 'taxonomies', 'meta', 'roles', 'menus', 'options', 'api', 'hooks', 'blocks', 'patterns', 'pages']
+const CORE_DIRS = ['cpt', 'taxonomies', 'meta', 'roles', 'menus', 'options', 'routes', 'hooks', 'blocks', 'patterns', 'pages']
 
 // What `wp/v2/themes` answers: by default a block theme, matching the Global Styles file every
 // test project tracks.
@@ -254,7 +254,7 @@ describe('push', () => {
     ['roles', 'role:push', 'roles'],
     ['menus', 'menu:push', 'menus'],
     ['options', 'option:push', 'options'],
-    ['api', 'api:push', 'API routes'],
+    ['routes', 'route:push', 'REST routes'],
     ['hooks', 'hook:push', 'hooks'],
     ['blocks', 'block:push', 'dynamic blocks'],
     ['patterns', 'pattern:push', 'patterns'],
@@ -409,7 +409,7 @@ describe('push', () => {
     })
 
     it('skips on Light what needs Full when the project does not use it', async () => {
-      for (const dir of ['snippets', 'theme/templates', 'api', 'hooks', 'blocks', 'patterns', 'pages']) rmSync(join(projectDir, dir), {recursive: true})
+      for (const dir of ['snippets', 'theme/templates', 'routes', 'hooks', 'blocks', 'patterns', 'pages']) rmSync(join(projectDir, dir), {recursive: true})
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
       const {cmd, logs} = make({capabilities: makeLightCapabilities(), localConfig: {}})
 
@@ -418,7 +418,7 @@ describe('push', () => {
       const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
       expect(ran).toEqual(['cpt:push', 'taxonomy:push', 'meta:push', 'role:push', 'acf:push', 'form:push', 'theme:style:push', 'menu:push', 'option:push'])
       expect(logs.log).toHaveBeenCalledWith('\n→ hooks: hooks need Loopress Full, skipped')
-      expect(logs.log).toHaveBeenCalledWith('\n→ API routes: API routes need Loopress Full, skipped')
+      expect(logs.log).toHaveBeenCalledWith('\n→ REST routes: REST routes need Loopress Full, skipped')
       expect(logs.log).toHaveBeenCalledWith('\n→ snippets: snippets need Loopress Full, skipped')
     })
   })
@@ -599,7 +599,7 @@ describe('push', () => {
   })
 
   it('skips a Full-only resource the project does not use on Light, with the reason', async () => {
-    for (const dir of ['acf', 'api', 'blocks', 'forms', 'hooks', 'pages', 'patterns', 'snippets', 'theme']) rmSync(join(projectDir, dir), {recursive: true})
+    for (const dir of ['acf', 'routes', 'blocks', 'forms', 'hooks', 'pages', 'patterns', 'snippets', 'theme']) rmSync(join(projectDir, dir), {recursive: true})
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
     const {cmd, logs} = make({capabilities: makeLightCapabilities(), localConfig: {}})
 

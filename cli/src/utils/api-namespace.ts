@@ -1,4 +1,4 @@
-// The REST namespace custom API routes register under: `api.namespace` in loopress.json.
+// The REST namespace REST routes register under: `api.namespace` in loopress.json.
 // Mirrors the plugin's ApiNamespace (wordpress-plugin/src/Api/ApiNamespace.php), so a bad value
 // is refused locally before anything is written to the site.
 export const DEFAULT_API_NAMESPACE = 'loopress-api/v1'

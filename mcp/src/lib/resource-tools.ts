@@ -52,7 +52,7 @@ type ResourceToolsSpec = {
   pathNoun: string
   // CLI topic and tool-name prefix: 'form' -> `lps form pull` and the `form_pull` tool.
   resource: string
-  // api and hooks only: `push` deletes server-side files with no local counterpart unless `--no-prune`.
+  // route and hooks only: `push` deletes server-side files with no local counterpart unless `--no-prune`.
   supportsPrune?: boolean
   // snippets: `push` is additive, `--prune` (the `prune` input) deletes what has no local file.
   pruneOptIn?: boolean
@@ -151,7 +151,7 @@ export function registerAddTool(
 
 // Registers push/pull/list for a directory-backed resource whose tools differ only in wording
 // (api, hook, form, menu, snippet and the declared types). push runs through the confirmToken
-// handshake; pull and list are plain reads; list takes no path. api and hook additionally get
+// handshake; pull and list are plain reads; list takes no path. route and hook additionally get
 // `prune` on push (supportsPrune), they and the declared types a `rm` tool (supportsRm). Resources with an extra flag (acf's `type`) register their tools directly instead.
 export function registerResourceTools(
   server: McpServer,

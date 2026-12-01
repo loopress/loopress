@@ -222,5 +222,5 @@ The HTML is stored in a hidden post meta, never in the page's regular content (`
 - **Bare pages need a block theme.** A page is rendered inside its template. For a page without the theme's header and footer, push a [template](#templates-and-parts) that leaves them out. Classic themes have no such option.
 - **WordPress search matches a page's title, not its HTML.** Core search includes `post_title`, so a page can turn up by title, but it never matches inside the pushed HTML, since that lives outside `post_content`.
 - **Deactivating Loopress** leaves these pages empty between the theme's header and footer. Nothing leaks, and `lps doctor` reports the missing plugin.
-- **Pushed HTML is not filtered.** Like [API routes](/api/) and [hooks](/hooks/), anything you push, `<script>` included, runs on the site as is. Pushing requires an administrator (`manage_options`) account.
+- **Pushed HTML is not filtered.** Like [REST routes](/routes/) and [hooks](/hooks/), anything you push, `<script>` included, runs on the site as is. Pushing requires an administrator (`manage_options`) account.
 - There is no `lps page pull` or `lps page rm` yet: to remove a page, trash it in wp-admin and delete its file.

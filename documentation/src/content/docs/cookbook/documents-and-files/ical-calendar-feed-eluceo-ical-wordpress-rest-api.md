@@ -12,7 +12,7 @@ An `.ics` file looks like plain text, and it is, but the format ([RFC 5545](http
 
 ## The route
 
-```php title="api/events-calendar.php"
+```php title="routes/events-calendar.php"
 <?php
 
 declare(strict_types=1);
@@ -85,7 +85,7 @@ class EventsCalendar
 ```
 
 ```bash
-lps composer push && lps cpt push && lps meta push && lps api push
+lps composer push && lps cpt push && lps meta push && lps route push
 ```
 
 The pushes after `composer` are the events catalog's own: the [post type](/custom-post-types/) and its [meta](/post-meta/) must exist before the route reads them. `eluceo/ical` is pinned to `2.14.0`: 2.15 needs PHP 8.3 and 2.16 needs PHP 8.4, while 2.14 runs on PHP 8.2 with the same API. If your events live under other meta keys (an events plugin, an ACF field group), only the three `get_post_meta()` calls change.
@@ -97,7 +97,7 @@ A few choices worth knowing about:
 - **The title is decoded.** `get_the_title()` runs WordPress's typographic filters, so a title written with straight quotes comes back as `&#8220;live&#8221;`. An `.ics` file is plain text, not HTML, so `html_entity_decode()` turns those back into real characters before the package escapes them.
 - **Times are converted to UTC.** The meta values are read in the site's own time zone (`wp_timezone()`, from Settings > General), then written as UTC (`DTSTART:20261215T163000Z`). A `TZID=Europe/Paris` value would also be valid, but only alongside a `VTIMEZONE` block describing that zone's rules, which some calendar apps require and this route would then have to generate. UTC needs no such block, and every calendar app displays it in the viewer's own local time.
 - **The `UID` is derived from the post id and the site's host**, so it never changes for a given event. That's what lets a calendar app recognize a rescheduled event as the same event, moved, instead of a new one next to a stale copy.
-- **The route answers raw bytes, not JSON.** A void verb method that sets its own headers and calls `exit` is how a route [streams a file instead of JSON](/api/routes/#streaming-a-file-instead-of-json). Calendar apps never send an `Accept` header WordPress could use, they expect `text/calendar` straight away.
+- **The route answers raw bytes, not JSON.** A void verb method that sets its own headers and calls `exit` is how a route [streams a file instead of JSON](/routes/routes/#streaming-a-file-instead-of-json). Calendar apps never send an `Accept` header WordPress could use, they expect `text/calendar` straight away.
 
 ## Now subscribe to it
 
@@ -130,11 +130,11 @@ Lines end with CRLF, as RFC 5545 requires, and a long title is folded at 75 octe
 
 ## Permission
 
-A calendar app subscribing to a feed can't log in to WordPress, so the route is public: `#[Permission(public: true)]`. That's fine here because it only ever lists **published** events, the same information the events page already shows to any visitor. Drafts, private events and anything else behind a login never reach it. If a feed ever needs to be private (a members-only schedule), put a long random secret in the URL and check it in a [`permission()` method](/api/routes/#authentication-and-permissions), calendar apps can't send any other kind of credential.
+A calendar app subscribing to a feed can't log in to WordPress, so the route is public: `#[Permission(public: true)]`. That's fine here because it only ever lists **published** events, the same information the events page already shows to any visitor. Drafts, private events and anything else behind a login never reach it. If a feed ever needs to be private (a members-only schedule), put a long random secret in the URL and check it in a [`permission()` method](/routes/routes/#authentication-and-permissions), calendar apps can't send any other kind of credential.
 
 ## A missing package is scoped to this route
 
-Without `eluceo/ical` installed, `Calendar` and `CalendarFactory` are undefined classes, an ordinary PHP error on this one request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `eluceo/ical` installed, `Calendar` and `CalendarFactory` are undefined classes, an ordinary PHP error on this one request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 
@@ -142,5 +142,5 @@ Rescheduling an event changes its `DTSTART` and `DTEND` and keeps its `UID`, so 
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing REST route files](/routes/routes/)
 - [Composer packages](/composer/)

@@ -50,7 +50,7 @@ The command refuses, with the full list, when the project uses a resource it can
 
 - Apps (`apps/`)
 - Dynamic blocks (`blocks/`)
-- A route file declaring several classes, or two files for the same route
+- A REST route file declaring several classes, or two files for the same route
 - A hook file using a Loopress class other than the hook attributes, or an attribute argument that is not a plain string or integer
 
 ## Switching over

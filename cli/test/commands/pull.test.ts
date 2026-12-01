@@ -23,7 +23,7 @@ const ALL_COMMAND_IDS = [
   'meta:pull',
   'role:pull',
   'acf:pull',
-  'api:pull',
+  'route:pull',
   'hook:pull',
   'block:pull',
   'form:pull',
@@ -34,7 +34,7 @@ const ALL_COMMAND_IDS = [
 ]
 
 // The commands that delete orphaned local files and so accept --yes.
-const SUPPORTS_YES = new Set(['acf:pull', 'api:pull', 'block:pull', 'cpt:pull', 'form:pull', 'hook:pull', 'menu:pull', 'meta:pull', 'option:pull', 'pattern:pull', 'role:pull', 'snippet:pull', 'taxonomy:pull'])
+const SUPPORTS_YES = new Set(['acf:pull', 'block:pull', 'cpt:pull', 'form:pull', 'hook:pull', 'menu:pull', 'meta:pull', 'option:pull', 'pattern:pull', 'role:pull', 'route:pull', 'snippet:pull', 'taxonomy:pull'])
 
 class TestPull extends Pull {
   setup(options: {dryRun?: boolean | undefined; siteConfig: EnvironmentConfig; yes?: boolean | undefined}) {
@@ -324,13 +324,13 @@ describe('pull', () => {
 
     await cmd.run()
 
-    for (const commandId of ['composer:pull', 'api:pull', 'hook:pull', 'pattern:pull', 'snippet:pull']) {
+    for (const commandId of ['composer:pull', 'route:pull', 'hook:pull', 'pattern:pull', 'snippet:pull']) {
       expect(fakeOclifConfig.runCommand).not.toHaveBeenCalledWith(commandId, expect.anything())
     }
 
     expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('menu:pull', ['--env', 'staging', '--overwrite'])
     expect(logs.log).toHaveBeenCalledWith('\n→ composer: Composer files need Loopress Full, skipped')
-    expect(logs.log).toHaveBeenCalledWith('\n→ API routes: API routes need Loopress Full, skipped')
+    expect(logs.log).toHaveBeenCalledWith('\n→ REST routes: REST routes need Loopress Full, skipped')
     vi.mocked(process.cwd).mockRestore()
     rmSync(dir, {force: true, recursive: true})
   })

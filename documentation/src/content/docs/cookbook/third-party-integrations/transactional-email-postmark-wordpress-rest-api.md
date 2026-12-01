@@ -65,7 +65,7 @@ There's no `permission()` here, `woocommerce_payment_complete` only ever fires f
 
 ## Guard the whole callback, not just the API call
 
-The `try`/`catch (\Throwable $e)` wraps building the Postmark client and sending the email together, not just the send call. A route only ever fails the one request it's answering, [isolated automatically](/api/routes/#failure-isolation) by Loopress, but a hook callback executes inline with whatever fired it. An uncaught error here, `wildbit/postmark-php` not installed, a bad option value, would surface as a fatal error in the middle of WooCommerce's own payment-complete handling, not just a failed email. Catching broadly and logging is what keeps this snippet's own failure from becoming WooCommerce's failure.
+The `try`/`catch (\Throwable $e)` wraps building the Postmark client and sending the email together, not just the send call. A route only ever fails the one request it's answering, [isolated automatically](/routes/routes/#failure-isolation) by Loopress, but a hook callback executes inline with whatever fired it. An uncaught error here, `wildbit/postmark-php` not installed, a bad option value, would surface as a fatal error in the middle of WooCommerce's own payment-complete handling, not just a failed email. Catching broadly and logging is what keeps this snippet's own failure from becoming WooCommerce's failure.
 
 ## What this opens up
 

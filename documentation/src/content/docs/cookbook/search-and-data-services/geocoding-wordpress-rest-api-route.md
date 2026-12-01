@@ -13,7 +13,7 @@ Geocoding, turning "221 rue de Rivoli, Paris" into a coordinate pair, means call
 
 ## The route
 
-```php title="api/geocode/[location_id].php"
+```php title="routes/geocode/[location_id].php"
 <?php
 
 declare(strict_types=1);
@@ -89,7 +89,7 @@ public function permission(WP_REST_Request $request): bool
 
 ## A missing package is scoped to this route
 
-Without `geocoder-php/nominatim-provider` and its dependencies installed, `Nominatim` and `StatefulGeocoder` are undefined classes, an ordinary PHP error on this one request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not an individual missing package inside an intact one, so install both packages through [Composer dependency management](/composer/) before pushing this route.
+Without `geocoder-php/nominatim-provider` and its dependencies installed, `Nominatim` and `StatefulGeocoder` are undefined classes, an ordinary PHP error on this one request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not an individual missing package inside an intact one, so install both packages through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

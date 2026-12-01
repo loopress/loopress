@@ -68,7 +68,7 @@ const tree = [
   ["├── cpt/  taxonomies/  meta/  roles/", "post types, taxonomies, meta keys, roles", "light"],
   ["├── hooks/", "", ""],
   ["│   └── vat-notice.php", "one class per file", "full"],
-  ["├── api/  apps/  pages/  patterns/", "code", "full"],
+  ["├── routes/  apps/  pages/  patterns/", "code", "full"],
   ["├── composer.json", "plugins and themes, locked", "full"],
   ["└── loopress.json", "environments", ""],
 ];
@@ -78,7 +78,7 @@ const tracked = [
   ["Forms, menus, options", "Light"],
   ["Custom post types, taxonomies, meta keys, roles", "Light"],
   ["Block theme styles", "Light"],
-  ["Hooks, API routes", "Full"],
+  ["Hooks, REST routes", "Full"],
   ["Apps, pages, block templates and patterns", "Full"],
   ["Plugin lockfile", "Full"],
   ["Composer", "Full"],
@@ -264,7 +264,7 @@ $ lps plugin push --env production --force`,
       stage: "Build", when: "Monday 16:00", site: "school",
       ask: "“Parents want their kid's timetable, on the site and on their phone.”",
       body: "A custom REST route, written as a plain class. The file path is the route, the bracketed segment is a parameter, and the attribute opens it to visitors.",
-      code: `// api/timetable/[class_id].php
+      code: `// routes/timetable/[class_id].php
 use Loopress\\Api\\Attribute\\Permission;
 
 class Timetable
@@ -281,7 +281,7 @@ class Timetable
     {
       stage: "Review", when: "Tuesday 10:00", site: "school",
       ask: "The timetable page is a small Vue app, reviewed like the rest.",
-      body: "The route file and the app's source sit in the same PR. CI builds the app and diffs the route against staging, so the reviewer sees both halves of the feature.",
+      body: "The REST route file and the app's source sit in the same PR. CI builds the app and diffs the route against staging, so the reviewer sees both halves of the feature.",
       code: `$ npm --prefix apps/timetable run build
 $ lps diff --env staging --only api`,
       note: "front and back in one review.",
@@ -290,7 +290,7 @@ $ lps diff --env staging --only api`,
       stage: "Ship", when: "Wednesday 13:00", site: "school",
       ask: "Ready for the parents' evening.",
       body: "Push the route, then the app. The app mounts in any page with a shortcode, the office can place it themselves.",
-      code: `$ lps api push --env production
+      code: `$ lps route push --env production
 $ lps app push timetable --env production
 
 [loopress_app name="timetable"]`,
@@ -300,8 +300,8 @@ $ lps app push timetable --env production
       stage: "Pull back", when: "Thursday 9:20", site: "school",
       ask: "A contractor hot-fixed the route on the server, over SFTP.",
       body: "The fix works, but only on production. The diff shows it, one pull puts it in the repo, so the next push doesn't quietly undo it.",
-      code: `$ lps api diff --env production
-$ lps api pull --env production
+      code: `$ lps route diff --env production
+$ lps route pull --env production
 $ git commit -am "fix: keep the timetable hotfix"`,
       note: "the hotfix lives in Git now, not just on the server.",
     },

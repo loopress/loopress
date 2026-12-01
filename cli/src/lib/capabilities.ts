@@ -72,7 +72,7 @@ const needsModule =
 // The kinds of resource a site may be unable to hold. Every other kind needs nothing from it.
 const INTEGRATION_CHECKS: Partial<Record<ResourceDirKind, IntegrationCheck>> = {
   acf: ({integrations}) => (integrations.acf ? undefined : {plugins: ['advanced-custom-fields'], reason: 'ACF is not active'}),
-  api: needsModule('api', 'API routes'),
+  route: needsModule('api', 'REST routes'),
   block: needsModule('blocks', 'dynamic blocks'),
   blockCss: needsModule('pages', 'templates and parts'),
   css: needsModule('pages', 'templates and parts'),
@@ -118,7 +118,7 @@ export function integrationFix(missing: MissingIntegration, declared: string[]):
 // The command topics that act on one kind of resource the site may be unable to hold
 // (`lps hook push`, `lps acf list`...), so they can say so instead of surfacing the 404. `publish`
 // goes through the console, not the site. `scf` is the alias of `acf`.
-const TOPIC_KINDS: Record<string, ResourceDirKind> = {acf: 'acf', api: 'api', block: 'block', form: 'form', hook: 'hooks', page: 'page', pattern: 'pattern', scf: 'acf', snippet: 'snippets'}
+const TOPIC_KINDS: Record<string, ResourceDirKind> = {acf: 'acf', block: 'block', form: 'form', hook: 'hooks', page: 'page', pattern: 'pattern', route: 'route', scf: 'acf', snippet: 'snippets'}
 
 export function commandResourceKind(commandId: string | undefined): ResourceDirKind | undefined {
   const [topic, action] = (commandId ?? '').split(':', 2)

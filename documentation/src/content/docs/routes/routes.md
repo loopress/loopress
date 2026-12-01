@@ -1,16 +1,16 @@
 ---
-title: Writing Route Files
-description: The complete reference for custom API route files, request handling, responses, authentication, CORS, namespaces, and the security model.
+title: Writing REST Routes
+description: The complete reference for REST REST route files, request handling, responses, authentication, CORS, namespaces, and the security model.
 edition: full
 ---
 
-A route file is a plain PHP file in your project's `api/` directory. Deployed with [`lps api push`](/api/cli/), each file becomes one REST route on the site. This page is the complete reference for what a route file can do.
+A REST route file is a plain PHP file in your project's `routes/` directory. Deployed with [`lps route push`](/routes/cli/), each file becomes one REST route on the site. This page is the complete reference for what a REST route file can do.
 
 :::tip
 Since these files call WordPress functions from a repo where WordPress isn't installed, set up [WordPress stubs](/editor-setup/) once to get autocomplete and static analysis in your editor. The same page covers the [`loopress/php-attributes`](/editor-setup/#loopress-attribute-classes) package, which resolves the `#[Permission]` attribute used for authentication below.
 :::
 
-## Anatomy of a route file
+## Anatomy of a REST route file
 
 ```php
 <?php
@@ -26,7 +26,7 @@ class HelloWorld
 }
 ```
 
-Saved as `api/hello-world.php` and pushed, this file answers at:
+Saved as `routes/hello-world.php` and pushed, this file answers at:
 
 ```
 https://example.com/wp-json/loopress-api/v1/hello-world
@@ -39,19 +39,19 @@ Two things tie everything together:
 | Filename | Lowercase kebab-case path segments (letters, digits, hyphens), optionally nested in subdirectories, `.php` extension | `hello-world.php` |
 | Route | The path without extension, under the [namespace](#the-route-namespace). A nested `index.php` answers at its directory's path | `/loopress-api/v1/hello-world` |
 
-**A nested `index.php` is its directory's route.** `api/orders/index.php` answers at `/loopress-api/v1/orders`, the same way `api/orders/[order_id]/index.php` answers at `/loopress-api/v1/orders/482`. It's a convenience for grouping a resource's files in one directory, not a second way to declare a route: `api/orders.php` and `api/orders/index.php` resolve to the same path, so pushing both is rejected. At the root, `api/index.php` is reserved (the directory's own anti-listing guard, and `/loopress-api/v1/` is already the namespace's discovery index): give the file a name instead.
+**A nested `index.php` is its directory's route.** `routes/orders/index.php` answers at `/loopress-api/v1/orders`, the same way `routes/orders/[order_id]/index.php` answers at `/loopress-api/v1/orders/482`. It's a convenience for grouping a resource's files in one directory, not a second way to declare a route: `routes/orders.php` and `routes/orders/index.php` resolve to the same path, so pushing both is rejected. At the root, `routes/index.php` is reserved (the directory's own anti-listing guard, and `/loopress-api/v1/` is already the namespace's discovery index): give the file a name instead.
 
 **The class can be named anything.** There's no filename-to-class-name formula to get right: the plugin reads the file to find out what class it declares (via PHP's own tokenizer, never by executing the file), so `HelloWorld`, `Handler`, or anything else all work identically. The one rule that matters: **exactly one class per file**. Zero classes, or more than one, is rejected.
 
 Several structural requirements are enforced at push time, with a clear error if any fails:
 
 - The file must contain `declare(strict_types=1);` exactly once. More than once (even inside a comment) or zero times is rejected.
-- The file must declare exactly one class. `lps api push` rejects zero or several immediately, before anything is written; put code shared between several route files in [`lib/`](#sharing-code-between-route-files-and-snippets) instead of a second class in the same file.
+- The file must declare exactly one class. `lps route push` rejects zero or several immediately, before anything is written; put code shared between several REST route files in [`lib/`](#sharing-code-between-route-files-and-snippets) instead of a second class in the same file.
 - Nothing may run outside the class: only its namespace, `use` imports and attributes. That includes an `ABSPATH` guard, which the plugin [adds on push](#where-files-live-on-the-server) itself.
-- The class name must not already be taken by another `api/` file, WordPress core, or another active plugin. `lps api push` checks all three and rejects the push immediately if any collide.
-- Every path segment must match the kebab-case pattern, or be a dynamic segment (see below), and the file can't be a root `api/index.php`. The CLI checks this before uploading, so a bad filename fails with an explicit message instead of a network error.
-- Two files can't resolve to the same route: `api/orders.php` next to `api/orders/index.php` is rejected at push time. A file deployed some other way (Git, rsync) that collides is skipped when routes load and reported by [`lps api list`](/api/cli/).
-- Each file must be at most 512 KB. A single-class route file is never legitimately near that; the cap keeps an oversized file from exhausting memory when the plugin tokenises and loads it. Raise it with the `loopress_max_file_bytes` filter (`add_filter('loopress_max_file_bytes', fn($bytes, $subdir) => $subdir === 'api' ? 1024 * 1024 : $bytes, 10, 2)`) if you genuinely need to.
+- The class name must not already be taken by another `routes/` file, WordPress core, or another active plugin. `lps route push` checks all three and rejects the push immediately if any collide.
+- Every path segment must match the kebab-case pattern, or be a dynamic segment (see below), and the file can't be a root `routes/index.php`. The CLI checks this before uploading, so a bad filename fails with an explicit message instead of a network error.
+- Two files can't resolve to the same route: `routes/orders.php` next to `routes/orders/index.php` is rejected at push time. A file deployed some other way (Git, rsync) that collides is skipped when routes load and reported by [`lps route list`](/routes/cli/).
+- Each file must be at most 512 KB. A single-class REST route file is never legitimately near that; the cap keeps an oversized file from exhausting memory when the plugin tokenises and loads it. Raise it with the `loopress_max_file_bytes` filter (`add_filter('loopress_max_file_bytes', fn($bytes, $subdir) => $subdir === 'api' ? 1024 * 1024 : $bytes, 10, 2)`) if you genuinely need to.
 
 ## Dynamic path segments
 
@@ -62,7 +62,7 @@ A segment wrapped in brackets, `[order_id]`, matches anything in that position a
 
 declare(strict_types=1);
 
-// api/invoice-pdf/[order_id].php
+// routes/invoice-pdf/[order_id].php
 
 class InvoicePdf
 {
@@ -73,7 +73,7 @@ class InvoicePdf
 }
 ```
 
-Answers at `/loopress-api/v1/invoice-pdf/482`, `/loopress-api/v1/invoice-pdf/anything-else`, and so on, `order_id` available through `$request->get_param('order_id')` exactly like a query param. A route can have more than one dynamic segment, nested at any depth: `api/orders/[order_id]/items/[item_id].php` gives both `order_id` and `item_id`, class named however you like, same as any other route file.
+Answers at `/loopress-api/v1/invoice-pdf/482`, `/loopress-api/v1/invoice-pdf/anything-else`, and so on, `order_id` available through `$request->get_param('order_id')` exactly like a query param. A route can have more than one dynamic segment, nested at any depth: `routes/orders/[order_id]/items/[item_id].php` gives both `order_id` and `item_id`, class named however you like, same as any other REST route file.
 
 There's no catch-all segment (no `[...path]`): every segment, dynamic or not, is explicit and named. A route always has a fixed, predictable number of segments.
 
@@ -169,7 +169,7 @@ public function post(WP_REST_Request $request): WP_REST_Response|WP_Error
 
 The three shapes above all go through WordPress's standard REST serialization. For binary output, that's usually fine as base64 inside the JSON body, see the [cookbook](/cookbook/) for image, QR code, and spreadsheet examples that do exactly that, useful when the consumer is your own frontend turning the response straight into a `data:` URI.
 
-When the consumer is a browser navigating to the URL directly, or a tool like `curl -o`, a real download needs real headers and raw bytes, not JSON. Nothing about a route file forces a return value through `WP_REST_Response`: a verb method can send its own headers, echo raw bytes, and `exit` before WordPress gets a chance to serialize anything.
+When the consumer is a browser navigating to the URL directly, or a tool like `curl -o`, a real download needs real headers and raw bytes, not JSON. Nothing about a REST route file forces a return value through `WP_REST_Response`: a verb method can send its own headers, echo raw bytes, and `exit` before WordPress gets a chance to serialize anything.
 
 ```php
 public function get(WP_REST_Request $request): void
@@ -248,7 +248,7 @@ class Item
 
 A `#[Permission]` on the class applies to every verb that doesn't have its own, a `#[Permission]` on a verb method overrides it for that verb only. Resolution order, most specific first: attribute on the verb, attribute on the class, the file's `permission()` method, the closed `manage_options` default.
 
-`callback` points to the actual check instead of a fixed capability, either a local method name or a shared static method for logic reused across several route files:
+`callback` points to the actual check instead of a fixed capability, either a local method name or a shared static method for logic reused across several REST route files:
 
 ```php
 #[Permission(callback: 'checkSignature')]
@@ -273,9 +273,9 @@ Same fail-closed behavior as `permission()`: a throwing `callback` denies the re
 
 Because a single attribute flips this, Loopress surfaces it:
 
-- `lps api push` prints a warning for each route it just pushed that is public.
-- `lps api list` badges public routes `[PUBLIC]` (and `lps api list --json` includes `"public": true`).
-- The plugin's **API Routes** admin tab shows a red **Public** badge on the row.
+- `lps route push` prints a warning for each route it just pushed that is public.
+- `lps route list` badges public routes `[PUBLIC]` (and `lps route list --json` includes `"public": true`).
+- The plugin's **REST routes** admin tab shows a red **Public** badge on the row.
 
 Detection is lexical (it reads the file's tokens, it never runs the file), so it has two blind spots it does not warn about: an aliased import of the attribute (`use Loopress\Api\Attribute\Permission as P; #[P(public: true)]`), and a `permission()` method whose body returns `true`. Both are more deliberate than adding one attribute; write the attribute in its plain form if you want the warning.
 
@@ -296,7 +296,7 @@ class Graphql
 }
 ```
 
-The route itself is unaffected, it still dispatches and responds exactly as before, `#[Hidden]` only sets `show_in_index => false` on its registered endpoints, the same flag `WP_REST_Server::get_index()` checks natively. WordPress itself supports `show_in_index` per verb; `#[Hidden]` is class-level only because Loopress reads it once per route file and applies it to every verb that file implements, not because WordPress lacks the per-verb granularity.
+The route itself is unaffected, it still dispatches and responds exactly as before, `#[Hidden]` only sets `show_in_index => false` on its registered endpoints, the same flag `WP_REST_Server::get_index()` checks natively. WordPress itself supports `show_in_index` per verb; `#[Hidden]` is class-level only because Loopress reads it once per REST route file and applies it to every verb that file implements, not because WordPress lacks the per-verb granularity.
 
 ## Response headers and CORS
 
@@ -355,15 +355,15 @@ The namespace is configured in the repo, with `api.namespace` in [`loopress.json
 }
 ```
 
-`lps api push` sends it before the routes, `lps api pull` writes the site's value back, `lps api diff` and `lps diff` report a difference, and `lps validate` checks the format. The plugin's **Settings** tab only shows it (see [Admin UI](/api/admin-ui/#route-namespace)). The rules:
+`lps route push` sends it before the routes, `lps route pull` writes the site's value back, `lps route diff` and `lps diff` report a difference, and `lps validate` checks the format. The plugin's **Settings** tab only shows it (see [Admin UI](/routes/admin-ui/#route-namespace)). The rules:
 
 - Format: lowercase letters, digits, and hyphens, followed by a version segment, e.g. `acme/v1` or `my-agency/v2`. Anything else is rejected.
-- `loopress/v1` is reserved for Loopress's own management endpoints and cannot be chosen. `lps api push` refuses it, and a malformed value, before writing anything.
+- `loopress/v1` is reserved for Loopress's own management endpoints and cannot be chosen. `lps route push` refuses it, and a malformed value, before writing anything.
 - Changing it changes every route's URL on the next request, with no redirect from the old URL. Update your consumers first.
 
 ## Using your own Composer dependencies
 
-If the site also uses [Composer](/composer/) to manage site-wide PHP dependencies, those packages are available to `use` in your route files directly, no manual `require` needed (unlike in [code snippets](/composer/using-in-snippets/), where you still load the autoloader yourself):
+If the site also uses [Composer](/composer/) to manage site-wide PHP dependencies, those packages are available to `use` in your REST route files directly, no manual `require` needed (unlike in [code snippets](/composer/using-in-snippets/), where you still load the autoloader yourself):
 
 ```php
 <?php
@@ -383,11 +383,11 @@ class Webhook
 }
 ```
 
-A corrupted or missing `wp-content/loopress/vendor/autoload.php` is caught and logged once, before any route file loads, the rest of the routes still register normally. A single package missing from an otherwise intact `vendor/` isn't caught at boot: the route registers, and the `Error` thrown by the undefined class when `get()` runs is caught by the same dispatch-time guard as any other exception in a verb method (see [Failure isolation](#failure-isolation) below). It is logged as a `Loopress api/:` line and that request answers with a 500.
+A corrupted or missing `wp-content/loopress/vendor/autoload.php` is caught and logged once, before any REST route file loads, the rest of the routes still register normally. A single package missing from an otherwise intact `vendor/` isn't caught at boot: the route registers, and the `Error` thrown by the undefined class when `get()` runs is caught by the same dispatch-time guard as any other exception in a verb method (see [Failure isolation](#failure-isolation) below). It is logged as a `Loopress routes/:` line and that request answers with a 500.
 
-### Sharing code between route files (and snippets)
+### Sharing code between REST route files (and snippets)
 
-`wp-content/loopress/lib/` is for code reused across several route files, permission checks, formatters, anything that isn't a route itself. Classes there are autoloaded under the `LoopressLib\` namespace, the same `use`-and-go behavior as a Composer dependency:
+`wp-content/loopress/lib/` is for code reused across several REST route files, permission checks, formatters, anything that isn't a route itself. Classes there are autoloaded under the `LoopressLib\` namespace, the same `use`-and-go behavior as a Composer dependency:
 
 ```php
 // wp-content/loopress/lib/SharedChecks.php
@@ -416,37 +416,37 @@ use LoopressLib\SharedChecks;
 class Webhook { /* ... */ }
 ```
 
-`lib/` is never scanned for routes, it's a plain autoload target, not another `api/`. In a [code snippet](/composer/using-in-snippets/), where the autoloader isn't loaded automatically, `require_once` the Composer autoloader first, the same one step already needed there for any Composer dependency.
+`lib/` is never scanned for routes, it's a plain autoload target, not another `routes/`. In a [code snippet](/composer/using-in-snippets/), where the autoloader isn't loaded automatically, `require_once` the Composer autoloader first, the same one step already needed there for any Composer dependency.
 
 ## Failure isolation
 
-A single bad route file can never take down the site or the rest of its REST API. Each file is loaded independently, and any of these problems skip **that file only**, with a line in the PHP error log prefixed `Loopress api/:` explaining why:
+A single bad REST route file can never take down the site or the rest of its REST API. Each file is loaded independently, and any of these problems skip **that file only**, with a line in the PHP error log prefixed `Loopress routes/:` explaining why:
 
 - A parse error or fatal error while loading the file
 - A file that doesn't declare exactly one class (zero, or more than one)
-- A class name that is already taken by WordPress core, another plugin, or another route file
-- A file over the 512 KB size limit, or a whole `api/` directory over 8 MB total (a last-resort guard against a runaway directory; both are adjustable with the `loopress_max_file_bytes` and `loopress_max_files_total_bytes` filters). A push that would take the directory over the total is refused with a 413 and nothing is written. A file skipped this way is not returned by `lps api pull`.
+- A class name that is already taken by WordPress core, another plugin, or another REST route file
+- A file over the 512 KB size limit, or a whole `routes/` directory over 8 MB total (a last-resort guard against a runaway directory; both are adjustable with the `loopress_max_file_bytes` and `loopress_max_files_total_bytes` filters). A push that would take the directory over the total is refused with a 413 and nothing is written. A file skipped this way is not returned by `lps route pull`.
 
-Every other route file keeps working, and so does everything else on the site. A throwing `permission()` is a different, narrower failure mode, not a load failure: the file still loads and the route stays registered, only the individual request that hit the throw is denied, see [Authentication and permissions](#authentication-and-permissions).
+Every other REST route file keeps working, and so does everything else on the site. A throwing `permission()` is a different, narrower failure mode, not a load failure: the file still loads and the route stays registered, only the individual request that hit the throw is denied, see [Authentication and permissions](#authentication-and-permissions).
 
-A skipped file also shows up as a warning in the plugin's **API Routes** admin tab (see [Admin UI](/api/admin-ui/)), with the same reason as the error log, so you don't have to go looking for it there. The warning clears itself the next time the file loads cleanly, nothing to dismiss manually.
+A skipped file also shows up as a warning in the plugin's **REST routes** admin tab (see [Admin UI](/routes/admin-ui/)), with the same reason as the error log, so you don't have to go looking for it there. The warning clears itself the next time the file loads cleanly, nothing to dismiss manually.
 
-Most of these never make it that far: `lps api push` rejects the same problems immediately, before anything is written, so they surface as a CLI error at push time instead of a log line discovered later:
+Most of these never make it that far: `lps route push` rejects the same problems immediately, before anything is written, so they surface as a CLI error at push time instead of a log line discovered later:
 
 - **Invalid PHP syntax**: checked with PHP's own parser on the server, which needs no `exec` and no PHP CLI binary, then with `php -l` where it can run. The parser only parses: an error it accepts, such as a method declared twice, gets through where `php -l` cannot run, and is a fatal error the isolation above does not catch. See [what it can't catch](/safety/#what-it-cant-catch).
 - **Zero or more than one class declared.**
-- **A class name collision**, checked against WordPress core, every other active plugin, and every other `api/` file already on the site.
+- **A class name collision**, checked against WordPress core, every other active plugin, and every other `routes/` file already on the site.
 
 ## Where files live on the server
 
 Pushed files are stored in `wp-content/loopress/api/`, one `{filename}.php` per route. Details that matter operationally:
 
 - **Direct access is blocked.** `wp-content/` is publicly reachable over HTTP, so on push the plugin injects a standard `ABSPATH` guard right after the `declare` line. A direct browser request to the file exits immediately; the code only runs through the REST API. The guard is stripped again when the CLI pulls or lists files, so your local copies stay exactly as you wrote them.
-- **Directory listing is blocked** by an empty `index.php` at the root of `wp-content/loopress/api/`, which is why a root `api/index.php` route is refused.
+- **Directory listing is blocked** by an empty `index.php` at the root of `wp-content/loopress/api/`, which is why a root `routes/index.php` route is refused.
 - **Writes are atomic.** Files are written to a temp file and renamed, so a REST request arriving mid-push never loads a half-written file.
-- **Removal goes through the product.** Because these files sit outside the plugin directory, deactivating the plugin does not delete them. Use [`lps api rm <slug>`](/api/cli/#lps-api-rm) to remove one, or [`lps api push --prune`](/api/cli/#lps-api-push) to remove every route absent locally. Uninstalling the plugin (deleting it, not just deactivating) removes the whole `wp-content/loopress/` tree, route files included.
+- **Removal goes through the product.** Because these files sit outside the plugin directory, deactivating the plugin does not delete them. Use [`lps route rm <slug>`](/routes/cli/#lps-api-rm) to remove one, or [`lps route push --prune`](/routes/cli/#lps-api-push) to remove every route absent locally. Uninstalling the plugin (deleting it, not just deactivating) removes the whole `wp-content/loopress/` tree, REST route files included.
 
-You never need to touch this directory: the CLI is the only intended writer, and [`lps api pull`](/api/cli/) reconstructs your local directory from it at any time.
+You never need to touch this directory: the CLI is the only intended writer, and [`lps route pull`](/routes/cli/) reconstructs your local directory from it at any time.
 
 ## Related
 

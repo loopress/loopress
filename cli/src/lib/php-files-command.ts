@@ -31,7 +31,7 @@ export type PhpFilesResource = {
   // 'api' | 'hook': the `lps <cliName> …` verb, used to build the examples.
   cliName: string
   dirKind: ResourceDirKind
-  // Exact wording of `lps <name> list`'s "nothing found" line ("No API route files found").
+  // Exact wording of `lps <name> list`'s "nothing found" line ("No REST route files found").
   emptyListMessage: string
   endpoint: string
   // Client-side mirror of the server's own allowlist; a malformed name becomes an accurate
@@ -39,7 +39,7 @@ export type PhpFilesResource = {
   filenamePattern: RegExp
   // The part after `Invalid filename "<name>": ` explaining the allowed shape.
   invalidFilenameHint: string
-  // 'API routes' | 'hooks': "Pushing <label> to", "Pulling <label> from", "All <label> pushed."
+  // 'REST routes' | 'hooks': "Pushing <label> to", "Pulling <label> from", "All <label> pushed."
   label: string
   listDescription: string
   // Plural head noun for counts: 'route file' -> "3 route files".
@@ -48,7 +48,7 @@ export type PhpFilesResource = {
   orphanReason: string
   // 'API' | 'Hooks': "<pathLabel> path: <dir>".
   pathLabel: string
-  // 'api directory' | 'hooks directory': the `[PATH]` arg description reads "Path to <pathNoun>".
+  // 'route directory' | 'hooks directory': the `[PATH]` arg description reads "Path to <pathNoun>".
   pathNoun: string
   pullDescription: string
   pushDescription: string
@@ -343,7 +343,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         )
         if (file.public) {
           this.warn(
-            `${file.filename}: PUBLIC route, no authentication required. Anyone on the internet can call it. See https://docs.loopress.dev/api/routes/#authentication-and-permissions`,
+            `${file.filename}: PUBLIC route, no authentication required. Anyone on the internet can call it. See https://docs.loopress.dev/routes/routes/#authentication-and-permissions`,
           )
         }
       }
@@ -643,9 +643,9 @@ export function restorePhpFiles(spec: Pick<PhpFilesResource, 'endpoint'>): Rollb
 }
 
 export const API_FILES_RESOURCE: PhpFilesResource = {
-  cliName: 'api',
-  dirKind: 'api',
-  emptyListMessage: 'No API route files found',
+  cliName: 'route',
+  dirKind: 'route',
+  emptyListMessage: 'No REST route files found',
   endpoint: 'loopress/v1/api-files',
   // Mirrors ApiFilesController::isValidFilename(): kebab-case segments or a bracketed dynamic
   // segment like [order_id], joined by '/', and never a root "index" (api/index.php is
@@ -653,15 +653,15 @@ export const API_FILES_RESOURCE: PhpFilesResource = {
   filenamePattern: /^(?!index$)(?:[a-z0-9-]+|\[[A-Za-z_]\w*\])(?:\/(?:[a-z0-9-]+|\[[A-Za-z_]\w*\]))*$/u,
   invalidFilenameHint:
     'each path segment must be lowercase letters, digits, and hyphens, or a bracketed dynamic segment like "[order_id]" (e.g. "invoice-pdf/[order_id].php"), and a root "index.php" is reserved: name the file, or nest it (orders/index.php is the /orders route)',
-  label: 'API routes',
-  listDescription: 'List custom API route files currently on WordPress',
+  label: 'REST routes',
+  listDescription: 'List custom REST route files currently on WordPress',
   noun: 'route file',
   orphanReason: 'whose route no longer exists on WordPress',
-  pathLabel: 'API',
-  pathNoun: 'api directory',
-  pullDescription: 'Pull custom API route files, and their namespace, from WordPress into local files',
-  pushDescription: 'Push local custom API route files, and their namespace, to WordPress',
-  rmDescription: 'Remove one custom API route file from WordPress',
+  pathLabel: 'Routes',
+  pathNoun: 'route directory',
+  pullDescription: 'Pull custom REST route files, and their namespace, from WordPress into local files',
+  pushDescription: 'Push local custom REST route files, and their namespace, to WordPress',
+  rmDescription: 'Remove one REST route file from WordPress',
   syncsNamespace: true,
 }
 

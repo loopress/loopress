@@ -10,7 +10,7 @@ import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
 import {CPT_SPEC, declaredFileChecker, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
 import {parseLocalOption} from '../utils/option-format.js'
 import {readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
-import {RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
+import {resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
 import {parseType} from '../utils/snippet-format.js'
 import {readLocalTemplates} from '../utils/template-format.js'
 import {globToRegExp, matchesAny} from './exclude.js'
@@ -35,7 +35,6 @@ const JSON_RESOURCE_DIRS = ['acfDir', 'formDir', 'menuDir', 'themeStyleDir'] as 
 
 const DEFAULT_DIR = {
   acfDir: 'acf',
-  apiDir: 'api',
   blockDir: RESOURCE_DIR_DEFAULTS.block,
   cptDir: 'cpt',
   formDir: 'forms',
@@ -87,7 +86,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   checked += await checkPatterns(resolve('patternDir'), problems)
 
   checked += await checkSnippets(resolve('snippetsDir'), problems)
-  checked += await checkPhpDir(resolve('apiDir'), problems, 'API route file is empty', API_FILES_RESOURCE)
+  checked += await checkPhpDir(join(cwd, rootDir, resolveRouteDir(localConfig, rootDir, cwd)), problems, 'REST route file is empty', API_FILES_RESOURCE)
   checked += await checkPhpDir(resolve('hookDir'), problems, 'Hook file is empty', HOOK_FILES_RESOURCE)
 
   const blocks = await readLocalBlocks(resolve('blockDir'))

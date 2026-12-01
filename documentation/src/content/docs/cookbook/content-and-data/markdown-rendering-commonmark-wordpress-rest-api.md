@@ -13,7 +13,7 @@ Markdown parsing, headings, emphasis, lists, code fences, links, tables in the G
 
 ## The route
 
-```php title="api/changelog.php"
+```php title="routes/changelog.php"
 <?php
 
 declare(strict_types=1);
@@ -84,7 +84,7 @@ public function permission(): bool
 
 ## A missing package is scoped to this route
 
-Without `league/commonmark` installed, `CommonMarkConverter` is an undefined class, an ordinary PHP error on this one request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `league/commonmark` installed, `CommonMarkConverter` is an undefined class, an ordinary PHP error on this one request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

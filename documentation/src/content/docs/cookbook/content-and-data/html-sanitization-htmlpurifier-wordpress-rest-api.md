@@ -13,7 +13,7 @@ An external system, a contractor's CMS being migrated away from, a partner's con
 
 ## The route
 
-```php title="api/import-article.php"
+```php title="routes/import-article.php"
 <?php
 
 declare(strict_types=1);
@@ -52,7 +52,7 @@ class ImportArticle
 }
 ```
 
-No `use` statement above `HTMLPurifier` or `HTMLPurifier_Config`: unlike every other package in this series, HTML Purifier predates PHP namespaces and ships classes in the global namespace with underscore-separated names, which its Composer package still declares an autoload map for. A route file has no `namespace` declaration of its own either, so these classes are already reachable without an import, the same as any other global-namespace class.
+No `use` statement above `HTMLPurifier` or `HTMLPurifier_Config`: unlike every other package in this series, HTML Purifier predates PHP namespaces and ships classes in the global namespace with underscore-separated names, which its Composer package still declares an autoload map for. A REST route file has no `namespace` declaration of its own either, so these classes are already reachable without an import, the same as any other global-namespace class.
 
 ```bash
 composer require ezyang/htmlpurifier
@@ -78,7 +78,7 @@ Nothing about this route is meant for a browser: it's an import endpoint another
 
 ## A missing package fails the one request, not the site
 
-Without `ezyang/htmlpurifier` installed, `HTMLPurifier` is an undefined class, an ordinary PHP error on this one request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `ezyang/htmlpurifier` installed, `HTMLPurifier` is an undefined class, an ordinary PHP error on this one request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 

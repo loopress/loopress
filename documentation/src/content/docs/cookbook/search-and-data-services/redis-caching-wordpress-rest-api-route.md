@@ -13,7 +13,7 @@ Redis is the standard answer for a cache that needs to survive between requests 
 
 ## The route
 
-```php title="api/exchange-rate/[currency].php"
+```php title="routes/exchange-rate/[currency].php"
 <?php
 
 declare(strict_types=1);
@@ -74,7 +74,7 @@ An exchange rate isn't sensitive, so this route is deliberately opened up rather
 
 ## A missing package or an unreachable Redis
 
-Two different failure modes worth telling apart. If `predis/predis` isn't installed, `Predis\Client` is an undefined class, an ordinary PHP error scoped to this request, the same as any missing package: Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not an individual package inside an intact one. If the package is installed but no Redis server is reachable at that host and port, `$redis->get()` throws a connection exception, also not something Loopress catches, it's the route's own code now, so a production version of this route should catch that and fall back to calling the external API directly rather than failing the whole request over a cache being unavailable.
+Two different failure modes worth telling apart. If `predis/predis` isn't installed, `Predis\Client` is an undefined class, an ordinary PHP error scoped to this request, the same as any missing package: Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not an individual package inside an intact one. If the package is installed but no Redis server is reachable at that host and port, `$redis->get()` throws a connection exception, also not something Loopress catches, it's the route's own code now, so a production version of this route should catch that and fall back to calling the external API directly rather than failing the whole request over a cache being unavailable.
 
 ## What this opens up
 

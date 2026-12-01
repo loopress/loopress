@@ -13,7 +13,7 @@ WordPress generates image sizes at upload time, `thumbnail`, `medium`, whatever 
 
 ## The route
 
-```php title="api/image/[attachment_id].php"
+```php title="routes/image/[attachment_id].php"
 <?php
 
 declare(strict_types=1);
@@ -90,7 +90,7 @@ Because it's public, the route clamps `width` and `height` to 2000 pixels before
 
 ## A missing package fails the one request, not the site
 
-Push this route without `intervention/image` installed and `new ImageManager(...)` is an undefined class, an ordinary PHP error scoped to that request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, before any route loads, a single package missing from an intact `vendor/` isn't something it catches on your behalf. Install the package through [Composer dependency management](/composer/) before deploying a route that depends on it.
+Push this route without `intervention/image` installed and `new ImageManager(...)` is an undefined class, an ordinary PHP error scoped to that request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, before any route loads, a single package missing from an intact `vendor/` isn't something it catches on your behalf. Install the package through [Composer dependency management](/composer/) before deploying a route that depends on it.
 
 ## What this opens up
 

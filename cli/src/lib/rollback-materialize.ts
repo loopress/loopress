@@ -120,7 +120,7 @@ function declaredType(spec: DeclaredTypeSpec): Materializer {
 
 const MATERIALIZERS: Record<string, Materializer> = {
   acf,
-  api: phpFile,
+  route: phpFile,
   block,
   cpt: declaredType(CPT_SPEC),
   form,

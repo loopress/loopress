@@ -15,6 +15,8 @@ tags:
 excerpt: Deploying code to a server nobody else writes to is a solved problem. Deploying configuration to a WordPress site whose editors are saving settings at the same moment is not. Two failure modes, and what we built for each.
 ---
 
+> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
+
 Deploying a Node app is, conceptually, simple: nobody else is writing to the server. What's in Git is what runs, and the deploy replaces one with the other.
 
 A WordPress site doesn't work like that. The same configuration a deploy writes, a snippet, a form, an SEO template, a plugin's settings, can also be written by anyone with an admin account, through a screen, at any moment. Including the moment your deploy runs.

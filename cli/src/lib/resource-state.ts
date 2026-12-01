@@ -238,7 +238,7 @@ const acfProvider: ResourceStateProvider = {
   title: 'ACF',
 }
 
-// ---- PHP file directories (API routes, hooks) -----------------------------------------
+// ---- PHP file directories (REST routes, hooks) -----------------------------------------
 
 function filesToState(files: Array<{content: string; filename: string}>): ResourceState {
   const state: ResourceState = new Map()
@@ -279,11 +279,11 @@ function phpFilesProvider(spec: {
   }
 }
 
-const apiProvider = phpFilesProvider({
-  dirKind: 'api',
+const routeProvider = phpFilesProvider({
+  dirKind: 'route',
   endpoint: 'loopress/v1/api-files',
-  resource: 'api',
-  title: 'API routes',
+  resource: 'route',
+  title: 'REST routes',
 })
 
 const hookProvider = phpFilesProvider({
@@ -625,7 +625,7 @@ export const RESOURCE_STATE_PROVIDERS: ResourceStateProvider[] = [
   snippetProvider,
   formProvider,
   acfProvider,
-  apiProvider,
+  routeProvider,
   hookProvider,
   blockProvider,
   templateProvider,

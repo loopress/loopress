@@ -11,7 +11,7 @@ const RESOURCES = [
   'snippet',
   'form',
   'acf',
-  'api',
+  'route',
   'hook',
   'template',
   'part',
@@ -34,7 +34,7 @@ export function registerDiffTools(server: McpServer): void {
     'diff',
     {
       description:
-        'Show what differs between local tracked files and a WordPress environment, or between two environments. Covers snippets, forms, ACF, API routes, hooks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, Global Styles and Composer. Plugins and themes have their own plugin_status / theme_status. A resource the site cannot hold (a missing plugin, a Full feature on Loopress Light) is skipped when the project does not use it; with `skipUnsupported`, also when it does (reported skipped with its reason, exit code unaffected).',
+        'Show what differs between local tracked files and a WordPress environment, or between two environments. Covers snippets, forms, ACF, REST routes, hooks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, Global Styles and Composer. Plugins and themes have their own plugin_status / theme_status. A resource the site cannot hold (a missing plugin, a Full feature on Loopress Light) is skipped when the project does not use it; with `skipUnsupported`, also when it does (reported skipped with its reason, exit code unaffected).',
       inputSchema: {
         against: z
           .string()

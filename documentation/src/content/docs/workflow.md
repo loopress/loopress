@@ -41,7 +41,7 @@ Not every resource takes part in every command. This is the one place that lists
 | [Options](/options/) | Light | ✓ | ✓ | ✓ | ✓ | `lps option rollback` | | native |
 | [Theme Styles](/theme-styles/) | Light | ✓ | ✓ | ✓ | ✓ | `lps theme style rollback` | | native |
 | [Snippets](/snippets/) | Full | ✓ | ✓ | ✓ | ✓ | `lps snippet rollback` | ✓ | native |
-| [API routes](/api/cli/) | Full | ✓ | ✓ | ✓ | ✓ | `lps api rollback` | ✓ | refused |
+| [REST routes](/routes/cli/) | Full | ✓ | ✓ | ✓ | ✓ | `lps route rollback` | ✓ | refused |
 | [Hooks](/hooks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps hook rollback` | ✓ | generated |
 | [Dynamic blocks](/dynamic-blocks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps block rollback` | ✓ | refused |
 | [Block patterns](/block-patterns/) | Full | ✓ | ✓ | ✓ | ✓ | `lps pattern rollback` | | generated |
@@ -82,13 +82,13 @@ A pull stops before writing anything when a file it would overwrite or delete ha
 lps pull --overwrite
 ```
 
-Plugins are written to `loopress.json` and left out of the pulled `composer.json`, so the order of the two does not matter. ACF, forms and snippets are skipped, not failed, when the site lacks their plugin and the project has no directory for them. On Loopress Light, Composer is always skipped, and the Full-only resources (API routes, hooks, patterns, snippets) are skipped the same way when the project has no directory for them, and fail when it does. A failing resource doesn't stop the others: the command reports each one, then exits non-zero with every failure's reason.
+Plugins are written to `loopress.json` and left out of the pulled `composer.json`, so the order of the two does not matter. ACF, forms and snippets are skipped, not failed, when the site lacks their plugin and the project has no directory for them. On Loopress Light, Composer is always skipped, and the Full-only resources (REST routes, hooks, patterns, snippets) are skipped the same way when the project has no directory for them, and fail when it does. A failing resource doesn't stop the others: the command reports each one, then exits non-zero with every failure's reason.
 
 With `--skip-unsupported`, a resource the project uses but the site can't hold is reported `skipped` with its reason instead of failing, and the run exits `0`. Without it, the refusal ends with a hint to pass the flag. See [skipping what a site can't hold](#skipping-what-a-site-cant-hold).
 
 ## `lps push`
 
-Push every resource to WordPress, in dependency order: plugins and Composer first, then post types, taxonomies, post meta and roles (before ACF, whose location rules can target them), ACF, API routes, hooks, forms, block patterns, templates and parts, Global Styles, pages, menus, options, and snippets last.
+Push every resource to WordPress, in dependency order: plugins and Composer first, then post types, taxonomies, post meta and roles (before ACF, whose location rules can target them), ACF, REST routes, hooks, forms, block patterns, templates and parts, Global Styles, pages, menus, options, and snippets last.
 
 ```bash
 lps push
@@ -101,11 +101,11 @@ lps push --skip-unsupported
 
 `--only` and `--skip` take the singular resource ids below, comma-separated or repeated. `--only` narrows the run, `--skip` then removes from it, and the order stays the push order whatever order you wrote. A resource left out is reported `skipped` and never checked against the site, so it can't block the run (an unsupported or missing integration only matters for what you push). Ids: `plugin`, `composer`, `cpt`, `taxonomy`, `meta`, `role`, `acf`, `api`, `hook`, `block`, `form`, `pattern`, `template` (templates, parts and CSS), `theme-style`, `page`, `menu`, `option`, `snippet`.
 
-`lps diff` and `lps dev` use the same singular ids, each for the resources it covers: `lps dev` takes `snippet`, `template`, `part`, `css`, `block`, `page`, `api`, `hook`, `plugin`, and `lps diff` takes the [resource names listed below](#lps-diff).
+`lps diff` and `lps dev` use the same singular ids, each for the resources it covers: `lps dev` takes `snippet`, `template`, `part`, `css`, `block`, `page`, `route`, `hook`, `plugin`, and `lps diff` takes the [resource names listed below](#lps-diff).
 
 `plugin` push sends the plugins of `loopress.json` and `composer` push the libraries of `composer.json`, each leaving the other's packages on the site as they are. A `wpackagist-plugin/*` or `wpackagist-theme/*` entry in `composer.json` stops `lps push` before anything is pushed, with the block to paste in `loopress.json`.
 
-A resource with no local files (no directory for it) is reported "not configured, skipped" instead of pushed empty: post types, taxonomies, post meta, roles, menus, options, API routes, hooks, dynamic blocks and patterns, like pages, forms, ACF and snippets. Templates and parts are skipped when the project has no template, part or CSS directory, even with `"activateChildTheme": true`: the step would only write an empty child theme. Run `lps theme activate` to activate it anyway. On Loopress Light, what needs Full (plugins, Composer, API routes, hooks, patterns, templates and parts, pages, snippets) is skipped when the project doesn't use it. When it does, the push refuses before pushing anything and names each resource, dry run included.
+A resource with no local files (no directory for it) is reported "not configured, skipped" instead of pushed empty: post types, taxonomies, post meta, roles, menus, options, REST routes, hooks, dynamic blocks and patterns, like pages, forms, ACF and snippets. Templates and parts are skipped when the project has no template, part or CSS directory, even with `"activateChildTheme": true`: the step would only write an empty child theme. Run `lps theme activate` to activate it anyway. On Loopress Light, what needs Full (plugins, Composer, REST routes, hooks, patterns, templates and parts, pages, snippets) is skipped when the project doesn't use it. When it does, the push refuses before pushing anything and names each resource, dry run included.
 
 Unlike `lps pull`, the push stops at the first resource that fails and lists the ones it didn't attempt: later resources depend on earlier ones (hooks use the packages Composer installs, pages need their templates), so pushing them anyway could leave the site half working. Fix the failure and run `lps push` again, resources already pushed are simply written again unchanged. Plugins and Composer are skipped, not failed, when the project doesn't manage them (no `plugins` in `loopress.json`, no `composer.json`). So are ACF, forms and snippets when the project has no directory for them (`acf/`, `forms/`, `snippets/`), on a real push and on `--dry-run` alike: a site without a form plugin no longer fails the preview. When the project does use one of them and the site can't hold it (ACF inactive, no form or snippet plugin, snippets on Loopress Light), the push refuses before pushing anything, and says which plugin to declare or activate. Without a `composer.json`, a plugin `loopress.json` pins active doesn't count as missing: the push's first step installs and activates it, so a fresh site (CI, a new staging) takes the whole project in one run. On `--dry-run`, nothing gets activated, so the steps that need that plugin are skipped instead of previewed. With a `composer.json`, plugins come from it and stay inactive until `--activate`, so the push still refuses.
 
@@ -115,7 +115,7 @@ A file a push cannot read (corrupted JSON, a menu with no `slug`, ...) is left o
 
 Files the environment excludes in `loopress.json` are left alone on it, never pushed, pruned or mirrored away, and the push lists them as held back, see [holding a feature back](/concepts/#holding-a-feature-back-from-an-environment).
 
-Like every push, it never deletes what you don't have locally unless asked (except `api/` and `hooks/`, which mirror the repo, and the explicit `--prune` of `plugin push` and `snippet push`) ([push never deletes by default](/concepts/#push-never-deletes-by-default)), asks for confirmation when the target is of type `production` (`--yes` in CI), and saves snapshots that [`rollback`](/rollback/) can restore, for the resources that support it. Run `lps diff` or `lps push --dry-run` first to see what will change.
+Like every push, it never deletes what you don't have locally unless asked (except `routes/` and `hooks/`, which mirror the repo, and the explicit `--prune` of `plugin push` and `snippet push`) ([push never deletes by default](/concepts/#push-never-deletes-by-default)), asks for confirmation when the target is of type `production` (`--yes` in CI), and saves snapshots that [`rollback`](/rollback/) can restore, for the resources that support it. Run `lps diff` or `lps push --dry-run` first to see what will change.
 
 ## `lps diff`
 
@@ -138,7 +138,7 @@ A resource your project does not use (no `composer.json`, no `menus/` directory,
 | `--skip <resources>` | Compare every resource except these. Comma-separated or repeated |
 | `--skip-unsupported` | Skip, instead of reporting it as failed with the reason (`Not supported by <site>: ...`), a resource the project uses but a site can't hold, see [below](#skipping-what-a-site-cant-hold) |
 
-Resource names: `snippet`, `form`, `acf`, `api`, `hook`, `page`, `template`, `part`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`, `theme-style`, `composer`.
+Resource names: `snippet`, `form`, `acf`, `route`, `hook`, `page`, `template`, `part`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`, `theme-style`, `composer`.
 
 The exit code makes it a CI drift gate: `0` in sync, `1` on drift, `2` when a resource could not be compared. A resource the project doesn't use (no `acf/`, `forms/` or `snippets/` directory, no Global Styles file) is reported as skipped, not as a failure, when the site lacks its plugin, runs a classic theme, or runs Loopress Light for a feature of Full. A project that uses only what Light holds exits `0` on it. Every feature also has its own `diff` subcommand (`lps snippet diff`, `lps acf diff`, ...) with the same `--against` flag and exit codes.
 
@@ -195,7 +195,7 @@ The content copy only goes down: there is no `lps content push`. The one excepti
 
 ## `lps validate`
 
-Check that local tracked files are well formed and push-ready, without contacting WordPress. Exits `1` when it finds a problem, so it fits a pre-commit hook or the first step of a CI job. Hook and API route files get the same checks as push (file name, `declare(strict_types=1);` exactly once, no code outside the class), so those problems surface before push. The server still checks what needs WordPress, PHP syntax and class-name collisions, so a push can still refuse a file `lps validate` passed.
+Check that local tracked files are well formed and push-ready, without contacting WordPress. Exits `1` when it finds a problem, so it fits a pre-commit hook or the first step of a CI job. Hook and REST REST route files get the same checks as push (file name, `declare(strict_types=1);` exactly once, no code outside the class), so those problems surface before push. The server still checks what needs WordPress, PHP syntax and class-name collisions, so a push can still refuse a file `lps validate` passed.
 
 ```bash
 lps validate
@@ -209,7 +209,7 @@ Watch project files and push each change to the `local` environment as soon as y
 
 ```bash
 lps dev
-lps dev --only=snippet,api
+lps dev --only=snippet,route
 lps dev --skip=plugin
 ```
 
@@ -218,7 +218,7 @@ lps dev --skip=plugin
 | `--only <resources>` | Only watch these resources. Comma-separated or repeated |
 | `--skip <resources>` | Skip these resources. Comma-separated or repeated |
 
-Watched resources: `snippet`, `template`, `part`, `css`, `block`, `page`, `api`, `hook`, `plugin`.
+Watched resources: `snippet`, `template`, `part`, `css`, `block`, `page`, `route`, `hook`, `plugin`.
 
 `lps dev` always targets the environment named `local`, never any other: add one with `lps project config` first. To push to another environment, run the feature's `push` command with `--env`.
 

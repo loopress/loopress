@@ -10,7 +10,7 @@ export const RESOURCE_IDS = [
   'meta',
   'role',
   'acf',
-  'api',
+  'route',
   'hook',
   'block',
   'form',
@@ -42,6 +42,12 @@ export function parseSelectionFlag(raw: string[] | undefined, flagName: 'only' |
     .map((value) => value.trim())
     .filter(Boolean)
     .map((value) => {
+      // `api` was renamed `route`: still accepted, with a warning. To remove at 1.0.
+      if (value === 'api' && valid.includes('route')) {
+        process.stderr.write('Warning: `--' + flagName + ' api` is now `--' + flagName + ' route`, the old name will be removed at 1.0\n')
+        return 'route'
+      }
+
       if (!valid.includes(value)) fail(`Unknown resource "${value}" in --${flagName}. Valid resources: ${valid.join(', ')}`)
       return value
     })

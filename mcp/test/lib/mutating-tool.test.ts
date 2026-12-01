@@ -214,19 +214,19 @@ describe('runMutatingTool', () => {
 
   it('a file swapped between preview and confirm cannot change the push: apply reads the same frozen tree', async () => {
     queued.push({data: {status: 'dry-run'}, ok: true})
-    const preview = await runMutatingTool('api_push', ['api', 'push', '--env', 'staging'])
+    const preview = await runMutatingTool('route_push', ['route', 'push', '--env', 'staging'])
     const previewCwd = mockedRunLps.mock.calls[1][1]?.cwd
 
     queued.push({data: {status: 'dry-run'}, ok: true})
     queued.push({data: {status: 'success'}, ok: true})
-    await runMutatingTool('api_push', ['api', 'push', 'attacker-controlled-path'], preview.confirmToken)
+    await runMutatingTool('route_push', ['route', 'push', 'attacker-controlled-path'], preview.confirmToken)
     const revalidationCwd = mockedRunLps.mock.calls[2][1]?.cwd
     const applyCwd = mockedRunLps.mock.calls[4][1]?.cwd
 
     expect(previewCwd).toBe(SNAP)
     expect(revalidationCwd).toBe(SNAP)
     expect(applyCwd).toBe(SNAP)
-    expect(mockedRunLps).toHaveBeenLastCalledWith(['api', 'push', '--env', 'staging'], {cwd: SNAP})
+    expect(mockedRunLps).toHaveBeenLastCalledWith(['route', 'push', '--env', 'staging'], {cwd: SNAP})
   })
 
   it('forwards options (e.g. a longer timeoutMs) to the preview, revalidation, and apply calls', async () => {

@@ -16,7 +16,7 @@ Products live in a `catalog-product` [custom post type](/custom-post-types/), so
 
 ```text
 csv-import/
-├── api/
+├── routes/
 │   └── import-products.php
 ├── cpt/
 │   └── catalog-product.json
@@ -61,7 +61,7 @@ WDG-003,Broken price,not-a-price
 
 ## The route
 
-```php title="api/import-products.php"
+```php title="routes/import-products.php"
 <?php
 
 declare(strict_types=1);
@@ -161,7 +161,7 @@ Push the package, the post type and the route, in that order, because the route 
 ```bash
 lps composer push
 lps cpt push
-lps api push
+lps route push
 ```
 
 The route reports per-row errors instead of failing the whole import on the first bad row, one malformed price in a two-hundred-row file shouldn't cost the other one hundred ninety-nine, and the `errors` array is exactly what tells whoever ran the import which rows to go fix in the source file. Rows are numbered by their position after the header, counting only the records the reader returns (blank lines are skipped), so `row 3` is the third product in the file. The SKU is the key: importing the same file twice creates nothing the second time. The lookup and the insert are not atomic, so two imports of the same new SKU running at the same instant could both create it. Run one import at a time, or enforce SKU uniqueness in storage if several people import concurrently.
@@ -203,11 +203,11 @@ public function permission(): bool
 }
 ```
 
-A subscriber gets `403 rest_forbidden`, an anonymous caller `401`. The input is also bounded: the header is checked, a negative or non-numeric price is rejected, and a file over 1000 rows is refused with `413`, so one request cannot create an unbounded number of posts. See [Custom API routes](/api/routes/) for `permission()` and `#[Permission]`.
+A subscriber gets `403 rest_forbidden`, an anonymous caller `401`. The input is also bounded: the header is checked, a negative or non-numeric price is rejected, and a file over 1000 rows is refused with `413`, so one request cannot create an unbounded number of posts. See [REST routes](/routes/routes/) for `permission()` and `#[Permission]`.
 
 ## A missing package fails the one request, not the site
 
-Without `league/csv` installed, `Reader` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/api/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
+Without `league/csv` installed, `Reader` is an undefined class, an ordinary PHP error scoped to this request. Loopress only [catches and logs](/routes/routes/#failure-isolation) a corrupted or missing `vendor/autoload.php` itself, not a single package missing from an otherwise intact one, install it through [Composer dependency management](/composer/) before pushing this route.
 
 ## What this opens up
 
@@ -215,5 +215,5 @@ The same reader handles any recurring data drop, a supplier's inventory feed, a 
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing REST route files](/routes/routes/)
 - [Composer packages](/composer/)

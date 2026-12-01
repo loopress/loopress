@@ -17,11 +17,13 @@ tags:
 excerpt: The WordPress REST API speaks JSON, so every route ends up returning JSON, even when the thing calling it is a calendar app, a spreadsheet download, or an AI crawler. Pick the response shape from the caller instead.
 ---
 
+> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
+
 It started with a student on my sister's tutoring site asking for the blog posts as PDFs. A route that renders a post to PDF is a few lines with Dompdf. Then I started imagining the next ones: an Excel export of orders, a QR code for an event ticket, a calendar feed, a Markdown version of a post for an AI crawler. None of them wanted to answer in JSON.
 
 The WordPress REST API is built around JSON. Return an array from a callback, WordPress serializes it, sets `Content-Type: application/json`, done. It's such a good default that it becomes the only answer, and then you find yourself base64-encoding a PDF into a JSON field so a browser can... decode it back into a PDF.
 
-The question that decides the response shape isn't "what does the route produce". It's **who calls it, and what do they do with the answer**. Across the [cookbook](/cookbook/) recipes I've built with [custom API routes](/api/routes/), four shapes cover everything.
+The question that decides the response shape isn't "what does the route produce". It's **who calls it, and what do they do with the answer**. Across the [cookbook](/cookbook/) recipes I've built with [custom API routes](/routes/routes/), four shapes cover everything.
 
 ## Shape 1: JSON, for code that reads fields
 
@@ -72,7 +74,7 @@ public function get(): void
 }
 ```
 
-That's the whole trick, documented as [streaming a file instead of JSON](/api/routes/#streaming-a-file-instead-of-json). The [post to PDF](/cookbook/documents-and-files/post-to-pdf-dompdf-wordpress-rest-api/) recipe, the one the student asked for, works this way, and so does [WooCommerce orders to Excel](/cookbook/documents-and-files/spreadsheet-export-phpspreadsheet-wordpress-rest-api/).
+That's the whole trick, documented as [streaming a file instead of JSON](/routes/routes/#streaming-a-file-instead-of-json). The [post to PDF](/cookbook/documents-and-files/post-to-pdf-dompdf-wordpress-rest-api/) recipe, the one the student asked for, works this way, and so does [WooCommerce orders to Excel](/cookbook/documents-and-files/spreadsheet-export-phpspreadsheet-wordpress-rest-api/).
 
 ## Shape 4: a redirect, when the file already exists
 
@@ -100,8 +102,8 @@ Checked on a real site, and in how Loopress loads route files:
 - **A throw is a JSON 500, not a fatal.** An uncaught exception in a verb method, raised before your headers go out, comes back as `{"error":"Internal error"}` with a 500 status, and the rest of the site keeps working.
 - **Permissions work the same.** `permission()` and `#[Permission]` are checked before the verb method ever runs, raw output or not. My Excel export is admin-only, the curl in its video authenticates with an Application Password like any other REST call.
 - **WordPress's own REST headers are already there.** A raw response still carries `Access-Control-Expose-Headers` and the API `Link` header, WordPress sends those before your method runs. What `exit` skips is everything after it: the JSON serialization, and the `rest_post_dispatch` filters other plugins might hook.
-- **A route-wide `headers()` method doesn't run on a raw response.** Loopress applies [`headers()`](/api/routes/#route-wide-headers-including-the-options-preflight) when WordPress serves the response, which is after your verb method returns. A method that calls `exit` never returns, so a CORS header declared there won't be on the download. Send it with `header()` inside the verb method itself, next to `Content-Type`.
-- **A raw route doesn't belong in the discovery index.** `/wp-json/{namespace}` lists every route as a REST resource with its methods and args, which says nothing useful about an endpoint that answers with a PDF or a calendar feed. [`#[Hidden]`](/api/routes/#hiding-a-route-from-the-discovery-index) on the class keeps the route out of that index, and it keeps dispatching exactly as before.
+- **A route-wide `headers()` method doesn't run on a raw response.** Loopress applies [`headers()`](/routes/routes/#route-wide-headers-including-the-options-preflight) when WordPress serves the response, which is after your verb method returns. A method that calls `exit` never returns, so a CORS header declared there won't be on the download. Send it with `header()` inside the verb method itself, next to `Content-Type`.
+- **A raw route doesn't belong in the discovery index.** `/wp-json/{namespace}` lists every route as a REST resource with its methods and args, which says nothing useful about an endpoint that answers with a PDF or a calendar feed. [`#[Hidden]`](/routes/routes/#hiding-a-route-from-the-discovery-index) on the class keeps the route out of that index, and it keeps dispatching exactly as before.
 
 ## Choosing, in one line each
 
@@ -123,8 +125,8 @@ Try it on your own site: one PHP file in `api/`, one `lps api push`.
 npm install -g @loopress/cli
 ```
 
-Custom API routes and Composer dependency management are [Loopress Full](/wordpress-plugin/) features, free. [Writing Route Files](/api/routes/) covers the rest: dynamic segments, verbs, permissions, CORS.
+Custom API routes and Composer dependency management are [Loopress Full](/wordpress-plugin/) features, free. [Writing Route Files](/routes/routes/) covers the rest: dynamic segments, verbs, permissions, CORS.
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing route files](/routes/routes/)

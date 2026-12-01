@@ -18,9 +18,9 @@ test.afterAll(async ({ requestUtils }) => {
 });
 
 // `lps push` fans out to the resource-specific `push` commands in dependency order (plugins,
-// composer, ACF, api, hooks, forms, snippets...), each run non-interactively with --yes and
+// composer, ACF, routes, hooks, forms, snippets...), each run non-interactively with --yes and
 // the default environment. Every other spec in this suite drives one resource directly (`lps
-// snippet push`, `lps api push`, ...); none of them exercise the aggregate command itself, so a
+// snippet push`, `lps route push`, ...); none of them exercise the aggregate command itself, so a
 // regression in its own orchestration, an unhandled resource, a dropped --yes/--env, would have
 // no coverage. This project deliberately leaves `plugins`, ACF, hooks, forms and Global Styles
 // unconfigured and never runs `composer init`, the common case for a project that doesn't manage either through Loopress, so the run
@@ -36,7 +36,7 @@ test("lps push runs every resource, pushing what's local and skipping what isn't
 	// server's OPcache, serving stale bytecode after this file is gone.
 	const stamp = Date.now();
 	const routeName = `e2e-aggregate-push-${stamp}`;
-	const apiDir = join(projectDir, "api");
+	const apiDir = join(projectDir, "routes");
 	mkdirSync(apiDir, { recursive: true });
 	writeFileSync(
 		join(apiDir, `${routeName}.php`),
@@ -80,7 +80,7 @@ test("lps push runs every resource, pushing what's local and skipping what isn't
 	}
 
 	// Every other resource ran and succeeded, in the documented order.
-	const succeeded = ["API routes"];
+	const succeeded = ["REST routes"];
 	for (const label of succeeded) {
 		expect(push.stdout).toContain(`✓ ${label} pushed`);
 	}

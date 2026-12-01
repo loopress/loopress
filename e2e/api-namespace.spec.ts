@@ -23,15 +23,15 @@ test('api.namespace in loopress.json is pushed, diffed, validated and pulled', a
   const namespace = async () => (await (await request.get(`${wp.url}/wp-json/loopress/v1/api-namespace`, {headers: auth})).json()).namespace
   const setConfig = (value: unknown) => writeFileSync(join(projectDir, 'loopress.json'), JSON.stringify({api: value}))
 
-  mkdirSync(join(projectDir, 'api'), {recursive: true})
-  writeFileSync(join(projectDir, 'api', 'hello.php'), ROUTE)
+  mkdirSync(join(projectDir, 'routes'), {recursive: true})
+  writeFileSync(join(projectDir, 'routes', 'hello.php'), ROUTE)
 
   const before = await namespace()
 
   try {
     // Refused before any write: the site keeps its namespace.
     setConfig({namespace: 'loopress/v1'})
-    const refused = await runCli(['api', 'push'])
+    const refused = await runCli(['route', 'push'])
     expect(refused.exitCode).not.toBe(0)
     expect(refused.stderr).toContain('api.namespace')
     expect(await namespace()).toBe(before)
@@ -39,7 +39,7 @@ test('api.namespace in loopress.json is pushed, diffed, validated and pulled', a
 
     // Pushed before the routes: the route answers under the new namespace.
     setConfig({namespace: 'e2e-api/v2'})
-    const pushed = await runCli(['api', 'push'])
+    const pushed = await runCli(['route', 'push'])
     expect(pushed.exitCode, pushed.stderr).toBe(0)
     expect(await namespace()).toBe('e2e-api/v2')
     const route = await request.get(`${wp.url}/wp-json/e2e-api/v2/hello`, {headers: auth})
@@ -48,7 +48,7 @@ test('api.namespace in loopress.json is pushed, diffed, validated and pulled', a
     // In sync, then drifting when loopress.json changes. The route files of other specs may be on
     // the shared site, so only the namespace resource is looked at.
     const namespaceDrift = async () => {
-      const {stdout} = await runCli(['api', 'diff', '--json'])
+      const {stdout} = await runCli(['route', 'diff', '--json'])
       return (JSON.parse(stdout) as {resources: Record<string, {changed: unknown[]}>}).resources['api-namespace']?.changed.length
     }
 
@@ -57,12 +57,12 @@ test('api.namespace in loopress.json is pushed, diffed, validated and pulled', a
     expect(await namespaceDrift()).toBe(1)
 
     // Pull brings the site's value back.
-    const pulled = await runCli(['api', 'pull'])
+    const pulled = await runCli(['route', 'pull'])
     expect(pulled.exitCode, pulled.stderr).toBe(0)
     expect(JSON.parse(readFileSync(join(projectDir, 'loopress.json'), 'utf8')).api.namespace).toBe('e2e-api/v2')
   } finally {
     // Leave the shared site as found, even when an assertion above failed.
     setConfig({namespace: before})
-    await runCli(['api', 'push'])
+    await runCli(['route', 'push'])
   }
 })

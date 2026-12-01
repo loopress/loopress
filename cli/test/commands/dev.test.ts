@@ -111,7 +111,7 @@ describe('dev', () => {
   describe('pushBatch', () => {
     const targets: WatchTarget[] = [
       {commandId: 'snippet:push', path: join('snippets'), type: 'snippet'},
-      {commandId: 'api:push', path: join('api'), type: 'api'},
+      {commandId: 'route:push', path: join('routes'), type: 'route'},
     ]
 
     it('pushes each changed type to local, sequentially', async () => {
@@ -120,18 +120,18 @@ describe('dev', () => {
       const cmd = make()
       const {log} = silenceLogs(cmd)
       const changes = new Map([
-        ['api', ['api/ping.php']],
+        ['route', ['routes/ping.php']],
         ['snippet', ['snippets/hello.php', 'snippets/world.php']],
       ])
       await (cmd as unknown as DevWithPushBatch).pushBatch(changes, targets)
 
-      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(1, 'api:push', ['--env', 'local'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(1, 'route:push', ['--env', 'local'])
       expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'snippet:push', ['--env', 'local'])
       // Exact match on the joined path list, not a substring: proves the ", " separator between
       // multiple changed files, not just that both filenames appear somewhere in the message.
       expect(log).toHaveBeenCalledWith('\n→ snippet changed (hello.php, world.php), pushing to local...')
       expect(log).toHaveBeenCalledWith('✓ snippet synced')
-      expect(log).toHaveBeenCalledWith('✓ api synced')
+      expect(log).toHaveBeenCalledWith('✓ route synced')
     })
 
     it('skips a changed type that has no matching watch target', async () => {
@@ -140,13 +140,13 @@ describe('dev', () => {
       const cmd = make()
       const {log} = silenceLogs(cmd)
       const changes = new Map([
-        ['api', ['api/ping.php']],
         ['plugin', ['loopress.json']], // not in `targets` above
+        ['route', ['routes/ping.php']],
       ])
       await (cmd as unknown as DevWithPushBatch).pushBatch(changes, targets)
 
       expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(1)
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('api:push', ['--env', 'local'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('route:push', ['--env', 'local'])
       expect(log).not.toHaveBeenCalledWith(expect.stringContaining('plugin'))
     })
 
@@ -156,12 +156,12 @@ describe('dev', () => {
       const cmd = make()
       const {log} = silenceLogs(cmd)
       const changes = new Map([
-        ['api', ['api/ping.php']],
+        ['route', ['routes/ping.php']],
         ['snippet', ['snippets/hello.php']],
       ])
       await (cmd as unknown as DevWithPushBatch).pushBatch(changes, targets)
 
-      expect(log).toHaveBeenCalledWith('✗ api failed: boom')
+      expect(log).toHaveBeenCalledWith('✗ route failed: boom')
       expect(log).toHaveBeenCalledWith('✓ snippet synced')
       expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(2)
     })
@@ -305,7 +305,7 @@ describe('dev', () => {
 
       const parsed = (cmd as unknown as DevWithParseTypeFlag).parseTypeFlag([' snippet , api '], 'only')
 
-      expect(parsed).toEqual(['snippet', 'api'])
+      expect(parsed).toEqual(['snippet', 'route'])
     })
 
     it('drops empty segments left by consecutive or trailing commas', () => {
@@ -314,7 +314,7 @@ describe('dev', () => {
 
       const parsed = (cmd as unknown as DevWithParseTypeFlag).parseTypeFlag(['snippet,,api,'], 'only')
 
-      expect(parsed).toEqual(['snippet', 'api'])
+      expect(parsed).toEqual(['snippet', 'route'])
     })
 
     it('reports the flag name and the full list of valid types in the error', () => {
@@ -322,7 +322,7 @@ describe('dev', () => {
       silenceLogs(cmd)
 
       expect(() => (cmd as unknown as DevWithParseTypeFlag).parseTypeFlag(['bogus'], 'skip')).toThrow(
-        'Unknown resource "bogus" in --skip. Valid resources: snippet, template, part, css, block, page, api, hook, plugin',
+        'Unknown resource "bogus" in --skip. Valid resources: snippet, template, part, css, block, page, route, hook, plugin',
       )
     })
   })

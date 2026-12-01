@@ -31,6 +31,8 @@ import tt5Timeline from '../../images/nft-performances/tt5-timeline.png';
 import tt5Autoload from '../../images/nft-performances/tt5-autoload.png';
 import tt5Health from '../../images/nft-performances/tt5-site-health.png';
 
+> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
+
 [Native French Teacher](https://nativefrenchteacher.com) is my sister's online French tutoring business, and the site [Loopress started from](/blog/why-i-built-loopress/). It launched last year on **Astra** with the Spectra blocks plugin. I recently rebuilt it on **Twenty Twenty-Five**, the default block theme, with a new design along the way, using Loopress to manage the pages, templates and snippets from a Git repo.
 
 I didn't do it for speed. I did it so the site would live in a repository. But I had Query Monitor open before and after, so here is what it measured.
@@ -169,7 +171,7 @@ So why care about server time at all? Because not every request can be cached:
 
 - **Logged-in users.** A page cache only works for anonymous visitors. Once someone is logged in, every page they open is rendered by PHP, theme included, which is exactly what the numbers above measure. The site is going to have more logged-in users, so a theme that does less work per page is worth more every month.
 - **Cache purges.** Every purge, including the one after each deploy, means the next visitor gets an uncached page. PHP is usually still warm at that point, so that's the warm render: 0.69 s on Astra, 0.50 s now.
-- **Custom API routes.** With Loopress you can [add API routes](/api/) to WordPress, and the ones that return personal or changing data can't be cached. They don't render a template, but they still boot WordPress, autoloaded options and all.
+- **Custom API routes.** With Loopress you can [add API routes](/routes/) to WordPress, and the ones that return personal or changing data can't be cached. They don't render a template, but they still boot WordPress, autoloaded options and all.
 
 The cache hides the difference for anonymous visitors today. The lighter stack pays off for everything the cache can't cover.
 

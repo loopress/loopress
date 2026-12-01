@@ -5,7 +5,7 @@ import type { ApiFile } from '../types';
 
 // Same endpoints and query keys as the Code tab, so both share one cache.
 const SOURCES = [
-    { key: 'api-files', kind: 'API route' },
+    { key: 'api-files', kind: 'REST route' },
     { key: 'hook-files', kind: 'Hook' },
 ];
 

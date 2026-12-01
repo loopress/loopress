@@ -31,8 +31,12 @@
     },
     "apiDir": {
       "type": "string",
-      "description": "Directory where custom API route files are read from and written to, relative to rootDir.",
-      "default": "api"
+      "description": "Deprecated, renamed routeDir. Still read when routeDir is absent, to be removed at 1.0."
+    },
+    "routeDir": {
+      "type": "string",
+      "description": "Directory where REST route files are read from and written to, relative to rootDir.",
+      "default": "routes"
     },
     "blockDir": {
       "type": "string",

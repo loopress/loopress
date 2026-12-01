@@ -11,7 +11,7 @@ This recipe builds the whole catalog as files in your repository, no events plug
 - an `event` [post type](/custom-post-types/), with its own `/events/` URLs;
 - an `event-type` [taxonomy](/taxonomies/) (Concert, Workshop...) attached to it;
 - `start_date`, `end_date` and `venue` declared as [post meta](/post-meta/);
-- a [Custom API Route](/api/routes/), `api/events/upcoming.php`, returning the events that have not ended yet, sorted by start date.
+- a [Custom API Route](/routes/routes/), `routes/events/upcoming.php`, returning the events that have not ended yet, sorted by start date.
 
 ## The project
 
@@ -24,7 +24,7 @@ events-site/
     event-type.json
   meta/
     event.json
-  api/
+  routes/
     events/
       upcoming.php
 ```
@@ -82,7 +82,7 @@ events-site/
     "type": "string",
     "single": true,
     "show_in_rest": true,
-    "description": "When the event ends, \"Y-m-d H:i:s\" in the site's timezone: api/events/upcoming.php lists it until then."
+    "description": "When the event ends, \"Y-m-d H:i:s\" in the site's timezone: routes/events/upcoming.php lists it until then."
   },
   "venue": {
     "type": "string",
@@ -105,7 +105,7 @@ The dates are stored as `Y-m-d H:i:s` in the site's timezone (`2026-12-12 19:00:
 
 ## The route
 
-```php title="api/events/upcoming.php"
+```php title="routes/events/upcoming.php"
 <?php
 
 declare(strict_types=1);
@@ -212,7 +212,7 @@ What it does, and why:
 lps cpt push
 lps taxonomy push
 lps meta push
-lps api push
+lps route push
 ```
 
 The post type goes first, since the taxonomy attaches to it and the meta keys belong to it, and the route goes last, since it queries all three. [`lps push`](/workflow/#lps-push) runs these steps in exactly this order in one command, skipping the resources the project does not have:

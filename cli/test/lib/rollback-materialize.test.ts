@@ -73,7 +73,7 @@ describe('rollback-materialize', () => {
       'invoice-pdf/[order_id]': 'declare(strict_types=1);\n\necho "pdf";',
     }
 
-    expect(await roundTrip('api', state)).toEqual(state)
+    expect(await roundTrip('route', state)).toEqual(state)
   })
 
   it('round-trips a hook file', async () => {

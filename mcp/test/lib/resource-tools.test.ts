@@ -24,8 +24,8 @@ function register(overrides: Record<string, unknown> = {}) {
   const {server, tools} = fakeServer()
   registerResourceTools(server, {
     descriptions: {list: 'l', pull: 'p', push: 'push', rm: 'rm'},
-    pathNoun: 'api directory',
-    resource: 'api',
+    pathNoun: 'route directory',
+    resource: 'route',
     ...overrides,
   })
   return tools
@@ -39,22 +39,22 @@ describe('registerResourceTools', () => {
 
   it('registers rm and a prune-capable push only when opted in', () => {
     expect([...register({supportsPrune: true, supportsRm: true}).keys()].sort((a, b) => a.localeCompare(b))).toEqual([
-      'api_list',
-      'api_pull',
-      'api_push',
-      'api_rm',
+      'route_list',
+      'route_pull',
+      'route_push',
+      'route_rm',
     ])
-    expect([...register().keys()].sort((a, b) => a.localeCompare(b))).toEqual(['api_list', 'api_pull', 'api_push'])
+    expect([...register().keys()].sort((a, b) => a.localeCompare(b))).toEqual(['route_list', 'route_pull', 'route_push'])
   })
 
-  it('api_rm runs `api rm <file> --yes` through the confirm handshake', async () => {
+  it('route_rm runs `route rm <file> --yes` through the confirm handshake', async () => {
     const tools = register({supportsRm: true})
-    await tools.get('api_rm')!({env: 'prod', slug: 'hello'})
+    await tools.get('route_rm')!({env: 'prod', slug: 'hello'})
 
-    expect(runMutatingTool).toHaveBeenCalledWith('api_rm', ['api', 'rm', 'hello', '--env', 'prod', '--yes'], undefined)
+    expect(runMutatingTool).toHaveBeenCalledWith('route_rm', ['route', 'rm', 'hello', '--env', 'prod', '--yes'], undefined)
   })
 
-  it('api_rm rejects a slug starting with "-" at the schema layer', () => {
+  it('route_rm rejects a slug starting with "-" at the schema layer', () => {
     // The schema refine is on the tool definition; assert the shape rather than dispatching.
     const {server} = fakeServer()
     const defs: {name: string; def: {inputSchema: {slug?: {safeParse(v: unknown): {success: boolean}}}}}[] = []
@@ -63,34 +63,34 @@ describe('registerResourceTools', () => {
     }
     registerResourceTools(server as never, {
       descriptions: {list: 'l', pull: 'p', push: 'push', rm: 'rm'},
-      pathNoun: 'api directory',
-      resource: 'api',
+      pathNoun: 'route directory',
+      resource: 'route',
       supportsRm: true,
     })
-    const rmDef = defs.find((d) => d.name === 'api_rm')!
+    const rmDef = defs.find((d) => d.name === 'route_rm')!
     expect(rmDef.def.inputSchema.slug!.safeParse('--yes').success).toBe(false)
     expect(rmDef.def.inputSchema.slug!.safeParse('hello').success).toBe(true)
   })
 
-  it('api_push appends --no-prune only when noPrune is true', async () => {
+  it('route_push appends --no-prune only when noPrune is true', async () => {
     const tools = register({supportsPrune: true})
 
-    await tools.get('api_push')!({noPrune: true})
-    expect(runMutatingTool).toHaveBeenLastCalledWith('api_push', ['api', 'push', '--no-prune'], undefined)
+    await tools.get('route_push')!({noPrune: true})
+    expect(runMutatingTool).toHaveBeenLastCalledWith('route_push', ['route', 'push', '--no-prune'], undefined)
 
-    await tools.get('api_push')!({noPrune: false})
-    expect(runMutatingTool).toHaveBeenLastCalledWith('api_push', ['api', 'push'], undefined)
+    await tools.get('route_push')!({noPrune: false})
+    expect(runMutatingTool).toHaveBeenLastCalledWith('route_push', ['route', 'push'], undefined)
   })
 
-  it('api_push without noPrune leaves the CLI default (prune, guarded by the CLI) and forwards env, path and overwrite', async () => {
+  it('route_push without noPrune leaves the CLI default (prune, guarded by the CLI) and forwards env, path and overwrite', async () => {
     const tools = register({supportsPrune: true})
 
-    await tools.get('api_push')!({})
-    expect(runMutatingTool).toHaveBeenLastCalledWith('api_push', ['api', 'push'], undefined)
+    await tools.get('route_push')!({})
+    expect(runMutatingTool).toHaveBeenLastCalledWith('route_push', ['route', 'push'], undefined)
 
-    await tools.get('api_push')!({confirmToken: 'tok', env: 'staging', noPrune: true, overwrite: true, path: 'routes'})
+    await tools.get('route_push')!({confirmToken: 'tok', env: 'staging', noPrune: true, overwrite: true, path: 'routes'})
     const args = runMutatingTool.mock.calls.at(-1)![1] as string[]
-    expect(args.slice(0, 2)).toEqual(['api', 'push'])
+    expect(args.slice(0, 2)).toEqual(['route', 'push'])
     expect(args).toEqual(expect.arrayContaining(['--env', 'staging', '--overwrite', 'routes', '--no-prune']))
     expect(args).not.toContain('--yes')
   })
@@ -105,26 +105,26 @@ describe('registerResourceTools', () => {
     expect(runMutatingTool).toHaveBeenLastCalledWith('snippet_push', ['snippet', 'push', '--no-prune'], undefined)
   })
 
-  it('registers api_rollback only when opted in', () => {
-    expect([...register().keys()]).not.toContain('api_rollback')
-    expect([...register({supportsRollback: true}).keys()]).toContain('api_rollback')
+  it('registers route_rollback only when opted in', () => {
+    expect([...register().keys()]).not.toContain('route_rollback')
+    expect([...register({supportsRollback: true}).keys()]).toContain('route_rollback')
   })
 
-  it('api_rollback with list runs `api rollback --list` as a plain read, bypassing the confirm handshake', async () => {
+  it('route_rollback with list runs `route rollback --list` as a plain read, bypassing the confirm handshake', async () => {
     const tools = register({supportsRollback: true})
 
-    await tools.get('api_rollback')!({env: 'prod', list: true})
+    await tools.get('route_rollback')!({env: 'prod', list: true})
 
-    expect(runLps).toHaveBeenCalledWith(['api', 'rollback', '--env', 'prod', '--list'])
+    expect(runLps).toHaveBeenCalledWith(['route', 'rollback', '--env', 'prod', '--list'])
     expect(runMutatingTool).not.toHaveBeenCalled()
   })
 
-  it('api_rollback without list runs `api rollback --to <id> --yes` through the confirm handshake', async () => {
+  it('route_rollback without list runs `route rollback --to <id> --yes` through the confirm handshake', async () => {
     const tools = register({supportsRollback: true})
 
-    await tools.get('api_rollback')!({confirmToken: 'tok', to: '123'})
+    await tools.get('route_rollback')!({confirmToken: 'tok', to: '123'})
 
-    expect(runMutatingTool).toHaveBeenCalledWith('api_rollback', ['api', 'rollback', '--to', '123', '--yes'], 'tok')
+    expect(runMutatingTool).toHaveBeenCalledWith('route_rollback', ['route', 'rollback', '--to', '123', '--yes'], 'tok')
   })
 })
 

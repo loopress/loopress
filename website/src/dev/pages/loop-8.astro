@@ -9,7 +9,7 @@ import LoopDiagram from "@/dev/components/LoopDiagram.astro";
 export const prerender = true;
 
 const stages = [
-  { n: "01", label: "Build", body: "Fields as JSON, hooks and API routes as PHP classes, side by side in one repo.", cmd: "lps acf pull" },
+  { n: "01", label: "Build", body: "Fields as JSON, hooks and REST routes as PHP classes, side by side in one repo.", cmd: "lps acf pull" },
   { n: "02", label: "Review", body: "A diff with no posts, orders or users in it. Short enough to read in a PR.", cmd: "lps diff --env staging" },
   { n: "03", label: "Ship", body: "Staging, then production, on every site. Every push snapshotted, undo in one line.", cmd: "lps promote staging production" },
 ];
@@ -96,7 +96,7 @@ $ lps pull --env production
           <div>
             <h2>Full is Light, plus your code.</h2>
             <p class="mt-6 text-lg leading-relaxed"><strong>Light</strong> puts your configuration in Git. It is on WordPress.org, install it from Plugins → Add New.</p>
-            <p class="mt-4 text-lg leading-relaxed"><strong>Full</strong> is the same plugin with the code half switched on: hooks, API routes, apps, pages, Composer and a plugin lockfile, with conventions. WordPress.org does not host plugins that deploy executable code, so it ships from loopress.dev.</p>
+            <p class="mt-4 text-lg leading-relaxed"><strong>Full</strong> is the same plugin with the code half switched on: hooks, REST routes, apps, pages, Composer and a plugin lockfile, with conventions. WordPress.org does not host plugins that deploy executable code, so it ships from loopress.dev.</p>
             <p class="mt-6 font-bold">Both free. Start with Light, switch when your code joins the loop.</p>
           </div>
         </div>

@@ -1,12 +1,12 @@
 ---
 title: Verify Stripe Webhook Signatures in WordPress
-description: Receive Stripe webhooks in WordPress and verify the Stripe-Signature header with stripe-php's constructEvent in one Loopress API route. No account needed.
+description: Receive Stripe webhooks in WordPress and verify the Stripe-Signature header with stripe-php's constructEvent in one Loopress REST route. No account needed.
 kind: route
 ---
 
 A WordPress site takes payments through Stripe and needs to know when a checkout completes, so it can mark an order as paid or open access to content. Stripe's answer is a webhook: it POSTs an event to a URL you register, signed so you can trust it came from Stripe. The URL has to be public, so the signature is the only thing standing between your order statuses and anyone who guesses the address.
 
-[Writing Route Files](/api/routes/#authentication-and-permissions) already shows the general shape for a webhook you designed yourself: a `permission()` that compares a shared secret against a header with `hash_equals()`. Stripe's scheme is more specific than a shared secret, and getting it wrong quietly is easy.
+[Writing REST Routes](/routes/routes/#authentication-and-permissions) already shows the general shape for a webhook you designed yourself: a `permission()` that compares a shared secret against a header with `hash_equals()`. Stripe's scheme is more specific than a shared secret, and getting it wrong quietly is easy.
 
 ## Why this needs a package, not a comparison
 
@@ -14,7 +14,7 @@ Stripe signs each webhook with an HMAC-SHA256 over `{timestamp}.{raw body}`, sen
 
 ## The route
 
-```php title="api/stripe-webhook.php"
+```php title="routes/stripe-webhook.php"
 <?php
 
 declare(strict_types=1);
@@ -78,7 +78,7 @@ The project needs `stripe/stripe-php` and the route deployed:
 ```bash
 composer require stripe/stripe-php
 lps composer push
-lps api push
+lps route push
 ```
 
 The signing secret is a site secret, never committed. Either define `STRIPE_WEBHOOK_SECRET` in `wp-config.php`, or store it in an option. When the constant is defined it wins and the option is ignored:
@@ -138,11 +138,11 @@ The secret `stripe listen` prints is not the one of the endpoint you register in
 
 ## Why this lives in `permission()`, not the verb method
 
-An unsigned or forged request never reaches `post()`: it gets WordPress's standard `rest_forbidden` response, like any other failed permission check. It also inherits the [fail-closed guarantee](/api/routes/#authentication-and-permissions) of every `permission()`: if it throws instead of returning cleanly, the request is denied and the error is logged, the route keeps working for the next request.
+An unsigned or forged request never reaches `post()`: it gets WordPress's standard `rest_forbidden` response, like any other failed permission check. It also inherits the [fail-closed guarantee](/routes/routes/#authentication-and-permissions) of every `permission()`: if it throws instead of returning cleanly, the request is denied and the error is logged, the route keeps working for the next request.
 
 ## A missing package is scoped to this route
 
-Without `stripe/stripe-php` installed, `Webhook::constructEvent()` is an undefined class. Loopress catches the error at dispatch, logs a `Loopress api/:` line and answers that request with a 500, the rest of the site and the other routes are unaffected (see [Failure isolation](/api/routes/#failure-isolation)). Push the package through [Composer dependency management](/composer/) before the route.
+Without `stripe/stripe-php` installed, `Webhook::constructEvent()` is an undefined class. Loopress catches the error at dispatch, logs a `Loopress routes/:` line and answers that request with a 500, the rest of the site and the other routes are unaffected (see [Failure isolation](/routes/routes/#failure-isolation)). Push the package through [Composer dependency management](/composer/) before the route.
 
 ## What this opens up
 
@@ -150,4 +150,4 @@ The same shape covers any provider with an SDK that already verifies its own sig
 
 ## Related docs
 
-- [Writing route files](/api/routes/)
+- [Writing REST route files](/routes/routes/)

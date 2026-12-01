@@ -128,8 +128,8 @@ describe('resource-state providers', () => {
     })
   })
 
-  describe('api', () => {
-    const apiProvider = provider('api')
+  describe('route', () => {
+    const apiProvider = provider('route')
 
     it('keys route files by their path-relative name, including nested folders', async () => {
       const remote = fakeWp({
