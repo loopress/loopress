@@ -101,8 +101,11 @@ describe('project export', () => {
       projects: {acme: {addedAt: '2024-01-01T00:00:00.000Z', environments: {production: {addedAt: '2024-01-01T00:00:00.000Z', name: 'production', token: 'admin:legacy', type: 'production', url: 'https://acme.com'}}, name: 'Acme'}},
     }
     writeFileSync(join(dir, 'config.json'), JSON.stringify(legacy))
-    const out = JSON.parse(await exported(['--env', 'production']))
-    expect(out.projects.acme.environments.production.appPassword).toBe('admin:legacy')
-    expect(out.projects.acme.environments.production).not.toHaveProperty('token')
+    const out = JSON.parse(await exported(['--env', 'production'])) as {
+      projects: Record<string, {environments: Record<string, Record<string, unknown>>}>
+    }
+    const production = out.projects.acme?.environments.production
+    expect(production).toHaveProperty('appPassword', 'admin:legacy')
+    expect(production).not.toHaveProperty('token')
   })
 })
