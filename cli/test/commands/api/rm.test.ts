@@ -8,6 +8,7 @@ import {makeEnv} from '../../helpers/project-fixtures.js'
 
 const {confirm} = vi.hoisted(() => ({confirm: vi.fn()}))
 vi.mock('@inquirer/prompts', () => ({confirm}))
+vi.mock('../../../src/lib/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
 
 const interactive = vi.hoisted(() => ({value: true}))
 vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
@@ -16,7 +17,7 @@ type RmInternals = {
   dryRun: boolean
   localConfig: LoopressLocalConfig
   siteConfig: EnvironmentConfig
-  wpClient: {delete: ReturnType<typeof vi.fn>}
+  wpClient: {delete: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>}
   yes: boolean
 }
 
@@ -29,7 +30,7 @@ function make(argv: string[], {dryRun = false, yes = false} = {}) {
   internals.localConfig = {}
   internals.siteConfig = makeEnv('staging', 'https://acme.com')
   const del = vi.fn().mockResolvedValue({deleted: true, filename: 'hello'})
-  internals.wpClient = {delete: del}
+  internals.wpClient = {delete: del, get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({})}
   return {cmd, del, logs}
 }
 

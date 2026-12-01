@@ -4,6 +4,7 @@ import {Args} from '@oclif/core'
 import {LoopressCommand} from '../../lib/base.js'
 import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {isInteractive} from '../../lib/interactive.js'
+import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {SNIPPETS_ENDPOINT} from '../../utils/snippet-format.js'
 
@@ -16,7 +17,7 @@ export default class Rm extends LoopressCommand {
   }
 
   static override description =
-    'Remove one snippet from WordPress. Its local files are not touched: delete them too, or the next push creates the snippet again.'
+    'Remove one snippet from WordPress, after saving a snapshot that `lps snippet rollback` restores. Its local files are not touched: delete them too, or the next push creates the snippet again.'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps snippet rm 12', '$ lps snippet remove 12 --yes']
@@ -50,14 +51,21 @@ export default class Rm extends LoopressCommand {
       }
     }
 
-    try {
-      await this.wp.delete(`${SNIPPETS_ENDPOINT}/${id}`)
-    } catch (error) {
-      if (isNotFoundError(error)) this.error(`Snippet ${id} is not on ${url}.`)
-      throw error
-    }
+    await this.removeWithSnapshot({
+      provider: getResourceStateProvider('snippet'),
+      removed: `Removed snippet ${id} from ${url}`,
+      remove: async () => {
+        try {
+          await this.wp.delete(`${SNIPPETS_ENDPOINT}/${id}`)
+        } catch (error) {
+          if (isNotFoundError(error)) this.error(`Snippet ${id} is not on ${url}.`)
+          throw error
+        }
 
-    this.log(`Removed snippet ${id} from ${url}`)
+        return true
+      },
+    })
+
     return {id, removed: true, status: 'success'}
   }
 }

@@ -106,7 +106,7 @@ lps option rollback --to <id>  # an older one
 
 ### `lps option rm`
 
-Stop tracking an option and delete it from WordPress. Supports `--dry-run`.
+Stop tracking an option and delete it from WordPress. Supports `--dry-run`. Saves a snapshot, so `lps option rollback` puts it back: see [Rollback and Snapshots](/rollback/).
 
 ```bash
 lps option rm <name>

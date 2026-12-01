@@ -129,7 +129,7 @@ Exits `0` in sync, `1` on drift, `2` when the comparison failed.
 
 ### `lps snippet rm`
 
-Delete one snippet from WordPress by id (see `lps snippet list`). Local files are not touched: delete them too, or the next push creates the snippet again.
+Delete one snippet from WordPress by id (see `lps snippet list`). Local files are not touched: delete them too, or the next push creates the snippet again. Saves a snapshot, so `lps snippet rollback` puts it back: see [Rollback and Snapshots](/rollback/).
 
 ```bash
 lps snippet rm <id>

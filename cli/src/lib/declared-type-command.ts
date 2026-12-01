@@ -253,15 +253,22 @@ export function declaredRmCommand(spec: DeclaredTypeSpec, description: string, k
         }
       }
 
-      try {
-        await this.wp.delete(itemEndpoint(spec, slug))
-      } catch (error) {
-        const notFound = `${spec.noun.charAt(0).toUpperCase()}${spec.noun.slice(1)} not found`
-        if (isApplicative404(error, notFound)) this.error(`${spec.noun} ${slug} is not managed by Loopress on ${url}.`)
-        throw error
-      }
+      await this.removeWithSnapshot({
+        provider: getResourceStateProvider(spec.cliName),
+        removed: `Removed ${spec.noun} ${slug} from ${url}. ${keptNote}`,
+        remove: async () => {
+          try {
+            await this.wp.delete(itemEndpoint(spec, slug))
+          } catch (error) {
+            const notFound = `${spec.noun.charAt(0).toUpperCase()}${spec.noun.slice(1)} not found`
+            if (isApplicative404(error, notFound)) this.error(`${spec.noun} ${slug} is not managed by Loopress on ${url}.`)
+            throw error
+          }
 
-      this.log(`Removed ${spec.noun} ${slug} from ${url}. ${keptNote}`)
+          return true
+        },
+      })
+
       return {removed: true, slug, status: 'success'}
     }
   }

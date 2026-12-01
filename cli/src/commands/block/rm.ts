@@ -7,6 +7,7 @@ import {LoopressCommand} from '../../lib/base.js'
 import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {readdirTolerant} from '../../lib/readdir-tolerant.js'
+import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isApplicative404} from '../../lib/wp-client.js'
 import {BLOCK_SLUG, BLOCKS_ENDPOINT} from '../../utils/block-format.js'
 import {resolveResourceDir} from '../../utils/resource-dirs.js'
@@ -63,14 +64,21 @@ export default class Rm extends LoopressCommand {
       }
     }
 
-    try {
-      await this.wp.delete(`${BLOCKS_ENDPOINT}?slug=${encodeURIComponent(slug)}`)
-    } catch (error) {
-      if (isApplicative404(error, `Unknown block "${slug}"`)) this.error(`loopress/${slug} is not on ${url}.`)
-      throw error
-    }
+    await this.removeWithSnapshot({
+      provider: getResourceStateProvider('block'),
+      removed: `Removed loopress/${slug} from ${url}`,
+      remove: async () => {
+        try {
+          await this.wp.delete(`${BLOCKS_ENDPOINT}?slug=${encodeURIComponent(slug)}`)
+        } catch (error) {
+          if (isApplicative404(error, `Unknown block "${slug}"`)) this.error(`loopress/${slug} is not on ${url}.`)
+          throw error
+        }
 
-    this.log(`Removed loopress/${slug} from ${url}`)
+        return true
+      },
+    })
+
     return {references, removed: true, slug, status: 'success'}
   }
 

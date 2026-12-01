@@ -11,13 +11,14 @@ import {makeEnv} from '../helpers/project-fixtures.js'
 const ci = vi.hoisted(() => ({known: false}))
 vi.mock('../../src/lib/ci.js', () => ({isCi: () => ci.known, isKnownCiProvider: () => ci.known}))
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn().mockResolvedValue(true)}))
+vi.mock('../../src/lib/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
 vi.mock('../../src/lib/interactive.js', () => ({isInteractive: () => false}))
 
 type Internals = {
   dryRun: boolean
   localConfig: Record<string, unknown>
   siteConfig: EnvironmentConfig
-  wpClient: {delete: ReturnType<typeof vi.fn>}
+  wpClient: {delete: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>}
   yes: boolean
 }
 
@@ -39,7 +40,7 @@ function make({argv, Command}: Case, envName: string, yes: boolean) {
   internals.localConfig = {}
   internals.siteConfig = makeEnv(envName, 'https://acme.com')
   const del = vi.fn().mockResolvedValue({})
-  internals.wpClient = {delete: del}
+  internals.wpClient = {delete: del, get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({})}
   return {cmd, del}
 }
 

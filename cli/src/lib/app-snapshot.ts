@@ -179,6 +179,41 @@ export function appSnapshotPayload(options: {
   }
 }
 
+// The snapshot payload of `lps app rm`: the committed build of the app, read from the site before
+// it is deleted (the files are the only copy). Kept as the `before` bundle, the one a rollback
+// uploads. Above APP_SNAPSHOT_MAX_BYTES, or when the site cannot give a file back, no bundle is
+// kept and `missing` says why: a rollback then refuses instead of restoring a partial app.
+export async function removedAppPayload(wp: WpClient, name: string, manifest: unknown): Promise<{overCap: string | undefined; payload: AppPayload}> {
+  const buildId = buildIdOf(manifest)
+  if (buildId === undefined) return {overCap: undefined, payload: {bundles: {}}}
+
+  const files: Record<string, string> = {}
+  let bytes = 0
+  try {
+    for (const file of filesOf(manifest)) {
+      const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`)
+      bytes += content.length
+      // The site's committed manifest names the build: a file with other bytes comes from a push that never committed.
+      if (createHash('sha256').update(Buffer.from(content, 'base64')).digest('hex') !== file.sha256) {
+        throw new Error(`${file.path} on the site does not match the build it has committed`)
+      }
+
+      if (bytes > APP_SNAPSHOT_MAX_BYTES) {
+        const reason = `its build took more than ${megabytes(APP_SNAPSHOT_MAX_BYTES)}, above what a snapshot keeps`
+        return {overCap: reason, payload: {bundles: {}, missing: {[name]: reason}}}
+      }
+
+      files[file.path] = content
+    }
+  } catch (error) {
+    const reason = `the site could not give its files back: ${error instanceof Error ? error.message : String(error)}`
+    return {overCap: reason, payload: {bundles: {}, missing: {[name]: reason}}}
+  }
+
+  const bundle = {buildId, files}
+  return {overCap: undefined, payload: {bundles: {[name]: {after: {buildId: '', files: {}}, before: bundle}}}}
+}
+
 function filesOf(value: unknown): Array<{path: string; sha256: string}> {
   const parsed = FILES.safeParse(value)
   return parsed.success ? parsed.data.files : []
