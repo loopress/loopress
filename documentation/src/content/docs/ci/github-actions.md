@@ -146,7 +146,53 @@ Comparing the site with the previous commit alone would refuse the very commit t
 
 ### Limit
 
-The guard assumes the previous commit was deployed. After a failed or skipped deploy, the site legitimately differs from it and the guard can raise a false alarm. Pass `skip-drift-guard: true` to the action to skip it for one run, then remove it.
+The guard assumes the previous commit was deployed. After a failed or skipped deploy, the site legitimately differs from it and the guard can raise a false alarm. The opposite can happen too: a production resource that already matches the previous commit is absent from the baseline diff, so the guard can let a push overwrite an edit made on the site. Deploy the previous commit before relying on the guard. Pass `skip-drift-guard: true` to the action to skip it for one run, then remove it.
+
+## Staging then production from the same commit
+
+To ship one reviewed commit to staging, then to production after approval, deploy the same commit twice, one job per environment. Do not use [`lps promote`](/workflow/#lps-promote) here: it pulls the source environment first, so it pushes what staging holds at that moment, not what was committed and reviewed.
+
+Export one secret per environment, each holding that environment's `config.json`. Run `lps project export --env <name>` for each one and store the output as its own secret, for example `LOOPRESS_CONFIG_STAGING` and `LOOPRESS_CONFIG_PRODUCTION` (same command as in [Test and deploy workflow](#test-and-deploy-workflow), once per environment).
+
+Then chain the two jobs. `production` waits for `staging` with `needs`, and sits behind a GitHub `environment` with required reviewers, so a person approves before anything reaches production. Replace or disable any other workflow that deploys to production on pushes to `main` (such as the one above), or put every such job behind the same approval gate: otherwise it deploys without waiting:
+
+```yaml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: loopress-deploy
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: loopress/setup-ci/deploy@main
+        with:
+          env: staging
+          config: ${{ secrets.LOOPRESS_CONFIG_STAGING }}
+
+  production:
+    runs-on: ubuntu-latest
+    needs: staging
+    environment: production # add required reviewers in the repository settings
+    steps:
+      - uses: actions/checkout@v4
+      - uses: loopress/setup-ci/deploy@main
+        with:
+          env: production
+          config: ${{ secrets.LOOPRESS_CONFIG_PRODUCTION }}
+```
+
+Both jobs deploy from the same commit. The resulting site state can still differ, since environment exclusions can hold resources back and a push leaves existing resources in place. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `token`, `cli-version`, `skip-drift-guard`) are the ones used above.
+
+Use `lps promote` when you built a state on staging by hand and want to copy it to production from your machine. It does not fit CI.
 
 ## Preview what a pull request will change
 

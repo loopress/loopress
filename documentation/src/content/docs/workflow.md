@@ -156,6 +156,8 @@ lps promote staging production --skip-unsupported
 
 `--skip-unsupported` is passed to the pull and to the push, see [skipping what a site can't hold](#skipping-what-a-site-cant-hold).
 
+`promote` pulls the source first, so it pushes the source's live state, not a commit. It fits copying a state built on staging by hand, not CI, where you want to ship what was reviewed: for that, deploy the same commit to each environment, see [staging then production from the same commit](/ci/github-actions/#staging-then-production-from-the-same-commit).
+
 A real promotion **overwrites your local tracked files** with the source environment's, so it always asks for confirmation (`--yes` in CI), whatever the target's name. If the pull fails, nothing is pushed. Changes made on the target outside Loopress stop the push the same way they stop `lps push`: pass `--overwrite` to promote anyway. To undo a promotion, run the [`rollback`](/rollback/) of each resource that has one, with `--env` set to the target.
 
 With `--dry-run`, the source is pulled into a throwaway copy of the project and the push is only previewed from there: the preview shows what a real promotion would push, and your own files stay untouched. It refuses to run when `loopress.json` points a directory outside the project, use `lps diff --env <from> --against <to>` instead.
