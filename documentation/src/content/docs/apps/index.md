@@ -111,7 +111,7 @@ The shortcode exposes a small config object on the page, named `loopressApp_<nam
 
 ## Behavior
 
-Pushing never deletes anything on WordPress, and a build that fails to upload or commit leaves the previous build serving.
+Pushing never removes another deployed app, and a build that fails to upload or commit leaves the previous build serving.
 
 ### Constraints
 
@@ -158,7 +158,7 @@ lps app push [name]
 | `--yes` / `-y` | Skip the confirmation prompt shown when the target environment is of type `production` |
 | `--json` | Print the result as JSON (`{ pushed: [{ name, buildId, uploaded }], status }`) |
 
-Pushing never deletes anything on WordPress. A build that fails to upload or commit leaves the previous build serving.
+Pushing never removes another deployed app, but it removes the assets of builds older than the one generation it keeps (see "One generation of grace" above). A build that fails to upload or commit leaves the previous build serving.
 
 Every real push also saves a [snapshot](/rollback/) for `lps app rollback`, with a copy of the bundles it sent and of the builds it replaced. Before uploading, the push reads the build it replaces from an earlier snapshot of this machine or, when none has it (a build pushed from CI or another machine), from the site: only the files the new build overwrites or drops are downloaded. When the site cannot give that build back, or when both builds take more than 25 MB, the push still succeeds and says so: a rollback that needs those files refuses before changing anything, undo the push by checking out the previous build in Git and pushing again.
 

@@ -32,10 +32,10 @@ For the other resources that ship code or HTML, see [Which one to use](/which-on
 # 1. Write the block (block.json and render.php, see File format below)
 mkdir -p blocks/featured-scenes
 
-# 2. Place it in a template or a page
-cat >> theme/templates/archive-interactive-scenes.html <<'EOF'
-<!-- wp:loopress/featured-scenes {"limit":3} /-->
-EOF
+# 2. Place it in a template or a page: add this line to your existing
+#    theme/templates/archive-interactive-scenes.html, inside its current markup
+#    (a new file would replace the inherited archive template, listing included)
+#    <!-- wp:loopress/featured-scenes {"limit":3} /-->
 
 # 3. Commit and deploy (lps push sends blocks before templates and pages)
 git add blocks/ theme/ && git commit -m "feat: featured scenes block"

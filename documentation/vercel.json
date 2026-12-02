@@ -2,27 +2,27 @@
   "redirects": [
     {
       "source": "/routes/cli",
-      "destination": "/routes/#commands",
+      "destination": "/routes/",
       "permanent": true
     },
     {
       "source": "/routes/admin-ui",
-      "destination": "/routes/#in-wp-admin",
+      "destination": "/routes/",
       "permanent": true
     },
     {
       "source": "/apps/cli",
-      "destination": "/apps/#commands",
+      "destination": "/apps/",
       "permanent": true
     },
     {
       "source": "/api/cli",
-      "destination": "/routes/#commands",
+      "destination": "/routes/",
       "permanent": true
     },
     {
       "source": "/api/admin-ui",
-      "destination": "/routes/#in-wp-admin",
+      "destination": "/routes/",
       "permanent": true
     },
     {
@@ -77,7 +77,7 @@
     },
     {
       "source": "/cli/api",
-      "destination": "/routes/#commands",
+      "destination": "/routes/",
       "permanent": true
     },
     {
@@ -107,7 +107,7 @@
     },
     {
       "source": "/wordpress-plugin/api",
-      "destination": "/routes/#in-wp-admin",
+      "destination": "/routes/",
       "permanent": true
     },
     {

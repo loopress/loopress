@@ -145,7 +145,7 @@ When several pages are pushed, each one is pushed on its own: a refused page doe
 
 ### What gets refused
 
-The push is refused, and nothing is written, when:
+The push is refused, and nothing is written for that page, when:
 
 - a page with the same slug already exists on WordPress but wasn't created by Loopress, unless you [take it over](#taking-over-an-existing-page).
 - the Loopress page is in the trash. Restore it manually in wp-admin before pushing it again.
