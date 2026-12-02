@@ -4,9 +4,11 @@ description: Version-control block patterns as HTML files and include them in yo
 edition: full
 ---
 
-The `pattern` command group declares block patterns in code. A pattern is a group of blocks written once (a hero, a pricing table, a call to action), one `.html` file per pattern, registered by the Loopress plugin as `loopress/<slug>` on every request.
+The `pattern` command group declares block patterns in code. A pattern is a group of blocks written once (a hero, a pricing table, a call to action), one `.html` file per pattern, registered by the Loopress plugin as `loopress/<slug>` on every request. Pattern content is HTML that can carry a `<script>`, so block patterns are part of Loopress Full, like static pages.
 
-## Reference, not copy
+## When to use a pattern
+
+Fixed markup reused on several pages is a pattern. For HTML built from the database, a [dynamic block](/dynamic-blocks/) fits better, see [Which one to use](/which-one/).
 
 WordPress offers two ways to use a pattern, and they behave very differently:
 
@@ -23,9 +25,7 @@ Write that line in a [static page](/pages/), a block template or a template part
 Pasting the pattern's blocks into a page instead of the `wp:pattern` line gives you a copy, with no link to the pattern.
 :::
 
-Pattern content is HTML that can carry a `<script>`, so block patterns are part of Loopress Full, like static pages.
-
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Write a pattern
@@ -57,19 +57,6 @@ lps pattern push && lps page push
 
 From now on, `lps pattern push` alone updates the hero on the landing page.
 
-## Commands
-
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
-
-| Command | What it does |
-|---------|--------------|
-| `lps pattern push [path]` | Create or update each pattern from `patterns/*.html`. Never deletes a pattern. Refused if the pattern changed on WordPress since it was last read. |
-| `lps pattern pull [path]` | Write the patterns Loopress manages to `patterns/<slug>.html`. Patterns from the theme or a plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
-| `lps pattern list` | The patterns registered by Loopress, the theme and plugins. WordPress core's own patterns are left out. |
-| `lps pattern rm <slug>` | Stop registering a Loopress pattern. A `wp:pattern` reference to it renders nothing until it's pushed again, copies already inserted in posts stay. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps pattern rollback` puts it back. |
-| `lps pattern diff [path]` | What differs between `patterns/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only pattern`). |
-| `lps pattern rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
-
 ## File format
 
 ```
@@ -96,6 +83,32 @@ An unknown header key is refused, so a typo never goes unnoticed. `lps validate`
 
 Synced patterns (WordPress's `wp_block` posts, formerly "reusable blocks") are out of scope: in a static page, a referenced pattern already updates everywhere.
 
+## Behavior
+
+- **Push never deletes a pattern.** It creates or updates each pattern from `patterns/*.html`, and is refused if the pattern changed on WordPress since it was last read.
+- **Pull writes only the patterns Loopress manages**, to `patterns/<slug>.html`. Patterns from the theme or a plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
+- **Removing a pattern** stops Loopress registering it. A `wp:pattern` reference to it renders nothing until it's pushed again, copies already inserted in posts stay, and the local file is left alone. It saves a snapshot, so `lps pattern rollback` puts it back.
+- **Order matters on a push of everything.** `lps push` sends patterns before pages, so a page can reference a pattern pushed in the same run.
+
+## Commands
+
+Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+
+| Command | What it does |
+|---------|--------------|
+| `lps pattern pull [path]` | Write the patterns Loopress manages to `patterns/<slug>.html`. |
+| `lps pattern push [path]` | Create or update each pattern from `patterns/*.html`. |
+| `lps pattern list` | The patterns registered by Loopress, the theme and plugins. WordPress core's own patterns are left out. |
+| `lps pattern diff [path]` | What differs between `patterns/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only pattern`). |
+| `lps pattern rm <slug>` | Stop registering a Loopress pattern. Asks for confirmation, `--yes` skips it. |
+| `lps pattern rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
+
+## In wp-admin
+
+Loopress adds no screen for patterns. A registered pattern appears in the block inserter under its `title` and `categories`, unless its header sets `inserter: false`.
+
 ## Related
 
+- [Which one to use](/which-one/)
+- [Dynamic Blocks](/dynamic-blocks/)
 - [WordPress Landing Page in Git: Pattern and Theme Styles](/cookbook/site-as-code/landing-page-block-pattern-theme-styles-wordpress/)

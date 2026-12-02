@@ -10,9 +10,12 @@ A static page is a plain `.html` file in your project's `pages/` directory. `lps
 
 The file is the only source of truth. A page pushed by Loopress can no longer be edited in wp-admin, so what's in Git is always what's on the site.
 
-## File format
+Not sure a static page is the right resource? See [Which one to use](/which-one/). Templates, parts and theme CSS need a block theme as the active theme.
+
+## Quick example
 
 ```html
+<!-- pages/legal-notice.html -->
 <!--
 title: Legal notice
 status: publish
@@ -22,6 +25,15 @@ status: publish
   <p>...</p>
 </section>
 ```
+
+```bash
+git add pages/ && git commit -m "feat: legal notice page"
+lps page push
+```
+
+The page is live at `/legal-notice/` on a site using pretty permalinks. `lps page list` prints the URL to use.
+
+## File format
 
 The file may start with an HTML comment of `key: value` lines. It stays valid HTML, so you can open the file in a browser to preview it. The header is removed from what gets pushed.
 
@@ -79,7 +91,7 @@ theme/parts/header.html            → twentytwentyfive-loopress/parts/header.ht
 - **No `theme` attribute on a template part.** `<!-- wp:template-part {"slug":"header","theme":"twentytwentyfive"} /-->` makes WordPress load the parent's header and ignore yours, so the push refuses it. Write `{"slug":"header"}`.
 - **The child mirrors the project.** Every push rewrites it whole: a file you delete locally is removed from the child, and the parent's version comes back.
 - **The child is activated only when you ask.** WordPress stores some settings per theme (menu locations, logo, widgets, Global Styles), so the push never switches themes on its own. Run [`lps theme activate`](/themes/#lps-theme-activate) once, or set `"activateChildTheme": true` in [`loopress.json`](/loopress-json/#plugins-and-themes) so every `lps theme template push` (and so `lps push`) activates it when it isn't. A child without settings of its own starts from a copy of its parent's theme mods and Global Styles. Until it's active, the push warns that nothing changed on the site.
-- **Edits made in the Site Editor** are saved by WordPress in the database, and that copy wins over the child's file. They're never overwritten: `lps theme template diff` and `lps diff` report them as drift (`siteEditor: "customized"`), and `lps theme template push` warns about them. Use **Clear customizations** in **Appearance > Editor** to go back to the pushed file.
+- **Edits made in the Site Editor** are saved by WordPress in the database, and that copy wins over the child's file. They're never overwritten: `lps theme template diff` and `lps diff` report them as outside changes (`siteEditor: "customized"`), and `lps theme template push` warns about them. Use **Clear customizations** in **Appearance > Editor** to go back to the pushed file.
 - **Shortcodes don't see the posts of a Query Loop.** WordPress runs every shortcode of a template once, on the whole file, before it renders any block. A `[price]` inside a `wp:post-template` is replaced before the loop exists, so it shows the value of the page's own post for every item. For a value per item, use a [block binding](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-bindings/) (WordPress 6.5+) registered in a [hook](/hooks/), with `uses_context` so it receives each item's `postId`:
 
   ```php
@@ -127,75 +139,11 @@ theme/blocks/core/button.css    → twentytwentyfive-loopress/blocks/core/button
 
 The directories are `theme/css/` and `theme/blocks/` by default, set `cssDir` and `blockCssDir` in [`loopress.json`](/loopress-json/#resource-directories) to change them.
 
-## Commands
-
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. Pages and templates have no `pull`: the files in Git are the source of truth.
-
-### `lps page push`
-
-Push every page, or only `SLUG`. Supports `--dry-run` and `--overwrite`.
-
-```bash
-lps page push
-lps page push legal-notice
-lps page push about --overwrite
-```
-
-#### Taking over an existing page
-
-When a page with the same slug already exists on WordPress but wasn't created by Loopress (you're rebuilding your current `/about/` page as a file), the push lists those pages and asks once whether to take them over. Without a terminal to ask in (CI, the MCP server), they count as failed unless you pass `--overwrite`.
-
-Taking over keeps the page's URL and ID, so its menu items, internal links and SEO plugin data keep working, which deleting it in wp-admin and pushing a new one would break. From then on the page shows your file and is locked in wp-admin like any Loopress page. Its original content is saved as a WordPress revision first, unless your site disables revisions. `--dry-run` doesn't detect these pages, only the real push does.
-
----
-
-### `lps page list`
-
-List the pages managed by Loopress on WordPress, with their status and URL.
-
----
-
-### `lps page diff`
-
-Show what differs (HTML, title, status and the other header fields) between `pages/` and WordPress. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only page`).
-
----
-
-### `lps page rollback`
-
-Put back the pages the last `lps page push` changed, as they were before it: HTML, title, status and header. A page that push created is not removed, the command lists it. See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
-
----
-
-### `lps theme template push`
-
-Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Supports `--dry-run`. Refuses with "Nothing to push" when the project has no template, part or CSS directory.
-
----
-
-### `lps theme template list`
-
-Show the child theme: active or not, its templates and parts, and those edited in the Site Editor.
-
----
-
-### `lps theme template diff`
-
-Show what differs between `theme/templates/` + `theme/parts/` and the child theme, Site Editor edits included. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only template`, `--only part`).
-
----
-
-### `lps theme template rollback`
-
-Put back the child theme the last `lps theme template push` replaced. Like the push, it mirrors: a template or part that push removed comes back, one it added is removed. See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
-
-The site only knows a hash of each CSS file, so the snapshot keeps the CSS bundle each push sent. The CSS before a push is restored when it is the bundle of the previous push from the same machine, or when the site had no CSS. Otherwise (the first CSS push from this machine, CSS pushed from somewhere else since), the rollback keeps the CSS that push sent, and says so. Activating the child theme (`activateChildTheme`) is not undone.
-
-Pages and templates are also part of [`lps push`, `lps diff`, and `lps dev`](/workflow/) (a saved file is pushed to your local environment right away).
+## Behavior
 
 When several pages are pushed, each one is pushed on its own: a refused page doesn't stop the others, and the command fails at the end with the number of pages that failed.
 
-## What gets refused
+### What gets refused
 
 The push is refused, and nothing is written, when:
 
@@ -203,6 +151,56 @@ The push is refused, and nothing is written, when:
 - the Loopress page is in the trash. Restore it manually in wp-admin before pushing it again.
 - the slug is already used by another page, a media file, or is reserved by WordPress. WordPress would otherwise rename your page to `about-2` behind your back. Rename your file.
 - the HTML is over 512 KB, or all managed pages together are over 8 MB. Both limits can be raised with the `loopress_max_file_bytes` and `loopress_max_files_total_bytes` filters (the second argument is `'pages'`).
+
+### How it renders, and known limits
+
+The HTML is stored in a hidden post meta, never in the page's regular content (`post_content`, which stays empty). It is inserted through the `the_content` filter, before shortcodes and embeds run, so shortcodes, oEmbed links and image lazy-loading work as on any page. Automatic paragraphs (`wpautop`) are turned off for these pages only, your markup is output as written.
+
+- **Shortcodes from other plugins may lose their styles.** Many plugins decide whether to load their CSS and JS by looking for their shortcode in `post_content`. Since it's empty, the shortcode renders but without its assets on those plugins. Plugins that load their assets from the shortcode itself are not affected.
+- **Bare pages need a block theme.** A page is rendered inside its template. For a page without the theme's header and footer, push a [template](#templates-and-parts) that leaves them out. Classic themes have no such option.
+- **WordPress search matches a page's title, not its HTML.** Core search includes `post_title`, so a page can turn up by title, but it never matches inside the pushed HTML, since that lives outside `post_content`.
+- **Deactivating Loopress** leaves these pages empty between the theme's header and footer. Nothing leaks, and `lps doctor` reports the missing plugin.
+- **Pushed HTML is not filtered.** Like [REST routes](/routes/) and [hooks](/hooks/), anything you push, `<script>` included, runs on the site as is. Pushing requires an administrator (`manage_options`) account.
+- There is no `lps page pull` or `lps page rm` yet: to remove a page, trash it in wp-admin and delete its file.
+
+## Commands
+
+Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. Pages and templates have no `pull`: the files in Git are the source of truth. Pages and templates are also part of [`lps push`, `lps diff`, and `lps dev`](/workflow/) (a saved file is pushed to your local environment right away).
+
+| Command | What it does |
+|---------|--------------|
+| `lps page push [SLUG]` | Push every page, or only `SLUG`. Supports `--dry-run` and `--overwrite`. |
+| `lps page list` | List the pages managed by Loopress on WordPress, with their status and URL. |
+| `lps page diff` | What differs (HTML, title, status and the other header fields) between `pages/` and WordPress. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only page`). |
+| `lps page rollback` | Put back the pages the last push changed, see below. |
+| `lps theme template push` | Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Supports `--dry-run`. Refuses with "Nothing to push" when the project has no template, part or CSS directory. |
+| `lps theme template list` | Show the child theme: active or not, its templates and parts, and those edited in the Site Editor. |
+| `lps theme template diff` | What differs between `theme/templates/` + `theme/parts/` and the child theme, Site Editor edits included. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only template`, `--only part`). |
+| `lps theme template rollback` | Put back the child theme the last push replaced, see below. |
+
+### `lps page push`
+
+```bash
+lps page push
+lps page push legal-notice
+lps page push about --overwrite
+```
+
+### Taking over an existing page
+
+When a page with the same slug already exists on WordPress but wasn't created by Loopress (you're rebuilding your current `/about/` page as a file), the push lists those pages and asks once whether to take them over. Without a terminal to ask in (CI, the MCP server), they count as failed unless you pass `--overwrite`.
+
+Taking over keeps the page's URL and ID, so its menu items, internal links and SEO plugin data keep working, which deleting it in wp-admin and pushing a new one would break. From then on the page shows your file and is locked in wp-admin like any Loopress page. Its original content is saved as a WordPress revision first, unless your site disables revisions. `--dry-run` doesn't detect these pages, only the real push does.
+
+### `lps page rollback`
+
+Put back the pages the last `lps page push` changed, as they were before it: HTML, title, status and header. A page that push created is not removed, the command lists it. See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
+
+### `lps theme template rollback`
+
+Put back the child theme the last `lps theme template push` replaced. Like the push, it mirrors: a template or part that push removed comes back, one it added is removed. See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
+
+The site only knows a hash of each CSS file, so the snapshot keeps the CSS bundle each push sent. The CSS before a push is restored when it is the bundle of the previous push from the same machine, or when the site had no CSS. Otherwise (the first CSS push from this machine, CSS pushed from somewhere else since), the rollback keeps the CSS that push sent, and says so. Activating the child theme (`activateChildTheme`) is not undone.
 
 ## In wp-admin
 
@@ -214,13 +212,8 @@ In **Pages**, a page pushed by Loopress carries a **Managed by Loopress** badge 
 
 Because the editor is closed, the SEO plugin's meta box and the featured image are not reachable for these pages either.
 
-## How it renders, and known limits
+## Related
 
-The HTML is stored in a hidden post meta, never in the page's regular content (`post_content`, which stays empty). It is inserted through the `the_content` filter, before shortcodes and embeds run, so shortcodes, oEmbed links and image lazy-loading work as on any page. Automatic paragraphs (`wpautop`) are turned off for these pages only, your markup is output as written.
-
-- **Shortcodes from other plugins may lose their styles.** Many plugins decide whether to load their CSS and JS by looking for their shortcode in `post_content`. Since it's empty, the shortcode renders but without its assets on those plugins. Plugins that load their assets from the shortcode itself are not affected.
-- **Bare pages need a block theme.** A page is rendered inside its template. For a page without the theme's header and footer, push a [template](#templates-and-parts) that leaves them out. Classic themes have no such option.
-- **WordPress search matches a page's title, not its HTML.** Core search includes `post_title`, so a page can turn up by title, but it never matches inside the pushed HTML, since that lives outside `post_content`.
-- **Deactivating Loopress** leaves these pages empty between the theme's header and footer. Nothing leaks, and `lps doctor` reports the missing plugin.
-- **Pushed HTML is not filtered.** Like [REST routes](/routes/) and [hooks](/hooks/), anything you push, `<script>` included, runs on the site as is. Pushing requires an administrator (`manage_options`) account.
-- There is no `lps page pull` or `lps page rm` yet: to remove a page, trash it in wp-admin and delete its file.
+- [Which one to use](/which-one/)
+- [Block Patterns](/block-patterns/), to include a block of markup in a page
+- [Theme Styles](/theme-styles/) and [Themes](/themes/)

@@ -120,7 +120,7 @@ lps composer push
 lps route push --no-prune
 ```
 
-`--no-prune` keeps the routes already on the site that are not in your local `routes/` directory, a push otherwise [deletes them](/routes/cli/). Drop it once `routes/` mirrors the whole site.
+`--no-prune` keeps the routes already on the site that are not in your local `routes/` directory, a push otherwise [deletes them](/routes/#commands). Drop it once `routes/` mirrors the whole site.
 
 The signing key is a site secret, never a line of the repo. Define `PREVIEW_JWT_SECRET` in `wp-config.php`, or set the `preview_jwt_secret` option:
 
