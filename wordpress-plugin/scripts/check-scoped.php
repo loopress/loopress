@@ -26,40 +26,62 @@ foreach ($files as $file) {
     }
     $tokens    = token_get_all((string) file_get_contents($path));
     $namespace = '';
-    $depth     = 0;
-    $top       = 0; // brace depth of top-level declarations: 1 inside `namespace X { }`
-    $pendingNs = false;
-    $count     = count($tokens);
+    // One entry per open brace: true when it opens a class-like or function body. A declaration
+    // is global when no such body is open, even inside an if block or a namespace block.
+    $braces       = [];
+    $pendingScope = false;
+    $count        = count($tokens);
+    $previous     = static function (int $i) use ($tokens): mixed {
+        for ($k = $i - 1; $k >= 0; $k--) {
+            if (!is_array($tokens[$k]) || !in_array($tokens[$k][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                return $tokens[$k];
+            }
+        }
+
+        return null;
+    };
+    $next = static function (int $i) use ($tokens, $count): array {
+        for ($k = $i + 1; $k < $count; $k++) {
+            $token = $tokens[$k];
+            $skip  = is_array($token) && in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_AMPERSAND_NOT_FOLLOWED_BY_VAR_OR_VARARG], true);
+            if (!$skip && $token !== '&') {
+                return [$k, $token];
+            }
+        }
+
+        return [$count, null];
+    };
+    $report = static function (string $kind, string $fqn) use (&$errors, $path, $prefix, $allowedClassesInSharedNs, $isPolyfillFile): void {
+        if (str_starts_with($fqn, $prefix . '\\') || in_array($fqn, $allowedClassesInSharedNs, true) || str_starts_with($fqn, 'Symfony\Polyfill\\')) {
+            return;
+        }
+        if ($isPolyfillFile($path)) {
+            return;
+        }
+        $errors[] = "{$path}: unprefixed {$kind} {$fqn}";
+    };
     for ($i = 0; $i < $count; $i++) {
         $t = $tokens[$i];
         if (!is_array($t)) {
-            if ($t === ';' && $pendingNs) {
-                $pendingNs = false;
-                $top       = 0;
-            }
-            if ($t === '{') {
-                $depth++;
+            if ($t === ';') {
+                $pendingScope = false; // `namespace X;`, an abstract method, `use function x;`
+            } elseif ($t === '{') {
+                $braces[]     = $pendingScope;
+                $pendingScope = false;
             } elseif ($t === '}') {
-                $depth--;
-            }
-            if ($t === '{' && $pendingNs) {
-                $pendingNs = false;
-                $top       = $depth;
+                array_pop($braces);
             }
             continue;
         }
         if ($t[0] === T_CURLY_OPEN || $t[0] === T_DOLLAR_OPEN_CURLY_BRACES) {
-            $depth++;
+            $braces[] = false;
             continue;
         }
         if ($t[0] === T_NAMESPACE) {
-            $pendingNs = true;
-            $j = $i + 1;
-            while (is_array($tokens[$j]) && $tokens[$j][0] === T_WHITESPACE) {
-                $j++;
-            }
-            if (is_array($tokens[$j]) && in_array($tokens[$j][0], [T_STRING, T_NAME_QUALIFIED], true)) {
-                $namespace = $tokens[$j][1];
+            $namespace = '';
+            [, $name]  = $next($i);
+            if (is_array($name) && in_array($name[0], [T_STRING, T_NAME_QUALIFIED], true)) {
+                $namespace = $name[1];
                 if (!str_starts_with($namespace . '\\', $prefix . '\\') && !$isPolyfillFile($path)) {
                     $shared = false;
                     foreach ($allowedNamespaces as $re) {
@@ -72,31 +94,33 @@ foreach ($files as $file) {
             }
             continue;
         }
-        // A class-like or function declared at the top level of a file (not a method, not a closure).
-        $isClassLike = in_array($t[0], [T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM], true);
-        if (($isClassLike || $t[0] === T_FUNCTION) && $depth === $top) {
-            $j = $i + 1;
-            while (is_array($tokens[$j]) && in_array($tokens[$j][0], [T_WHITESPACE, T_COMMENT], true)) {
-                $j++;
+        $before = $previous($i);
+        $afterUseOrColons = is_array($before) && in_array($before[0], [T_USE, T_DOUBLE_COLON], true);
+        $isClassLike      = in_array($t[0], [T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM], true);
+        if (($isClassLike || $t[0] === T_FUNCTION) && !$afterUseOrColons) {
+            $global       = !in_array(true, $braces, true);
+            $pendingScope = true;
+            [, $name]     = $next($i);
+            if ($global && is_array($name) && $name[0] === T_STRING) { // not an anonymous class or a closure
+                $report($isClassLike ? 'class' : 'function', ltrim($namespace . '\\' . $name[1], '\\'));
             }
-            if (!is_array($tokens[$j]) || $tokens[$j][0] !== T_STRING) {
-                continue; // anonymous class, closure, `Foo::class`
+            continue;
+        }
+        if ($t[0] === T_CONST && !$afterUseOrColons && !in_array(true, $braces, true)) {
+            [, $name] = $next($i);
+            if (is_array($name) && $name[0] === T_STRING) {
+                $report('constant', ltrim($namespace . '\\' . $name[1], '\\'));
             }
-            $prev = $i - 1;
-            while ($prev >= 0 && is_array($tokens[$prev]) && $tokens[$prev][0] === T_WHITESPACE) {
-                $prev--;
+            continue;
+        }
+        // define('NAME', ...) declares a constant by its full name, wherever it runs.
+        if ($t[0] === T_STRING && strtolower($t[1]) === 'define' && !(is_array($before) && in_array($before[0], [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION], true))) {
+            [$k, $open] = $next($i);
+            [, $name]   = $next($k);
+            if ($open === '(' && is_array($name) && $name[0] === T_CONSTANT_ENCAPSED_STRING) {
+                // Never relative to the file's namespace.
+                $report('constant', ltrim(str_replace('\\\\', '\\', substr($name[1], 1, -1)), '\\'));
             }
-            if ($prev >= 0 && is_array($tokens[$prev]) && $tokens[$prev][0] === T_DOUBLE_COLON) {
-                continue;
-            }
-            $fqn = ltrim($namespace . '\\' . $tokens[$j][1], '\\');
-            if (str_starts_with($fqn, $prefix . '\\') || in_array($fqn, $allowedClassesInSharedNs, true) || str_starts_with($fqn, 'Symfony\Polyfill\\')) {
-                continue;
-            }
-            if ($namespace === '' && $isPolyfillFile($path)) {
-                continue;
-            }
-            $errors[] = "{$path}: unprefixed " . ($isClassLike ? 'class' : 'function') . " {$fqn}";
         }
     }
 }

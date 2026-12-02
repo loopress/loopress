@@ -29,10 +29,12 @@ final class WordPressPackageInstaller extends LibraryInstaller
             return parent::getInstallPath($package);
         }
 
-        $prettyName = $package->getPrettyName();
-        $parts  = explode('/', $prettyName, 2);
-        $name   = $parts[1] ?? $parts[0];
-        $vendor = isset($parts[1]) ? $parts[0] : '';
+        [$vendor, $name] = $this->split($package);
+        // A package can name its own folder, as composer/installers allows.
+        $extra = $package->getExtra();
+        if (isset($extra['installer-name']) && is_string($extra['installer-name']) && $extra['installer-name'] !== '') {
+            $name = $extra['installer-name'];
+        }
         $path = strtr($template, ['{$name}' => $name, '{$vendor}' => $vendor, '{$type}' => $package->getType()]);
 
         // Relative paths resolve against the project directory, like composer/installers does
@@ -47,12 +49,24 @@ final class WordPressPackageInstaller extends LibraryInstaller
 
         foreach ($paths as $template => $matchers) {
             foreach ((array) $matchers as $matcher) {
-                if ($matcher === 'type:' . $package->getType() || $matcher === $package->getPrettyName()) {
+                if (
+                    $matcher === 'type:' . $package->getType()
+                    || $matcher === 'vendor:' . $this->split($package)[0]
+                    || $matcher === $package->getPrettyName()
+                ) {
                     return (string) $template;
                 }
             }
         }
 
         return null;
+    }
+
+    /** @return array{0: string, 1: string} vendor and name */
+    private function split(PackageInterface $package): array
+    {
+        $parts = explode('/', $package->getPrettyName(), 2);
+
+        return isset($parts[1]) ? [$parts[0], $parts[1]] : ['', $parts[0]];
     }
 }

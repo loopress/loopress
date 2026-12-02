@@ -6,7 +6,7 @@ declare(strict_types=1);
 // library, Composer included, moves under LoopressVendor\ so no other plugin's copy of the same
 // library can be loaded in its place, and ours never in theirs.
 // Kept global on purpose:
-// - Loopress\ (our code, rewritten by scripts/prefix-src.php instead), WordPress (generated from php-stubs/wordpress-stubs) and constants.
+// - Loopress\ (our code, rewritten by scripts/prefix-src.php instead) and WordPress (generated from php-stubs/wordpress-stubs).
 // - Composer\Autoload\ClassLoader and Composer\InstalledVersions: Composer copies these two files
 //   into the site's vendor/ and libraries call them by name. They are built to coexist across
 //   copies, every Composer autoloader in WordPress already shares them.
@@ -28,7 +28,7 @@ return [
     'exclude-namespaces' => ['Loopress', 'Symfony\Polyfill'],
     'exclude-classes'    => array_merge($wp['classes'], ['Composer\Autoload\ClassLoader', 'Composer\InstalledVersions']),
     'exclude-functions'  => $wp['functions'],
-    'exclude-constants'  => array_merge($wp['constants'], ['/^[A-Z][A-Z0-9_]*$/']),
+    'exclude-constants'  => $wp['constants'],
     'exclude-files'      => array_merge(
         // Polyfill bootstraps and stubs declare global symbols on purpose.
         array_map('strval', iterator_to_array(Finder::create()->files()->in($stage . '/vendor/symfony')->path('/^polyfill-[^\/]+\/(bootstrap.*\.php|Resources\/stubs\/)/'), false)),

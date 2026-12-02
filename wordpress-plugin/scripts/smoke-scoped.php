@@ -15,7 +15,7 @@ if ($step === false) {
     $steps = array_merge(['classes'], $withComposer ? ['composer', 'site'] : []);
     foreach ($steps as $next) {
         $cmd = 'LOOPRESS_SMOKE_STEP=' . $next . ' LOOPRESS_SMOKE_PROJECT=' . escapeshellarg($project) . ' '
-            . PHP_BINARY . ' ' . escapeshellarg(__FILE__) . ' ' . escapeshellarg($prefix) . ' ' . escapeshellarg($stage);
+            . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' ' . escapeshellarg($prefix) . ' ' . escapeshellarg($stage);
         passthru($cmd, $code);
         if ($code === 0 && $next === end($steps)) {
             foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($project, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {

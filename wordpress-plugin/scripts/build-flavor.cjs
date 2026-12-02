@@ -257,13 +257,16 @@ if (require.main === module) {
   const scopedDir = path.join(stageDir, '.scoped')
   // Our own code is not run through PHP-Scoper (it reprints files and loses the phpcs annotations
   // Plugin Check reads): prefix-src.php rewrites only its references to the bundled libraries.
-  run('php', [path.join(root, 'scripts', 'prefix-src.php'), 'LoopressVendor', path.join(stageDir, 'vendor', 'composer', 'installed.json'), path.join(stageDir, 'src'), path.join(stageDir, 'uninstall.php')], stageDir)
+  run('php', [path.join(root, 'scripts', 'prefix-src.php'), 'LoopressVendor', path.join(stageDir, 'vendor', 'composer', 'installed.json'), path.join(stageDir, 'src'), path.join(stageDir, 'loopress.php'), path.join(stageDir, 'uninstall.php')], stageDir)
   for (const entry of ['vendor', 'composer.json']) {
     if (!fs.existsSync(path.join(scopedDir, entry))) continue
     fs.rmSync(path.join(stageDir, entry), { recursive: true, force: true })
     fs.renameSync(path.join(scopedDir, entry), path.join(stageDir, entry))
   }
   fs.rmSync(scopedDir, { recursive: true, force: true })
+  // PHP-Scoper's own autoloader, for exposed symbols: we expose none, and Composer's regenerated
+  // vendor/autoload.php never loads it. Its global function stubs would only be dead weight.
+  fs.rmSync(path.join(stageDir, 'vendor', 'scoper-autoload.php'), { force: true })
   fs.rmSync(wpExcludes, { force: true })
   // The scoped installed.json carries the prefixed namespaces: regenerate the autoloader from it.
   run('composer', ['dump-autoload', '--no-dev', '--no-interaction', '--classmap-authoritative'], stageDir)

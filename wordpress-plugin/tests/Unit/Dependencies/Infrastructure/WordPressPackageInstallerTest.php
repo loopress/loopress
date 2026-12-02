@@ -78,6 +78,26 @@ class WordPressPackageInstallerTest extends TestCase
         $this->assertSame($this->dir . '/../plugins/other/', $installer->getInstallPath($this->package('acme/other', 'wordpress-plugin')));
     }
 
+    public function test_a_vendor_matcher_matches_every_package_of_that_vendor(): void
+    {
+        $installer = new WordPressPackageInstaller(new NullIO(), $this->composer([
+            'custom/{$name}/'     => ['vendor:acme'],
+            '../plugins/{$name}/' => ['type:wordpress-plugin'],
+        ]));
+
+        $this->assertSame($this->dir . '/custom/guard/', $installer->getInstallPath($this->package('acme/guard', 'wordpress-plugin')));
+        $this->assertSame($this->dir . '/../plugins/guard/', $installer->getInstallPath($this->package('other/guard', 'wordpress-plugin')));
+    }
+
+    public function test_installer_name_replaces_the_package_name_in_the_path(): void
+    {
+        $installer = new WordPressPackageInstaller(new NullIO(), $this->composer(['../plugins/{$name}/' => ['type:wordpress-plugin']]));
+        $package   = $this->package('acme/plugin-pro', 'wordpress-plugin');
+        $package->setExtra(['installer-name' => 'plugin']);
+
+        $this->assertSame($this->dir . '/../plugins/plugin/', $installer->getInstallPath($package));
+    }
+
     public function test_no_matching_path_falls_back_to_vendor(): void
     {
         $installer = new WordPressPackageInstaller(new NullIO(), $this->composer(['../themes/{$name}/' => ['type:wordpress-theme']]));
