@@ -12,7 +12,7 @@ Every command below also accepts the [common flags](/concepts/#common-flags): `-
 
 ### `lps composer init`
 
-Create a `composer.json` in your project for the PHP libraries your code needs (a PDF library for an API route, a QR code generator for a hook). Run it once, at the path resolved from `rootDir` in `loopress.json`.
+Create a `composer.json` in your project for the PHP libraries your code needs (a PDF library for an API route, a QR code generator for a hook). Run it once, at the path resolved from `rootDir` in `loopress.json`. The file holds the libraries only (an empty `require`): no `composer/installers`, no `allow-plugins`, no `installer-paths`, the server adds what it needs.
 
 ```bash
 lps composer init

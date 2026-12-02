@@ -7,20 +7,8 @@ import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {type ComposerJson} from '../../utils/composer.js'
 
-const WPACKAGIST_REPOSITORY = {type: 'composer', url: 'https://wpackagist.org'}
-const INSTALLERS_PACKAGE = 'composer/installers'
-const INSTALLERS_CONSTRAINT = '^2.0'
-
-// The server runs Composer with `--working-dir` set to wp-content/loopress/ (see
-// LoopressEnvironment::getLoopressDir), not the WordPress root, so installer-paths must climb out
-// of that directory to land plugins/themes in their usual wp-content/ locations.
-const INSTALLER_PATHS = {
-  '../plugins/{$name}/': ['type:wordpress-plugin'],
-  '../themes/{$name}/': ['type:wordpress-theme'],
-}
-
 export default class ComposerInit extends LoopressCommand {
-  static override description = 'Create a composer.json wired to WPackagist for installing WordPress.org plugins and themes'
+  static override description = 'Create a composer.json for the PHP libraries of the site'
   static override examples = ['$ lps composer init', '$ lps composer init --dry-run']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
@@ -47,23 +35,16 @@ export default class ComposerInit extends LoopressCommand {
       return
     }
 
+    // PHP libraries only: plugins and themes live in loopress.json, and the server adds its own
+    // repositories and installer-paths.
     const composerJson: ComposerJson = {
-      // composer/installers is itself a Composer plugin, and Composer 2.2+ refuses to run any
-      // plugin that isn't explicitly trusted when running non-interactively (which every
-      // `composer push` on the server does). Without this, the very first real push against
-      // this scaffold 500s on Composer's own plugin-trust gate before ever touching a package.
-      config: {'allow-plugins': {[INSTALLERS_PACKAGE]: true}},
-      extra: {'installer-paths': INSTALLER_PATHS},
       name: 'loopress/site-dependencies',
-      repositories: [WPACKAGIST_REPOSITORY],
-      require: {
-        [INSTALLERS_PACKAGE]: INSTALLERS_CONSTRAINT,
-      },
+      require: {},
     }
 
     await writeFile(composerJsonPath, JSON.stringify(composerJson, null, 2) + '\n', 'utf8')
 
     this.log(`Wrote composer.json to ${composerJsonPath}`)
-    this.log('Add plugins with `wpackagist-plugin/<slug>` and a theme with `wpackagist-theme/<slug>` in require, then run `lps composer push`.')
+    this.log('Add PHP libraries to require, then run `lps composer push`. WordPress.org plugins and themes go in loopress.json, not here.')
   }
 }

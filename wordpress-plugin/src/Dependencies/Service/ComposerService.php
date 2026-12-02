@@ -405,7 +405,7 @@ class ComposerService
         if (isset($intent['libraries'])) {
             foreach (array_keys($require) as $name) {
                 $name = (string) $name;
-                if ($name !== 'composer/installers' && !str_starts_with($name, 'wpackagist-')) {
+                if (!str_starts_with($name, 'wpackagist-')) {
                     unset($require[$name]);
                 }
             }
@@ -419,10 +419,6 @@ class ComposerService
 
         ksort($require);
 
-        // applyScaffold() only requires composer/installers when this final map actually needs
-        // it (a wpackagist-* package, or a caller that already required it directly); called
-        // with the pre-intent require it used to add composer/installers to *every* push, even
-        // a libraries-only one, see LoopressEnvironment::applyScaffold().
         $current['require'] = $require;
 
         return $this->environment->applyScaffold($current);

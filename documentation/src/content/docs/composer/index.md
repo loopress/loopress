@@ -22,7 +22,7 @@ The libraries in your `composer.json` share PHP's class names with every other a
 
 ## Composer plugins
 
-Composer runs on the server without plugins: no Composer plugin from your `composer.json` is ever executed there. Packages of type `wordpress-plugin`, `wordpress-theme` and `wordpress-muplugin` still go where `extra.installer-paths` says, Loopress places them itself. A push that requires any other Composer plugin is refused with a message naming the package; `composer/installers` is accepted and stays inactive.
+Composer runs on the server without plugins: no Composer plugin from your `composer.json` is ever executed there. Packages of type `wordpress-plugin`, `wordpress-theme` and `wordpress-muplugin` still go where `extra.installer-paths` says, Loopress places them itself. A push that requires any other Composer plugin is refused with a message naming the package. `composer/installers` is the one exception, since many WordPress.org plugins depend on it: it installs in `vendor/` and does nothing. You never need to require it yourself, and an old `composer/installers` entry in a site's `composer.json` is removed on the next push. A package of another type (a `wordpress-dropin`, another framework's) is installed in `vendor/`.
 
 ## Related
 
