@@ -150,7 +150,7 @@ The guard assumes the previous commit was deployed. After a failed or skipped de
 
 ## Staging then production from the same commit
 
-To ship one reviewed commit to staging, then to production after approval, deploy the same commit twice, one job per environment. Do not use [`lps promote`](/workflow/#lps-promote) here: it pulls the source environment first, so it pushes what staging holds at that moment, not what was committed and reviewed.
+To ship one reviewed commit to staging, then to production after approval, deploy the same commit twice, one job per environment. Do not use [`lps promote`](/promote/) here: it pulls the source environment first, so it pushes what staging holds at that moment, not what was committed and reviewed.
 
 Export one secret per environment, each holding that environment's `config.json`. Run `lps project export --env <name>` for each one and store the output as its own secret, for example `LOOPRESS_CONFIG_STAGING` and `LOOPRESS_CONFIG_PRODUCTION` (same command as in [Test and deploy workflow](#test-and-deploy-workflow), once per environment).
 

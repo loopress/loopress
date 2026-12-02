@@ -76,7 +76,7 @@ lps push --env staging
 lps promote staging production
 ```
 
-See [`lps promote`](/workflow/#lps-promote).
+See [`lps promote`](/promote/).
 
 ## When the site changed without you
 

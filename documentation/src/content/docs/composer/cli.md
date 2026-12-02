@@ -8,7 +8,7 @@ The `composer` command group lets you synchronize your Composer setup with a Wor
 
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--yes`, and `--json` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--yes`, and `--json` where it applies.
 
 ### `lps composer init`
 

@@ -69,7 +69,7 @@ Pull is safe to run on a live site: it only reads from WordPress and only writes
 
 ## 4. Work from the repository
 
-From now on the loop is the one from [Getting Started](/getting-started/#4-run-your-first-sync): edit a file, `lps diff`, `lps push`. When the client or an editor changes something in wp-admin, `lps diff` shows it and `lps pull` brings it back.
+From now on the loop is the one from [Getting Started](/getting-started/#3b-run-your-first-sync): edit a file, `lps diff`, `lps push`. When the client or an editor changes something in wp-admin, `lps diff` shows it and `lps pull` brings it back.
 
 ### Undoing a change made on the site
 

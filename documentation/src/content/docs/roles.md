@@ -10,7 +10,7 @@ Only the role itself is versioned. Which users have it is content, set in wp-adm
 
 A `roles/` file is data, never PHP, so roles work with both editions of the plugin, Loopress Light included.
 
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Declare a role
@@ -36,9 +36,41 @@ lps role push
 
 "Client editor" now appears in the role dropdown of Users > Add New.
 
+## File format
+
+```
+roles/
+  client-editor.json
+```
+
+The file name is the role's slug: 1 to 50 lowercase letters, digits, `_` or `-`. WordPress's built-in roles (`administrator`, `editor`, `author`, `contributor`, `subscriber`) and any `wp_` slug are reserved.
+
+| Key | Required | Value |
+|-----|----------|-------|
+| `name` | Yes | The name shown in wp-admin |
+| `capabilities` | No | An object mapping each capability to `true` (granted) or `false` (explicitly denied). Leave it out for a role with no capability. |
+
+There is no inheritance: list every capability the role needs. WordPress documents the capabilities of each built-in role in [Roles and Capabilities](https://wordpress.org/documentation/article/roles-and-capabilities/), a good starting point to copy from. `lps validate` checks all of this before you push.
+
+## Behavior
+
+- **Only what Loopress manages is pulled.** Built-in roles and roles created by a plugin are never written to `roles/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
+- **A push never deletes a role** and never changes which users have it, and is refused if the role changed on WordPress since it was last read.
+- **`lps role rm` leaves users in place.** They keep the role in their profile, with no capability until it's pushed again.
+- **Every push and removal saves a snapshot**, so `lps role rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+
+### How the role is stored
+
+Loopress adds the role in memory on every request, it never writes it into WordPress's saved roles (the `wp_user_roles` option). Two consequences:
+
+- **The file is the only source of truth.** Changes made to a Loopress role from a role editor plugin (Members, User Role Editor) are not kept. Change the file and push instead.
+- **`lps role rm` really removes it.** Nothing is left behind in the database apart from the users' assignment.
+
+A role with the same slug already saved on the site, created by hand or by a plugin, wins: the Loopress version is skipped, never overwritten, and shows a **Conflict** badge.
+
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
 
 | Command | What it does |
 |---------|--------------|
@@ -57,31 +89,6 @@ editor (Editor): WordPress, 5 users
 client-editor (Client editor): Loopress, 3 users
 shop_manager (Shop manager): theme or plugin, 1 user
 ```
-
-## File format
-
-```
-roles/
-  client-editor.json
-```
-
-The file name is the role's slug: 1 to 50 lowercase letters, digits, `_` or `-`. WordPress's built-in roles (`administrator`, `editor`, `author`, `contributor`, `subscriber`) and any `wp_` slug are reserved.
-
-| Key | Required | Value |
-|-----|----------|-------|
-| `name` | Yes | The name shown in wp-admin |
-| `capabilities` | No | An object mapping each capability to `true` (granted) or `false` (explicitly denied). Leave it out for a role with no capability. |
-
-There is no inheritance: list every capability the role needs. WordPress documents the capabilities of each built-in role in [Roles and Capabilities](https://wordpress.org/documentation/article/roles-and-capabilities/), a good starting point to copy from. `lps validate` checks all of this before you push.
-
-## How the role is stored
-
-Loopress adds the role in memory on every request, it never writes it into WordPress's saved roles (the `wp_user_roles` option). Two consequences:
-
-- **The file is the only source of truth.** Changes made to a Loopress role from a role editor plugin (Members, User Role Editor) are not kept. Change the file and push instead.
-- **`lps role rm` really removes it.** Nothing is left behind in the database apart from the users' assignment.
-
-A role with the same slug already saved on the site, created by hand or by a plugin, wins: the Loopress version is skipped, never overwritten, and shows a **Conflict** badge.
 
 ## In wp-admin
 

@@ -1,6 +1,11 @@
 {
   "redirects": [
     {
+      "source": "/theme-styles",
+      "destination": "/themes/#global-styles",
+      "permanent": true
+    },
+    {
       "source": "/routes/cli",
       "destination": "/routes/",
       "permanent": true

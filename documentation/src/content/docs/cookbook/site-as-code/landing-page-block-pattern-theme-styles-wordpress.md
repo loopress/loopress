@@ -10,7 +10,7 @@ This recipe ships the whole page as files, with no page builder and no plugin be
 
 - a [static page](/pages/), `pages/landing.html`, whose slug is its file name;
 - a [block pattern](/block-patterns/), `patterns/hero.html`, for the hero, referenced from the page so it can change on its own;
-- the colors and fonts as [Global Styles](/theme-styles/), `theme/<theme>-global-styles.json`.
+- the colors and fonts as [Global Styles](/themes/#global-styles), `theme/<theme>-global-styles.json`.
 
 It needs a block theme as the active theme (the examples use Twenty Twenty-Five), the one the Site Editor's **Styles** screen works on.
 
@@ -155,4 +155,4 @@ Once pushed, the page is locked in wp-admin (see [Static Pages](/pages/#in-wp-ad
 ## Related docs
 
 - [Block patterns](/block-patterns/)
-- [Theme styles](/theme-styles/)
+- [Theme styles](/themes/#global-styles)

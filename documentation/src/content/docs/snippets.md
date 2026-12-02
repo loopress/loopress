@@ -81,7 +81,7 @@ snippets/
 
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--yes`, and `--json` where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetsDir`, else `./snippets`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--yes`, and `--json` where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetsDir`, else `./snippets`.
 
 | Command | What it does |
 |---------|--------------|

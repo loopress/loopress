@@ -16,11 +16,11 @@ This page lists both, so you can plan the exit before you need it.
 
 | Resource | Without the plugin | Why |
 |---|---|---|
-| [Options](/options/), [menus](/menus/), [theme styles](/theme-styles/), content | Survives | Native WordPress data |
+| [Options](/options/), [menus](/menus/), [theme styles](/themes/#global-styles), content | Survives | Native WordPress data |
 | [ACF](/acf/), [forms](/forms/), [snippets](/snippets/) | Survives | Stored by ACF, WPForms, Code Snippets or WPCode, which keep running |
 | [Plugins](/plugins/), [themes](/themes/) | Survives, the Composer manifest is lost on uninstall | Files in `wp-content/plugins/` and `wp-content/themes/`. `composer.json` and `composer.lock` live in `wp-content/loopress/` |
-| [Templates and parts](/pages/#templates-and-parts) | Survives | Files of the `<parent>-loopress` child theme |
-| [Theme CSS](/pages/#theme-css) | **Lost** | Written into the child theme's `style.css` and `blocks/` folder, but enqueued by the plugin |
+| [Templates and parts](/themes/#templates-and-parts) | Survives | Files of the `<parent>-loopress` child theme |
+| [Theme CSS](/themes/#theme-css) | **Lost** | Written into the child theme's `style.css` and `blocks/` folder, but enqueued by the plugin |
 | [Custom post types](/custom-post-types/), [taxonomies](/taxonomies/) | **Lost**, their posts and terms become unreachable | `register_post_type()` and `register_taxonomy()` run on every request from a stored option |
 | [Post meta](/post-meta/) | **Lost** registration, the values stay | `register_post_meta()` runs on every request: type, default and REST exposure are gone |
 | [Roles](/roles/) | **Lost**, users keep a role that no longer exists and lose its capabilities | Kept out of the roles option on purpose, added on every request |

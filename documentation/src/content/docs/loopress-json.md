@@ -47,17 +47,17 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 | `metaDir` | `meta` | Post meta keys, one `<post-type>.json` file mapping each key to its `register_post_meta()` arguments | [`lps meta`](/post-meta/) |
 | `roleDir` | `roles` | User roles, one `<slug>.json` file with a name and capabilities | [`lps role`](/roles/) |
 | `optionDir` | `options` | Tracked `wp_options` rows, only the ones added with `lps option add` | [`lps option`](/options/) |
-| `themeStyleDir` | `theme` | The active block theme's Global Styles | [`lps theme style`](/theme-styles/) |
+| `themeStyleDir` | `theme` | The active block theme's Global Styles | [`lps theme style`](/themes/#global-styles) |
 | `routeDir` | `routes` | REST route files | [`lps route`](/routes/#commands) |
 | `apiDir` | | Deprecated, renamed `routeDir`. Still read when `routeDir` is absent, with a warning. Removed at 1.0 | [`lps route`](/routes/#commands) |
 | `hookDir` | `hooks` | Hook files (actions, filters, cron) | [`lps hook`](/hooks/) |
 | `blockDir` | `blocks` | Dynamic blocks, one `<slug>/` folder holding `block.json` and `render.php`, registered as `loopress/<slug>` | [`lps block`](/dynamic-blocks/) |
 | `pageDir` | `pages` | Static HTML pages | [`lps page`](/pages/) |
 | `patternDir` | `patterns` | Block patterns, one `<slug>.html` file of block markup, registered as `loopress/<slug>` | [`lps pattern`](/block-patterns/) |
-| `templateDir` | `theme/templates` | Block templates, written to the Loopress child theme | [`lps theme template`](/pages/#templates-and-parts) |
-| `partDir` | `theme/parts` | Block template parts, written to the Loopress child theme | [`lps theme template`](/pages/#templates-and-parts) |
-| `cssDir` | `theme/css` | Global theme CSS, `style.css` is the entry, bundled into the child's `style.css` | [`lps theme template`](/pages/#theme-css) |
-| `blockCssDir` | `theme/blocks` | Per-block CSS (`<namespace>/<block>.css`), loaded only where the block renders | [`lps theme template`](/pages/#theme-css) |
+| `templateDir` | `theme/templates` | Block templates, written to the Loopress child theme | [`lps theme template`](/themes/#templates-and-parts) |
+| `partDir` | `theme/parts` | Block template parts, written to the Loopress child theme | [`lps theme template`](/themes/#templates-and-parts) |
+| `cssDir` | `theme/css` | Global theme CSS, `style.css` is the entry, bundled into the child's `style.css` | [`lps theme template`](/themes/#theme-css) |
+| `blockCssDir` | `theme/blocks` | Per-block CSS (`<namespace>/<block>.css`), loaded only where the block renders | [`lps theme template`](/themes/#theme-css) |
 | `appDir` | `apps` | Single-page app bundles, one subdirectory per app | [`lps app`](/apps/#commands) |
 
 ## API
@@ -70,9 +70,9 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 
 | Field | Description |
 |-------|-------------|
-| `plugins` | WordPress.org plugins the project pins, keyed by slug. A value is an exact version (`"9.4.2"`), `"latest"`, or `{"version": "1.7.2", "active": false}` for a plugin kept installed but inactive. Written by `lps plugin pull` and `lps plugin add`. See [Plugins](/plugins/#the-lockfile). |
+| `plugins` | WordPress.org plugins the project pins, keyed by slug. A value is an exact version (`"9.4.2"`), `"latest"`, or `{"version": "1.7.2", "active": false}` for a plugin kept installed but inactive. Written by `lps plugin pull` and `lps plugin add`. See [Plugins](/plugins/#file-format). |
 | `themes` | WordPress.org themes the project pins, keyed by slug, with an exact version or `"latest"`. Written by `lps theme version pull` and `lps theme add`. Never switches the active theme. See [Themes](/themes/). |
-| `activateChildTheme` | `true` to keep the Loopress child theme active: `lps theme template push`, and so `lps push`, activates it when it isn't. `false` by default. See [templates and parts](/pages/#templates-and-parts). |
+| `activateChildTheme` | `true` to keep the Loopress child theme active: `lps theme template push`, and so `lps push`, activates it when it isn't. `false` by default. See [templates and parts](/themes/#templates-and-parts). |
 
 `loopress.json` is what WordPress sees: plugins, themes, their active state. A `composer.json` in the repository holds the PHP libraries your code needs, never plugins or themes, see [where the Composer files live](/plugins/#where-the-composer-files-live).
 

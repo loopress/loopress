@@ -10,7 +10,7 @@ A menu item's `post_type`/`taxonomy` target is never synced by its raw WordPress
 
 Menu locations (which menu is assigned to "Primary Navigation", "Footer", etc.) are a per-theme setting in WordPress, not a site-wide one. `menu pull`/`menu push` read and write them for whichever theme is active at the time.
 
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Download existing menus and locations from WordPress
@@ -21,113 +21,6 @@ git add menus/ && git commit -m "feat: add a footer menu"
 
 # 3. Deploy back to WordPress
 lps menu push
-```
-
-## Commands
-
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies.
-
-### `lps menu pull`
-
-Download every nav menu and the active theme's menu locations from WordPress and write them as `.json` files.
-
-```bash
-lps menu pull [path]
-```
-
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `path` | `./menus` (or `loopress.json`'s `menuDir`) | Local directory where menus are written |
-
-| Flag | Description |
-|------|-------------|
-| `--dry-run` / `-d` | Show what would be written without touching the filesystem |
-
-Local menu files no longer present on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. `menu-locations.json` is a single file, not a list, so it's always overwritten in place.
-
-**Example:**
-
-```bash
-lps menu pull --dry-run
-```
-
----
-
-### `lps menu push`
-
-Upload local `.json` files to WordPress.
-
-```bash
-lps menu push [path]
-```
-
-Each menu is matched by its own `slug`, which is its permanent identity, like ACF's `key`. Pushing a menu replaces every one of its items on the target with a freshly built tree from the file: there's no stable identity for a menu item itself to diff against, so a menu syncs as one atomic unit. Every `post_type`/`taxonomy` item is re-resolved by `object`/`objectSlug` on the target environment first; if any item can't be resolved there, the whole push for that menu fails before anything is written, rather than partially rebuilding it.
-
-A `custom` item whose URL is absolute and points at a different domain than the target environment produces a warning, not a failure, menus can legitimately link off-site. It's a nudge to double check before syncing the same menu to another environment.
-
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `path` | `./menus` (or `loopress.json`'s `menuDir`) | Local directory to read `.json` files from |
-
-| Flag | Description |
-|------|-------------|
-| `--dry-run` / `-d` | Show what would be pushed without making any changes |
-
-**Example:**
-
-```bash
-lps menu push ./menus
-```
-
----
-
-### `lps menu list`
-
-Print every nav menu and the active theme's menu locations currently on WordPress.
-
-```bash
-lps menu list
-```
-
-| Flag | Description |
-|------|-------------|
-| `--json` | Output raw JSON instead of formatted text |
-
-**Example output:**
-
-```
-main (Main Menu): 4 item(s)
-footer (Footer Menu): 2 item(s)
-
-locations:
-  primary: main
-  footer: footer
-  social: (unassigned)
-```
-
----
-
-### `lps menu diff`
-
-Show what differs between your local menus and menu locations and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only menu`).
-
-```bash
-lps menu diff [path]
-lps menu diff --env staging --against production
-```
-
-Exits `0` in sync, `1` on drift, `2` when the comparison failed.
-
----
-
-### `lps menu rollback`
-
-Restore menus and menu locations on WordPress to the snapshot saved automatically before an earlier `lps menu push`. See [Rollback and Snapshots](/rollback/).
-
-```bash
-lps menu rollback            # the most recent snapshot
-lps menu rollback --list     # available snapshots
-lps menu rollback --to <id>  # an older one
 ```
 
 ## File format
@@ -191,3 +84,102 @@ Each menu file holds `{ "slug", "name", "items", "warnings" }`. `items` is a tre
 :::note
 Out of scope: legacy menu widgets, multisite, and guessing at an orphaned item whose target slug no longer exists anywhere, that's reported as an explicit error (push) or warning (pull), never a fuzzy match.
 :::
+
+## Behavior
+
+- **Pull mirrors the site.** Local menu files no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). `menu-locations.json` is a single file, so it is always overwritten in place.
+- **A menu is one atomic unit, matched by its `slug`.** Pushing a menu replaces every one of its items on the target with a tree built from the file, since a menu item has no stable identity to diff against.
+- **Items are resolved by identity, not by id**: a `post_type` or `taxonomy` target by its slug, so the same file works on every environment.
+- **Off-site `custom` links warn, they don't fail.** A `custom` item whose absolute URL points at another domain than the target environment is a nudge to double check.
+- **Every push saves a snapshot**, so `lps menu rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+
+## Commands
+
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+
+| Command | What it does |
+|---------|--------------|
+| `lps menu pull [path]` | Download every nav menu and the active theme's menu locations from WordPress and write them as `.json` files. |
+| `lps menu push [path]` | Upload local `.json` files to WordPress. |
+| `lps menu list` | Print every nav menu and the active theme's menu locations currently on WordPress. |
+| `lps menu diff [path]` | Show what differs between your local menus and menu locations and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only menu`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps menu rollback` | Restore menus and menu locations on WordPress to the snapshot saved automatically before an earlier `lps menu push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
+
+### `lps menu pull`
+
+Download every nav menu and the active theme's menu locations from WordPress and write them as `.json` files.
+
+```bash
+lps menu pull [path]
+```
+
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `path` | `./menus` (or `loopress.json`'s `menuDir`) | Local directory where menus are written |
+
+| Flag | Description |
+|------|-------------|
+| `--dry-run` / `-d` | Show what would be written without touching the filesystem |
+
+Local menu files no longer present on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. `menu-locations.json` is a single file, not a list, so it's always overwritten in place.
+
+**Example:**
+
+```bash
+lps menu pull --dry-run
+```
+
+### `lps menu push`
+
+Upload local `.json` files to WordPress.
+
+```bash
+lps menu push [path]
+```
+
+Each menu is matched by its own `slug`, which is its permanent identity, like ACF's `key`. Pushing a menu replaces every one of its items on the target with a freshly built tree from the file: there's no stable identity for a menu item itself to diff against, so a menu syncs as one atomic unit. Every `post_type`/`taxonomy` item is re-resolved by `object`/`objectSlug` on the target environment first; if any item can't be resolved there, the whole push for that menu fails before anything is written, rather than partially rebuilding it.
+
+A `custom` item whose URL is absolute and points at a different domain than the target environment produces a warning, not a failure, menus can legitimately link off-site. It's a nudge to double check before syncing the same menu to another environment.
+
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `path` | `./menus` (or `loopress.json`'s `menuDir`) | Local directory to read `.json` files from |
+
+| Flag | Description |
+|------|-------------|
+| `--dry-run` / `-d` | Show what would be pushed without making any changes |
+
+**Example:**
+
+```bash
+lps menu push ./menus
+```
+
+### `lps menu list`
+
+Print every nav menu and the active theme's menu locations currently on WordPress.
+
+```bash
+lps menu list
+```
+
+| Flag | Description |
+|------|-------------|
+| `--json` | Output raw JSON instead of formatted text |
+
+**Example output:**
+
+```
+main (Main Menu): 4 item(s)
+footer (Footer Menu): 2 item(s)
+
+locations:
+  primary: main
+  footer: footer
+  social: (unassigned)
+```
+
+## Related
+
+- [Which one to use](/which-one/)
+- [Rollback and Snapshots](/rollback/)
