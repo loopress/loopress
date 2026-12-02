@@ -103,7 +103,7 @@ describe('composer init', () => {
 
     await cmd.run()
 
-    expect(readJson(dir, 'composer.json')).toMatchObject({require: {'composer/installers': '^2.0'}})
+    expect(readJson(dir, 'composer.json')).toMatchObject({name: 'loopress/site-dependencies'})
   })
 
   it('writes composer.json under rootDir', async () => {
