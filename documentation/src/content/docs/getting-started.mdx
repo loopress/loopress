@@ -1,11 +1,13 @@
 ---
 title: Getting Started
-description: What Loopress manages, then install the CLI, connect it to your WordPress site and run your first sync.
+description: Install the CLI and connect it to your WordPress site, then take over an existing site (the default) or start from a fresh one and run your first sync.
 ---
 
 import SetupVideo from '../../components/SetupVideo.astro';
 
 Loopress has two parts: a [WordPress plugin](/wordpress-plugin/) and a CLI, `lps`. The CLI version-controls your site's code and configuration as files in Git, and syncs them with any WordPress environment through the plugin's REST API. The plugin must be active on the site, `lps project config` installs it for you if it's missing.
+
+There are two ways in: take over a site that already exists, which is the usual case and the recommended path, or start from a fresh site. Both share the install and connect steps below, then split at step 3.
 
 ## What you can do with it
 
@@ -49,7 +51,17 @@ Enter your WordPress URL, then choose **Authorize in my browser (recommended)**.
 
 If Loopress Full isn't active on the site yet, `project config` offers to install it for you, after a confirmation prompt. When the automatic install can't complete (some managed hosts block uploads), it falls back to instructions for a [manual upload](/wordpress-plugin/#installation). [Concepts](/concepts/#configuring-an-environment) details both steps.
 
-### 3. Initialize your repository
+### 3. Choose your path
+
+#### Your site already exists (recommended)
+
+If the Loopress Full install or manual upload fails, check the [blockers](/existing-site/#check-the-two-blockers) first, especially `DISALLOW_FILE_MODS`. If this is a live site, make sure you selected `production` as the **Environment type** when connecting: that type is what makes pushes ask for confirmation, naming a `local` environment "production" does not. Then continue in [Take over an existing site](/existing-site/#2-initialize-the-repository), from its "2. Initialize the repository": install and connect are already done. It pulls what the site already has into Git before you change anything, which is the safe way to start on a site with content and settings you cannot lose.
+
+#### A fresh site
+
+A new site, or a test site to try Loopress on. The steps below track one option, change it, and pull a change made in wp-admin.
+
+##### 3a. Initialize your repository
 
 ```bash
 lps init
@@ -57,7 +69,7 @@ lps init
 
 Run it at the root of your repository. It writes [`loopress.json`](/loopress-json/), which ties the repository to the project you just configured and says where each kind of file lives. See [`lps init`](/cli/init/) for the prompts.
 
-### 4. Run your first sync
+##### 3b. Run your first sync
 
 The site's tagline makes a small first example: every WordPress site has one, and the result is easy to check. Options are tracked one by one, so start tracking it:
 
@@ -99,7 +111,7 @@ lps option diff   # "Everything is in sync." once the site matches
 
 You can also see the new tagline under **Settings → General** in wp-admin. Every other resource follows the same pull, edit, push loop.
 
-### 5. Pull a change made in wp-admin
+##### 3c. Pull a change made in wp-admin
 
 Sites change outside Git too. In wp-admin, change the tagline under **Settings → General** and save. `lps option diff` shows it, with the site's value on the left and your file's on the right:
 
@@ -132,7 +144,7 @@ Before going further, know what these commands do to your files and your site:
 - `push` [never deletes by default](/concepts/#push-never-deletes-by-default), and [stops](/concepts/#changes-made-outside-loopress) rather than overwrite a change made in wp-admin since your last push.
 - Most pushes, options included, can be [undone with `rollback`](/rollback/). Pushing to an environment of type `production` asks for confirmation first (`--yes` in CI), see [Safety](/safety/).
 
-### Beyond options
+##### Beyond options
 
 The same commands exist for each resource (`lps acf pull`, `lps menu push`, `lps option diff`, ...), and three commands run them all at once:
 
@@ -146,6 +158,7 @@ See [Multi-Environment Workflow](/workflow/) for what each one covers.
 
 ## Next steps
 
+- [Safe by Default](/safety/): what Loopress never does to your site without asking
 - [Concepts](/concepts/): projects and environments, `--env`, dry runs, and how pull and push treat your files
 - [Multi-Environment Workflow](/workflow/): push, pull and compare everything at once, promote staging to production
 - Pick a feature from the sidebar: [ACF](/acf/), [Options](/options/), [Plugins](/plugins/), [REST routes](/routes/), [Composer](/composer/), and more
