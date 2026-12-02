@@ -8,6 +8,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const crypto = require('node:crypto')
 
 const root = path.resolve(__dirname, '..')
 
@@ -73,6 +74,36 @@ function stampRelease(entry) {
     throw new Error(`Could not find ${SOURCE_CHECKOUT_LINE} in loopress.php`)
   }
   return entry.replace(SOURCE_CHECKOUT_LINE, "define('LOOPRESS_SOURCE_CHECKOUT', false);")
+}
+
+// PHP-Scoper prefixes the bundled vendor/ (step 5a). A build-time tool only, nothing of it ships:
+// a pinned release phar rather than a require-dev package (no lockfile churn, no dependency
+// conflict with Psalm or Rector), downloaded once, checked against its sha256, cached.
+const PHP_SCOPER = {
+  version: '0.18.20',
+  sha256: '5e35e4a89ea53b2c70a19bfa8a856e4f9080aa12eb13a5bce650bb69d08eb122',
+}
+
+function sha256(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+}
+
+function phpScoperPhar() {
+  const cacheDir = path.join(root, '.build-cache')
+  const phar = path.join(cacheDir, `php-scoper-${PHP_SCOPER.version}.phar`)
+  if (fs.existsSync(phar) && sha256(phar) === PHP_SCOPER.sha256) return phar
+
+  fs.mkdirSync(cacheDir, { recursive: true })
+  const download = `${phar}.download`
+  const url = `https://github.com/humbug/php-scoper/releases/download/${PHP_SCOPER.version}/php-scoper.phar`
+  execFileSync('curl', ['-fsSL', '--retry', '3', '-o', download, url], { stdio: 'inherit' })
+  const actual = sha256(download)
+  if (actual !== PHP_SCOPER.sha256) {
+    fs.rmSync(download, { force: true })
+    throw new Error(`php-scoper.phar ${PHP_SCOPER.version}: sha256 ${actual}, expected ${PHP_SCOPER.sha256}`)
+  }
+  fs.renameSync(download, phar)
+  return phar
 }
 
 function run(cmd, args, cwd) {
@@ -187,6 +218,51 @@ if (require.main === module) {
     fs.copyFileSync(rootComposerLock, path.join(stageDir, 'composer.lock'))
   }
   run('composer', ['install', '--no-dev', '--no-interaction', '--prefer-dist', '--optimize-autoloader'], stageDir)
+
+  // 5a. Prefix every bundled library, Composer included, under LoopressVendor\ (scoper.inc.php):
+  // the autoload stack is shared by every plugin of a request, so an unprefixed copy lets another
+  // plugin's version of a library load in place of ours, or ours in place of theirs.
+  const wpExcludes = path.join(stageDir, '.wordpress-excludes.json')
+  const stubs = path.join(root, 'vendor', 'php-stubs', 'wordpress-stubs', 'wordpress-stubs.php')
+  fs.writeFileSync(wpExcludes, execFileSync('php', [path.join(root, 'scripts', 'wordpress-excludes.php'), stubs]))
+  execFileSync(
+    'php',
+    ['-d', 'memory_limit=2G', phpScoperPhar(), 'add-prefix', `--config=${path.join(root, 'scoper.inc.php')}`, '--force', '--no-interaction', '--quiet'],
+    { cwd: stageDir, stdio: 'inherit', env: { ...process.env, LOOPRESS_SCOPE_DIR: stageDir, LOOPRESS_WP_EXCLUDES: wpExcludes } },
+  )
+  const scopedDir = path.join(stageDir, '.scoped')
+  // Our own code is not run through PHP-Scoper (it reprints files and loses the phpcs annotations
+  // Plugin Check reads): prefix-src.php rewrites only its references to the bundled libraries.
+  run('php', [path.join(root, 'scripts', 'prefix-src.php'), 'LoopressVendor', path.join(stageDir, 'vendor', 'composer', 'installed.json'), path.join(stageDir, 'src'), path.join(stageDir, 'uninstall.php')], stageDir)
+  for (const entry of ['vendor', 'composer.json']) {
+    if (!fs.existsSync(path.join(scopedDir, entry))) continue
+    fs.rmSync(path.join(stageDir, entry), { recursive: true, force: true })
+    fs.renameSync(path.join(scopedDir, entry), path.join(stageDir, entry))
+  }
+  fs.rmSync(scopedDir, { recursive: true, force: true })
+  fs.rmSync(wpExcludes, { force: true })
+  // The scoped installed.json carries the prefixed namespaces: regenerate the autoloader from it.
+  run('composer', ['dump-autoload', '--no-dev', '--no-interaction', '--classmap-authoritative'], stageDir)
+  // Composer includes each `files` entry once per request, keyed by md5(package:path) in
+  // $GLOBALS['__composer_autoload_files']. Scoping keeps package and path, so another plugin's
+  // unprefixed copy of the same package (react/promise, php-di, sentry...) would make PHP skip our
+  // prefixed functions, or ours theirs. Re-key ours so the two copies are both included.
+  for (const file of ['autoload_static.php', 'autoload_files.php']) {
+    const filePath = path.join(stageDir, 'vendor', 'composer', file)
+    if (!fs.existsSync(filePath)) continue
+    const source = fs.readFileSync(filePath, 'utf8')
+    fs.writeFileSync(
+      filePath,
+      source.replace(/'([0-9a-f]{32})' =>/g, (_, id) => `'${crypto.createHash('md5').update(`LoopressVendor:${id}`).digest('hex')}' =>`),
+    )
+  }
+  // Fails the build if anything of ours is still in the global space another plugin shares:
+  // a new dependency, a Composer upgrade or a src/ reference the rewrite missed.
+  run('php', [path.join(root, 'scripts', 'check-scoped.php'), 'LoopressVendor', stageDir], stageDir)
+  // And that the scoped vendor works alone, with no other plugin around to mask a mistake (a
+  // shared class prefixed by accident only shows on a site where nothing else declares it).
+  const shipsComposer = !flavor.fullOnlyComposerPackages.includes('composer/composer')
+  run('php', [path.join(root, 'scripts', 'smoke-scoped.php'), 'LoopressVendor', stageDir, ...(shipsComposer ? ['--composer'] : [])], stageDir)
 
   // 5b. Block direct HTTP access to the bundled vendor/. wp-content/ is under the public
   // webroot, so without this vendor/composer/installed.json and installed.php hand the full

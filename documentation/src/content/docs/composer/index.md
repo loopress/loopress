@@ -16,6 +16,14 @@ Composer dependency management lets you manage PHP packages on your WordPress se
 - [Platform Diagnostics](/composer/diagnostics/): catches PHP version mismatches before they break an install
 - [Using packages in code snippets](/composer/using-in-snippets/): load the Composer autoloader from a snippet
 
+## Other plugins' copies of a library
+
+The libraries in your `composer.json` share PHP's class names with every other active plugin. If another plugin bundles a different major version of the same library without prefixing it, the first one loaded is used by both, which can break one of them. Loopress' own dependencies are prefixed and never take part in this. If it happens, align your constraint with the version that plugin bundles, or ask its author to prefix its dependencies.
+
+## Composer plugins
+
+Composer runs on the server without plugins: no Composer plugin from your `composer.json` is ever executed there. Packages of type `wordpress-plugin`, `wordpress-theme` and `wordpress-muplugin` still go where `extra.installer-paths` says, Loopress places them itself. A push that requires any other Composer plugin is refused with a message naming the package; `composer/installers` is accepted and stays inactive.
+
 ## Related
 
 - [Composer Packages in a WordPress REST API Route](/blog/composer-packages-wordpress-rest-api-route/)

@@ -10,3 +10,4 @@ infection.html
 assets/logo.svg
 .DS_Store
 .build-stage/
+.build-cache/
