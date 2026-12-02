@@ -36,7 +36,7 @@ class LoopressEnvironment
         return $this->loopressDir;
     }
 
-    // Merges the WPackagist + composer/installers scaffold into a composer.json array, leaving
+    // Merges the WPackagist repository + installer-paths scaffold into a composer.json array, leaving
     // everything else untouched. Returns the same array unchanged when nothing was missing, so
     // callers can cheaply detect whether a rewrite is needed.
     /**
@@ -59,13 +59,12 @@ class LoopressEnvironment
             $json['repositories']  = $repositories;
         }
 
-        // Only require composer/installers when `require` actually needs it: a wpackagist-*
-        // package, or a caller that already required it directly. Requiring it unconditionally
-        // installed (and in-process `include`d, as a Composer plugin) composer/installers on
-        // every single push, even a plain-library one with no plugins/themes involved.
-        $require = Narrow::map($json['require'] ?? []);
-        if ($this->requireNeedsInstallers($require) && ($require[self::INSTALLERS] ?? null) === null) {
-            $json = self::jsonSet($json, '^2.0', 'require', self::INSTALLERS);
+        // composer/installers never runs here (Composer runs with --no-plugins, WordPressPackageInstaller
+        // reads installer-paths), so an earlier scaffold's require and allow-plugins entry go.
+        if (self::jsonGet($json, 'require', self::INSTALLERS) !== null) {
+            $require = Narrow::map($json['require'] ?? null);
+            unset($require[self::INSTALLERS]);
+            $json['require'] = $require;
         }
 
         // Merge, don't replace: a client-supplied composer.json (via `lps composer push`) may
@@ -77,11 +76,16 @@ class LoopressEnvironment
             $json = self::jsonSet($json, $mergedPaths, 'extra', 'installer-paths');
         }
 
-        // composer/installers is itself a Composer plugin; Composer 2.2+ refuses to run any
-        // plugin that isn't explicitly trusted when running non-interactively, which every
-        // server-side sync does.
-        if (self::jsonGet($json, 'config', 'allow-plugins', self::INSTALLERS) !== true) {
-            return self::jsonSet($json, true, 'config', 'allow-plugins', self::INSTALLERS);
+        if (self::jsonGet($json, 'config', 'allow-plugins', self::INSTALLERS) !== null) {
+            $config       = Narrow::map($json['config'] ?? null);
+            $allowPlugins = Narrow::map($config['allow-plugins'] ?? null);
+            unset($allowPlugins[self::INSTALLERS]);
+            if ($allowPlugins === []) {
+                unset($config['allow-plugins']);
+            } else {
+                $config['allow-plugins'] = $allowPlugins;
+            }
+            $json['config'] = $config;
         }
 
         return $json;
@@ -117,19 +121,6 @@ class LoopressEnvironment
         $json[$key] = $path === [] ? $value : self::jsonSet(Narrow::map($json[$key] ?? []), $value, ...$path);
 
         return $json;
-    }
-
-    /** @param array<string, mixed> $requireMap */
-    private function requireNeedsInstallers(array $requireMap): bool
-    {
-        foreach (array_keys($requireMap) as $name) {
-            $name = (string) $name;
-            if ($name === self::INSTALLERS || str_starts_with($name, 'wpackagist-')) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     // `wpackagist-plugin/foo` -> wp-content/plugins/foo, `wpackagist-theme/bar` -> wp-content/themes/bar.
@@ -269,9 +260,8 @@ class LoopressEnvironment
         }
 
         // Migrate a composer.json created before Loopress managed WordPress.org plugins/themes
-        // through it: add the WPackagist repository, composer/installers, the installer-paths
-        // that land plugins/themes in wp-content/, and the plugin-trust entry Composer 2.2+
-        // needs to run composer/installers non-interactively. Same "flag, don't run" reasoning
+        // through it: add the WPackagist repository and the installer-paths
+        // that land plugins/themes in wp-content/, and drop the composer/installers leftovers. Same "flag, don't run" reasoning
         // as the autoload migration below: the caller with a ComposerRunner reinstalls.
         $scaffolded = $this->applyScaffold($json);
         if ($scaffolded !== $json) {

@@ -64,42 +64,14 @@ describe('composer init', () => {
     expect(readJson(dir, 'composer.json')).toEqual({kept: true})
   })
 
-  it('writes a composer.json wired to WPackagist', async () => {
+  it('writes a composer.json for libraries only: no installers, allow-plugins, installer-paths or WPackagist', async () => {
     const {cmd, logs} = make(false)
 
     await cmd.run()
 
-    const written = readJson(dir, 'composer.json')
-    expect(written).toEqual({
-      config: {
-        'allow-plugins': {'composer/installers': true},
-      },
-      extra: {
-        'installer-paths': {
-          '../plugins/{$name}/': ['type:wordpress-plugin'],
-          '../themes/{$name}/': ['type:wordpress-theme'],
-        },
-      },
-      name: 'loopress/site-dependencies',
-      repositories: [{type: 'composer', url: 'https://wpackagist.org'}],
-      require: {
-        'composer/installers': '^2.0',
-      },
-    })
+    expect(readJson(dir, 'composer.json')).toEqual({name: 'loopress/site-dependencies', require: {}})
     expect(logs.log).toHaveBeenCalledWith(`Wrote composer.json to ${join(dir, 'composer.json')}`)
-  })
-
-  // Regression test: composer/installers is itself a Composer plugin, and without this
-  // config key, Composer 2.2+ refuses to run it non-interactively (which every server-side
-  // `composer push` does), so the very first real push against this scaffold always 500d on
-  // Composer's own plugin-trust gate before ever touching a package (see e2e/composer-sync.spec.ts
-  // for the full round-trip against a real WordPress site).
-  it('allow-lists composer/installers so a real push does not hit Composer\'s plugin-trust gate', async () => {
-    const {cmd} = make(false)
-
-    await cmd.run()
-
-    expect(readJson(dir, 'composer.json')).toMatchObject({config: {'allow-plugins': {'composer/installers': true}}})
+    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('loopress.json'))
   })
 
   it('does not write anything on dry-run', async () => {
@@ -131,7 +103,7 @@ describe('composer init', () => {
 
     await cmd.run()
 
-    expect(readJson(dir, 'composer.json')).toMatchObject({require: {'composer/installers': '^2.0'}})
+    expect(readJson(dir, 'composer.json')).toMatchObject({name: 'loopress/site-dependencies'})
   })
 
   it('writes composer.json under rootDir', async () => {

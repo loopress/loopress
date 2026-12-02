@@ -13,8 +13,8 @@ use React\Promise\PromiseInterface;
 /**
  * Composer runs with --no-plugins, so it no longer checks allow-plugins itself: a package of type
  * composer-plugin would install as an inert library, silently. Refuse it instead, like Composer
- * refused a plugin missing from allow-plugins. composer/installers, which older scaffolds still
- * require, installs inert: Loopress' own WordPressPackageInstaller does its job.
+ * refused a plugin missing from allow-plugins. composer/installers is the one exception: WordPress.org
+ * plugins on WPackagist depend on it, so it is pulled in transitively and installs inert: Loopress' own WordPressPackageInstaller does its job.
  */
 final class ComposerPluginRefusal extends LibraryInstaller
 {

@@ -82,29 +82,13 @@ test('a project with both files lands an inactive plugin and a library on the si
   expect(installed.map((pkg) => pkg.name)).toContain('wpackagist-plugin/classic-editor')
 })
 
-// Regression coverage: `lps composer init`'s own generated scaffold requires `composer/installers`
-// for installer-paths to route wpackagist-plugin/* packages to the real wp-content/plugins/, but
-// didn't allow-list it. Composer 2.2+ refuses to run a non-allow-listed plugin non-interactively,
-// so every real push through this exact scaffold 500d before this fix, with:
-// "composer/installers contains a Composer plugin which is blocked by your allow-plugins config".
-//
-// Deliberately checks only for that specific message rather than a fully successful push
-// (deliberately requiring nothing beyond the scaffold's own default, `composer/installers` itself,
-// so this doesn't also depend on WordPress.org/wpackagist.org reachability, which turned out to be
-// unreliable from GitHub-hosted runners): on this shared e2e instance, where Yoast SEO is always
-// active, activating `composer/installers` after this fix hits a *separate*, unrelated, tracked
-// failure: a process-wide PHP class-autoloading collision between Loopress's in-process Composer
-// run and Yoast's own bundled (and stale) `composer/installers` classmap entry. Reproduced locally
-// by simply activating wordpress-seo and re-running this exact push, confirmed unrelated to this
-// bug or to CI specifically. A real success assertion here would make this test fail on that
-// separate, already-tracked issue instead of the one it's actually meant to guard.
-test('a fresh `composer init` scaffold does not hit the plugin-trust gate on a real push', async ({runCli}) => {
+// `lps composer init` writes libraries only, and a push of it succeeds on the site.
+test('a fresh `composer init` scaffold pushes', async ({runCli}) => {
   const initResult = await runCli(['composer', 'init'])
   expect(initResult.exitCode, initResult.stderr).toBe(0)
 
   const pushResult = await runCli(['composer', 'push'])
-  const output = pushResult.stderr || pushResult.stdout
-  expect(output).not.toContain('blocked by your allow-plugins config')
+  expect(pushResult.exitCode, pushResult.stderr || pushResult.stdout).toBe(0)
 })
 
 // Regression test (QA 7th-pass HIGH finding): LoopressEnvironment::writeComposerJson() used
@@ -179,9 +163,9 @@ test('composer rollback undoes the last push, reinstalling what it removed and r
   expect(after).not.toContain('psr/container')
 })
 
-// Only `composer/installers` is trusted as a Composer plugin (`allow-plugins` written by
-// LoopressEnvironment::applyScaffold()). Any other package of type `composer-plugin` must be refused
-// by Composer 2.2+ (non-interactive; the CLI wraps the message across lines), and the failed sync must put the previous manifests back.
+// Loopress runs no Composer plugin: a package of type `composer-plugin` is refused by
+// ComposerPluginRefusal (composer/installers excepted, WPackagist plugins depend on it), and the
+// failed sync must put the previous manifests back.
 test('a push of a Composer plugin other than composer/installers is refused and leaves the site manifests unchanged', async ({
   projectDir,
   request,

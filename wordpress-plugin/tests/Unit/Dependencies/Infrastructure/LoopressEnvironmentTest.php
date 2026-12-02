@@ -275,12 +275,7 @@ class LoopressEnvironmentTest extends TestCase
         $this->assertSame([['type' => 'composer', 'url' => 'https://wpackagist.org']], $json['repositories']);
         $this->assertArrayHasKey('../plugins/{$name}/', self::arrayAt($json, 'extra', 'installer-paths'));
         $this->assertArrayHasKey('../themes/{$name}/', self::arrayAt($json, 'extra', 'installer-paths'));
-        $this->assertTrue(self::at($json, 'config', 'allow-plugins', 'composer/installers'));
-
-        // composer/installers itself is only required once something actually needs it (a
-        // wpackagist-* package): requiring it unconditionally installed it, and in-process
-        // `include`d it as a Composer plugin, on *every* site, even one with no plugins/themes
-        // ever pushed. See LoopressEnvironment::applyScaffold().
+        $this->assertNull(LoopressEnvironment::jsonGet($json, 'config', 'allow-plugins', 'composer/installers'));
         $this->assertArrayNotHasKey('composer/installers', Narrow::map($json['require'] ?? null));
     }
 
@@ -299,18 +294,17 @@ class LoopressEnvironmentTest extends TestCase
         $migrated = $env2->readComposerJson();
 
         $this->assertSame([['type' => 'composer', 'url' => 'https://wpackagist.org']], $migrated['repositories']);
-        $this->assertTrue(self::at($migrated, 'config', 'allow-plugins', 'composer/installers'));
+        $this->assertNull(LoopressEnvironment::jsonGet($migrated, 'config', 'allow-plugins', 'composer/installers'));
         $this->assertArrayNotHasKey('composer/installers', Narrow::map($migrated['require'] ?? null));
     }
 
-    public function test_ensureInitialized_migration_keeps_installers_required_when_a_wpackagist_package_is_already_present(): void
+    public function test_ensureInitialized_migration_removes_installers_left_by_an_earlier_scaffold(): void
     {
         $env = new LoopressEnvironment();
         $env->ensureInitialized();
         $json = $env->readComposerJson();
-        $config = self::arrayAt($json, 'config');
-        unset($json['repositories'], $json['extra'], $config['allow-plugins']);
-        $json['config'] = $config;
+        $json = LoopressEnvironment::jsonSet($json, '^2.0', 'require', 'composer/installers');
+        $json = LoopressEnvironment::jsonSet($json, true, 'config', 'allow-plugins', 'composer/installers');
         $json = LoopressEnvironment::jsonSet($json, '9.4.2', 'require', 'wpackagist-plugin/woocommerce');
         $this->writeLegacyComposerJson($env, $json);
 
@@ -318,7 +312,9 @@ class LoopressEnvironmentTest extends TestCase
         $env2->ensureInitialized();
         $migrated = $env2->readComposerJson();
 
-        $this->assertSame('^2.0', self::at($migrated, 'require', 'composer/installers'));
+        $this->assertArrayNotHasKey('composer/installers', Narrow::map($migrated['require'] ?? null));
+        $this->assertNull(LoopressEnvironment::jsonGet($migrated, 'config', 'allow-plugins', 'composer/installers'));
+        $this->assertSame('9.4.2', self::at($migrated, 'require', 'wpackagist-plugin/woocommerce'));
     }
 
     public function test_applyScaffold_is_idempotent(): void
@@ -328,20 +324,25 @@ class LoopressEnvironmentTest extends TestCase
         $this->assertSame($once, $env->applyScaffold($once));
     }
 
-    public function test_applyScaffold_does_not_require_installers_without_a_wpackagist_package(): void
-    {
-        $env = new LoopressEnvironment();
-        $result = $env->applyScaffold(['require' => ['monolog/monolog' => '^3.0']]);
-
-        $this->assertArrayNotHasKey('composer/installers', self::arrayAt($result, 'require'));
-    }
-
-    public function test_applyScaffold_requires_installers_when_a_wpackagist_package_is_present(): void
+    public function test_applyScaffold_never_requires_installers(): void
     {
         $env = new LoopressEnvironment();
         $result = $env->applyScaffold(['require' => ['wpackagist-plugin/woocommerce' => '9.4.2']]);
 
-        $this->assertSame('^2.0', self::at($result, 'require', 'composer/installers'));
+        $this->assertArrayNotHasKey('composer/installers', self::arrayAt($result, 'require'));
+        $this->assertNull(LoopressEnvironment::jsonGet($result, 'config', 'allow-plugins', 'composer/installers'));
+    }
+
+    public function test_applyScaffold_removes_installers_and_its_allow_plugins_entry(): void
+    {
+        $env = new LoopressEnvironment();
+        $result = $env->applyScaffold([
+            'require' => ['composer/installers' => '^2.0', 'monolog/monolog' => '^3.0'],
+            'config'  => ['allow-plugins' => ['composer/installers' => true, 'other/plugin' => true]],
+        ]);
+
+        $this->assertSame(['monolog/monolog' => '^3.0'], self::arrayAt($result, 'require'));
+        $this->assertSame(['other/plugin' => true], self::arrayAt($result, 'config', 'allow-plugins'));
     }
 
     public function test_applyScaffold_keeps_an_existing_wpackagist_repository(): void
