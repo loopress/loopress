@@ -194,7 +194,7 @@ describe('composer push', () => {
       'Run `lps composer pull` to update your local composer.json and composer.lock.',
     ])
     expect(post).toHaveBeenCalledWith('loopress/v1/composer/sync', expect.objectContaining({force: true, lock: '{"packages":[]}'}), {timeoutMs: 600_000})
-    expect(result).toEqual({hasLock: true, lockDrift: [{from: null, name: 'psr/log', to: '3.0.0'}], packageCount: 2, status: 'success'})
+    expect(result).toEqual({collisions: [], hasLock: true, lockDrift: [{from: null, name: 'psr/log', to: '3.0.0'}], packageCount: 2, status: 'success'})
     expect(cmd.deployments).toEqual(['success'])
   })
 
@@ -205,7 +205,7 @@ describe('composer push', () => {
 
     const result = await cmd.run()
 
-    expect(result).toEqual({hasLock: false, lockDrift: [], packageCount: 0, status: 'success'})
+    expect(result).toEqual({collisions: [], hasLock: false, lockDrift: [], packageCount: 0, status: 'success'})
     expect(logs.log).toHaveBeenCalledWith('Pushing composer.json (0 packages) to https://acme.com')
     expect(logs.log).not.toHaveBeenCalledWith('')
     expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('composer.lock sent'))
@@ -216,7 +216,7 @@ describe('composer push', () => {
     writeFileSync(join(dir, 'composer.lock'), '{}')
     const {cmd} = make(true)
 
-    await expect(cmd.run()).resolves.toEqual({hasLock: true, lockDrift: [], packageCount: 0, status: 'dry-run'})
+    await expect(cmd.run()).resolves.toEqual({collisions: [], hasLock: true, lockDrift: [], packageCount: 0, status: 'dry-run'})
   })
 
   it('uses the exact collision and timeout messages', async () => {
@@ -240,5 +240,46 @@ describe('composer push', () => {
     post.mockRejectedValue(new Error('composer blew up'))
 
     await expect(cmd.run()).rejects.toThrow(/^composer blew up$/u)
+  })
+
+  it('warns when another plugin serves a library just installed, and still succeeds', async () => {
+    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'guzzlehttp/guzzle': '^7.0'}}))
+    const {cmd, get, logs} = make(false)
+    const collision = {
+      class: String.raw`GuzzleHttp\Client`,
+      file: 'wp-content/plugins/other/vendor/guzzlehttp/guzzle/src/Client.php',
+      owner: 'plugin "Other"',
+      ownerVersion: null,
+      package: 'guzzlehttp/guzzle',
+      version: '7.9.2',
+    }
+    get.mockImplementation(async (path: string) =>
+      path === 'loopress/v1/composer/diagnostics' ? {collisions: [collision, {package: 'malformed'}]} : {composerJson: '{"require":{}}'},
+    )
+    const warn = vi.spyOn(cmd, 'warn').mockImplementation((message) => message)
+
+    const result = await cmd.run()
+
+    expect(result).toMatchObject({collisions: [collision], status: 'success'})
+    expect(warn).toHaveBeenCalledWith('A library is served by another copy on this site:')
+    expect(logs.log).toHaveBeenCalledWith(
+      String.raw`  guzzlehttp/guzzle 7.9.2: GuzzleHttp\Client is served by plugin "Other" (unknown version, wp-content/plugins/other/vendor/guzzlehttp/guzzle/src/Client.php), so your hooks and routes run that copy.`,
+    )
+    expect(cmd.deployments).toEqual(['success'])
+  })
+
+  it('says nothing about collisions when the diagnostics cannot be read', async () => {
+    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'guzzlehttp/guzzle': '^7.0'}}))
+    const {cmd, get} = make(false)
+    get.mockImplementation(async (path: string) => {
+      if (path === 'loopress/v1/composer/diagnostics') throw new Error('Endpoint not found (404).')
+      return {composerJson: '{"require":{}}'}
+    })
+    const warn = vi.spyOn(cmd, 'warn')
+
+    const result = await cmd.run()
+
+    expect(result).toMatchObject({collisions: [], status: 'success'})
+    expect(warn).not.toHaveBeenCalled()
   })
 })

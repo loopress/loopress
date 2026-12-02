@@ -26,6 +26,12 @@ The platform PHP version in `wp-content/loopress/composer.json` does not match t
 
 > `config.platform.php` is 8.1 but the server is running PHP 8.2. Packages may be installed for the wrong PHP version.
 
+### A library served by another plugin's copy
+
+A library of your `composer.json` whose classes come from another copy, usually another plugin's own `vendor/`: your hooks and routes run that version, not the one Composer installed. See [Other plugins' copies of a library](/composer/#other-plugins-copies-of-a-library). The `collisions` field of the REST answer lists each one with the class checked, the file serving it, the plugin and its version (`null` when that copy does not say).
+
+**Detected issue code:** `library_collision`
+
 ## Fixing a detected issue
 
 Click the **Set to PHP x.x.x** button in the banner. This updates `config.platform.php` in `wp-content/loopress/composer.json` to match the currently running PHP version. The button is hidden when `DISALLOW_FILE_MODS` is set, see [read-only mode](/composer/admin-ui/#production-sites-and-read-only-mode).
@@ -43,7 +49,8 @@ The diagnostics data is exposed at `GET /wp-json/loopress/v1/composer/diagnostic
       "code": "platform_php_mismatch",
       "message": "config.platform.php is 8.1.0 but the server is running PHP 8.2.29..."
     }
-  ]
+  ],
+  "collisions": []
 }
 ```
 

@@ -44,6 +44,8 @@ The server always resolves `composer.json` itself, against its own Packagist and
 
 If a local `composer.lock` is present it is still sent, but only so the server can report which of your pinned versions its own resolution moved. The command prints that drift and tells you to run `lps composer pull` to bring the server-resolved `composer.lock` back down.
 
+Once Composer is done, the command checks, in a new request, which file serves the classes of each library. When another plugin's copy answers first, it prints a warning naming the plugin and both versions, see [Other plugins' copies of a library](/composer/#other-plugins-copies-of-a-library). The push still succeeds.
+
 The command waits for the server-side Composer run to finish, up to 10 minutes. A cold run with many packages can take a while: this is expected. If the call does time out, Composer may still be running on the server, so check the site before retrying.
 
 **Example output:**
