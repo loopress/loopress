@@ -32,7 +32,7 @@ if ($step === false) {
     exit(0);
 }
 if ($step === 'site') {
-    require $project . '/vendor/autoload.php';
+    require_once $project . '/vendor/autoload.php';
     if (!class_exists(\Composer\InstalledVersions::class)) {
         fwrite(STDERR, "the site's generated autoloader does not load on its own\n");
         exit(1);
@@ -46,7 +46,7 @@ if ($step === 'site') {
     }
     exit(0);
 }
-require $stage . '/vendor/autoload.php';
+require_once $stage . '/vendor/autoload.php';
 foreach (['Composer\Autoload\ClassLoader', 'Composer\InstalledVersions'] as $shared) {
     if (!class_exists($shared)) {
         fwrite(STDERR, "{$shared} does not resolve under its real name\n");

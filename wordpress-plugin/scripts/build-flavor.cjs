@@ -84,6 +84,11 @@ const PHP_SCOPER = {
   sha256: '5e35e4a89ea53b2c70a19bfa8a856e4f9080aa12eb13a5bce650bb69d08eb122',
 }
 
+// A new 32-hex key for one of our `files` autoload entries (step 5a): only its uniqueness matters.
+function rekeyFileIdentifier(id) {
+  return crypto.createHash('sha256').update(`LoopressVendor:${id}`).digest('hex').slice(0, 32)
+}
+
 function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 }
@@ -96,7 +101,7 @@ function phpScoperPhar() {
   fs.mkdirSync(cacheDir, { recursive: true })
   const download = `${phar}.download`
   const url = `https://github.com/humbug/php-scoper/releases/download/${PHP_SCOPER.version}/php-scoper.phar`
-  execFileSync('curl', ['-fsSL', '--retry', '3', '-o', download, url], { stdio: 'inherit' })
+  run('curl', ['-fsSL', '--retry', '3', '-o', download, url], root)
   const actual = sha256(download)
   if (actual !== PHP_SCOPER.sha256) {
     fs.rmSync(download, { force: true })
@@ -106,8 +111,27 @@ function phpScoperPhar() {
   return phar
 }
 
-function run(cmd, args, cwd) {
-  execFileSync(cmd, args, { cwd, stdio: 'inherit' })
+// The WordPress symbols PHP-Scoper must leave global come from php-stubs/wordpress-stubs, a dev
+// dependency. CI packs without the dev vendor/, so install the locked version into the cache then.
+function wordpressStubs() {
+  const fromDevVendor = path.join(root, 'vendor', 'php-stubs', 'wordpress-stubs', 'wordpress-stubs.php')
+  if (fs.existsSync(fromDevVendor)) return fromDevVendor
+
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'composer.lock'), 'utf8'))
+  const locked = (lock['packages-dev'] || []).find((p) => p.name === 'php-stubs/wordpress-stubs')
+  if (!locked) throw new Error('php-stubs/wordpress-stubs is not in composer.lock')
+  const dir = path.join(root, '.build-cache', `wordpress-stubs-${locked.version}`)
+  const stubs = path.join(dir, 'vendor', 'php-stubs', 'wordpress-stubs', 'wordpress-stubs.php')
+  if (!fs.existsSync(stubs)) {
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'composer.json'), JSON.stringify({ require: { 'php-stubs/wordpress-stubs': locked.version } }))
+    run('composer', ['install', '--no-interaction', '--no-plugins', '--no-scripts', '--prefer-dist'], dir)
+  }
+  return stubs
+}
+
+function run(cmd, args, cwd, options = {}) {
+  return execFileSync(cmd, args, { cwd, stdio: 'inherit', ...options })
 }
 
 // Guarded so the file can be `require()`d (e.g. from tests, to reuse deriveFullOnlyFeatures)
@@ -223,12 +247,12 @@ if (require.main === module) {
   // the autoload stack is shared by every plugin of a request, so an unprefixed copy lets another
   // plugin's version of a library load in place of ours, or ours in place of theirs.
   const wpExcludes = path.join(stageDir, '.wordpress-excludes.json')
-  const stubs = path.join(root, 'vendor', 'php-stubs', 'wordpress-stubs', 'wordpress-stubs.php')
-  fs.writeFileSync(wpExcludes, execFileSync('php', [path.join(root, 'scripts', 'wordpress-excludes.php'), stubs]))
-  execFileSync(
+  fs.writeFileSync(wpExcludes, run('php', [path.join(root, 'scripts', 'wordpress-excludes.php'), wordpressStubs()], root, { stdio: ['ignore', 'pipe', 'inherit'] }))
+  run(
     'php',
     ['-d', 'memory_limit=2G', phpScoperPhar(), 'add-prefix', `--config=${path.join(root, 'scoper.inc.php')}`, '--force', '--no-interaction', '--quiet'],
-    { cwd: stageDir, stdio: 'inherit', env: { ...process.env, LOOPRESS_SCOPE_DIR: stageDir, LOOPRESS_WP_EXCLUDES: wpExcludes } },
+    stageDir,
+    { env: { ...process.env, LOOPRESS_SCOPE_DIR: stageDir, LOOPRESS_WP_EXCLUDES: wpExcludes } },
   )
   const scopedDir = path.join(stageDir, '.scoped')
   // Our own code is not run through PHP-Scoper (it reprints files and loses the phpcs annotations
@@ -253,7 +277,7 @@ if (require.main === module) {
     const source = fs.readFileSync(filePath, 'utf8')
     fs.writeFileSync(
       filePath,
-      source.replace(/'([0-9a-f]{32})' =>/g, (_, id) => `'${crypto.createHash('md5').update(`LoopressVendor:${id}`).digest('hex')}' =>`),
+      source.replace(/'([0-9a-f]{32})' =>/g, (_, id) => `'${rekeyFileIdentifier(id)}' =>`),
     )
   }
   // Fails the build if anything of ours is still in the global space another plugin shares:

@@ -10,6 +10,7 @@ use Composer\Factory;
 use Composer\IO\NullIO;
 use Composer\Package\Package;
 use Composer\Repository\InstalledArrayRepository;
+use Loopress\Dependencies\Exception\ComposerPluginRefusedException;
 use Loopress\Dependencies\Infrastructure\ComposerPluginRefusal;
 use Loopress\Dependencies\Infrastructure\WordPressPackageInstaller;
 use PHPUnit\Framework\TestCase;
@@ -108,7 +109,7 @@ class WordPressPackageInstallerTest extends TestCase
         $composer->setDownloadManager($downloads);
         $refusal = new ComposerPluginRefusal(new NullIO(), $composer);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(ComposerPluginRefusedException::class);
         $this->expectExceptionMessageMatches('/phpstan\/extension-installer contains a Composer plugin which is blocked[\s\S]*allow-plugins config/');
 
         $refusal->download($this->package('phpstan/extension-installer', 'composer-plugin'));
@@ -118,7 +119,7 @@ class WordPressPackageInstallerTest extends TestCase
     {
         $refusal = new ComposerPluginRefusal(new NullIO(), $this->composer([]));
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(ComposerPluginRefusedException::class);
 
         $refusal->install(new InstalledArrayRepository(), $this->package('phpstan/extension-installer', 'composer-plugin'));
     }
@@ -128,7 +129,7 @@ class WordPressPackageInstallerTest extends TestCase
         $refusal = new ComposerPluginRefusal(new NullIO(), $this->composer([]));
         $initial = $this->package('phpstan/extension-installer', 'composer-plugin');
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(ComposerPluginRefusedException::class);
 
         $refusal->update(new InstalledArrayRepository([$initial]), $initial, $this->package('phpstan/extension-installer', 'composer-plugin', '2.0.0'));
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Dependencies\Infrastructure;
 
 use Composer\Installer\LibraryInstaller;
+use Loopress\Dependencies\Exception\ComposerPluginRefusedException;
 use Composer\Package\PackageInterface;
 use Composer\Repository\InstalledRepositoryInterface;
 use React\Promise\PromiseInterface;
@@ -55,7 +56,7 @@ final class ComposerPluginRefusal extends LibraryInstaller
         }
 
         // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Composer output, not HTML.
-        throw new \RuntimeException(
+        throw new ComposerPluginRefusedException(
             "{$name} contains a Composer plugin which is blocked on the server: Loopress never runs Composer plugins, "
             . "only composer/installers is in its allow-plugins config. Remove {$name} from composer.json.",
         );

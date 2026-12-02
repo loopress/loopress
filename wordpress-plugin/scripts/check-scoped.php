@@ -37,7 +37,11 @@ foreach ($files as $file) {
                 $pendingNs = false;
                 $top       = 0;
             }
-            $depth += $t === '{' ? 1 : ($t === '}' ? -1 : 0);
+            if ($t === '{') {
+                $depth++;
+            } elseif ($t === '}') {
+                $depth--;
+            }
             if ($t === '{' && $pendingNs) {
                 $pendingNs = false;
                 $top       = $depth;

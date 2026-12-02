@@ -3,7 +3,7 @@
 // (already a dev dependency), so PHP-Scoper never prefixes a reference to WordPress.
 // Usage: php scripts/wordpress-excludes.php <wordpress-stubs.php> > <out.json>
 $before = ['classes' => array_merge(get_declared_classes(), get_declared_interfaces(), get_declared_traits())];
-require $argv[1];
+require_once $argv[1];
 $classes = array_values(array_diff(array_merge(get_declared_classes(), get_declared_interfaces(), get_declared_traits()), $before['classes']));
 echo json_encode([
     'classes'   => $classes,
