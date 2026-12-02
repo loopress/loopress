@@ -22,6 +22,7 @@ class ComposerService
         private readonly ComposerRunner $composerRunner,
         private readonly PackagistClient $packagistClient,
         private readonly ClientInterface $httpClient,
+        private readonly LibraryCollisionDetector $collisionDetector,
     ) {}
 
     /** @return array<int, array<string, mixed>>|null */
@@ -131,7 +132,7 @@ class ComposerService
         return $result['output'];
     }
 
-    /** @return array{php_version: string, platform_php: mixed, issues: list<array{code: string, message: string}>} */
+    /** @return array{php_version: string, platform_php: mixed, issues: list<array{code: string, message: string}>, collisions: list<array{package: string, version: string, class: string, file: string, owner: string, ownerVersion: ?string}>} */
     public function getDiagnostics(): array
     {
         $this->ensureInitialized();
@@ -160,11 +161,63 @@ class ComposerService
             ];
         }
 
+        $collisions = $this->detectCollisions();
+        foreach ($collisions as $collision) {
+            $issues[] = [
+                'code'    => 'library_collision',
+                'message' => $this->collisionMessage($collision),
+            ];
+        }
+
         return [
             'php_version'  => $phpVersion,
             'platform_php' => $platformPhp,
             'issues'       => $issues,
+            'collisions'   => $collisions,
         ];
+    }
+
+    /** @return list<array{package: string, version: string, class: string, file: string, owner: string, ownerVersion: ?string}> */
+    private function detectCollisions(): array
+    {
+        if ($this->environment->getAutoloadPath() === null) {
+            return [];
+        }
+
+        // Read with constant(): the static analysers know WP_CONTENT_DIR, not WP_PLUGIN_DIR.
+        $pluginDir = defined('WP_PLUGIN_DIR') ? constant('WP_PLUGIN_DIR') : null;
+
+        try {
+            return $this->collisionDetector->detect(
+                $this->environment->getLoopressDir() . 'vendor',
+                is_string($pluginDir) ? $pluginDir : WP_CONTENT_DIR . '/plugins',
+                static function (string $slug): ?string {
+                    if (!function_exists('get_plugins')) {
+                        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+                    }
+                    foreach (get_plugins() as $file => $plugin) {
+                        if (str_starts_with((string) $file, $slug . '/')) {
+                            return Narrow::string($plugin['Name'] ?? '', $slug);
+                        }
+                    }
+
+                    return null;
+                },
+            );
+        } catch (\Throwable $e) {
+            // A report only: a library that fails to load here must not break the diagnostics.
+            error_log('Loopress composer: library collision check failed: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+
+            return [];
+        }
+    }
+
+    /** @param array{package: string, version: string, class: string, file: string, owner: string, ownerVersion: ?string} $collision */
+    private function collisionMessage(array $collision): string
+    {
+        $theirs = $collision['ownerVersion'] ?? 'unknown version';
+
+        return "{$collision['package']} {$collision['version']} from composer.json is not the copy this site runs: {$collision['class']} is served by {$collision['owner']} ({$theirs}, {$collision['file']}). Hooks and routes using this library run that copy. Require a version range both accept, or see \"Other plugins' copies of a library\" in the Composer documentation.";
     }
 
     // LoopressEnvironment::ensureVendorDir() writes a .htaccess denying access to vendor/, but

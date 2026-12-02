@@ -1,6 +1,7 @@
 import {configManager} from '../config/project-config.manager.js'
 import {LoopressCommand} from '../lib/base.js'
 import {type SiteCapabilities} from '../lib/capabilities.js'
+import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT} from '../lib/library-collisions.js'
 import {errorMessage} from '../lib/narrow.js'
 import {formatRuntimeError, HOOK_FILES_RESOURCE, type RuntimeError} from '../lib/php-files-command.js'
 import {findTempAdmins} from '../lib/temp-admin.js'
@@ -8,7 +9,7 @@ import {isApplicationPasswordsDisabled, isFirewallBlock, isForbiddenError, isNot
 import {diagnoseWpSite} from '../lib/wp-site-diagnostic.js'
 import {pluralize} from '../utils/pluralize.js'
 
-export type DoctorCheck = {message?: string; ok: boolean; title: string}
+export type DoctorCheck = {message?: string; ok: boolean; title: string; warning?: boolean}
 
 export type DoctorResult = {
   capabilities?: SiteCapabilities | undefined
@@ -76,6 +77,7 @@ export default class Doctor extends LoopressCommand {
           if (isInstalled) capabilities = await this.checkCapabilities()
           await this.checkLeftoverTempAdmins()
           await this.checkHookErrors()
+          await this.checkLibraryCollisions(capabilities)
         }
       } else {
         this.checks.push({
@@ -193,6 +195,24 @@ export default class Doctor extends LoopressCommand {
 
       return Promise.resolve()
     })
+  }
+
+  // A warning, not a failure: the site works, only with another plugin's copy of a library.
+  private async checkLibraryCollisions(capabilities: SiteCapabilities | undefined): Promise<void> {
+    if (!capabilities?.modules.includes('dependencies')) return // Loopress Light installs no libraries
+
+    const title = 'Composer libraries served by their own copy'
+    const collisions = await fetchLibraryCollisions(this.wp)
+    if (collisions.length === 0) {
+      this.checks.push({ok: true, title})
+      this.out(`✓ ${title}`)
+      return
+    }
+
+    const message = [...collisions.map((collision) => formatLibraryCollision(collision)), LIBRARY_COLLISION_HINT].join('\n  ')
+    this.checks.push({message, ok: true, title, warning: true})
+    this.out(`! ${title}`)
+    this.out(`  ${message}`)
   }
 
   private out(message: string): void {

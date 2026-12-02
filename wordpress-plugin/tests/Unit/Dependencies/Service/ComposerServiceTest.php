@@ -10,6 +10,7 @@ use Loopress\Dependencies\Infrastructure\ComposerRunner;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Dependencies\Infrastructure\PackagistClient;
 use Loopress\Dependencies\Service\ComposerService;
+use Loopress\Dependencies\Service\LibraryCollisionDetector;
 use Loopress\Tests\Stubs\FakeHttpClient;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -50,6 +51,7 @@ class ComposerServiceTest extends TestCase
             $this->runner,
             $this->packagist,
             $this->httpClient,
+            new LibraryCollisionDetector(),
         );
     }
 

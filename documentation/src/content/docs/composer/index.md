@@ -20,6 +20,15 @@ Composer dependency management lets you manage PHP packages on your WordPress se
 
 The libraries in your `composer.json` share PHP's class names with every other active plugin. If another plugin bundles a different major version of the same library without prefixing it, the first one loaded is used by both, which can break one of them. Loopress' own dependencies are prefixed and never take part in this. If it happens, align your constraint with the version that plugin bundles, or ask its author to prefix its dependencies.
 
+Loopress tells you when it happens. After `lps composer push`, and in `lps doctor`, it checks which file serves the classes of each library of your `composer.json`. When it is another plugin's copy, both print a warning naming the plugin, its version and yours, for example:
+
+```console
+ ›   Warning: A library is served by another copy on this site:
+  guzzlehttp/guzzle 7.9.2: GuzzleHttp\Client is served by plugin "Acme Forms" (6.5.8, wp-content/plugins/acme-forms/vendor/guzzlehttp/guzzle/src/Client.php), so your hooks and routes run that copy.
+```
+
+A warning only: the push succeeds and the doctor does not fail. The check reads what PHP would load in that request, without loading the library: an autoloader that is not Composer's is seen only through the classes it already loaded. The same warning shows in [Platform Diagnostics](/composer/diagnostics/) and in Site Health.
+
 ## Composer plugins
 
 Composer runs on the server without plugins: no Composer plugin from your `composer.json` is ever executed there. Packages of type `wordpress-plugin`, `wordpress-theme` and `wordpress-muplugin` still go where `extra.installer-paths` says, Loopress places them itself. A push that requires any other Composer plugin is refused with a message naming the package. `composer/installers` is the one exception, since many WordPress.org plugins depend on it: it installs in `vendor/` and does nothing. You never need to require it yourself, and an old `composer/installers` entry in a site's `composer.json` is removed on the next push. A package of another type (a `wordpress-dropin`, another framework's) is installed in `vendor/`.

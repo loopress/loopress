@@ -3,6 +3,7 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
+import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT, type LibraryCollision} from '../../lib/library-collisions.js'
 import {composerProvider} from '../../lib/lockfile-rollback.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {PushCommand} from '../../lib/push-command.js'
@@ -16,6 +17,7 @@ import {
 } from '../../utils/plugin-sync.js'
 
 type PushResult = {
+  collisions: LibraryCollision[]
   hasLock: boolean
   lockDrift: LockDriftEntry[]
   packageCount: number
@@ -60,7 +62,7 @@ export default class ComposerPush extends PushCommand {
     this.log(`Pushing composer.json (${packageCount} ${packageCount === 1 ? 'package' : 'packages'}) to ${url}`)
     if (lock) this.log('  + composer.lock sent for drift comparison (the server resolves versions from composer.json)')
 
-    if (this.dryRun) return {hasLock, lockDrift: [], packageCount, status: 'dry-run'}
+    if (this.dryRun) return {collisions: [], hasLock, lockDrift: [], packageCount, status: 'dry-run'}
 
     const beforeState = await this.readStateForSnapshot(composerProvider)
     this.log('Running Composer on the server, this can take a few minutes...')
@@ -90,10 +92,26 @@ export default class ComposerPush extends PushCommand {
     const lockDrift = response.lockDrift ?? []
     this.reportLockDrift(lockDrift)
 
+    // Read in a new request: the one that ran Composer still has the previous vendor/ loaded.
+    const collisions = await fetchLibraryCollisions(this.wp)
+    this.reportCollisions(collisions)
+
     await this.writeAfterPushSnapshot(composerProvider, '', beforeState)
     await this.recordSuccess()
 
-    return {hasLock, lockDrift, packageCount, status: 'success'}
+    return {collisions, hasLock, lockDrift, packageCount, status: 'success'}
+  }
+
+  // Another plugin's copy of a library answers first, so the version just installed is not the
+  // one hooks and routes run. A warning: the push itself succeeded.
+  private reportCollisions(collisions: LibraryCollision[]): void {
+    if (collisions.length === 0) return
+
+    this.log('')
+    const subject = collisions.length === 1 ? 'A library is' : `${collisions.length} libraries are`
+    this.warn(`${subject} served by another copy on this site:`)
+    for (const collision of collisions) this.log(`  ${formatLibraryCollision(collision)}`)
+    this.log(LIBRARY_COLLISION_HINT)
   }
 
   // The server resolves composer.json from scratch and never installs from the uploaded lock,

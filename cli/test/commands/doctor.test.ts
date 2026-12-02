@@ -4,7 +4,7 @@ import Doctor from '../../src/commands/doctor.js'
 import {configManager} from '../../src/config/project-config.manager.js'
 import {diagnoseWpSite} from '../../src/lib/wp-site-diagnostic.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
-import {makeCapabilities, stubCapabilities} from '../helpers/capabilities.js'
+import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv, makeListedProject, withoutToken} from '../helpers/project-fixtures.js'
 
@@ -301,6 +301,45 @@ describe('doctor', () => {
 
       expect(result.ok).toBe(true)
       expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Hooks load and run'))
+    })
+  })
+
+  describe('library collisions', () => {
+    const collision = {
+      class: String.raw`GuzzleHttp\Client`,
+      file: 'wp-content/plugins/other/vendor/guzzlehttp/guzzle/src/Client.php',
+      owner: 'plugin "Other"',
+      ownerVersion: '6.5.8',
+      package: 'guzzlehttp/guzzle',
+      version: '7.9.2',
+    }
+
+    it('warns, naming the plugin and both versions, without failing the run', async () => {
+      const {cmd, get, logs} = make()
+      get.mockImplementation(async (path) => (path === 'loopress/v1/composer/diagnostics' ? {collisions: [collision], issues: []} : {}))
+
+      const result = await cmd.run()
+
+      expect(result.ok).toBe(true)
+      expect(process.exitCode).toBeUndefined()
+      expect(logs.log).toHaveBeenCalledWith('! Composer libraries served by their own copy')
+      expect(logs.log).toHaveBeenCalledWith(
+        expect.stringContaining(String.raw`guzzlehttp/guzzle 7.9.2: GuzzleHttp\Client is served by plugin "Other" (6.5.8, wp-content/plugins/other/vendor/guzzlehttp/guzzle/src/Client.php)`),
+      )
+      expect(result.checks).toContainEqual(expect.objectContaining({ok: true, title: 'Composer libraries served by their own copy', warning: true}))
+    })
+
+    it('passes when no library is shadowed, and skips the check on Loopress Light', async () => {
+      const full = make()
+      full.get.mockResolvedValue({collisions: []})
+      await full.cmd.run()
+      expect(full.logs.log).toHaveBeenCalledWith('✓ Composer libraries served by their own copy')
+
+      const light = make()
+      stubCapabilities(light.cmd, makeLightCapabilities())
+      light.get.mockResolvedValue({})
+      await light.cmd.run()
+      expect(light.get).not.toHaveBeenCalledWith('loopress/v1/composer/diagnostics')
     })
   })
 })
