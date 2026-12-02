@@ -24,6 +24,24 @@ Compared with a shortcode in a hook, a block:
 
 `render.php` is PHP that runs on the site, so dynamic blocks are part of Loopress Full, like hooks.
 
+For the other resources that ship code or HTML, see [Which one to use](/which-one/).
+
+## Quick example
+
+```bash
+# 1. Write the block (block.json and render.php, see File format below)
+mkdir -p blocks/featured-scenes
+
+# 2. Place it in a template or a page: add this line to your existing
+#    theme/templates/archive-interactive-scenes.html, inside its current markup
+#    (a new file would replace the inherited archive template, listing included)
+#    <!-- wp:loopress/featured-scenes {"limit":3} /-->
+
+# 3. Commit and deploy (lps push sends blocks before templates and pages)
+git add blocks/ theme/ && git commit -m "feat: featured scenes block"
+lps block push && lps theme template push
+```
+
 ## File format
 
 ```
@@ -90,28 +108,19 @@ A helper shared by several blocks belongs in a [hook](/hooks/) file: hooks load 
 
 Plain files, served as they are. Loopress doesn't build anything: a block that needs a bundler builds before `lps block push`. `view.js` is loaded as an ES module on the pages where the block renders. It can't import WordPress script modules such as `@wordpress/interactivity`: a block folder has no `view.asset.php` to declare them.
 
-## Typical workflow
+## Behavior
 
-```bash
-# 1. Write the block (block.json and render.php above)
-mkdir -p blocks/featured-scenes
-
-# 2. Place it in a template or a page
-cat >> theme/templates/archive-interactive-scenes.html <<'EOF'
-<!-- wp:loopress/featured-scenes {"limit":3} /-->
-EOF
-
-# 3. Commit and deploy (lps push sends blocks before templates and pages)
-git add blocks/ theme/ && git commit -m "feat: featured scenes block"
-lps block push && lps theme template push
-```
-
-## Errors never break the page
+Errors never break the page:
 
 - **A block that can't load** (invalid `block.json`, a `name` that isn't `loopress/<slug>`, a name another plugin already registered) is skipped. `lps block list` shows why.
 - **A `render.php` that throws** renders nothing in place of the block, the rest of the page renders normally. The error is logged, and `lps block list` shows the last one until the block is pushed again.
 
 `lps block push` checks every folder first (required files, `name`, every `file:./` path exists), and the site refuses a `render.php` with a PHP syntax error, so most mistakes never reach the site. `lps validate` runs the same local checks.
+
+### Not supported
+
+- **Static blocks** (a `save()` function in JS): their HTML is frozen into the content, a [block pattern](/block-patterns/) does the same with less.
+- **A custom editor UI** (`editorScript`, an `edit()` function): at most the server-rendered preview `autoRegister` gives. Loopress pages and templates are written as files, not edited in wp-admin.
 
 ## Commands
 
@@ -119,16 +128,21 @@ Every command below also accepts the [common flags](/concepts/#common-flags): `-
 
 | Command | What it does |
 |---------|--------------|
-| `lps block push [path]` | Create or update each block from `blocks/<slug>/`, each one replaced as a whole. Never deletes a block. Refused if the block changed on WordPress since your last push. |
 | `lps block pull [path]` | Write the blocks Loopress manages to `blocks/<slug>/`. Local blocks no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps block push [path]` | Create or update each block from `blocks/<slug>/`, each one replaced as a whole. Never deletes a block. Refused if the block changed on WordPress since your last push. |
 | `lps block list` | The blocks Loopress registers, with their load and render errors. |
-| `lps block rm <slug>` | Remove a block from WordPress. A `wp:loopress/<slug>` left in a page or template renders nothing until it's pushed again: the command warns when your `pages/`, `theme/templates/`, `theme/parts/` or `patterns/` files still use it. Local files are left alone. It saves a snapshot, `lps block rollback` puts the block back. |
 | `lps block diff [path]` | What differs between `blocks/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only block`). |
+| `lps block rm <slug>` | Remove a block from WordPress. A `wp:loopress/<slug>` left in a page or template renders nothing until it's pushed again: the command warns when your `pages/`, `theme/templates/`, `theme/parts/` or `patterns/` files still use it. Local files are left alone. It saves a snapshot, `lps block rollback` puts the block back. |
 | `lps block rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 
 The folder is `blocks/` by default, `blockDir` in [`loopress.json`](/loopress-json/) changes it.
 
-## Not supported
+## In wp-admin
 
-- **Static blocks** (a `save()` function in JS): their HTML is frozen into the content, a [block pattern](/block-patterns/) does the same with less.
-- **A custom editor UI** (`editorScript`, an `edit()` function): at most the server-rendered preview `autoRegister` gives. Loopress pages and templates are written as files, not edited in wp-admin.
+Loopress adds no screen for blocks. By default a block is not offered in the editor's inserter: it is placed by hand in `pages/` and `theme/` files. To pick it from the inserter, with a server-rendered preview, set `"supports": {"inserter": true, "autoRegister": true}` in `block.json` (WordPress 7.0 and later).
+
+## Related
+
+- [Which one to use](/which-one/)
+- [Block Patterns](/block-patterns/)
+- [Static Pages](/pages/)

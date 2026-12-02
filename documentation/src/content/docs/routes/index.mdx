@@ -1,0 +1,183 @@
+---
+title: REST routes
+description: Deploy custom WordPress REST API endpoints from version-controlled PHP files, and see what's live from the plugin's admin UI.
+edition: full
+---
+
+import { Image } from 'astro:assets';
+import apiTabImg from '../../images/loopress-ui-api.png';
+
+REST routes let you version-control custom WordPress REST API endpoints as plain PHP files in Git. Each file becomes one REST route on the site, no other plugin required. Routes are closed by default (administrators only), and every file can opt into its own access rules, CORS headers, and Composer dependencies. A broken file is skipped and logged, never breaking the rest of the site's REST API.
+
+A route is the right resource when something needs a URL that answers with data. For the other resources that ship code, see [Which one to use](/which-one/). For everything a route file can do (request handling, responses, authentication, CORS, namespaces, the security model), see [Writing REST Routes](/routes/routes/).
+
+## Quick example
+
+Write a PHP class with one public method per HTTP verb, push it with `lps route push`, and the endpoint is live:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+class HelloWorld
+{
+    public function get(): array
+    {
+        return ['message' => 'Hello, world!'];
+    }
+}
+```
+
+```
+https://example.com/wp-json/loopress-api/v1/hello-world
+```
+
+```bash
+# 1. Download existing REST route files from WordPress
+lps route pull
+
+# 2. Edit locally, commit to Git
+git add routes/ && git commit -m "feat: add webhook endpoint"
+
+# 3. Deploy back to WordPress
+lps route push
+```
+
+## File format
+
+Each file is named `{slug}.php` and declares exactly one class, named however you like, with one public method per HTTP verb, as above. Pushed, `hello-world.php` answers at `/wp-json/loopress-api/v1/hello-world`.
+
+`pull`, `push`, `diff` and `rollback` each operate on one local directory, resolved the same way:
+
+1. The `path` argument, if given
+2. The `routeDir` key in the project's `loopress.json`, if set
+3. `./routes`, the default
+
+The full reference lives in [Writing REST Routes](/routes/routes/): reading the request, response types and status codes, opening up a route with `permission()`, CORS via `headers()`, the configurable namespace, using Composer packages, and how broken files are isolated. [Editor Setup](/editor-setup/) gives your editor WordPress autocomplete and static analysis for these files.
+
+## Behavior
+
+### Pull
+
+Local `.php` files whose route no longer exists on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. `--dry-run` announces them ahead of time. Files without the `.php` extension are never touched.
+
+The files you receive are exactly the source you (or a teammate) pushed: the [`ABSPATH` guard](/routes/routes/#where-files-live-on-the-server) the plugin injects at deploy time is stripped before the file is sent back, so pulls never introduce noise in your Git diffs.
+
+### Push
+
+What push does, and deliberately does not do:
+
+- **Files are validated before anything is written.** The CLI rejects filenames that aren't lowercase kebab-case with an explicit message, and the plugin rejects files with a malformed `declare(strict_types=1);` line, zero or more than one class declared, or a class name that collides with WordPress core, another active plugin, or another `routes/` file. Invalid PHP syntax is also rejected (returning the parse error) when the server can run the check; the check does not depend on `exec` or a PHP CLI binary. `RouteLoader` isolates a file that fails to load, but some fatal errors cannot be caught, see [Writing REST Routes](/routes/routes/#anatomy-of-a-route-file). See [Writing REST Routes](/routes/routes/#anatomy-of-a-route-file) for the exact rules.
+- **The namespace goes first.** `api.namespace` in [`loopress.json`](/loopress-json/#api) (default `loopress-api/v1`) is validated before anything is written, then sent to the site before the routes. A malformed value or `loopress/v1` stops the push with nothing changed. `--dry-run` only says whether it would change. `lps route pull` writes the site's namespace back into `loopress.json` when it differs.
+- **All or nothing.** Every file is checked locally first, then the whole set goes to WordPress in one request, which stages every file and swaps them into place together. If any file is refused (a syntax error, a class collision, a file changed on the site since the push started), the route files on WordPress are left unchanged, the CLI sets the namespace back to its previous value, and the command says "Push failed, nothing was changed". If that restore fails, or the push stops before it runs, the namespace stays changed and the route URLs move with it.
+- **Public routes are called out.** A pushed route that declares `#[Permission(public: true)]` gets a warning: it runs for anyone, with no authentication. The push still succeeds; see [the blast radius of a public route](/routes/routes/#the-blast-radius-of-a-public-route).
+- **The directory is mirrored.** A REST route file on WordPress with no local counterpart is deleted, in the same all-or-nothing request as the push, so a route removed from the repo stops being reachable. Each one is listed (`Pruned: <name>`, also in `--dry-run` and `--json`), and a file under a path the environment [excludes](/loopress-json/) is kept. The push refuses to prune, naming the path, when the local directory is missing or holds no `.php` file. On `production` it asks for confirmation first, and refuses in a non-interactive shell without `--yes`. [`lps route rollback`](/rollback/) mirrors the push: it re-creates a pruned route and deletes a route file the push added (listed first, `--yes` skips the prompt). Pass `--no-prune` to keep the extra routes.
+
+## Commands
+
+Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--yes`, and `--json` where it applies.
+
+| Command | What it does |
+|---------|--------------|
+| `lps route pull [path]` | Download all REST route files from WordPress, one `.php` file per route. `--dry-run` / `-d` shows what would be written. |
+| `lps route push [path]` | Upload `.php` files from a local directory, see below. |
+| `lps route list` | Print all REST route files currently on WordPress, see below. |
+| `lps route diff [path]` | What differs between your local REST route files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only route`). Exits `0` in sync, `1` on differences, `2` when the comparison failed. |
+| `lps route rm <filename>` | Delete one REST route file by slug without `.php` (`hello-world` or `invoice-pdf/[order_id]`). `lps route remove` is an alias. The command for deleting one route on purpose (`lps route push` also prunes routes with no local file): the files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them. `--yes` / `-y` skips the confirmation (required in a non-interactive shell), `--dry-run` / `-d` shows what would be removed. Saves a snapshot, so `lps route rollback` puts it back. |
+| `lps route rollback` | Restore REST route files to the snapshot saved before an earlier push. `--list` shows the snapshots, `--to <id>` picks an older one. See [Rollback and Snapshots](/rollback/). |
+
+`lps api` was renamed `lps route`: the old name still works and prints a warning, and will be removed at 1.0. Likewise `--only api` and `--skip api` became `route`, and the `apiDir` key of `loopress.json` became `routeDir` (default `routes/`, was `api/`). The old key and an existing `api/` directory are still read, with a warning, when the new ones are absent.
+
+### `lps route push`
+
+```bash
+lps route push [path]
+lps route push --no-prune     # keep routes that are only on the site
+```
+
+| Flag | Description |
+|------|-------------|
+| `--dry-run` / `-d` | Show what would be pushed without making any changes |
+| `--no-prune` | Keep REST route files on WordPress that have no local counterpart (by default push deletes them) |
+| `--yes` / `-y` | Skip the confirmation prompt when pushing to `production` (required in a non-interactive shell) |
+
+What push does, and deliberately does not do, is under [Behavior](#push).
+
+### `lps route list`
+
+A route that runs with no authentication (`#[Permission(public: true)]`) is badged `[PUBLIC]`, with a warning after the list. See [the blast radius of a public route](/routes/routes/#the-blast-radius-of-a-public-route).
+
+**Example output:**
+
+```
+Found 2 REST route files:
+
+  hello-world
+  open-webhook  [PUBLIC]
+
+ »   Warning: [PUBLIC] routes run for anyone, with no authentication. Review them.
+```
+
+## In wp-admin
+
+The **REST routes** section of the **Code** tab on the **Loopress** admin page lists every custom REST route currently deployed on the site, whichever file was last pushed with `lps route push`.
+
+<Image src={apiTabImg} alt="The API tab in the Loopress admin page, listing uploaded REST route files and the endpoint each one publishes" />
+
+### What it shows
+
+For each uploaded REST route file:
+
+| Column | Description |
+|--------|-------------|
+| File | The filename on disk, `{slug}.php` |
+| Route | The live endpoint path under the `loopress-api/v1` namespace, with a **Copy URL** button for the full URL |
+
+**View source** under a filename expands the file as it was pushed. A route declaring `#[Permission(public: true)]` shows a red **Public** badge: it runs for anyone, with no authentication.
+
+A file that failed to load at the site's last boot (wrong number of classes, a class name collision, a parse error, see [Failure isolation](/routes/routes/#failure-isolation)) shows a "Failed to load" badge next to its filename, with the actual reason underneath. The warning clears itself automatically the next time the file loads cleanly, nothing to dismiss.
+
+The section is read-only, like the [hooks](/hooks/) and [single-page apps](/apps/) listed below it on the same tab: it reflects what's deployed, it doesn't let you create, edit, or remove routes from the admin. Manage REST route files locally with the CLI and deploy with `lps route push`, see [Commands](#commands) for the command reference and [Writing REST Routes](/routes/routes/) for the file format.
+
+### Route namespace
+
+The namespace setting, on the **Settings** tab and behind the gear in the **REST routes** card header, shows the namespace your routes register under, `loopress-api/v1` by default, read-only: it is set by `api.namespace` in [`loopress.json`](/loopress-json/#api) and sent by `lps route push` (`lps route pull` writes it back, `lps route diff` reports a difference). It accepts lowercase letters, digits, and hyphens followed by a version segment (e.g. `acme/v1`); `loopress/v1` is rejected because it's reserved for Loopress's own management endpoints. Changing it changes every route's URL immediately, with no redirect from the old one, see [the namespace rules](/routes/routes/#the-route-namespace).
+
+The field reads `loopress/v1/api-namespace`, which the CLI also writes:
+
+```http
+GET /wp-json/loopress/v1/api-namespace
+{ "namespace": "loopress-api/v1" }
+
+PUT /wp-json/loopress/v1/api-namespace
+{ "namespace": "acme/v1" }
+```
+
+### REST API
+
+The section reads from `GET /wp-json/loopress/v1/api-files`, the same management endpoint `lps route pull/push/list` use:
+
+```json
+[
+  {
+    "filename": "hello-world",
+    "content": "<?php\n\ndeclare(strict_types=1);\n\nclass HelloWorld\n{\n    public function get(): array\n    {\n        return ['message' => 'Hello, world!'];\n    }\n}\n"
+  },
+  {
+    "filename": "broken",
+    "content": "<?php\n\ndeclare(strict_types=1);\n\nfunction not_a_class(): void {}\n",
+    "error": "expected exactly one class declaration, found none"
+  }
+]
+```
+
+`error` is only present for a file that failed to load at the last boot, absent otherwise.
+
+This is distinct from the routes a deployed file itself exposes, which are registered under `loopress-api/v1` instead, to avoid a namespace collision with this management endpoint.
+
+## Related
+
+- [Which one to use](/which-one/)
+- [Writing REST Routes](/routes/routes/)
+- [Editor Setup](/editor-setup/)

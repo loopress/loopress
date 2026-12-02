@@ -59,7 +59,7 @@ export default defineConfig({
 						{
 							label: "Core concepts",
 							description: "getting started, concepts, workflow and project layout",
-							paths: ["getting-started", "concepts", "workflow", "loopress-json", "rollback", "safety"],
+							paths: ["getting-started", "concepts", "workflow", "loopress-json", "rollback", "safety", "which-one"],
 						},
 						{
 							label: "CLI reference",
@@ -164,6 +164,7 @@ export default defineConfig({
 								{ label: "Getting Started", slug: "getting-started" },
 								{ label: "Take Over an Existing Site", slug: "existing-site" },
 								{ label: "Concepts", slug: "concepts" },
+								{ label: "Which One to Use", slug: "which-one" },
 								{ label: "Multi-Environment Workflow", slug: "workflow" },
 								{ label: "Rollback", slug: "rollback" },
 								{ label: "Safe by Default", slug: "safety" },
@@ -176,18 +177,10 @@ export default defineConfig({
 											label: "REST Routes",
 											items: [
 												{ label: "Overview", slug: "routes" },
-												{ label: "CLI", slug: "routes/cli" },
 												{ label: "Writing REST Routes", slug: "routes/routes" },
-												{ label: "Admin UI", slug: "routes/admin-ui" },
 											],
 										},
-										{
-											label: "Single-Page Apps",
-											items: [
-												{ label: "Overview", slug: "apps" },
-												{ label: "CLI", slug: "apps/cli" },
-											],
-										},
+										{ label: "Single-Page Apps", slug: "apps" },
 										{ label: "Static Pages", slug: "pages" },
 										{ label: "Block Patterns", slug: "block-patterns" },
 										{ label: "Dynamic Blocks", slug: "dynamic-blocks" },

@@ -1,6 +1,31 @@
 {
   "redirects": [
     {
+      "source": "/routes/cli",
+      "destination": "/routes/",
+      "permanent": true
+    },
+    {
+      "source": "/routes/admin-ui",
+      "destination": "/routes/",
+      "permanent": true
+    },
+    {
+      "source": "/apps/cli",
+      "destination": "/apps/",
+      "permanent": true
+    },
+    {
+      "source": "/api/cli",
+      "destination": "/routes/",
+      "permanent": true
+    },
+    {
+      "source": "/api/admin-ui",
+      "destination": "/routes/",
+      "permanent": true
+    },
+    {
       "source": "/api",
       "destination": "/routes/",
       "permanent": true
@@ -52,7 +77,7 @@
     },
     {
       "source": "/cli/api",
-      "destination": "/routes/cli/",
+      "destination": "/routes/",
       "permanent": true
     },
     {
@@ -82,7 +107,7 @@
     },
     {
       "source": "/wordpress-plugin/api",
-      "destination": "/routes/admin-ui/",
+      "destination": "/routes/",
       "permanent": true
     },
     {

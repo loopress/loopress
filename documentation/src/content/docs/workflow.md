@@ -41,7 +41,7 @@ Not every resource takes part in every command. This is the one place that lists
 | [Options](/options/) | Light | ✓ | ✓ | ✓ | ✓ | `lps option rollback` | | native |
 | [Theme Styles](/theme-styles/) | Light | ✓ | ✓ | ✓ | ✓ | `lps theme style rollback` | | native |
 | [Snippets](/snippets/) | Full | ✓ | ✓ | ✓ | ✓ | `lps snippet rollback` | ✓ | native |
-| [REST routes](/routes/cli/) | Full | ✓ | ✓ | ✓ | ✓ | `lps route rollback` | ✓ | refused |
+| [REST routes](/routes/#commands) | Full | ✓ | ✓ | ✓ | ✓ | `lps route rollback` | ✓ | refused |
 | [Hooks](/hooks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps hook rollback` | ✓ | generated |
 | [Dynamic blocks](/dynamic-blocks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps block rollback` | ✓ | refused |
 | [Block patterns](/block-patterns/) | Full | ✓ | ✓ | ✓ | ✓ | `lps pattern rollback` | | generated |
@@ -51,9 +51,9 @@ Not every resource takes part in every command. This is the one place that lists
 | [Plugins](/plugins/) | Full | ✓ | ✓ | `lps plugin status` | ✓ | [`lps plugin rollback`](/plugins/#lps-plugin-rollback) | ✓ | native |
 | [Themes](/themes/) | Full | `lps theme pull` | `lps theme push` | `lps theme status` | | [`lps theme version rollback`](/themes/#lps-theme-version-rollback) | | native |
 | [Composer](/composer/cli/) | Full | ✓ | ✓ | ✓ | ✓ | [`lps composer rollback`](/composer/cli/#lps-composer-rollback) | | refused |
-| [Single-Page Apps](/apps/) | Full | `lps app pull` | `lps app push` | no diff | | [`lps app rollback`](/apps/cli/#lps-app-rollback) | | refused |
+| [Single-Page Apps](/apps/) | Full | `lps app pull` | `lps app push` | no diff | | [`lps app rollback`](/apps/#lps-app-rollback) | | refused |
 
-Global Styles take part only once the project tracks them (a `*-global-styles.json` file, see [Theme Styles](/theme-styles/)) and only when the site's active theme is a block theme. Otherwise they're skipped with a one-line note, so a run never breaks on a classic theme. `lps push` also needs the file of the active theme itself. Theme versions stay out of `lps push` and `lps pull`: installing or removing themes is [`lps theme push` / `lps theme pull`](/themes/#commands)'s call. Apps are pushed with [`lps app push`](/apps/cli/#lps-app-push).
+Global Styles take part only once the project tracks them (a `*-global-styles.json` file, see [Theme Styles](/theme-styles/)) and only when the site's active theme is a block theme. Otherwise they're skipped with a one-line note, so a run never breaks on a classic theme. `lps push` also needs the file of the active theme itself. Theme versions stay out of `lps push` and `lps pull`: installing or removing themes is [`lps theme push` / `lps theme pull`](/themes/#commands)'s call. Apps are pushed with [`lps app push`](/apps/#lps-app-push).
 
 ## `lps status`
 
