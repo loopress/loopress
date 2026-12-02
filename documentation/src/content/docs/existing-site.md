@@ -16,6 +16,8 @@ Without Full you still get [Loopress Light](/wordpress-plugin/#feature-compariso
 
 ## 1. Connect the site
 
+Coming from [Getting Started](/getting-started/)? Skip to [step 2](#2-initialize-the-repository).
+
 ```bash
 npm install -g @loopress/cli
 lps project config
