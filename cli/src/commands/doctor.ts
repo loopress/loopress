@@ -201,8 +201,13 @@ export default class Doctor extends LoopressCommand {
   private async checkLibraryCollisions(capabilities: SiteCapabilities | undefined): Promise<void> {
     if (!capabilities?.modules.includes('dependencies')) return // Loopress Light installs no libraries
 
-    const title = 'Composer libraries served by their own copy'
     const collisions = await fetchLibraryCollisions(this.wp)
+    if (collisions === null) {
+      this.out('- Composer library collisions: not checked, the plugin did not report them (update it, or the diagnostics endpoint failed).')
+      return
+    }
+
+    const title = 'Composer libraries served by their own copy'
     if (collisions.length === 0) {
       this.checks.push({ok: true, title})
       this.out(`✓ ${title}`)

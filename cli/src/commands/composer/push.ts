@@ -93,7 +93,7 @@ export default class ComposerPush extends PushCommand {
     this.reportLockDrift(lockDrift)
 
     // Read in a new request: the one that ran Composer still has the previous vendor/ loaded.
-    const collisions = await fetchLibraryCollisions(this.wp)
+    const collisions = (await fetchLibraryCollisions(this.wp)) ?? []
     this.reportCollisions(collisions)
 
     await this.writeAfterPushSnapshot(composerProvider, '', beforeState)

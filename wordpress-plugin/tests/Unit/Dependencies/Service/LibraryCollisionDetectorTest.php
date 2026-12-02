@@ -47,7 +47,7 @@ class LibraryCollisionDetectorTest extends TestCase
     {
         $this->vendor('wp-content/loopress/vendor', '7.9.2');
         $other = $this->vendor('wp-content/plugins/other/vendor', '6.5.8');
-        require $other . '/acme/http/src/Client.php';
+        require_once $other . '/acme/http/src/Client.php';
 
         $collisions = $this->detect();
 
@@ -101,12 +101,35 @@ class LibraryCollisionDetectorTest extends TestCase
         self::assertSame([], $this->detect());
     }
 
+    public function test_ignores_a_class_of_the_namespace_the_package_does_not_supply(): void
+    {
+        $this->vendor('wp-content/loopress/vendor', '7.9.2');
+        $other = $this->vendor('wp-content/plugins/other/vendor', '6.5.8');
+        // Same prefix, another package: acme/http has no Extra class.
+        file_put_contents($other . '/acme/http/src/Extra.php', "<?php\nnamespace {$this->namespace};\nfinal class Extra {}\n");
+        require_once $other . '/acme/http/src/Extra.php';
+
+        self::assertSame([], $this->detect());
+    }
+
+    public function test_ignores_a_class_already_declared_from_the_site_copy(): void
+    {
+        $ours  = $this->vendor('wp-content/loopress/vendor', '7.9.2');
+        $other = $this->vendor('wp-content/plugins/other/vendor', '6.5.8');
+        $this->registerAutoloader($ours);
+        self::assertTrue(class_exists($this->namespace . '\\Client'));
+        // Registered in front afterwards: too late, the class is ours for the whole request.
+        $this->registerAutoloader($other);
+
+        self::assertSame([], $this->detect());
+    }
+
     public function test_falls_back_to_the_folder_name_and_an_unknown_version(): void
     {
         $this->vendor('wp-content/loopress/vendor', '7.9.2');
         $other = $this->vendor('wp-content/plugins/bundled/lib', '6.5.8');
         unlink($other . '/composer/installed.json');
-        require $other . '/acme/http/src/Client.php';
+        require_once $other . '/acme/http/src/Client.php';
 
         $collisions = $this->detect(static fn(): ?string => null);
 

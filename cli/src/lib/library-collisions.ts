@@ -16,14 +16,15 @@ function isCollision(value: unknown): value is LibraryCollision {
   return ['class', 'file', 'owner', 'package', 'version'].every((key) => typeof Reflect.get(value, key) === 'string')
 }
 
-// Best effort: a plugin from before the check, Loopress Light (no Composer) or an unreachable
-// endpoint reports nothing. A warning, never a reason to fail a push.
-export async function fetchLibraryCollisions(wp: Pick<WpClient, 'get'>): Promise<LibraryCollision[]> {
+// Best effort: null when the check could not run, a plugin from before it (no `collisions`
+// field), Loopress Light (no Composer) or an unreachable endpoint. A warning, never a reason to
+// fail a push.
+export async function fetchLibraryCollisions(wp: Pick<WpClient, 'get'>): Promise<LibraryCollision[] | null> {
   try {
     const diagnostics = await wp.get<{collisions?: unknown}>('loopress/v1/composer/diagnostics')
-    return Array.isArray(diagnostics.collisions) ? diagnostics.collisions.filter((entry) => isCollision(entry)) : []
+    return Array.isArray(diagnostics.collisions) ? diagnostics.collisions.filter((entry) => isCollision(entry)) : null
   } catch {
-    return []
+    return null
   }
 }
 

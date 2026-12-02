@@ -21,6 +21,8 @@ final class LibraryCollisionDetector
     // Classes looked up per library at most, when none of its classes is declared yet.
     private const PROBES = 10;
 
+    private const INSTALLED_JSON = '/composer/installed.json';
+
     /**
      * @param callable(string): ?string $pluginName name of the plugin installed in that folder of wp-content/plugins/
      * @return list<array{package: string, version: string, class: string, file: string, owner: string, ownerVersion: ?string}>
@@ -35,16 +37,16 @@ final class LibraryCollisionDetector
         $declared   = array_merge(get_declared_classes(), get_declared_interfaces(), get_declared_traits());
         $collisions = [];
 
-        foreach ($this->installedPackages($vendorDir . '/composer/installed.json') as $package) {
-            $name       = Narrow::string($package['name'] ?? '');
-            $namespaces = $this->namespaces($package);
-            if ($name === '' || $namespaces === []) {
+        foreach ($this->installedPackages($vendorDir . self::INSTALLED_JSON) as $package) {
+            $name    = Narrow::string($package['name'] ?? '');
+            $folders = $name === '' ? [] : $this->autoloadedFolders($vendorDir . '/' . $name, $package);
+            if ($folders === []) {
                 continue;
             }
 
             $file = null;
-            $class = $this->foreignDeclaredClass($declared, $namespaces, $vendorDir, $file)
-                ?? $this->probeClass($vendorDir . '/' . $name, $package, $vendorDir, $file);
+            $class = $this->foreignDeclaredClass($declared, $folders, $vendorDir, $file)
+                ?? $this->probeClass($folders, $vendorDir, $file);
             if ($class === null || $file === null) {
                 continue;
             }
@@ -63,16 +65,17 @@ final class LibraryCollisionDetector
     }
 
     /**
-     * A class of these namespaces already declared from a file outside our vendor/.
+     * A class the package supplies, already declared from a file outside our vendor/. Supplies,
+     * not only shares its namespace: two packages can map the same prefix.
      *
      * @param list<class-string> $declared
-     * @param list<string> $namespaces
+     * @param list<array{string, string}> $folders
      */
-    private function foreignDeclaredClass(array $declared, array $namespaces, string $vendorDir, ?string &$file): ?string
+    private function foreignDeclaredClass(array $declared, array $folders, string $vendorDir, ?string &$file): ?string
     {
         foreach ($declared as $class) {
-            foreach ($namespaces as $namespace) {
-                if (!str_starts_with($class, $namespace)) {
+            foreach ($folders as [$dir, $prefix]) {
+                if (!str_starts_with($class, $prefix) || !is_file($this->classFile($dir, $prefix, $class))) {
                     continue;
                 }
 
@@ -100,11 +103,18 @@ final class LibraryCollisionDetector
      * another plugin's autoloader answers first for the classes both versions have (seen with
      * Guzzle 7's BodySummarizer next to Guzzle 6).
      *
-     * @param array<string, mixed> $package
+     * A class already declared is skipped: no autoloader can replace it any more, and a foreign
+     * declaration was already looked for.
+     *
+     * @param list<array{string, string}> $folders
      */
-    private function probeClass(string $installPath, array $package, string $vendorDir, ?string &$file): ?string
+    private function probeClass(array $folders, string $vendorDir, ?string &$file): ?string
     {
-        foreach ($this->probeNames($installPath, $package) as $class) {
+        foreach ($this->probeNames($folders) as $class) {
+            if (class_exists($class, false) || interface_exists($class, false) || trait_exists($class, false)) {
+                continue;
+            }
+
             $servedBy = $this->fileFromAutoloaders($class);
             if ($servedBy !== null && !$this->isUnder($servedBy, $vendorDir)) {
                 $file = $servedBy;
@@ -137,13 +147,13 @@ final class LibraryCollisionDetector
      * The class files at the top of each autoloaded folder of the package, named after their
      * file, at most PROBES of them. Lowercase files are skipped: functions.php and the like.
      *
-     * @param array<string, mixed> $package
+     * @param list<array{string, string}> $folders
      * @return list<string>
      */
-    private function probeNames(string $installPath, array $package): array
+    private function probeNames(array $folders): array
     {
         $names = [];
-        foreach ($this->autoloadedFolders($installPath, $package) as [$dir, $prefix]) {
+        foreach ($folders as [$dir, $prefix]) {
             $files = glob($dir . '/[A-Z]*.php');
             $files = $files === false ? [] : $files;
             sort($files);
@@ -169,7 +179,8 @@ final class LibraryCollisionDetector
             foreach (Narrow::map($autoload[$standard] ?? []) as $namespace => $paths) {
                 $namespace = (string) $namespace;
                 $bare      = rtrim($namespace, '\\_');
-                foreach ($namespace === '' ? [] : (array) $paths as $path) {
+                // A bare prefix ("" in PSR-4, "Foo_" in PSR-0) would match unrelated classes.
+                foreach ($bare === '' ? [] : (array) $paths as $path) {
                     $dir       = rtrim($installPath . '/' . Narrow::string($path), '/');
                     $folders[] = $standard === 'psr-4'
                         ? [$dir, $namespace]
@@ -181,25 +192,10 @@ final class LibraryCollisionDetector
         return $folders;
     }
 
-    /**
-     * @param array<string, mixed> $package
-     * @return list<string> namespace prefixes, with their trailing separator
-     */
-    private function namespaces(array $package): array
+    // Where the package's own autoload rule puts that class.
+    private function classFile(string $dir, string $prefix, string $className): string
     {
-        $autoload   = Narrow::map($package['autoload'] ?? []);
-        $namespaces = [];
-        foreach (['psr-4', 'psr-0'] as $standard) {
-            foreach (array_keys(Narrow::map($autoload[$standard] ?? [])) as $namespace) {
-                $namespace = (string) $namespace;
-                // A bare prefix ("" or "Foo" in PSR-0) would match unrelated classes.
-                if (str_ends_with($namespace, '\\') && strlen($namespace) > 1) {
-                    $namespaces[] = $namespace;
-                }
-            }
-        }
-
-        return $namespaces;
+        return $dir . '/' . str_replace('\\', '/', substr($className, strlen($prefix))) . '.php';
     }
 
     /** @return list<array<string, mixed>> */
@@ -266,11 +262,11 @@ final class LibraryCollisionDetector
     {
         $dir = dirname($file);
         for ($parent = dirname($dir); $dir !== $parent; $dir = $parent, $parent = dirname($dir)) {
-            if (!is_file($dir . '/composer/installed.json')) {
+            if (!is_file($dir . self::INSTALLED_JSON)) {
                 continue;
             }
 
-            foreach ($this->installedPackages($dir . '/composer/installed.json') as $package) {
+            foreach ($this->installedPackages($dir . self::INSTALLED_JSON) as $package) {
                 $version = Narrow::string($package['version'] ?? '');
                 if (($package['name'] ?? null) === $name && $version !== '') {
                     return $version;

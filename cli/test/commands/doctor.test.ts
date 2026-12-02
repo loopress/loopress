@@ -329,6 +329,22 @@ describe('doctor', () => {
       expect(result.checks).toContainEqual(expect.objectContaining({ok: true, title: 'Composer libraries served by their own copy', warning: true}))
     })
 
+    it('reports the check as not run, not passed, when the plugin does not report collisions', async () => {
+      const {cmd, get, logs} = make()
+      get.mockImplementation(async (path) => {
+        if (path === 'loopress/v1/composer/diagnostics') throw new Error('Internal Server Error (500).')
+        return {}
+      })
+
+      const result = await cmd.run()
+
+      expect(result.ok).toBe(true)
+      expect(logs.log).toHaveBeenCalledWith(
+        '- Composer library collisions: not checked, the plugin did not report them (update it, or the diagnostics endpoint failed).',
+      )
+      expect(result.checks.map((check) => check.title)).not.toContain('Composer libraries served by their own copy')
+    })
+
     it('passes when no library is shadowed, and skips the check on Loopress Light', async () => {
       const full = make()
       full.get.mockResolvedValue({collisions: []})
