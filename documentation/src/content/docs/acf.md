@@ -43,7 +43,7 @@ Files round-trip ACF's own export format untouched, the CLI only reads the `key`
 - **Pull mirrors the site.** Local files with a `key` no longer present on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first.
 - **Push creates or updates by `key`.** Each object has its own stable `key`, so there is no id or slug matching step like snippets.
 - **Active content is stripped on push** from every string of the imported object (field labels, instructions, choices, a Message field's content): those are rendered in the block editor for every user who opens a post using the group, so a `<script>` or `onerror=` handler would otherwise run in an admin session. Benign HTML and plain text are left byte-for-byte unchanged.
-- **Every push saves a snapshot**, so `lps acf rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **Every push saves a snapshot**, so `lps acf rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands
 

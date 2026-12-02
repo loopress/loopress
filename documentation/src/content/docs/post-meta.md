@@ -85,9 +85,9 @@ A key starting with `_` (`_internal_ref`) is a protected key: WordPress hides it
 
 - **Values stay content.** A key is structure, its values are never pulled, pushed or deleted. `lps meta rm` stops registering the keys of a post type, their values stay.
 - **Only what Loopress manages is pulled.** Keys registered by a theme or another plugin are never written to `meta/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
-- **A push never deletes a key**, and is refused if the post type's keys changed on WordPress since they were last read.
+- **A push replaces the post type's keys.** A key missing from the file stops being registered, but its stored values stay in the database. A push is refused if the post type's keys changed on WordPress since they were last read.
 - **`lps meta list` shows registered keys only**, those declared with `register_post_meta()`. Most plugins store meta without registering it, so a key in use on the site may not be listed.
-- **Every push and removal saves a snapshot**, so `lps meta rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **Every push and removal saves a snapshot**, so `lps meta rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands
 

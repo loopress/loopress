@@ -91,7 +91,7 @@ Out of scope: legacy menu widgets, multisite, and guessing at an orphaned item w
 - **A menu is one atomic unit, matched by its `slug`.** Pushing a menu replaces every one of its items on the target with a tree built from the file, since a menu item has no stable identity to diff against.
 - **Items are resolved by identity, not by id**: a `post_type` or `taxonomy` target by its slug, so the same file works on every environment.
 - **Off-site `custom` links warn, they don't fail.** A `custom` item whose absolute URL points at another domain than the target environment is a nudge to double check.
-- **Every push saves a snapshot**, so `lps menu rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **Every push saves a snapshot**, so `lps menu rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands
 

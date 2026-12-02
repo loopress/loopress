@@ -62,7 +62,7 @@ Need one of those? Register that taxonomy from a [hook](/hooks/) instead.
 - **Terms stay content.** Loopress never pulls, pushes or deletes them. `lps taxonomy rm` stops registering the taxonomy, its terms stay in the database.
 - **Only what Loopress manages is pulled.** Taxonomies from WordPress, a theme or another plugin are never written to `taxonomies/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
 - **A push never deletes a taxonomy**, and is refused if the taxonomy changed on WordPress since it was last read.
-- **Every push and removal saves a snapshot**, so `lps taxonomy rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **Every push and removal saves a snapshot**, so `lps taxonomy rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands
 

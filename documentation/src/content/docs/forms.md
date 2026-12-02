@@ -38,7 +38,7 @@ Files round-trip WPForms' own export format untouched, the CLI only reads `id` t
 - **Pull mirrors the site.** Local files with an id no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. Forms with no id are skipped with a warning.
 - **Push matches by `id`.** If a local id doesn't exist on the target site (a fresh install), a new form is created and the local file is renamed to match the assigned id.
 - **Notifications and confirmations are left alone by default.** They decide where every submission is emailed and what the visitor sees, so a stray push must not redirect them. `--allow-notifications` syncs them too, and then validates recipient addresses and requires the sender address on the site's own domain.
-- **Every push saves a snapshot**, so `lps form rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **Every push saves a snapshot**, so `lps form rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands
 

@@ -7,7 +7,7 @@ How to copy the state of one environment to another, for example a setup built b
 
 ## Promote one environment to another
 
-Copy every tracked resource from one environment to another: `lps pull` from the source, then `lps push` to the target.
+Copy every tracked resource that has a pull from one environment to another: `lps pull` from the source, then `lps push` to the target. Templates, template parts, Theme CSS and static pages have no pull, so for them `lps push` sends your local files to the target.
 
 ```bash
 lps promote staging production
@@ -15,9 +15,9 @@ lps promote production staging --dry-run
 lps promote staging production --skip-unsupported
 ```
 
-`--skip-unsupported` is passed to the pull and to the push, see [skipping what a site can't hold](#skipping-what-a-site-cant-hold).
+`--skip-unsupported` is passed to the pull and to the push, see [skipping what a site can't hold](#skipping-what-a-site-cant-hold). Each site is judged on its own: a resource the source skipped keeps your local files, and the push still sends them if the target can hold it.
 
-`promote` pulls the source first, so it pushes the source's live state, not a commit. It fits copying a state built on staging by hand, not CI, where you want to ship what was reviewed: for that, deploy the same commit to each environment, see [staging then production from the same commit](/ci/github-actions/#staging-then-production-from-the-same-commit).
+`promote` pulls the source first, so it pushes the source's live state (for the resources that have a pull), not a commit. It fits copying a state built on staging by hand, not CI, where you want to ship what was reviewed: for that, deploy the same commit to each environment, see [staging then production from the same commit](/ci/github-actions/#staging-then-production-from-the-same-commit).
 
 A real promotion **overwrites your local tracked files** with the source environment's, so it always asks for confirmation (`--yes` in CI), whatever the target's name. If the pull fails, nothing is pushed. Changes made on the target outside Loopress stop the push the same way they stop `lps push`: pass `--overwrite` to promote anyway. To undo a promotion, run the [`rollback`](/rollback/) of each resource that has one, with `--env` set to the target.
 

@@ -36,7 +36,7 @@ lps option push --env staging
 
 - **Only tracked options are touched.** `lps option add` starts tracking one, pull and push never see the others. Push creates or updates, it never deletes an option you don't track.
 - **A push is refused when the option changed in between.** It reads each option's current value right before writing it, so a settings page saved meanwhile is never overwritten silently.
-- **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ### Readonly options
 

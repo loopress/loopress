@@ -56,7 +56,7 @@ Arguments WordPress uses as arrays must be arrays: `capabilities`, `labels`, `ta
 
 - **Only what Loopress manages is pulled.** Post types from WordPress, ACF, CPT UI, a theme or a plugin are never written to `cpt/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
 - **Push never deletes a post type**, and never touches posts. `lps cpt rm` only stops registering it: its posts stay in the database.
-- **Every push and removal saves a snapshot**, so `lps cpt rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **Every push and removal saves a snapshot**, so `lps cpt rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands
 
