@@ -24,6 +24,8 @@ pnpm pack:light     # loopress-light.zip only
 pnpm pack:full      # loopress-full.zip only
 ```
 
+Both editions prefix every bundled library under `LoopressVendor\` with PHP-Scoper (`scoper.inc.php`), so no other plugin's copy of a library is ever loaded in place of ours, or ours in place of theirs. The pack downloads a pinned PHP-Scoper phar once (version and sha256 in `scripts/build-flavor.cjs`, cached in `.build-cache/`), then fails if `scripts/check-scoped.php` finds a symbol left unprefixed or a shared one prefixed, or if `scripts/smoke-scoped.php` cannot load the packed `vendor/` alone. Loopress' own `src/` is not reprinted, only its references to the bundled libraries are rewritten (`scripts/prefix-src.php`).
+
 ### Light / Full dependency boundary (Deptrac)
 
 The Light edition must never depend on Full-only code (`src/Dependencies/`, `src/Update/`,

@@ -6,6 +6,7 @@ namespace Loopress;
 
 use DI\Container;
 use DI\ContainerBuilder;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Single composition root for the plugin's PHP-DI container. Compilation skips PHP-DI's
@@ -15,6 +16,10 @@ use DI\ContainerBuilder;
  */
 final class ContainerFactory
 {
+    // A class name of our own: php-di's default `CompiledContainer` is global, so a second plugin
+    // compiling php-di with the default name would redeclare it.
+    public const COMPILED_CLASS = 'LoopressCompiledContainer';
+
     /** @param array<string, mixed> $definitions */
     public static function create(array $definitions): Container
     {
@@ -28,7 +33,7 @@ final class ContainerFactory
             try {
                 $builder = new ContainerBuilder();
                 $builder->addDefinitions($definitions);
-                $builder->enableCompilation(self::cacheDir());
+                $builder->enableCompilation(self::prepareCacheDir(self::cacheBase(), self::version()), self::COMPILED_CLASS);
 
                 return $builder->build();
             } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
@@ -42,7 +47,32 @@ final class ContainerFactory
         return $builder->build();
     }
 
-    private static function cacheDir(): string
+    /**
+     * The compiled container's folder for one plugin version. php-di reuses a compiled file
+     * whenever it exists, so a folder shared across versions would keep the previous version's
+     * container after an upgrade. The first boot of a version (no compiled file yet) prunes every
+     * other entry of $base: older version folders and the unversioned CompiledContainer.php of
+     * releases before this one.
+     */
+    public static function prepareCacheDir(string $base, string $version): string
+    {
+        $dir = $base . '/' . $version;
+        if (is_file($dir . '/' . self::COMPILED_CLASS . '.php')) {
+            return $dir;
+        }
+
+        $entries = glob($base . '/*');
+        $stale   = array_values(array_filter($entries === false ? [] : $entries, static fn(string $entry): bool => $entry !== $dir));
+        try {
+            (new Filesystem())->remove($stale);
+        } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+            // Intentionally empty: a stale folder left behind only costs disk space.
+        }
+
+        return $dir;
+    }
+
+    private static function cacheBase(): string
     {
         // Mirrors Dependencies\Infrastructure\LoopressEnvironment's own wp-content/loopress/:
         // wp-content/ is expected to be writable by the webserver (uploads, caches, ...),
@@ -51,5 +81,12 @@ final class ContainerFactory
         return defined('WP_CONTENT_DIR')
             ? WP_CONTENT_DIR . '/loopress/container-cache'
             : sys_get_temp_dir() . '/loopress-container-cache';
+    }
+
+    private static function version(): string
+    {
+        $version = defined('LOOPRESS_VERSION') ? (string) preg_replace('/[^A-Za-z0-9._-]/', '', LOOPRESS_VERSION) : '';
+
+        return $version !== '' ? $version : 'dev';
     }
 }
