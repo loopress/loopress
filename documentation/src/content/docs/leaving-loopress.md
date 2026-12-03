@@ -35,7 +35,7 @@ ACF, WPForms, Code Snippets and WPCode resources survive only as long as those p
 
 ## Moving out with `lps eject`
 
-[`lps eject`](/cli/eject/) turns the repository into one ordinary WordPress plugin, in `eject/<project-slug>/`. It reads the files only and never contacts a site. The plugin registers every "lost" resource of the table above as the plain WordPress call it stands for: post types, taxonomies, post meta, roles, patterns, hooks (`#[Action]`, `#[Filter]`, `#[Cron]` become `add_action()`, `add_filter()` and `wp_schedule_event()`), REST routes under the same namespace, `lib/`, Composer libraries, dynamic blocks, static pages and the theme CSS enqueue. It stays idle while Loopress is active, so nothing runs twice in between.
+[`lps eject`](/cli/eject/) turns the repository into one ordinary WordPress plugin, in `eject/<project-slug>/`. It reads the files only and never contacts a site. The plugin registers every "lost" resource of the table above, except apps, as the plain WordPress call it stands for: post types, taxonomies, post meta, roles, patterns, hooks (`#[Action]`, `#[Filter]`, `#[Cron]` become `add_action()`, `add_filter()` and `wp_schedule_event()`), REST routes under the same namespace, `lib/`, Composer libraries, dynamic blocks, static pages and the theme CSS enqueue. Apps are the exception: eject does not generate them, so app rendering is not preserved. It stays idle while Loopress is active, so nothing runs twice in between.
 
 1. Run `lps eject` (add `--dry-run` to list what it would generate first).
 2. Install the generated folder on the site like any plugin, and activate it.
