@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/consistent-type-assertions, unicorn/max-nested-calls -- WpClient and Snapshot test doubles */
+/* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/consistent-type-assertions, unicorn/max-nested-calls -- WpClient and Snapshot test doubles */
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
@@ -10,8 +10,8 @@ import {
   APP_RESOURCE,
   APP_SNAPSHOT_MAX_BYTES,
   appProvider,
-  appsState,
   appSnapshotPayload,
+  appsState,
   createdApps,
   megabytes,
   removedAppPayload,
@@ -59,7 +59,7 @@ describe('appsState', () => {
     const names = new Set<string>()
     const state = await appsState({get} as never, names)
     expect([...names]).toEqual(['full', 'bare', 'draft', 'gone'])
-    expect([...state.keys()]).toEqual(['full', 'bare'])
+    expect(state.keys().toArray()).toEqual(['full', 'bare'])
     expect(state.get('full')).toEqual({
       buildId: 'b1',
       crossOrigin: 'anonymous',

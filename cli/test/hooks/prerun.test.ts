@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/non-nullable-type-assertion-style -- argv[2] is a string at runtime */
 import {describe, expect, it, vi} from 'vitest'
 
 import hook from '../../src/hooks/prerun.js'
@@ -10,7 +11,9 @@ function run(id: string, argv: string[] = [], argv2?: string) {
   const original = process.argv[2]
   if (argv2 !== undefined) process.argv[2] = argv2
   const call = (hook as unknown as (this: typeof context, options: unknown) => Promise<void>).call(context, {argv, Command: {id}})
-  return {call, context, restore: () => (process.argv[2] = original as string)}
+  return {call, context, restore() {
+      process.argv[2] = (original as string)
+    }}
 }
 
 describe('prerun hook', () => {

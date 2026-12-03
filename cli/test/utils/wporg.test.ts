@@ -6,7 +6,13 @@ import {fetchPluginInfo, requestPluginInfo, WPORG_INFO} from '../../src/utils/wp
 vi.mock('got', () => ({default: vi.fn()}))
 
 const answer = (body: unknown) => vi.mocked(got).mockReturnValue({json: async () => body} as never)
-const fail = (error: unknown) => vi.mocked(got).mockReturnValue({json: async () => Promise.reject(error)} as never)
+const fail = (error: unknown) =>
+  vi.mocked(got).mockReturnValue({
+    async json() {
+       
+      throw error
+    },
+  } as never)
 
 describe('requestPluginInfo', () => {
   it('asks the plugin information endpoint for one slug', async () => {
