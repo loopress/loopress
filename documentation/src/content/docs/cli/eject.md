@@ -11,7 +11,13 @@ lps eject --dry-run   # lists what would be generated, writes nothing
 lps eject --out ../site-plugin --force
 ```
 
-It reads the repository only. It never contacts a site, needs no account, no token and no network, and changes nothing on any site.
+It reads the repository only. It never contacts a site, needs no account and no token, and changes nothing on any site. It needs the network only when the project has Composer libraries: Composer then reaches Packagist, see below.
+
+## Composer libraries
+
+When the project has Composer libraries, `lps eject` runs `composer install --no-dev --optimize-autoloader` in the output folder after writing the files, with Composer's output shown. Composer reaches Packagist (and your private repositories), so this step needs the network. No Loopress server is involved.
+
+If `composer` is not on the PATH, or the install fails (offline, a private repository), the files stay written, the command says why and prints the step to run by hand before zipping the plugin, and it still exits 0. `--dry-run` never runs Composer and lists the step it would run.
 
 ## What it generates
 
@@ -24,7 +30,7 @@ A folder `eject/<project-slug>/`, named after the project directory:
 | `hooks/` | Your hook classes, copied as written, minus the `use Loopress\...` lines and the `#[Action]`, `#[Filter]`, `#[Cron]` attributes |
 | `api/` | Your route classes, copied as written (with an `ABSPATH` guard), and `runtime/api-attributes.php`, which declares `#[Permission]` and `#[Hidden]` so the files keep working unchanged |
 | `lib/` | Your shared classes, copied as written |
-| `composer.json` | The libraries of your `composer.json` (WordPress.org plugins and themes left out). Run `composer install --no-dev --optimize-autoloader` in the plugin folder before zipping it |
+| `composer.json` | The libraries of your `composer.json` (WordPress.org plugins and themes left out). `lps eject` runs `composer install --no-dev --optimize-autoloader` in the plugin folder when `composer` is on the PATH, see below |
 | `pages/` | The body of each `pages/<slug>.html`, without its header |
 | `blocks/` | Your dynamic block folders, copied as written, with an `ABSPATH` guard on `render.php` |
 
