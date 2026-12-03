@@ -60,6 +60,16 @@ The command refuses, with the full list, when the project uses a resource it can
 - A REST route file declaring several classes, or two files for the same route
 - A hook file using a Loopress class other than the hook attributes, or an attribute argument that is not a plain string or integer
 
+## Hook attributes: one per line
+
+`lps eject` reads hook files line by line, so each `#[Action]`, `#[Filter]` and `#[Cron]` attribute must sit on its own line, the way `lps hook pull` writes them. The errors name the file and say:
+
+- `no public #[Action], #[Filter], or #[Cron] method found, each attribute on its own line`: the file has no attribute on a public method, or the attribute shares its line with other code.
+- `put each #[Action], #[Filter] and #[Cron] attribute on its own line`: an attribute was found in a form the parser cannot read.
+- `#[Action] on <method>(): unknown argument "<name>"`: the attribute has an argument it does not support.
+- `#[Cron] on <method>(): no recurrence`: a cron hook without its recurrence.
+- `#[Action] on <method>(): no hook name` (or `#[Filter]`): the attribute has no hook name.
+
 ## Apps are left out
 
 Apps (`apps/`) are a Loopress feature, not a WordPress one: `lps eject` leaves them out and says so. Once Loopress is deactivated, the `[loopress_app]` shortcode stops rendering. Replace each app with your own shortcode or block before switching.

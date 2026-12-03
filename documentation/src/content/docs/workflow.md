@@ -27,7 +27,7 @@ Not every resource takes part in every command. This is the one place that lists
 - **`promote`**: ✓ when the resource has both a `pull` and a `push`, since [`lps promote`](/promote/) is a pull followed by a push.
 - **`rollback`**: the resource's [`rollback`](/rollback/) command.
 - **`dev`**: ✓ when [`lps dev`](#lps-dev) watches it.
-- **Eject**: what [`lps eject`](/cli/eject/) does with it. `generated` is turned into plain WordPress code, `native` needs nothing (already plain WordPress data or files), `left out` is skipped with a note (Loopress runtime, nothing to turn into WordPress code), `refused` makes the command stop, see [leaving Loopress](/leaving-loopress/) for what survives.
+- **Eject**: what [`lps eject`](/cli/eject/) does with it. `generated` is turned into plain WordPress code, `native` needs nothing (already plain WordPress data or files), `left out` is skipped with a note because it only runs under Loopress, `refused` makes the command stop, see [leaving Loopress](/leaving-loopress/) for what survives.
 
 | Resource | Edition | `pull` | `push` | `diff` | `promote` | `rollback` | `dev` | Eject |
 |----------|:---:|:---:|:---:|:---:|:---:|:---|:---:|:---:|
@@ -131,6 +131,8 @@ lps diff --skip composer
 
 Apps, the child theme, plugins and themes are only compared on the site: `lps diff` reports what the site holds for them, not a comparison with your local files.
 
+The messages are "Apps are only compared on the site.", "The child theme is only compared on the site, see `lps diff --only template --only part`." and "Plugins are only compared on the site." (or "Themes"): they mean the resource has no local side to compare, not that something failed. A `[PATH]` argument limits the comparison to local files, so it cannot be combined with `--against`: `lps diff` then fails with "A [PATH] argument cannot be combined with --against: --against compares two environments, not local files." Drop the path, or filter with `--only`.
+
 A resource your project does not use (no `composer.json`, no `menus/` directory, and so on) is reported as `not configured, skipped`, like `lps push` does, and is never drift: what the site holds for it is not compared. Compared with `--against`, nothing is skipped this way.
 
 | Flag | Description |
@@ -195,6 +197,8 @@ lps dev --skip=plugin
 Watched resources: `snippet`, `template`, `part`, `css`, `block`, `page`, `route`, `hook`, `plugin`.
 
 `lps dev` always targets the environment named `local`, never any other: add one with `lps project config` first. To push to another environment, run the feature's `push` command with `--env`.
+
+When none of the watched resource directories exist yet, `lps dev` stops with "Nothing to watch: none of the selected resource directories exist yet." Create one (for example `lps snippet pull`, or a `snippets/` directory) or widen `--only`, then start it again.
 
 ## Related
 
