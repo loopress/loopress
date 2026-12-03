@@ -142,7 +142,7 @@ function checkDev(row: Row, spec: Spec): string[] {
 
 function checkEject(row: Row, spec: Spec, ejectSource: string): string[] {
   const problems: string[] = []
-  if (!['generated', 'native', 'refused'].includes(row.cells.Eject ?? '')) problems.push(`${row.name} Eject is "${row.cells.Eject}"`)
+  if (!['generated', 'native', 'refused', 'left out'].includes(row.cells.Eject ?? '')) problems.push(`${row.name} Eject is "${row.cells.Eject}"`)
   const refusedByCode = spec.ejectLabel !== undefined && ejectSource.includes(spec.ejectLabel)
   if ((row.cells.Eject === 'refused') !== refusedByCode) problems.push(`${row.name} Eject is "${row.cells.Eject}" but eject.ts ${refusedByCode ? 'refuses' : 'does not refuse'} it`)
 
