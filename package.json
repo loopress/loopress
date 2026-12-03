@@ -18,10 +18,10 @@
     "@changesets/cli": "^3.0.3",
     "@loopress/eslint-config": "workspace:*",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^24",
+    "@types/node": "^26.6.11",
     "@wordpress/e2e-test-utils-playwright": "^3.1.0",
-    "eslint": "^10.14.0",
-    "eslint-plugin-playwright": "^2.10.3"
+    "eslint": "^10.16.0",
+    "eslint-plugin-playwright": "^2.12.2"
   },
   "dependencies": {
     "jscpd": "^5.4.3"
