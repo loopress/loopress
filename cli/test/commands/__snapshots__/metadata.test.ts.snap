@@ -1,0 +1,4971 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`command metadata > acf/diff.ts 1`] = `
+{
+  "aliases": [
+    "scf:diff",
+  ],
+  "args": {
+    "path": {
+      "description": "Path to ACF directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in ACF field groups, post types, taxonomies, and options pages between your local files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps acf diff",
+    "$ lps acf diff --env staging",
+    "$ lps acf diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > acf/list.ts 1`] = `
+{
+  "aliases": [
+    "scf:list",
+  ],
+  "args": {},
+  "description": "List ACF field groups, post types, taxonomies, and options pages currently on WordPress",
+  "examples": [
+    "$ lps acf list",
+    "$ lps acf list --type field-groups",
+  ],
+  "flags": {
+    "type": {
+      "description": "Limit to specific ACF object types",
+      "input": [],
+      "multiple": true,
+      "options": [
+        "field-groups",
+        "post-types",
+        "taxonomies",
+        "options-pages",
+      ],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > acf/pull.ts 1`] = `
+{
+  "aliases": [
+    "scf:pull",
+  ],
+  "args": {
+    "path": {
+      "description": "Path to ACF directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull ACF field groups, post types, taxonomies, and options pages from WordPress into local files",
+  "examples": [
+    "$ lps acf pull",
+    "$ lps acf pull --type field-groups",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "type": {
+      "description": "Limit to specific ACF object types",
+      "input": [],
+      "multiple": true,
+      "options": [
+        "field-groups",
+        "post-types",
+        "taxonomies",
+        "options-pages",
+      ],
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > acf/push.ts 1`] = `
+{
+  "aliases": [
+    "scf:push",
+  ],
+  "args": {
+    "path": {
+      "description": "Path to ACF directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local ACF field groups, post types, taxonomies, and options pages to WordPress",
+  "examples": [
+    "$ lps acf push",
+    "$ lps acf push --type field-groups",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "type": {
+      "description": "Limit to specific ACF object types",
+      "input": [],
+      "multiple": true,
+      "options": [
+        "field-groups",
+        "post-types",
+        "taxonomies",
+        "options-pages",
+      ],
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > acf/rollback.ts 1`] = `
+{
+  "aliases": [
+    "scf:rollback",
+  ],
+  "args": {
+    "path": {
+      "description": "Path to ACF directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore ACF field groups, post types, taxonomies, and options pages to a snapshot taken automatically before an earlier \`lps acf push\`",
+  "examples": [
+    "$ lps acf rollback",
+    "$ lps acf rollback --list",
+    "$ lps acf rollback --to 1732000000000",
+    "$ lps acf rollback --dry-run",
+    "$ lps acf rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > app/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List single-page apps deployed to WordPress",
+  "examples": [
+    "$ lps app list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > app/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to apps directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull single-page app bundles from WordPress into local files",
+  "examples": [
+    "$ lps app pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > app/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "name": {
+      "description": "Push only this app (defaults to every app in the directory)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Build and push single-page app bundles to WordPress. Each app is an \`apps/<name>/\` directory holding a loopress.app.json and a dist/ folder. When the app has a package.json with a \`build\` script, it runs first (use --no-build to skip it). Only files whose content changed are uploaded.",
+  "examples": [
+    "$ lps app push",
+    "$ lps app push search",
+    "$ lps app push --no-build",
+  ],
+  "flags": {
+    "build": {
+      "allowNo": true,
+      "default": true,
+      "description": "Run the app's package.json build script before pushing",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > app/rm.ts 1`] = `
+{
+  "aliases": [
+    "app:remove",
+  ],
+  "args": {
+    "name": {
+      "description": "App to remove from WordPress",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Remove a single-page app from WordPress: deletes its bundle from wp-content/loopress/apps/ and unregisters the shortcode. Local files are left untouched.",
+  "examples": [
+    "$ lps app rm search",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > app/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to apps directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore the single-page apps to a snapshot taken automatically before an earlier \`lps app push\`: uploads the files of the previous build, then commits it, and removes the apps that push created.",
+  "examples": [
+    "$ lps app rollback",
+    "$ lps app rollback --list",
+    "$ lps app rollback --to 1732000000000",
+    "$ lps app rollback --dry-run",
+    "$ lps app rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > block/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to blocks directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in dynamic blocks between your local blocks/ folders and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps block diff",
+    "$ lps block diff --env staging",
+    "$ lps block diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > block/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List the dynamic blocks Loopress registers on WordPress (loopress/<slug>), with their load and render errors",
+  "examples": [
+    "$ lps block list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > block/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to blocks directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull the dynamic blocks Loopress registers on WordPress into blocks/<slug>/ folders",
+  "examples": [
+    "$ lps block pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > block/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to blocks directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local dynamic blocks (\`blocks/<slug>/\` holding block.json, render.php, and optionally style.css and view.js) to WordPress, registered as loopress/<slug> and placed with \`<!-- wp:loopress/<slug> /-->\`. Each block is replaced as a whole. Create or update only, never deletes a block (use \`lps block rm\`).",
+  "examples": [
+    "$ lps block push",
+    "$ lps block push --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > block/rm.ts 1`] = `
+{
+  "aliases": [
+    "block:remove",
+  ],
+  "args": {
+    "slug": {
+      "description": "The block to remove, its blocks/ folder name (e.g. "hero")",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Remove a dynamic block from WordPress. A <!-- wp:loopress/<slug> /--> left in a page or template renders nothing until it is pushed again. Local files are left untouched.",
+  "examples": [
+    "$ lps block rm hero",
+    "$ lps block rm hero --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > block/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to blocks directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore dynamic blocks to a snapshot taken automatically before an earlier \`lps block push\`",
+  "examples": [
+    "$ lps block rollback",
+    "$ lps block rollback --list",
+    "$ lps block rollback --to 1732000000000",
+    "$ lps block rollback --dry-run",
+    "$ lps block rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > composer/init.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Create a composer.json for the PHP libraries of the site",
+  "examples": [
+    "$ lps composer init",
+    "$ lps composer init --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > composer/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Pull composer.json and composer.lock from WordPress into local files. WordPress.org plugins and themes stay out of composer.json: loopress.json owns them (\`lps plugin pull\`)",
+  "examples": [
+    "$ lps composer pull",
+    "$ lps composer pull --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > composer/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Push the PHP libraries of composer.json to WordPress and run Composer to resolve and install them. Plugins and themes are declared in loopress.json",
+  "examples": [
+    "$ lps composer push",
+    "$ lps composer push --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "force": {
+      "allowNo": false,
+      "default": false,
+      "description": "Allow downgrades and take over plugins/themes installed outside Loopress",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > composer/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to project (unused) (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore the site's composer.json to a snapshot taken automatically before an earlier \`lps composer push\`, then run Composer on it. A package the push added is uninstalled. A downgrade needs --force: it does not undo database migrations.",
+  "examples": [
+    "$ lps composer rollback",
+    "$ lps composer rollback --list",
+    "$ lps composer rollback --to 1732000000000",
+    "$ lps composer rollback --dry-run",
+    "$ lps composer rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "force": {
+      "allowNo": false,
+      "default": false,
+      "description": "Roll back even when it downgrades a package (database migrations are not undone)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > content/copy.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "from": {
+      "description": "Environment to copy the content from",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Replace the local environment's content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. Media stay served by <from>, users, comments and orders are never copied.",
+  "examples": [
+    "$ lps content copy production",
+    "$ lps content copy staging --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > cpt/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to cpt directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in custom post types between your local cpt/ files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps cpt diff",
+    "$ lps cpt diff --env staging",
+    "$ lps cpt diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > cpt/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List the post types registered on WordPress and where each comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin). Only Loopress ones are pulled and pushed.",
+  "examples": [
+    "$ lps cpt list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > cpt/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the cpt directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull the custom post types Loopress manages on WordPress into cpt/<slug>.json files. Post types registered by a theme or another plugin are never pulled, see \`lps cpt list\`.",
+  "examples": [
+    "$ lps cpt pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > cpt/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the cpt directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local custom post types (\`cpt/<slug>.json\`, register_post_type() arguments) to WordPress. Create or update only, never deletes a post type: use \`lps cpt rm\` for that.",
+  "examples": [
+    "$ lps cpt push",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > cpt/rm.ts 1`] = `
+{
+  "aliases": [
+    "cpt:remove",
+  ],
+  "args": {
+    "slug": {
+      "description": "The post type slug, its cpt/ file name without .json",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Stop registering a Loopress custom post type on WordPress. Its posts are kept in the database, hidden until the post type is pushed again.",
+  "examples": [
+    "$ lps cpt rm <slug>",
+    "$ lps cpt remove <slug> --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > cpt/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to cpt directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore custom post types to a snapshot taken automatically before an earlier \`lps cpt push\`",
+  "examples": [
+    "$ lps cpt rollback",
+    "$ lps cpt rollback --list",
+    "$ lps cpt rollback --to 1732000000000",
+    "$ lps cpt rollback --dry-run",
+    "$ lps cpt rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > dev.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Watch project files and push changes to the local WordPress instance as they happen. Always targets the "local" environment, run \`lps snippet push\` etc. directly for any other environment.",
+  "examples": [
+    "$ lps dev",
+    "$ lps dev --only=snippet,api",
+    "$ lps dev --skip=plugin",
+  ],
+  "flags": {
+    "only": {
+      "description": "Only watch these resources (comma-separated or repeated): snippet, template, part, css, block, page, route, hook, plugin",
+      "input": [],
+      "multiple": true,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "skip": {
+      "description": "Watch every resource except these (comma-separated or repeated)",
+      "input": [],
+      "multiple": true,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers snippets, forms, ACF, REST routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own \`lps plugin status\` / \`lps theme status\`. Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.",
+  "examples": [
+    "$ lps diff",
+    "$ lps diff --env staging",
+    "$ lps diff --env staging --against production",
+    "$ lps diff --only snippet --only acf",
+    "$ lps diff --skip composer",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "only": {
+      "description": "Only compare these resources (comma-separated or repeated): snippet, form, acf, route, hook, block, template, part, page, menu, cpt, taxonomy, meta, role, pattern, option, theme-style, composer",
+      "input": [],
+      "multiple": true,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "skip": {
+      "description": "Compare every resource except these (comma-separated or repeated)",
+      "input": [],
+      "multiple": true,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "skip-unsupported": {
+      "allowNo": false,
+      "description": "Skip the resources the project uses but this site can't hold (a missing plugin, a Full resource on Light) instead of failing, and warn about each",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > doctor.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Diagnose connectivity, plugin, credential and hook problems for the targeted environment",
+  "examples": [
+    "$ lps doctor",
+    "$ lps doctor --env production",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > eject.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Turn this project into one standard WordPress plugin, so the site works the same without Loopress. Reads the repo only, never the site",
+  "examples": [
+    "$ lps eject",
+    "$ lps eject --dry-run",
+    "$ lps eject --out ../my-site-plugin --force",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "default": false,
+      "description": "List what would be generated, write nothing",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "force": {
+      "allowNo": false,
+      "default": false,
+      "description": "Replace the output folder when it already exists",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "out": {
+      "description": "Output folder (default: eject/<project-slug>)",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > form/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to forms directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in forms between your local files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps form diff",
+    "$ lps form diff --env staging",
+    "$ lps form diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > form/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List forms currently on WordPress",
+  "examples": [
+    "$ lps form list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > form/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to forms directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull forms from WordPress into local files",
+  "examples": [
+    "$ lps form pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > form/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to forms directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local form files to WordPress. Local files created or updated remotely are renamed on disk to the \`<id>-<slug>.json\` convention.",
+  "examples": [
+    "$ lps form push",
+    "$ lps form push --allow-notifications",
+  ],
+  "flags": {
+    "allow-notifications": {
+      "allowNo": false,
+      "default": false,
+      "description": "Also push each form's notification and confirmation settings (recipients, sender, messages). Off by default: the server keeps its own so a stray push can't redirect submissions.",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > form/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to forms directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore forms to a snapshot taken automatically before an earlier \`lps form push\`",
+  "examples": [
+    "$ lps form rollback",
+    "$ lps form rollback --list",
+    "$ lps form rollback --to 1732000000000",
+    "$ lps form rollback --dry-run",
+    "$ lps form rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > hook/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to hooks directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in hook files between your local files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps hook diff",
+    "$ lps hook diff --env staging",
+    "$ lps hook diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > hook/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List hook files (actions, filters, cron) currently on WordPress",
+  "examples": [
+    "$ lps hook list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > hook/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to hooks directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull hook files (actions, filters, cron) from WordPress into local files",
+  "examples": [
+    "$ lps hook pull",
+    "$ lps hook pull ./hooks",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > hook/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to hooks directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local hook files (actions, filters, cron) to WordPress",
+  "examples": [
+    "$ lps hook push",
+    "$ lps hook push ./hooks",
+    "$ lps hook push --no-prune",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "prune": {
+      "allowNo": true,
+      "default": true,
+      "description": "Delete server-side hook files not present locally (default), --no-prune keeps them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > hook/rm.ts 1`] = `
+{
+  "aliases": [
+    "hook:remove",
+  ],
+  "args": {
+    "filename": {
+      "description": "The hook file to remove, its slug without the .php extension (e.g. "hello" or "invoice-pdf/[order_id]")",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Remove one hook file (action, filter, cron) from WordPress",
+  "examples": [
+    "$ lps hook rm hello",
+    "$ lps hook remove hello --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > hook/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to hooks directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore hook files to a snapshot taken automatically before an earlier \`lps hook push\`. Like the push, it mirrors the snapshot: a hook file the push added is deleted.",
+  "examples": [
+    "$ lps hook rollback",
+    "$ lps hook rollback --list",
+    "$ lps hook rollback --to 1732000000000",
+    "$ lps hook rollback --dry-run",
+    "$ lps hook rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > init.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Create loopress.json in the current directory",
+  "examples": [
+    "$ lps init",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > login.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Log in to the Loopress console",
+  "examples": [
+    "$ lps login",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > logout.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Log out from the Loopress console",
+  "examples": [
+    "$ lps logout",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > menu/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to menus directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in nav menus and the active theme menu locations between your local files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps menu diff",
+    "$ lps menu diff --env staging",
+    "$ lps menu diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > menu/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List nav menus and the active theme menu locations on WordPress",
+  "examples": [
+    "$ lps menu list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > menu/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to menus directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull nav menus and the active theme menu locations from WordPress",
+  "examples": [
+    "$ lps menu pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > menu/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to menus directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local nav menus and the active theme menu locations to WordPress. Each menu's post_type/taxonomy items are resolved by slug on the target environment, never by a raw id; an item whose target does not exist there fails the whole menu rather than guessing.",
+  "examples": [
+    "$ lps menu push",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > menu/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to menus directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore nav menus and menu locations to a snapshot taken automatically before an earlier \`lps menu push\`",
+  "examples": [
+    "$ lps menu rollback",
+    "$ lps menu rollback --list",
+    "$ lps menu rollback --to 1732000000000",
+    "$ lps menu rollback --dry-run",
+    "$ lps menu rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > meta/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to meta directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in post meta keys between your local meta/ files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps meta diff",
+    "$ lps meta diff --env staging",
+    "$ lps meta diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > meta/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List the meta keys registered for each post type on WordPress (with register_post_meta()), and whether Loopress declares them. Only Loopress ones are pulled and pushed.",
+  "examples": [
+    "$ lps meta list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > meta/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the meta directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull the post meta keys Loopress manages on WordPress into meta/<post-type>.json files, never their values. Keys registered by a theme or another plugin are never pulled, see \`lps meta list\`.",
+  "examples": [
+    "$ lps meta pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > meta/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the meta directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local post meta keys (meta/<post-type>.json, each key mapped to its register_post_meta() arguments) to WordPress. Create or update only, never deletes (use \`lps meta rm\`), never touches meta values.",
+  "examples": [
+    "$ lps meta push",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > meta/rm.ts 1`] = `
+{
+  "aliases": [
+    "meta:remove",
+  ],
+  "args": {
+    "slug": {
+      "description": "The post meta slug, its meta/ file name without .json",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Stop registering the Loopress meta keys of one post type (its meta/<post-type>.json file) on WordPress. Their values are kept in the database.",
+  "examples": [
+    "$ lps meta rm <slug>",
+    "$ lps meta remove <slug> --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > meta/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to meta directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore post meta keys to a snapshot taken automatically before an earlier \`lps meta push\`",
+  "examples": [
+    "$ lps meta rollback",
+    "$ lps meta rollback --list",
+    "$ lps meta rollback --to 1732000000000",
+    "$ lps meta rollback --dry-run",
+    "$ lps meta rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > option/add.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "name": {
+      "description": "Option name to start tracking (see \`lps option list\`)",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Read a WordPress option by name and start tracking it locally. Run \`lps option list\` first to find the name: this copies a raw value across environments, verify it does not embed post/user IDs before pushing it elsewhere.",
+  "examples": [
+    "$ lps option add wpseo_titles",
+    "$ lps option add siteurl",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "path": {
+      "description": "Path to options directory (overrides project config)",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > option/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to options directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs, for locally tracked options, between your local files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps option diff",
+    "$ lps option diff --env staging",
+    "$ lps option diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > option/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List WordPress option names currently on the site (names and autoload only, never values). CORE flags a WordPress-native default (certain); SOURCE? is a best-effort guessed plugin slug, found by name or by scanning active plugins' own PHP source (uncertain unless confirmed, occasionally wrong or blank, never trust it over CORE); PLUGIN is that slug's own declared display name, a label only, no confidence of its own. Use this to find the name of the option you want, then \`lps option add <name>\` to track it.",
+  "examples": [
+    "$ lps option list",
+    "$ lps option list --no-core",
+  ],
+  "flags": {
+    "no-core": {
+      "allowNo": false,
+      "description": "Exclude WordPress-native default options and the CORE column from the output, including --json",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > option/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to options directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Refresh locally tracked options from WordPress. Options not yet tracked are never pulled, run \`lps option add <name>\` for those first.",
+  "examples": [
+    "$ lps option pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > option/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to options directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push locally tracked, non-readonly options to WordPress (upsert only, never deletes an untracked option). Options marked "readonly": true in their local file are skipped, edit the file to override.",
+  "examples": [
+    "$ lps option push",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > option/rm.ts 1`] = `
+{
+  "aliases": [
+    "option:remove",
+  ],
+  "args": {
+    "name": {
+      "description": "Option name to stop tracking",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Stop tracking an option locally and delete it from WordPress. Local untracking always happens (git-reversible); pass --local-only to skip the WordPress delete and only stop tracking.",
+  "examples": [
+    "$ lps option rm wpseo_titles",
+    "$ lps option rm wpseo_titles --local-only",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "local-only": {
+      "allowNo": false,
+      "description": "Untrack locally without deleting the option on WordPress",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "path": {
+      "description": "Path to options directory (overrides project config)",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > option/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to options directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore tracked options to a snapshot taken automatically before an earlier \`lps option push\`",
+  "examples": [
+    "$ lps option rollback",
+    "$ lps option rollback --list",
+    "$ lps option rollback --to 1732000000000",
+    "$ lps option rollback --dry-run",
+    "$ lps option rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > page/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to pages directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in static pages between your local files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps page diff",
+    "$ lps page diff --env staging",
+    "$ lps page diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > page/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List the static pages managed by Loopress on WordPress",
+  "examples": [
+    "$ lps page list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > page/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "slug": {
+      "description": "Push only this page (its file name without .html). Pushes every page when omitted.",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local static HTML pages (pages/<slug>.html) to WordPress, or only one when a slug is given. The \`status\` header (draft or publish, draft by default) is applied on every push.",
+  "examples": [
+    "$ lps page push",
+    "$ lps page push legal-notice",
+    "$ lps page push --dry-run",
+    "$ lps page push about --overwrite",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > page/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to pages directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore static pages to a snapshot taken automatically before an earlier \`lps page push\`",
+  "examples": [
+    "$ lps page rollback",
+    "$ lps page rollback --list",
+    "$ lps page rollback --to 1732000000000",
+    "$ lps page rollback --dry-run",
+    "$ lps page rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > pattern/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to patterns directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in block patterns between your local patterns/ files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps pattern diff",
+    "$ lps pattern diff --env staging",
+    "$ lps pattern diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > pattern/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List the block patterns registered on WordPress by Loopress, the theme and plugins (not WordPress core). Only Loopress ones are pulled and pushed.",
+  "examples": [
+    "$ lps pattern list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > pattern/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the patterns directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull the block patterns Loopress manages on WordPress into patterns/<slug>.html files. Patterns registered by the theme or a plugin are never pulled, see \`lps pattern list\`.",
+  "examples": [
+    "$ lps pattern pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > pattern/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the patterns directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local block patterns (patterns/<slug>.html, block markup under a title/categories header) to WordPress, registered as loopress/<slug> and referenced with <!-- wp:pattern {"slug":"loopress/<slug>"} /-->. Create or update only, never deletes a pattern (use \`lps pattern rm\`).",
+  "examples": [
+    "$ lps pattern push",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > pattern/rm.ts 1`] = `
+{
+  "aliases": [
+    "pattern:remove",
+  ],
+  "args": {
+    "slug": {
+      "description": "The pattern slug, its patterns/ file name without .html",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Stop registering a Loopress block pattern on WordPress. A wp:pattern reference to it renders nothing until it is pushed again, copies already inserted in posts stay.",
+  "examples": [
+    "$ lps pattern rm <slug>",
+    "$ lps pattern remove <slug> --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > pattern/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to patterns directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore block patterns to a snapshot taken automatically before an earlier \`lps pattern push\`",
+  "examples": [
+    "$ lps pattern rollback",
+    "$ lps pattern rollback --list",
+    "$ lps pattern rollback --to 1732000000000",
+    "$ lps pattern rollback --dry-run",
+    "$ lps pattern rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > plugin/add.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "slug": {
+      "description": "Plugin slug on WordPress.org",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Add a WordPress.org plugin to loopress.json",
+  "examples": [
+    "$ lps plugin add woocommerce",
+    "$ lps plugin add woocommerce --version 9.4.2",
+    "$ lps plugin add contact-form-7 --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "version": {
+      "description": "Exact version to pin (default: "latest", tracked on every push)",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > plugin/audit.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Check the plugins in loopress.json for known vulnerabilities (wpvulnerability.net) and health issues",
+  "examples": [
+    "$ lps plugin audit",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > plugin/outdated.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Compare the plugins in loopress.json to the latest WordPress.org versions (exits 1 when one is behind or cannot be checked)",
+  "examples": [
+    "$ lps plugin outdated",
+    "$ lps plugin outdated --json",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > plugin/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Pull installed plugins from WordPress into loopress.json, pinned to their live versions. Plugins already tracked are refreshed; new ones are offered as a list to tick, so plugins that only belong on this environment (cache, security, backups) stay out of the project.",
+  "examples": [
+    "$ lps plugin pull",
+    "$ lps plugin pull --env production --plugin query-monitor",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "plugin": {
+      "description": "Start tracking this installed plugin too, without asking (repeatable)",
+      "input": [],
+      "multiple": true,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > plugin/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Install WordPress.org plugins on WordPress to match loopress.json (active state included), via Composer + WPackagist",
+  "examples": [
+    "$ lps plugin push",
+    "$ lps plugin push --dry-run",
+    "$ lps plugin push --force --prune",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "force": {
+      "allowNo": false,
+      "default": false,
+      "description": "Allow downgrades and let Loopress take over plugins installed outside it (replaces their files)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "prune": {
+      "allowNo": false,
+      "default": false,
+      "description": "Deactivate WordPress.org plugins that are active on the site but absent from loopress.json; others are skipped",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > plugin/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to project (unused) (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore the plugins (versions and active state) to a snapshot taken automatically before an earlier \`lps plugin push\`. A plugin the push installed is uninstalled, one it uninstalled is reinstalled. A downgrade needs --force: it does not undo database migrations.",
+  "examples": [
+    "$ lps plugin rollback",
+    "$ lps plugin rollback --list",
+    "$ lps plugin rollback --to 1732000000000",
+    "$ lps plugin rollback --dry-run",
+    "$ lps plugin rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "force": {
+      "allowNo": false,
+      "default": false,
+      "description": "Roll back even when it downgrades a package (database migrations are not undone)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > plugin/status.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Compare the plugins on WordPress against loopress.json and report drift (missing, wrong version, inactive, untracked)",
+  "examples": [
+    "$ lps plugin status",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > plugin/update.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "slug": {
+      "description": "Plugin slug(s) in loopress.json to update (default: all of them)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Rewrite plugin versions in loopress.json to the latest WordPress.org releases (loopress.json only, run \`lps plugin push\` to apply)",
+  "examples": [
+    "$ lps plugin update",
+    "$ lps plugin update woocommerce akismet",
+    "$ lps plugin update --minor",
+    "$ lps plugin update --patch --json",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "minor": {
+      "allowNo": false,
+      "description": "Stay on the current major version (minor and patch releases only)",
+      "exclusive": [
+        "patch",
+      ],
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "patch": {
+      "allowNo": false,
+      "description": "Stay on the current minor version (patch releases only)",
+      "exclusive": [
+        "minor",
+      ],
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > project/config.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Add or update a WordPress project environment. By default, authorizes via WordPress in your browser; manual username/Application Password entry is available as a fallback.",
+  "examples": [
+    "$ lps project config",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > project/export.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Print a config.json holding only the current project and one environment, to store as a CI secret (--env is required)",
+  "examples": [
+    "$ lps project export --env staging",
+    "$ lps project export --env production | gh secret set LOOPRESS_CONFIG",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > project/link.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Make the machine config and Loopress match: bring down the projects and environments the config lacks, send up the ones Loopress lacks",
+  "examples": [
+    "$ lps project link",
+  ],
+  "flags": {
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > project/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List configured WordPress projects",
+  "examples": [
+    "$ lps project list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > project/rm.ts 1`] = `
+{
+  "aliases": [
+    "project:remove",
+  ],
+  "args": {},
+  "description": "Remove projects or environments from this machine",
+  "examples": [
+    "$ lps project rm",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > project/rotate.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Rotate the WordPress application password for the current (or --env) environment",
+  "examples": [
+    "$ lps project rotate",
+    "$ lps project rotate --env staging",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > project/switch.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Switch the active project",
+  "examples": [
+    "$ lps project switch",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > promote.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "from": {
+      "description": "Environment to pull from",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+    "to": {
+      "description": "Environment to push to",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Pull every tracked resource from <from>, then push it to <to>. Local tracked files are overwritten with <from> in the process. With --dry-run, <from> is pulled into a throwaway copy of the project instead, and the push is only previewed.",
+  "examples": [
+    "$ lps promote staging production",
+    "$ lps promote production staging --dry-run",
+    "$ lps promote staging production --skip-unsupported",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Push even over changes made on the site outside Loopress since your last push. Pages: also take over a same-slug page Loopress did not create",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "skip-unsupported": {
+      "allowNo": false,
+      "description": "Skip the resources the project uses but this site can't hold (a missing plugin, a Full resource on Light) instead of failing, and warn about each",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Pull every tracked resource from WordPress into local files in one run: composer dependencies, plugins, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, Global Styles, menus, options, and snippets",
+  "examples": [
+    "$ lps pull",
+    "$ lps pull --env staging",
+    "$ lps pull --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "skip-unsupported": {
+      "allowNo": false,
+      "description": "Skip the resources the project uses but this site can't hold (a missing plugin, a Full resource on Light) instead of failing, and warn about each",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, pages, menus, options, and snippets",
+  "examples": [
+    "$ lps push",
+    "$ lps push --env staging",
+    "$ lps push --dry-run",
+    "$ lps push --only acf,page",
+    "$ lps push --skip plugin --skip composer",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "only": {
+      "description": "Only push these resources (comma-separated or repeated): plugin, composer, cpt, taxonomy, meta, role, acf, route, hook, block, form, pattern, template, theme-style, page, menu, option, snippet",
+      "input": [],
+      "multiple": true,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Push even over changes made on the site outside Loopress since your last push. Pages: also take over a same-slug page Loopress did not create",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "skip": {
+      "description": "Push every resource except these (comma-separated or repeated)",
+      "input": [],
+      "multiple": true,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "skip-unsupported": {
+      "allowNo": false,
+      "description": "Skip the resources the project uses but this site can't hold (a missing plugin, a Full resource on Light) instead of failing, and warn about each",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > role/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to roles directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in roles between your local roles/ files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps role diff",
+    "$ lps role diff --env staging",
+    "$ lps role diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > role/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List the user roles on WordPress, where each comes from (Loopress, WordPress, a plugin) and how many users have it. Only Loopress ones are pulled and pushed.",
+  "examples": [
+    "$ lps role list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > role/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the roles directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull the roles Loopress manages on WordPress into roles/<slug>.json files. Built-in roles and roles created by a plugin are never pulled, see \`lps role list\`.",
+  "examples": [
+    "$ lps role pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > role/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the roles directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local roles (roles/<slug>.json, a "name" and its "capabilities") to WordPress. Create or update only, never deletes a role (use \`lps role rm\`), never changes which users have it.",
+  "examples": [
+    "$ lps role push",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > role/rm.ts 1`] = `
+{
+  "aliases": [
+    "role:remove",
+  ],
+  "args": {
+    "slug": {
+      "description": "The role slug, its roles/ file name without .json",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Stop registering a Loopress role on WordPress. Its users keep it in their profile, with no capability until the role is pushed again.",
+  "examples": [
+    "$ lps role rm <slug>",
+    "$ lps role remove <slug> --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > role/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to roles directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore roles to a snapshot taken automatically before an earlier \`lps role push\`",
+  "examples": [
+    "$ lps role rollback",
+    "$ lps role rollback --list",
+    "$ lps role rollback --to 1732000000000",
+    "$ lps role rollback --dry-run",
+    "$ lps role rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > route/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to route directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in REST route files between your local files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps route diff",
+    "$ lps route diff --env staging",
+    "$ lps route diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > route/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List custom REST route files currently on WordPress",
+  "examples": [
+    "$ lps route list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > route/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to route directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull custom REST route files, and their namespace, from WordPress into local files",
+  "examples": [
+    "$ lps route pull",
+    "$ lps route pull ./routes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > route/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to route directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local custom REST route files, and their namespace, to WordPress",
+  "examples": [
+    "$ lps route push",
+    "$ lps route push ./routes",
+    "$ lps route push --no-prune",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "prune": {
+      "allowNo": true,
+      "default": true,
+      "description": "Delete server-side route files not present locally (default), --no-prune keeps them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > route/rm.ts 1`] = `
+{
+  "aliases": [
+    "route:remove",
+  ],
+  "args": {
+    "filename": {
+      "description": "The route file to remove, its slug without the .php extension (e.g. "hello" or "invoice-pdf/[order_id]")",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Remove one REST route file from WordPress",
+  "examples": [
+    "$ lps route rm hello",
+    "$ lps route remove hello --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > route/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to route directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore REST route files to a snapshot taken automatically before an earlier \`lps route push\`. Like the push, it mirrors the snapshot: a route file the push added is deleted.",
+  "examples": [
+    "$ lps route rollback",
+    "$ lps route rollback --list",
+    "$ lps route rollback --to 1732000000000",
+    "$ lps route rollback --dry-run",
+    "$ lps route rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > sentry-test.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Throw a test error to verify Sentry error reporting is wired up correctly",
+  "examples": undefined,
+  "flags": {},
+  "hidden": true,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > smoke.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Request the home page and every Loopress page on the targeted environment, and fail on a 5xx, a WordPress critical error or a hook runtime error",
+  "examples": [
+    "$ lps push && lps smoke",
+    "$ lps smoke --env staging --json",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > snippet/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to snippets directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in snippets between your local files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps snippet diff",
+    "$ lps snippet diff --env staging",
+    "$ lps snippet diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > snippet/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List snippets currently on WordPress",
+  "examples": [
+    "$ lps snippet list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > snippet/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to snippets directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull snippets from WordPress into local files",
+  "examples": [
+    "$ lps snippet pull",
+    "$ lps snippet pull ./snippets",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > snippet/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to snippets directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local snippet files to WordPress. Local snippet files created or updated remotely are renamed on disk to the \`<id>-<slug>\` convention.",
+  "examples": [
+    "$ lps snippet push",
+    "$ lps snippet push ./snippets",
+    "$ lps snippet push --prune",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "prune": {
+      "allowNo": true,
+      "default": false,
+      "description": "Delete site snippets not present locally (they are kept by default, --no-prune is accepted)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > snippet/rm.ts 1`] = `
+{
+  "aliases": [
+    "snippet:remove",
+  ],
+  "args": {
+    "id": {
+      "description": "The id of the snippet to remove (see \`lps snippet list\`)",
+      "input": [],
+      "min": 1,
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Remove one snippet from WordPress, after saving a snapshot that \`lps snippet rollback\` restores. Its local files are not touched: delete them too, or the next push creates the snippet again.",
+  "examples": [
+    "$ lps snippet rm 12",
+    "$ lps snippet remove 12 --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > snippet/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to snippets directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore snippets to a snapshot taken automatically before an earlier \`lps snippet push\`",
+  "examples": [
+    "$ lps snippet rollback",
+    "$ lps snippet rollback --list",
+    "$ lps snippet rollback --to 1732000000000",
+    "$ lps snippet rollback --dry-run",
+    "$ lps snippet rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > status.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Show which WordPress project and environment commands will target",
+  "examples": [
+    "$ lps status",
+    "$ lps status --env staging",
+  ],
+  "flags": {
+    "env": {
+      "description": "Show what would be targeted with this environment, as other commands do with --env",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > taxonomy/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to taxonomies directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in taxonomies between your local taxonomies/ files and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps taxonomy diff",
+    "$ lps taxonomy diff --env staging",
+    "$ lps taxonomy diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > taxonomy/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "List the taxonomies registered on WordPress, where each comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin) and the post types it attaches to. Only Loopress ones are pulled and pushed.",
+  "examples": [
+    "$ lps taxonomy list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > taxonomy/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the taxonomies directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull the taxonomies Loopress manages on WordPress into taxonomies/<slug>.json files, never their terms. Taxonomies registered by a theme or another plugin are never pulled, see \`lps taxonomy list\`.",
+  "examples": [
+    "$ lps taxonomy pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > taxonomy/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to the taxonomies directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push local taxonomies (taxonomies/<slug>.json, register_taxonomy() arguments plus "object_type") to WordPress. Create or update only, never deletes a taxonomy (use \`lps taxonomy rm\`), never touches its terms.",
+  "examples": [
+    "$ lps taxonomy push",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > taxonomy/rm.ts 1`] = `
+{
+  "aliases": [
+    "taxonomy:remove",
+  ],
+  "args": {
+    "slug": {
+      "description": "The taxonomy slug, its taxonomies/ file name without .json",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Stop registering a Loopress taxonomy on WordPress. Its terms are kept in the database, hidden until the taxonomy is pushed again.",
+  "examples": [
+    "$ lps taxonomy rm <slug>",
+    "$ lps taxonomy remove <slug> --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > taxonomy/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to taxonomies directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore taxonomies to a snapshot taken automatically before an earlier \`lps taxonomy push\`",
+  "examples": [
+    "$ lps taxonomy rollback",
+    "$ lps taxonomy rollback --list",
+    "$ lps taxonomy rollback --to 1732000000000",
+    "$ lps taxonomy rollback --dry-run",
+    "$ lps taxonomy rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > telemetry/disable.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Disable error reporting to Sentry",
+  "examples": [
+    "$ lps telemetry disable",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > telemetry/enable.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Opt in to error reporting to Sentry (off until you say yes)",
+  "examples": [
+    "$ lps telemetry enable",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/activate.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "stylesheet": {
+      "description": "Theme to activate (default: the Loopress child theme, <parent>-loopress)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Activate a theme on WordPress, the Loopress child theme by default. A child theme without settings of its own starts from a copy of its parent's theme mods and Global Styles. Set "activateChildTheme": true in loopress.json to have \`lps theme child push\` keep the child active.",
+  "examples": [
+    "$ lps theme activate",
+    "$ lps theme activate twentytwentyfive --env staging",
+    "$ lps theme activate --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/add.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "slug": {
+      "description": "Theme slug on WordPress.org",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Add a WordPress.org theme to loopress.json",
+  "examples": [
+    "$ lps theme add generatepress",
+    "$ lps theme add generatepress --version 3.4.0",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "version": {
+      "description": "Exact version to pin (default: "latest")",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/child/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Show what differs in block templates and parts between your local files and a WordPress environment, or between two environments. Templates and parts edited in the Site Editor show up too.",
+  "examples": [
+    "$ lps theme child diff",
+    "$ lps theme child diff --env staging",
+    "$ lps theme child diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/child/list.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Show the Loopress child theme of the active block theme: whether it is active, its templates and parts, and those edited in the Site Editor",
+  "examples": [
+    "$ lps theme child list",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/child/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Push block templates (\`theme/templates/<slug>.html\`), template parts (\`theme/parts/<slug>.html\`) and the theme CSS (theme/css/style.css, \`theme/blocks/<namespace>/<block>.css\`, bundled with esbuild) as the files of a child theme of the active block theme, \`<parent>-loopress\`. The child mirrors the project: files removed locally are removed from it. It is activated only when loopress.json sets "activateChildTheme": true, see \`lps theme activate\`.",
+  "examples": [
+    "$ lps theme child push",
+    "$ lps theme child push --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/child/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to templates directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore the Loopress child theme (templates, parts and theme CSS) to a snapshot taken automatically before an earlier \`lps theme child push\`. Like the push, it mirrors the snapshot: a template or part the push added is removed.",
+  "examples": [
+    "$ lps theme child rollback",
+    "$ lps theme child rollback --list",
+    "$ lps theme child rollback --to 1732000000000",
+    "$ lps theme child rollback --dry-run",
+    "$ lps theme child rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Pull everything theme related from WordPress: theme versions into loopress.json, then Global Styles into a local file",
+  "examples": [
+    "$ lps theme pull",
+    "$ lps theme pull --env staging",
+    "$ lps theme pull --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Push everything theme related to WordPress: theme versions from loopress.json, then block templates and parts, then Global Styles. Switches the active theme only to the Loopress child, when loopress.json sets "activateChildTheme": true.",
+  "examples": [
+    "$ lps theme push",
+    "$ lps theme push --env staging",
+    "$ lps theme push --dry-run",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "force": {
+      "allowNo": false,
+      "default": false,
+      "description": "Passed to \`lps theme version push\`",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/status.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Compare the themes on WordPress against loopress.json and report version drift",
+  "examples": [
+    "$ lps theme status",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/style/diff.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to theme styles directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Show what differs in the active block theme's Global Styles (Site Editor > Styles) between your local file and a WordPress environment, or between two environments",
+  "examples": [
+    "$ lps theme style diff",
+    "$ lps theme style diff --env staging",
+    "$ lps theme style diff --env staging --against production",
+  ],
+  "flags": {
+    "against": {
+      "description": "Compare the primary environment against this second environment instead of against local files",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/style/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to theme styles directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Pull the active block theme's Global Styles customizations (Site Editor > Styles) from WordPress into a local file",
+  "examples": [
+    "$ lps theme style pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/style/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to theme styles directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Push the local Global Styles file to the active block theme's Site Editor > Styles on WordPress",
+  "examples": [
+    "$ lps theme style push",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/style/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to theme styles directory (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore the active theme's Global Styles to a snapshot taken automatically before an earlier \`lps theme style push\`",
+  "examples": [
+    "$ lps theme style rollback",
+    "$ lps theme style rollback --list",
+    "$ lps theme style rollback --to 1732000000000",
+    "$ lps theme style rollback --dry-run",
+    "$ lps theme style rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/version/pull.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Pull installed themes from WordPress into loopress.json, pinned to their live versions",
+  "examples": [
+    "$ lps theme version pull",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/version/push.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Install WordPress.org themes on WordPress to match loopress.json, via Composer + WPackagist (versions only, never switches the active theme)",
+  "examples": [
+    "$ lps theme version push",
+    "$ lps theme version push --force",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "force": {
+      "allowNo": false,
+      "default": false,
+      "description": "Allow downgrades and take over themes installed outside Loopress",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > theme/version/rollback.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "path": {
+      "description": "Path to project (unused) (overrides project config)",
+      "input": [],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "description": "Restore the WordPress.org theme versions to a snapshot taken automatically before an earlier \`lps theme version push\`. A theme the push installed is uninstalled, one it uninstalled is reinstalled. Never switches the active theme. A downgrade needs --force.",
+  "examples": [
+    "$ lps theme version rollback",
+    "$ lps theme version rollback --list",
+    "$ lps theme version rollback --to 1732000000000",
+    "$ lps theme version rollback --dry-run",
+    "$ lps theme version rollback --clear",
+  ],
+  "flags": {
+    "clear": {
+      "allowNo": false,
+      "description": "Delete the snapshots of this resource, on this machine and on the site, instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "force": {
+      "allowNo": false,
+      "default": false,
+      "description": "Roll back even when it downgrades a package (database migrations are not undone)",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "list": {
+      "allowNo": false,
+      "description": "List available snapshots instead of rolling back",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "to": {
+      "description": "Roll back to this snapshot id instead of the most recent one",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
+exports[`command metadata > validate.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Check local tracked files are well formed and push-ready, without contacting WordPress",
+  "examples": [
+    "$ lps validate",
+  ],
+  "flags": {},
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;

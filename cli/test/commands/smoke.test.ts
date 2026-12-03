@@ -99,3 +99,54 @@ describe('smoke', () => {
     expect(result.checks.at(-1)?.message).toContain('hooks/foo.php: Foo::run() threw while running as an action')
   })
 })
+
+describe('judgeResponse messages', () => {
+  it('names the status and the critical error page exactly', () => {
+    expect(judgeResponse(500, '')).toBe('HTTP 500')
+    expect(judgeResponse(499, '')).toBeUndefined()
+    expect(judgeResponse(200, 'There has been a critical error on this site.')).toBe('WordPress critical error page (HTTP 200)')
+    expect(judgeResponse(404, 'THERE HAS BEEN A CRITICAL ERROR ON THIS WEBSITE')).toBe('WordPress critical error page (HTTP 404)')
+    expect(judgeResponse(200, 'There has been a critical error elsewhere')).toBeUndefined()
+  })
+})
+
+describe('smoke report', () => {
+  afterEach(() => {
+    process.exitCode = undefined
+  })
+
+  it('prints one line per URL, each page once, then the hook check and the verdict', async () => {
+    const {cmd, logs} = make(
+      {'https://acme.test/a/': {status: 500}, 'https://acme.test/b/': {status: 404}},
+      {hooks: [{error: 'syntax', filename: 'x'}], pages: [{link: 'https://acme.test/a/'}, {link: 'https://acme.test/a/'}, {link: 'https://acme.test/b/'}, {link: ''}]},
+    )
+    const result = await cmd.run()
+    expect(logs.log.mock.calls.map(([line]) => line)).toEqual([
+      '✓ https://acme.test 200',
+      '✗ https://acme.test/a/ 500  HTTP 500',
+      '✓ https://acme.test/b/ 404',
+      '✗ hooks  hooks/x.php: syntax',
+      '',
+      '2 checks failed.',
+    ])
+    expect(result).toMatchObject({environment: 'local', ok: false, url: 'https://acme.test'})
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('says every URL answered when all is well', async () => {
+    const {cmd, logs} = make({}, {})
+    const result = await cmd.run()
+    expect(logs.log.mock.calls.map(([line]) => line)).toEqual(['✓ https://acme.test 200', '✓ hooks', '', '1 URL answered, no hook error.'])
+    expect(result.ok).toBe(true)
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('reports an unreachable URL by its error, and a hook runtime error by its text', async () => {
+    const {cmd, logs} = make({}, {hooks: [{filename: 'y', runtimeError: {at: 't', message: 'm', method: 'run', type: 'action'}}]})
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    const result = await cmd.run()
+    expect(result.checks[0]).toEqual({message: 'offline', ok: false, target: 'https://acme.test'})
+    expect(logs.log).toHaveBeenCalledWith('✗ https://acme.test  offline')
+    expect(result.checks[1]).toEqual({message: 'hooks/y.php: run() threw while running as an action, last at t: m', ok: false, target: 'hooks'})
+  })
+})

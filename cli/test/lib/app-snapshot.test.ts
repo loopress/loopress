@@ -1,0 +1,227 @@
+/* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/consistent-type-assertions, unicorn/max-nested-calls -- WpClient and Snapshot test doubles */
+import {Buffer} from 'node:buffer'
+import {createHash} from 'node:crypto'
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import {
+  APP_RESOURCE,
+  APP_SNAPSHOT_MAX_BYTES,
+  appProvider,
+  appSnapshotPayload,
+  appsState,
+  createdApps,
+  megabytes,
+  removedAppPayload,
+  replacedBundle,
+  restoreApps,
+} from '../../src/lib/app-snapshot.js'
+
+const b64 = (text: string) => Buffer.from(text).toString('base64')
+const sha = (text: string) => createHash('sha256').update(text).digest('hex')
+const notFound = () => new Error('nf', {cause: {response: {statusCode: 404}}})
+
+describe('app snapshot helpers', () => {
+  it('formats megabytes with one decimal', () => {
+    expect(megabytes(1024 * 1024)).toBe('1.0 MB')
+    expect(megabytes(25 * 1024 * 1024)).toBe('25.0 MB')
+    expect(megabytes(1.5 * 1024 * 1024)).toBe('1.5 MB')
+    expect(APP_RESOURCE).toBe('app')
+    expect(APP_SNAPSHOT_MAX_BYTES).toBe(26_214_400)
+  })
+
+  it('reads the apps created by a push, nothing otherwise', () => {
+    expect(createdApps({payload: {bundles: {}, created: ['a', 'b']}} as never)).toEqual(['a', 'b'])
+    expect(createdApps({payload: {bundles: {}}} as never)).toEqual([])
+    expect(createdApps({payload: 'x'} as never)).toEqual([])
+    expect(createdApps({} as never)).toEqual([])
+  })
+
+  it('describes the provider and refuses a local comparison', async () => {
+    expect(appProvider).toMatchObject({dirKind: 'apps', resource: 'app', title: 'Apps'})
+    await expect(appProvider.local('', () => {})).rejects.toThrow('Apps are only compared on the site.')
+  })
+})
+
+describe('appsState', () => {
+  it('keys each committed app by name with its manifest, defaults filled in', async () => {
+    const get = vi.fn(async (path: string) => {
+      if (path === 'loopress/v1/apps') return [{committed: true, name: 'full'}, {committed: true, name: 'bare'}, {committed: false, name: 'draft'}, {committed: true, name: 'gone'}]
+      if (path === 'loopress/v1/apps/full/manifest') {
+        return {buildId: 'b1', crossOrigin: 'anonymous', entry: {scripts: ['a.js'], styles: ['a.css']}, files: [{path: 'a.js', sha256: 'x', size: 1}], mountSelector: '#app', name: 'full', routing: 'history'}
+      }
+
+      if (path === 'loopress/v1/apps/bare/manifest') return {}
+      throw notFound()
+    })
+    const names = new Set<string>()
+    const state = await appsState({get} as never, names)
+    expect([...names]).toEqual(['full', 'bare', 'draft', 'gone'])
+    expect(state.keys().toArray()).toEqual(['full', 'bare'])
+    expect(state.get('full')).toEqual({
+      buildId: 'b1',
+      crossOrigin: 'anonymous',
+      entry: {scripts: ['a.js'], styles: ['a.css']},
+      files: [{path: 'a.js', sha256: 'x', size: 1}],
+      mountSelector: '#app',
+      routing: 'history',
+    })
+    expect(state.get('bare')).toEqual({buildId: null, crossOrigin: null, entry: {scripts: [], styles: []}, files: [], mountSelector: null, routing: 'hash'})
+  })
+
+  it('rethrows a manifest error that is not a 404', async () => {
+    const get = vi.fn(async (path: string) => {
+      if (path === 'loopress/v1/apps') return [{committed: true, name: 'a'}]
+      throw new Error('boom')
+    })
+    await expect(appsState({get} as never)).rejects.toThrow('boom')
+  })
+})
+
+describe('appSnapshotPayload', () => {
+  const bundle = (buildId: string, files: Record<string, string>) => ({buildId, files})
+
+  it('keeps each pushed bundle with the one it replaced', () => {
+    const result = appSnapshotPayload({
+      created: ['new'],
+      missing: {x: 'why'},
+      pushed: {a: {after: bundle('2', {'f.js': 'abcd'})}, new: {after: bundle('1', {'g.js': 'ef'})}},
+      replaced: {a: bundle('1', {'f.js': 'xy'})},
+    })
+    expect(result).toEqual({
+      bytes: 8,
+      overCap: false,
+      payload: {
+        bundles: {a: {after: bundle('2', {'f.js': 'abcd'}), before: bundle('1', {'f.js': 'xy'})}, new: {after: bundle('1', {'g.js': 'ef'})}},
+        created: ['new'],
+        missing: {x: 'why'},
+      },
+    })
+  })
+
+  it('keeps no bundle above the cap, and says why for every pushed app', () => {
+    const big = 'x'.repeat(APP_SNAPSHOT_MAX_BYTES + 1)
+    const result = appSnapshotPayload({created: ['c'], missing: {old: 'r'}, pushed: {a: {after: bundle('2', {'f.js': big})}}, replaced: {}})
+    expect(result.overCap).toBe(true)
+    expect(result.bytes).toBe(APP_SNAPSHOT_MAX_BYTES + 1)
+    expect(result.payload.bundles).toEqual({})
+    expect(result.payload.created).toEqual(['c'])
+    expect(result.payload.missing).toEqual({
+      a: 'the bundles of that push took 25.0 MB, above the 25.0 MB a snapshot keeps',
+      old: 'r',
+    })
+    const exact = appSnapshotPayload({created: [], missing: {}, pushed: {a: {after: bundle('2', {'f.js': 'x'.repeat(APP_SNAPSHOT_MAX_BYTES)})}}, replaced: {}})
+    expect(exact.overCap).toBe(false)
+  })
+
+  it('does not read a replaced bundle off the prototype', () => {
+    const result = appSnapshotPayload({created: [], missing: {}, pushed: {constructor: {after: bundle('1', {})}}, replaced: {}})
+    expect(result.payload.bundles.constructor).toEqual({after: bundle('1', {})})
+  })
+})
+
+describe('removedAppPayload', () => {
+  const manifest = (files: Array<{path: string; sha256: string}>) => ({buildId: 'b1', files})
+
+  it('keeps the committed build as the bundle a rollback uploads', async () => {
+    const get = vi.fn(async (path: string) => ({content: b64(path.includes('a.js') ? 'AAA' : 'BBB')}))
+    const result = await removedAppPayload({get} as never, 'shop', manifest([{path: 'a.js', sha256: sha('AAA')}, {path: 's p.css', sha256: sha('BBB')}]))
+    expect(get).toHaveBeenCalledWith('loopress/v1/apps/shop/asset?path=a.js')
+    expect(get).toHaveBeenCalledWith('loopress/v1/apps/shop/asset?path=s%20p.css')
+    expect(result).toEqual({
+      overCap: undefined,
+      payload: {bundles: {shop: {after: {buildId: '', files: {}}, before: {buildId: 'b1', files: {'a.js': b64('AAA'), 's p.css': b64('BBB')}}}}},
+    })
+  })
+
+  it('keeps nothing for an app with no committed build', async () => {
+    expect(await removedAppPayload({get: vi.fn()} as never, 'shop', {})).toEqual({overCap: undefined, payload: {bundles: {}}})
+    expect(await removedAppPayload({get: vi.fn()} as never, 'shop', null)).toEqual({overCap: undefined, payload: {bundles: {}}})
+  })
+
+  it('says why when a file does not match its hash, or the site cannot give it back', async () => {
+    const wrong = await removedAppPayload({get: vi.fn().mockResolvedValue({content: b64('other')})} as never, 'shop', manifest([{path: 'a.js', sha256: sha('AAA')}]))
+    const reason = 'the site could not give its files back: a.js on the site does not match the build it has committed'
+    expect(wrong).toEqual({overCap: reason, payload: {bundles: {}, missing: {shop: reason}}})
+    const down = await removedAppPayload({get: vi.fn().mockRejectedValue(new Error('offline'))} as never, 'shop', manifest([{path: 'a.js', sha256: 'x'}]))
+    expect(down.overCap).toBe('the site could not give its files back: offline')
+    const odd = await removedAppPayload({get: vi.fn().mockRejectedValue('text')} as never, 'shop', manifest([{path: 'a.js', sha256: 'x'}]))
+    expect(odd.overCap).toBe('the site could not give its files back: text')
+  })
+
+  it('stops reading above the cap', async () => {
+    const content = 'x'.repeat(APP_SNAPSHOT_MAX_BYTES + 1)
+    const result = await removedAppPayload({get: vi.fn().mockResolvedValue({content})} as never, 'shop', manifest([{path: 'a.js', sha256: sha(content)}]))
+    expect(result.overCap).toBeDefined()
+    expect(result.payload.missing?.shop).toBeDefined()
+  })
+})
+
+describe('replacedBundle', () => {
+  let dir: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'lps-app-'))
+    mkdirSync(join(dir, 'dist'))
+    writeFileSync(join(dir, 'dist', 'same.js'), 'SAME')
+  })
+  afterEach(() => {
+    rmSync(dir, {force: true, recursive: true})
+  })
+
+  const after = {buildId: 'new', files: [{path: 'same.js', sha256: sha('SAME'), size: 4}], name: 'shop'} as never
+  const options = (before: unknown, wp: unknown) => ({after, before, distDir: join(dir, 'dist'), environment: 'staging', rootDir: dir, wp: wp as never})
+
+  it('replaces nothing for a new app or the same build', async () => {
+    expect(await replacedBundle(options(undefined, {}))).toBeUndefined()
+    expect(await replacedBundle(options({}, {}))).toBeUndefined()
+    expect(await replacedBundle(options({buildId: 'new'}, {}))).toBeUndefined()
+  })
+
+  it('takes unchanged files from dist and the others from the site, checking their hash', async () => {
+    const get = vi.fn().mockResolvedValue({content: b64('OLD')})
+    const before = {buildId: 'old', files: [{path: 'same.js', sha256: sha('SAME')}, {path: 'old one.js', sha256: sha('OLD')}]}
+    expect(await replacedBundle(options(before, {get}))).toEqual({buildId: 'old', files: {'old one.js': b64('OLD'), 'same.js': b64('SAME')}})
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(get).toHaveBeenCalledWith('loopress/v1/apps/shop/asset?path=old%20one.js')
+    await expect(replacedBundle(options({buildId: 'old', files: [{path: 'x.js', sha256: sha('NOPE')}]}, {get}))).rejects.toThrow(
+      'x.js on the site does not match the build it has committed',
+    )
+  })
+})
+
+describe('restoreApps', () => {
+  const manifest = {buildId: 'b1', crossOrigin: 'anonymous', files: [{path: 'a.js', sha256: 's'}], routing: 'hash'}
+  const bundle = {buildId: 'b1', files: {'a.js': b64('AAA')}}
+  const run = async (snapshot: unknown, ids: string[], remove: string[] | undefined, wp: Record<string, unknown>) => {
+    const log = vi.fn()
+    await restoreApps({ids, log, remove, snapshot, wp} as never)
+    return log
+  }
+
+  it('uploads each file, commits the earlier manifest and removes the apps the push created', async () => {
+    const wp = {delete: vi.fn(), post: vi.fn(), put: vi.fn()}
+    const log = await run({beforeState: {shop: manifest}, payload: {bundles: {shop: {after: {buildId: 'b2', files: {}}, before: bundle}}}}, ['shop'], ['fresh'], wp)
+    expect(wp.put).toHaveBeenCalledWith('loopress/v1/apps/shop/assets', {content: b64('AAA'), encoding: 'base64', path: 'a.js'})
+    expect(wp.post).toHaveBeenCalledWith('loopress/v1/apps/shop/commit', {buildId: 'b1', crossOrigin: 'anonymous', files: manifest.files, name: 'shop', routing: 'hash'})
+    expect(wp.delete).toHaveBeenCalledWith('loopress/v1/apps/fresh')
+    expect(log.mock.calls.map(([line]) => line)).toEqual(['shop: uploaded 1 file, committed build b1', 'fresh: removed, that push created it'])
+  })
+
+  it('commits no crossOrigin that is not a string', async () => {
+    const wp = {delete: vi.fn(), post: vi.fn(), put: vi.fn()}
+    await run({beforeState: {shop: {...manifest, crossOrigin: null}}, payload: {bundles: {shop: {after: bundle}}}}, ['shop'], undefined, wp)
+    expect(wp.post.mock.calls[0]?.[1]).not.toHaveProperty('crossOrigin')
+  })
+
+  it('refuses, changing nothing, when a build has no copy', async () => {
+    const wp = {delete: vi.fn(), post: vi.fn(), put: vi.fn()}
+    const message = (list: string) => `No copy of the build the site had before that push for ${list}. Nothing was changed: check out that build in Git and run \`lps app push\` instead.`
+    await expect(run({beforeState: {a: manifest, b: manifest, c: manifest, d: 'x'}, payload: {bundles: {b: {after: {buildId: 'other', files: {}}}, c: {after: {buildId: 'b1', files: {}}}}, missing: {d: 'too big'}}}, ['a', 'b', 'c', 'd'], ['x'], wp)).rejects.toThrow(
+      message('a (the snapshot has no copy of it), b (the snapshot has no copy of it), c (the snapshot has no copy of a.js), d (too big)'),
+    )
+    expect(wp.put).not.toHaveBeenCalled()
+    expect(wp.delete).not.toHaveBeenCalled()
+  })
+})

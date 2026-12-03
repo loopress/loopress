@@ -201,3 +201,64 @@ describe('planEject', () => {
     expect(plan.files[1]?.content).toContain("register_post_type('book', [])")
   })
 })
+
+describe('planEject, a whole project', () => {
+  let dir: string
+  const write = (path: string, content: string): void => {
+    mkdirSync(dirname(join(dir, path)), {recursive: true})
+    writeFileSync(join(dir, path), content)
+  }
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'lps-eject-full-'))
+  })
+
+  afterEach(() => {
+    rmSync(dir, {force: true, recursive: true})
+  })
+
+  // The generated plugin is PHP text: pinning it whole is the only way to notice a changed guard,
+  // priority or comment in what ships to a site.
+  it('writes the same plugin for the same project', async () => {
+    write('cpt/book.json', JSON.stringify({labels: {name: 'Books'}, public: true, supports: ['title']}))
+    write('cpt/film.json', '{"public":false}')
+    write('taxonomies/genre.json', JSON.stringify({hierarchical: true, object_type: ['book', 'film']}))
+    write('meta/book.json', JSON.stringify({isbn: {single: true, type: 'string'}, pages: {default: 1, type: 'integer'}}))
+    write('roles/librarian.json', JSON.stringify({capabilities: {read: true, edit_posts: false}, name: 'Librarian'}))
+    write('roles/guest.json', '{"name":"Guest"}')
+    write('patterns/hero.html', '<!--\ntitle: Hero\nkeywords: a, b\ninserter: false\n-->\n<p>Hi</p>\n')
+    write('pages/about.html', '<!--\ntitle: About\nfull-width: true\n-->\n<h1>About</h1>\n')
+    write('pages/team.html', '<!--\ntitle: Team\nhide-title: true\n-->\n<h1>Team</h1>\n')
+    write('theme/css/style.css', 'body{}')
+    write('theme/blocks/card.css', '.card{}')
+    write('hooks/notify.php', "<?php\nnamespace Acme;\nclass Notify {\n#[Action('init', priority: 3)]\npublic function run(): void {}\n#[Filter('the_title', 20, 2)]\npublic function title($t, $id) { return $t; }\n#[Cron('hourly')]\npublic function tick(): void {}\n}\n")
+    write('blocks/card/block.json', '{"name":"loopress/card"}')
+    write('blocks/card/render.php', '<p>card</p>\n')
+    write('routes/books/index.php', '<?php\nnamespace Acme\\Api;\nclass Books {}\n')
+    write('routes/books/[id].php', '<?php\nclass Book {}\n')
+    write('routes/a.b-c.php', '<?php\nclass Dotted {}\n')
+    write('lib/Util.php', '<?php\nnamespace LoopressLib;\nclass Util {}\n')
+    write('lib/.hidden.php', '<?php\n')
+    write('lib/readme.txt', 'x')
+    write('apps/shop/index.html', '')
+    write('composer.json', JSON.stringify({repositories: [{type: 'vcs', url: 'https://example.com/r.git'}], require: {'acme/lib': '^1.0', 'php': '^8.1', 'ext-json': '*', 'wpackagist-plugin/x': '1'}}))
+    const plan = await planEject(dir, {}, 'my-site')
+    expect(plan.unsupported).toEqual([])
+    expect(plan.generated).toMatchSnapshot()
+    expect(plan.notes).toMatchSnapshot()
+    expect(plan.slug).toBe('my-site')
+    for (const file of plan.files) expect(file.content).toMatchSnapshot(file.path)
+    expect(plan.files.map((file) => file.path)).toMatchSnapshot()
+  })
+
+  it('lists what it cannot read, by file', async () => {
+    write('cpt/bad.json', '[1]')
+    write('routes/two.php', '<?php\nclass A {}\nclass B {}\n')
+    write('routes/books/index.php', '<?php\nclass C {}\n')
+    write('routes/books.php', '<?php\nclass D {}\n')
+    write('composer.json', '{"require": 3}')
+    write('pages/x.html', 'no header')
+    const plan = await planEject(dir, {}, 'site')
+    expect(plan.unsupported).toMatchSnapshot()
+  })
+})
