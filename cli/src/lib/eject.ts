@@ -41,6 +41,9 @@ export type EjectPlan = {
   unsupported: string[]
 }
 
+// Printed when `lps eject` could not run Composer itself (or not at all): vendor/ is not part of the repository.
+export const COMPOSER_NOTE = 'Run `composer install --no-dev --optimize-autoloader` in the plugin folder before zipping it: vendor/ is not part of the repository.'
+
 // The child theme `lps theme child push` writes is `<parent>-loopress` (ChildThemeController::SUFFIX).
 const CHILD_THEME_SUFFIX = '-loopress'
 // PatternService::NAMESPACE: kept so `<!-- wp:pattern {"slug":"loopress/<slug>"} /-->` still resolves.
@@ -180,7 +183,7 @@ function shipCode(ctx: Context, {api, composer, lib}: Shipped, out: {files: Ejec
     out.generated.push(`${pluralize(composer.libraries.length, 'Composer library', 'Composer libraries')}: composer.json and vendor/autoload.php`)
     out.sections.unshift(composerSection())
     out.files.push(...composer.files)
-    out.notes.push('Run `composer install --no-dev --optimize-autoloader` in the plugin folder before zipping it: vendor/ is not part of the repository.')
+    out.notes.push(COMPOSER_NOTE)
   }
 
   if (lib.length > 0) {
