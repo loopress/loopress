@@ -109,7 +109,106 @@ describe('project link', () => {
     await cmd.run()
 
     expect(log).toHaveBeenCalledWith('No projects configured. Run `lps project config` first.')
-    expect(ApiClient).not.toHaveBeenCalled()
+  })
+
+  describe('bringing down what the machine config lacks', () => {
+    const apiEnv = {createdAt: '2026-01-01T00:00:00.000Z', id: 'api-env-9', name: 'production', url: 'https://beta.com'}
+
+    it('imports a cloud project missing locally without prompting, and reminds about the app password', async () => {
+      vi.spyOn(configManager, 'listProjects').mockReturnValue([])
+      get.mockResolvedValue([
+        {createdAt: '2026-01-01T00:00:00.000Z', environments: [apiEnv], id: 'api-project-9', name: 'beta', slug: 'beta'},
+      ])
+      const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+      vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
+
+      const cmd = make()
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(confirm).not.toHaveBeenCalled()
+      expect(setProject).toHaveBeenCalledWith('new-id', {
+        addedAt: '2026-01-01T00:00:00.000Z',
+        apiProjectId: 'api-project-9',
+        environments: {
+          production: {
+            addedAt: '2026-01-01T00:00:00.000Z',
+            apiEnvironmentId: 'api-env-9',
+            name: 'production',
+            type: 'production',
+            url: 'https://beta.com',
+          },
+        },
+        name: 'beta',
+      })
+      expect(post).not.toHaveBeenCalled()
+      expect(log).toHaveBeenCalledWith('\n✓ Brought down 1 project, 1 environment from Loopress')
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('lps project config'))
+    })
+
+    it('adds a cloud environment missing from an already linked project', async () => {
+      vi.spyOn(configManager, 'listProjects').mockReturnValue([linkedProject('id-beta', 'beta', 'api-project-9', true)])
+      vi.spyOn(configManager, 'listEnvironments').mockReturnValue([])
+      get.mockResolvedValue([
+        {createdAt: '2026-01-01T00:00:00.000Z', environments: [apiEnv], id: 'api-project-9', name: 'beta', slug: 'beta'},
+      ])
+      const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+
+      const cmd = make()
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(setProject).toHaveBeenCalledWith(
+        'id-beta',
+        expect.objectContaining({apiProjectId: 'api-project-9', environments: {production: expect.objectContaining({apiEnvironmentId: 'api-env-9'})}}),
+      )
+      expect(log).toHaveBeenCalledWith('\n✓ Brought down 0 projects, 1 environment from Loopress')
+    })
+
+    it('leaves a cloud project matching an unlinked local one to the link step', async () => {
+      interactive.value = false
+      vi.spyOn(configManager, 'listProjects').mockReturnValue([project('id-acme', 'Acme', true)])
+      vi.spyOn(configManager, 'listEnvironments').mockReturnValue([])
+      get.mockResolvedValue([{environments: [], id: 'api-project-1', name: 'Acme', slug: 'acme'}])
+      const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+      vi.spyOn(configManager, 'setProjectApiId').mockImplementation(() => {})
+
+      const cmd = make()
+      silenceLogs(cmd)
+      await cmd.run()
+
+      expect(setProject).not.toHaveBeenCalled()
+    })
+
+    it('does not bring anything down when linking a single project', async () => {
+      vi.spyOn(configManager, 'listProjects').mockReturnValue([linkedProject('id-acme', 'acme', 'api-project-1', true)])
+      vi.spyOn(configManager, 'listEnvironments').mockReturnValue([])
+      get.mockResolvedValue([
+        {createdAt: '2026-01-01T00:00:00.000Z', environments: [apiEnv], id: 'api-project-9', name: 'beta', slug: 'beta'},
+      ])
+      const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+
+      const cmd = make()
+      silenceLogs(cmd)
+      await cmd.linkProjects('id-acme')
+
+      expect(setProject).not.toHaveBeenCalled()
+    })
+
+    it('prints nothing to do when both sides are already in sync', async () => {
+      vi.spyOn(configManager, 'listProjects').mockReturnValue([linkedProject('id-acme', 'acme', 'api-project-1', true)])
+      vi.spyOn(configManager, 'listEnvironments').mockReturnValue([])
+      get.mockResolvedValue([{environments: [], id: 'api-project-1', name: 'acme', slug: 'acme'}])
+      const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+
+      const cmd = make()
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(setProject).not.toHaveBeenCalled()
+      expect(post).not.toHaveBeenCalled()
+      expect(log).toHaveBeenCalledWith('Nothing to do: the machine config and Loopress are in sync.')
+    })
   })
 
   it('creates the project and environment on the API when not yet pushed, and persists the returned ids', async () => {
@@ -135,7 +234,7 @@ describe('project link', () => {
     expect(put).not.toHaveBeenCalled()
     expect(setProjectApiId).toHaveBeenCalledWith('id-acme', 'api-project-1')
     expect(setEnvironmentApiId).toHaveBeenCalledWith('id-acme', 'production', 'api-env-1')
-    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 1 environment to your Loopress account')
+    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 1 environment on Loopress')
   })
 
   it('reuses existing api ids and sends nothing when already linked', async () => {
@@ -170,7 +269,7 @@ describe('project link', () => {
 
     expect(setProjectApiId).not.toHaveBeenCalledWith('id-acme', expect.anything())
     expect(setProjectApiId).toHaveBeenCalledWith('id-beta', 'api-project-2')
-    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 0 environments to your Loopress account')
+    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 0 environments on Loopress')
   })
 
 
@@ -191,7 +290,7 @@ describe('project link', () => {
     })
     expect(post).not.toHaveBeenCalledWith('projects', expect.anything())
     expect(setProjectApiId).toHaveBeenCalledWith('id-acme', 'api-project-1')
-    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 0 environments to your Loopress account')
+    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 0 environments on Loopress')
   })
 
   it('creates a new project when the user declines linking to an existing match', async () => {
@@ -379,7 +478,7 @@ describe('project link', () => {
     expect(setEnvironmentApiId).toHaveBeenCalledTimes(1)
     expect(setEnvironmentApiId).toHaveBeenCalledWith('id-acme', 'staging', 'api-env-2')
     expect(outputsOf(0)).toEqual(['Failed to link "production": quota exceeded', 'Created on the API'])
-    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 1 environment to your Loopress account')
+    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 1 environment on Loopress')
   })
 
 
@@ -396,7 +495,7 @@ describe('project link', () => {
     await cmd.run()
 
     expect(listrInstances).toHaveLength(0)
-    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 1 environment to your Loopress account')
+    expect(log).toHaveBeenCalledWith('Nothing to do: the machine config and Loopress are in sync.')
   })
 
   it('throws and reports the failure when the API creates a project without returning an id', async () => {

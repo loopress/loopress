@@ -8,5 +8,5 @@ export function warnIfUnlinked(error: unknown, url: string): void {
   const {response} = error
   if (typeof response !== 'object' || response === null || !('statusCode' in response) || response.statusCode !== 404) return
 
-  ux.warn(`Not recorded on your Loopress account: no environment matches ${url}. Run \`lps project link\`.`)
+  ux.warn(`Not recorded on Loopress: no environment matches ${url}. Run \`lps project link\`.`)
 }

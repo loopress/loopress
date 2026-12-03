@@ -171,17 +171,12 @@ test.describe('interactive-only and account commands without a terminal or a log
     expect(output(config)).toContain('lps project config asks its questions interactively and needs a terminal')
   })
 
-  for (const command of [
-    ['project', 'import'],
-    ['project', 'link'],
-  ]) {
-    test(`${command.join(' ')} asks to log in first`, async ({runCli}) => {
-      const result = await runCli(command)
+  test('project link asks to log in first', async ({runCli}) => {
+    const result = await runCli(['project', 'link'])
 
-      expect(result.exitCode).not.toBe(0)
-      expect(output(result)).toContain('Not logged in. Run `lps login` first.')
-    })
-  }
+    expect(result.exitCode).not.toBe(0)
+    expect(output(result)).toContain('Not logged in. Run `lps login` first.')
+  })
 
   test('logout clears a stored session, and says so when there is none', async ({homeDir, runCli}) => {
     const {dataDir} = JSON.parse((await runCli(['status', '--json'])).stdout) as {dataDir: string}

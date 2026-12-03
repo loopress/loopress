@@ -164,7 +164,7 @@ export default class Config extends Command {
       Boolean(configManager.getEnvironment(projectId, envName)?.apiEnvironmentId)
     if (isLinked) return
 
-    const isProceed = await confirm({default: true, message: 'Link it to your Loopress account?'})
+    const isProceed = await confirm({default: true, message: 'Link it on Loopress?'})
     if (!isProceed) return
 
     try {

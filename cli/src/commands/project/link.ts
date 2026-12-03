@@ -10,6 +10,7 @@ import {isInteractive} from '../../lib/interactive.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {withoutSpinner} from '../../lib/spinner.js'
 import {type EnvironmentConfig, type ProjectConfig} from '../../types/config.js'
+import {isEnvironmentType} from '../../types/environment-type.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {toSlug} from '../../utils/to-slug.js'
 
@@ -17,6 +18,7 @@ type ApiEnvironment = {
   createdAt: string
   id: string
   name: string
+  type?: string
   url: string
 }
 
@@ -45,8 +47,13 @@ type ProjectPlan = {
   project: ProjectConfig & {id: string}
 }
 
+// The API's environment name is still one of the three types until it stores a type of its own.
+function importedType(env: ApiEnvironment): EnvironmentConfig['type'] | undefined {
+  return [env.type, env.name].find((candidate) => isEnvironmentType(candidate))
+}
+
 export default class Link extends Command {
-  static override description = 'Create or link locally configured projects and environments on your Loopress account'
+  static override description = 'Make the machine config and Loopress match: bring down the projects and environments the config lacks, send up the ones Loopress lacks'
   static override examples = ['$ lps project link']
   static override flags = {
     ...LoopressCommand.yesFlag,
@@ -61,28 +68,54 @@ export default class Link extends Command {
       this.error('Not logged in. Run `lps login` first.')
     }
 
+    const api = new ApiClient(token)
+    const apiProjects = await this.fetchApiProjects(api)
+
+    // Only a full link brings projects down: `lps project config` links the one project it just configured.
+    const imported = onlyProjectId === undefined ? this.importMissing(apiProjects) : {environments: 0, projects: 0}
+    if (imported.projects + imported.environments > 0) {
+      this.log(
+        `\n✓ Brought down ${pluralize(imported.projects, 'project')}, ${pluralize(imported.environments, 'environment')} from Loopress`,
+      )
+      this.log('Imported environments hold no app password, Loopress stores none. Run `lps project config` for each one.')
+    }
+
     const projects = configManager.listProjects().filter((project) => onlyProjectId === undefined || project.id === onlyProjectId)
     if (projects.length === 0) {
-      this.log('No projects configured. Run `lps project config` first.')
+      if (imported.projects === 0) this.log('No projects configured. Run `lps project config` first.')
       return
     }
 
-    const api = new ApiClient(token)
-    const apiProjects = await this.fetchApiProjects(api)
     const {envPlansByProject, projectPlans} = await this.planAll(projects, apiProjects)
 
     let projectCount = projectPlans.filter((plan) => plan.action === 'synced').length
     let environmentCount = envPlansByProject.values().reduce((count, plans) => count + plans.filter((plan) => plan.action === 'synced').length, 0)
 
     const projectsNeedingWork = projectPlans.filter((plan) => plan.action !== 'synced')
+    const hasUpWork = projectsNeedingWork.length > 0 || envPlansByProject.values().some((plans) => plans.some((plan) => plan.action !== 'synced'))
+    if (!hasUpWork && imported.projects + imported.environments === 0) {
+      this.log('Nothing to do: the machine config and Loopress are in sync.')
+      return
+    }
+
     projectCount += await this.applyProjectPlans(api, projectsNeedingWork)
 
-    const envsNeedingWork = this.collectEnvsNeedingWork(projectPlans, envPlansByProject)
-    environmentCount += await this.applyEnvironmentPlans(api, envsNeedingWork)
+    environmentCount += await this.applyEnvironmentPlans(api, this.collectEnvsNeedingWork(projectPlans, envPlansByProject))
 
-    this.log(
-      `\n✓ Linked ${pluralize(projectCount, 'project')}, ${pluralize(environmentCount, 'environment')} to your Loopress account`,
-    )
+    if (hasUpWork) {
+      this.log(
+        `\n✓ Linked ${pluralize(projectCount, 'project')}, ${pluralize(environmentCount, 'environment')} on Loopress`,
+      )
+    }
+
+    // Projects linked above can now receive the cloud environments the machine config lacks.
+    if (onlyProjectId === undefined) {
+      const late = this.importMissing(apiProjects)
+      if (late.environments > 0) {
+        this.log(`\n✓ Brought down ${pluralize(late.environments, 'environment')} from Loopress`)
+        this.log('Imported environments hold no app password, Loopress stores none. Run `lps project config` for each one.')
+      }
+    }
   }
 
   async run(): Promise<void> {
@@ -222,6 +255,50 @@ export default class Link extends Command {
     }
   }
 
+  // Brings down what Loopress has and the machine config lacks. A cloud project or environment
+  // that matches a local one by name is left to the planning step, which links it (and asks first).
+  private importMissing(apiProjects: ApiProject[]): {environments: number; projects: number} {
+    const local = configManager.listProjects()
+    const unlinkedSlugs = new Set(local.filter((project) => !project.apiProjectId).map((project) => toSlug(project.name)))
+    let projects = 0
+    let environments = 0
+
+    for (const apiProject of apiProjects) {
+      const existing = local.find((project) => project.apiProjectId === apiProject.id)
+      if (!existing && unlinkedSlugs.has(apiProject.slug)) continue
+
+      const knownEnvs = existing?.environments ?? {}
+      const linkedIds = new Set(Object.values(knownEnvs).map((env) => env.apiEnvironmentId))
+      const knownNames = new Set(Object.keys(knownEnvs))
+      const missing = apiProject.environments.filter(
+        (env) => !linkedIds.has(env.id) && !knownNames.has(env.name) && importedType(env) !== undefined,
+      )
+      if (existing && missing.length === 0) continue
+
+      const environmentsConfig: Record<string, EnvironmentConfig> = {...knownEnvs}
+      for (const env of missing) {
+        environmentsConfig[env.name] = {
+          addedAt: env.createdAt,
+          apiEnvironmentId: env.id,
+          name: env.name,
+          type: importedType(env) ?? 'production',
+          url: env.url,
+        }
+      }
+
+      configManager.setProject(existing?.id ?? configManager.createProjectId(apiProject.name), {
+        addedAt: existing?.addedAt ?? apiProject.createdAt,
+        apiProjectId: apiProject.id,
+        environments: environmentsConfig,
+        name: existing?.name ?? apiProject.name,
+      })
+      if (!existing) projects++
+      environments += missing.length
+    }
+
+    return {environments, projects}
+  }
+
   private async planAll(
     projects: Array<ProjectConfig & {id: string}>,
     apiProjects: ApiProject[],
@@ -296,7 +373,7 @@ export default class Link extends Command {
 
     if (match) {
       const isLink = await this.confirmLink(
-        `A project named "${project.name}" already exists on your account. Link to it instead of creating a new one?`,
+        `A project named "${project.name}" already exists on Loopress. Link to it instead of creating a new one?`,
       )
 
       if (isLink) {

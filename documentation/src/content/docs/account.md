@@ -19,12 +19,11 @@ lps logout   # Remove the stored token
 
 ## Share projects between machines
 
-Both commands require being logged in.
+This command requires being logged in.
 
 | Command | Description |
 |---------|-------------|
-| `lps project link` | Create a matching project and environment on your Loopress account for each one configured locally, or link to the one already there, and remember the ids locally. Your WordPress Application Passwords never leave your machine. Run it again after adding projects or environments: it only creates what's missing. `lps project config` offers the same step when you are logged in. |
-| `lps project import` | Fetch the projects and environments already on your account and add the ones not configured locally yet. Useful when setting up a new machine. The account holds no Application Password, so run `lps project config` for each imported environment. |
+| `lps project link` | Add the projects and environments one side lacks to the other, both ways. It brings down the projects and environments Loopress has and your config lacks (useful when setting up a new machine), without asking. It links a local project or environment to the cloud one with the same name after a confirmation, and sends up the ones Loopress has no match for without asking, and remembers the ids locally. It never updates a URL that differs between the two. Run it again after adding projects or environments: it only touches what differs, and prints "Nothing to do" when both sides match. Loopress holds no Application Password, so run `lps project config` for each environment brought down. Your Application Passwords never leave your machine. `lps project config` offers the sending step when you are logged in. |
 
 ## Logging in is your consent
 

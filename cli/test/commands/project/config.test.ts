@@ -708,7 +708,7 @@ describe('project config', () => {
   })
 
   describe('linking to the Loopress account', () => {
-    const LINK = 'Link it to your Loopress account?'
+    const LINK = 'Link it on Loopress?'
     const loggedIn = {email: 'a@b.com', savedAt: '2024-01-01', token: 'jwt'}
 
     it('offers to link a project and environment not linked yet, and links only that project', async () => {
