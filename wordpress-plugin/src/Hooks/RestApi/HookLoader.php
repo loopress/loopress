@@ -46,6 +46,9 @@ final class HookLoader extends AbstractFileLoader
     /** @var array<mixed>|null slug => entry, each one checked by validRuntimeError() when read */
     private ?array $runtimeErrors = null;
 
+    /** @var array<array-key, list<string>> */
+    private array $scheduledCrons = [];
+
     public function __construct(private readonly HooksDirectory $directory, private readonly LoopressEnvironment $environment) {}
 
     protected function directory(): HooksDirectory
@@ -151,6 +154,70 @@ final class HookLoader extends AbstractFileLoader
         foreach ($bindings['crons'] as $cron) {
             $this->registerCron($slug, $cron['hook'], $cron['recurrence'], $cron['callback']);
         }
+
+        $this->scheduledCrons[$slug] = array_column($bindings['crons'], 'hook');
+    }
+
+    protected function afterRegister(): void
+    {
+        $stored  = $this->storedScheduledCrons();
+        $current = $this->scheduledCrons;
+        $present = null;
+
+        foreach ($stored as $slug => $hooks) {
+            if (array_key_exists($slug, $current)) {
+                continue;
+            }
+
+            $present ??= $this->directory->listSlugs();
+            if (in_array((string) $slug, $present, true)) {
+                $current[$slug] = $hooks;
+            }
+        }
+
+        $current = array_filter($current, static fn (array $hooks): bool => $hooks !== []);
+
+        foreach (array_diff($this->allHooks($stored), $this->allHooks($current)) as $hook) {
+            wp_clear_scheduled_hook($hook);
+        }
+
+        if ($current !== $stored) {
+            update_option(HooksDirectory::SCHEDULED_CRONS_OPTION, $current, true);
+        }
+    }
+
+    /**
+     * @param array<array-key, list<string>> $crons
+     * @return list<string>
+     */
+    private function allHooks(array $crons): array
+    {
+        return array_values(array_unique(array_merge([], ...array_values($crons))));
+    }
+
+    /** @return array<array-key, list<string>> */
+    private function storedScheduledCrons(): array
+    {
+        $stored = get_option(HooksDirectory::SCHEDULED_CRONS_OPTION, []);
+        if (!is_array($stored)) {
+            return [];
+        }
+
+        $valid = [];
+        foreach ($stored as $slug => $hooks) {
+            if (!is_array($hooks)) {
+                continue;
+            }
+
+            $valid[$slug] = [];
+            foreach ($hooks as $hook) {
+                if (is_string($hook)) {
+                    $valid[$slug][] = $hook;
+                }
+            }
+        }
+
+        return $valid;
     }
 
     /**

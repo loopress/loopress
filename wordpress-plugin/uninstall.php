@@ -21,15 +21,30 @@ $loopress_clear_site_report = static function (): void {
     }
 };
 
+$loopress_clear_hook_crons = static function (): void {
+    $loopress_scheduled = get_option('loopress_hooks_scheduled_crons', []);
+    foreach (is_array($loopress_scheduled) ? $loopress_scheduled : [] as $loopress_hooks) {
+        foreach (is_array($loopress_hooks) ? $loopress_hooks : [] as $loopress_hook) {
+            if (is_string($loopress_hook)) {
+                wp_clear_scheduled_hook($loopress_hook);
+            }
+        }
+    }
+
+    delete_option('loopress_hooks_scheduled_crons');
+};
+
 if (is_multisite()) {
     // Every site of the network keeps its own token and cron event.
     foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $loopress_blog_id) {
         switch_to_blog((int) $loopress_blog_id);
         $loopress_clear_site_report();
+        $loopress_clear_hook_crons();
         restore_current_blog();
     }
 } else {
     $loopress_clear_site_report();
+    $loopress_clear_hook_crons();
 }
 
 $autoload = __DIR__ . '/vendor/autoload.php';

@@ -27,6 +27,9 @@ class HookLoaderTest extends TestCase
     private HooksDirectory $directory;
     private LoopressEnvironment&MockObject $environment;
 
+    /** @var array<string, mixed> */
+    private array $updatedOptions = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -41,6 +44,7 @@ class HookLoaderTest extends TestCase
         $this->directory = new HooksDirectory();
         $this->environment = $this->createMock(LoopressEnvironment::class);
         $this->environment->method('getAutoloadPath')->willReturn(null);
+        Functions\when('get_option')->justReturn([]);
     }
 
     protected function tearDown(): void
@@ -302,6 +306,135 @@ class HookLoaderTest extends TestCase
         $loader->loadAndRegister();
 
         $this->addToAssertionCount(1); // Mockery verifies wp_schedule_event was never called in tearDown
+    }
+
+    public function test_loadAndRegister_records_the_cron_jobs_it_scheduled(): void
+    {
+        $this->directory->write(
+            'cleanup-recorded',
+            "<?php\nnamespace Loopress\\Tests\\Unit\\Hooks\\RestApi;\nuse Loopress\\Hooks\\Attribute\\Cron;\nfinal class TestLoaderCleanupRecorded\n{\n    #[Cron('daily')]\n    public function run(): void {}\n}\n",
+        );
+
+        Functions\when('add_action')->justReturn(true);
+        Functions\when('wp_next_scheduled')->justReturn(12345);
+        $this->captureUpdatedOptions();
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->assertSame(['cleanup-recorded' => ['loopress_hooks_cron_cleanup-recorded_run']], $this->updatedOptions[HooksDirectory::SCHEDULED_CRONS_OPTION] ?? null);
+    }
+
+    public function test_loadAndRegister_unschedules_the_cron_jobs_of_a_removed_file(): void
+    {
+        $this->scheduledCronsOptionReturns(['removed' => ['loopress_hooks_cron_removed_run']]);
+
+        Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_hooks_cron_removed_run');
+        $this->captureUpdatedOptions();
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->assertSame([], $this->updatedOptions[HooksDirectory::SCHEDULED_CRONS_OPTION] ?? null);
+    }
+
+    public function test_loadAndRegister_unschedules_the_cron_jobs_of_a_removed_file_with_a_numeric_slug(): void
+    {
+        $this->scheduledCronsOptionReturns(['2024' => ['loopress_hooks_cron_2024_run']]);
+
+        Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_hooks_cron_2024_run');
+        $this->captureUpdatedOptions();
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->assertSame([], $this->updatedOptions[HooksDirectory::SCHEDULED_CRONS_OPTION] ?? null);
+    }
+
+    public function test_loadAndRegister_unschedules_a_cron_method_removed_from_a_file_it_keeps(): void
+    {
+        $this->directory->write(
+            'cleanup-trimmed',
+            "<?php\nnamespace Loopress\\Tests\\Unit\\Hooks\\RestApi;\nuse Loopress\\Hooks\\Attribute\\Cron;\nfinal class TestLoaderCleanupTrimmed\n{\n    #[Cron('daily')]\n    public function run(): void {}\n}\n",
+        );
+        $this->scheduledCronsOptionReturns([
+            'cleanup-trimmed' => ['loopress_hooks_cron_cleanup-trimmed_run', 'loopress_hooks_cron_cleanup-trimmed_purge'],
+        ]);
+
+        Functions\when('add_action')->justReturn(true);
+        Functions\when('wp_next_scheduled')->justReturn(12345);
+        Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_hooks_cron_cleanup-trimmed_purge');
+        Functions\when('update_option')->justReturn(true);
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->addToAssertionCount(1); // Mockery verifies the expectation above in tearDown
+    }
+
+    public function test_loadAndRegister_keeps_the_cron_jobs_of_a_file_that_failed_to_load(): void
+    {
+        $this->directory->write(
+            'cleanup-broken',
+            "<?php\nnamespace Loopress\\Tests\\Unit\\Hooks\\RestApi;\nfinal class TestLoaderCleanupBrokenA {}\nfinal class TestLoaderCleanupBrokenB {}\n",
+        );
+        $this->scheduledCronsOptionReturns(['cleanup-broken' => ['loopress_hooks_cron_cleanup-broken_run']]);
+
+        Functions\expect('wp_clear_scheduled_hook')->never();
+        $this->captureUpdatedOptions();
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->assertArrayNotHasKey(HooksDirectory::SCHEDULED_CRONS_OPTION, $this->updatedOptions);
+    }
+
+    public function test_loadAndRegister_keeps_a_cron_hook_another_file_still_declares(): void
+    {
+        $this->directory->write(
+            'cleanup-shared',
+            "<?php\nnamespace Loopress\\Tests\\Unit\\Hooks\\RestApi;\nuse Loopress\\Hooks\\Attribute\\Cron;\nfinal class TestLoaderCleanupShared\n{\n    #[Cron('daily', hook: 'acme_cleanup')]\n    public function run(): void {}\n}\n",
+        );
+        $this->scheduledCronsOptionReturns(['removed-twin' => ['acme_cleanup']]);
+
+        Functions\when('add_action')->justReturn(true);
+        Functions\when('wp_next_scheduled')->justReturn(12345);
+        Functions\expect('wp_clear_scheduled_hook')->never();
+        Functions\when('update_option')->justReturn(true);
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->addToAssertionCount(1); // Mockery verifies the expectation above in tearDown
+    }
+
+    public function test_loadAndRegister_ignores_a_malformed_scheduled_crons_option(): void
+    {
+        $this->scheduledCronsOptionReturns(['removed' => 'not-a-list', 'other' => [42, 'loopress_hooks_cron_other_run']]);
+
+        Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_hooks_cron_other_run');
+        Functions\when('update_option')->justReturn(true);
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->addToAssertionCount(1); // Mockery verifies the expectation above in tearDown
+    }
+
+    private function captureUpdatedOptions(): void
+    {
+        Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
+            $this->updatedOptions[$name] = $value;
+            return true;
+        });
+    }
+
+    /** @param array<mixed> $stored */
+    private function scheduledCronsOptionReturns(array $stored): void
+    {
+        Functions\when('get_option')->alias(
+            static fn (string $name, mixed $fallback = false): mixed => $name === HooksDirectory::SCHEDULED_CRONS_OPTION ? $stored : $fallback,
+        );
     }
 
     public function test_loadAndRegister_fails_a_file_with_no_hook_methods(): void

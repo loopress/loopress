@@ -54,13 +54,32 @@ class UninstallTest extends TestCase
         $this->removeDirRecursive($dir);
     }
 
-    private function expectSiteReportCleanup(): void
+    #[RunInSeparateProcess]
+    public function test_unschedules_every_cron_job_the_hook_files_scheduled(): void
+    {
+        $dir = $this->makeTempPluginCopy(withVendor: false);
+        $this->expectSiteReportCleanup(['daily-report' => ['loopress_hooks_cron_daily-report_run', 'acme_cleanup'], 'broken' => 'not-a-list']);
+        Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_hooks_cron_daily-report_run');
+        Functions\expect('wp_clear_scheduled_hook')->once()->with('acme_cleanup');
+
+        define('WP_UNINSTALL_PLUGIN', true);
+
+        include_once $dir . '/uninstall.php';
+        $this->addToAssertionCount(1);
+
+        $this->removeDirRecursive($dir);
+    }
+
+    /** @param array<mixed> $scheduledHookCrons */
+    private function expectSiteReportCleanup(array $scheduledHookCrons = []): void
     {
         Monkey\setUp();
         Functions\when('is_multisite')->justReturn(false);
         Functions\expect('delete_option')->once()->with('loopress_site_token');
         Functions\expect('delete_option')->once()->with('loopress_site_token_url');
         Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_site_report');
+        Functions\expect('get_option')->once()->with('loopress_hooks_scheduled_crons', [])->andReturn($scheduledHookCrons);
+        Functions\expect('delete_option')->once()->with('loopress_hooks_scheduled_crons');
     }
 
     protected function tearDown(): void
