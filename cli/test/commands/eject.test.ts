@@ -42,7 +42,7 @@ describe('lps eject', () => {
     write('cpt/book.json', '{"public":true}')
     const {logs, run: go} = run(['--dry-run'])
     await go()
-    const slug = basename(dir).toLowerCase().replaceAll(/[^a-z0-9]+/gu, '-') ?? ''
+    const slug = basename(dir).toLowerCase().replaceAll(/[^a-z0-9]+/gu, '-')
     const lines = logs.log.mock.calls.map(([line]) => String(line))
     expect(lines[0]).toBe(`Plugin "${slug}" in ${join(dir, 'eject', slug)}`)
     expect(lines.slice(1)).toEqual([
