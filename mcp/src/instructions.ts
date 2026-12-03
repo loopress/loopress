@@ -17,7 +17,7 @@ Each resource has a strict file format, different from plain WordPress code: rea
 - roles/: https://docs.loopress.dev/roles/
 - pages/ and theme/templates/, theme/parts/: https://docs.loopress.dev/pages/
 - patterns/ (block patterns): https://docs.loopress.dev/block-patterns/
-- theme/ (Global Styles): https://docs.loopress.dev/theme-styles/
+- theme/ (Global Styles): https://docs.loopress.dev/themes/#global-styles
 - menus/: https://docs.loopress.dev/menus/
 - options/: https://docs.loopress.dev/options/
 - forms/: https://docs.loopress.dev/forms/

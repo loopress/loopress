@@ -92,7 +92,7 @@ Synced patterns (WordPress's `wp_block` posts, formerly "reusable blocks") are o
 
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
 
 | Command | What it does |
 |---------|--------------|

@@ -17,7 +17,7 @@ Run `lps <command> --help` for the exact arguments and flags of any command.
 | [`lps smoke`](/cli/smoke/) | Request the home page and every page Loopress manages, and read the hook runtime errors |
 | [`lps validate`](/workflow/#lps-validate) | Check local tracked files are push-ready, without contacting WordPress |
 | [`lps eject`](/cli/eject/) | Turn the project into one standard WordPress plugin, to leave Loopress |
-| [`lps telemetry enable` / `disable`](/concepts/#error-reporting) | Turn crash reporting to Sentry on or off |
+| [`lps telemetry enable` / `disable`](/cli/common-flags/#error-reporting) | Turn crash reporting to Sentry on or off |
 
 ## Projects and environments
 
@@ -37,7 +37,7 @@ Run `lps <command> --help` for the exact arguments and flags of any command.
 | [`lps pull`](/workflow/#lps-pull) | Pull every resource from WordPress |
 | [`lps push`](/workflow/#lps-push) | Push every resource to WordPress |
 | [`lps diff`](/workflow/#lps-diff) | Compare local files with an environment, or two environments. Exits 1 on drift |
-| [`lps promote`](/workflow/#lps-promote) | Copy every tracked resource from one environment to another |
+| [`lps promote`](/promote/) | Copy every tracked resource from one environment to another |
 | [`lps content copy`](/workflow/#lps-content-copy) | Replace the local site's content with an environment's |
 | [`lps dev`](/workflow/#lps-dev) | Watch files and push each change to the `local` environment |
 
@@ -64,8 +64,8 @@ Each feature syncs one kind of WordPress data as files. Most share the same subc
 | `lps option` | `add` `pull` `push` `list` `diff` `rm` `rollback` | [Options](/options/) |
 | `lps plugin` | `add` `pull` `push` `status` `audit` `outdated` `update` `rollback` | [Plugins](/plugins/) |
 | `lps theme` | `add` `pull` `push` `status` `activate`, `version pull/push/rollback` | [Themes](/themes/) |
-| `lps theme style` | `pull` `push` `diff` `rollback` | [Theme Styles](/theme-styles/) |
-| `lps theme template` | `push` `list` `diff` `rollback` | [Templates and parts](/pages/#templates-and-parts) |
+| `lps theme style` | `pull` `push` `diff` `rollback` | [Theme Styles](/themes/#global-styles) |
+| `lps theme template` | `push` `list` `diff` `rollback` | [Templates and parts](/themes/#templates-and-parts) |
 | `lps composer` | `init` `pull` `push` `rollback` | [Composer](/composer/cli/) |
 
 Every `rm` also answers to `remove` (`lps app remove`, `lps option remove`...), for existing scripts.

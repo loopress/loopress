@@ -1,9 +1,9 @@
 ---
 title: Concepts
-description: Projects and environments, common flags, dry runs, how pull and push treat your files, and how the CLI behaves in CI.
+description: Projects and environments, and how pull and push treat your files and the changes made on the site outside Loopress.
 ---
 
-This page covers the rules every `lps` command shares. Each feature page then only documents what is specific to it.
+This page explains the rules every `lps` command follows. The flags they share, dry runs, CI behavior and crash reporting are in [Common flags, dry runs and CI](/cli/common-flags/).
 
 ## Projects and environments
 
@@ -77,18 +77,6 @@ lps status --env staging         # preview what would be targeted
 
 `--env` errors with the list of available environments if the name does not exist.
 
-## Common flags
-
-These flags work the same way on every command that accepts them. Feature pages only list the flags specific to a command.
-
-| Flag | Description |
-|------|-------------|
-| `--env <name>` | Target this environment instead of the default one (`local`, or the project's only environment). Accepted by every command that talks to WordPress. |
-| `--dry-run` / `-d` | Show what would happen without changing anything, see [dry runs](#dry-runs). |
-| `--yes` / `-y` | Answer yes to confirmations: deleting local files on pull, pushing to an environment of type `production` (including the files `api push` and `hook push` delete there), `--prune`, removals, the deletions of a rollback. It never overrides the outside change check, `--overwrite` does. For an environment of type `production`, a non-interactive run also needs a [recognized CI provider](/ci/#production-needs-a-ci-provider): `--yes` alone in a plain shell is refused. |
-| `--overwrite` | Push even over changes made on the site outside Loopress since your last push, see [changes made outside Loopress](#changes-made-outside-loopress). Not implied by `--yes`. |
-| `--json` | Print a structured result instead of formatted text, for scripts and the [MCP server](/cli/mcp/). |
-
 ## How pull and push treat your files
 
 ### Pull mirrors the site
@@ -105,7 +93,7 @@ When a file's id doesn't exist on the target site (a fresh install, another envi
 
 ### Push never deletes by default
 
-A `push` creates and updates, it doesn't remove what you don't have locally. The exceptions are explicit: [`lps route push`](/routes/#lps-route-push) and [`lps hook push`](/hooks/#lps-hook-push) mirror the repo, they delete what the site has and the repo does not (server files) (they are listed first, `--no-prune` keeps them, and `--dry-run` shows them), `--prune` on [`lps plugin push`](/plugins/#lps-plugin-push) deactivates untracked plugins, `--prune` on [`lps snippet push`](/snippets/#lps-snippet-push) deletes the site snippets with no local file, removing an entry from the [plugin lockfile](/plugins/#the-lockfile) or the [theme lockfile](/themes/) uninstalls it (never the active theme), [`lps theme template push`](/pages/#templates-and-parts) mirrors the project into the Loopress child theme (a template, part or CSS file deleted locally is removed from it), and the `remove` commands delete one object on purpose.
+A `push` creates and updates, it doesn't remove what you don't have locally. The exceptions are explicit: [`lps route push`](/routes/#lps-route-push) and [`lps hook push`](/hooks/#lps-hook-push) mirror the repo, they delete what the site has and the repo does not (server files) (they are listed first, `--no-prune` keeps them, and `--dry-run` shows them), `--prune` on [`lps plugin push`](/plugins/#lps-plugin-push) deactivates untracked plugins, `--prune` on [`lps snippet push`](/snippets/#lps-snippet-push) deletes the site snippets with no local file, removing an entry from the [plugin lockfile](/plugins/#file-format) or the [theme lockfile](/themes/) uninstalls it (never the active theme), [`lps theme template push`](/themes/#templates-and-parts) mirrors the project into the Loopress child theme (a template, part or CSS file deleted locally is removed from it), and the `remove` commands delete one object on purpose.
 
 Every real push also saves a snapshot of what it replaced, so you can undo it with [`rollback`](/rollback/). An app push above the snapshot size limit keeps no copy of the builds it replaced, so `lps app rollback` refuses to put them back. An app build pushed from another machine can be restored when the site still serves its files: see [`lps app rollback`](/apps/#lps-app-rollback). See [which resources support it](/rollback/#which-resources-support-it).
 
@@ -164,65 +152,6 @@ pages/about links to the "staging" environment (staging.acme.com), it will still
 ```
 
 The push never rewrites them, and still goes through. Relative paths (`/contact`), links to the target environment itself and links to any other site pass without a warning. Environments are told apart by host and port, so `localhost:8080` and `localhost:8081` count as two. Menus run their own check on custom item URLs, see [Menus](/menus/).
-
-## Dry runs
-
-Most commands accept `--dry-run` (`-d`), which shows what would happen without making any changes:
-
-```bash
-lps snippet push --dry-run
-lps composer push --dry-run
-```
-
-A push's dry run still reads the target site, the same way [`lps diff`](/workflow/#lps-diff) does, so it fails when the real push would be refused: for example `lps acf push --dry-run` on a site where ACF isn't active.
-
-It also says, for each local item, what the push would do to the site's copy: `created` (the site doesn't have it), `changed` or `unchanged`. A file whose local and site copies match shows as `unchanged`, so you can see at a glance what the push will really change:
-
-```text
-$ lps hook push --dry-run
-[dry-run] unchanged: bakery-info
-[dry-run] changed: products
-```
-
-With `--json`, the same list is the result's `changes` array (`{"id": "products", "status": "changed"}`), next to the fields the result already had. A few pushes say more:
-
-- `lps acf push`: ids are `<type>/<key>` (`field-groups/group_product_details`), and a changed field group names its top-level fields under `fields` (`added`, `changed`, `removed`).
-- `lps theme template push`: `changes` is split into `templates`, `parts` and `css`. `css` has `style.css`, the bundle of `theme/css/`, and one entry per `theme/blocks/` file. The child theme mirrors the project, so a file it has and the project doesn't is `removed`. A CSS file is `unknown` when the site's Loopress plugin is too old to report its CSS.
-- `lps push` and `lps theme push`: each step under `results` carries that step's own result in `result`.
-
-`lps plugin push` and `lps theme version push` don't need them: their dry run already lists what it would install, update or remove. `lps composer push` and `lps app push` don't list per-item statuses yet.
-
-The statuses use the same comparison as `lps diff`, so a value WordPress stores in another form than your file (a default ACF fills in, a Global Styles value WordPress rewrites) makes the item `changed` even when the push wouldn't change what the site does.
-
-## CI and non-interactive use
-
-Without a TTY, or when the `CI` environment variable is set, the CLI never hangs waiting for a prompt:
-
-- Confirmations take their default answer and log it. Pass `--yes` (`-y`) to answer yes explicitly.
-- Commands that require interactive input (`lps init`, `lps project config`) fail immediately with instructions. Configure projects on your machine and commit `loopress.json`; in CI, target environments with `--env`.
-- Pushing to an environment of type `production` (whatever its name) asks for confirmation in a terminal, and requires `--yes` in CI:
-
-```bash
-lps snippet push --env production --yes
-```
-
-- A push that would overwrite changes made on the site outside Loopress fails and names them. Pass `--overwrite` to push anyway, see [changes made outside Loopress](#changes-made-outside-loopress).
-- Pull commands that would delete local files no longer present on WordPress remove them and report them, see [pull mirrors the site](#pull-mirrors-the-site).
-
-See [CI/CD Integration](/ci/) for complete pipelines.
-
-## Error reporting
-
-Crash reporting is opt-in: nothing is sent until you say yes. The first time you run a command in an interactive terminal, the CLI asks once (the default is no) and remembers your answer. In a non-interactive shell or in CI it never asks, and sends nothing until you have opted in.
-
-If you say yes, a crash report to Sentry includes the command name, the names of its flags (never their values or the arguments you typed), your Node.js version, and OS, and the error message with site URLs removed. WordPress credentials are never included.
-
-```bash
-lps telemetry enable    # Opt in
-lps telemetry disable   # Opt out, persists across all future commands
-```
-
-Set `LOOPRESS_TELEMETRY_DISABLED=1` to override a persisted yes for a single run, useful in CI.
 
 ## Troubleshooting
 

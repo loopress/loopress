@@ -10,7 +10,7 @@ Only the taxonomy itself is versioned: its name, labels, whether it nests like c
 
 Like post types, a `taxonomies/` file is data, never PHP, so taxonomies work with both editions of the plugin, Loopress Light included.
 
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Declare a taxonomy, attached to the "book" post type
@@ -33,27 +33,6 @@ lps taxonomy push
 ```
 
 "Genres" now appears under "Books" in wp-admin. Permalinks are refreshed once, on the request after the push.
-
-## Commands
-
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
-
-| Command | What it does |
-|---------|--------------|
-| `lps taxonomy push [path]` | Create or update each taxonomy from `taxonomies/*.json`. Never deletes a taxonomy, never touches terms. Refused if the taxonomy changed on WordPress since it was last read. |
-| `lps taxonomy pull [path]` | Write the taxonomies Loopress manages to `taxonomies/<slug>.json`. Taxonomies from WordPress, a theme or another plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
-| `lps taxonomy list` | Every taxonomy on the site, where it comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin), how many terms it has and which post types it's attached to. |
-| `lps taxonomy rm <slug>` | Stop registering a Loopress taxonomy. Its terms are **not** deleted: they stay in the database, hidden until it's registered again. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps taxonomy rollback` puts it back. |
-| `lps taxonomy diff [path]` | What differs between `taxonomies/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only taxonomy`). |
-| `lps taxonomy rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
-
-**Example `lps taxonomy list` output:**
-
-```
-category (Categories): WordPress, 12 terms, on post
-post_tag (Tags): WordPress, 48 terms, on post
-genre (Genres): Loopress, 7 terms, on book
-```
 
 ## File format
 
@@ -78,6 +57,34 @@ Need one of those? Register that taxonomy from a [hook](/hooks/) instead.
 
 `default_term` is refused too: WordPress creates that term when it doesn't exist, and Loopress doesn't sync terms. Create the default term in wp-admin instead. `labels`, `capabilities` and `object_type` must be JSON objects or arrays, `rewrite` an object or `true`/`false`: a wrong type is refused at push. `lps validate` checks all of this before you push.
 
+## Behavior
+
+- **Terms stay content.** Loopress never pulls, pushes or deletes them. `lps taxonomy rm` stops registering the taxonomy, its terms stay in the database.
+- **Only what Loopress manages is pulled.** Taxonomies from WordPress, a theme or another plugin are never written to `taxonomies/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
+- **A push never deletes a taxonomy**, and is refused if the taxonomy changed on WordPress since it was last read.
+- **Every push and removal saves a snapshot**, so `lps taxonomy rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
+
+## Commands
+
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+
+| Command | What it does |
+|---------|--------------|
+| `lps taxonomy push [path]` | Create or update each taxonomy from `taxonomies/*.json`. Never deletes a taxonomy, never touches terms. Refused if the taxonomy changed on WordPress since it was last read. |
+| `lps taxonomy pull [path]` | Write the taxonomies Loopress manages to `taxonomies/<slug>.json`. Taxonomies from WordPress, a theme or another plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps taxonomy list` | Every taxonomy on the site, where it comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin), how many terms it has and which post types it's attached to. |
+| `lps taxonomy rm <slug>` | Stop registering a Loopress taxonomy. Its terms are **not** deleted: they stay in the database, hidden until it's registered again. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps taxonomy rollback` puts it back. |
+| `lps taxonomy diff [path]` | What differs between `taxonomies/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only taxonomy`). |
+| `lps taxonomy rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
+
+**Example `lps taxonomy list` output:**
+
+```
+category (Categories): WordPress, 12 terms, on post
+post_tag (Tags): WordPress, 48 terms, on post
+genre (Genres): Loopress, 7 terms, on book
+```
+
 ## In wp-admin
 
 The **Config** tab of the Loopress admin page lists every taxonomy on the site next to the post types, read-only: name, slug, source, the post types it's attached to and its number of terms. A Loopress taxonomy skipped because its slug was already registered shows a **Conflict** badge.
@@ -93,3 +100,8 @@ The **Config** tab of the Loopress admin page lists every taxonomy on the site n
 :::note
 Terms are out of scope by design: a taxonomy is structure, its terms are content. Versioning a closed list of terms that code depends on (an "event type" with a fixed set of values) may come later as an opt-in. Free tagging never will.
 :::
+
+## Related
+
+- [Custom Post Types](/custom-post-types/), to attach a taxonomy to your own post type
+- [Rollback and Snapshots](/rollback/)

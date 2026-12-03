@@ -68,7 +68,7 @@ The files you receive are exactly the source you (or a teammate) pushed: the [`A
 
 What push does, and deliberately does not do:
 
-- **Files are validated before anything is written.** The CLI rejects filenames that aren't lowercase kebab-case with an explicit message, and the plugin rejects files with a malformed `declare(strict_types=1);` line, zero or more than one class declared, or a class name that collides with WordPress core, another active plugin, or another `routes/` file. Invalid PHP syntax is also rejected (returning the parse error) when the server can run the check; the check does not depend on `exec` or a PHP CLI binary. `RouteLoader` isolates a file that fails to load, but some fatal errors cannot be caught, see [Writing REST Routes](/routes/routes/#anatomy-of-a-route-file). See [Writing REST Routes](/routes/routes/#anatomy-of-a-route-file) for the exact rules.
+- **Files are validated before anything is written.** The CLI rejects filenames that aren't lowercase kebab-case with an explicit message, and the plugin rejects files with a malformed `declare(strict_types=1);` line, zero or more than one class declared, or a class name that collides with WordPress core, another active plugin, or another `routes/` file. Invalid PHP syntax is also rejected (returning the parse error) when the server can run the check; the check does not depend on `exec` or a PHP CLI binary. `RouteLoader` isolates a file that fails to load, but some fatal errors cannot be caught, see [Writing REST Routes](/routes/routes/#anatomy-of-a-rest-route-file). See [Writing REST Routes](/routes/routes/#anatomy-of-a-rest-route-file) for the exact rules.
 - **The namespace goes first.** `api.namespace` in [`loopress.json`](/loopress-json/#api) (default `loopress-api/v1`) is validated before anything is written, then sent to the site before the routes. A malformed value or `loopress/v1` stops the push with nothing changed. `--dry-run` only says whether it would change. `lps route pull` writes the site's namespace back into `loopress.json` when it differs.
 - **All or nothing.** Every file is checked locally first, then the whole set goes to WordPress in one request, which stages every file and swaps them into place together. If any file is refused (a syntax error, a class collision, a file changed on the site since the push started), the route files on WordPress are left unchanged, the CLI sets the namespace back to its previous value, and the command says "Push failed, nothing was changed". If that restore fails, or the push stops before it runs, the namespace stays changed and the route URLs move with it.
 - **Public routes are called out.** A pushed route that declares `#[Permission(public: true)]` gets a warning: it runs for anyone, with no authentication. The push still succeeds; see [the blast radius of a public route](/routes/routes/#the-blast-radius-of-a-public-route).
@@ -76,7 +76,7 @@ What push does, and deliberately does not do:
 
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--yes`, and `--json` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--yes`, and `--json` where it applies.
 
 | Command | What it does |
 |---------|--------------|

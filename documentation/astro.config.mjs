@@ -6,7 +6,7 @@ import starlightSidebarTopics from "starlight-sidebar-topics";
 import sitemap from "@astrojs/sitemap";
 import indexnow from "astro-indexnow";
 import { createRequire } from "module";
-import { copyFileSync, mkdirSync } from "fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { fileURLToPath } from "url";
 import starlightLlmsTxt from 'starlight-llms-txt'
@@ -17,6 +17,19 @@ const require = createRequire(import.meta.url);
 
 const logoBlack = require.resolve("@loopress/assets/loopress-logo-black.svg");
 const logoWhite = require.resolve("@loopress/assets/loopress-logo-white.svg");
+
+/**
+ * A resource sidebar item with a Light or Full badge, read from the page's `edition` frontmatter.
+ * @param {string} label
+ * @param {string} slug
+ */
+function resource(label, slug) {
+	const dir = join(__dirname, "src", "content", "docs");
+	const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((ext) => join(dir, slug + ext)).find((p) => existsSync(p));
+	const edition = file ? /^edition:\s*(light|full)\s*$/m.exec(readFileSync(file, "utf8"))?.[1] : undefined;
+	if (!edition) return { label, slug };
+	return { label, slug, badge: edition === "full" ? { text: "Full", variant: "note" } : { text: "Light", variant: "success" } };
+}
 
 /** @returns {import('astro').AstroIntegration} */
 function loopressFavicon() {
@@ -54,12 +67,12 @@ export default defineConfig({
 					description:
 						"Loopress puts the configuration and code of a WordPress site (hooks, REST routes, ACF, options, menus, themes, plugins) in Git: pull, diff, push and roll back with the lps CLI, on the site you already have.",
 					details:
-						"Site: https://loopress.dev/. Sections of these docs: Getting started, Concepts and Workflow (the core loop), CLI reference, resource guides (hooks, routes, acf, options, menus, themes, plugins, ...), CI, WordPress plugin, Cookbook (recipes) and Blog.",
+						"Site: https://loopress.dev/. Sections of these docs: Start, Understand (concepts, safety, leaving Loopress), How-to (rollback, promote, CI), Resources (one guide per resource: hooks, routes, acf, options, menus, themes, plugins, ...), Reference (CLI, loopress.json, WordPress plugin), Cookbook (recipes) and Blog.",
 					customSets: [
 						{
 							label: "Core concepts",
 							description: "getting started, concepts, workflow and project layout",
-							paths: ["getting-started", "concepts", "workflow", "loopress-json", "rollback", "safety", "which-one"],
+							paths: ["getting-started", "existing-site", "concepts", "workflow", "promote", "loopress-json", "rollback", "safety", "which-one"],
 						},
 						{
 							label: "CLI reference",
@@ -90,8 +103,7 @@ export default defineConfig({
 								"roles",
 								"snippets",
 								"taxonomies",
-								"theme-styles",
-								"themes",
+										"themes",
 							],
 						},
 						{
@@ -133,6 +145,7 @@ export default defineConfig({
 						"pages",
 						"plugins",
 						"post-meta",
+						"promote",
 						"releases",
 						"roles",
 						"cli/eject",
@@ -140,7 +153,6 @@ export default defineConfig({
 						"safety",
 						"snippets",
 						"taxonomies",
-						"theme-styles",
 						"themes",
 						"wordpress-plugin/**",
 					],
@@ -161,86 +173,108 @@ export default defineConfig({
 							link: "/getting-started/",
 							icon: "open-book",
 							items: [
-								{ label: "Getting Started", slug: "getting-started" },
-								{ label: "Take Over an Existing Site", slug: "existing-site" },
-								{ label: "Concepts", slug: "concepts" },
-								{ label: "Which One to Use", slug: "which-one" },
-								{ label: "Multi-Environment Workflow", slug: "workflow" },
-								{ label: "Rollback", slug: "rollback" },
-								{ label: "Safe by Default", slug: "safety" },
 								{
-									label: "Code",
+									label: "Start",
 									items: [
-										{ label: "Snippets", slug: "snippets" },
-										{ label: "Hooks", slug: "hooks" },
-										{
-											label: "REST Routes",
-											items: [
-												{ label: "Overview", slug: "routes" },
-												{ label: "Writing REST Routes", slug: "routes/routes" },
-											],
-										},
-										{ label: "Single-Page Apps", slug: "apps" },
-										{ label: "Static Pages", slug: "pages" },
-										{ label: "Block Patterns", slug: "block-patterns" },
-										{ label: "Dynamic Blocks", slug: "dynamic-blocks" },
+										{ label: "Getting Started", slug: "getting-started" },
+										{ label: "Take Over an Existing Site", slug: "existing-site" },
 									],
 								},
 								{
-									label: "Configuration",
+									label: "Understand",
 									items: [
-										{ label: "ACF", slug: "acf" },
-										{ label: "Forms", slug: "forms" },
-										{ label: "Menus", slug: "menus" },
-										{ label: "Custom Post Types", slug: "custom-post-types" },
-										{ label: "Taxonomies", slug: "taxonomies" },
-										{ label: "Post Meta", slug: "post-meta" },
-										{ label: "Roles", slug: "roles" },
-										{ label: "Options", slug: "options" },
-										{ label: "Theme Styles", slug: "theme-styles" },
+										{ label: "Concepts", slug: "concepts" },
+										{ label: "Which One to Use", slug: "which-one" },
+										{ label: "Safe by Default", slug: "safety" },
+										{ label: "Leaving Loopress", slug: "leaving-loopress" },
 									],
 								},
 								{
-									label: "Dependencies",
+									label: "How-to",
 									items: [
-										{ label: "Plugins", slug: "plugins" },
-										{ label: "Themes", slug: "themes" },
+										{ label: "Undo a Deploy (Rollback)", slug: "rollback" },
+										{ label: "Promote an Environment", slug: "promote" },
 										{
-											label: "Composer",
+											label: "Deploy from CI",
 											items: [
-												{ label: "Overview", slug: "composer" },
-												{ label: "CLI", slug: "composer/cli" },
-												{ label: "Admin UI", slug: "composer/admin-ui" },
-												{ label: "Security Audit", slug: "composer/audit" },
-												{ label: "Platform Diagnostics", slug: "composer/diagnostics" },
-												{ label: "Using Packages in Snippets", slug: "composer/using-in-snippets" },
+												{ label: "Overview", slug: "ci" },
+												{ label: "GitHub Actions", slug: "ci/github-actions" },
+												{ label: "GitLab CI", slug: "ci/gitlab" },
+												{ label: "E2E Testing", slug: "ci/e2e-testing" },
+												{ label: "Drift detection", slug: "ci/drift-detection" },
+												{ label: "Plugin update PRs", slug: "ci/plugin-update-prs" },
 											],
 										},
 									],
 								},
 								{
-									label: "CI/CD",
+									label: "Resources",
 									items: [
-										{ label: "Overview", slug: "ci" },
-										{ label: "GitHub Actions", slug: "ci/github-actions" },
-										{ label: "GitLab CI", slug: "ci/gitlab" },
-										{ label: "E2E Testing", slug: "ci/e2e-testing" },
-										{ label: "Drift detection", slug: "ci/drift-detection" },
-										{ label: "Plugin update PRs", slug: "ci/plugin-update-prs" },
+										{
+											label: "Code",
+											items: [
+												resource("Snippets", "snippets"),
+												resource("Hooks", "hooks"),
+												{
+													label: "REST Routes",
+													items: [
+														resource("Overview", "routes"),
+														resource("Writing REST Routes", "routes/routes"),
+													],
+												},
+												resource("Single-Page Apps", "apps"),
+												resource("Static Pages", "pages"),
+												resource("Block Patterns", "block-patterns"),
+												resource("Dynamic Blocks", "dynamic-blocks"),
+											],
+										},
+										{
+											label: "Configuration",
+											items: [
+												resource("ACF", "acf"),
+												resource("Forms", "forms"),
+												resource("Menus", "menus"),
+												resource("Custom Post Types", "custom-post-types"),
+												resource("Taxonomies", "taxonomies"),
+												resource("Post Meta", "post-meta"),
+												resource("Roles", "roles"),
+												resource("Options", "options"),
+											],
+										},
+										{
+											label: "Dependencies",
+											items: [
+												resource("Plugins", "plugins"),
+												resource("Themes", "themes"),
+												{
+													label: "Composer",
+													items: [
+														resource("Overview", "composer"),
+														resource("CLI", "composer/cli"),
+														resource("Admin UI", "composer/admin-ui"),
+														resource("Security Audit", "composer/audit"),
+														resource("Platform Diagnostics", "composer/diagnostics"),
+														resource("Using Packages in Snippets", "composer/using-in-snippets"),
+													],
+												},
+											],
+										},
 									],
 								},
 								{
 									label: "Reference",
 									items: [
-										{ label: "WordPress Plugin", slug: "wordpress-plugin" },
-										{ label: "Connect a site to the console", slug: "wordpress-plugin/connect-console" },
-										{ label: "Leaving Loopress", slug: "leaving-loopress" },
-										{ label: "Releases and compatibility", slug: "releases" },
 										{ label: "CLI Commands", slug: "cli" },
+										{ label: "Global Commands", slug: "workflow" },
+										{ label: "Common Flags, Dry Runs and CI", slug: "cli/common-flags" },
 										{ label: "loopress.json", slug: "loopress-json" },
 										{ label: "lps init", slug: "cli/init" },
+										{ label: "lps doctor", slug: "cli/doctor" },
 										{ label: "MCP Server", slug: "cli/mcp" },
 										{ label: "lps eject", slug: "cli/eject" },
+										{ label: "WordPress Plugin", slug: "wordpress-plugin" },
+										{ label: "Connect a site to the console", slug: "wordpress-plugin/connect-console" },
+										{ label: "Releases and compatibility", slug: "releases" },
 										{ label: "Loopress Account", slug: "account" },
 										{ label: "Editor Setup", slug: "editor-setup" },
 									],
@@ -249,7 +283,6 @@ export default defineConfig({
 									label: "Troubleshooting",
 									items: [
 										{ label: "lps status", slug: "cli/status" },
-										{ label: "lps doctor", slug: "cli/doctor" },
 										{ label: "lps smoke", slug: "cli/smoke" },
 										{ label: "Application Passwords", slug: "application-passwords" },
 									],

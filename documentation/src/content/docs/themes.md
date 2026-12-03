@@ -1,10 +1,32 @@
 ---
 title: Themes
-description: Pin WordPress.org theme versions in a lockfile and install the identical set on any environment, via Composer and WPackagist.
+description: Put a theme's versions, Global Styles, templates, template parts and CSS in Git, and push them to WordPress.
 edition: full
 ---
 
-The `theme` command group works exactly like [`plugin`](/plugins/): it tracks WordPress.org themes as a lockfile in `loopress.json` and installs them on the site through Composer + [WPackagist](https://wpackagist.org/). As with plugins, only exact-version pins reproduce identically across environments; a `"latest"` entry is re-resolved on each push.
+The `theme` command group puts everything about your theme in Git: the **versions** of the WordPress.org themes the site runs, the **Global Styles** you set in the Site Editor, and the **templates, template parts and CSS** of a Loopress child theme. Versions and templates need the Full edition of the plugin. Global Styles also work on Loopress Light. Global Styles, templates, parts and CSS need a [block theme](https://wordpress.org/documentation/article/block-themes/) as the active theme.
+
+Not sure a theme file is the right place for your code? See [Which one to use](/which-one/).
+
+## Quick example
+
+```bash
+# Versions: pin the installed themes in loopress.json
+lps theme version pull
+
+# Global Styles: download the active theme's customizations
+lps theme style pull
+
+# Templates and parts: edit theme/templates/*.html, then write the child theme
+lps theme template push
+
+# Or push all three in order
+lps theme push
+```
+
+## Versions
+
+Themes are tracked as a lockfile in `loopress.json` and installed on the site through Composer + [WPackagist](https://wpackagist.org/), the same way as [plugins](/plugins/). Only exact-version pins reproduce identically across environments; a `"latest"` entry is re-resolved on each push.
 
 ```json
 {
@@ -16,42 +38,143 @@ The `theme` command group works exactly like [`plugin`](/plugins/): it tracks Wo
 
 **The lockfile manages installed theme versions only. It never switches the active theme** (that can break a live site hard). Switching is an explicit [`lps theme activate`](#lps-theme-activate).
 
-## Commands
+Themes live in `loopress.json`, even when your repo has a `composer.json`: that file holds PHP libraries only, and a `wpackagist-theme/*` entry in it is refused with the line to paste in `loopress.json`. `lps theme version pull` always writes `loopress.json`, and `lps theme version push` leaves the libraries to [`lps composer push`](/composer/cli/).
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+## Global Styles
 
-### `lps theme add`
+Global Styles are the colors, typography and spacing you customize in the Site Editor's **Styles** screen. WordPress stores them in a `wp_global_styles` post, one per theme, separate from the theme's own `theme.json` (which lives in the theme's repository and is not what this syncs). Only the active theme's Global Styles are synced: switching the active theme and pulling again writes a new file, it never deletes the previous one. The commands fail with a clear error when the active theme is a classic theme.
 
-Add a theme to `loopress.json`, pinned to `"latest"` unless you pass `--version`. Local file only.
-
-```bash
-lps theme add generatepress
-lps theme add generatepress --version 3.4.0
+```
+theme/
+  twentytwentyfour-global-styles.json
+  templates/   # block templates, see Templates and parts
+  parts/       # template parts
 ```
 
----
+Each file is named `<stylesheet-slug>-global-styles.json` and holds `{ "settings", "styles" }`, the same shape as the `settings`/`styles` keys of a theme's `theme.json`. WordPress bookkeeping fields (the post id, `_links`) are never part of the tracked file. The directory is `./theme`, or `themeStyleDir` in [`loopress.json`](/loopress-json/#resource-directories). Multiple named style variations (WordPress 6.6+) are not supported yet, only the single active style set is synced.
 
-### `lps theme pull`
+## Templates and parts
 
-Pull everything theme related that can be pulled: versions, then [Global Styles](/theme-styles/). Templates and parts have no pull.
+On a block theme, your project can also version the theme's templates and template parts, as `.html` files of block markup (what the Site Editor saves): `theme/templates/<slug>.html` and `theme/parts/<slug>.html`, next to the [Global Styles](#global-styles) file.
 
----
+`lps theme template push` writes them as the files of a **child theme** of your block theme, named after it with a `-loopress` suffix: `twentytwentyfive-loopress`, "Twenty Twenty-Five Loopress". That's the way WordPress expects a site to override a theme: the parent theme stays untouched and keeps receiving its updates, and everything the child doesn't override still comes from the parent.
 
-### `lps theme push`
+```
+theme/templates/single.html        → twentytwentyfive-loopress/templates/single.html
+theme/templates/bare-landing.html  → twentytwentyfive-loopress/templates/bare-landing.html
+theme/parts/header.html            → twentytwentyfive-loopress/parts/header.html
+```
 
-Push everything theme related, in order: versions, then [templates and parts](/pages/#templates-and-parts), then [Global Styles](/theme-styles/). Accepts `--force`.
+- **Any template of the [template hierarchy](https://developer.wordpress.org/themes/templates/template-hierarchy/)**: `single`, `single-post`, `archive`, `category-news`, `taxonomy-download_tag`, `page-no-title`... WordPress resolves the name. Override a parent template by using its name, or add your own.
+- **Your own page templates**: a template with a header becomes a custom template a page can pick with its `template` header:
 
----
+  ```html
+  <!-- theme/templates/bare-landing.html -->
+  <!--
+  title: Bare landing
+  postTypes: page
+  -->
+  <!-- wp:group {"tagName":"main"} -->
+  <main class="wp-block-group"><!-- wp:post-content /--></main>
+  <!-- /wp:group -->
+  ```
 
-### `lps theme status`
+  ```html
+  <!-- pages/launch.html -->
+  <!--
+  status: publish
+  template: bare-landing
+  -->
+  <section class="hero">...</section>
+  ```
 
-Report version drift between the themes on WordPress and `loopress.json`. Exits non-zero on drift, so it can gate a CI job.
+  This one has no header or footer part, so `launch` renders as a bare page.
+- **Header keys.** Templates: `title` (the name in the template picker) and `postTypes` (comma-separated, `page` by default). Parts: `title` (derived from the slug) and `area` (`header` for `header` or `header-*`, `footer` for `footer` or `footer-*`, `uncategorized` otherwise). Loopress turns them into the child's `theme.json` (`customTemplates`, `templateParts`), keeping the parent's own entries. A file that opens on a block (`<!-- wp:... -->`) has no header.
+- **No `theme` attribute on a template part.** `<!-- wp:template-part {"slug":"header","theme":"twentytwentyfive"} /-->` makes WordPress load the parent's header and ignore yours, so the push refuses it. Write `{"slug":"header"}`.
+- **The child mirrors the project.** Every push rewrites it whole: a file you delete locally is removed from the child, and the parent's version comes back.
+- **The child is activated only when you ask.** WordPress stores some settings per theme (menu locations, logo, widgets, Global Styles), so the push never switches themes on its own. Run [`lps theme activate`](#behavior) once, or set `"activateChildTheme": true` in [`loopress.json`](/loopress-json/#plugins-and-themes) so every `lps theme template push` (and so `lps push`) activates it when it isn't. A child without settings of its own starts from a copy of its parent's theme mods and Global Styles. Until it's active, the push warns that nothing changed on the site.
+- **Edits made in the Site Editor** are saved by WordPress in the database, and that copy wins over the child's file. They're never overwritten: `lps theme template diff` and `lps diff` report them as outside changes (`siteEditor: "customized"`), and `lps theme template push` warns about them. Use **Clear customizations** in **Appearance > Editor** to go back to the pushed file.
+- **Shortcodes don't see the posts of a Query Loop.** WordPress runs every shortcode of a template once, on the whole file, before it renders any block. A `[price]` inside a `wp:post-template` is replaced before the loop exists, so it shows the value of the page's own post for every item. For a value per item, use a [block binding](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-bindings/) (WordPress 6.5+) registered in a [hook](/hooks/), with `uses_context` so it receives each item's `postId`:
 
----
+  ```php
+  register_block_bindings_source('my/price', [
+      'label'              => 'Price',
+      'uses_context'       => ['postId'],
+      'get_value_callback' => fn(array $args, WP_Block $block) => my_price($block->context['postId']),
+  ]);
+  ```
+
+  ```html
+  <!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"my/price"}}}} --><p></p><!-- /wp:paragraph -->
+  ```
+
+  Dynamic blocks that read the current post when they render work in a loop as they are.
+- Requires a block theme as the active theme (or the Loopress child itself). Another child theme can't be extended, WordPress has no grandchild themes.
+
+File names are lowercase letters, digits, `_` and `-`, the characters of a post type or taxonomy slug (`taxonomy-download_tag.html`). Same directory rules as pages otherwise. The directories are `theme/templates/` and `theme/parts/` by default, set `templateDir` and `partDir` in [`loopress.json`](/loopress-json/#resource-directories) to change them. `lps push` pushes templates and parts before pages, so a new page can use a template pushed in the same run.
+
+
+## Theme CSS
+
+The same push bundles your theme's CSS into the child theme, with [esbuild](https://esbuild.github.io/), and the plugin loads it with WordPress's own functions. Two folders, two ways of loading:
+
+```
+theme/css/style.css             → twentytwentyfive-loopress/style.css, on every page
+theme/blocks/core/button.css    → twentytwentyfive-loopress/blocks/core/button.css, only where a button renders
+```
+
+- **`theme/css/style.css` is the entry.** It `@import`s the other files of `theme/css/` in the order you want, which is the cascade order. Split it the way you like, one file per component works well (BEM, for example):
+
+  ```css
+  /* theme/css/style.css */
+  @import "./reset.css";
+  @import "./layout.css";
+  @import "./c-card.css";
+  ```
+
+  CSS files without a `style.css` to import them are refused, nothing would load them.
+- **`theme/blocks/<namespace>/<block>.css` styles one block**, named like the block: `core/button.css`, `core/navigation.css`, `woocommerce/product-price.css`. WordPress only prints it on a page that renders that block ([`wp_enqueue_block_style()`](https://developer.wordpress.org/reference/functions/wp_enqueue_block_style/)). A block style variation such as `is-style-outline` goes in its block's file. The push warns about a file named after no block registered on the site: a typo, or a block from a plugin that isn't active there.
+- **Bundled.** `@import` is resolved, a relative `url()` to a font or an image is copied to the child's `assets/` and rewritten, and the result is minified. Absolute URLs are left alone. Sass and vendor prefixes aren't part of it: native CSS nesting and custom properties cover most of what they did.
+- **Loaded on the site and in the editor**, once the child is the active theme. A small stylesheet is inlined in the page instead of costing a request. Every push changes its version, so browsers never keep a stale copy.
+- **Classes without a block of their own go in `theme/css/`.** A `.c-card` typed in the **Additional CSS class** field of a Group has nothing for WordPress to load it on. Same for blocks on nearly every page (`core/group`, `core/paragraph`): their file loads everywhere anyway.
+- **Content loaded later can miss its block CSS.** A block rendered by a shortcode gets its CSS at the end of the page, so it can show unstyled for a moment. Content loaded with JavaScript (AJAX, REST) never gets it. Move that CSS to `theme/css/`.
+- **Colors, fonts and spacing belong in [Global Styles](#global-styles)** first: WordPress turns them into CSS variables you can use here.
+
+The directories are `theme/css/` and `theme/blocks/` by default, set `cssDir` and `blockCssDir` in [`loopress.json`](/loopress-json/#resource-directories) to change them.
+
+## Behavior
+
+- **Pull and push cover what can be pulled.** `lps theme pull` pulls versions, then Global Styles, and has no template pull: the files in Git are the source of truth. `lps theme push` pushes versions, then templates and parts, then Global Styles. It accepts `--force`.
+- **A push of Global Styles needs a file.** It fails clearly when no local file exists for the active theme: run `lps theme style pull` first.
+- **`--force` allows downgrades** and lets Loopress take over a theme installed by hand. The same limits as [plugins](/plugins/#limits) apply: WordPress.org themes only, no rollback of database migrations, no multisite.
+- **The aggregate commands skip what a site can't hold.** [`lps push`](/workflow/#what-each-command-covers) includes templates and parts and, once the project tracks them, Global Styles. `lps pull` includes Global Styles too. Both skip them with a one-line note when the active theme is a classic theme. Theme versions stay out of both, and so of `lps promote`: run `lps theme push` / `lps theme pull` explicitly.
+- **Every real push saves a snapshot**, see [Rollback and Snapshots](/rollback/). `lps theme version rollback` syncs Composer back to it: a theme the push installed is uninstalled, one it uninstalled is reinstalled, a re-pinned one goes back to its earlier version. It never switches the active theme, and refuses to uninstall it. A downgrade needs `--force`, with the same warning as [plugins](/plugins/#commands).
+- **`lps theme template rollback` mirrors the push.** It puts back the child theme the last `lps theme template push` replaced: a template or part that push removed comes back, one it added is removed. The site only knows a hash of each CSS file, so the snapshot keeps the CSS bundle each push sent. The CSS before a push is restored when it is the bundle of the previous push from the same machine, or when the site had no CSS. Otherwise (the first CSS push from this machine, CSS pushed from somewhere else since), the rollback keeps the CSS that push sent, and says so. Activating the child theme (`activateChildTheme`) is not undone.
+
+## Commands
+
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. Theme templates and pages are also part of [`lps push`, `lps diff`, and `lps dev`](/workflow/).
+
+| Command | What it does |
+|---------|--------------|
+| `lps theme pull` / `lps theme push` | Everything theme related, in the order above. |
+| `lps theme add <slug>` | Add a theme to `loopress.json`, pinned to `"latest"` unless you pass `--version`. Local file only. |
+| `lps theme version pull` / `push` | The versions-only half: `pull` snapshots the installed themes into `loopress.json`, `push` installs the manifest. `--force` and `--dry-run`. |
+| `lps theme version rollback` | Restore the installed versions from the last snapshot. |
+| `lps theme status` | Report version drift between the themes on WordPress and `loopress.json`. Exits non-zero on drift, so it can gate a CI job. |
+| `lps theme activate [slug]` | Activate a theme, see below. |
+| `lps theme style pull [path]` | Write the active theme's Global Styles to a `.json` file. `--dry-run` / `-d`. |
+| `lps theme style push [path]` | Upload the local Global Styles file. `--dry-run` / `-d`. |
+| `lps theme style diff [path]` | What differs between the file and an environment, or between two with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only theme-styles`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps theme style rollback` | Restore the Global Styles from the snapshot saved before an earlier push. `--list`, `--to <id>`. |
+| `lps theme template push` | Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Supports `--dry-run`. Refuses with "Nothing to push" when the project has no template, part or CSS directory. |
+| `lps theme template list` | Show the child theme: active or not, its templates and parts, and those edited in the Site Editor. |
+| `lps theme template diff` | What differs between `theme/templates/` + `theme/parts/` and the child theme, Site Editor edits included. Also part of [`lps diff`](/workflow/#lps-diff) (`--only template`, `--only part`). |
+| `lps theme template rollback` | Put back the child theme the last push replaced. |
 
 ### `lps theme activate`
 
-Activate a theme, the Loopress child theme (`<parent>-loopress`, see [templates and parts](/pages/#templates-and-parts)) when you name none. Supports `--dry-run`, and asks for confirmation when the target is an environment of type `production`. Works on Loopress Light too, for a theme you name.
+Activate a theme, the Loopress child theme (`<parent>-loopress`, see [templates and parts](#templates-and-parts)) when you name none. Supports `--dry-run`, and asks for confirmation when the target is an environment of type `production`. Works on Loopress Light too, for a theme you name.
 
 ```bash
 lps theme activate
@@ -60,24 +183,12 @@ lps theme activate twentytwentyfive --env staging
 
 WordPress stores theme mods and Global Styles per theme, so a child that has none of its own yet starts from a copy of its parent's: the site looks the same after the switch. The child must exist first (`lps theme template push`), and the parent must be a block theme that isn't itself a child theme. Set `"activateChildTheme": true` in [`loopress.json`](/loopress-json/#plugins-and-themes) to have every template push keep the child active.
 
----
+## In wp-admin
 
-### `lps theme version pull` / `push`
-
-The versions-only half of `pull` and `push`: `version pull` snapshots the installed themes into `loopress.json`, pinned to their live versions, and `version push` installs the manifest via Composer + WPackagist. `version push` accepts `--force` and `--dry-run`.
-
-`--force` allows downgrades and lets Loopress take over a theme installed by hand. The same limits as [plugins](/plugins/#limits) apply: WordPress.org themes only, no rollback of database migrations, no multisite.
-
-### `lps theme version rollback`
-
-Every real `lps theme version push` (and `lps theme push`) saves a [snapshot](/rollback/) of the installed themes. `lps theme version rollback` syncs Composer back to it: a theme the push installed is uninstalled, one it uninstalled is reinstalled, a re-pinned one goes back to its earlier version. It never switches the active theme, and refuses to uninstall it. A downgrade needs `--force`, with the same warning as [plugins](/plugins/#lps-plugin-rollback).
-
-Themes live in `loopress.json`, even when your repo has a `composer.json`: that file holds PHP libraries only, and a `wpackagist-theme/*` entry in it is refused with the line to paste in `loopress.json`. `lps theme version pull` always writes `loopress.json`, and `lps theme version push` leaves the libraries to [`lps composer push`](/composer/cli/).
-
-:::note
-The aggregate [`lps push`](/workflow/#what-each-command-covers) includes templates and parts and, once the project tracks them, [Global Styles](/theme-styles/). `lps pull` includes Global Styles too. Theme versions stay out of both, and so of `lps promote`: run `lps theme push` / `lps theme pull` explicitly.
-:::
+Global Styles show in **Appearance > Editor > Styles**, templates and parts in **Appearance > Editor**, where a template edited in the Site Editor is flagged as customized (see above). The child theme appears under **Appearance > Themes**.
 
 ## Related
 
+- [Static Pages](/pages/), which can pick one of your templates with its `template` key
+- [WordPress Landing Page in Git: Pattern and Theme Styles](/cookbook/site-as-code/landing-page-block-pattern-theme-styles-wordpress/)
 - [Astra vs Twenty Twenty-Five: 34% Fewer Queries on a Real Site](/blog/astra-to-twenty-twenty-five-performance/)

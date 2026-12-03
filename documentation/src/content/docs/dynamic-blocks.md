@@ -124,7 +124,7 @@ Errors never break the page:
 
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
 
 | Command | What it does |
 |---------|--------------|

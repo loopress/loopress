@@ -12,7 +12,7 @@ A declared key gets a type WordPress enforces, a default returned when no value 
 
 Like post types, a `meta/` file is data, never PHP, so post meta works with both editions of the plugin, Loopress Light included.
 
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Declare the meta keys of the "book" post type
@@ -31,29 +31,6 @@ lps meta push
 ```
 
 `GET /wp-json/wp/v2/book/<id>` now returns a `meta` object with `isbn` and `page_count`.
-
-## Commands
-
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
-
-| Command | What it does |
-|---------|--------------|
-| `lps meta push [path]` | Create or update the keys of each post type from `meta/*.json`. Never deletes, never touches values. Refused if the post type's keys changed on WordPress since they were last read. |
-| `lps meta pull [path]` | Write the keys Loopress manages to `meta/<post-type>.json`. Keys registered by a theme or another plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
-| `lps meta list` | Every meta key registered for a post type on the site, whether Loopress declares it, its type, and whether it's in REST. |
-| `lps meta rm <post-type>` | Stop registering the Loopress keys of one post type. Their values are **not** deleted. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps meta rollback` puts it back. |
-| `lps meta diff [path]` | What differs between `meta/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only meta`). |
-| `lps meta rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
-
-**Example `lps meta list` output:**
-
-```
-book.isbn (string): Loopress, in REST
-book.page_count (integer): Loopress, in REST
-product._sku (string): theme or plugin
-```
-
-`lps meta list` only shows keys registered with `register_post_meta()`. Most plugins store meta without registering it, so a key in use on the site may not be listed.
 
 ## File format
 
@@ -104,6 +81,37 @@ WordPress only includes meta in the REST response of a post type whose `supports
 
 A key starting with `_` (`_internal_ref`) is a protected key: WordPress hides it from the "Custom Fields" box of the editor, which suits keys only code reads. Without an `auth_callback`, which a file can't hold, it can be read through REST but not written through it.
 
+## Behavior
+
+- **Values stay content.** A key is structure, its values are never pulled, pushed or deleted. `lps meta rm` stops registering the keys of a post type, their values stay.
+- **Only what Loopress manages is pulled.** Keys registered by a theme or another plugin are never written to `meta/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
+- **A push replaces the post type's keys.** A key missing from the file stops being registered, but its stored values stay in the database. A push is refused if the post type's keys changed on WordPress since they were last read.
+- **`lps meta list` shows registered keys only**, those declared with `register_post_meta()`. Most plugins store meta without registering it, so a key in use on the site may not be listed.
+- **Every push and removal saves a snapshot**, so `lps meta rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
+
+## Commands
+
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+
+| Command | What it does |
+|---------|--------------|
+| `lps meta push [path]` | Create or update the keys of each post type from `meta/*.json`. Never deletes, never touches values. Refused if the post type's keys changed on WordPress since they were last read. |
+| `lps meta pull [path]` | Write the keys Loopress manages to `meta/<post-type>.json`. Keys registered by a theme or another plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps meta list` | Every meta key registered for a post type on the site, whether Loopress declares it, its type, and whether it's in REST. |
+| `lps meta rm <post-type>` | Stop registering the Loopress keys of one post type. Their values are **not** deleted. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps meta rollback` puts it back. |
+| `lps meta diff [path]` | What differs between `meta/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only meta`). |
+| `lps meta rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
+
+**Example `lps meta list` output:**
+
+```
+book.isbn (string): Loopress, in REST
+book.page_count (integer): Loopress, in REST
+product._sku (string): theme or plugin
+```
+
+`lps meta list` only shows keys registered with `register_post_meta()`. Most plugins store meta without registering it, so a key in use on the site may not be listed.
+
 ## In wp-admin
 
 The **Config** tab of the Loopress admin page lists the registered meta keys per post type, read-only: key, post type, type, source, and whether it's in REST. A Loopress key skipped because it was already registered shows a **Conflict** badge. A key with the same name as an ACF field shows an **ACF field** badge, for information only: it changes nothing.
@@ -111,3 +119,8 @@ The **Config** tab of the Loopress admin page lists the registered meta keys per
 :::note
 Values are out of scope by design: a key is structure, its values are content. Syncing chosen values between environments may come later as an opt-in.
 :::
+
+## Related
+
+- [Custom Post Types](/custom-post-types/)
+- [Rollback and Snapshots](/rollback/)

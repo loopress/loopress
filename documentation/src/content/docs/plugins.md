@@ -8,7 +8,18 @@ edition: full
 
 The `plugin` command group tracks WordPress.org plugins as a lockfile in `loopress.json`. Loopress installs them on the site by running **Composer with the [WPackagist](https://wpackagist.org/) repository** inside WordPress, with no SSH and no need for a `composer.json` in your repo. Entries pinned to an exact version install identically on every environment. `latest` entries are re-resolved by Composer on each push, so environments pushed at different times can land on different versions.
 
-## The lockfile
+## Quick example
+
+```bash
+# 1. Track a plugin in loopress.json
+lps plugin add wordpress-seo --version 24.0
+
+# 2. Commit, then install the identical set on another environment
+git add loopress.json && git commit -m "feat: pin wordpress-seo"
+lps plugin push --env staging
+```
+
+## File format
 
 ```json
 {
@@ -35,9 +46,31 @@ The `composer.json` and `composer.lock` Composer generates for your plugins stay
 
 A `composer.json` in your repo (from `lps composer init`) is for PHP libraries only, see the [`composer` command group](/composer/cli/). A `wpackagist-plugin/*` or `wpackagist-theme/*` entry in it is an error: `lps validate`, `lps plugin push`, `lps theme version push`, `lps composer push` and `lps push` refuse it and print the block to paste in `loopress.json`.
 
+## Behavior
+
+- **Exact pins reproduce identically**; a `"latest"` entry is re-resolved on each push.
+- **Every real push saves a snapshot**, so `lps plugin rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+
+### Limits
+
+- **WordPress.org plugins only.** Premium plugins (ACF Pro, Gravity Forms, …) aren't on WPackagist, so Loopress can't install or version them. It does still see them on the site: `plugin pull` offers them like any other plugin (leave them unticked), `plugin status` marks them untracked, `--prune` skips them (it only deactivates plugins WordPress.org knows, and lists the others as `skipped <slug>`), and `--force` replaces the files of a colliding folder. Keep premium plugins out of `loopress.json`.
+- **No rollback of database migrations.** A downgrade replaces files only, `lps plugin rollback` included.
+- **Multisite** plugin pinning is not supported yet.
+
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+
+| Command | What it does |
+|---------|--------------|
+| `lps plugin pull` | Snapshot the project's plugins into `loopress.json`, each **pinned to the version running on the site**, with its active state: an inactive plugin is written as `{"version": "…", "active": false}` so the next push leaves it inactive. |
+| `lps plugin push` | Install the manifest on the site via Composer + WPackagist, and apply each plugin's active state. |
+| `lps plugin rollback` | Every real `lps plugin push` saves a [snapshot](/rollback/) of the installed plugins (version, active state, managed by Loopress or not) before and after it runs. `lps plugin rollback` puts the most recent one back: it syncs Composer to the earlier versions, so a plugin the push installed is uninstalled and one it uninstalled is reinstalled, then it activates or deactivates each plugin as it was. `--list` shows the snapshots, `--to <id>` picks an older one. |
+| `lps plugin add woocommerce` | See below. |
+| `lps plugin status` | Compare the site against `loopress.json` and exit non-zero on drift (usable in CI): |
+| `lps plugin audit` | Check every pinned plugin against a WordPress vulnerability database ([wpvulnerability.net](https://www.wpvulnerability.net/)) and the WordPress.org plugin API for health signals (removed from the directory, PHP requirement, abandonment). Exits non-zero when a known vulnerability affects a pinned version. |
+| `lps plugin outdated` | Compare every plugin in `loopress.json` to the latest version on WordPress.org. The table lists the slug, the current pin, the latest version and the jump (`major`, `minor` or `patch`). Plugins that are not on WordPress.org (zip, premium) are listed as `unknown`, never as an error, a plugin closed on WordPress.org is reported as `closed` and fails the check, and a `latest` pin is never behind. Exits non-zero when a plugin is behind, so it works in CI. Add `--json` for a machine-readable result. It reads `loopress.json` only: no configured project or environment is needed, and the same goes for `lps plugin update` and `lps plugin audit`. |
+| `lps plugin update [slug...]` | Rewrite plugin versions in `loopress.json` to the latest WordPress.org release, for every plugin or only the slugs you name. |
 
 ### `lps plugin add`
 
@@ -103,44 +136,6 @@ Activation follows dependencies: WordPress refuses to activate a plugin while a 
 
 A `composer.json` of libraries next to `loopress.json` changes nothing here: `lps plugin push` sends the plugins only, and `lps composer push` sends the libraries only. Each push leaves the other's packages as they are on the site.
 
-### `lps plugin rollback`
-
-Every real `lps plugin push` saves a [snapshot](/rollback/) of the installed plugins (version, active state, managed by Loopress or not) before and after it runs. `lps plugin rollback` puts the most recent one back: it syncs Composer to the earlier versions, so a plugin the push installed is uninstalled and one it uninstalled is reinstalled, then it activates or deactivates each plugin as it was.
-
-```bash
-lps plugin rollback --dry-run   # what would change, and any downgrade
-lps plugin rollback             # restore the most recent snapshot
-lps plugin rollback --force     # needed when the rollback downgrades a plugin
-```
-
-A rollback that downgrades a plugin warns, in `--dry-run` too, and refuses to run without `--force`: a downgrade replaces files only, it does not undo the database migrations the newer version ran. A plugin installed by hand since the push is left alone. With a `composer.json`, `lps plugin push` pushes the whole file: `lps plugin rollback` restores the plugins only, `lps composer rollback` the whole file (the push saves both snapshots). `--list`, `--to`, `--yes`, `--overwrite` and the outside change check work as for [every rollback](/rollback/).
-
-### `lps plugin status`
-
-Compare the site against `loopress.json` and exit non-zero on drift (usable in CI):
-
-```console
-Not installed: contact-form-7
-Version drift: woocommerce is 9.5.0, loopress.json pins 9.4.2
-Pinned inactive but active: akismet
-Active but untracked: hello-dolly
-```
-
-### `lps plugin audit`
-
-Check every pinned plugin against a WordPress vulnerability database ([wpvulnerability.net](https://www.wpvulnerability.net/)) and the WordPress.org plugin API for health signals (removed from the directory, PHP requirement, abandonment). Exits non-zero when a known vulnerability affects a pinned version.
-
-### `lps plugin outdated`
-
-Compare every plugin in `loopress.json` to the latest version on WordPress.org. The table lists the slug, the current pin, the latest version and the jump (`major`, `minor` or `patch`). Plugins that are not on WordPress.org (zip, premium) are listed as `unknown`, never as an error, a plugin closed on WordPress.org is reported as `closed` and fails the check, and a `latest` pin is never behind. Exits non-zero when a plugin is behind, so it works in CI. Add `--json` for a machine-readable result. It reads `loopress.json` only: no configured project or environment is needed, and the same goes for `lps plugin update` and `lps plugin audit`.
-
-```console
-PLUGIN       CURRENT  LATEST  JUMP
-woocommerce  9.4.2    9.5.1   minor
-akismet      5.3.3    5.3.3   -
-acf-pro      6.0.0    -       unknown
-```
-
 ### `lps plugin update [slug...]`
 
 Rewrite plugin versions in `loopress.json` to the latest WordPress.org release, for every plugin or only the slugs you name. It never touches the site: run `lps plugin push` afterwards, as usual. `--minor` stays on the current major version and `--patch` on the current minor version, picking the newest stable release that fits. `latest` pins, plugins that are not on WordPress.org and pins already at the newest allowed version are left as they are. `--dry-run` shows the changes without writing them, `--json` lists them (`changes` with slug, from, to and jump, plus `skipped`). Exits non-zero when WordPress.org could not be reached for a plugin.
@@ -152,8 +147,8 @@ woocommerce  9.4.2 -> 9.5.1  (minor)
 Updated 1 plugin(s) in loopress.json. Run `lps plugin push` to apply.
 ```
 
-## Limits
+## Related
 
-- **WordPress.org plugins only.** Premium plugins (ACF Pro, Gravity Forms, …) aren't on WPackagist, so Loopress can't install or version them. It does still see them on the site: `plugin pull` offers them like any other plugin (leave them unticked), `plugin status` marks them untracked, `--prune` skips them (it only deactivates plugins WordPress.org knows, and lists the others as `skipped <slug>`), and `--force` replaces the files of a colliding folder. Keep premium plugins out of `loopress.json`.
-- **No rollback of database migrations.** A downgrade replaces files only, `lps plugin rollback` included.
-- **Multisite** plugin pinning is not supported yet.
+- [Themes](/themes/), tracked the same way
+- [Composer](/composer/), for PHP libraries
+- [Rollback and Snapshots](/rollback/)

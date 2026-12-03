@@ -8,7 +8,7 @@ The `cpt` command group declares WordPress custom post types in code, like CPT U
 
 A `cpt/` file is data, never PHP: Loopress refuses the few arguments WordPress would run as code (see [File format](#file-format)). That's why custom post types work with both editions of the plugin, Loopress Light included.
 
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Declare a post type
@@ -33,9 +33,43 @@ lps cpt push
 
 "Books" now appears in the wp-admin menu. Permalinks are refreshed once, on the request after the push, so `/books/` works without visiting Settings > Permalinks.
 
+## File format
+
+```
+cpt/
+  book.json
+  event.json
+```
+
+The file name is the post type's slug (its permanent key in the database): 1 to 20 lowercase letters, digits, `_` or `-`. WordPress's own post types (`post`, `page`, `attachment`...) and any `wp_` slug are reserved.
+
+The content is the `$args` array of `register_post_type()`, as JSON. Every argument documented by WordPress works, with these exceptions, refused because WordPress would run them as code:
+
+- `register_meta_box_cb`
+- `rest_controller_class`, `autosave_rest_controller_class`, `revisions_rest_controller_class`
+
+Need one of those? Register that post type from a [hook](/hooks/) instead.
+
+Arguments WordPress uses as arrays must be arrays: `capabilities`, `labels`, `taxonomies` and `template` always, `supports` or `false`, `rewrite` or `true`/`false`. A wrong type is refused at push, it would otherwise break every page of the site. `lps validate` checks the file name and all of the above before you push.
+
+## Behavior
+
+- **Only what Loopress manages is pulled.** Post types from WordPress, ACF, CPT UI, a theme or a plugin are never written to `cpt/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
+- **Push never deletes a post type**, and never touches posts. `lps cpt rm` only stops registering it: its posts stay in the database.
+- **Every push and removal saves a snapshot**, so `lps cpt rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
+
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+
+| Command | What it does |
+|---------|--------------|
+| `lps cpt pull [path]` | Download the post types Loopress manages on WordPress into `cpt/<slug>.json` files. |
+| `lps cpt push [path]` | Upload local `cpt/*.json` files to WordPress. |
+| `lps cpt list` | Print every post type registered on WordPress and where it comes from: Loopress, WordPress, ACF, CPT UI, or a theme or plugin. |
+| `lps cpt diff [path]` | Show what differs between your local `cpt/` files and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only cpt`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps cpt rm <slug>` | Stop registering a Loopress post type. |
+| `lps cpt rollback` | Restore post types on WordPress to the snapshot saved automatically before an earlier `lps cpt push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
 ### `lps cpt push`
 
@@ -54,8 +88,6 @@ Each file creates the post type or replaces its arguments. The push never delete
 | Flag | Description |
 |------|-------------|
 | `--dry-run` / `-d` | Show what would be pushed without making any changes |
-
----
 
 ### `lps cpt pull`
 
@@ -77,8 +109,6 @@ Only Loopress post types are pulled. Post types registered by WordPress, a theme
 
 Local files no longer present on WordPress are removed on pull, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
 
----
-
 ### `lps cpt list`
 
 Print every post type registered on WordPress and where it comes from: Loopress, WordPress, ACF, CPT UI, or a theme or plugin.
@@ -98,8 +128,6 @@ event (Events): ACF, 8 published
 
 A post type declared in `cpt/` whose slug was already registered by something else is skipped, never overwritten, and `list` warns about it.
 
----
-
 ### `lps cpt rm`
 
 Stop registering a Loopress post type. Saves a snapshot, so `lps cpt rollback` puts it back: see [Rollback and Snapshots](/rollback/).
@@ -109,50 +137,6 @@ lps cpt rm <slug>
 ```
 
 Its posts are **not** deleted: they stay in the database, hidden from wp-admin and the site until a post type with the same slug is registered again. The local file is left alone, delete it yourself or the next `lps cpt push` registers the post type again. Asks for confirmation first, `--yes` skips it.
-
----
-
-### `lps cpt diff`
-
-Show what differs between your local `cpt/` files and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only cpt`).
-
-```bash
-lps cpt diff [path]
-lps cpt diff --env staging --against production
-```
-
-Exits `0` in sync, `1` on drift, `2` when the comparison failed.
-
----
-
-### `lps cpt rollback`
-
-Restore post types on WordPress to the snapshot saved automatically before an earlier `lps cpt push`. See [Rollback and Snapshots](/rollback/).
-
-```bash
-lps cpt rollback            # the most recent snapshot
-lps cpt rollback --list     # available snapshots
-lps cpt rollback --to <id>  # an older one
-```
-
-## File format
-
-```
-cpt/
-  book.json
-  event.json
-```
-
-The file name is the post type's slug (its permanent key in the database): 1 to 20 lowercase letters, digits, `_` or `-`. WordPress's own post types (`post`, `page`, `attachment`...) and any `wp_` slug are reserved.
-
-The content is the `$args` array of `register_post_type()`, as JSON. Every argument documented by WordPress works, with these exceptions, refused because WordPress would run them as code:
-
-- `register_meta_box_cb`
-- `rest_controller_class`, `autosave_rest_controller_class`, `revisions_rest_controller_class`
-
-Need one of those? Register that post type from a [hook](/hooks/) instead.
-
-Arguments WordPress uses as arrays must be arrays: `capabilities`, `labels`, `taxonomies` and `template` always, `supports` or `false`, `rewrite` or `true`/`false`. A wrong type is refused at push, it would otherwise break every page of the site. `lps validate` checks the file name and all of the above before you push.
 
 ## In wp-admin
 

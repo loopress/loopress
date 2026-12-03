@@ -8,7 +8,7 @@ The `form` command group lets you version-control forms as plain JSON files in G
 
 Requires [WPForms](https://wpforms.com/) to be installed and active on the WordPress site. Other form plugins aren't supported yet.
 
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Download existing forms from WordPress
@@ -21,9 +21,36 @@ git add forms/ && git commit -m "feat: update contact form"
 lps form push
 ```
 
+## File format
+
+Each form is stored as one file, named `{id}-{slug}.json`, where `{slug}` is the form title lowercased and slugified:
+
+```
+forms/
+  12-contact-form.json
+  17-newsletter-signup.json
+```
+
+Files round-trip WPForms' own export format untouched, the CLI only reads `id` to name the file and `settings.form_title` to display the form.
+
+## Behavior
+
+- **Pull mirrors the site.** Local files with an id no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. Forms with no id are skipped with a warning.
+- **Push matches by `id`.** If a local id doesn't exist on the target site (a fresh install), a new form is created and the local file is renamed to match the assigned id.
+- **Notifications and confirmations are left alone by default.** They decide where every submission is emailed and what the visitor sees, so a stray push must not redirect them. `--allow-notifications` syncs them too, and then validates recipient addresses and requires the sender address on the site's own domain.
+- **Every push saves a snapshot**, so `lps form rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
+
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+
+| Command | What it does |
+|---------|--------------|
+| `lps form pull [path]` | Download all forms from WordPress and write them as `.json` files, one per form. |
+| `lps form push [path]` | Upload `.json` files from a local directory to WordPress. |
+| `lps form list` | Print all forms currently on WordPress. |
+| `lps form diff [path]` | Show what differs between your local forms and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only form`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps form rollback` | Restore forms on WordPress to the snapshot saved automatically before an earlier `lps form push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
 ### `lps form pull`
 
@@ -48,8 +75,6 @@ Local files with an id no longer present on WordPress are removed on pull, so th
 ```bash
 lps form pull --dry-run
 ```
-
----
 
 ### `lps form push`
 
@@ -76,8 +101,6 @@ By default a push does **not** touch a form's notification or confirmation setti
 lps form push ./forms
 ```
 
----
-
 ### `lps form list`
 
 Print all forms currently on WordPress.
@@ -98,39 +121,7 @@ Forms (2):
   17. Newsletter Signup
 ```
 
----
+## Related
 
-### `lps form diff`
-
-Show what differs between your local forms and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only form`).
-
-```bash
-lps form diff [path]
-lps form diff --env staging --against production
-```
-
-Exits `0` in sync, `1` on drift, `2` when the comparison failed.
-
----
-
-### `lps form rollback`
-
-Restore forms on WordPress to the snapshot saved automatically before an earlier `lps form push`. See [Rollback and Snapshots](/rollback/).
-
-```bash
-lps form rollback            # the most recent snapshot
-lps form rollback --list     # available snapshots
-lps form rollback --to <id>  # an older one
-```
-
-## File format
-
-Each form is stored as one file, named `{id}-{slug}.json`, where `{slug}` is the form title lowercased and slugified:
-
-```
-forms/
-  12-contact-form.json
-  17-newsletter-signup.json
-```
-
-Files round-trip WPForms' own export format untouched, the CLI only reads `id` to name the file and `settings.form_title` to display the form.
+- [Which one to use](/which-one/)
+- [Rollback and Snapshots](/rollback/)

@@ -8,7 +8,7 @@ The `acf` command group lets you version-control [Advanced Custom Fields](https:
 
 Requires ACF to be installed and active on the WordPress site, either ACF PRO or the free [Secure Custom Fields](https://wordpress.org/plugins/secure-custom-fields/) fork. Every `lps acf` command also answers to `lps scf` (`lps scf pull`, `lps scf push`, ...), use whichever matches your plugin. Options pages must be registered with `acf_add_options_page()` for pull/push to see them.
 
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Download existing ACF configuration from WordPress
@@ -21,9 +21,41 @@ git add acf/ && git commit -m "feat: add pricing field group"
 lps acf push
 ```
 
+## File format
+
+Each ACF object is stored as one file, named `{key}.json`, in a subdirectory per type:
+
+```
+acf/
+  field-groups/
+    group_pricing.json
+    group_homepage.json
+  post-types/
+    post_type_testimonial.json
+  taxonomies/
+  options-pages/
+```
+
+Files round-trip ACF's own export format untouched, the CLI only reads the `key` field to name the file and identify the object on push.
+
+## Behavior
+
+- **Pull mirrors the site.** Local files with a `key` no longer present on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first.
+- **Push creates or updates by `key`.** Each object has its own stable `key`, so there is no id or slug matching step like snippets.
+- **Active content is stripped on push** from every string of the imported object (field labels, instructions, choices, a Message field's content): those are rendered in the block editor for every user who opens a post using the group, so a `<script>` or `onerror=` handler would otherwise run in an admin session. Benign HTML and plain text are left byte-for-byte unchanged.
+- **Every push saves a snapshot**, so `lps acf rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
+
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+
+| Command | What it does |
+|---------|--------------|
+| `lps acf pull [path]` | Download ACF field groups, post types, taxonomies, and options pages from WordPress and write them as `.json` files, one per object. |
+| `lps acf push [path]` | Upload `.json` files from a local directory to WordPress. |
+| `lps acf list` | Print all ACF objects currently on WordPress, grouped by type. |
+| `lps acf diff [path]` | Show what differs between your local ACF objects and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only acf`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps acf rollback` | Restore ACF objects on WordPress to the snapshot saved automatically before an earlier `lps acf push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
 ### `lps acf pull`
 
@@ -50,8 +82,6 @@ Local files with a `key` no longer present on WordPress are removed on pull, so 
 lps acf pull --type field-groups --dry-run
 ```
 
----
-
 ### `lps acf push`
 
 Upload `.json` files from a local directory to WordPress. Each object is identified by its own stable `key`, so push always resolves to create-or-update on that object, there's no id/slug matching step like snippets.
@@ -77,8 +107,6 @@ lps acf push [path]
 lps acf push ./acf
 ```
 
----
-
 ### `lps acf list`
 
 Print all ACF objects currently on WordPress, grouped by type.
@@ -102,48 +130,6 @@ field-groups (2):
 options-pages (0):
   (none)
 ```
-
----
-
-### `lps acf diff`
-
-Show what differs between your local ACF objects and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only acf`).
-
-```bash
-lps acf diff [path]
-lps acf diff --env staging --against production
-```
-
-Exits `0` in sync, `1` on drift, `2` when the comparison failed.
-
----
-
-### `lps acf rollback`
-
-Restore ACF objects on WordPress to the snapshot saved automatically before an earlier `lps acf push`. See [Rollback and Snapshots](/rollback/).
-
-```bash
-lps acf rollback            # the most recent snapshot
-lps acf rollback --list     # available snapshots
-lps acf rollback --to <id>  # an older one
-```
-
-## File format
-
-Each ACF object is stored as one file, named `{key}.json`, in a subdirectory per type:
-
-```
-acf/
-  field-groups/
-    group_pricing.json
-    group_homepage.json
-  post-types/
-    post_type_testimonial.json
-  taxonomies/
-  options-pages/
-```
-
-Files round-trip ACF's own export format untouched, the CLI only reads the `key` field to name the file and identify the object on push.
 
 ## Related
 

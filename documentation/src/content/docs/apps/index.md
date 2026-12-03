@@ -125,7 +125,7 @@ Pushing never removes another deployed app, and a build that fails to upload or 
 
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. There is no `lps app diff`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. There is no `lps app diff`.
 
 | Command | What it does |
 |---------|--------------|

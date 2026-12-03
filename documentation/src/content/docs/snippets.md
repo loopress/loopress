@@ -77,11 +77,11 @@ snippets/
 - **A push never deletes.** Snippets on the site with no local file (created in wp-admin, for instance) are left in place, and the push names them once. `--prune` deletes them: they are listed first, `--dry-run` shows them, and a push to `production` asks before deleting. In a non-interactive shell that push stops with "Pushing would prune N site snippets but stdin is not a TTY": pass `--yes` to confirm, or leave `--prune` out. With `--prune`, a push whose directory is empty while the site has snippets refuses, and nothing is pruned when a local file could not be read.
 - **Files are renamed after a push.** Local files that don't already follow the `<id>-<slug>` naming (a hand-created `demo.php`, or a stale slug after a rename) are renamed on disk to match, the same convention `lps snippet pull` writes.
 - **Removing is explicit.** `lps snippet rm` deletes one snippet from WordPress and leaves the local files alone: delete them too, or the next push creates the snippet again.
-- **Every push and removal saves a snapshot**, so `lps snippet rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **Every push and removal saves a snapshot**, so `lps snippet rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--yes`, and `--json` where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetsDir`, else `./snippets`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--yes`, and `--json` where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetsDir`, else `./snippets`.
 
 | Command | What it does |
 |---------|--------------|

@@ -19,7 +19,7 @@ Each tracked option is one JSON file in `options/` (or `loopress.json`'s `option
 
 An option value is copied as is between environments. Before pushing one to another site, check it doesn't embed post, page, term or user ids: those differ from one environment to the next.
 
-## Typical workflow
+## Quick example
 
 ```bash
 # 1. Find the option you want (names only, never values)
@@ -32,90 +32,13 @@ lps option add wpseo_titles
 lps option push --env staging
 ```
 
-## Commands
+## Behavior
 
-Every command below also accepts the [common flags](/concepts/#common-flags): `--env`, `--json`, and `--yes` where it applies. Options are also part of the aggregate [`lps push`, `lps pull` and `lps diff`](/workflow/).
+- **Only tracked options are touched.** `lps option add` starts tracking one, pull and push never see the others. Push creates or updates, it never deletes an option you don't track.
+- **A push is refused when the option changed in between.** It reads each option's current value right before writing it, so a settings page saved meanwhile is never overwritten silently.
+- **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
-### `lps option add`
-
-Read an option from WordPress and write its file, which starts tracking it.
-
-```bash
-lps option add <name>
-```
-
----
-
-### `lps option pull`
-
-Refresh every tracked option from WordPress. Options you haven't added are never pulled. A tracked option that no longer exists on WordPress has its local file removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
-
-```bash
-lps option pull
-```
-
----
-
-### `lps option push`
-
-Write every tracked, non-readonly option to WordPress. Create or update only, it never deletes an option you don't track. Supports `--dry-run`.
-
-```bash
-lps option push --env staging
-```
-
-`option push` reads each option's current value right before writing it, and WordPress refuses the write if the option changed in between (someone saved the plugin's settings page meanwhile). Nothing is overwritten silently: pull, check, and push again.
-
----
-
-### `lps option list`
-
-List option names and their autoload flag, never their values. `CORE` marks a WordPress default option (certain), `SOURCE?` is a best-effort guess of the plugin that owns it.
-
-```bash
-lps option list
-lps option list --no-core   # hide WordPress's own options
-```
-
----
-
-### `lps option diff`
-
-Show what differs for tracked options between your files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only option`).
-
-```bash
-lps option diff
-lps option diff --env staging --against production
-```
-
-Exits `0` in sync, `1` on drift, `2` when the comparison failed.
-
----
-
-### `lps option rollback`
-
-Restore tracked options on WordPress to the snapshot saved automatically before an earlier `lps option push`. See [Rollback and Snapshots](/rollback/).
-
-```bash
-lps option rollback            # the most recent snapshot
-lps option rollback --list     # available snapshots
-lps option rollback --to <id>  # an older one
-```
-
----
-
-### `lps option rm`
-
-Stop tracking an option and delete it from WordPress. Supports `--dry-run`. Saves a snapshot, so `lps option rollback` puts it back: see [Rollback and Snapshots](/rollback/).
-
-```bash
-lps option rm <name>
-lps option rm <name> --local-only   # only stop tracking it, keep it on WordPress
-```
-
-Option names that Windows reserves as device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, any case) cannot be tracked, since they cannot be a file name on Windows. `lps option add` and `lps validate` report them with a clear error.
-
-## Readonly options
+### Readonly options
 
 Some options must not be copied from one environment to another, even when you want to watch them for drift: `siteurl` and `home` would repoint the target site to the source site's URLs. These are tracked with `"readonly": true` by default, and `option push` skips them:
 
@@ -123,7 +46,7 @@ Some options must not be copied from one environment to another, even when you w
 
 `readonly` is a local flag only. Set it to `false` in the file to push such an option anyway, or to `true` on any option you want to track without ever pushing it.
 
-## SEO plugin settings
+### SEO plugin settings
 
 Site-wide SEO settings (title templates, robots and schema defaults) are one option row per plugin. Track the one for the SEO plugin you use:
 
@@ -134,7 +57,7 @@ lps option add wpseo_titles               # Yoast SEO
 
 Per-post SEO meta and redirects are content, edited in wp-admin, and are not versioned. Projects that used the former `lps seo` commands can delete their `seo/` folder (and any `seoDir` key in `loopress.json`) once the option above is tracked.
 
-## Options that point to a page
+### Options that point to a page
 
 Some plugins store a page's ID in their settings: Easy Digital Downloads keeps its checkout and confirmation pages in `edd_settings`, WooCommerce its shop page in `woocommerce_shop_page_id`. IDs differ between environments, so copying them would point at the wrong page, or at nothing.
 
@@ -164,7 +87,7 @@ Then run `lps option pull`: the IDs in `value` are rewritten as page paths. From
 
 Images are not covered: a reference to an image (a logo set as `site_logo`, for instance) only resolves if that image already exists on the target environment, and Loopress doesn't sync content.
 
-## What the plugin refuses
+### What the plugin refuses
 
 The Loopress plugin enforces its own limits, whatever the local files say:
 
@@ -179,3 +102,60 @@ The Loopress plugin enforces its own limits, whatever the local files say:
 - **Values that aren't plain data**: an option holding a serialized PHP object can't be represented as JSON without losing information, so it's refused rather than corrupted.
 
 Each refusal comes back with the plugin's own explanation.
+
+## Commands
+
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. Options are also part of the aggregate [`lps push`, `lps pull` and `lps diff`](/workflow/).
+
+| Command | What it does |
+|---------|--------------|
+| `lps option pull` | Refresh every tracked option from WordPress. Options you haven't added are never pulled. A tracked option that no longer exists on WordPress has its local file removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps option push` | Write every tracked, non-readonly option to WordPress. |
+| `lps option list` | List option names and their autoload flag, never their values. |
+| `lps option diff` | Show what differs for tracked options between your files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only option`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps option rm <name>` | Stop tracking an option and delete it from WordPress. |
+| `lps option rollback` | Restore tracked options on WordPress to the snapshot saved automatically before an earlier `lps option push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
+| `lps option add <name>` | Read an option from WordPress and write its file, which starts tracking it. |
+
+### `lps option add`
+
+Read an option from WordPress and write its file, which starts tracking it.
+
+```bash
+lps option add <name>
+```
+
+### `lps option push`
+
+Write every tracked, non-readonly option to WordPress. Create or update only, it never deletes an option you don't track. Supports `--dry-run`.
+
+```bash
+lps option push --env staging
+```
+
+`option push` reads each option's current value right before writing it, and WordPress refuses the write if the option changed in between (someone saved the plugin's settings page meanwhile). Nothing is overwritten silently: pull, check, and push again.
+
+### `lps option list`
+
+List option names and their autoload flag, never their values. `CORE` marks a WordPress default option (certain), `SOURCE?` is a best-effort guess of the plugin that owns it.
+
+```bash
+lps option list
+lps option list --no-core   # hide WordPress's own options
+```
+
+### `lps option rm`
+
+Stop tracking an option and delete it from WordPress. Supports `--dry-run`. Saves a snapshot, so `lps option rollback` puts it back: see [Rollback and Snapshots](/rollback/).
+
+```bash
+lps option rm <name>
+lps option rm <name> --local-only   # only stop tracking it, keep it on WordPress
+```
+
+Option names that Windows reserves as device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, any case) cannot be tracked, since they cannot be a file name on Windows. `lps option add` and `lps validate` report them with a clear error.
+
+## Related
+
+- [Which one to use](/which-one/)
+- [Rollback and Snapshots](/rollback/)

@@ -76,4 +76,4 @@ Once the customizations are in a file, you have a choice most teams never get: l
 npm install -g @loopress/cli
 ```
 
-Theme styles sync talks to WordPress core's REST API directly, so it works with Loopress Light and Loopress Full alike. The [Theme Styles reference](/theme-styles/) has every flag.
+Theme styles sync talks to WordPress core's REST API directly, so it works with Loopress Light and Loopress Full alike. The [Theme Styles reference](/themes/#global-styles) has every flag.
