@@ -1,6 +1,6 @@
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {dirname, join} from 'node:path'
+import {basename, dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Eject from '../../src/commands/eject.js'
@@ -42,7 +42,7 @@ describe('lps eject', () => {
     write('cpt/book.json', '{"public":true}')
     const {logs, run: go} = run(['--dry-run'])
     await go()
-    const slug = dir.split('/').pop()?.toLowerCase().replaceAll(/[^a-z0-9]+/gu, '-') ?? ''
+    const slug = basename(dir).toLowerCase().replaceAll(/[^a-z0-9]+/gu, '-') ?? ''
     const lines = logs.log.mock.calls.map(([line]) => String(line))
     expect(lines[0]).toBe(`Plugin "${slug}" in ${join(dir, 'eject', slug)}`)
     expect(lines.slice(1)).toEqual([
@@ -63,10 +63,11 @@ describe('lps eject', () => {
     expect(readFileSync(join(out, 'bootstrap.php'), 'utf8')).toContain("register_post_type('book'")
     const lines = logs.log.mock.calls.map(([line]) => String(line))
     expect(lines[1]).toBe('  1 post type: register_post_type()')
-    expect(lines[2]).toMatch(/^2 file\(s\) written\. Nothing changed on any site\. To switch:$/u)
-    expect(lines[3]).toMatch(/^ {2}0\. apps\/ is not ejected/u)
+    expect(lines[2]).toMatch(/^2 file\(s\) written\. Nothing changed on any site\.$/u)
+    expect(lines[3]).toBe('To switch:')
+    expect(lines[4]).toMatch(/^ {2}0\. apps\/ is not ejected/u)
     const slug = lines[0]?.match(/^Plugin "(.+)" in /u)?.[1] ?? ''
-    expect(lines.slice(4)).toEqual([
+    expect(lines.slice(5)).toEqual([
       `  1. Install ${slug}/ on the site and activate it (it stays idle while Loopress is active).`,
       '  2. Deactivate Loopress, then check the site.',
       '  3. Uninstall Loopress (it deletes wp-content/loopress/, which nothing uses anymore).',

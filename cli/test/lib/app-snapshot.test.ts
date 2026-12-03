@@ -153,7 +153,7 @@ describe('removedAppPayload', () => {
 
   it('stops reading above the cap', async () => {
     const content = 'x'.repeat(APP_SNAPSHOT_MAX_BYTES + 1)
-    const result = await removedAppPayload({get: vi.fn().mockResolvedValue({content})} as never, 'shop', manifest([{path: 'a.js', sha256: sha(Buffer.from(content, 'base64').toString())}]))
+    const result = await removedAppPayload({get: vi.fn().mockResolvedValue({content})} as never, 'shop', manifest([{path: 'a.js', sha256: sha(content)}]))
     expect(result.overCap).toBeDefined()
     expect(result.payload.missing?.shop).toBeDefined()
   })
