@@ -30,7 +30,7 @@ export default class Status extends LoopressCommand {
     const drift = missing.length > 0 || wrongVersion.length > 0 || diff.toRemove.length > 0
 
     if (!drift) {
-      this.log(`In sync with loopress.json (${url})`)
+      this.log(`Clean, matches loopress.json (${url})`)
       return {drift: false, missing: [], status: 'clean', wrongVersion: []}
     }
 

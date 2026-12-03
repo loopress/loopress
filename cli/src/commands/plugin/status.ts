@@ -49,7 +49,7 @@ export default class Status extends LoopressCommand {
       collisions.length > 0
 
     if (!drift && untrackedActive.length === 0) {
-      this.log(`In sync with loopress.json (${url})`)
+      this.log(`Clean, matches loopress.json (${url})`)
       return {drift: false, inactive: [], missing: [], status: 'clean', untrackedActive: [], wrongVersion: []}
     }
 

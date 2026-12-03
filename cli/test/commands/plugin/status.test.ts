@@ -76,7 +76,7 @@ describe('plugin status', () => {
       untrackedActive: [],
       wrongVersion: [],
     })
-    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('In sync with loopress.json'))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Clean, matches loopress.json'))
   })
 
   it('flags a manifest plugin that is not installed at all', async () => {
@@ -156,7 +156,7 @@ describe('plugin status', () => {
       wrongVersion: [],
     })
     expect(logs.log).toHaveBeenCalledWith('Active but untracked: woocommerce')
-    expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('In sync with loopress.json'))
+    expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Clean, matches loopress.json'))
   })
 
   it('does not flag an untracked plugin that is installed but inactive', async () => {
@@ -165,7 +165,7 @@ describe('plugin status', () => {
     const result = await cmd.run()
 
     expect(result.status).toBe('clean')
-    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('In sync with loopress.json'))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Clean, matches loopress.json'))
   })
 
   it('propagates a non-404 error fetching the instance lock', async () => {

@@ -68,7 +68,7 @@ describe('theme status', () => {
     const result = await cmd.run()
 
     expect(result).toEqual({drift: false, missing: [], status: 'clean', wrongVersion: []})
-    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('In sync with loopress.json'))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Clean, matches loopress.json'))
   })
 
   it('flags a manifest theme not installed at all, and exits 1', async () => {
@@ -113,7 +113,7 @@ describe('theme status', () => {
     const result = await cmd.run()
 
     expect(result.status).toBe('clean')
-    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('In sync with loopress.json'))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Clean, matches loopress.json'))
   })
 
   it('propagates a non-404 error fetching the instance lock', async () => {
