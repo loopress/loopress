@@ -46,7 +46,7 @@ describe('buildWatchTargets', () => {
   it('resolves directories relative to rootDir and honors custom dir names', () => {
     mkdirSync(join(dir, 'wp', 'code'), {recursive: true})
 
-    const targets = buildWatchTargets(['snippet'], {rootDir: 'wp', snippetsDir: 'code'}, dir)
+    const targets = buildWatchTargets(['snippet'], {rootDir: 'wp', snippetDir: 'code'}, dir)
 
     expect(targets).toEqual([{commandId: 'snippet:push', path: join(dir, 'wp', 'code'), type: 'snippet'}])
   })

@@ -4,7 +4,7 @@ description: The complete reference for REST REST route files, request handling,
 edition: full
 ---
 
-A REST route file is a plain PHP file in your project's `routes/` directory. Deployed with [`lps route push`](/routes/#commands), each file becomes one REST route on the site. This page is the complete reference for what a REST route file can do.
+A REST route file is a plain PHP file in your project's `routes/` directory. Pushed with [`lps route push`](/routes/#commands), each file becomes one REST route on the site. This page is the complete reference for what a REST route file can do.
 
 :::tip
 Since these files call WordPress functions from a repo where WordPress isn't installed, set up [WordPress stubs](/editor-setup/) once to get autocomplete and static analysis in your editor. The same page covers the [`loopress/php-attributes`](/editor-setup/#loopress-attribute-classes) package, which resolves the `#[Permission]` attribute used for authentication below.
@@ -50,7 +50,7 @@ Several structural requirements are enforced at push time, with a clear error if
 - Nothing may run outside the class: only its namespace, `use` imports and attributes. That includes an `ABSPATH` guard, which the plugin [adds on push](#where-files-live-on-the-server) itself.
 - The class name must not already be taken by another `routes/` file, WordPress core, or another active plugin. `lps route push` checks all three and rejects the push immediately if any collide.
 - Every path segment must match the kebab-case pattern, or be a dynamic segment (see below), and the file can't be a root `routes/index.php`. The CLI checks this before uploading, so a bad filename fails with an explicit message instead of a network error.
-- Two files can't resolve to the same route: `routes/orders.php` next to `routes/orders/index.php` is rejected at push time. A file deployed some other way (Git, rsync) that collides is skipped when routes load and reported by [`lps route list`](/routes/#commands).
+- Two files can't resolve to the same route: `routes/orders.php` next to `routes/orders/index.php` is rejected at push time. A file put there some other way (Git, rsync) that collides is skipped when routes load and reported by [`lps route list`](/routes/#commands).
 - Each file must be at most 512 KB. A single-class REST route file is never legitimately near that; the cap keeps an oversized file from exhausting memory when the plugin tokenises and loads it. Raise it with the `loopress_max_file_bytes` filter (`add_filter('loopress_max_file_bytes', fn($bytes, $subdir) => $subdir === 'api' ? 1024 * 1024 : $bytes, 10, 2)`) if you genuinely need to.
 
 ## Dynamic path segments

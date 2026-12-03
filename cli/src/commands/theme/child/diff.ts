@@ -6,7 +6,7 @@ export default class Diff extends DiffCommand {
     'Show what differs in block templates and parts between your local files and a WordPress environment, or between two environments. Templates and parts edited in the Site Editor show up too.'
 
   static override enableJsonFlag = true
-  static override examples = ['$ lps theme template diff', '$ lps theme template diff --env staging', '$ lps theme template diff --env staging --against production']
+  static override examples = ['$ lps theme child diff', '$ lps theme child diff --env staging', '$ lps theme child diff --env staging --against production']
   static override flags = {...DiffCommand.againstFlag}
 
   async run(): Promise<DiffJson> {

@@ -6,20 +6,20 @@ edition: light
 
 The `menu` command group lets you version-control WordPress nav menus (Appearance > Menus) as plain JSON files in Git, one file per menu, plus the active theme's menu locations.
 
-A menu item's `post_type`/`taxonomy` target is never synced by its raw WordPress id, ids are not the same on two environments. Instead each item is resolved by identity: a post type or taxonomy slug (`object`) plus the target's own slug (`objectSlug`). For a child page, `objectSlug` is its full path (`account/profile`), since several pages can share the slug `profile` under different parents. A bare slug still resolves when exactly one page has it, and fails with the list of matching paths when several do. `menu push` re-resolves that identity on the target environment every time; if the target doesn't exist there, the push fails clearly instead of guessing or silently dropping the item.
+A menu item's `post_type`/`taxonomy` target is never pushed by its raw WordPress id, ids are not the same on two environments. Instead each item is resolved by identity: a post type or taxonomy slug (`object`) plus the target's own slug (`objectSlug`). For a child page, `objectSlug` is its full path (`account/profile`), since several pages can share the slug `profile` under different parents. A bare slug still resolves when exactly one page has it, and fails with the list of matching paths when several do. `menu push` re-resolves that identity on the target environment every time; if the target doesn't exist there, the push fails clearly instead of guessing or silently dropping the item.
 
 Menu locations (which menu is assigned to "Primary Navigation", "Footer", etc.) are a per-theme setting in WordPress, not a site-wide one. `menu pull`/`menu push` read and write them for whichever theme is active at the time.
 
 ## Quick example
 
 ```bash
-# 1. Download existing menus and locations from WordPress
+# 1. Pull menus and locations from WordPress
 lps menu pull
 
 # 2. Edit locally, commit to Git
 git add menus/ && git commit -m "feat: add a footer menu"
 
-# 3. Deploy back to WordPress
+# 3. Push to WordPress
 lps menu push
 ```
 
@@ -69,7 +69,7 @@ Each menu file holds `{ "slug", "name", "items", "warnings" }`. `items` is a tre
 }
 ```
 
-`warnings` is diagnostic only, a dangling item whose target was deleted, an item type Loopress doesn't sync (only `post_type`, `taxonomy`, and `custom` are supported), or an off-environment `custom` URL. It's never part of the tracked configuration and is ignored by `lps menu diff`.
+`warnings` is diagnostic only, a dangling item whose target was deleted, an item type Loopress doesn't push (only `post_type`, `taxonomy`, and `custom` are supported), or an off-environment `custom` URL. It's never part of the tracked configuration and is ignored by `lps menu diff`.
 
 `menu-locations.json` holds `{ "<location>": "<menu slug>" | null }` for every location the active theme registers:
 
@@ -137,7 +137,7 @@ Upload local `.json` files to WordPress.
 lps menu push [path]
 ```
 
-Each menu is matched by its own `slug`, which is its permanent identity, like ACF's `key`. Pushing a menu replaces every one of its items on the target with a freshly built tree from the file: there's no stable identity for a menu item itself to diff against, so a menu syncs as one atomic unit. Every `post_type`/`taxonomy` item is re-resolved by `object`/`objectSlug` on the target environment first; if any item can't be resolved there, the whole push for that menu fails before anything is written, rather than partially rebuilding it.
+Each menu is matched by its own `slug`, which is its permanent identity, like ACF's `key`. Pushing a menu replaces every one of its items on the target with a freshly built tree from the file: there's no stable identity for a menu item itself to diff against, so a menu is pushed as one atomic unit. Every `post_type`/`taxonomy` item is re-resolved by `object`/`objectSlug` on the target environment first; if any item can't be resolved there, the whole push for that menu fails before anything is written, rather than partially rebuilding it.
 
 A `custom` item whose URL is absolute and points at a different domain than the target environment produces a warning, not a failure, menus can legitimately link off-site. It's a nudge to double check before syncing the same menu to another environment.
 

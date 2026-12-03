@@ -137,10 +137,10 @@ const COMMAND_MODULES: Record<string, [module: string, what: string]> = {
   'app:list': ['apps', 'apps'],
   'composer:push': ['dependencies', 'Composer files'],
   'plugin:push': ['dependencies', 'Composer files'],
-  'theme:template:diff': ['pages', 'templates and parts'],
-  'theme:template:list': ['pages', 'templates and parts'],
-  'theme:template:push': ['pages', 'templates and parts'],
-  'theme:template:rollback': ['pages', 'templates and parts'],
+  'theme:child:diff': ['pages', 'templates and parts'],
+  'theme:child:list': ['pages', 'templates and parts'],
+  'theme:child:push': ['pages', 'templates and parts'],
+  'theme:child:rollback': ['pages', 'templates and parts'],
 }
 
 export function commandNeedsCapabilities(commandId: string | undefined): boolean {

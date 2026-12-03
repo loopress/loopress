@@ -7,7 +7,7 @@ type ListResult = Omit<ChildTheme, 'parts' | 'templates'> & {parts: string[]; te
 export default class List extends LoopressCommand {
   static override description = 'Show the Loopress child theme of the active block theme: whether it is active, its templates and parts, and those edited in the Site Editor'
   static override enableJsonFlag = true
-  static override examples = ['$ lps theme template list']
+  static override examples = ['$ lps theme child list']
 
   async run(): Promise<ListResult> {
     const child = await this.wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
@@ -15,7 +15,7 @@ export default class List extends LoopressCommand {
     const result = {...child, parts: child.parts.map((part) => part.slug), templates: child.templates.map((template) => template.slug)}
 
     if (!child.exists) {
-      this.log(`No Loopress child theme yet (${child.stylesheet}), run lps theme template push.`)
+      this.log(`No Loopress child theme yet (${child.stylesheet}), run lps theme child push.`)
       return result
     }
 

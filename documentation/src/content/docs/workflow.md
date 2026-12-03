@@ -45,8 +45,8 @@ Not every resource takes part in every command. This is the one place that lists
 | [Hooks](/hooks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps hook rollback` | ✓ | generated |
 | [Dynamic blocks](/dynamic-blocks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps block rollback` | ✓ | generated |
 | [Block patterns](/block-patterns/) | Full | ✓ | ✓ | ✓ | ✓ | `lps pattern rollback` | | generated |
-| [Templates and parts](/themes/#templates-and-parts) | Full | no pull | ✓ | ✓ | | [`lps theme template rollback`](/themes/#behavior) | ✓ | native |
-| [Theme CSS](/themes/#theme-css) | Full | no pull | ✓ | | | [`lps theme template rollback`](/themes/#behavior) | ✓ | generated |
+| [Templates and parts](/themes/#templates-and-parts) | Full | no pull | ✓ | ✓ | | [`lps theme child rollback`](/themes/#behavior) | ✓ | native |
+| [Theme CSS](/themes/#theme-css) | Full | no pull | ✓ | | | [`lps theme child rollback`](/themes/#behavior) | ✓ | generated |
 | [Static pages](/pages/) | Full | no pull | ✓ | ✓ | | [`lps page rollback`](/pages/#lps-page-rollback) | ✓ | generated |
 | [Plugins](/plugins/) | Full | ✓ | ✓ | `lps plugin status` | ✓ | [`lps plugin rollback`](/plugins/#commands) | ✓ | native |
 | [Themes](/themes/) | Full | `lps theme pull` | `lps theme push` | `lps theme status` | | [`lps theme version rollback`](/themes/#behavior) | | native |

@@ -11,13 +11,13 @@ Requires [WPForms](https://wpforms.com/) to be installed and active on the WordP
 ## Quick example
 
 ```bash
-# 1. Download existing forms from WordPress
+# 1. Pull forms from WordPress
 lps form pull
 
 # 2. Edit locally, commit to Git
 git add forms/ && git commit -m "feat: update contact form"
 
-# 3. Deploy back to WordPress
+# 3. Push to WordPress
 lps form push
 ```
 
@@ -37,7 +37,7 @@ Files round-trip WPForms' own export format untouched, the CLI only reads `id` t
 
 - **Pull mirrors the site.** Local files with an id no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. Forms with no id are skipped with a warning.
 - **Push matches by `id`.** If a local id doesn't exist on the target site (a fresh install), a new form is created and the local file is renamed to match the assigned id.
-- **Notifications and confirmations are left alone by default.** They decide where every submission is emailed and what the visitor sees, so a stray push must not redirect them. `--allow-notifications` syncs them too, and then validates recipient addresses and requires the sender address on the site's own domain.
+- **Notifications and confirmations are left alone by default.** They decide where every submission is emailed and what the visitor sees, so a stray push must not redirect them. `--allow-notifications` pushes them too, and then validates recipient addresses and requires the sender address on the site's own domain.
 - **Every push saves a snapshot**, so `lps form rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands
@@ -84,7 +84,7 @@ Upload `.json` files from a local directory to WordPress. Each form is matched b
 lps form push [path]
 ```
 
-By default a push does **not** touch a form's notification or confirmation settings on the server: those decide where every submission is emailed and what the visitor sees, so a stray push must not be able to redirect them. Pass `--allow-notifications` to sync those sections too; recipient addresses are then validated and the sender address must be on the site's own domain.
+By default a push does **not** touch a form's notification or confirmation settings on the server: those decide where every submission is emailed and what the visitor sees, so a stray push must not be able to redirect them. Pass `--allow-notifications` to push those sections too; recipient addresses are then validated and the sender address must be on the site's own domain.
 
 | Argument | Default | Description |
 |----------|---------|-------------|

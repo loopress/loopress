@@ -10,7 +10,7 @@ import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
 import {CPT_SPEC, declaredFileChecker, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
 import {parseLocalOption} from '../utils/option-format.js'
 import {readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
-import {resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
+import {configuredResourceDir, resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
 import {parseType} from '../utils/snippet-format.js'
 import {readLocalTemplates} from '../utils/template-format.js'
 import {globToRegExp, matchesAny} from './exclude.js'
@@ -46,7 +46,7 @@ const DEFAULT_DIR = {
   partDir: RESOURCE_DIR_DEFAULTS.part,
   patternDir: RESOURCE_DIR_DEFAULTS.pattern,
   roleDir: RESOURCE_DIR_DEFAULTS.role,
-  snippetsDir: 'snippets',
+  snippetDir: 'snippets',
   taxonomyDir: 'taxonomies',
   templateDir: RESOURCE_DIR_DEFAULTS.template,
   themeStyleDir: 'theme',
@@ -63,7 +63,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   const localConfig = await readConfig(cwd, problems)
   const rootDir = typeof localConfig.rootDir === 'string' ? localConfig.rootDir : '.'
   const resolve = (key: keyof typeof DEFAULT_DIR): string => {
-    const override = localConfig[key]
+    const override = key === 'snippetDir' ? configuredResourceDir('snippets', localConfig) : localConfig[key]
     return join(cwd, rootDir, typeof override === 'string' ? override : DEFAULT_DIR[key])
   }
 
@@ -85,7 +85,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   checked += await checkJsonDir(resolve('roleDir'), problems, declaredFileChecker(ROLE_SPEC))
   checked += await checkPatterns(resolve('patternDir'), problems)
 
-  checked += await checkSnippets(resolve('snippetsDir'), problems)
+  checked += await checkSnippets(resolve('snippetDir'), problems)
   checked += await checkPhpDir(join(cwd, rootDir, resolveRouteDir(localConfig, rootDir, cwd)), problems, 'REST route file is empty', API_FILES_RESOURCE)
   checked += await checkPhpDir(resolve('hookDir'), problems, 'Hook file is empty', HOOK_FILES_RESOURCE)
 

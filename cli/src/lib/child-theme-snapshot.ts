@@ -8,7 +8,7 @@ import {isRecord} from './narrow.js'
 import {type RollbackRestore} from './rollback-command.js'
 import {type Snapshot} from './snapshot-store.js'
 
-// The snapshot resource of `lps theme template push`, see resource-state.ts's childThemeProvider.
+// The snapshot resource of `lps theme child push`, see resource-state.ts's childThemeProvider.
 export const CHILD_THEME_RESOURCE = 'theme-template'
 
 const THEME_ASSET = z.object({content: z.string(), path: z.string()})

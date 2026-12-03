@@ -66,7 +66,7 @@ describe('theme activate', () => {
   it('asks for the child to be pushed first', async () => {
     const {cmd} = make([], makeCapabilities())
 
-    await expect(cmd.run()).rejects.toThrow('twentytwentyfive-loopress doesn\'t exist yet. Run `lps theme template push` first.')
+    await expect(cmd.run()).rejects.toThrow('twentytwentyfive-loopress doesn\'t exist yet. Run `lps theme child push` first.')
   })
 
   it('explains why there can be no child on a classic theme or on Light', async () => {

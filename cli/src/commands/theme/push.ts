@@ -16,7 +16,7 @@ type PushResult = {results: PushTargetResult[]}
 // belong to whichever theme is active, so they go last.
 const PUSH_TARGETS = [
   {commandId: 'theme:version:push', label: 'theme versions'},
-  {commandId: 'theme:template:push', label: 'templates and parts'},
+  {commandId: 'theme:child:push', label: 'templates and parts'},
   {commandId: 'theme:style:push', label: 'Global Styles'},
 ]
 
@@ -48,7 +48,7 @@ export default class Push extends LoopressCommand {
     // Same for templates: without templates, parts or CSS the step would refuse (nothing to push).
     const hasChildTheme = projectHasChildThemeFiles(this.localConfig)
     const targets = PUSH_TARGETS.filter(
-      (target) => (hasVersions || target.commandId !== 'theme:version:push') && (hasChildTheme || target.commandId !== 'theme:template:push'),
+      (target) => (hasVersions || target.commandId !== 'theme:version:push') && (hasChildTheme || target.commandId !== 'theme:child:push'),
     )
 
     const results: PushTargetResult[] = []

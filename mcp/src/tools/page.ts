@@ -8,7 +8,7 @@ import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 type HtmlResource = {
-  // The CLI topic: templates live under `lps theme template`.
+  // The CLI topic: templates live under `lps theme child`.
   command: string[]
   descriptions: {list: string; push: string}
   kind: 'page' | 'template'
@@ -28,7 +28,7 @@ const RESOURCES: HtmlResource[] = [
     slugExample: 'legal-notice',
   },
   {
-    command: ['theme', 'template'],
+    command: ['theme', 'child'],
     descriptions: {
       list: 'Show the Loopress child theme of the active block theme: whether it is active, its templates and parts, and those edited in the Site Editor.',
       push: 'Push local block templates (theme/templates/<slug>.html), template parts (theme/parts/<slug>.html) and the theme CSS (theme/css/style.css, theme/blocks/<namespace>/<block>.css) as the files of the child theme <parent>-loopress, mirroring them. The child is activated only when loopress.json sets "activateChildTheme": true, see theme_activate. ' +
@@ -41,7 +41,7 @@ const RESOURCES: HtmlResource[] = [
 // Not registerResourceTools: no directory path argument, no pull yet. Their diff is the `diff` tool with `only: page` or `only: template`.
 export function registerPageTools(server: McpServer): void {
   for (const {command, descriptions, kind, slugExample} of RESOURCES) {
-    // Tool names follow the CLI topic: `lps theme template push` is `theme_template_push`.
+    // Tool names follow the CLI topic: `lps theme child push` is `theme_child_push`.
     const name = command.join('_')
     server.registerTool(
       `${name}_push`,
@@ -81,5 +81,5 @@ export function registerPageTools(server: McpServer): void {
 
   registerRollbackTool(server, {pathNoun: 'pages directory', resource: 'page'})
   // Mirrors the snapshot like the push: a template or part that push added is removed.
-  registerRollbackTool(server, {pathNoun: 'templates directory', resource: 'theme template', toolName: 'theme_template'})
+  registerRollbackTool(server, {pathNoun: 'templates directory', resource: 'theme child', toolName: 'theme_child'})
 }

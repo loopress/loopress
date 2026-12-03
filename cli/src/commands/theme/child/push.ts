@@ -37,7 +37,7 @@ export default class Push extends PushCommand {
     'Push block templates (`theme/templates/<slug>.html`), template parts (`theme/parts/<slug>.html`) and the theme CSS (theme/css/style.css, `theme/blocks/<namespace>/<block>.css`, bundled with esbuild) as the files of a child theme of the active block theme, `<parent>-loopress`. The child mirrors the project: files removed locally are removed from it. It is activated only when loopress.json sets "activateChildTheme": true, see `lps theme activate`.'
 
   static override enableJsonFlag = true
-  static override examples = ['$ lps theme template push', '$ lps theme template push --dry-run']
+  static override examples = ['$ lps theme child push', '$ lps theme child push --dry-run']
   static override flags = {
     ...PushCommand.dryRunFlag,
     ...PushCommand.yesFlag,
@@ -197,7 +197,7 @@ export default class Push extends PushCommand {
     }
   }
 
-  // `lps theme template rollback`'s restore point. The site only reports hashes of the CSS, so the
+  // `lps theme child rollback`'s restore point. The site only reports hashes of the CSS, so the
   // snapshot keeps the bundle this push sent (`afterCss`) and, when it can be told, the one the
   // site had before (`beforeCss`, the previous push's bundle, see cssBeforePush).
   private async writeChildThemeSnapshot(before: ChildTheme | undefined, after: ChildTheme, css: ThemeCss): Promise<void> {

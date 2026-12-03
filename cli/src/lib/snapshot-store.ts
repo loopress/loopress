@@ -20,7 +20,7 @@ const SNAPSHOT = z.object({
   createdAt: z.string(),
   environment: z.string(),
   // What the push sent that the site can't give back, for a resource whose state is only
-  // hashes there (the theme CSS, see commands/theme/template/push.ts).
+  // hashes there (the theme CSS, see commands/theme/child/push.ts).
   payload: z.record(z.string(), z.unknown()).optional(),
   resource: z.string(),
 })

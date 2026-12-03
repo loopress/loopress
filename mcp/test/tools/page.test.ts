@@ -32,26 +32,26 @@ describe('registerPageTools', () => {
       'page_list',
       'page_push',
       'page_rollback',
-      'theme_template_list',
-      'theme_template_push',
-      'theme_template_rollback',
+      'theme_child_list',
+      'theme_child_push',
+      'theme_child_rollback',
     ])
   })
 
-  it('theme_template_rollback runs the nested rollback command through the confirm handshake', async () => {
-    await register().get('theme_template_rollback')!.handler({env: 'staging'})
+  it('theme_child_rollback runs the nested rollback command through the confirm handshake', async () => {
+    await register().get('theme_child_rollback')!.handler({env: 'staging'})
 
-    expect(runMutatingTool).toHaveBeenCalledWith('theme_template_rollback', ['theme', 'template', 'rollback', '--env', 'staging', '--yes'], undefined)
+    expect(runMutatingTool).toHaveBeenCalledWith('theme_child_rollback', ['theme', 'child', 'rollback', '--env', 'staging', '--yes'], undefined)
   })
 
-  it('theme_template_push and theme_template_list run the template commands', async () => {
+  it('theme_child_push and theme_child_list run the template commands', async () => {
     const tools = register()
-    await tools.get('theme_template_push')!.handler({})
-    await tools.get('theme_template_list')!.handler({env: 'prod'})
+    await tools.get('theme_child_push')!.handler({})
+    await tools.get('theme_child_list')!.handler({env: 'prod'})
 
-    expect(tools.get('theme_template_push')!.def.inputSchema.slug).toBeUndefined()
-    expect(runMutatingTool).toHaveBeenCalledWith('theme_template_push', ['theme', 'template', 'push'], undefined)
-    expect(runLps).toHaveBeenCalledWith(['theme', 'template', 'list', '--env', 'prod'])
+    expect(tools.get('theme_child_push')!.def.inputSchema.slug).toBeUndefined()
+    expect(runMutatingTool).toHaveBeenCalledWith('theme_child_push', ['theme', 'child', 'push'], undefined)
+    expect(runLps).toHaveBeenCalledWith(['theme', 'child', 'list', '--env', 'prod'])
   })
 
   it('page_push passes the slug as a positional arg through the confirm handshake', async () => {

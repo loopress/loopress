@@ -26,7 +26,7 @@ export default [
       "playwright/valid-title": "warn",
       // 1: api-namespace.spec.ts, a parsed CLI payload typed by hand.
       "@typescript-eslint/no-unnecessary-condition": "warn",
-      // 1: theme-template.spec.ts sorts a copy inside an expect chain.
+      // 1: theme-child.spec.ts sorts a copy inside an expect chain.
       "sonarjs/no-misleading-array-reverse": "warn",
     },
   },

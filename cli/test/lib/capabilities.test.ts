@@ -124,7 +124,7 @@ describe('integrationFix', () => {
 })
 
 describe('missingForCommand', () => {
-  it.each(['composer:push', 'app:list', 'plugin:push', 'theme:template:list', 'theme:template:push'])('refuses %s on Light, asking for Full', (id) => {
+  it.each(['composer:push', 'app:list', 'plugin:push', 'theme:child:list', 'theme:child:push'])('refuses %s on Light, asking for Full', (id) => {
     expect(missingForCommand(id, makeLightCapabilities())?.needsFull).toBe(true)
     expect(commandNeedsCapabilities(id)).toBe(true)
   })

@@ -4,7 +4,7 @@ description: Version-control WordPress actions, filters, and scheduled (cron) ta
 edition: full
 ---
 
-A hook file is a plain PHP file in your project's `hooks/` directory. Deployed with `lps hook push`, each file's class binds one or more WordPress actions, filters, or cron jobs directly, the same primitive a `functions.php` snippet would use, just version-controlled and pushed like the rest of your project.
+A hook file is a plain PHP file in your project's `hooks/` directory. Pushed with `lps hook push`, each file's class binds one or more WordPress actions, filters, or cron jobs directly, the same primitive a `functions.php` snippet would use, just version-controlled and pushed like the rest of your project.
 
 Unlike [REST routes](/routes/), a hook has no URL and no permission check of its own: once pushed, it runs automatically whenever WordPress fires the hook it's bound to, with no manage_options-style gate in front of it. For `#[Action]`/`#[Filter]` that means every request that fires that specific hook, from `init` (every page) to something narrower like `save_post` (only a save); for `#[Cron]` it means every occurrence of the schedule, in the background, not tied to any visitor at all. Keep that in mind when writing one, a mistake affects everything that hits the hook it's bound to, not just calls to one endpoint.
 
@@ -45,13 +45,13 @@ Saved as `hooks/content-hooks.php` and pushed, `appendNotice()` filters `the_con
 Saved as `hooks/content-hooks.php` and pushed, `appendNotice()` filters `the_content` at priority 20, and `onSave()` runs on `save_post`:
 
 ```bash
-# 1. Download existing hook files from WordPress
+# 1. Pull hook files from WordPress
 lps hook pull
 
 # 2. Edit locally, commit to Git
 git add hooks/ && git commit -m "feat: append a reading notice via the_content"
 
-# 3. Deploy back to WordPress
+# 3. Push to WordPress
 lps hook push
 ```
 
@@ -199,7 +199,7 @@ A runtime error is reported until the file changes: push a fixed version and it 
 
 ## In wp-admin
 
-The **Code** tab of the **Loopress** admin page lists every hook file currently deployed, read-only, with each cron's next run, the reason a file failed to load and the last error one of its methods threw. Hooks are managed from the repository: there is nothing to create, edit or remove in wp-admin. See [WordPress plugin](/wordpress-plugin/).
+The **Code** tab of the **Loopress** admin page lists every hook file currently on the site, read-only, with each cron's next run, the reason a file failed to load and the last error one of its methods threw. Hooks are managed from the repository: there is nothing to create, edit or remove in wp-admin. See [WordPress plugin](/wordpress-plugin/).
 
 ## Related
 

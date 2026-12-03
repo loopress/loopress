@@ -37,7 +37,7 @@ const ALL_COMMAND_IDS = [
   'block:push',
   'form:push',
   'pattern:push',
-  'theme:template:push',
+  'theme:child:push',
   'theme:style:push',
   'page:push',
   'menu:push',
@@ -442,7 +442,7 @@ describe('push', () => {
 
       await cmd.run()
 
-      expect(fakeOclifConfig.runCommand).not.toHaveBeenCalledWith('theme:template:push', expect.anything())
+      expect(fakeOclifConfig.runCommand).not.toHaveBeenCalledWith('theme:child:push', expect.anything())
       expect(logs.log).toHaveBeenCalledWith('\n→ templates and parts: not configured, skipped')
     })
 
@@ -451,7 +451,7 @@ describe('push', () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
       await make({localConfig: {activateChildTheme: true, plugins: {akismet: '5.3.3'}}}).cmd.run()
 
-      expect(fakeOclifConfig.runCommand).not.toHaveBeenCalledWith('theme:template:push', expect.anything())
+      expect(fakeOclifConfig.runCommand).not.toHaveBeenCalledWith('theme:child:push', expect.anything())
     })
   })
 
@@ -465,7 +465,7 @@ describe('push', () => {
       await make().cmd.run()
 
       const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
-      expect(ran.indexOf('theme:style:push')).toBe(ran.indexOf('theme:template:push') + 1)
+      expect(ran.indexOf('theme:style:push')).toBe(ran.indexOf('theme:child:push') + 1)
     })
 
     it('skips them without asking the site when the project tracks none', async () => {

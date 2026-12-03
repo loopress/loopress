@@ -172,8 +172,8 @@ describe('dev', () => {
       const cmd = make()
       const {log} = silenceLogs(cmd)
       const themeTargets: WatchTarget[] = [
-        {commandId: 'theme:template:push', path: join('theme', 'css'), type: 'css'},
-        {commandId: 'theme:template:push', path: join('theme', 'blocks'), type: 'block'},
+        {commandId: 'theme:child:push', path: join('theme', 'css'), type: 'css'},
+        {commandId: 'theme:child:push', path: join('theme', 'blocks'), type: 'block'},
       ]
       const changes = new Map([
         ['block', ['theme/blocks/core/button.css']],
@@ -182,7 +182,7 @@ describe('dev', () => {
       await (cmd as unknown as DevWithPushBatch).pushBatch(changes, themeTargets)
 
       expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(1)
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('theme:template:push', ['--env', 'local'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('theme:child:push', ['--env', 'local'])
       expect(log).toHaveBeenCalledWith('\n→ block, css changed (button.css, style.css), pushing to local...')
       expect(log).toHaveBeenCalledWith('✓ block, css synced')
     })
