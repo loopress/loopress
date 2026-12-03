@@ -75,6 +75,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
   const className = `Eject${type.replaceAll(/[^a-z0-9]/gu, '')}`
   const routeSlug = `${type}-route`
   const routeClass = `${className}Route`
+  const block = `${type}-card`
 
   write(projectDir, `cpt/${type}.json`, JSON.stringify({label: 'Ejected things', public: true, rewrite: {slug: type}, show_in_rest: true, supports: ['title', 'custom-fields']}))
   write(projectDir, `taxonomies/${tax}.json`, JSON.stringify({label: 'Ejected kinds', object_type: [type], public: true, show_in_rest: true}))
@@ -95,7 +96,14 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
       `    #[Permission(public: true)]\n    public function get(WP_REST_Request $request): array\n    {\n        return ['hello' => 'from a route', 'echo' => $request->get_param('q')];\n    }\n\n` +
       `    public function post(): array\n    {\n        return ['secret' => true];\n    }\n}\n`,
   )
-  write(projectDir, `pages/${pageSlug}.html`, `<!--\ntitle: Ejected page\nstatus: publish\nhide-title: true\n-->\n<p>[${type}_hello]</p>\n<!-- wp:pattern {"slug":"loopress/${type}"} /-->\n`)
+  write(projectDir, `blocks/${block}/block.json`, JSON.stringify({apiVersion: 3, name: `loopress/${block}`, style: 'file:./style.css', title: 'Ejected card'}))
+  write(projectDir, `blocks/${block}/render.php`, `<p class="${block}">card says <?= esc_html($attributes['word'] ?? 'nothing') ?></p>\n`)
+  write(projectDir, `blocks/${block}/style.css`, `.${block} { color: rebeccapurple; }\n`)
+  write(
+    projectDir,
+    `pages/${pageSlug}.html`,
+    `<!--\ntitle: Ejected page\nstatus: publish\nhide-title: true\n-->\n<p>[${type}_hello]</p>\n<!-- wp:pattern {"slug":"loopress/${type}"} /-->\n<!-- wp:loopress/${block} {"word":"hi"} /-->\n`,
+  )
 
   const push = await runCli(['push', '--yes', '--overwrite'])
   expect(push.exitCode, output(push)).toBe(0)
@@ -108,8 +116,15 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
   const userId = ((await user.json()) as {id: number}).id
 
   const pageUrl = `${wp.url}/?pagename=${pageSlug}`
+  // The block stylesheet moves from wp-content/loopress/blocks/ into the plugin: its URL changes,
+  // its content must not. Linked or inlined, depending on its size.
+  const blockCss = async (html: string): Promise<string> => {
+    const link = new RegExp(`href='([^']*/blocks/${block}/style\\.css[^']*)'`, 'u').exec(html)
+    return link ? html.replace(link[1] ?? '', await (await request.get(link[1] ?? '')).text()) : html
+  }
+
   const snapshot = async (): Promise<Record<string, string>> => ({
-    page: await (await request.get(pageUrl)).text(),
+    page: await blockCss(await (await request.get(pageUrl)).text()),
     route: await (await request.get(`${wp.url}/wp-json/loopress-api/v1/${routeSlug}?q=1`)).text(),
     routeClosed: String((await request.post(`${wp.url}/wp-json/loopress-api/v1/${routeSlug}`)).status()),
     post: await (await request.get(`${wp.url}/wp-json/wp/v2/${type}/${postId}`)).text(),
@@ -119,6 +134,8 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
   expect(before.page).toContain('<b>hello from a hook</b>')
   expect(before.page).toContain('From the pattern')
   expect(before.page).toContain(`${type}-body`)
+  expect(before.page).toContain(`<p class="${block}">card says hi</p>`)
+  expect(before.page).toContain('rebeccapurple')
   expect(before.post).toContain('400 g')
   expect(before.route).toContain('from a route')
   expect(before.routeClosed).toBe('401')
@@ -155,17 +172,17 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
     await restDelete(request, wp, `wp/v2/${type}/${postId}?force=true`)
     const pages = (await (await restGet(request, wp, `wp/v2/pages?slug=${pageSlug}&status=any`)).json()) as Array<{id: number}>
     for (const {id} of pages) await restDelete(request, wp, `wp/v2/pages/${id}?force=true`)
-    for (const args of [['cpt', 'rm', type], ['taxonomy', 'rm', tax], ['meta', 'rm', type], ['role', 'rm', role], ['pattern', 'rm', type], ['hook', 'rm', hookFile], ['route', 'rm', routeSlug]]) {
+    for (const args of [['cpt', 'rm', type], ['taxonomy', 'rm', tax], ['meta', 'rm', type], ['role', 'rm', role], ['pattern', 'rm', type], ['hook', 'rm', hookFile], ['route', 'rm', routeSlug], ['block', 'rm', block]]) {
       await runCli([...args, '--yes'])
     }
   }
 })
 
 test('refuses, writing nothing, when the project uses a resource it cannot eject yet', async ({projectDir, runCli}) => {
-  write(projectDir, 'blocks/acme/card/block.json', '{}')
+  write(projectDir, 'hooks/broken.php', '<?php\nclass A {}\nclass B {}\n')
 
   const eject = await runCli(['eject'])
   expect(eject.exitCode).not.toBe(0)
-  expect(eject.stderr).toContain('dynamic blocks (blocks/)')
+  expect(eject.stderr).toContain('hooks/broken.php: expected exactly one class declaration, found 2')
   expect(() => statSync(join(projectDir, 'eject'))).toThrow()
 })

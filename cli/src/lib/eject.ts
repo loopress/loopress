@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 
 import {localApiNamespace} from '../utils/api-namespace.js'
+import {type LocalBlock, readLocalBlocks} from '../utils/block-format.js'
 import {COMPOSER_JSON} from '../utils/composer.js'
 import {
   CPT_SPEC,
@@ -62,8 +63,6 @@ export async function planEject(cwd: string, config: LoopressLocalConfig, slug: 
   const root = join(cwd, typeof config.rootDir === 'string' ? config.rootDir : '.')
   const ctx: Context = {config, cwd, root, unsupported: []}
 
-  await refuseUnsupported(ctx)
-
   const taxonomies = await readDeclared(ctx, TAXONOMY_SPEC)
   const postTypes = await readDeclared(ctx, CPT_SPEC)
   const postMeta = await readDeclared(ctx, META_SPEC)
@@ -71,6 +70,7 @@ export async function planEject(cwd: string, config: LoopressLocalConfig, slug: 
   const roles = await readDeclared(ctx, ROLE_SPEC)
   const hooks = await readHooks(ctx)
   const pages = await readPages(ctx)
+  const blocks = await readBlocks(ctx)
   const api = await readApi(ctx)
   const lib = await readLib(ctx)
   const composer = await readComposer(ctx)
@@ -141,7 +141,23 @@ export async function planEject(cwd: string, config: LoopressLocalConfig, slug: 
     for (const hook of hooks) files.push({content: hook.content, path: `hooks/${hook.slug}.php`})
   }
 
+  if (blocks.length > 0) {
+    generated.push(`${pluralize(blocks.length, 'dynamic block')}: register_block_type()`)
+    sections.push(blocksSection())
+    for (const block of blocks) {
+      for (const [name, content] of Object.entries(block.files)) {
+        files.push({content: name === 'render.php' ? BLOCK_RENDER_GUARD + content : content, path: `blocks/${block.slug}/${name}`})
+      }
+    }
+  }
+
   const notes: string[] = []
+  // Apps are a Loopress runtime of their own (the [loopress_app] shortcode and its assets), not a
+  // WordPress feature: left out on purpose, never regenerated.
+  if (await hasFiles(dir(ctx, 'apps'))) {
+    notes.push('apps/ is not ejected: the [loopress_app] shortcode stops rendering once Loopress is deactivated. Replace each app with your own shortcode or block first.')
+  }
+
   shipCode(ctx, {api, composer, lib}, {files, generated, notes, sections})
 
   files.unshift({content: mainFile(slug), path: `${slug}.php`}, {content: bootstrapFile(sections), path: 'bootstrap.php'})
@@ -183,15 +199,62 @@ async function hasFiles(path: string): Promise<boolean> {
   return (await walkFiles(path)).some((file) => file.split('/').every((part) => !part.startsWith('.')))
 }
 
-// Runtime pieces with no generator yet. Listed all at once, so one run shows everything left.
-async function refuseUnsupported(ctx: Context): Promise<void> {
-  const checks: Array<[string, string]> = [
-    [dir(ctx, 'apps'), 'apps (apps/)'],
-    [dir(ctx, 'block'), 'dynamic blocks (blocks/)'],
-  ]
-  for (const [path, label] of checks) {
-    if (await hasFiles(path)) ctx.unsupported.push(label)
-  }
+// BlocksDirectory::GUARD: render.php sits under the webroot, it must not run when requested directly.
+const BLOCK_RENDER_GUARD = "<?php defined('ABSPATH') || exit; ?>\n"
+
+// The repo's blocks/<slug>/ folders, checked like `lps block push` checks them.
+async function readBlocks(ctx: Context): Promise<LocalBlock[]> {
+  const {blocks, problems} = await readLocalBlocks(dir(ctx, 'block'))
+  for (const problem of problems) ctx.unsupported.push(`blocks/${problem.file.split('/').at(-1)}: ${problem.message}`)
+  return blocks
+}
+
+// What BlockLoader does: register_block_type() on each folder, a render that never breaks the
+// page, the block.json mtime as asset version and no inserter by default. Inside a plugin,
+// WordPress builds the asset URLs itself, so BlockLoader's plugins_url fix is not needed.
+function blocksSection(): string {
+  return String.raw`// Dynamic blocks (blocks/), same loopress/<slug> names, so the blocks already in pages and
+// templates keep rendering.
+add_filter('block_type_metadata', static function (array $metadata): array {
+    $file = $metadata['file'] ?? null;
+    if (!is_string($file) || !str_starts_with(wp_normalize_path($file), wp_normalize_path((realpath(__DIR__) ?: __DIR__) . '/blocks/'))) {
+        return $metadata;
+    }
+    $mtime                 = filemtime($file);
+    $metadata['version'] ??= $mtime === false ? null : (string) $mtime;
+    $supports              = is_array($metadata['supports'] ?? null) ? $metadata['supports'] : [];
+    $supports['inserter'] ??= false;
+    $metadata['supports']  = $supports;
+
+    return $metadata;
+});
+
+add_action('init', static function (): void {
+    foreach (glob(__DIR__ . '/blocks/*/block.json') ?: [] as $json) {
+        $folder = dirname($json);
+        register_block_type($folder, [
+            // A render.php that throws renders nothing, it never takes the page down.
+            'render_callback' => static function (array $attributes = [], string $content = '', ?\WP_Block $block = null) use ($folder): string {
+                $level = ob_get_level();
+                ob_start();
+                try {
+                    (static function (string $__file, array $attributes, string $content, ?\WP_Block $block): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- read by the included template
+                        include $__file;
+                    })($folder . '/render.php', $attributes, $content, $block);
+
+                    return (string) ob_get_clean();
+                } catch (\Throwable $e) {
+                    while (ob_get_level() > $level) {
+                        ob_end_clean();
+                    }
+                    error_log('blocks/' . basename($folder) . '/render.php: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+
+                    return '';
+                }
+            },
+        ]);
+    }
+});`
 }
 
 // Libraries only: plugins and themes are already installed on the site, Composer is not what ships them.

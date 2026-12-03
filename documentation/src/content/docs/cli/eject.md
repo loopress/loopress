@@ -26,6 +26,7 @@ A folder `eject/<project-slug>/`, named after the project directory:
 | `lib/` | Your shared classes, copied as written |
 | `composer.json` | The libraries of your `composer.json` (WordPress.org plugins and themes left out). Run `composer install --no-dev --optimize-autoloader` in the plugin folder before zipping it |
 | `pages/` | The body of each `pages/<slug>.html`, without its header |
+| `blocks/` | Your dynamic block folders, copied as written, with an `ABSPATH` guard on `render.php` |
 
 What `bootstrap.php` holds, per resource:
 
@@ -40,6 +41,7 @@ What `bootstrap.php` holds, per resource:
 | `lib/` | A PSR-4 autoloader for the `LoopressLib\` namespace, which route and hook files keep using |
 | `composer.json` | `require` of `vendor/autoload.php` when it exists |
 | `pages/` | The same `the_content` filter, by page slug: each page still renders its file, `post_content` is never written, and the pages stay closed to the editor. `full-width` and `hide-title` keep working |
+| `blocks/` | `register_block_type()` on each folder, under the same `loopress/<slug>` names, so the blocks already in pages and templates keep rendering. A `render.php` that throws renders nothing, as before. Assets keep the `block.json` modification time as version and stay out of the inserter unless `block.json` says otherwise |
 | `theme/css/`, `theme/blocks/` | The enqueue of the `<parent>-loopress` child theme stylesheet, same handle. The child theme itself is already a native child theme and stays as it is |
 
 Options, menus, theme styles, ACF field groups, forms, snippets, plugins, themes, templates and parts need nothing: they are already plain WordPress data or files on the site.
@@ -48,10 +50,13 @@ Options, menus, theme styles, ACF field groups, forms, snippets, plugins, themes
 
 The command refuses, with the full list, when the project uses a resource it cannot turn into plain WordPress code yet. It never writes a partial plugin:
 
-- Apps (`apps/`)
-- Dynamic blocks (`blocks/`)
+- A block folder `lps block push` would refuse
 - A REST route file declaring several classes, or two files for the same route
 - A hook file using a Loopress class other than the hook attributes, or an attribute argument that is not a plain string or integer
+
+## Apps are left out
+
+Apps (`apps/`) are a Loopress feature, not a WordPress one: `lps eject` leaves them out and says so. Once Loopress is deactivated, the `[loopress_app]` shortcode stops rendering. Replace each app with your own shortcode or block before switching.
 
 ## Switching over
 

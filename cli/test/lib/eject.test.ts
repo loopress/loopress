@@ -116,17 +116,38 @@ describe('planEject', () => {
   })
 
   it('lists every resource it cannot eject yet, all at once', async () => {
-    write('apps/shop/index.html', '')
-    write('blocks/acme/card/block.json', '{}')
+    write('blocks/card/block.json', '{"name":"loopress/other"}')
+    write('blocks/card/render.php', '')
     write('hooks/broken.php', '<?php\n')
-    write('apps/.gitkeep', '')
 
     const plan = await planEject(dir, {}, 'site')
     expect(plan.unsupported).toEqual([
-      'apps (apps/)',
-      'dynamic blocks (blocks/)',
       'hooks/broken.php: expected exactly one class declaration, found 0',
+      'blocks/card: block.json "name" must be "loopress/card"',
     ])
+  })
+
+  it('ships dynamic blocks as they are, guarding render.php', async () => {
+    write('blocks/card/block.json', '{"name":"loopress/card","style":"file:./style.css"}')
+    write('blocks/card/render.php', '<p><?= esc_html($attributes["title"] ?? "") ?></p>\n')
+    write('blocks/card/style.css', '.card{}')
+
+    const plan = await planEject(dir, {}, 'site')
+    expect(plan.unsupported).toEqual([])
+    expect(plan.files.find((file) => file.path === 'blocks/card/render.php')?.content).toBe(
+      "<?php defined('ABSPATH') || exit; ?>\n<p><?= esc_html($attributes[\"title\"] ?? \"\") ?></p>\n",
+    )
+    expect(plan.files.find((file) => file.path === 'blocks/card/style.css')?.content).toBe('.card{}')
+    expect(plan.files.find((file) => file.path === 'bootstrap.php')?.content).toContain("glob(__DIR__ . '/blocks/*/block.json')")
+  })
+
+  it('leaves apps out, with a note, without refusing', async () => {
+    write('apps/shop/index.html', '')
+
+    const plan = await planEject(dir, {}, 'site')
+    expect(plan.unsupported).toEqual([])
+    expect(plan.files.map((file) => file.path)).toEqual(['site.php', 'bootstrap.php'])
+    expect(plan.notes).toEqual([expect.stringContaining('apps/ is not ejected')])
   })
 
   it('ships API routes, lib/ and Composer libraries', async () => {
