@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {confirmTokenFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
+import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -21,13 +21,13 @@ export function registerComposerTools(server: McpServer): void {
       description:
         'Push the PHP libraries of composer.json to WordPress and run Composer to resolve and install them. Plugins and themes are declared in loopress.json.' +
         PREVIEW_SUFFIX,
-      inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, force: forceFlag},
+      inputSchema: {confirmation: confirmationFlag, env: envFlag, force: forceFlag},
     },
-    async ({confirmToken, env, force}) => {
+    async ({confirmation, env, force}) => {
       const args = buildArgs(['composer', 'push'], {env})
       if (force) args.push('--force')
       return toCallToolResult(
-        await runMutatingTool('composer_push', args, confirmToken, {timeoutMs: COMPOSER_PUSH_TIMEOUT_MS}),
+        await runMutatingTool('composer_push', args, confirmation, {timeoutMs: COMPOSER_PUSH_TIMEOUT_MS}),
       )
     },
   )

@@ -20,12 +20,12 @@ type PromoteResult = {from: string; status: 'dry-run' | 'promoted'; to: string}
 
 export default class Promote extends Command {
   static override args = {
-    from: Args.string({description: 'Environment to copy the configuration from', required: true}),
-    to: Args.string({description: 'Environment to copy the configuration to', required: true}),
+    from: Args.string({description: 'Environment to pull from', required: true}),
+    to: Args.string({description: 'Environment to push to', required: true}),
   }
 
   static override description =
-    'Copy every tracked resource from one environment to another by pulling from <from> then pushing to <to>. Local tracked files are overwritten with <from> in the process. With --dry-run, <from> is pulled into a throwaway copy of the project instead, and the push is only previewed.'
+    'Pull every tracked resource from <from>, then push it to <to>. Local tracked files are overwritten with <from> in the process. With --dry-run, <from> is pulled into a throwaway copy of the project instead, and the push is only previewed.'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps promote staging production', '$ lps promote production staging --dry-run', '$ lps promote staging production --skip-unsupported']

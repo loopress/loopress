@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
+import {CHANGES_SUFFIX, confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -26,7 +26,7 @@ export function registerThemeTools(server: McpServer): void {
         'Push everything theme related to WordPress: theme versions from loopress.json, then block templates and parts (skipped when the project has no template, part or CSS directory), then Global Styles. Switches the active theme only to the Loopress child, when loopress.json sets "activateChildTheme": true.' +
         PREVIEW_SUFFIX +
         CHANGES_SUFFIX +
-        ' Each step is under `results` with its own preview in `result`. The templates and parts step splits its `changes` as theme_template_push describes.',
+        ' Each step is under `results` with its own dry run in `result`. The templates and parts step splits its `changes` as theme_template_push describes.',
       name: 'theme_push',
     },
     {
@@ -40,11 +40,11 @@ export function registerThemeTools(server: McpServer): void {
   for (const {command, description, name} of pushes) {
     server.registerTool(
       name,
-      {description, inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, force: forceFlag}},
-      async ({confirmToken, env, force}) => {
+      {description, inputSchema: {confirmation: confirmationFlag, env: envFlag, force: forceFlag}},
+      async ({confirmation, env, force}) => {
         const args = buildArgs(command, {env})
         if (force) args.push('--force')
-        return toCallToolResult(await runMutatingTool(name, args, confirmToken, {timeoutMs: THEME_PUSH_TIMEOUT_MS}))
+        return toCallToolResult(await runMutatingTool(name, args, confirmation, {timeoutMs: THEME_PUSH_TIMEOUT_MS}))
       },
     )
   }
@@ -70,7 +70,7 @@ export function registerThemeTools(server: McpServer): void {
         "Activate a theme on WordPress, the Loopress child theme (<parent>-loopress) by default. A child theme without settings of its own starts from a copy of its parent's theme mods and Global Styles." +
         PREVIEW_SUFFIX,
       inputSchema: {
-        confirmToken: confirmTokenFlag,
+        confirmation: confirmationFlag,
         env: envFlag,
         stylesheet: z
           .string()
@@ -80,8 +80,8 @@ export function registerThemeTools(server: McpServer): void {
           .describe('Theme to activate (default: the Loopress child theme)'),
       },
     },
-    async ({confirmToken, env, stylesheet}) =>
-      toCallToolResult(await runMutatingTool('theme_activate', buildArgs(['theme', 'activate'], {env, path: stylesheet}), confirmToken)),
+    async ({confirmation, env, stylesheet}) =>
+      toCallToolResult(await runMutatingTool('theme_activate', buildArgs(['theme', 'activate'], {env, path: stylesheet}), confirmation)),
   )
 
   server.registerTool(

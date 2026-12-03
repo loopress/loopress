@@ -292,7 +292,7 @@ final class ComposerController
         } catch (ConcurrentOperationException $e) {
             return new WP_REST_Response(['error' => $e->getMessage()], 409);
         } catch (\RuntimeException $e) {
-            return new WP_REST_Response(['error' => 'Sync failed.', 'output' => $e->getMessage()], 500);
+            return new WP_REST_Response(['error' => 'Composer push failed.', 'output' => $e->getMessage()], 500);
         }
     }
 

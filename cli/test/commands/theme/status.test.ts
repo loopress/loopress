@@ -59,7 +59,7 @@ describe('theme status', () => {
     rmSync(dir, {force: true, recursive: true})
   })
 
-  it('reports in-sync when everything matches', async () => {
+  it('reports clean when everything matches', async () => {
     const {cmd, logs} = make(
       {themes: {generatepress: '3.4.0'}},
       getWith([native('generatepress', '3.4.0')], lockManaging('generatepress')),
@@ -67,7 +67,7 @@ describe('theme status', () => {
 
     const result = await cmd.run()
 
-    expect(result).toEqual({drift: false, missing: [], status: 'in-sync', wrongVersion: []})
+    expect(result).toEqual({drift: false, missing: [], status: 'clean', wrongVersion: []})
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('In sync with loopress.json'))
   })
 
@@ -112,7 +112,7 @@ describe('theme status', () => {
 
     const result = await cmd.run()
 
-    expect(result.status).toBe('in-sync')
+    expect(result.status).toBe('clean')
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('In sync with loopress.json'))
   })
 

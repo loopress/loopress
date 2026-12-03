@@ -9,7 +9,7 @@ use Loopress\Contract\Module;
 use Loopress\SiteReport\Module\SiteReportModule;
 
 /**
- * Entry point of the site reports feature: with a site token pasted in the Settings tab, the
+ * Entry point of the site reports feature: with an environment token pasted in the Settings tab, the
  * site sends its versions, installed plugins, pending updates, Site Health counts and the drift status of pushed resources to the
  * Loopress console twice a day. Full-only (see scripts/build-flavor.cjs): Loopress Light must
  * never phone home.

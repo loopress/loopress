@@ -8,7 +8,7 @@ import {isInteractive} from '../lib/interactive.js'
 import {ensureLfGitattributes, type LoopressLocalConfig, writeLocalConfig} from '../utils/loopress-config.js'
 
 export default class Init extends Command {
-  static override description = 'Initialize a loopress.json config file in the current directory'
+  static override description = 'Create loopress.json in the current directory'
   static override examples = ['$ lps init']
 
   async run(): Promise<void> {

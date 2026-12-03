@@ -142,4 +142,21 @@ describe('project remove', () => {
     expect(removeEnvironment).toHaveBeenCalledWith('id-beta', 'production')
     expect(log).toHaveBeenCalledWith('✓ Removed: acme, beta/production')
   })
+
+  it('tells how to delete the cloud project when a linked project is removed', async () => {
+    vi.spyOn(configManager, 'listProjects').mockReturnValue([
+      {...makeListedProject('id-acme', 'acme', {production: makeEnv('production')}), apiProjectId: 'api-1'},
+    ])
+    vi.spyOn(configManager, 'listEnvironments').mockReturnValue([makeListedEnv('production', 'https://acme.com')])
+    vi.spyOn(configManager, 'removeProject').mockImplementation(() => {})
+    vi.mocked(checkbox).mockResolvedValue(['0'])
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    expect(log).toHaveBeenCalledWith(
+      'acme is linked to the console. This project still receives reports from CI and the plugin. Delete it in the console: https://console.loopress.dev/projects/api-1',
+    )
+  })
 })

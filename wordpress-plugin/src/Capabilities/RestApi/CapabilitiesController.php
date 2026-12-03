@@ -33,7 +33,8 @@ final readonly class CapabilitiesController
 
     public function get_capabilities(): WP_REST_Response
     {
-        return new WP_REST_Response(apply_filters('loopress_capabilities', [
+        /** @var array<string, mixed> $capabilities */
+        $capabilities = apply_filters('loopress_capabilities', [
             'version'         => LOOPRESS_VERSION,
             'edition'         => 'light',
             // The features both editions ship, Full adds its own (loopress.php). The CLI skips or
@@ -44,6 +45,12 @@ final readonly class CapabilitiesController
             'runtime'         => ['wordpress' => get_bloginfo('version'), 'php' => PHP_VERSION],
             'integrations'    => ['acf' => $this->acf->isActive(), 'form' => $this->forms->isActive()],
             'theme'           => ['active' => get_stylesheet(), 'template' => get_template(), 'isBlock' => wp_is_block_theme()],
-        ]), 200);
+        ]);
+
+        // `resources` is the same list as `modules`, under the name the CLI reads. `modules` stays
+        // until a later release drops it.
+        $capabilities['resources'] = $capabilities['modules'] ?? [];
+
+        return new WP_REST_Response($capabilities, 200);
     }
 }

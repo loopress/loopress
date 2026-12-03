@@ -150,7 +150,7 @@ describe('plugin push', () => {
     await expect(cmd.run()).rejects.toThrow(/No plugins found/u)
   })
 
-  it('reports in-sync and posts nothing when the manifest matches a managed site', async () => {
+  it('reports clean and posts nothing when the manifest matches a managed site', async () => {
     const {cmd, get, post} = make({plugins: {akismet: '5.3.3'}})
     const lock = JSON.stringify({packages: [{name: 'wpackagist-plugin/akismet'}]})
     get.mockImplementation(async (path: string) =>
@@ -159,11 +159,11 @@ describe('plugin push', () => {
 
     const result = await cmd.run()
 
-    expect(result.status).toBe('in-sync')
+    expect(result.status).toBe('clean')
     expect(post).not.toHaveBeenCalled()
   })
 
-  it('records the deployment when already in sync, but not on a dry run', async () => {
+  it('records the deployment when already clean, but not on a dry run', async () => {
     const lock = JSON.stringify({packages: [{name: 'wpackagist-plugin/akismet'}]})
     const run = async (dryRun: boolean) => {
       const {cmd, get} = make({plugins: {akismet: '5.3.3'}})
@@ -592,7 +592,7 @@ describe('plugin push', () => {
       const result = await cmd.run()
 
       expect(post).not.toHaveBeenCalled()
-      expect(lines(logs)).toContain('Everything is already in sync.')
+      expect(lines(logs)).toContain('Everything is already clean.')
       expect(result).toEqual({
         activated: [],
         deactivated: [],
@@ -601,7 +601,7 @@ describe('plugin push', () => {
         pruneSkipped: [],
         pruned: [],
         removed: [],
-        status: 'in-sync',
+        status: 'clean',
       })
     })
 

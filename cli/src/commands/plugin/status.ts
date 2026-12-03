@@ -7,7 +7,7 @@ type StatusResult = {
   drift: boolean
   inactive: string[]
   missing: string[]
-  status: 'drift' | 'in-sync'
+  status: 'clean' | 'drift'
   // Recorded as inactive in loopress.json but active on the site.
   unexpectedlyActive?: string[]
   untrackedActive: string[]
@@ -50,7 +50,7 @@ export default class Status extends LoopressCommand {
 
     if (!drift && untrackedActive.length === 0) {
       this.log(`In sync with loopress.json (${url})`)
-      return {drift: false, inactive: [], missing: [], status: 'in-sync', untrackedActive: [], wrongVersion: []}
+      return {drift: false, inactive: [], missing: [], status: 'clean', untrackedActive: [], wrongVersion: []}
     }
 
     if (missing.length > 0) this.log(`Not installed: ${missing.join(', ')}`)
@@ -70,7 +70,7 @@ export default class Status extends LoopressCommand {
       inactive,
       missing,
       // Drift exits with code 1 above, so only the untracked-active report gets here.
-      status: 'in-sync',
+      status: 'clean',
       unexpectedlyActive,
       untrackedActive,
       wrongVersion,

@@ -11,7 +11,7 @@ const FULL_MODULES = [...LIGHT_MODULES, 'api', 'apps', 'blocks', 'dependencies',
 
 // A Loopress Light site, ACF and a form plugin active, on a block theme.
 export function makeLightCapabilities(overrides: Overrides = {}): SiteCapabilities {
-  return makeCapabilities({edition: 'light', modules: LIGHT_MODULES, ...overrides, integrations: {snippets: undefined, ...overrides.integrations}, theme: {child: undefined, ...overrides.theme}})
+  return makeCapabilities({edition: 'light', resources: LIGHT_MODULES, ...overrides, integrations: {snippets: undefined, ...overrides.integrations}, theme: {child: undefined, ...overrides.theme}})
 }
 
 // A Loopress Full site with every integration active on a block theme, unless overridden.
@@ -19,7 +19,7 @@ export function makeCapabilities(overrides: Overrides = {}): SiteCapabilities {
   return {
     edition: 'full',
     environmentType: 'local',
-    modules: FULL_MODULES,
+    resources: FULL_MODULES,
     version: '2026.10.0',
     ...overrides,
     integrations: {acf: true, form: true, snippets: true, ...overrides.integrations},

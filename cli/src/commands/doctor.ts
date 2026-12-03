@@ -199,7 +199,7 @@ export default class Doctor extends LoopressCommand {
 
   // A warning, not a failure: the site works, only with another plugin's copy of a library.
   private async checkLibraryCollisions(capabilities: SiteCapabilities | undefined): Promise<void> {
-    if (!capabilities?.modules.includes('dependencies')) return // Loopress Light installs no libraries
+    if (!capabilities?.resources.includes('dependencies')) return // Loopress Light installs no libraries
 
     const collisions = await fetchLibraryCollisions(this.wp)
     if (collisions === null) {

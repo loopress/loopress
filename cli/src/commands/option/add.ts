@@ -19,7 +19,7 @@ export default class Add extends LoopressCommand {
   }
 
   static override description =
-    'Fetch a WordPress option by name and start tracking it locally. Run `lps option list` first to find the name: ' +
+    'Read a WordPress option by name and start tracking it locally. Run `lps option list` first to find the name: ' +
     'this copies a raw value across environments, verify it does not embed post/user IDs before pushing it elsewhere.'
 
   static override enableJsonFlag = true

@@ -50,7 +50,7 @@ describe('runMutatingTool', () => {
     mockedCreateSnapshot.mockReset().mockResolvedValue(SNAP)
   })
 
-  it('without a confirmToken, runs a --dry-run preview from a fresh snapshot and returns a token', async () => {
+  it('without a confirmation, runs a --dry-run preview from a fresh snapshot and returns a token', async () => {
     queued.push({data: {pushed: ['a'], status: 'dry-run'}, ok: true})
 
     const result = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'])
@@ -58,9 +58,9 @@ describe('runMutatingTool', () => {
     expect(mockedCreateSnapshot).toHaveBeenCalledTimes(1)
     expect(mockedRunLps).toHaveBeenCalledTimes(2)
     expect(mockedRunLps).toHaveBeenCalledWith(['snippet', 'push', '--env', 'staging', '--dry-run'], {cwd: SNAP})
-    expect(result.status).toBe('preview')
-    expect(result.preview).toEqual({pushed: ['a'], status: 'dry-run'})
-    expect(result.confirmToken).toEqual(expect.any(String))
+    expect(result.status).toBe('dryRun')
+    expect(result.dryRun).toEqual({pushed: ['a'], status: 'dry-run'})
+    expect(result.confirmation).toEqual(expect.any(String))
   })
 
   it('refuses an environment of type production, whatever its name, touching nothing', async () => {
@@ -81,7 +81,7 @@ describe('runMutatingTool', () => {
 
     const result = await runMutatingTool('option_push', ['option', 'push', '--env', 'production'])
 
-    expect(result.status).toBe('preview')
+    expect(result.status).toBe('dryRun')
   })
 
   it('refuses an environment with no type, as it might be production', async () => {
@@ -100,13 +100,13 @@ describe('runMutatingTool', () => {
 
     expect(mockedRunLps).toHaveBeenNthCalledWith(1, ['status'])
     expect(mockedRunLps).toHaveBeenNthCalledWith(2, ['hook', 'rm', 'hello', '--yes', '--env', 'staging', '--dry-run'], {cwd: SNAP})
-    expect(preview.status).toBe('preview')
+    expect(preview.status).toBe('dryRun')
 
     // The confirmed call reuses the pinned args and still
     // targets staging even if the active environment was switched in between.
     queued.push({data: {status: 'dry-run'}, ok: true})
     queued.push({data: {status: 'success'}, ok: true})
-    await runMutatingTool('hook_rm', ['hook', 'rm', 'hello', '--yes'], preview.confirmToken)
+    await runMutatingTool('hook_rm', ['hook', 'rm', 'hello', '--yes'], preview.confirmation)
 
     expect(mockedRunLps).toHaveBeenCalledTimes(5)
     expect(mockedRunLps).toHaveBeenLastCalledWith(['hook', 'rm', 'hello', '--yes', '--env', 'staging'], {cwd: SNAP})
@@ -159,7 +159,7 @@ describe('runMutatingTool', () => {
 
     const result = await runMutatingTool('promote', ['promote', 'production', 'staging', '--yes'])
 
-    expect(result.status).toBe('preview')
+    expect(result.status).toBe('dryRun')
     expect(mockedRunLps).toHaveBeenCalledWith(['status', '--env', 'staging'])
   })
 
@@ -179,7 +179,7 @@ describe('runMutatingTool', () => {
     // Revalidation re-runs the same dry-run; an unchanged environment reports the same preview.
     queued.push({data: {pushed: ['a'], status: 'dry-run'}, ok: true})
     queued.push({data: {pushed: ['a'], status: 'success'}, ok: true})
-    const applied = await runMutatingTool('snippet_push', ['snippet', 'push', 'demo/snippets', '--env', 'staging'], preview.confirmToken)
+    const applied = await runMutatingTool('snippet_push', ['snippet', 'push', 'demo/snippets', '--env', 'staging'], preview.confirmation)
 
     expect(mockedRunLps).toHaveBeenLastCalledWith(['snippet', 'push', 'demo/snippets', '--env', 'staging'], {cwd: SNAP})
     expect(mockedRemoveSnapshot).toHaveBeenCalledWith(SNAP)
@@ -193,7 +193,7 @@ describe('runMutatingTool', () => {
     queued.push({data: {status: 'dry-run'}, ok: true})
     queued.push({data: {status: 'success'}, ok: true})
     mockedWriteBack.mockResolvedValueOnce({conflicts: ['snippets/5-a.json'], copied: []})
-    const applied = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'], preview.confirmToken)
+    const applied = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'], preview.confirmation)
 
     expect(applied.status).toBe('applied')
     expect(applied.writebackConflicts).toEqual(['snippets/5-a.json'])
@@ -205,7 +205,7 @@ describe('runMutatingTool', () => {
 
     statusReply = {data: {environment: 'staging', environmentType: 'production'}, ok: true}
     queued.push({data: {status: 'dry-run'}, ok: true})
-    const applied = await runMutatingTool('hook_rm', ['hook', 'rm', 'hello', '--yes', '--env', 'staging'], preview.confirmToken)
+    const applied = await runMutatingTool('hook_rm', ['hook', 'rm', 'hello', '--yes', '--env', 'staging'], preview.confirmation)
 
     expect(applied.status).toBe('error')
     expect(mockedRunLps).not.toHaveBeenCalledWith(['hook', 'rm', 'hello', '--yes', '--env', 'staging'], {cwd: SNAP})
@@ -219,7 +219,7 @@ describe('runMutatingTool', () => {
 
     queued.push({data: {status: 'dry-run'}, ok: true})
     queued.push({data: {status: 'success'}, ok: true})
-    await runMutatingTool('route_push', ['route', 'push', 'attacker-controlled-path'], preview.confirmToken)
+    await runMutatingTool('route_push', ['route', 'push', 'attacker-controlled-path'], preview.confirmation)
     const revalidationCwd = mockedRunLps.mock.calls[2][1]?.cwd
     const applyCwd = mockedRunLps.mock.calls[4][1]?.cwd
 
@@ -239,13 +239,13 @@ describe('runMutatingTool', () => {
 
     queued.push({data: {status: 'dry-run'}, ok: true})
     queued.push({data: {status: 'success'}, ok: true})
-    await runMutatingTool('composer_push', ['composer', 'push', '--env', 'staging'], preview.confirmToken, options)
+    await runMutatingTool('composer_push', ['composer', 'push', '--env', 'staging'], preview.confirmation, options)
 
     expect(mockedRunLps).toHaveBeenNthCalledWith(2, ['composer', 'push', '--env', 'staging', '--dry-run'], {cwd: SNAP, timeoutMs: 620_000})
     expect(mockedRunLps).toHaveBeenLastCalledWith(['composer', 'push', '--env', 'staging'], {cwd: SNAP, timeoutMs: 620_000})
   })
 
-  it('rejects an invalid confirmToken without calling lps again', async () => {
+  it('rejects an invalid confirmation without calling lps again', async () => {
     const result = await runMutatingTool('snippet_push', ['snippet', 'push'], 'not-a-real-token')
 
     expect(mockedRunLps).not.toHaveBeenCalled()
@@ -263,7 +263,7 @@ describe('runMutatingTool', () => {
       data: {drift: {added: [], changed: ['9'], removed: []}, status: 'dry-run'},
       ok: true,
     })
-    const applied = await runMutatingTool('snippet_rollback', ['snippet', 'rollback', '--env', 'staging', '--yes'], preview.confirmToken)
+    const applied = await runMutatingTool('snippet_rollback', ['snippet', 'rollback', '--env', 'staging', '--yes'], preview.confirmation)
 
     expect(applied.status).toBe('error')
     expect(applied.error?.name).toBe('STALE_PREVIEW')
@@ -277,7 +277,7 @@ describe('runMutatingTool', () => {
     const preview = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'])
 
     queued.push({error: {message: 'Site unreachable', name: 'Error'}, ok: false})
-    const applied = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'], preview.confirmToken)
+    const applied = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'], preview.confirmation)
 
     expect(applied).toEqual({error: {message: 'Site unreachable', name: 'Error'}, status: 'error'})
     expect(mockedRunLps).toHaveBeenCalledTimes(3)
@@ -295,14 +295,14 @@ describe('runMutatingTool', () => {
     queued.push({data: {drift: undefined, status: 'dry-run'}, ok: true})
     const preview = await snippetRollback({env: 'staging'})
     expect(mockedRunLps).toHaveBeenNthCalledWith(2, ['snippet', 'rollback', '--env', 'staging', '--yes', '--dry-run'], {cwd: SNAP})
-    const {confirmToken} = JSON.parse(preview.content[0].text) as {confirmToken: string}
+    const {confirmation} = JSON.parse(preview.content[0].text) as {confirmation: string}
 
     // Something else touched the environment between preview and confirm.
     queued.push({
       data: {drift: {added: [], changed: ['9'], removed: []}, status: 'dry-run'},
       ok: true,
     })
-    const confirmed = await snippetRollback({confirmToken, env: 'staging'})
+    const confirmed = await snippetRollback({confirmation, env: 'staging'})
 
     expect(confirmed.isError).toBe(true)
     expect(JSON.parse(confirmed.content[0].text)).toEqual({

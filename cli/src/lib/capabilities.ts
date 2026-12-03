@@ -8,9 +8,12 @@ export type SiteCapabilities = {
   environmentType: string
   // `snippets` is absent on Loopress Light, which has no snippet sync at all.
   integrations: {acf: boolean; form: boolean; snippets?: boolean | undefined}
-  // The plugin features present: Light's own, plus `api`, `apps`, `blocks`, `dependencies`, `hooks`,
-  // `pages`, `snippets` on Full.
-  modules: string[]
+  // Same list as `resources`, sent by the plugin until a later release drops it.
+  modules?: string[] | undefined
+  // The resources the plugin handles: Light's own, plus `api`, `apps`, `blocks`, `dependencies`,
+  // `hooks`, `pages`, `snippets` on Full. A plugin from before `resources` sends `modules` only,
+  // which getCapabilities copies here.
+  resources: string[]
   // The versions the site runs, in full (`6.6.2`, `8.1.27`). Absent on a plugin from before it.
   runtime?: undefined | {php: string; wordpress: string}
   theme: {
@@ -42,9 +45,11 @@ export async function getCapabilities(wp: WpClient, site: string): Promise<SiteC
         throw error
       })
       .then((result) => {
-        // A plugin from before `modules` answers without it.
-        if (!Array.isArray(result.modules)) throw new Error(tooOld)
-        return result
+        // A plugin from before `resources` answers with `modules` only, one from before that without either.
+        const sent: {modules?: unknown; resources?: unknown} = result
+        const resources: unknown = sent.resources ?? sent.modules
+        if (!Array.isArray(resources)) throw new Error(tooOld)
+        return {...result, resources: resources.filter((resource): resource is string => typeof resource === 'string')}
       })
     cache.set(wp, capabilities)
   }
@@ -60,8 +65,8 @@ export type MissingIntegration = {fix?: string; needsFull?: true; plugins?: stri
 type IntegrationCheck = (capabilities: SiteCapabilities) => MissingIntegration | undefined
 
 // `what` needs the `module` feature of Loopress Full.
-export function missingModule(module: string, what: string, {modules}: SiteCapabilities): MissingIntegration | undefined {
-  return modules.includes(module) ? undefined : {fix: 'Install Loopress Full', needsFull: true, reason: `${what} need Loopress Full`}
+export function missingModule(module: string, what: string, {resources}: SiteCapabilities): MissingIntegration | undefined {
+  return resources.includes(module) ? undefined : {fix: 'Install Loopress Full', needsFull: true, reason: `${what} need Loopress Full`}
 }
 
 const needsModule =

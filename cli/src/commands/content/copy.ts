@@ -29,7 +29,7 @@ type Alignment = {
 
 const BATCH_SIZE = 100
 
-// Code goes up, content comes down: the content of <from> replaces the local site's, IDs
+// Code goes up, content comes down: the content of <from> replaces the local environment's, IDs
 // unchanged, never the reverse and never into the repo. Not a `pull`: nothing is written to
 // local files. The target is always "local", so there is no --env (this.wp is the local site),
 // <from> names the source like `lps promote`. Terms go first, so the post batches can attach
@@ -47,7 +47,7 @@ export default class Copy extends LoopressCommand {
   }
 
   static override description =
-    'Replace the local site\'s content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. Media stay served by <from>, users, comments and orders are never copied.'
+    'Replace the local environment\'s content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. Media stay served by <from>, users, comments and orders are never copied.'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps content copy production', '$ lps content copy staging --dry-run']

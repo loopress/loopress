@@ -1400,7 +1400,7 @@ _See code: [src/commands/dev.ts](https://github.com/loopress/loopress/blob/%40lo
 
 ## `lps diff`
 
-Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers snippets, forms, ACF, API routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own `lps plugin status` / `lps theme status`. Exit code: 0 in sync, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.
+Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers snippets, forms, ACF, API routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own `lps plugin status` / `lps theme status`. Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.
 
 ```
 USAGE
@@ -1423,7 +1423,7 @@ DESCRIPTION
   Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers
   snippets, forms, ACF, API routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types,
   taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own
-  `lps plugin status` / `lps theme status`. Exit code: 0 in sync, 1 on drift, 2 when a resource could not be compared,
+  `lps plugin status` / `lps theme status`. Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared,
   so it doubles as a CI drift gate.
 
 EXAMPLES

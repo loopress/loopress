@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Loopress\SiteReport;
 
 /**
- * The site token pasted from the console, and the home_url() it was connected from. Neither
+ * The environment token pasted from the console, and the home_url() it was connected from. Neither
  * option is autoloaded: they are only read by the settings route and the twice-daily cron.
  */
 final class SiteToken

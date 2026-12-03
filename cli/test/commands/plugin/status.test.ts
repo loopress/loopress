@@ -60,7 +60,7 @@ describe('plugin status', () => {
     rmSync(dir, {force: true, recursive: true})
   })
 
-  it('reports in-sync when everything matches: installed, managed, active, at the pinned version', async () => {
+  it('reports clean when everything matches: installed, managed, active, at the pinned version', async () => {
     const {cmd, logs} = make(
       {plugins: {akismet: '5.3.3'}},
       getWith([native('akismet', '5.3.3', 'active')], lockManaging('akismet')),
@@ -72,7 +72,7 @@ describe('plugin status', () => {
       drift: false,
       inactive: [],
       missing: [],
-      status: 'in-sync',
+      status: 'clean',
       untrackedActive: [],
       wrongVersion: [],
     })
@@ -141,7 +141,7 @@ describe('plugin status', () => {
     expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Not installed'))
   })
 
-  it('reports an untracked-active plugin without treating it as drift (no exit, status stays in-sync)', async () => {
+  it('reports an untracked-active plugin without treating it as drift (no exit, status stays clean)', async () => {
     const {cmd, logs} = make({}, getWith([native('woocommerce', '9.0.0', 'active')], null))
 
     const result = await cmd.run()
@@ -150,7 +150,7 @@ describe('plugin status', () => {
       drift: false,
       inactive: [],
       missing: [],
-      status: 'in-sync',
+      status: 'clean',
       unexpectedlyActive: [],
       untrackedActive: ['woocommerce'],
       wrongVersion: [],
@@ -164,7 +164,7 @@ describe('plugin status', () => {
 
     const result = await cmd.run()
 
-    expect(result.status).toBe('in-sync')
+    expect(result.status).toBe('clean')
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('In sync with loopress.json'))
   })
 

@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {confirmTokenFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
+import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -17,13 +17,13 @@ export function registerAppTools(server: McpServer): void {
     'app_push',
     {
       description:
-        "Build and push single-page app bundles (apps/<name>/dist/) to WordPress. When an app's package.json has a build script, it runs first (on the dry-run preview too), unless noBuild is set. Without confirmToken, returns a dry-run preview and a confirmToken instead of making any change; call again with that confirmToken to apply it.",
-      inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, name: optionalNameArg, noBuild: noBuildFlag},
+        "Build and push single-page app bundles (apps/<name>/dist/) to WordPress. When an app's package.json has a build script, it runs first (on the dry run too), unless noBuild is set. Without confirmation, returns a dry run and a confirmation instead of making any change; call again with that confirmation to apply it.",
+      inputSchema: {confirmation: confirmationFlag, env: envFlag, name: optionalNameArg, noBuild: noBuildFlag},
     },
-    async ({confirmToken, env, name, noBuild}) => {
+    async ({confirmation, env, name, noBuild}) => {
       const args = buildArgs(['app', 'push', ...(name ? [name] : [])], {env})
       if (noBuild) args.push('--no-build')
-      return toCallToolResult(await runMutatingTool('app_push', args, confirmToken))
+      return toCallToolResult(await runMutatingTool('app_push', args, confirmation))
     },
   )
 
@@ -44,10 +44,10 @@ export function registerAppTools(server: McpServer): void {
     {
       description:
         'Remove a single-page app from WordPress: deletes its bundle from wp-content/loopress/apps/ and unregisters the shortcode. Local files are left untouched.' + PREVIEW_SUFFIX,
-      inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, name: nameArg},
+      inputSchema: {confirmation: confirmationFlag, env: envFlag, name: nameArg},
     },
-    async ({confirmToken, env, name}) =>
-      toCallToolResult(await runMutatingTool('app_rm', buildArgs(['app', 'rm', name], {env}), confirmToken)),
+    async ({confirmation, env, name}) =>
+      toCallToolResult(await runMutatingTool('app_rm', buildArgs(['app', 'rm', name], {env}), confirmation)),
   )
 
   registerRollbackTool(server, {resource: 'app'})

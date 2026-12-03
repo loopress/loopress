@@ -3,13 +3,15 @@ import {Command} from '@oclif/core'
 
 import {configManager} from '../../config/project-config.manager.js'
 
+const CONSOLE_URL = 'https://console.loopress.dev'
+
 type RemovalTarget =
   | {env: string; kind: 'env'; projectId: string; projectName: string}
   | {kind: 'project'; projectId: string; projectName: string}
 
 export default class Remove extends Command {
   static override aliases = ['project:remove']
-  static override description = 'Remove one or more WordPress projects or environments'
+  static override description = 'Remove projects or environments from this machine'
   static override examples = ['$ lps project rm']
 
   async run(): Promise<void> {
@@ -73,5 +75,15 @@ export default class Remove extends Command {
     ]
 
     this.log(`✓ Removed: ${removedLabels.join(', ')}`)
+
+    // Removing from this machine does not touch the cloud project: it keeps receiving reports.
+    // The console has no archive action yet, so only deletion is named.
+    const touchedIds = new Set([...projectsToRemove.keys(), ...envsToRemove.map(({projectId}) => projectId)])
+    for (const project of projects) {
+      if (!project.apiProjectId || !touchedIds.has(project.id)) continue
+      this.log(
+        `${project.name} is linked to the console. This project still receives reports from CI and the plugin. Delete it in the console: ${CONSOLE_URL}/projects/${project.apiProjectId}`,
+      )
+    }
   }
 }

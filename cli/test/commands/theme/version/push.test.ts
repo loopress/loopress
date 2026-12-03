@@ -76,7 +76,7 @@ describe('theme push', () => {
     await expect(cmd.run()).rejects.toThrow(/No themes found/u)
   })
 
-  it('reports in-sync and posts nothing when the manifest matches a managed site', async () => {
+  it('reports clean and posts nothing when the manifest matches a managed site', async () => {
     const {cmd, get, post} = make({themes: {astra: '4.0.0'}})
     get.mockImplementation(async (path: string) =>
       path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('astra')} : [native('astra', '4.0.0')],
@@ -84,7 +84,7 @@ describe('theme push', () => {
 
     const result = await cmd.run()
 
-    expect(result.status).toBe('in-sync')
+    expect(result.status).toBe('clean')
     expect(post).not.toHaveBeenCalled()
   })
 
@@ -256,7 +256,7 @@ describe('theme push', () => {
       expect(lines(logs)).toContain('Themes synced.')
     })
 
-    it('says everything is in sync without the "latest" refresh line when there is nothing to do', async () => {
+    it('says everything is clean without the "latest" refresh line when there is nothing to do', async () => {
       const {cmd, get, logs, post} = make({themes: {astra: '4.0.0'}})
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('astra')} : [native('astra', '4.0.0')],
@@ -264,9 +264,9 @@ describe('theme push', () => {
 
       const result = await cmd.run()
 
-      expect(lines(logs)).toContain('Everything is already in sync.')
+      expect(lines(logs)).toContain('Everything is already clean.')
       expect(post).not.toHaveBeenCalled()
-      expect(result).toEqual({installed: [], pinned: [], removed: [], status: 'in-sync'})
+      expect(result).toEqual({installed: [], pinned: [], removed: [], status: 'clean'})
     })
 
     it('does not log the "latest" refresh line when there is real drift to push', async () => {
