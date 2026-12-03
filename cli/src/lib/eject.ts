@@ -1,7 +1,7 @@
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- this file writes PHP: `{$name}` is PHP string interpolation, not a mistyped `${name}` */
 import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
-import {join, resolve} from 'node:path'
+import {basename, join, resolve} from 'node:path'
 
 import {localApiNamespace} from '../utils/api-namespace.js'
 import {type LocalBlock, readLocalBlocks} from '../utils/block-format.js'
@@ -212,7 +212,7 @@ const BLOCK_RENDER_GUARD = "<?php defined('ABSPATH') || exit; ?>\n"
 // The repo's blocks/<slug>/ folders, checked like `lps block push` checks them.
 async function readBlocks(ctx: Context): Promise<LocalBlock[]> {
   const {blocks, problems} = await readLocalBlocks(dir(ctx, 'block'))
-  for (const problem of problems) ctx.unsupported.push(`blocks/${problem.file.split('/').at(-1)}: ${problem.message}`)
+  for (const problem of problems) ctx.unsupported.push(`blocks/${basename(problem.file)}: ${problem.message}`)
   return blocks
 }
 
