@@ -3,7 +3,8 @@ import {existsSync} from 'node:fs'
 import {mkdir, rm, writeFile} from 'node:fs/promises'
 import {basename, dirname, join, resolve} from 'node:path'
 
-import {planEject} from '../lib/eject.js'
+import {COMPOSER_INSTALL_COMMAND, runComposerInstall} from '../lib/composer-install.js'
+import {COMPOSER_NOTE, planEject} from '../lib/eject.js'
 import {readLocalConfig} from '../utils/loopress-config.js'
 import {toSlug} from '../utils/to-slug.js'
 
@@ -37,8 +38,11 @@ export default class Eject extends Command {
     for (const line of plan.generated) this.log(`  ${line}`)
     if (plan.generated.length === 0) this.log('  nothing runs through Loopress at runtime: the plugin is empty')
 
+    const hasComposer = plan.files.some((file) => file.path === 'composer.json')
+
     if (flags['dry-run']) {
       for (const file of plan.files) this.log(`  + ${file.path}`)
+      if (hasComposer) this.log(`  would run: ${COMPOSER_INSTALL_COMMAND} (reaches Packagist)`)
       this.log('Dry run, nothing written.')
       return
     }
@@ -54,10 +58,22 @@ export default class Eject extends Command {
       await writeFile(path, file.content, 'utf8')
     }
 
-    this.log(`${plan.files.length} file(s) written. Nothing changed on any site. To switch:`)
-    for (const note of plan.notes) this.log(`  0. ${note}`)
+    this.log(`${plan.files.length} file(s) written. Nothing changed on any site.`)
+    const notes = hasComposer ? await this.installComposer(out, plan.notes) : plan.notes
+
+    this.log('To switch:')
+    for (const note of notes) this.log(`  0. ${note}`)
     this.log(`  1. Install ${slug}/ on the site and activate it (it stays idle while Loopress is active).`)
     this.log('  2. Deactivate Loopress, then check the site.')
     this.log('  3. Uninstall Loopress (it deletes wp-content/loopress/, which nothing uses anymore).')
+  }
+
+  // An eject never fails because of Composer: a missing binary or a failed install only keeps the manual step.
+  private async installComposer(out: string, notes: string[]): Promise<string[]> {
+    this.log(`Running ${COMPOSER_INSTALL_COMMAND} in ${out}`)
+    const install = await runComposerInstall(out)
+    if (install.ok) return notes.filter((note) => note !== COMPOSER_NOTE)
+    this.log(`Composer did not run: ${install.reason}. The files are written, do the step by hand.`)
+    return notes
   }
 }
