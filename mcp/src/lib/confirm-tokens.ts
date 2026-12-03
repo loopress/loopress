@@ -40,7 +40,7 @@ export function createConfirmation(
   args: string[],
   snapshotDir: string,
   previewFingerprint: string,
-): {confirmToken: string; expiresAt: string} {
+): {confirmation: string; expiresAt: string} {
   pruneExpired()
 
   // Still at capacity after pruning (a burst of previews nobody confirmed): evict the oldest
@@ -50,10 +50,10 @@ export function createConfirmation(
     if (oldest !== undefined) discard(oldest[0], oldest[1])
   }
 
-  const confirmToken = randomUUID()
+  const confirmation = randomUUID()
   const expiresAt = Date.now() + TTL_MS
-  pending.set(confirmToken, {args, expiresAt, previewFingerprint, snapshotDir, tool})
-  return {confirmToken, expiresAt: new Date(expiresAt).toISOString()}
+  pending.set(confirmation, {args, expiresAt, previewFingerprint, snapshotDir, tool})
+  return {confirmation, expiresAt: new Date(expiresAt).toISOString()}
 }
 
 export type ConsumeResult =
@@ -62,14 +62,14 @@ export type ConsumeResult =
 
 // Single-use: deleted on lookup regardless of outcome, so a replayed token always fails on the
 // second attempt even if the first attempt itself failed validation.
-export function consumeConfirmation(tool: string, confirmToken: string): ConsumeResult {
-  const entry = pending.get(confirmToken)
-  pending.delete(confirmToken)
+export function consumeConfirmation(tool: string, confirmation: string): ConsumeResult {
+  const entry = pending.get(confirmation)
+  pending.delete(confirmation)
 
   if (!entry) {
     return {
       error: {
-        message: 'Unknown or already-used confirmToken. Call the tool again without one for a fresh preview.',
+        message: 'Unknown or already-used confirmation. Call the tool again without one for a fresh preview.',
         name: 'INVALID_CONFIRM_TOKEN',
       },
       ok: false,
@@ -80,7 +80,7 @@ export function consumeConfirmation(tool: string, confirmToken: string): Consume
   if (entry.tool !== tool) {
     removeSnapshot(entry.snapshotDir)
     return {
-      error: {message: `confirmToken was issued for "${entry.tool}", not "${tool}".`, name: 'INVALID_CONFIRM_TOKEN'},
+      error: {message: `confirmation was issued for "${entry.tool}", not "${tool}".`, name: 'INVALID_CONFIRM_TOKEN'},
       ok: false,
     }
   }
@@ -89,7 +89,7 @@ export function consumeConfirmation(tool: string, confirmToken: string): Consume
     removeSnapshot(entry.snapshotDir)
     return {
       error: {
-        message: 'confirmToken has expired. Call the tool again without one for a fresh preview.',
+        message: 'confirmation has expired. Call the tool again without one for a fresh preview.',
         name: 'CONFIRM_TOKEN_EXPIRED',
       },
       ok: false,

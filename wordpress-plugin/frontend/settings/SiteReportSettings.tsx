@@ -71,7 +71,7 @@ export function SiteReportSettings() {
             ) : (
                 <>
                     <TextControl
-                        label="Site token"
+                        label="Environment token"
                         value={draft}
                         disabled={busy}
                         onChange={setDraft}

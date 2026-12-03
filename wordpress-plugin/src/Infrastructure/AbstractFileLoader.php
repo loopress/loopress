@@ -164,7 +164,7 @@ abstract class AbstractFileLoader
         // direct HTTP request to the raw file is at risk, refusing to register would punish
         // availability for a risk that isn't this file's fault.
         if (!str_contains($content, "defined('ABSPATH')")) {
-            $this->log("{$this->label()}/{$slug}.php: no ABSPATH guard detected, deployed outside {$this->pushCommand()}? File may be directly reachable over HTTP.");
+            $this->log("{$this->label()}/{$slug}.php: no ABSPATH guard detected, pushed outside {$this->pushCommand()}? File may be directly reachable over HTTP.");
         }
 
         try {

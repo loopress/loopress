@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, registerRollbackTool} from '../lib/resource-tools.js'
+import {CHANGES_SUFFIX, confirmationFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -32,7 +32,7 @@ const RESOURCES: HtmlResource[] = [
     descriptions: {
       list: 'Show the Loopress child theme of the active block theme: whether it is active, its templates and parts, and those edited in the Site Editor.',
       push: 'Push local block templates (theme/templates/<slug>.html), template parts (theme/parts/<slug>.html) and the theme CSS (theme/css/style.css, theme/blocks/<namespace>/<block>.css) as the files of the child theme <parent>-loopress, mirroring them. The child is activated only when loopress.json sets "activateChildTheme": true, see theme_activate. ' +
-        "Its preview's `changes` is split into `templates`, `parts` and `css` (style.css bundles theme/css/, then one entry per theme/blocks/ file): `removed` is a file the child drops because the project no longer has it, `unknown` a CSS file the site's Loopress plugin is too old to report.",
+        "Its dry run's `changes` is split into `templates`, `parts` and `css` (style.css bundles theme/css/, then one entry per theme/blocks/ file): `removed` is a file the child drops because the project no longer has it, `unknown` a CSS file the site's Loopress plugin is too old to report.",
     },
     kind: 'template',
   },
@@ -48,7 +48,7 @@ export function registerPageTools(server: McpServer): void {
       {
         description: descriptions.push + PREVIEW_SUFFIX + CHANGES_SUFFIX,
         inputSchema: {
-          confirmToken: confirmTokenFlag,
+          confirmation: confirmationFlag,
           env: envFlag,
           ...(slugExample === undefined
             ? {}
@@ -66,9 +66,9 @@ export function registerPageTools(server: McpServer): void {
               }),
         },
       },
-      async ({confirmToken, env, overwrite, slug}: {confirmToken?: string; env?: string; overwrite?: boolean; slug?: string}) =>
+      async ({confirmation, env, overwrite, slug}: {confirmation?: string; env?: string; overwrite?: boolean; slug?: string}) =>
         toCallToolResult(
-          await runMutatingTool(`${name}_push`, buildArgs(slug ? [...command, 'push', slug] : [...command, 'push'], {env, overwrite}), confirmToken),
+          await runMutatingTool(`${name}_push`, buildArgs(slug ? [...command, 'push', slug] : [...command, 'push'], {env, overwrite}), confirmation),
         ),
     )
 

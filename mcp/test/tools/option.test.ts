@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
-const runMutatingTool = vi.hoisted(() => vi.fn().mockResolvedValue({status: 'preview'}))
+const runMutatingTool = vi.hoisted(() => vi.fn().mockResolvedValue({status: 'dryRun'}))
 vi.mock('../../src/lib/mutating-tool.js', () => ({runMutatingTool}))
 vi.mock('../../src/lib/run-lps.js', () => ({runLps: vi.fn()}))
 vi.mock('../../src/lib/tool-result.js', () => ({toCallToolResult: (x: unknown) => x, unwrap: (x: unknown) => x}))

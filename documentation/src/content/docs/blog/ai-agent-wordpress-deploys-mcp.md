@@ -1,6 +1,6 @@
 ---
 title: Letting an AI Agent Deploy to WordPress, Without Handing It the Keys
-description: The Loopress MCP server lets Claude Code or any MCP client pull and push WordPress configuration. Every change goes through a preview-then-confirm handshake the agent can't skip, and nothing the agent does bypasses Git.
+description: The Loopress MCP server lets Claude Code or any MCP client pull and push WordPress configuration. Every change goes through a dry-run-then-confirm handshake the agent can't skip, and nothing the agent does bypasses Git.
 date: 2026-11-12
 draft: true
 cliVersion: 0.26.0
@@ -12,7 +12,7 @@ tags:
   - mcp
   - agents
   - wordpress
-excerpt: Coding agents are good at writing WordPress hooks and routes. The risky part is letting them deploy. Loopress's MCP server makes every push a two-step preview and confirm, with the preview re-checked right before anything is written.
+excerpt: Coding agents are good at writing WordPress hooks and routes. The risky part is letting them deploy. Loopress's MCP server makes every push a two-step dry run and confirm, with the dry run re-checked right before anything is written.
 ---
 
 An AI coding agent will happily write you a WordPress hook, an API route, or an ACF field group. Asking it to *deploy* one is where people get nervous, and they should. "The agent has admin access to production" is a sentence that ends in an incident report.
@@ -46,27 +46,27 @@ Read tools run immediately. That's what makes the agent useful: it can look befo
 
 Every tool that changes a site, `hook_push`, `acf_push`, `option_rm`, `snippet_rollback` and the rest, needs two calls.
 
-**The first call changes nothing.** It takes a private copy of the working directory, runs a dry run against the target environment from that copy, and returns the preview along with a single-use `confirmToken` that expires after five minutes.
+**The first call changes nothing.** It takes a private copy of the working directory, runs a dry run against the target environment from that copy, and returns the dry run along with a single-use `confirmation` that expires after five minutes.
 
-**The second call, with that token, applies it**, but not blindly. It re-runs the same dry run from the same private copy, right before writing. If the result differs from the preview, because someone changed the site in the meantime, the call is refused and the agent has to start over with a fresh preview.
+**The second call, with that confirmation, applies it**, but not blindly. It re-runs the same dry run from the same private copy, right before writing. If the result differs from the dry run, because someone changed the site in the meantime, the call is refused and the agent has to start over with a fresh dry run.
 
 This design closes two gaps a naive "are you sure?" leaves open:
 
-1. **The site changes between preview and apply.** An editor saves a snippet in wp-admin while you're reading the preview. The re-check catches it, instead of applying a plan built against a site that no longer exists.
-2. **The files change between preview and apply.** The agent (or you) edits a file after the preview was generated. The apply runs from the private copy taken at preview time, so what gets pushed is exactly what was previewed.
+1. **The site changes between dry run and apply.** An editor saves a snippet in wp-admin while you're reading the dry run. The re-check catches it, instead of applying a plan built against a site that no longer exists.
+2. **The files change between dry run and apply.** The agent (or you) edits a file after the dry run was generated. The apply runs from the private copy taken at dry run time, so what gets pushed is exactly what the dry run showed.
 
-The handshake can't be skipped, not by a flag, not for a "trusted" environment, not for production. In an agent client that asks before each tool call, that's your moment: the preview is on screen, and the second call only happens if you let it.
+The handshake can't be skipped, not by a flag, not for a "trusted" environment, not for production. In an agent client that asks before each tool call, that's your moment: the dry run is on screen, and the second call only happens if you let it.
 
 ## Rollback is a tool too
 
-Each push tool has a matching `_rollback` tool, backed by the snapshot every push takes before writing. Rollback goes through the same handshake, and its preview reports whether the environment changed since the original push, so neither you nor the agent restores over someone else's later edit without seeing it first.
+Each push tool has a matching `_rollback` tool, backed by the snapshot every push takes before writing. Rollback goes through the same handshake, and its dry run reports whether the environment changed since the original push, so neither you nor the agent restores over someone else's later edit without seeing it first.
 
 ## What we don't claim
 
 Two known gaps, stated plainly in the [MCP reference](/cli/mcp/):
 
 - A path argument pointing outside the working directory, or a `loopress.json` that maps a resource to an absolute path elsewhere, is read live at apply time, not from the private copy.
-- The re-check and the write are still two separate requests, not one atomic operation. The window for a change to slip in is much narrower than preview-to-apply, but it isn't zero. Several resources (options, snippets, ACF, API routes, hooks, and more) add their own check on top, refusing a write when the item changed since it was read.
+- The re-check and the write are still two separate requests, not one atomic operation. The window for a change to slip in is much narrower than dry-run-to-apply, but it isn't zero. Several resources (options, snippets, ACF, API routes, hooks, and more) add their own check on top, refusing a write when the item changed since it was read.
 
 ## Why this keeps Git in charge
 

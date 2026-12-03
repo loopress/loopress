@@ -24,7 +24,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 
 async function paste() {
     const user = userEvent.setup();
-    const input = await screen.findByLabelText(/^Site token/);
+    const input = await screen.findByLabelText(/^Environment token/);
     await waitFor(() => expect(input).toBeEnabled());
     await user.type(input, TOKEN);
     await user.click(screen.getByRole('button', { name: 'Connect' }));
@@ -63,7 +63,7 @@ describe('SiteReportSettings', () => {
         await paste();
 
         expect(await screen.findByText(/This token belongs to https:\/\/prod.example.com/)).toBeInTheDocument();
-        expect(screen.getByLabelText(/^Site token/)).toBeInTheDocument();
+        expect(screen.getByLabelText(/^Environment token/)).toBeInTheDocument();
     });
 
     test('a token copied from another site is flagged', async () => {
@@ -83,6 +83,6 @@ describe('SiteReportSettings', () => {
         await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
 
         await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith('/site-report', { method: 'DELETE' }));
-        expect(await screen.findByLabelText(/^Site token/)).toBeInTheDocument();
+        expect(await screen.findByLabelText(/^Environment token/)).toBeInTheDocument();
     });
 });

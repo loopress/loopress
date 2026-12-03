@@ -79,7 +79,7 @@ export abstract class LoopressCommand extends Command {
   // (see lib/capabilities.ts) is reported skipped, with a final warning, instead of failing the run.
   static skipUnsupportedFlag = {
     'skip-unsupported': Flags.boolean({
-      description: "Skip the resources the project uses but this site can't hold (a missing plugin, a Full feature on Light) instead of failing, and warn about each",
+      description: "Skip the resources the project uses but this site can't hold (a missing plugin, a Full resource on Light) instead of failing, and warn about each",
     }),
   }
 

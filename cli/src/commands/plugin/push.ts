@@ -42,10 +42,10 @@ type PushResult = {
   pruned: string[]
   pruneSkipped: string[]
   removed: string[]
-  status: 'dry-run' | 'in-sync' | 'success'
+  status: 'clean' | 'dry-run' | 'success'
 }
 
-const IN_SYNC: PushResult = {
+const CLEAN: PushResult = {
   activated: [],
   deactivated: [],
   installed: [],
@@ -53,7 +53,7 @@ const IN_SYNC: PushResult = {
   pruneSkipped: [],
   pruned: [],
   removed: [],
-  status: 'in-sync',
+  status: 'clean',
 }
 
 type Plugin = {file: string; slug: string}
@@ -104,10 +104,10 @@ export default class Push extends PushCommand {
     // release may have moved since the last push, so a push must still run `composer update`.
     const hasFloatingPin = Object.values(source.manifest).some((pin) => !isExactVersion(pinVersion(pin)))
     if (!hasFloatingPin && isNoop(diff, toPrune)) {
-      this.log('Everything is already in sync.')
+      this.log('Everything is already clean.')
       // The inventory still matters to the console when nothing had to change.
       if (!this.dryRun) await this.recordDeployment('success')
-      return {...IN_SYNC, pruneSkipped}
+      return {...CLEAN, pruneSkipped}
     }
 
     if (isNoop(diff, toPrune)) this.log('Refreshing plugins not pinned to an exact version to their newest releases.')

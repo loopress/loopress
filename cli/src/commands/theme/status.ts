@@ -6,7 +6,7 @@ import {diffThemes, parseInstalledThemes, type WpNativeTheme} from '../../utils/
 type StatusResult = {
   drift: boolean
   missing: string[]
-  status: 'drift' | 'in-sync'
+  status: 'clean' | 'drift'
   wrongVersion: Array<{live: string; pinned: string; slug: string}>
 }
 
@@ -30,8 +30,8 @@ export default class Status extends LoopressCommand {
     const drift = missing.length > 0 || wrongVersion.length > 0 || diff.toRemove.length > 0
 
     if (!drift) {
-      this.log(`In sync with loopress.json (${url})`)
-      return {drift: false, missing: [], status: 'in-sync', wrongVersion: []}
+      this.log(`Clean, matches loopress.json (${url})`)
+      return {drift: false, missing: [], status: 'clean', wrongVersion: []}
     }
 
     if (diff.toInstall.length > 0) this.log(`Not installed: ${diff.toInstall.map((a) => a.slug).join(', ')}`)

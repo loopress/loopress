@@ -4,12 +4,12 @@ import {LpsError, RunLpsOptions, runLps} from './run-lps.js'
 import {createSnapshot, removeSnapshot, writeBack} from './snapshot.js'
 
 export interface MutatingToolResult {
-  confirmToken?: string
+  confirmation?: string
   error?: LpsError
   expiresAt?: string
-  preview?: unknown
+  dryRun?: unknown
   result?: unknown
-  status: 'applied' | 'error' | 'preview'
+  status: 'applied' | 'dryRun' | 'error'
   // Present only when files the command wrote could not be copied back to the project.
   writebackConflicts?: string[]
   writebackError?: string
@@ -17,7 +17,7 @@ export interface MutatingToolResult {
 }
 
 // Every mutating tool (anything that reaches a real WordPress site) follows the same two-call
-// handshake: no confirmToken -> a --dry-run preview plus a single-use token; confirmToken -> the
+// handshake: no confirmation -> a --dry-run preview plus a single-use token; confirmation -> the
 // real run, using the args captured at preview time (not whatever the caller resends). Both
 // calls run from a frozen copy of the working tree taken at preview time, so the bytes that
 // get pushed cannot drift from what was previewed even if a file is swapped in between (F28).
@@ -94,15 +94,15 @@ async function resolveTarget(
 export async function runMutatingTool(
   tool: string,
   args: string[],
-  confirmToken?: string,
+  confirmation?: string,
   options?: RunLpsOptions,
 ): Promise<MutatingToolResult> {
-  // Production (an environment of type "production") is CLI-only. The confirmToken handshake
+  // Production (an environment of type "production") is CLI-only. The confirmation handshake
   // protects against drift, not against an autonomous or prompt-injected agent replaying its own token, and `--yes` (which resource
   // rm/rollback/prune and promote pass) otherwise bypasses the CLI's production confirmation
   // entirely. Refuse any production-targeting mutation here so a human must run it via `lps`,
   // where the change is confirmed interactively. Non-production environments are unaffected.
-  if (!confirmToken) {
+  if (!confirmation) {
     const target = await resolveTarget(args)
     if (!target.ok) return {error: target.error, status: 'error'}
     if (target.isProduction) return PRODUCTION_BLOCKED
@@ -119,10 +119,10 @@ export async function runMutatingTool(
     }
 
     const token = createConfirmation(tool, args, snapshotDir, fingerprintPreview(preview.data))
-    return {confirmToken: token.confirmToken, expiresAt: token.expiresAt, preview: preview.data, status: 'preview'}
+    return {confirmation: token.confirmation, expiresAt: token.expiresAt, dryRun: preview.data, status: 'dryRun'}
   }
 
-  const consumed = consumeConfirmation(tool, confirmToken)
+  const consumed = consumeConfirmation(tool, confirmation)
   if (!consumed.ok) return {error: consumed.error, status: 'error'}
 
   const revalidation = await runLps([...consumed.args, '--dry-run'], {...options, cwd: consumed.snapshotDir})
@@ -136,8 +136,8 @@ export async function runMutatingTool(
     return {
       error: {
         message:
-          'The environment changed since this preview was generated, so this confirmToken is stale. ' +
-          'Call the tool again without a confirmToken for a fresh preview.',
+          'The environment changed since this preview was generated, so this confirmation is stale. ' +
+          'Call the tool again without a confirmation for a fresh preview.',
         name: 'STALE_PREVIEW',
       },
       status: 'error',

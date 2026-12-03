@@ -8,10 +8,10 @@ import {toCallToolResult, unwrap} from './tool-result.js'
 
 // Identical wording in every resource tool file.
 export const envFlag = z.string().optional().describe('Target environment by name (default: "local", or the project\'s only environment)')
-export const confirmTokenFlag = z
+export const confirmationFlag = z
   .string()
   .optional()
-  .describe('Token from a prior preview call of this same tool, to apply it for real')
+  .describe('The confirmation a dry run of this same tool returned: single use, expires, refused if the environment changed since, to apply it for real')
 
 // On every pull: it refuses to write over files with uncommitted changes (`lps <resource> pull --overwrite`).
 export const pullOverwriteFlag = z
@@ -39,11 +39,11 @@ export const skipUnsupportedFlag = z
 
 // Every `*_push` tool's description ends with this two-call handshake note, verbatim.
 export const PREVIEW_SUFFIX =
-  ' Without confirmToken, returns a dry-run preview and a confirmToken instead of making any change; call again with that confirmToken to apply it.'
+  ' Without confirmation, returns a dry run and a confirmation instead of making any change; call again with that confirmation to apply it.'
 
-// Added to the push tools whose preview (the CLI's `--dry-run --json`) lists per-item `changes`.
+// Added to the push tools whose dry run (the CLI's `--dry-run --json`) lists per-item `changes`.
 export const CHANGES_SUFFIX =
-  ' The preview lists each item the push writes under `changes`, as created, changed or unchanged against the site, so tell the user from it what will change instead of asking them to check by hand.'
+  ' The dry run lists each item the push writes under `changes`, as created, changed or unchanged against the site, so tell the user from it what will change instead of asking them to check by hand.'
 
 type ResourceToolsSpec = {
   // rmTarget: the rm tool's `slug` description, for a resource whose items aren't .php files.
@@ -87,11 +87,11 @@ export function registerRollbackTool(
       description:
         `Restore this resource to the snapshot automatically saved right before an earlier \`${toolName}_push\`. ` +
         'Pass list: true to see available snapshots (their id, timestamp, and environment) instead of rolling back. ' +
-        'Only safe when nothing else has changed the environment since that push: the preview result includes a `drift` field (added/changed/removed) whenever it has, review it before confirming. ' +
-        "If the environment changes again between the preview and the confirmed call, the confirm is refused (a stale-preview error) instead of silently overwriting that later change; call again without confirmToken for a fresh preview." +
+        'Only safe when nothing else has changed the environment since that push: the dry run result includes a `drift` field (added/changed/removed) whenever it has, review it before confirming. ' +
+        "If the environment changes again between the dry run and the confirmed call, the confirm is refused (a stale dry run error) instead of silently overwriting that later change; call again without confirmation for a fresh dry run." +
         PREVIEW_SUFFIX,
       inputSchema: {
-        confirmToken: confirmTokenFlag,
+        confirmation: confirmationFlag,
         env: envFlag,
         list: z.boolean().optional().describe('List available snapshots instead of rolling back'),
         overwrite: rollbackOverwriteFlag,
@@ -100,7 +100,7 @@ export function registerRollbackTool(
         to: z.string().optional().describe('Roll back to this snapshot id instead of the most recent one (see list: true)'),
       },
     },
-    async ({confirmToken, env, force: forced, list, overwrite, path, to}: {confirmToken?: string; env?: string; force?: boolean; list?: boolean; overwrite?: boolean; path?: string; to?: string}) => {
+    async ({confirmation, env, force: forced, list, overwrite, path, to}: {confirmation?: string; env?: string; force?: boolean; list?: boolean; overwrite?: boolean; path?: string; to?: string}) => {
       const args = buildArgs([...resource.split(' '), 'rollback'], {env, overwrite, path})
       if (forced) args.push('--force')
 
@@ -110,13 +110,13 @@ export function registerRollbackTool(
       }
 
       if (to) args.push('--to', to)
-      // --yes only skips the prompts (the list of what a rollback deletes): the confirmToken
+      // --yes only skips the prompts (the list of what a rollback deletes): the confirmation
       // handshake below is the actual approval gate, same reasoning as rm above. It no longer
       // overrides the outside change check, `overwrite` does.
       args.push('--yes')
       const result = timeoutMs === undefined
-        ? await runMutatingTool(`${toolName}_rollback`, args, confirmToken)
-        : await runMutatingTool(`${toolName}_rollback`, args, confirmToken, {timeoutMs})
+        ? await runMutatingTool(`${toolName}_rollback`, args, confirmation)
+        : await runMutatingTool(`${toolName}_rollback`, args, confirmation, {timeoutMs})
       return toCallToolResult(result)
     },
   )
@@ -150,7 +150,7 @@ export function registerAddTool(
 }
 
 // Registers push/pull/list for a directory-backed resource whose tools differ only in wording
-// (api, hook, form, menu, snippet and the declared types). push runs through the confirmToken
+// (api, hook, form, menu, snippet and the declared types). push runs through the confirmation
 // handshake; pull and list are plain reads; list takes no path. route and hook additionally get
 // `prune` on push (supportsPrune), they and the declared types a `rm` tool (supportsRm). Resources with an extra flag (acf's `type`) register their tools directly instead.
 export function registerResourceTools(
@@ -165,7 +165,7 @@ export function registerResourceTools(
       {
         description: descriptions.push + PREVIEW_SUFFIX + CHANGES_SUFFIX,
         inputSchema: {
-          confirmToken: confirmTokenFlag,
+          confirmation: confirmationFlag,
           env: envFlag,
           ...(pruneOptIn
             ? {prune: z.boolean().optional().describe(`Delete site ${resource}s not present locally (by default they are kept)`)}
@@ -174,13 +174,13 @@ export function registerResourceTools(
           path: pathArg,
         },
       },
-      async ({confirmToken, env, noPrune, overwrite, path, prune}: {confirmToken?: string; env?: string; noPrune?: boolean; overwrite?: boolean; path?: string; prune?: boolean}) => {
+      async ({confirmation, env, noPrune, overwrite, path, prune}: {confirmation?: string; env?: string; noPrune?: boolean; overwrite?: boolean; path?: string; prune?: boolean}) => {
         const args = buildArgs([resource, 'push'], {env, overwrite, path})
         // Production is refused upstream (CLI only), so no --yes is needed: other environments prune without a prompt.
         if (noPrune) args.push('--no-prune')
         if (prune) args.push('--prune')
         else if (pruneOptIn) args.push('--no-prune')
-        return toCallToolResult(await runMutatingTool(`${resource}_push`, args, confirmToken))
+        return toCallToolResult(await runMutatingTool(`${resource}_push`, args, confirmation))
       },
     )
   } else {
@@ -188,11 +188,11 @@ export function registerResourceTools(
       `${resource}_push`,
       {
         description: descriptions.push + PREVIEW_SUFFIX + CHANGES_SUFFIX,
-        inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, overwrite: overwriteFlag, path: pathArg},
+        inputSchema: {confirmation: confirmationFlag, env: envFlag, overwrite: overwriteFlag, path: pathArg},
       },
-      async ({confirmToken, env, overwrite, path}) =>
+      async ({confirmation, env, overwrite, path}) =>
         toCallToolResult(
-          await runMutatingTool(`${resource}_push`, buildArgs([resource, 'push'], {env, overwrite, path}), confirmToken),
+          await runMutatingTool(`${resource}_push`, buildArgs([resource, 'push'], {env, overwrite, path}), confirmation),
         ),
     )
   }
@@ -215,7 +215,7 @@ export function registerResourceTools(
       {
         description: (descriptions.rm ?? `Remove one ${resource} file from WordPress.`) + PREVIEW_SUFFIX,
         inputSchema: {
-          confirmToken: confirmTokenFlag,
+          confirmation: confirmationFlag,
           env: envFlag,
           slug: z
             .string()
@@ -223,10 +223,10 @@ export function registerResourceTools(
             .describe(descriptions.rmTarget ?? `The ${resource} file slug to remove, without the .php extension (e.g. "hello")`),
         },
       },
-      async ({confirmToken, env, slug}) => {
+      async ({confirmation, env, slug}) => {
         // --yes: rm refuses in a non-TTY without it; the handshake is the approval gate.
         const args = [...buildArgs([resource, 'rm', slug], {env}), '--yes']
-        return toCallToolResult(await runMutatingTool(`${resource}_rm`, args, confirmToken))
+        return toCallToolResult(await runMutatingTool(`${resource}_rm`, args, confirmation))
       },
     )
   }

@@ -28,10 +28,16 @@ describe('getCapabilities', () => {
     await expect(getCapabilities(wp, 'staging')).rejects.toThrow('The Loopress plugin on staging is too old for this CLI. Update it, then try again.')
   })
 
-  it('asks to update a plugin whose capabilities predate the modules field', async () => {
+  it('asks to update a plugin whose capabilities predate the resources field', async () => {
     const {wp} = fakeWp(async () => ({edition: 'full', integrations: {acf: false, form: false}}))
 
     await expect(getCapabilities(wp, 'staging')).rejects.toThrow('The Loopress plugin on staging is too old for this CLI.')
+  })
+
+  it('reads `modules` from a plugin that does not send `resources` yet', async () => {
+    const {wp} = fakeWp(async () => ({edition: 'full', integrations: {acf: false, form: false}, modules: ['acf', 'dependencies']}))
+
+    expect((await getCapabilities(wp, 'staging')).resources).toEqual(['acf', 'dependencies'])
   })
 
   it('passes any other failure through', async () => {

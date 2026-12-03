@@ -15,10 +15,10 @@ type PushResult = {
   installed: string[]
   pinned: string[]
   removed: string[]
-  status: 'dry-run' | 'in-sync' | 'success'
+  status: 'clean' | 'dry-run' | 'success'
 }
 
-const IN_SYNC: PushResult = {installed: [], pinned: [], removed: [], status: 'in-sync'}
+const CLEAN: PushResult = {installed: [], pinned: [], removed: [], status: 'clean'}
 
 export default class Push extends PushCommand {
   static override description = 'Install WordPress.org themes on WordPress to match loopress.json, via Composer + WPackagist (versions only, never switches the active theme)'
@@ -69,8 +69,8 @@ export default class Push extends PushCommand {
     // a push must still run `composer update` to pick it up.
     const hasLatestPin = Object.values(manifest).includes('latest')
     if (!hasLatestPin && isNoop(diff)) {
-      this.log('Everything is already in sync.')
-      return {...IN_SYNC}
+      this.log('Everything is already clean.')
+      return {...CLEAN}
     }
 
     if (isNoop(diff)) this.log('Refreshing themes pinned to "latest" to their newest releases.')

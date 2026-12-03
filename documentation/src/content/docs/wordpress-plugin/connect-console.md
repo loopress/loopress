@@ -1,6 +1,6 @@
 ---
 title: Connect a site to the console
-description: Paste a site token in Loopress Full so the site reports its WordPress, PHP and plugin versions, pending updates and Site Health to the Loopress console twice a day.
+description: Paste an environment token in Loopress Full so the site reports its WordPress, PHP and plugin versions, pending updates and Site Health to the console.
 ---
 
 Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates, Site Health and which pushed resources changed since their last push.
@@ -10,12 +10,12 @@ The data flows out of the site: Loopress never holds a WordPress credential and 
 ## Connect
 
 1. In the console, open the environment's menu and choose **Connect site**. Copy the token: it starts with `lps_site_` and is shown only once.
-2. In wp-admin, go to **Loopress → Settings → Console**, paste the token in **Site token** and click **Connect**.
+2. In wp-admin, go to **Loopress → Settings → Console**, paste the token in **Environment token** and click **Connect**.
 
 Connecting sends a first report right away and shows the result:
 
 - **Connected**: the token is saved, the site then reports twice a day.
-- **Invalid token**: it was revoked or regenerated in the console. Nothing is saved.
+- **Invalid token**: it was revoked or rotated in the console. Nothing is saved.
 - **This token belongs to `<url>`**: the token was generated for another environment. Nothing is saved: generate a token for this environment instead.
 - **Could not be reached**: the token is saved anyway, the next report retries. It also shows when the report is larger than 256 KiB, in which case nothing is sent until the reported data shrinks (fewer installed plugins, for instance).
 

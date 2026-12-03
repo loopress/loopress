@@ -65,11 +65,11 @@ test('theme status flags a missing theme and themes installed outside Loopress, 
   expect(status.stdout).toContain(`Installed outside Loopress: ${BLOCK_THEME}`)
 })
 
-test('theme status with nothing pinned is in sync', async ({runCli}) => {
+test('theme status with nothing pinned is clean', async ({runCli}) => {
   const status = await runCli(['theme', 'status', '--json'])
 
   expect(status.exitCode, output(status)).toBe(0)
-  expect(JSON.parse(status.stdout)).toMatchObject({drift: false, status: 'in-sync'})
+  expect(JSON.parse(status.stdout)).toMatchObject({drift: false, status: 'clean'})
 })
 
 test('theme version push refuses to run without pins, and to take over a core theme without --force', async ({projectDir, runCli}) => {

@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {CHANGES_SUFFIX, confirmTokenFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
+import {CHANGES_SUFFIX, confirmationFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -20,10 +20,10 @@ export function registerOptionTools(server: McpServer): void {
       description:
         'Push locally tracked, non-readonly options to WordPress (upsert only, never deletes an untracked option). Options marked "readonly": true in their local file are skipped.' +
         PREVIEW_SUFFIX + CHANGES_SUFFIX,
-      inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, overwrite: overwriteFlag, path: pathArg},
+      inputSchema: {confirmation: confirmationFlag, env: envFlag, overwrite: overwriteFlag, path: pathArg},
     },
-    async ({confirmToken, env, overwrite, path}) =>
-      toCallToolResult(await runMutatingTool('option_push', buildArgs(['option', 'push'], {env, overwrite, path}), confirmToken)),
+    async ({confirmation, env, overwrite, path}) =>
+      toCallToolResult(await runMutatingTool('option_push', buildArgs(['option', 'push'], {env, overwrite, path}), confirmation)),
   )
 
   server.registerTool(
@@ -70,13 +70,13 @@ export function registerOptionTools(server: McpServer): void {
       description:
         'Stop tracking an option locally and delete it from WordPress. With localOnly, only stop tracking it: the option is left untouched on WordPress.' +
         PREVIEW_SUFFIX,
-      inputSchema: {confirmToken: confirmTokenFlag, env: envFlag, localOnly: localOnlyFlag, name: nameArg, path: pathArg},
+      inputSchema: {confirmation: confirmationFlag, env: envFlag, localOnly: localOnlyFlag, name: nameArg, path: pathArg},
     },
-    async ({confirmToken, env, localOnly, name, path}) => {
+    async ({confirmation, env, localOnly, name, path}) => {
       const args = buildArgs(['option', 'rm', name], {env})
       if (localOnly) args.push('--local-only')
       if (path) args.push('--path', path)
-      return toCallToolResult(await runMutatingTool('option_rm', args, confirmToken))
+      return toCallToolResult(await runMutatingTool('option_rm', args, confirmation))
     },
   )
 

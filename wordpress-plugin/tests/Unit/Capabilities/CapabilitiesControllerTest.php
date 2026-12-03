@@ -54,6 +54,7 @@ class CapabilitiesControllerTest extends TestCase
             'runtime'         => ['wordpress' => '6.8.3', 'php' => PHP_VERSION],
             'integrations'    => ['acf' => true, 'form' => false],
             'theme'           => ['active' => 'twentytwentyfive', 'template' => 'twentytwentyfive', 'isBlock' => true],
+            'resources'       => ['acf', 'content', 'form', 'menu', 'options', 'post-types', 'themes'],
         ], $response->get_data());
     }
 
