@@ -12,7 +12,7 @@ export default class Activate extends LoopressCommand {
   }
 
   static override description =
-    'Activate a theme on WordPress, the Loopress child theme by default. A child theme without settings of its own starts from a copy of its parent\'s theme mods and Global Styles. Set "activateChildTheme": true in loopress.json to have `lps theme template push` keep the child active.'
+    'Activate a theme on WordPress, the Loopress child theme by default. A child theme without settings of its own starts from a copy of its parent\'s theme mods and Global Styles. Set "activateChildTheme": true in loopress.json to have `lps theme child push` keep the child active.'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps theme activate', '$ lps theme activate twentytwentyfive --env staging', '$ lps theme activate --dry-run']
@@ -49,7 +49,7 @@ export default class Activate extends LoopressCommand {
       this.error(`The active theme "${theme.active}" can't have a Loopress child theme: it needs a block theme that isn't already a child theme.`)
     }
 
-    if (!theme.child.exists) this.error(`${theme.child.stylesheet} doesn't exist yet. Run \`lps theme template push\` first.`)
+    if (!theme.child.exists) this.error(`${theme.child.stylesheet} doesn't exist yet. Run \`lps theme child push\` first.`)
     return theme.child.stylesheet
   }
 }

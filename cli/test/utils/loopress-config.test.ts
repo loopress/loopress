@@ -45,17 +45,17 @@ describe('loopress-config', () => {
       await writeLocalConfig({
         plugins: {woocommerce: '8.9.1', wpcode: '2.1.0'},
         rootDir: './src',
-        snippetsDir: './snippets',
+        snippetDir: './snippets',
       })
 
       const config = await readLocalConfig()
       expect(config.plugins).toEqual({woocommerce: '8.9.1', wpcode: '2.1.0'})
       expect(config.rootDir).toBe('./src')
-      expect(config.snippetsDir).toBe('./snippets')
+      expect(config.snippetDir).toBe('./snippets')
     })
 
     it('persists a config with no plugins key', async () => {
-      await writeLocalConfig({rootDir: '.', snippetsDir: './snips'})
+      await writeLocalConfig({rootDir: '.', snippetDir: './snips'})
       const config = await readLocalConfig()
       expect(config.plugins).toBeUndefined()
       expect(config.rootDir).toBe('.')

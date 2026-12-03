@@ -11,7 +11,7 @@ description: Every field of the project-level loopress.json file, its default, a
 {
   "projectId": "my-site",
   "rootDir": ".",
-  "snippetsDir": "snippets",
+  "snippetDir": "snippets",
   "routeDir": "routes",
   "plugins": {
     "code-snippets": "latest",
@@ -38,7 +38,8 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 
 | Field | Default | Holds | Used by |
 |-------|---------|-------|---------|
-| `snippetsDir` | `snippets` | Code snippets and their `.json` sidecars | [`lps snippet`](/snippets/) |
+| `snippetDir` | `snippets` | Code snippets and their `.json` sidecars | [`lps snippet`](/snippets/) |
+| `snippetsDir` | | Deprecated, renamed `snippetDir`. Still read when `snippetDir` is absent, with a warning. Removed at 1.0 | [`lps snippet`](/snippets/) |
 | `acfDir` | `acf` | ACF field groups, post types, taxonomies and options pages | [`lps acf`](/acf/) |
 | `formDir` | `forms` | WPForms forms | [`lps form`](/forms/) |
 | `menuDir` | `menus` | Nav menus, one file per menu, plus `menu-locations.json` | [`lps menu`](/menus/) |
@@ -54,10 +55,10 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 | `blockDir` | `blocks` | Dynamic blocks, one `<slug>/` folder holding `block.json` and `render.php`, registered as `loopress/<slug>` | [`lps block`](/dynamic-blocks/) |
 | `pageDir` | `pages` | Static HTML pages | [`lps page`](/pages/) |
 | `patternDir` | `patterns` | Block patterns, one `<slug>.html` file of block markup, registered as `loopress/<slug>` | [`lps pattern`](/block-patterns/) |
-| `templateDir` | `theme/templates` | Block templates, written to the Loopress child theme | [`lps theme template`](/themes/#templates-and-parts) |
-| `partDir` | `theme/parts` | Block template parts, written to the Loopress child theme | [`lps theme template`](/themes/#templates-and-parts) |
-| `cssDir` | `theme/css` | Global theme CSS, `style.css` is the entry, bundled into the child's `style.css` | [`lps theme template`](/themes/#theme-css) |
-| `blockCssDir` | `theme/blocks` | Per-block CSS (`<namespace>/<block>.css`), loaded only where the block renders | [`lps theme template`](/themes/#theme-css) |
+| `templateDir` | `theme/templates` | Block templates, written to the Loopress child theme | [`lps theme child`](/themes/#templates-and-parts) |
+| `partDir` | `theme/parts` | Block template parts, written to the Loopress child theme | [`lps theme child`](/themes/#templates-and-parts) |
+| `cssDir` | `theme/css` | Global theme CSS, `style.css` is the entry, bundled into the child's `style.css` | [`lps theme child`](/themes/#theme-css) |
+| `blockCssDir` | `theme/blocks` | Per-block CSS (`<namespace>/<block>.css`), loaded only where the block renders | [`lps theme child`](/themes/#theme-css) |
 | `appDir` | `apps` | Single-page app bundles, one subdirectory per app | [`lps app`](/apps/#commands) |
 
 ## API
@@ -72,7 +73,7 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 |-------|-------------|
 | `plugins` | WordPress.org plugins the project pins, keyed by slug. A value is an exact version (`"9.4.2"`), `"latest"`, or `{"version": "1.7.2", "active": false}` for a plugin kept installed but inactive. Written by `lps plugin pull` and `lps plugin add`. See [Plugins](/plugins/#file-format). |
 | `themes` | WordPress.org themes the project pins, keyed by slug, with an exact version or `"latest"`. Written by `lps theme version pull` and `lps theme add`. Never switches the active theme. See [Themes](/themes/). |
-| `activateChildTheme` | `true` to keep the Loopress child theme active: `lps theme template push`, and so `lps push`, activates it when it isn't. `false` by default. See [templates and parts](/themes/#templates-and-parts). |
+| `activateChildTheme` | `true` to keep the Loopress child theme active: `lps theme child push`, and so `lps push`, activates it when it isn't. `false` by default. See [templates and parts](/themes/#templates-and-parts). |
 
 `loopress.json` is what WordPress sees: plugins, themes, their active state. A `composer.json` in the repository holds the PHP libraries your code needs, never plugins or themes, see [where the Composer files live](/plugins/#where-the-composer-files-live).
 

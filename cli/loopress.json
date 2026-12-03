@@ -1,6 +1,6 @@
 {
   "rootDir": "demo",
-  "snippetsDir": "snippets",
+  "snippetDir": "snippets",
   "plugins": {
     "code-snippets": "3.9.6"
   }

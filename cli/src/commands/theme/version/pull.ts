@@ -26,7 +26,7 @@ export default class Pull extends LoopressCommand {
 
     const raw = await this.wp.get<WpNativeTheme[]>('wp/v2/themes')
     // A theme with no Version header can't be pinned, and `theme version push` would then fail on
-    // it: the Loopress child theme (`<parent>-loopress`, written by `theme template push`) is one.
+    // it: the Loopress child theme (`<parent>-loopress`, written by `theme child push`) is one.
     const installed = parseInstalledThemes(raw)
     const unversioned = installed.filter((t) => t.version === '').map((t) => t.slug)
     const incoming = Object.fromEntries(installed.filter((t) => t.version !== '').map((t) => [t.slug, t.version]))

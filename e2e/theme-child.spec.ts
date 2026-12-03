@@ -3,7 +3,7 @@ import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
 
-// `lps theme template` writes theme/templates/*.html and theme/parts/*.html as the files of a
+// `lps theme child` writes theme/templates/*.html and theme/parts/*.html as the files of a
 // <parent>-loopress child theme. Same block parent as theme-styles-sync.spec.ts (core ships it).
 const BLOCK_THEME = 'twentytwentyfour'
 const CHILD_THEME = `${BLOCK_THEME}-loopress`
@@ -28,7 +28,7 @@ function writeHome(projectDir: string, marker: string): void {
   writeTemplate(projectDir, 'templates', 'front-page', html)
 }
 
-test.describe('theme template sync (block theme)', () => {
+test.describe('theme child sync (block theme)', () => {
   let previousActiveTheme: string
 
   test.beforeAll(async ({requestUtils}) => {
@@ -48,7 +48,7 @@ test.describe('theme template sync (block theme)', () => {
     rmSync(join(projectDir, 'theme'), {force: true, recursive: true})
     mkdirSync(join(projectDir, 'theme', 'templates'), {recursive: true})
     writeFileSync(join(projectDir, 'theme', 'templates', '.gitkeep'), '')
-    const cleanup = await runCli(['theme', 'template', 'push', '--yes'])
+    const cleanup = await runCli(['theme', 'child', 'push', '--yes'])
     expect(cleanup.exitCode, output(cleanup)).toBe(0)
   })
 
@@ -64,7 +64,7 @@ test.describe('theme template sync (block theme)', () => {
     writeHome(projectDir, marker)
     writeTemplate(projectDir, 'parts', 'header', paragraph(partMarker))
 
-    const push = await runCli(['theme', 'template', 'push'])
+    const push = await runCli(['theme', 'child', 'push'])
     expect(push.exitCode, output(push)).toBe(0)
     expect(push.stdout).toContain(`Child theme ${CHILD_THEME} written.`)
     expect(output(push)).toContain(`${CHILD_THEME} is not the active theme, so nothing changed on the site yet`)
@@ -78,7 +78,7 @@ test.describe('theme template sync (block theme)', () => {
     expect(html).toContain(marker)
     expect(html).toContain(partMarker)
 
-    const list = await runCli(['theme', 'template', 'list', '--json'])
+    const list = await runCli(['theme', 'child', 'list', '--json'])
     expect(JSON.parse(list.stdout)).toMatchObject({
       active: true,
       exists: true,
@@ -95,12 +95,12 @@ test.describe('theme template sync (block theme)', () => {
   }) => {
     writeTemplate(projectDir, 'templates', 'single', paragraph('E2E single'))
     const archive = writeTemplate(projectDir, 'templates', 'archive', paragraph('E2E archive'))
-    expect((await runCli(['theme', 'template', 'push'])).exitCode).toBe(0)
+    expect((await runCli(['theme', 'child', 'push'])).exitCode).toBe(0)
 
     rmSync(archive)
-    expect((await runCli(['theme', 'template', 'push'])).exitCode).toBe(0)
+    expect((await runCli(['theme', 'child', 'push'])).exitCode).toBe(0)
 
-    const list = await runCli(['theme', 'template', 'list', '--json'])
+    const list = await runCli(['theme', 'child', 'list', '--json'])
     expect((JSON.parse(list.stdout) as {templates: string[]}).templates).toEqual(['single'])
   })
 
@@ -110,17 +110,17 @@ test.describe('theme template sync (block theme)', () => {
   }) => {
     writeTemplate(projectDir, 'templates', 'single', paragraph('E2E rollback v1'))
     const archive = writeTemplate(projectDir, 'templates', 'archive', paragraph('E2E rollback archive'))
-    expect((await runCli(['theme', 'template', 'push'])).exitCode).toBe(0)
+    expect((await runCli(['theme', 'child', 'push'])).exitCode).toBe(0)
 
     rmSync(archive)
     writeTemplate(projectDir, 'templates', 'single', paragraph('E2E rollback v2'))
     writeTemplate(projectDir, 'parts', 'header', paragraph('E2E rollback header'))
-    expect((await runCli(['theme', 'template', 'push'])).exitCode).toBe(0)
+    expect((await runCli(['theme', 'child', 'push'])).exitCode).toBe(0)
 
-    const rollback = await runCli(['theme', 'template', 'rollback', '--yes'])
+    const rollback = await runCli(['theme', 'child', 'rollback', '--yes'])
     expect(rollback.exitCode, output(rollback)).toBe(0)
 
-    const list = JSON.parse((await runCli(['theme', 'template', 'list', '--json'])).stdout) as {parts: string[]; templates: string[]}
+    const list = JSON.parse((await runCli(['theme', 'child', 'list', '--json'])).stdout) as {parts: string[]; templates: string[]}
     expect(list.templates.toSorted((a, b) => a.localeCompare(b))).toEqual(['archive', 'single'])
     expect(list.parts).toEqual([])
     // The local files are v2 again: the site holds v1 of single.html.
@@ -133,20 +133,20 @@ test.describe('theme template sync (block theme)', () => {
     writeTemplate(projectDir, 'templates', 'Bad Name', paragraph('E2E bad'))
     writeTemplate(projectDir, 'parts', 'Also_Bad', paragraph('E2E bad part'))
 
-    const push = await runCli(['theme', 'template', 'push'])
+    const push = await runCli(['theme', 'child', 'push'])
 
     expect(push.exitCode).not.toBe(0)
     expect(output(push)).toContain('Nothing was pushed, fix these files first')
     expect(output(push)).toContain('Bad Name')
     expect(output(push)).toContain('Also_Bad')
-    const list = await runCli(['theme', 'template', 'list', '--json'])
+    const list = await runCli(['theme', 'child', 'list', '--json'])
     expect((JSON.parse(list.stdout) as {templates: string[]}).templates).not.toContain('single')
   })
 
   test('refuses a template-part block pinned to another theme, which would silently bypass parts/', async ({projectDir, runCli}) => {
     writeTemplate(projectDir, 'templates', 'single', `<!-- wp:template-part {"slug":"header","theme":"${BLOCK_THEME}"} /-->\n`)
 
-    const push = await runCli(['theme', 'template', 'push'])
+    const push = await runCli(['theme', 'child', 'push'])
 
     expect(push.exitCode).not.toBe(0)
     expect(output(push)).toContain('a template-part block has a "theme" attribute')
@@ -154,14 +154,14 @@ test.describe('theme template sync (block theme)', () => {
 
   test('template diff is in sync right after a push, and flags a local edit', async ({projectDir, runCli}) => {
     const file = writeTemplate(projectDir, 'templates', 'single', paragraph('E2E diff one'))
-    expect((await runCli(['theme', 'template', 'push'])).exitCode).toBe(0)
+    expect((await runCli(['theme', 'child', 'push'])).exitCode).toBe(0)
 
-    const inSync = await runCli(['theme', 'template', 'diff'])
+    const inSync = await runCli(['theme', 'child', 'diff'])
     expect(inSync.exitCode, output(inSync)).toBe(0)
     expect(inSync.stdout).toContain('Everything is in sync')
 
     writeFileSync(file, paragraph('E2E diff two'))
-    const drifted = await runCli(['theme', 'template', 'diff'])
+    const drifted = await runCli(['theme', 'child', 'diff'])
     expect(drifted.exitCode).toBe(1)
     expect(drifted.stdout).toContain('single')
   })
@@ -169,11 +169,11 @@ test.describe('theme template sync (block theme)', () => {
   test('--dry-run does not write the child theme', async ({projectDir, runCli}) => {
     writeTemplate(projectDir, 'templates', 'single', paragraph('E2E dry run'))
 
-    const push = await runCli(['theme', 'template', 'push', '--dry-run'])
+    const push = await runCli(['theme', 'child', 'push', '--dry-run'])
 
     expect(push.exitCode, output(push)).toBe(0)
     expect(push.stdout).toContain('[dry-run] created: templates/single')
-    const list = await runCli(['theme', 'template', 'list', '--json'])
+    const list = await runCli(['theme', 'child', 'list', '--json'])
     expect((JSON.parse(list.stdout) as {templates: string[]}).templates).not.toContain('single')
   })
 })

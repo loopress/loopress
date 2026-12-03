@@ -69,7 +69,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
   projectDir: async ({}, use) => {
     const dir = mkdtempSync(join(tmpdir(), 'lps-e2e-project-'))
-    writeFileSync(join(dir, 'loopress.json'), `${JSON.stringify({rootDir: '.', snippetsDir: 'snippets'}, null, 2)}\n`)
+    writeFileSync(join(dir, 'loopress.json'), `${JSON.stringify({rootDir: '.', snippetDir: 'snippets'}, null, 2)}\n`)
     await use(dir)
   },
 

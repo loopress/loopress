@@ -65,7 +65,7 @@ Each feature syncs one kind of WordPress data as files. Most share the same subc
 | `lps plugin` | `add` `pull` `push` `status` `audit` `outdated` `update` `rollback` | [Plugins](/plugins/) |
 | `lps theme` | `add` `pull` `push` `status` `activate`, `version pull/push/rollback` | [Themes](/themes/) |
 | `lps theme style` | `pull` `push` `diff` `rollback` | [Theme Styles](/themes/#global-styles) |
-| `lps theme template` | `push` `list` `diff` `rollback` | [Templates and parts](/themes/#templates-and-parts) |
+| `lps theme child` | `push` `list` `diff` `rollback` | [Templates and parts](/themes/#templates-and-parts) |
 | `lps composer` | `init` `pull` `push` `rollback` | [Composer](/composer/cli/) |
 
 Every `rm` also answers to `remove` (`lps app remove`, `lps option remove`...), for existing scripts.

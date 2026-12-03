@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import Diff from '../../../../src/commands/theme/template/diff.js'
+import Diff from '../../../../src/commands/theme/child/diff.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
 
@@ -15,7 +15,7 @@ class TestDiff extends Diff {
   }
 }
 
-describe('theme template diff', () => {
+describe('theme child diff', () => {
   let dir: string
 
   beforeEach(() => {

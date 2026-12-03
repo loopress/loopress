@@ -39,7 +39,7 @@ mkdir -p blocks/featured-scenes
 
 # 3. Commit and deploy (lps push sends blocks before templates and pages)
 git add blocks/ theme/ && git commit -m "feat: featured scenes block"
-lps block push && lps theme template push
+lps block push && lps theme child push
 ```
 
 ## File format

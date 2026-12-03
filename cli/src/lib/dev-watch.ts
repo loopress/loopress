@@ -27,13 +27,13 @@ export function buildWatchTargets(types: ResourceType[], localConfig: LoopressLo
   const candidates: Record<ResourceType, WatchTarget> = {
     route: {commandId: 'route:push', path: join(cwd, resolveResourceDir('route', localConfig)), type: 'route'},
     // The theme CSS is bundled into the child theme with the templates, by the same push.
-    block: {commandId: 'theme:template:push', path: join(cwd, resolveResourceDir('blockCss', localConfig)), type: 'block'},
-    css: {commandId: 'theme:template:push', path: join(cwd, resolveResourceDir('css', localConfig)), type: 'css'},
+    block: {commandId: 'theme:child:push', path: join(cwd, resolveResourceDir('blockCss', localConfig)), type: 'block'},
+    css: {commandId: 'theme:child:push', path: join(cwd, resolveResourceDir('css', localConfig)), type: 'css'},
     hook: {commandId: 'hook:push', path: join(cwd, resolveResourceDir('hooks', localConfig)), type: 'hook'},
     page: {commandId: 'page:push', path: join(cwd, resolveResourceDir('page', localConfig)), type: 'page'},
     plugin: {commandId: 'plugin:push', path: join(cwd, 'loopress.json'), type: 'plugin'},
-    part: {commandId: 'theme:template:push', path: join(cwd, resolveResourceDir('part', localConfig)), type: 'part'},
-    template: {commandId: 'theme:template:push', path: join(cwd, resolveResourceDir('template', localConfig)), type: 'template'},
+    part: {commandId: 'theme:child:push', path: join(cwd, resolveResourceDir('part', localConfig)), type: 'part'},
+    template: {commandId: 'theme:child:push', path: join(cwd, resolveResourceDir('template', localConfig)), type: 'template'},
     snippet: {commandId: 'snippet:push', path: join(cwd, resolveResourceDir('snippets', localConfig)), type: 'snippet'},
   }
 

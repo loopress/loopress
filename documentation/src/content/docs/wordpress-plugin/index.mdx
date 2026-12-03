@@ -1,16 +1,16 @@
 ---
 title: WordPress Plugin
-description: The Loopress plugin connects your site to the CLI. Loopress Light syncs configuration, Loopress Full adds code deployment and Composer dependency management.
+description: The Loopress plugin connects your site to the CLI. Loopress Light pushes and pulls configuration, Loopress Full adds code and Composer dependency management.
 ---
 
 import PluginDownload from '../../../components/PluginDownload.astro';
 
 Loopress ships as a single WordPress plugin, built in two editions from the same codebase. Both are free:
 
-- **Loopress Light** ([on the WordPress.org directory](https://wordpress.org/plugins/loopress-light/)) syncs configuration stored as plain data: [ACF](/acf/), [Forms](/forms/), [Menus](/menus/), [Custom Post Types](/custom-post-types/), [Taxonomies](/taxonomies/), [Post Meta](/post-meta/), [Roles](/roles/), [Options](/options/), and [Theme Styles](/themes/#global-styles).
-- **Loopress Full** (from loopress.dev) does everything Loopress Light does, plus everything that deploys or installs code: [Snippets](/snippets/), [Hooks](/hooks/), [REST routes](/routes/), [Static Pages](/pages/), [Block Patterns](/block-patterns/), [Dynamic Blocks](/dynamic-blocks/), [Single-Page Apps](/apps/), the [plugin](/plugins/) and [theme](/themes/) lockfile, and [Composer](/composer/) dependency management.
+- **Loopress Light** ([on the WordPress.org directory](https://wordpress.org/plugins/loopress-light/)) pushes and pulls configuration stored as plain data: [ACF](/acf/), [Forms](/forms/), [Menus](/menus/), [Custom Post Types](/custom-post-types/), [Taxonomies](/taxonomies/), [Post Meta](/post-meta/), [Roles](/roles/), [Options](/options/), and [Theme Styles](/themes/#global-styles).
+- **Loopress Full** (from loopress.dev) does everything Loopress Light does, plus everything that pushes or installs code: [Snippets](/snippets/), [Hooks](/hooks/), [REST routes](/routes/), [Static Pages](/pages/), [Block Patterns](/block-patterns/), [Dynamic Blocks](/dynamic-blocks/), [Single-Page Apps](/apps/), the [plugin](/plugins/) and [theme](/themes/) lockfile, and [Composer](/composer/) dependency management.
 
-Loopress Full is not a paid upgrade. It is distributed outside WordPress.org because the directory guidelines forbid installing code from Packagist and deploying PHP into another plugin, see [About WordPress.org-hosted plugins](#about-wordpressorg-hosted-plugins). Installing Loopress Full deactivates Loopress Light automatically: it is a full replacement, not an add-on, and the two editions never run side by side.
+Loopress Full is not a paid upgrade. It is distributed outside WordPress.org because the directory guidelines forbid installing code from Packagist and writing PHP into another plugin, see [About WordPress.org-hosted plugins](#about-wordpressorg-hosted-plugins). Installing Loopress Full deactivates Loopress Light automatically: it is a full replacement, not an add-on, and the two editions never run side by side.
 
 ## Feature comparison
 
@@ -20,11 +20,11 @@ Which resources each edition provides, and which commands each supports, is in [
 |---|:---:|:---:|
 | Distribution | [WordPress.org directory](https://wordpress.org/plugins/loopress-light/) | loopress.dev |
 | Automatic updates | ✓ (via WordPress.org) | ✓ (via GitHub Releases) |
-| ACF sync (field groups, post types, taxonomies, options pages) | ✓ | ✓ |
+| ACF (field groups, post types, taxonomies, options pages) | ✓ | ✓ |
 | `lps acf pull` / `push` / `list` | ✓ | ✓ |
-| Form sync (WPForms) | ✓ | ✓ |
+| Forms (WPForms) | ✓ | ✓ |
 | `lps form pull` / `push` / `list` | ✓ | ✓ |
-| Menu sync (nav menus and the active theme's menu locations) | ✓ | ✓ |
+| Menus (nav menus and the active theme's menu locations) | ✓ | ✓ |
 | `lps menu pull` / `push` / `list` / `diff` | ✓ | ✓ |
 | Custom post types declared as JSON files | ✓ | ✓ |
 | `lps cpt pull` / `push` / `list` / `rm` / `diff` | ✓ | ✓ |
@@ -37,11 +37,11 @@ Which resources each edition provides, and which commands each supports, is in [
 | Option tracking (individual `wp_options` rows you choose) | ✓ | ✓ |
 | `lps option add` / `pull` / `push` / `list` / `remove` / `diff` | ✓ | ✓ |
 | Theme styles (block theme Global Styles, through WordPress core's own REST API) | ✓ | ✓ |
-| Snippet sync (Code Snippets / WPCode) | | ✓ |
+| Snippets (Code Snippets / WPCode) | | ✓ |
 | `lps snippet pull` / `push` / `list` | | ✓ |
-| REST routes (deploy REST endpoints from PHP files) | | ✓ |
+| REST routes (push REST endpoints from PHP files) | | ✓ |
 | `lps route pull` / `push` / `list` | | ✓ |
-| Hooks (WordPress actions, filters and cron jobs deployed from PHP files) | | ✓ |
+| Hooks (WordPress actions, filters and cron jobs pushed from PHP files) | | ✓ |
 | `lps hook pull` / `push` / `list` / `rm` | | ✓ |
 | Dynamic blocks (server-rendered `block.json` + `render.php` folders, placed with `wp:loopress/<slug>`) | | ✓ |
 | `lps block pull` / `push` / `list` / `rm` | | ✓ |
@@ -67,9 +67,9 @@ Which resources each edition provides, and which commands each supports, is in [
 
 <PluginDownload edition="light" />
 
-- **ACF sync**: field groups, post types, taxonomies, and options pages as JSON with `lps acf pull/push`. Requires ACF active on the site, options pages require ACF PRO
-- **Form sync**: pull and push [WPForms](https://wpforms.com/) forms as JSON with `lps form pull/push`
-- **Menu sync**: nav menus and the active theme's menu locations with `lps menu pull/push`
+- **ACF**: field groups, post types, taxonomies, and options pages as JSON with `lps acf pull/push`. Requires ACF active on the site, options pages require ACF PRO
+- **Forms**: pull and push [WPForms](https://wpforms.com/) forms as JSON with `lps form pull/push`
+- **Menus**: nav menus and the active theme's menu locations with `lps menu pull/push`
 - **Custom post types**: post types declared as `cpt/<slug>.json` files, registered by the plugin, with `lps cpt pull/push`
 - **Taxonomies**: taxonomies declared as `taxonomies/<slug>.json` files, attached to post types, with `lps taxonomy pull/push`. Terms stay content
 - **Post meta**: meta keys declared per post type as `meta/<post-type>.json` files, with their type, default and REST exposure, with `lps meta pull/push`. Values stay content
@@ -84,15 +84,15 @@ Which resources each edition provides, and which commands each supports, is in [
 
 Everything in Loopress Light, plus:
 
-- **Snippet sync**: pull the site's snippets as files with `lps snippet pull`, push edits back with `lps snippet push`, for whichever of Code Snippets or WPCode is active
-- **Hooks**: WordPress actions, filters and cron jobs deployed from PHP files with `lps hook push`
-- **Dynamic blocks**: server-rendered blocks with their own CSS and JS, one `block.json` + `render.php` folder each, deployed with `lps block push`
+- **Snippets**: pull the site's snippets as files with `lps snippet pull`, push edits back with `lps snippet push`, for whichever of Code Snippets or WPCode is active
+- **Hooks**: WordPress actions, filters and cron jobs pushed from PHP files with `lps hook push`
+- **Dynamic blocks**: server-rendered blocks with their own CSS and JS, one `block.json` + `render.php` folder each, pushed with `lps block push`
 - **REST routes**: REST API endpoints as plain PHP files with `lps route push`, each file becomes one route
 - **Static pages**: hand-written HTML files pushed as WordPress pages with `lps page push`, rendered inside the active theme and locked against edits in wp-admin, plus block templates and parts in a child theme
 - **Block patterns**: groups of blocks as `patterns/<slug>.html` files with `lps pattern push`, referenced from pages, templates and parts so one change updates them all
 - **Single-page apps**: a pre-built Vue, React or Svelte bundle shipped with `lps app push` and mounted in any page with a shortcode
 - **Plugin and theme lockfile**: pin WordPress.org plugins and themes in `loopress.json` and install the identical set on every environment with `lps plugin push` / `lps theme version push`, via Composer and WPackagist
-- **Dependency management**: sync `composer.json` with `lps composer push/pull`, and search, install, remove and update Composer packages from [Packagist](https://packagist.org/) in the admin of a local or development site (read-only everywhere else)
+- **Dependency management**: pull and push `composer.json` with `lps composer push/pull`, and search, install, remove and update Composer packages from [Packagist](https://packagist.org/) in the admin of a local or development site (read-only everywhere else)
 - **Security audit**: surfaces known CVEs and abandoned packages among your installed dependencies
 - **Platform diagnostics**: catches PHP version mismatches before they cause a broken install
 - **Crash reporting**: opt-in banner to send Loopress's own errors to Sentry so bugs get fixed faster, no data from your theme, other plugins, or site visitors is included. The **Settings** tab lets you change your answer anytime, or reset all Loopress settings to default
@@ -112,11 +112,11 @@ Plugins listed on the [WordPress.org Plugin Directory](https://wordpress.org/plu
 The tradeoff is a strict set of guidelines, and Loopress ran into two of them:
 
 - **Rule 8** forbids a plugin from sending or installing executable code from a third-party system, which includes package registries such as Packagist. That is exactly what Loopress Full's Composer dependency management does, so it cannot be hosted on WordPress.org regardless of implementation quality.
-- Separately, the review team classified snippet sync itself, REST endpoints that let arbitrary PHP/JS/CSS be submitted remotely and stored in another plugin (Code Snippets or WPCode) for later execution, as a remote code-deployment mechanism. This holds regardless of the authentication and capability checks in front of those endpoints: they establish who is allowed to call the endpoint, not whether the code submitted through it is safe. Every submission of Loopress Light that shipped snippet sync was rejected on this basis, and a subsequent appeal was rejected too, explicitly and finally.
+- Separately, the review team classified snippet push itself, REST endpoints that let arbitrary PHP/JS/CSS be submitted remotely and stored in another plugin (Code Snippets or WPCode) for later execution, as a remote code-deployment mechanism. This holds regardless of the authentication and capability checks in front of those endpoints: they establish who is allowed to call the endpoint, not whether the code submitted through it is safe. Every submission of Loopress Light that shipped snippet push was rejected on this basis, and a subsequent appeal was rejected too, explicitly and finally.
 
-Loopress Light no longer ships snippet sync as a result: it covers only configuration stored as plain data (ACF, forms, menus, custom post types, taxonomies, post meta, roles, options), with no executable-code angle, and is published on the WordPress.org directory in that form. Theme styles go through WordPress core's own REST API, so they work with either edition.
+Loopress Light no longer ships snippets as a result: it covers only configuration stored as plain data (ACF, forms, menus, custom post types, taxonomies, post meta, roles, options), with no executable-code angle, and is published on the WordPress.org directory in that form. Theme styles go through WordPress core's own REST API, so they work with either edition.
 
-This is why the plugin ships as two editions instead of one: Loopress Light is on the WordPress.org directory, installed and updated in place like any other plugin from there. Loopress Full carries both rejected capabilities (Composer and snippet sync), so it is downloaded directly from loopress.dev, but it still updates itself through the normal Plugins page: it checks GitHub Releases for a newer `loopress-full.zip` and, once found, WordPress downloads and installs it the same way it would a WordPress.org-hosted plugin.
+This is why the plugin ships as two editions instead of one: Loopress Light is on the WordPress.org directory, installed and updated in place like any other plugin from there. Loopress Full carries both rejected capabilities (Composer and snippets), so it is downloaded directly from loopress.dev, but it still updates itself through the normal Plugins page: it checks GitHub Releases for a newer `loopress-full.zip` and, once found, WordPress downloads and installs it the same way it would a WordPress.org-hosted plugin.
 
 ## Requirements
 
@@ -146,8 +146,8 @@ Installing Loopress Full deactivates Loopress Light automatically. From then on,
 Both editions add a **Loopress** page to the WordPress admin, with the site's environment type (production, staging...) shown next to its title. Loopress Light has the first two tabs below; Loopress Full has all five:
 
 - **Overview** (the default): what was pushed to this site from your repository, see [Push history and drift](#push-history-and-drift). Above it, every issue the other tabs raise, so none waits for its tab to be opened: webserver configuration, Composer platform problems and security advisories, code files that failed to load, and Loopress declarations skipped because a theme or plugin registered the same slug first
-- **Config**: the configuration Loopress syncs, read-only: [ACF](/acf/) field groups, post types, taxonomies and options pages, [menus](/menus/), every [post type](/custom-post-types/) and [taxonomy](/taxonomies/) on the site with its source, registered [meta keys](/post-meta/), every [role](/roles/) with its number of users, and [forms](/forms/), each with the command that pulls it. A resource whose plugin isn't active says so (for example "ACF is not active").
-- **Code**: the code deployed with the CLI, read-only: [REST routes](/routes/#in-wp-admin) (with a gear to change their namespace), [hooks](/hooks/) with each cron's next run, and [single-page apps](/apps/) with a copyable shortcode
+- **Config**: the configuration Loopress pushes and pulls, read-only: [ACF](/acf/) field groups, post types, taxonomies and options pages, [menus](/menus/), every [post type](/custom-post-types/) and [taxonomy](/taxonomies/) on the site with its source, registered [meta keys](/post-meta/), every [role](/roles/) with its number of users, and [forms](/forms/), each with the command that pulls it. A resource whose plugin isn't active says so (for example "ACF is not active").
+- **Code**: the code pushed with the CLI, read-only: [REST routes](/routes/#in-wp-admin) (with a gear to change their namespace), [hooks](/hooks/) with each cron's next run, and [single-page apps](/apps/) with a copyable shortcode
 - **Dependencies**: the [Composer Admin UI](/composer/admin-ui/) to search, install and remove packages on a local or development site (read-only elsewhere), with the [security audit](/composer/audit/) and [platform diagnostics](/composer/diagnostics/) shown only when they find something
 - **Settings**: the [REST routes namespace](/routes/#route-namespace), the [console connection](/wordpress-plugin/connect-console/), crash reporting, anonymous usage statistics, and a reset of every Loopress setting
 

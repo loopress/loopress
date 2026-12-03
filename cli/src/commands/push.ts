@@ -61,7 +61,7 @@ const PUSH_TARGETS: PushTarget[] = [
   // Before templates and pages, which can reference them (`wp:pattern`).
   {commandId: 'pattern:push', id: 'pattern', label: 'patterns'},
   // Before pages: WordPress refuses a page whose `template` it doesn't know yet.
-  {commandId: 'theme:template:push', id: 'template', label: 'templates and parts'},
+  {commandId: 'theme:child:push', id: 'template', label: 'templates and parts'},
   // Belong to whichever theme is active, so right after its templates. Theme versions stay out:
   // installing or removing themes is `lps theme push`'s call.
   {commandId: 'theme:style:push', id: 'theme-style', label: 'Global Styles'},
@@ -273,7 +273,7 @@ export default class Push extends LoopressCommand {
       })),
       ...Object.entries(CORE_BACKED).map(([commandId, kind]) => ({commandId, missing: undefined, skipUnused: true, used: projectUses(kind, this.localConfig)})),
       // Without templates, parts or CSS, the step would only write an empty child theme.
-      {commandId: 'theme:template:push', missing: missingIntegration('template', capabilities), skipUnused: true, used: projectHasChildThemeFiles(this.localConfig)},
+      {commandId: 'theme:child:push', missing: missingIntegration('template', capabilities), skipUnused: true, used: projectHasChildThemeFiles(this.localConfig)},
     ]
     const steps = allSteps.filter((step) => isSelected(step.commandId))
     this.applySiteSteps(steps, skips, declaredPlugins)

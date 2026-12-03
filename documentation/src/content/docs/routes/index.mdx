@@ -1,6 +1,6 @@
 ---
 title: REST routes
-description: Deploy custom WordPress REST API endpoints from version-controlled PHP files, and see what's live from the plugin's admin UI.
+description: Push custom WordPress REST API endpoints from version-controlled PHP files, and see what's live from the plugin's admin UI.
 edition: full
 ---
 
@@ -34,13 +34,13 @@ https://example.com/wp-json/loopress-api/v1/hello-world
 ```
 
 ```bash
-# 1. Download existing REST route files from WordPress
+# 1. Pull REST route files from WordPress
 lps route pull
 
 # 2. Edit locally, commit to Git
 git add routes/ && git commit -m "feat: add webhook endpoint"
 
-# 3. Deploy back to WordPress
+# 3. Push to WordPress
 lps route push
 ```
 
@@ -62,7 +62,7 @@ The full reference lives in [Writing REST Routes](/routes/routes/): reading the 
 
 Local `.php` files whose route no longer exists on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. `--dry-run` announces them ahead of time. Files without the `.php` extension are never touched.
 
-The files you receive are exactly the source you (or a teammate) pushed: the [`ABSPATH` guard](/routes/routes/#where-files-live-on-the-server) the plugin injects at deploy time is stripped before the file is sent back, so pulls never introduce noise in your Git diffs.
+The files you receive are exactly the source you (or a teammate) pushed: the [`ABSPATH` guard](/routes/routes/#where-files-live-on-the-server) the plugin injects at push time is stripped before the file is sent back, so pulls never introduce noise in your Git diffs.
 
 ### Push
 
@@ -121,7 +121,7 @@ Found 2 REST route files:
 
 ## In wp-admin
 
-The **REST routes** section of the **Code** tab on the **Loopress** admin page lists every custom REST route currently deployed on the site, whichever file was last pushed with `lps route push`.
+The **REST routes** section of the **Code** tab on the **Loopress** admin page lists every custom REST route currently on the site, whichever file was last pushed with `lps route push`.
 
 <Image src={apiTabImg} alt="The API tab in the Loopress admin page, listing uploaded REST route files and the endpoint each one publishes" />
 
@@ -138,7 +138,7 @@ For each uploaded REST route file:
 
 A file that failed to load at the site's last boot (wrong number of classes, a class name collision, a parse error, see [Failure isolation](/routes/routes/#failure-isolation)) shows a "Failed to load" badge next to its filename, with the actual reason underneath. The warning clears itself automatically the next time the file loads cleanly, nothing to dismiss.
 
-The section is read-only, like the [hooks](/hooks/) and [single-page apps](/apps/) listed below it on the same tab: it reflects what's deployed, it doesn't let you create, edit, or remove routes from the admin. Manage REST route files locally with the CLI and deploy with `lps route push`, see [Commands](#commands) for the command reference and [Writing REST Routes](/routes/routes/) for the file format.
+The section is read-only, like the [hooks](/hooks/) and [single-page apps](/apps/) listed below it on the same tab: it reflects what is on the site, it doesn't let you create, edit, or remove routes from the admin. Manage REST route files locally with the CLI and push with `lps route push`, see [Commands](#commands) for the command reference and [Writing REST Routes](/routes/routes/) for the file format.
 
 ### Route namespace
 
@@ -174,7 +174,7 @@ The section reads from `GET /wp-json/loopress/v1/api-files`, the same management
 
 `error` is only present for a file that failed to load at the last boot, absent otherwise.
 
-This is distinct from the routes a deployed file itself exposes, which are registered under `loopress-api/v1` instead, to avoid a namespace collision with this management endpoint.
+This is distinct from the routes a pushed file itself exposes, which are registered under `loopress-api/v1` instead, to avoid a namespace collision with this management endpoint.
 
 ## Related
 

@@ -11,13 +11,13 @@ Requires ACF to be installed and active on the WordPress site, either ACF PRO or
 ## Quick example
 
 ```bash
-# 1. Download existing ACF configuration from WordPress
+# 1. Pull ACF configuration from WordPress
 lps acf pull
 
 # 2. Edit locally, commit to Git
 git add acf/ && git commit -m "feat: add pricing field group"
 
-# 3. Deploy back to WordPress
+# 3. Push to WordPress
 lps acf push
 ```
 

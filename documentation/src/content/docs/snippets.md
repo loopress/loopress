@@ -11,13 +11,13 @@ Works with either [WPCode](https://wpcode.com/) or the [Code Snippets](https://w
 ## Quick example
 
 ```bash
-# 1. Download existing snippets from WordPress
+# 1. Pull snippets from WordPress
 lps snippet pull
 
 # 2. Edit locally, commit to Git
 git add snippets/ && git commit -m "feat: update price formatter snippet"
 
-# 3. Deploy back to WordPress
+# 3. Push to WordPress
 lps snippet push
 ```
 
@@ -81,7 +81,7 @@ snippets/
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--yes`, and `--json` where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetsDir`, else `./snippets`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--yes`, and `--json` where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetDir`, else `./snippets`.
 
 | Command | What it does |
 |---------|--------------|

@@ -442,7 +442,7 @@ export const alternatives: Alternative[] = [
       },
       {
         q: "Does Loopress version posts and pages?",
-        a: "Not the content editors write: posts, media and pages edited in wp-admin stay in WordPress, and a push never writes them. With Loopress Full, theme templates and hand-written static pages can live in Git, and a page pushed that way is no longer edited in wp-admin.",
+        a: "Not the content editors write: posts, media and pages edited in wp-admin stay in WordPress, and a push never writes them. With Loopress Full, theme childs and hand-written static pages can live in Git, and a page pushed that way is no longer edited in wp-admin.",
       },
       {
         q: "How do I undo a change with Loopress?",

@@ -7,7 +7,7 @@ namespace Loopress\Pages\Frontend;
 use Loopress\Pages\RestApi\ChildThemeController;
 
 /**
- * Loads the theme CSS `lps theme template push` writes into the Loopress child theme. WordPress
+ * Loads the theme CSS `lps theme child push` writes into the Loopress child theme. WordPress
  * never enqueues a theme's style.css by itself, block theme or not, so this does it, plus one
  * wp_enqueue_block_style() per blocks/<namespace>/<block>.css, which WordPress only prints on
  * pages that render that block. Nothing happens unless the Loopress child is the active theme.

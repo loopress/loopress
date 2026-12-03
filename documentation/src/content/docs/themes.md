@@ -14,11 +14,11 @@ Not sure a theme file is the right place for your code? See [Which one to use](/
 # Versions: pin the installed themes in loopress.json
 lps theme version pull
 
-# Global Styles: download the active theme's customizations
+# Global Styles: pull the active theme's customizations
 lps theme style pull
 
 # Templates and parts: edit theme/templates/*.html, then write the child theme
-lps theme template push
+lps theme child push
 
 # Or push all three in order
 lps theme push
@@ -57,7 +57,7 @@ Each file is named `<stylesheet-slug>-global-styles.json` and holds `{ "settings
 
 On a block theme, your project can also version the theme's templates and template parts, as `.html` files of block markup (what the Site Editor saves): `theme/templates/<slug>.html` and `theme/parts/<slug>.html`, next to the [Global Styles](#global-styles) file.
 
-`lps theme template push` writes them as the files of a **child theme** of your block theme, named after it with a `-loopress` suffix: `twentytwentyfive-loopress`, "Twenty Twenty-Five Loopress". That's the way WordPress expects a site to override a theme: the parent theme stays untouched and keeps receiving its updates, and everything the child doesn't override still comes from the parent.
+`lps theme child push` writes them as the files of a **child theme** of your block theme, named after it with a `-loopress` suffix: `twentytwentyfive-loopress`, "Twenty Twenty-Five Loopress". That's the way WordPress expects a site to override a theme: the parent theme stays untouched and keeps receiving its updates, and everything the child doesn't override still comes from the parent.
 
 ```
 theme/templates/single.html        → twentytwentyfive-loopress/templates/single.html
@@ -92,8 +92,8 @@ theme/parts/header.html            → twentytwentyfive-loopress/parts/header.ht
 - **Header keys.** Templates: `title` (the name in the template picker) and `postTypes` (comma-separated, `page` by default). Parts: `title` (derived from the slug) and `area` (`header` for `header` or `header-*`, `footer` for `footer` or `footer-*`, `uncategorized` otherwise). Loopress turns them into the child's `theme.json` (`customTemplates`, `templateParts`), keeping the parent's own entries. A file that opens on a block (`<!-- wp:... -->`) has no header.
 - **No `theme` attribute on a template part.** `<!-- wp:template-part {"slug":"header","theme":"twentytwentyfive"} /-->` makes WordPress load the parent's header and ignore yours, so the push refuses it. Write `{"slug":"header"}`.
 - **The child mirrors the project.** Every push rewrites it whole: a file you delete locally is removed from the child, and the parent's version comes back.
-- **The child is activated only when you ask.** WordPress stores some settings per theme (menu locations, logo, widgets, Global Styles), so the push never switches themes on its own. Run [`lps theme activate`](#behavior) once, or set `"activateChildTheme": true` in [`loopress.json`](/loopress-json/#plugins-and-themes) so every `lps theme template push` (and so `lps push`) activates it when it isn't. A child without settings of its own starts from a copy of its parent's theme mods and Global Styles. Until it's active, the push warns that nothing changed on the site.
-- **Edits made in the Site Editor** are saved by WordPress in the database, and that copy wins over the child's file. They're never overwritten: `lps theme template diff` and `lps diff` report them as outside changes (`siteEditor: "customized"`), and `lps theme template push` warns about them. Use **Clear customizations** in **Appearance > Editor** to go back to the pushed file.
+- **The child is activated only when you ask.** WordPress stores some settings per theme (menu locations, logo, widgets, Global Styles), so the push never switches themes on its own. Run [`lps theme activate`](#behavior) once, or set `"activateChildTheme": true` in [`loopress.json`](/loopress-json/#plugins-and-themes) so every `lps theme child push` (and so `lps push`) activates it when it isn't. A child without settings of its own starts from a copy of its parent's theme mods and Global Styles. Until it's active, the push warns that nothing changed on the site.
+- **Edits made in the Site Editor** are saved by WordPress in the database, and that copy wins over the child's file. They're never overwritten: `lps theme child diff` and `lps diff` report them as outside changes (`siteEditor: "customized"`), and `lps theme child push` warns about them. Use **Clear customizations** in **Appearance > Editor** to go back to the pushed file.
 - **Shortcodes don't see the posts of a Query Loop.** WordPress runs every shortcode of a template once, on the whole file, before it renders any block. A `[price]` inside a `wp:post-template` is replaced before the loop exists, so it shows the value of the page's own post for every item. For a value per item, use a [block binding](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-bindings/) (WordPress 6.5+) registered in a [hook](/hooks/), with `uses_context` so it receives each item's `postId`:
 
   ```php
@@ -149,7 +149,7 @@ The directories are `theme/css/` and `theme/blocks/` by default, set `cssDir` an
 - **`--force` allows downgrades** and lets Loopress take over a theme installed by hand. The same limits as [plugins](/plugins/#limits) apply: WordPress.org themes only, no rollback of database migrations, no multisite.
 - **The aggregate commands skip what a site can't hold.** [`lps push`](/workflow/#what-each-command-covers) includes templates and parts and, once the project tracks them, Global Styles. `lps pull` includes Global Styles too. Both skip them with a one-line note when the active theme is a classic theme. Theme versions stay out of both, and so of `lps promote`: run `lps theme push` / `lps theme pull` explicitly.
 - **Every real push saves a snapshot**, see [Rollback and Snapshots](/rollback/). `lps theme version rollback` syncs Composer back to it: a theme the push installed is uninstalled, one it uninstalled is reinstalled, a re-pinned one goes back to its earlier version. It never switches the active theme, and refuses to uninstall it. A downgrade needs `--force`, with the same warning as [plugins](/plugins/#commands).
-- **`lps theme template rollback` mirrors the push.** It puts back the child theme the last `lps theme template push` replaced: a template or part that push removed comes back, one it added is removed. The site only knows a hash of each CSS file, so the snapshot keeps the CSS bundle each push sent. The CSS before a push is restored when it is the bundle of the previous push from the same machine, or when the site had no CSS. Otherwise (the first CSS push from this machine, CSS pushed from somewhere else since), the rollback keeps the CSS that push sent, and says so. Activating the child theme (`activateChildTheme`) is not undone.
+- **`lps theme child rollback` mirrors the push.** It puts back the child theme the last `lps theme child push` replaced: a template or part that push removed comes back, one it added is removed. The site only knows a hash of each CSS file, so the snapshot keeps the CSS bundle each push sent. The CSS before a push is restored when it is the bundle of the previous push from the same machine, or when the site had no CSS. Otherwise (the first CSS push from this machine, CSS pushed from somewhere else since), the rollback keeps the CSS that push sent, and says so. Activating the child theme (`activateChildTheme`) is not undone.
 
 ## Commands
 
@@ -167,10 +167,10 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps theme style push [path]` | Upload the local Global Styles file. `--dry-run` / `-d`. |
 | `lps theme style diff [path]` | What differs between the file and an environment, or between two with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only theme-styles`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
 | `lps theme style rollback` | Restore the Global Styles from the snapshot saved before an earlier push. `--list`, `--to <id>`. |
-| `lps theme template push` | Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Supports `--dry-run`. Refuses with "Nothing to push" when the project has no template, part or CSS directory. |
-| `lps theme template list` | Show the child theme: active or not, its templates and parts, and those edited in the Site Editor. |
-| `lps theme template diff` | What differs between `theme/templates/` + `theme/parts/` and the child theme, Site Editor edits included. Also part of [`lps diff`](/workflow/#lps-diff) (`--only template`, `--only part`). |
-| `lps theme template rollback` | Put back the child theme the last push replaced. |
+| `lps theme child push` | Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Supports `--dry-run`. Refuses with "Nothing to push" when the project has no template, part or CSS directory. |
+| `lps theme child list` | Show the child theme: active or not, its templates and parts, and those edited in the Site Editor. |
+| `lps theme child diff` | What differs between `theme/templates/` + `theme/parts/` and the child theme, Site Editor edits included. Also part of [`lps diff`](/workflow/#lps-diff) (`--only template`, `--only part`). |
+| `lps theme child rollback` | Put back the child theme the last push replaced. |
 
 ### `lps theme activate`
 
@@ -181,7 +181,7 @@ lps theme activate
 lps theme activate twentytwentyfive --env staging
 ```
 
-WordPress stores theme mods and Global Styles per theme, so a child that has none of its own yet starts from a copy of its parent's: the site looks the same after the switch. The child must exist first (`lps theme template push`), and the parent must be a block theme that isn't itself a child theme. Set `"activateChildTheme": true` in [`loopress.json`](/loopress-json/#plugins-and-themes) to have every template push keep the child active.
+WordPress stores theme mods and Global Styles per theme, so a child that has none of its own yet starts from a copy of its parent's: the site looks the same after the switch. The child must exist first (`lps theme child push`), and the parent must be a block theme that isn't itself a child theme. Set `"activateChildTheme": true` in [`loopress.json`](/loopress-json/#plugins-and-themes) to have every template push keep the child active.
 
 ## In wp-admin
 

@@ -11,7 +11,7 @@ const docsDir = join(root, "documentation", "src", "content", "docs");
 const errors = [];
 const byName = (a, b) => a.localeCompare(b);
 
-// Command folders: every folder of commands/, plus every nested one (theme/style, theme/template, theme/version).
+// Command folders: every folder of commands/, plus every nested one (theme/style, theme/child, theme/version).
 function folders(dir, prefix = "") {
 	const found = [];
 	for (const name of readdirSync(dir).sort(byName)) {

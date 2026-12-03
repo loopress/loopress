@@ -190,10 +190,10 @@ credentials are never included.
 * [`lps theme style pull [PATH]`](#lps-theme-style-pull-path)
 * [`lps theme style push [PATH]`](#lps-theme-style-push-path)
 * [`lps theme style rollback [PATH]`](#lps-theme-style-rollback-path)
-* [`lps theme template diff`](#lps-theme-template-diff)
-* [`lps theme template list`](#lps-theme-template-list)
-* [`lps theme template push`](#lps-theme-template-push)
-* [`lps theme template rollback [PATH]`](#lps-theme-template-rollback-path)
+* [`lps theme child diff`](#lps-theme-child-diff)
+* [`lps theme child list`](#lps-theme-child-list)
+* [`lps theme child push`](#lps-theme-child-push)
+* [`lps theme child rollback [PATH]`](#lps-theme-child-rollback-path)
 * [`lps theme version pull`](#lps-theme-version-pull)
 * [`lps theme version push`](#lps-theme-version-push)
 * [`lps theme version rollback [PATH]`](#lps-theme-version-rollback-path)
@@ -4357,7 +4357,7 @@ _See code: [src/commands/telemetry/enable.ts](https://github.com/loopress/loopre
 
 ## `lps theme activate [STYLESHEET]`
 
-Activate a theme on WordPress, the Loopress child theme by default. A child theme without settings of its own starts from a copy of its parent's theme mods and Global Styles. Set "activateChildTheme": true in loopress.json to have `lps theme template push` keep the child active.
+Activate a theme on WordPress, the Loopress child theme by default. A child theme without settings of its own starts from a copy of its parent's theme mods and Global Styles. Set "activateChildTheme": true in loopress.json to have `lps theme child push` keep the child active.
 
 ```
 USAGE
@@ -4377,7 +4377,7 @@ GLOBAL FLAGS
 DESCRIPTION
   Activate a theme on WordPress, the Loopress child theme by default. A child theme without settings of its own starts
   from a copy of its parent's theme mods and Global Styles. Set "activateChildTheme": true in loopress.json to have `lps
-  theme template push` keep the child active.
+  theme child push` keep the child active.
 
 EXAMPLES
   $ lps theme activate
@@ -4627,13 +4627,13 @@ EXAMPLES
 
 _See code: [src/commands/theme/style/rollback.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/style/rollback.ts)_
 
-## `lps theme template diff`
+## `lps theme child diff`
 
 Show what differs in block templates and parts between your local files and a WordPress environment, or between two environments. Templates and parts edited in the Site Editor show up too.
 
 ```
 USAGE
-  $ lps theme template diff [--json] [--env <value>] [--against <value>]
+  $ lps theme child diff [--json] [--env <value>] [--against <value>]
 
 FLAGS
   --against=<value>  Compare the primary environment against this second environment instead of against local files
@@ -4647,22 +4647,22 @@ DESCRIPTION
   environments. Templates and parts edited in the Site Editor show up too.
 
 EXAMPLES
-  $ lps theme template diff
+  $ lps theme child diff
 
-  $ lps theme template diff --env staging
+  $ lps theme child diff --env staging
 
-  $ lps theme template diff --env staging --against production
+  $ lps theme child diff --env staging --against production
 ```
 
-_See code: [src/commands/theme/template/diff.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/template/diff.ts)_
+_See code: [src/commands/theme/child/diff.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/child/diff.ts)_
 
-## `lps theme template list`
+## `lps theme child list`
 
 Show the Loopress child theme of the active block theme: whether it is active, its templates and parts, and those edited in the Site Editor
 
 ```
 USAGE
-  $ lps theme template list [--json] [--env <value>]
+  $ lps theme child list [--json] [--env <value>]
 
 FLAGS
   --env=<value>  Target environment by name (default: "local", or the project's only environment)
@@ -4675,18 +4675,18 @@ DESCRIPTION
   edited in the Site Editor
 
 EXAMPLES
-  $ lps theme template list
+  $ lps theme child list
 ```
 
-_See code: [src/commands/theme/template/list.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/template/list.ts)_
+_See code: [src/commands/theme/child/list.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/child/list.ts)_
 
-## `lps theme template push`
+## `lps theme child push`
 
 Push block templates (`theme/templates/<slug>.html`), template parts (`theme/parts/<slug>.html`) and the theme CSS (theme/css/style.css, `theme/blocks/<namespace>/<block>.css`, bundled with esbuild) as the files of a child theme of the active block theme, `<parent>-loopress`. The child mirrors the project: files removed locally are removed from it. It is activated only when loopress.json sets "activateChildTheme": true, see `lps theme activate`.
 
 ```
 USAGE
-  $ lps theme template push [--json] [--env <value>] [--overwrite] [-d] [-y]
+  $ lps theme child push [--json] [--env <value>] [--overwrite] [-d] [-y]
 
 FLAGS
   -d, --dry-run      Show what would change without making changes
@@ -4705,20 +4705,20 @@ DESCRIPTION
   activated only when loopress.json sets "activateChildTheme": true, see `lps theme activate`.
 
 EXAMPLES
-  $ lps theme template push
+  $ lps theme child push
 
-  $ lps theme template push --dry-run
+  $ lps theme child push --dry-run
 ```
 
-_See code: [src/commands/theme/template/push.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/template/push.ts)_
+_See code: [src/commands/theme/child/push.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/child/push.ts)_
 
-## `lps theme template rollback [PATH]`
+## `lps theme child rollback [PATH]`
 
-Restore the Loopress child theme (templates, parts and theme CSS) to a snapshot taken automatically before an earlier `lps theme template push`. Like the push, it mirrors the snapshot: a template or part the push added is removed.
+Restore the Loopress child theme (templates, parts and theme CSS) to a snapshot taken automatically before an earlier `lps theme child push`. Like the push, it mirrors the snapshot: a template or part the push added is removed.
 
 ```
 USAGE
-  $ lps theme template rollback [PATH] [--json] [--env <value>] [-d] [-y] [--list] [--to <value>]
+  $ lps theme child rollback [PATH] [--json] [--env <value>] [-d] [-y] [--list] [--to <value>]
 
 ARGUMENTS
   [PATH]  Path to templates directory (overrides project config)
@@ -4735,19 +4735,19 @@ GLOBAL FLAGS
 
 DESCRIPTION
   Restore the Loopress child theme (templates, parts and theme CSS) to a snapshot taken automatically before an earlier
-  `lps theme template push`. Like the push, it mirrors the snapshot: a template or part the push added is removed.
+  `lps theme child push`. Like the push, it mirrors the snapshot: a template or part the push added is removed.
 
 EXAMPLES
-  $ lps theme template rollback
+  $ lps theme child rollback
 
-  $ lps theme template rollback --list
+  $ lps theme child rollback --list
 
-  $ lps theme template rollback --to 1732000000000
+  $ lps theme child rollback --to 1732000000000
 
-  $ lps theme template rollback --dry-run
+  $ lps theme child rollback --dry-run
 ```
 
-_See code: [src/commands/theme/template/rollback.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/template/rollback.ts)_
+_See code: [src/commands/theme/child/rollback.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/theme/child/rollback.ts)_
 
 ## `lps theme version pull`
 

@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import Push from '../../../../src/commands/theme/template/push.js'
+import Push from '../../../../src/commands/theme/child/push.js'
 import {activateExclusions} from '../../../../src/lib/exclude.js'
 import {stubCapabilities} from '../../../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'

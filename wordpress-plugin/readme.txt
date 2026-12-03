@@ -20,7 +20,7 @@ Features:
 * Hooks, filters and cron events as PHP classes: `lps hook push`
 * REST routes: `lps route push`
 * Single-page apps (Vue, React, Svelte bundles) mounted with a shortcode: `lps app push`
-* Static pages, block templates, parts and patterns: `lps page push`, `lps theme template push`, `lps pattern push`
+* Static pages, block templates, parts and patterns: `lps page push`, `lps theme child push`, `lps pattern push`
 * Works with Code Snippets and WPCode, no migration needed
 * Pull snippets from the site as files with `lps snippet pull`, push edits back with `lps snippet push`
 * Install and remove Composer packages from the admin panel

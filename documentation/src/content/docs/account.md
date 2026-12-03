@@ -3,7 +3,7 @@ title: Loopress Account
 description: Log in to the Loopress console to share projects between machines, and see your deployments.
 ---
 
-Everything that syncs with WordPress works without a Loopress account. An account adds what a single machine can't do on its own: sharing your project configuration between machines and a history of deployments in the console at [console.loopress.dev](https://console.loopress.dev).
+Everything that pushes to or pulls from WordPress works without a Loopress account. An account adds what a single machine can't do on its own: sharing your project configuration between machines and a history of deployments in the console at [console.loopress.dev](https://console.loopress.dev).
 
 ## Log in
 

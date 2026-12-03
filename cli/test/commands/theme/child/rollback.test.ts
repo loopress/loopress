@@ -4,8 +4,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import Push from '../../../../src/commands/theme/template/push.js'
-import Rollback from '../../../../src/commands/theme/template/rollback.js'
+import Push from '../../../../src/commands/theme/child/push.js'
+import Rollback from '../../../../src/commands/theme/child/rollback.js'
 import {type LoopressCommand} from '../../../../src/lib/base.js'
 import {type CommandClass} from '../../../../src/lib/php-files-command.js'
 import {type RollbackResult} from '../../../../src/lib/rollback-command.js'
@@ -38,7 +38,7 @@ function fakeSite(site: Site) {
 
 const ConcreteRollback = Rollback as unknown as CommandClass<Omit<LoopressCommand, 'run'> & {run(): Promise<RollbackResult>}>
 
-describe('theme template rollback', () => {
+describe('theme child rollback', () => {
   let dir: string
 
   function command<T extends {run(): Promise<unknown>}>(Command: new (argv: string[], config: typeof fakeOclifConfig) => T, argv: string[], wp: ReturnType<typeof fakeSite>, warn = vi.fn()): T {

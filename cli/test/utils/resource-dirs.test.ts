@@ -7,7 +7,12 @@ import {projectUses, resolveResourceDir, RESOURCE_DIR_DEFAULTS} from '../../src/
 
 describe('resolveResourceDir', () => {
   it('prefers an explicit override, as given', () => {
-    expect(resolveResourceDir('snippets', {rootDir: 'site', snippetsDir: 'code'}, './elsewhere')).toBe('./elsewhere')
+    expect(resolveResourceDir('snippets', {rootDir: 'site', snippetDir: 'code'}, './elsewhere')).toBe('./elsewhere')
+  })
+
+  it('still reads the deprecated snippetsDir when snippetDir is absent', () => {
+    expect(resolveResourceDir('snippets', {rootDir: 'site', snippetsDir: 'old'})).toBe(join('site', 'old'))
+    expect(resolveResourceDir('snippets', {rootDir: 'site', snippetDir: 'new', snippetsDir: 'old'})).toBe(join('site', 'new'))
   })
 
   it('uses the loopress.json <kind>Dir setting under rootDir', () => {
@@ -34,7 +39,7 @@ describe('resolveResourceDir', () => {
     ['pattern', 'patternDir'],
     ['role', 'roleDir'],
     ['route', 'routeDir'],
-    ['snippets', 'snippetsDir'],
+    ['snippets', 'snippetDir'],
     ['template', 'templateDir'],
     ['themeStyles', 'themeStyleDir'],
   ] as const)('reads %s from loopress.json "%s"', (kind, key) => {

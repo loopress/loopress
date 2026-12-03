@@ -50,7 +50,7 @@ describe('theme push', () => {
 
     expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls).toEqual([
       ['theme:version:push', ['--env', 'staging', '--production-confirmed', '--dry-run', '--force']],
-      ['theme:template:push', ['--env', 'staging', '--production-confirmed', '--dry-run']],
+      ['theme:child:push', ['--env', 'staging', '--production-confirmed', '--dry-run']],
       ['theme:style:push', ['--env', 'staging', '--production-confirmed', '--dry-run']],
     ])
   })
@@ -64,7 +64,7 @@ describe('theme push', () => {
 
     expect(results.find((entry) => entry.label === 'templates and parts')).toEqual({
       label: 'templates and parts',
-      result: {step: 'theme:template:push'},
+      result: {step: 'theme:child:push'},
       status: 'pushed',
     })
   })
@@ -86,7 +86,7 @@ describe('theme push', () => {
 
     await cmd.run()
 
-    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).toEqual(['theme:template:push', 'theme:style:push'])
+    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).toEqual(['theme:child:push', 'theme:style:push'])
   })
 
   it('skips templates and parts when the project has none, even when it asks for the child theme', async () => {

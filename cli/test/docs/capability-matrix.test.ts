@@ -50,8 +50,8 @@ const RESOURCES: Record<string, Spec> = {
   Snippets: {dev: ['snippet'], dir: 'snippet', module: 'Snippets'},
   'Static pages': {dev: ['page'], dir: 'page', module: 'Pages'},
   Taxonomies: {dir: 'taxonomy', module: 'PostTypes'},
-  'Templates and parts': {dev: ['template', 'part'], dir: 'theme/template', module: 'Pages'},
-  'Theme CSS': {dev: ['css'], dir: 'theme/template', module: 'Pages', unchecked: ['diff']},
+  'Templates and parts': {dev: ['template', 'part'], dir: 'theme/child', module: 'Pages'},
+  'Theme CSS': {dev: ['css'], dir: 'theme/child', module: 'Pages', unchecked: ['diff']},
   'Theme Styles': {dir: 'theme/style', module: 'Themes'},
   Themes: {dir: 'theme', module: 'Update', unchecked: ['rollback']},
 }

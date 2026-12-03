@@ -41,7 +41,7 @@ export type EjectPlan = {
   unsupported: string[]
 }
 
-// The child theme `lps theme template push` writes is `<parent>-loopress` (ChildThemeController::SUFFIX).
+// The child theme `lps theme child push` writes is `<parent>-loopress` (ChildThemeController::SUFFIX).
 const CHILD_THEME_SUFFIX = '-loopress'
 // PatternService::NAMESPACE: kept so `<!-- wp:pattern {"slug":"loopress/<slug>"} /-->` still resolves.
 const PATTERN_NAMESPACE = 'loopress/'

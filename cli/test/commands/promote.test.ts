@@ -125,7 +125,7 @@ describe('promote', () => {
     }
   })
 
-  it.each([['an absolute rootDir', {rootDir: '/elsewhere'}], ['a resource dir escaping the project', {snippetsDir: '../shared/snippets'}]])(
+  it.each([['an absolute rootDir', {rootDir: '/elsewhere'}], ['a resource dir escaping the project', {snippetDir: '../shared/snippets'}]])(
     'refuses --dry-run with %s, the scratch pull would write outside the copy',
     async (_label, localConfig) => {
       vi.mocked(readLocalConfig).mockResolvedValue(localConfig)

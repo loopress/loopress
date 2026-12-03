@@ -151,7 +151,7 @@
       "theme": {
         "description": "Manage everything theme related: versions, block templates and parts, Global Styles, and activating the Loopress child theme"
       },
-      "theme:template": {
+      "theme:child": {
         "description": "Manage block templates and template parts, written as the files of the <parent>-loopress child theme"
       },
       "theme:version": {

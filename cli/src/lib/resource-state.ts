@@ -375,10 +375,10 @@ async function childThemeState(wp: WpClient, kind: 'parts' | 'templates'): Promi
   return childThemeFiles(await wp.get<ChildTheme>(CHILD_THEME_ENDPOINT), kind)
 }
 
-// The whole child theme, as `lps theme template push` writes it in one mirroring PUT: ids are
+// The whole child theme, as `lps theme child push` writes it in one mirroring PUT: ids are
 // `templates/<slug>`, `parts/<slug>` and `css/<file>` (`css/style.css`, `css/blocks/core/button.css`).
 // The site only reports each CSS file's sha256, so that is the compared value: the CSS itself is
-// kept in the push's snapshot payload (commands/theme/template/push.ts). Not in
+// kept in the push's snapshot payload (commands/theme/child/push.ts). Not in
 // RESOURCE_STATE_PROVIDERS: `lps diff` already compares templates and parts on their own, and
 // nothing reads the CSS back from the local files to compare with.
 export function childThemeSnapshotState(child: ChildTheme): ResourceState {
