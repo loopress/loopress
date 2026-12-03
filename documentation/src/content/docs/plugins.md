@@ -50,6 +50,9 @@ A `composer.json` in your repo (from `lps composer init`) is for PHP libraries o
 
 - **Exact pins reproduce identically**; a `"latest"` entry is re-resolved on each push.
 - **Every real push saves a snapshot**, so `lps plugin rollback` puts it back, see [Rollback and Snapshots](/rollback/).
+- **A Composer run can outlive the request.** When `lps plugin push` or a plugin or theme rollback times out, the CLI ends its message with "The Composer run may still be in progress on the server. Once it is done, check `lps plugin status`", and adds "and activate <slug> if needed" when the run had switched plugins off. Wait a minute, run `lps plugin status`, then activate what is still off. `lps composer push` prints the same first sentence with no next step: wait, then run `lps diff --only composer` and push again if it still reports a difference.
+- **A snapshot without `composer.json` cannot be rolled back.** `lps plugin rollback` and `lps theme version rollback` fail with `The snapshot has no composer.json.` for a snapshot that predates the Composer files. Pick another one with `--list` and `--to <id>`.
+- **`lps plugin audit` fails when wpvulnerability.net is down, on purpose.** The message is `Could not reach the vulnerability database (wpvulnerability.net) for "<slug>": ... Audit aborted so a service outage is not reported as a clean result.` A malformed answer aborts the same way. A CI job running the audit therefore goes red during an outage instead of passing unchecked: retry the job, do not skip the step.
 
 ### Limits
 
