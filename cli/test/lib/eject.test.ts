@@ -121,9 +121,9 @@ describe('planEject', () => {
     write('hooks/broken.php', '<?php\n')
 
     const plan = await planEject(dir, {}, 'site')
-    expect(plan.unsupported).toEqual([
-      'hooks/broken.php: expected exactly one class declaration, found 0',
+    expect(plan.unsupported.toSorted((a, b) => a.localeCompare(b))).toEqual([
       'blocks/card: block.json "name" must be "loopress/card"',
+      'hooks/broken.php: expected exactly one class declaration, found 0',
     ])
   })
 

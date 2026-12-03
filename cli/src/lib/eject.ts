@@ -1,7 +1,7 @@
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- this file writes PHP: `{$name}` is PHP string interpolation, not a mistyped `${name}` */
 import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
-import {join, resolve} from 'node:path'
+import {basename, join, resolve} from 'node:path'
 
 import {localApiNamespace} from '../utils/api-namespace.js'
 import {type LocalBlock, readLocalBlocks} from '../utils/block-format.js'
@@ -134,22 +134,7 @@ export async function planEject(cwd: string, config: LoopressLocalConfig, slug: 
     for (const page of pages) files.push({content: page.html, path: `pages/${page.slug}.html`})
   }
 
-  if (hooks.length > 0) {
-    const bindings = hooks.reduce((total, hook) => total + hook.bindings.length, 0)
-    generated.push(`${pluralize(hooks.length, 'hook file')} (${pluralize(bindings, 'binding')}): add_action(), add_filter(), wp_schedule_event()`)
-    sections.push(hooksSection(hooks))
-    for (const hook of hooks) files.push({content: hook.content, path: `hooks/${hook.slug}.php`})
-  }
-
-  if (blocks.length > 0) {
-    generated.push(`${pluralize(blocks.length, 'dynamic block')}: register_block_type()`)
-    sections.push(blocksSection())
-    for (const block of blocks) {
-      for (const [name, content] of Object.entries(block.files)) {
-        files.push({content: name === 'render.php' ? BLOCK_RENDER_GUARD + content : content, path: `blocks/${block.slug}/${name}`})
-      }
-    }
-  }
+  shipHooksAndBlocks({blocks, hooks}, {files, generated, sections})
 
   const notes: string[] = []
   // Apps are a Loopress runtime of their own (the [loopress_app] shortcode and its assets), not a
@@ -163,6 +148,28 @@ export async function planEject(cwd: string, config: LoopressLocalConfig, slug: 
   files.unshift({content: mainFile(slug), path: `${slug}.php`}, {content: bootstrapFile(sections), path: 'bootstrap.php'})
 
   return {files, generated, notes, slug, unsupported: ctx.unsupported}
+}
+
+type ShippedFiles = {blocks: Awaited<ReturnType<typeof readBlocks>>; hooks: EjectedHook[]}
+
+// Hook files and dynamic block folders, copied as files next to the bootstrap sections.
+function shipHooksAndBlocks({blocks, hooks}: ShippedFiles, out: {files: EjectFile[]; generated: string[]; sections: string[]}): void {
+  if (hooks.length > 0) {
+    const bindings = hooks.reduce((total, hook) => total + hook.bindings.length, 0)
+    out.generated.push(`${pluralize(hooks.length, 'hook file')} (${pluralize(bindings, 'binding')}): add_action(), add_filter(), wp_schedule_event()`)
+    out.sections.push(hooksSection(hooks))
+    for (const hook of hooks) out.files.push({content: hook.content, path: `hooks/${hook.slug}.php`})
+  }
+
+  if (blocks.length > 0) {
+    out.generated.push(`${pluralize(blocks.length, 'dynamic block')}: register_block_type()`)
+    out.sections.push(blocksSection())
+    for (const block of blocks) {
+      for (const [name, content] of Object.entries(block.files)) {
+        out.files.push({content: name === 'render.php' ? BLOCK_RENDER_GUARD + content : content, path: `blocks/${block.slug}/${name}`})
+      }
+    }
+  }
 }
 
 type Shipped = {api: EjectedRoute[]; composer: Awaited<ReturnType<typeof readComposer>>; lib: EjectFile[]}
@@ -205,7 +212,7 @@ const BLOCK_RENDER_GUARD = "<?php defined('ABSPATH') || exit; ?>\n"
 // The repo's blocks/<slug>/ folders, checked like `lps block push` checks them.
 async function readBlocks(ctx: Context): Promise<LocalBlock[]> {
   const {blocks, problems} = await readLocalBlocks(dir(ctx, 'block'))
-  for (const problem of problems) ctx.unsupported.push(`blocks/${problem.file.split('/').at(-1)}: ${problem.message}`)
+  for (const problem of problems) ctx.unsupported.push(`blocks/${basename(problem.file)}: ${problem.message}`)
   return blocks
 }
 

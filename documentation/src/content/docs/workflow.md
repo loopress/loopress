@@ -27,7 +27,7 @@ Not every resource takes part in every command. This is the one place that lists
 - **`promote`**: ✓ when the resource has both a `pull` and a `push`, since [`lps promote`](/promote/) is a pull followed by a push.
 - **`rollback`**: the resource's [`rollback`](/rollback/) command.
 - **`dev`**: ✓ when [`lps dev`](#lps-dev) watches it.
-- **Eject**: what [`lps eject`](/cli/eject/) does with it. `generated` is turned into plain WordPress code, `native` needs nothing (already plain WordPress data or files), `refused` makes the command stop, see [leaving Loopress](/leaving-loopress/) for what survives.
+- **Eject**: what [`lps eject`](/cli/eject/) does with it. `generated` is turned into plain WordPress code, `native` needs nothing (already plain WordPress data or files), `left out` is skipped with a note (Loopress runtime, nothing to turn into WordPress code), `refused` makes the command stop, see [leaving Loopress](/leaving-loopress/) for what survives.
 
 | Resource | Edition | `pull` | `push` | `diff` | `promote` | `rollback` | `dev` | Eject |
 |----------|:---:|:---:|:---:|:---:|:---:|:---|:---:|:---:|
@@ -43,7 +43,7 @@ Not every resource takes part in every command. This is the one place that lists
 | [Snippets](/snippets/) | Full | ✓ | ✓ | ✓ | ✓ | `lps snippet rollback` | ✓ | native |
 | [REST routes](/routes/#commands) | Full | ✓ | ✓ | ✓ | ✓ | `lps route rollback` | ✓ | refused |
 | [Hooks](/hooks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps hook rollback` | ✓ | generated |
-| [Dynamic blocks](/dynamic-blocks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps block rollback` | ✓ | refused |
+| [Dynamic blocks](/dynamic-blocks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps block rollback` | ✓ | generated |
 | [Block patterns](/block-patterns/) | Full | ✓ | ✓ | ✓ | ✓ | `lps pattern rollback` | | generated |
 | [Templates and parts](/themes/#templates-and-parts) | Full | no pull | ✓ | ✓ | | [`lps theme template rollback`](/themes/#behavior) | ✓ | native |
 | [Theme CSS](/themes/#theme-css) | Full | no pull | ✓ | | | [`lps theme template rollback`](/themes/#behavior) | ✓ | generated |
@@ -51,7 +51,7 @@ Not every resource takes part in every command. This is the one place that lists
 | [Plugins](/plugins/) | Full | ✓ | ✓ | `lps plugin status` | ✓ | [`lps plugin rollback`](/plugins/#commands) | ✓ | native |
 | [Themes](/themes/) | Full | `lps theme pull` | `lps theme push` | `lps theme status` | | [`lps theme version rollback`](/themes/#behavior) | | native |
 | [Composer](/composer/cli/) | Full | ✓ | ✓ | ✓ | ✓ | [`lps composer rollback`](/composer/cli/#lps-composer-rollback) | | refused |
-| [Single-Page Apps](/apps/) | Full | `lps app pull` | `lps app push` | no diff | | [`lps app rollback`](/apps/#lps-app-rollback) | | refused |
+| [Single-Page Apps](/apps/) | Full | `lps app pull` | `lps app push` | no diff | | [`lps app rollback`](/apps/#lps-app-rollback) | | left out |
 
 Global Styles take part only once the project tracks them (a `*-global-styles.json` file, see [Theme Styles](/themes/#global-styles)) and only when the site's active theme is a block theme. Otherwise they're skipped with a one-line note, so a run never breaks on a classic theme. `lps push` also needs the file of the active theme itself. Theme versions stay out of `lps push` and `lps pull`: installing or removing themes is [`lps theme push` / `lps theme pull`](/themes/#commands)'s call. Apps are pushed with [`lps app push`](/apps/#lps-app-push).
 

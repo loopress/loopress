@@ -120,7 +120,9 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
   // its content must not. Linked or inlined, depending on its size.
   const blockCss = async (html: string): Promise<string> => {
     const link = new RegExp(`href='([^']*/blocks/${block}/style\\.css[^']*)'`, 'u').exec(html)
-    return link ? html.replace(link[1] ?? '', await (await request.get(link[1] ?? '')).text()) : html
+    const linked = link ? html.replace(link[1] ?? '', await (await request.get(link[1] ?? '')).text()) : html
+    // Inlined, WordPress adds a sourceURL comment holding the stylesheet URL.
+    return linked.replaceAll(/\/\*# sourceURL=\S*?\/blocks\/\S*? \*\//gu, '')
   }
 
   const snapshot = async (): Promise<Record<string, string>> => ({
