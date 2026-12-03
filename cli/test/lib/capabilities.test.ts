@@ -1,6 +1,21 @@
 import {describe, expect, it, vi} from 'vitest'
 
-import {activateTheme, commandNeedsCapabilities, getCapabilities, integrationFix, missingForCommand, missingIntegration, missingModule} from '../../src/lib/capabilities.js'
+import {
+  activateTheme,
+  CAPABILITIES_ENDPOINT,
+  commandNeedsCapabilities,
+  commandResourceKind,
+  getCapabilities,
+  integrationFix,
+  minorVersion,
+  missingForCommand,
+  missingIntegration,
+  missingModule,
+  type SiteCapabilities,
+  siteRuntime,
+  THEME_ACTIVATE_ENDPOINT,
+  unsupportedMessage,
+} from '../../src/lib/capabilities.js'
 import {type WpClient} from '../../src/lib/wp-client.js'
 import {makeCapabilities, makeLightCapabilities} from '../helpers/capabilities.js'
 
@@ -138,5 +153,125 @@ describe('missingForCommand', () => {
     expect(missingForCommand('hook:push', makeLightCapabilities())?.needsFull).toBe(true)
     expect(missingForCommand('plugin:status', makeLightCapabilities())).toBeUndefined()
     expect(commandNeedsCapabilities('plugin:status')).toBe(false)
+  })
+})
+
+describe('capabilities, exact outputs', () => {
+  const caps = (overrides: Partial<SiteCapabilities> = {}): SiteCapabilities => ({
+    edition: 'full',
+    environmentType: 'local',
+    integrations: {acf: true, form: true, snippets: true},
+    resources: ['api', 'apps', 'blocks', 'dependencies', 'hooks', 'pages', 'snippets'],
+    theme: {active: 'twentytwentyfive', isBlock: true, template: 'twentytwentyfive'},
+    version: '1',
+    ...overrides,
+  })
+  const light = caps({integrations: {acf: false, form: false}, resources: []})
+
+  it('says what each kind needs, kind by kind', () => {
+    const kinds = ['acf', 'route', 'block', 'blockCss', 'css', 'form', 'hooks', 'page', 'part', 'pattern', 'snippets', 'template', 'themeStyles', 'cpt', 'options'] as const
+    expect(Object.fromEntries(kinds.map((kind) => [kind, missingIntegration(kind, light)]))).toEqual({
+      acf: {plugins: ['advanced-custom-fields'], reason: 'ACF is not active'},
+      blockCss: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
+      block: {fix: 'Install Loopress Full', needsFull: true, reason: 'dynamic blocks need Loopress Full'},
+      cpt: undefined,
+      css: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
+      form: {plugins: ['wpforms-lite'], reason: 'no supported form plugin is active'},
+      hooks: {fix: 'Install Loopress Full', needsFull: true, reason: 'hooks need Loopress Full'},
+      options: undefined,
+      page: {fix: 'Install Loopress Full', needsFull: true, reason: 'pages need Loopress Full'},
+      part: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
+      pattern: {fix: 'Install Loopress Full', needsFull: true, reason: 'block patterns need Loopress Full'},
+      route: {fix: 'Install Loopress Full', needsFull: true, reason: 'REST routes need Loopress Full'},
+      snippets: {fix: 'Install Loopress Full', needsFull: true, reason: 'snippets need Loopress Full'},
+      template: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
+      themeStyles: undefined,
+    })
+    expect(missingIntegration('snippets', caps({integrations: {acf: true, form: true, snippets: false}}))).toEqual({
+      plugins: ['code-snippets', 'insert-headers-and-footers'],
+      reason: 'no supported snippet plugin is active',
+    })
+    expect(missingIntegration('snippets', caps({integrations: {acf: true, form: true}}))?.reason).toBe('no supported snippet plugin is active')
+    expect(missingIntegration('themeStyles', caps({theme: {active: 'astra', isBlock: false, template: 'astra'}}))).toEqual({reason: 'the active theme "astra" is a classic theme'})
+    for (const kind of ['acf', 'route', 'block', 'form', 'hooks', 'page', 'snippets', 'themeStyles'] as const) expect(missingIntegration(kind, caps())).toBeUndefined()
+  })
+
+  it('maps each command to the resource kind it acts on', () => {
+    expect(commandResourceKind('hook:push')).toBe('hooks')
+    expect(commandResourceKind('scf:pull')).toBe('acf')
+    expect(commandResourceKind('acf:list')).toBe('acf')
+    expect(commandResourceKind('block:rm')).toBe('block')
+    expect(commandResourceKind('form:push')).toBe('form')
+    expect(commandResourceKind('page:push')).toBe('page')
+    expect(commandResourceKind('pattern:push')).toBe('pattern')
+    expect(commandResourceKind('route:push')).toBe('route')
+    expect(commandResourceKind('snippet:push')).toBe('snippets')
+    expect(commandResourceKind('hook:publish')).toBeUndefined()
+    expect(commandResourceKind('hook')).toBeUndefined()
+    expect(commandResourceKind(':push')).toBeUndefined()
+    expect(commandResourceKind('cpt:push')).toBeUndefined()
+    expect(commandResourceKind(undefined)).toBeUndefined()
+  })
+
+  it('knows which commands need the capabilities, and which module each needs', () => {
+    for (const id of ['hook:push', 'app:list', 'composer:push', 'plugin:push', 'theme:child:diff', 'theme:child:list', 'theme:child:push', 'theme:child:rollback']) {
+      expect(commandNeedsCapabilities(id)).toBe(true)
+      expect(missingForCommand(id, light)?.needsFull ?? id.startsWith('hook')).toBe(true)
+    }
+
+    expect(commandNeedsCapabilities('cpt:push')).toBe(false)
+    expect(commandNeedsCapabilities(undefined)).toBe(false)
+    expect(missingForCommand('app:list', light)?.reason).toBe('apps need Loopress Full')
+    expect(missingForCommand('composer:push', light)?.reason).toBe('Composer files need Loopress Full')
+    expect(missingForCommand('plugin:push', light)?.reason).toBe('Composer files need Loopress Full')
+    expect(missingForCommand('theme:child:push', light)?.reason).toBe('templates and parts need Loopress Full')
+    expect(missingForCommand('app:list', caps())).toBeUndefined()
+    expect(missingForCommand('cpt:push', light)).toBeUndefined()
+    expect(missingForCommand(undefined, light)).toBeUndefined()
+    expect(missingForCommand('hook:push', light)?.reason).toBe('hooks need Loopress Full')
+  })
+
+  it('words the fix for a missing integration', () => {
+    expect(integrationFix({plugins: ['a', 'b'], reason: 'r'}, [])).toBe('Declare a (or b) ("a" in loopress.json plugins), then activate it: "a": {"active": true, ...} in loopress.json, then `lps plugin push`')
+    expect(integrationFix({plugins: ['a'], reason: 'r'}, [])).toBe('Declare a ("a" in loopress.json plugins), then activate it: "a": {"active": true, ...} in loopress.json, then `lps plugin push`')
+    expect(integrationFix({plugins: ['a', 'b'], reason: 'r'}, ['b'])).toBe('The project declares b, activate it: "b": {"active": true, ...} in loopress.json, then `lps plugin push`')
+    expect(integrationFix({plugins: [], reason: 'r'}, [])).toBeUndefined()
+    expect(integrationFix({reason: 'r'}, ['a'])).toBeUndefined()
+    expect(integrationFix({fix: 'F', plugins: ['a'], reason: 'r'}, ['a'])).toBe('F')
+  })
+
+  it('writes the unsupported message', () => {
+    expect(unsupportedMessage({fix: 'Install Loopress Full', reason: 'hooks need Loopress Full'}, 'staging', [])).toBe('Not supported by staging: hooks need Loopress Full. Install Loopress Full.')
+    expect(unsupportedMessage({reason: 'the active theme "x" is a classic theme'}, 'prod', [])).toBe('Not supported by prod: the active theme "x" is a classic theme.')
+  })
+
+  it('reads the site runtime as minors', () => {
+    expect(minorVersion('6.6.2')).toBe('6.6')
+    expect(minorVersion('8.4.0-dev')).toBe('8.4')
+    expect(minorVersion('10.12.1')).toBe('10.12')
+    expect(minorVersion('x6.6')).toBeUndefined()
+    expect(minorVersion('6')).toBeUndefined()
+    expect(siteRuntime(caps({runtime: {php: '8.1.27', wordpress: '6.6.2'}}))).toEqual({php: '8.1', wordpress: '6.6'})
+    expect(siteRuntime(caps({runtime: {php: 'x', wordpress: '6.6.2'}}))).toBeUndefined()
+    expect(siteRuntime(caps({runtime: {php: '8.1', wordpress: 'x'}}))).toBeUndefined()
+    expect(siteRuntime(caps())).toBeUndefined()
+  })
+
+  it('posts the theme activation to its endpoint, and exposes the endpoints', async () => {
+    expect(CAPABILITIES_ENDPOINT).toBe('loopress/v1/capabilities')
+    expect(THEME_ACTIVATE_ENDPOINT).toBe('loopress/v1/theme/activate')
+    const wp = {post: vi.fn().mockResolvedValue({active: 'a', changed: true, previous: 'b'})}
+    expect(await activateTheme(wp as never, 'a')).toEqual({active: 'a', changed: true, previous: 'b'})
+    expect(wp.post).toHaveBeenCalledWith('loopress/v1/theme/activate', {stylesheet: 'a'})
+  })
+
+  it('names the site in the too-old error, and keeps only string resources', async () => {
+    const wp = {get: vi.fn().mockResolvedValue({resources: ['api', 3, null, 'pages']})}
+    expect((await getCapabilities(wp as never, 'staging')).resources).toEqual(['api', 'pages'])
+    const old = {get: vi.fn().mockResolvedValue({})}
+    await expect(getCapabilities(old as never, 'staging')).rejects.toThrow('The Loopress plugin on staging is too old for this CLI. Update it, then try again.')
+    const nf = {get: vi.fn().mockRejectedValue(new Error('x', {cause: {response: {statusCode: 404}}}))}
+    await expect(getCapabilities(nf as never, 'prod')).rejects.toThrow('The Loopress plugin on prod is too old for this CLI. Update it, then try again.')
+    expect(wp.get).toHaveBeenCalledWith('loopress/v1/capabilities')
   })
 })
