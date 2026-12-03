@@ -75,7 +75,7 @@ Every `rm` also answers to `remove` (`lps app remove`, `lps option remove`...), 
 | Command | Description |
 |---------|-------------|
 | [`lps login` / `logout`](/account/#log-in) | Log in to or out of the Loopress console |
-| [`lps project link`](/account/#share-projects-between-machines) | Make your machine config and Loopress match, both ways |
+| [`lps project link`](/account/#share-projects-between-machines) | Add the projects and environments missing on either side, both ways |
 
 Looking for what changed in a version? See the [releases](/releases/).
 

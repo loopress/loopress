@@ -23,7 +23,7 @@ This command requires being logged in.
 
 | Command | Description |
 |---------|-------------|
-| `lps project link` | Make your machine config and Loopress match, both ways. It brings down the projects and environments Loopress has and your config lacks (useful when setting up a new machine), without asking. It sends up the ones Loopress lacks, or links to the one already there, after a confirmation, and remembers the ids locally. Run it again after adding projects or environments: it only touches what differs, and prints "Nothing to do" when both sides match. Loopress holds no Application Password, so run `lps project config` for each environment brought down. Your Application Passwords never leave your machine. `lps project config` offers the sending step when you are logged in. |
+| `lps project link` | Add the projects and environments one side lacks to the other, both ways. It brings down the projects and environments Loopress has and your config lacks (useful when setting up a new machine), without asking. It links a local project or environment to the cloud one with the same name after a confirmation, and sends up the ones Loopress has no match for without asking, and remembers the ids locally. It never updates a URL that differs between the two. Run it again after adding projects or environments: it only touches what differs, and prints "Nothing to do" when both sides match. Loopress holds no Application Password, so run `lps project config` for each environment brought down. Your Application Passwords never leave your machine. `lps project config` offers the sending step when you are logged in. |
 
 ## Logging in is your consent
 

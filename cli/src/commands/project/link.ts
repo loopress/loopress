@@ -102,11 +102,20 @@ export default class Link extends Command {
 
     environmentCount += await this.applyEnvironmentPlans(api, this.collectEnvsNeedingWork(projectPlans, envPlansByProject))
 
-    if (!hasUpWork) return
+    if (hasUpWork) {
+      this.log(
+        `\n✓ Linked ${pluralize(projectCount, 'project')}, ${pluralize(environmentCount, 'environment')} on Loopress`,
+      )
+    }
 
-    this.log(
-      `\n✓ Linked ${pluralize(projectCount, 'project')}, ${pluralize(environmentCount, 'environment')} on Loopress`,
-    )
+    // Projects linked above can now receive the cloud environments the machine config lacks.
+    if (onlyProjectId === undefined) {
+      const late = this.importMissing(apiProjects)
+      if (late.environments > 0) {
+        this.log(`\n✓ Brought down ${pluralize(late.environments, 'environment')} from Loopress`)
+        this.log('Imported environments hold no app password, Loopress stores none. Run `lps project config` for each one.')
+      }
+    }
   }
 
   async run(): Promise<void> {
