@@ -31,6 +31,21 @@ function resource(label, slug) {
 	return { label, slug, badge: edition === "full" ? { text: "Full", variant: "note" } : { text: "Light", variant: "success" } };
 }
 
+/**
+ * A sidebar group: when every resource in it has the same edition, the badge moves to the group.
+ * @param {string} label
+ * @param {any[]} items
+ */
+function group(label, items) {
+	/** @param {any[]} list @returns {any[]} */
+	const leaves = (list) => list.flatMap((i) => (i.items ? leaves(i.items) : [i]));
+	/** @param {any[]} list @returns {any[]} */
+	const strip = (list) => list.map(({ badge, ...i }) => (i.items ? { ...i, items: strip(i.items) } : i));
+	const badges = new Set(leaves(items).map((i) => i.badge?.text));
+	if (badges.size !== 1 || !leaves(items)[0].badge) return { label, items };
+	return { label, badge: leaves(items)[0].badge, items: strip(items) };
+}
+
 /** @returns {import('astro').AstroIntegration} */
 function loopressFavicon() {
 	return {
@@ -210,55 +225,46 @@ export default defineConfig({
 								{
 									label: "Resources",
 									items: [
-										{
-											label: "Code",
-											items: [
-												resource("Snippets", "snippets"),
-												resource("Hooks", "hooks"),
-												{
-													label: "REST Routes",
-													items: [
-														resource("Overview", "routes"),
-														resource("Writing REST Routes", "routes/routes"),
-													],
-												},
-												resource("Single-Page Apps", "apps"),
-												resource("Static Pages", "pages"),
-												resource("Block Patterns", "block-patterns"),
-												resource("Dynamic Blocks", "dynamic-blocks"),
-											],
-										},
-										{
-											label: "Configuration",
-											items: [
-												resource("ACF", "acf"),
-												resource("Forms", "forms"),
-												resource("Menus", "menus"),
-												resource("Custom Post Types", "custom-post-types"),
-												resource("Taxonomies", "taxonomies"),
-												resource("Post Meta", "post-meta"),
-												resource("Roles", "roles"),
-												resource("Options", "options"),
-											],
-										},
-										{
-											label: "Dependencies",
-											items: [
-												resource("Plugins", "plugins"),
-												resource("Themes", "themes"),
-												{
-													label: "Composer",
-													items: [
-														resource("Overview", "composer"),
-														resource("CLI", "composer/cli"),
-														resource("Admin UI", "composer/admin-ui"),
-														resource("Security Audit", "composer/audit"),
-														resource("Platform Diagnostics", "composer/diagnostics"),
-														resource("Using Packages in Snippets", "composer/using-in-snippets"),
-													],
-												},
-											],
-										},
+										group("Code", [
+											resource("Snippets", "snippets"),
+											resource("Hooks", "hooks"),
+											{
+												label: "REST Routes",
+												items: [
+													resource("Overview", "routes"),
+													resource("Writing REST Routes", "routes/routes"),
+												],
+											},
+											resource("Single-Page Apps", "apps"),
+											resource("Static Pages", "pages"),
+											resource("Block Patterns", "block-patterns"),
+											resource("Dynamic Blocks", "dynamic-blocks"),
+										]),
+										group("Configuration", [
+											resource("ACF", "acf"),
+											resource("Forms", "forms"),
+											resource("Menus", "menus"),
+											resource("Custom Post Types", "custom-post-types"),
+											resource("Taxonomies", "taxonomies"),
+											resource("Post Meta", "post-meta"),
+											resource("Roles", "roles"),
+											resource("Options", "options"),
+										]),
+										group("Dependencies", [
+											resource("Plugins", "plugins"),
+											resource("Themes", "themes"),
+											{
+												label: "Composer",
+												items: [
+													resource("Overview", "composer"),
+													resource("CLI", "composer/cli"),
+													resource("Admin UI", "composer/admin-ui"),
+													resource("Security Audit", "composer/audit"),
+													resource("Platform Diagnostics", "composer/diagnostics"),
+													resource("Using Packages in Snippets", "composer/using-in-snippets"),
+												],
+											},
+										]),
 									],
 								},
 								{
