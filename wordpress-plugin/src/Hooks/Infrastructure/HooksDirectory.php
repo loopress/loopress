@@ -24,4 +24,6 @@ class HooksDirectory extends AbstractFilesDirectory
     // LOAD_ERRORS_OPTION, which HookLoader rewrites in full on every request. Written by
     // HookLoader::recordRuntimeError(), read by HookFilesController.
     public const RUNTIME_ERRORS_OPTION = 'loopress_hooks_runtime_errors';
+
+    public const SCHEDULED_CRONS_OPTION = 'loopress_hooks_scheduled_crons';
 }
