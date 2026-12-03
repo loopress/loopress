@@ -27,7 +27,7 @@ Not every resource takes part in every command. This is the one place that lists
 - **`promote`**: ✓ when the resource has both a `pull` and a `push`, since [`lps promote`](/promote/) is a pull followed by a push.
 - **`rollback`**: the resource's [`rollback`](/rollback/) command.
 - **`dev`**: ✓ when [`lps dev`](#lps-dev) watches it.
-- **Eject**: what [`lps eject`](/cli/eject/) does with it. `generated` is turned into plain WordPress code, `native` needs nothing (already plain WordPress data or files), `left out` is skipped with a note (Loopress runtime, nothing to turn into WordPress code), `refused` makes the command stop, see [leaving Loopress](/leaving-loopress/) for what survives.
+- **Eject**: what [`lps eject`](/cli/eject/) does with it. `generated` is turned into plain WordPress code, `native` needs nothing (already plain WordPress data or files), `left out` is skipped with a note because it only runs under Loopress, `refused` makes the command stop, see [leaving Loopress](/leaving-loopress/) for what survives.
 
 | Resource | Edition | `pull` | `push` | `diff` | `promote` | `rollback` | `dev` | Eject |
 |----------|:---:|:---:|:---:|:---:|:---:|:---|:---:|:---:|
