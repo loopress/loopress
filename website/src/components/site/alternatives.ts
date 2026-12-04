@@ -317,6 +317,95 @@ export const alternatives: Alternative[] = [
     ],
   },
   {
+    slug: "wordmove",
+    name: "Wordmove",
+    kind: "environment mirroring",
+    heading: "A Wordmove alternative for shipping changes to a live site.",
+    seoTitle: "Wordmove Alternative: Ship WordPress Changes via Git - Loopress",
+    lede: "Wordmove mirrors a WordPress site between your machine and its servers. Loopress keeps configuration and code in Git and only lets content come down.",
+    intro: [
+      "What you want is simple: your local site and production stay in step, so you can work on the real site and ship without breaking it, again and again. Wordmove answers that by mirroring: one command pulls a remote environment down, another pushes your local one up, with the database and the files moving together. Pulling production down works well. Shipping a setting up is the painful part: either you push the database, which replaces production's whole database, content included, or you redo the change by hand in production's wp-admin.",
+      "Loopress answers the same need differently. Configuration and code live in Git as files, and only the pieces you track are pushed, after a diff. Content is never pushed: it only comes down to your machine. This is not a drop-in replacement, and the page below says what Loopress does not do.",
+    ],
+    rows: [
+      [
+        "What it versions",
+        "Nothing of its own: it mirrors the site, database and folders, in a movefile.yml",
+        "Configuration and code, as files in Git",
+      ],
+      [
+        "What it moves",
+        "The database, and the wp-content, uploads, plugins, themes and languages folders",
+        "Files: one per field group, menu, option, hook, snippet, block, app, route. Plugins are listed in loopress.json",
+      ],
+      [
+        "How it deploys",
+        "wordmove push or pull over SSH (FTP support is discontinued), with rsync, mysql and wp-cli installed",
+        "lps push over the REST API, no SSH",
+      ],
+      [
+        "Content touched",
+        "A database push replaces the remote database, content included",
+        "Never pushed. lps content copy brings it down to local only",
+      ],
+      [
+        "Status",
+        "Last stable release 5.2.2 (2021-09-14), a 6.0.0 alpha published on RubyGems on 2026-06-22",
+        "Alpha, actively developed",
+      ],
+    ],
+    task: {
+      title: "Ship a setting changed on the local site to production",
+      them: [
+        "Change the setting in the local wp-admin",
+        "Run wordmove push -e production -d: it replaces production's whole database, content included",
+        "Or redo the change by hand in production's wp-admin",
+      ],
+      us: `$ lps option add blogdescription
+$ lps option pull
+$ git commit -am "feat: new tagline"
+$ lps option diff --env production
+$ lps option push --env production`,
+    },
+    together:
+      "Keep Wordmove for what Loopress does not do: pulling the whole database and the uploads down, or putting a site online on a new server. Use Loopress for the changes you ship to a live site every week.",
+    theirs:
+      "You need to clone or move a whole site, with its database and uploads, to another machine or server.",
+    ours: "You keep a live site in step with your local one and ship settings and code to it often, without replacing its database.",
+    matrix: ["yes", "no", "no", "no", "no, a database push replaces it", "no, SSH or FTP"],
+    gaps: ["no", "yes", "yes", "no"],
+    faq: [
+      {
+        q: "Is Loopress a drop-in replacement for Wordmove?",
+        a: "No. There is no movefile.yml, no copy of the theme, plugin, uploads or languages folders, and no pushing a whole site to a new server. Loopress moves configuration and code as tracked resources, one at a time. If you need to clone or move a whole site, Wordmove does that and Loopress does not.",
+      },
+      {
+        q: "Can I keep pulling production down?",
+        a: "Yes. Keep using Wordmove for that, or use lps content copy production to replace the local posts and terms with production's. Users, comments and orders are never copied, and there is no content push.",
+      },
+      {
+        q: "What about my theme and plugins?",
+        a: "Custom code goes through Loopress resources: hooks, snippets, blocks, apps and routes, each a file in your repo. Plugins are listed in loopress.json: lps plugin add records one, lps plugin push installs it on the site. A theme is pinned by version in loopress.json (lps theme add), and the theme's own folder is not copied.",
+      },
+      {
+        q: "Does Loopress need SSH?",
+        a: "No. The CLI talks to the Loopress plugin over the WordPress REST API, with an application password.",
+      },
+      {
+        q: "Is Wordmove still maintained?",
+        a: "Its last stable release is 5.2.2, from 2021-09-14, and a 6.0.0 alpha was published on RubyGems on 2026-06-22. Check its repository for where it stands today.",
+      },
+    ],
+    docs: [
+      ["Options in Git", `${docs}/options/`],
+      ["lps content copy", `${docs}/workflow/#lps-content-copy`],
+    ],
+    recipe: [
+      "A client editor role in Git",
+      `${docs}/cookbook/site-as-code/client-editor-role-wordpress/`,
+    ],
+  },
+  {
     slug: "bedrock",
     name: "Roots Bedrock",
     kind: "a project structure",
