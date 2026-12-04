@@ -1,5 +1,22 @@
 # @loopress/cli
 
+## 0.39.0
+
+### Minor Changes
+
+- efedf7c: `lps eject` now runs `composer install --no-dev --optimize-autoloader` in the plugin folder when the project has Composer libraries and `composer` is on the PATH, so `vendor/` is ready before you zip the plugin. If Composer is missing or the install fails, the files stay written and the command prints the manual step and still succeeds. `--dry-run` lists the step without running it. Composer reaches Packagist, so an eject of a project with libraries needs the network.
+- 8999f62: `lps eject` now ejects dynamic blocks (`register_block_type()` on each folder, same `loopress/<slug>` names) and no longer refuses a project with apps: apps are left out, with a note to replace them before switching.
+- 2270a9f: `lps composer push` and `lps doctor` warn when another plugin's copy of a library of your `composer.json` answers first on the site, naming the plugin, its version and yours. A warning only: the push succeeds and the doctor check never fails the run. `lps composer push --json` reports them in a new `collisions` field.
+- 86dc11d: `lps project link` now adds what is missing on either side: it brings down the projects and environments your config lacks (no confirmation), asks before linking a local project or environment to the cloud one with the same name, sends up the ones Loopress has no match for (no confirmation, URLs that differ are never updated), and prints "Nothing to do" when both sides already match. `lps project import` is removed, with no alias: use `lps project link`. Environments brought down still need an Application Password, run `lps project config` for each one.
+- b733fb1: `lps theme template` is now `lps theme child` (`push`, `list`, `diff` and `rollback`, same flags and behavior), and the MCP tools `theme_template_push`, `theme_template_list` and `theme_template_rollback` are now `theme_child_push`, `theme_child_list` and `theme_child_rollback`. The `loopress.json` key `snippetsDir` is now `snippetDir`: the old key is still read, with a warning, when `snippetDir` is absent. The documentation reference pages say pull and push instead of download, deploy and sync.
+- def8992: Command descriptions use the Loopress vocabulary: `lps init` "Create loopress.json in the current directory", `lps project rm` "Remove projects or environments from this machine" (on a project linked to the console it now says the console project still receives reports, and where to delete it), `lps promote` "Pull every tracked resource from <from>, then push it to <to>", `lps option add` "Read a WordPress option", and `lps content copy` replaces the local environment's content. `lps plugin status`, `lps theme status`, `lps plugin push` and `lps theme version push` now report `clean` instead of `in-sync` (JSON `status` field and messages). The CLI reads the plugin's new `resources` capability list and falls back to `modules`.
+
+### Patch Changes
+
+- 2e76007: `lps composer init` writes a `composer.json` for PHP libraries only: no `composer/installers`, no `allow-plugins`, no `installer-paths`, no WPackagist repository. Its last message now points WordPress.org plugins and themes to `loopress.json`.
+- 8b49ca1: `lps init` now tells you to commit `loopress.json` and `.gitattributes` before the first `lps pull`, which refuses to run over uncommitted files. The "Take Over an Existing Site" guide follows the same sequence.
+- 293bf13: On an environment of type `production`, `lps <resource> rm` now asks "Remove from production" and a rollback asks "Roll back production" instead of "Push to production". `lps push --only snippet` (or any selection without plugins or Composer) no longer fails on an invalid `composer.json`.
+
 ## 0.38.0
 
 ### Minor Changes
