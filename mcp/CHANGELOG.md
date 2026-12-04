@@ -1,5 +1,26 @@
 # @loopress/mcp
 
+## 0.39.0
+
+### Minor Changes
+
+- b733fb1: `lps theme template` is now `lps theme child` (`push`, `list`, `diff` and `rollback`, same flags and behavior), and the MCP tools `theme_template_push`, `theme_template_list` and `theme_template_rollback` are now `theme_child_push`, `theme_child_list` and `theme_child_rollback`. The `loopress.json` key `snippetsDir` is now `snippetDir`: the old key is still read, with a warning, when `snippetDir` is absent. The documentation reference pages say pull and push instead of download, deploy and sync.
+- def8992: The MCP confirmation handshake is renamed. The `confirmToken` input and output field is now `confirmation` (the confirmation a dry run of the same tool returned: single use, expires, refused if the environment changed since), and a first call answers `status: "dryRun"` with its result under `dryRun` instead of `status: "preview"` and `preview`. There is no alias: clients must use the new names. `promote`'s arguments are described as "Environment to pull from" and "Environment to push to".
+
+### Patch Changes
+
+- 01c8bc2: The server instructions now link the Global Styles format to the themes documentation page, which replaced the old theme-styles page.
+- Updated dependencies [2e76007]
+- Updated dependencies [efedf7c]
+- Updated dependencies [8999f62]
+- Updated dependencies [8b49ca1]
+- Updated dependencies [2270a9f]
+- Updated dependencies [86dc11d]
+- Updated dependencies [b733fb1]
+- Updated dependencies [def8992]
+- Updated dependencies [293bf13]
+  - @loopress/cli@0.39.0
+
 ## 0.38.0
 
 ### Minor Changes

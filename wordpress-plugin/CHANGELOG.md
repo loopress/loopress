@@ -1,5 +1,18 @@
 # @loopress/wordpress-plugin
 
+## 2026.23.0
+
+### Minor Changes
+
+- 2270a9f: Loopress Full now detects when a library of your `composer.json` is served by another copy, usually another plugin's own unprefixed `vendor/`: your hooks and routes then run that version, not the one Composer installed. `GET loopress/v1/composer/diagnostics` lists each one in a new `collisions` field (library, class checked, file serving it, plugin and its version), and the Platform Diagnostics banner and Site Health show it as a `library_collision` issue. The check reads what PHP would load, through Composer's autoloaders, without loading any class.
+- b3db6eb: Loopress no longer shares a library with other plugins. Every library bundled in Loopress Light and Full is now prefixed under `LoopressVendor\`, Composer included, so another plugin bundling its own copy of the same library can no longer break the site (psr/container 1.0), fail every `lps composer push` (react/promise 2.x), or take over Loopress' crash reporting (Sentry). Composer now runs on the server without plugins: Loopress places `wordpress-plugin`, `wordpress-theme` and `wordpress-muplugin` packages itself, following `extra.installer-paths`, and refuses any other Composer plugin. Breaking for a hook that used a library Loopress bundles without requiring it in its own `composer.json` (`GuzzleHttp\Psr7`, `Psr\Log`, `Symfony\Component\Filesystem`, or `Composer\Semver` in Full): that class is not found anymore, add the library to your `composer.json`.
+
+### Patch Changes
+
+- 2e76007: A site's `composer.json` no longer requires `composer/installers` or allows it in `allow-plugins`: Composer never ran it on the server, Loopress places WordPress plugins and themes itself from `extra.installer-paths`. Both entries left by an earlier push are removed on the next one.
+- def8992: `GET loopress/v1/capabilities` now lists the same features under `resources` and `modules`; `modules` will be dropped in a later release. The environment token field in Settings → Console and its error messages say "environment token" ("This is not an environment token", "revoked or rotated"), a failed Composer run answers "Composer push failed." and the log of a file loaded without an ABSPATH guard says "pushed outside".
+- 02edd1e: A `#[Cron]` method removed from a hook file, or a hook file removed altogether, no longer leaves its event scheduled forever: the next request unschedules it. A file that fails to load keeps its events. Uninstalling the plugin unschedules every event hook files scheduled.
+
 ## 2026.22.0
 
 ### Minor Changes
