@@ -362,8 +362,8 @@ export const alternatives: Alternative[] = [
         "Or redo the change by hand in production's wp-admin",
       ],
       us: `$ lps option add blogdescription
-$ lps option pull
-$ git commit -am "feat: new tagline"
+$ git add -A
+$ git commit -m "feat: new tagline"
 $ lps option diff --env production
 $ lps option push --env production`,
     },
