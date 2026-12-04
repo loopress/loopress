@@ -406,7 +406,7 @@ export const alternatives: Alternative[] = [
     seoTitle: "VersionPress Alternative: WordPress Version Control - Loopress",
     lede: "VersionPress tried to put the whole database in Git, content included. Loopress takes the opposite constraint.",
     intro: [
-      "VersionPress promised Git for all of WordPress: every post, every setting, every change in wp-admin as a commit you could undo or merge. The project is archived and never left developer preview, and its hardest problem was the one it chose: merging database rows and content that editors change all day.",
+      "VersionPress promised Git for all of WordPress: every post, every setting, every change in wp-admin as a commit you could undo or merge. It never left developer preview: in June 2020 its authors stopped development, because finishing it would have taken several person-years they did not have, and the repository was archived in July 2024.",
       "Loopress keeps the part of that promise developers need most, history, review and undo for what can break a site, and drops the rest. Configuration and code are plain files in Git: JSON for field groups, menus and options, PHP for hooks and routes. Posts and media stay in WordPress, where editors work, so there is nothing serialized to merge.",
       "In practice, you connect an existing site and run lps pull: its field groups, menus, post types, roles and the options you track become files in your project. From there each change is a commit and a pull request, lps diff shows what a push would change, and a push that turns out wrong is undone with the rollback command of that resource. An edit someone makes in wp-admin is not lost either: the next push from your machine stops on it until you pull it or pass --overwrite.",
     ],
@@ -431,7 +431,7 @@ export const alternatives: Alternative[] = [
       ["Status", "Archived, never left developer preview", "Alpha, actively developed"],
       ["Undo", "Revert a commit", "Roll back one resource to its pre-push snapshot"],
     ],
-    theirs: "There's no case left: the project is archived.",
+    theirs: "You need content in Git too, and can run a developer preview that is no longer maintained.",
     ours: "You wanted what VersionPress promised for the parts of a site that a developer actually changes: field groups, menus, options and code, with a diff before each push and an undo after it.",
     matrix: ["yes", "yes", "yes", "yes", "no, versioned too", "yes"],
     gaps: ["no", "no", "versioned in Git", "no"],
