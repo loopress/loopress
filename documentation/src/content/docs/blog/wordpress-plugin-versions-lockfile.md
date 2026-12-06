@@ -5,6 +5,9 @@ date: 2026-11-30
 draft: false
 cliVersion: 0.37.0
 wordpressPluginVersion: 2026.21.0
+cover:
+  alt: A locked loopress.json file pinned to a Git commit, sending the same plugin version, 9.4.2, to local, staging and production.
+  image: ../../images/wordpress-plugin-versions-lockfile-cover.png
 authors:
   - maxime
 tags:

@@ -5,6 +5,9 @@ date: 2026-12-06
 draft: false
 cliVersion: 0.38.0
 wordpressPluginVersion: 2026.22.0
+cover:
+  alt: A diff between the Git repo and the live site, with ACF field groups, options and menus flagged as changed, and two choices below it, keep the site change or undo it.
+  image: ../../images/wordpress-config-drift-detection-cover.png
 authors:
   - maxime
 tags:
