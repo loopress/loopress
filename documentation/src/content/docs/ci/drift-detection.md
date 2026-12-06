@@ -143,7 +143,7 @@ Reporting is best effort: it never changes the exit code nor the `--json` output
 
 ## Guard a deploy
 
-To stop a deploy from overwriting a wp-admin edit, run the drift guard before `lps push`. It compares the site with the previous commit and with the commit being deployed, and blocks only on resources that differ from both. See [Guard against wp-admin edits before a deploy](/ci/github-actions/#guard-against-wp-admin-edits-before-a-deploy).
+`lps push` itself refuses to overwrite a change made on the site outside Loopress, from CI too, and names what it would overwrite. Run `lps push --overwrite` to replace the site's version on purpose. See [Deploy without overwriting wp-admin edits](/ci/github-actions/#deploy-without-overwriting-wp-admin-edits).
 
 ## Variations
 
