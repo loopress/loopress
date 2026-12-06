@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {type ResourceState} from '../../src/lib/diff-state.js'
-import {writeLastSeen} from '../../src/lib/last-seen.js'
+import {readLastSeen, writeLastSeen} from '../../src/lib/last-seen.js'
 import {pushChanges, PushCommand} from '../../src/lib/push-command.js'
 import {type ResourceStateProvider} from '../../src/lib/resource-state.js'
 import {listSnapshots, writeSnapshot} from '../../src/lib/snapshot-store.js'
@@ -402,6 +402,90 @@ describe('PushCommand', () => {
         await expect((await ci({get: log(true), overwrite: true})).promise).resolves.toBeDefined()
       })
 
+      const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+      const logged = (last: undefined | {appPassword?: string; at?: string}) => async () => ({
+        resources: [{drift: false, lastPush: {}, resource: 'other:push'}, {drift: true, lastPush: last, resource: 'snippet:push'}],
+      })
+
+      it.each([
+        [{appPassword: 'CI', at: ago(1)}, ' (1 minute ago, from "CI")'],
+        [{at: ago(5)}, ' (5 minutes ago)'],
+        [{at: ago(60)}, ' (1 hour ago)'],
+        [{at: ago(180)}, ' (3 hours ago)'],
+        [{at: 'not a date'}, ' (not a date)'],
+        [{appPassword: 'laptop'}, ' (from "laptop")'],
+        [{}, ''],
+      ])('says when and from where the last push came: %j', async (last, since) => {
+        const {promise} = await ci({get: logged(last)})
+        await expect(promise).rejects.toThrow(
+          `Snippets changed on https://example.com since the last push${since}. Run \`lps snippet pull\` to keep the change, or pass --overwrite.`,
+        )
+      })
+
+      it('refuses when one of several items changes', async () => {
+        const {promise} = await ci({get: log(true), local: [['1', {name: 'same'}], ['2', {name: 'mine'}]], remote: [['1', {name: 'same'}], ['2', {name: 'site'}]]})
+        await expect(promise).rejects.toThrow(/since the last push/u)
+      })
+
+      it('names the pull of a nested topic', async () => {
+        const cmd = make(false, SITE)
+        cmd.setRootDir(rootDir)
+        cmd.setId('theme:child:push')
+        ;(cmd as unknown as {wpClient: unknown}).wpClient = {get: async () => ({resources: [{drift: true, lastPush: {}, resource: 'theme:child:push'}]})}
+        await expect(cmd.testCaptureBeforePushState(fakeProvider({}), rootDir)).rejects.toThrow('Run `lps theme child pull` to keep the change')
+      })
+
+      it('only warns about the drift on a dry run', async () => {
+        const cmd = make(true, SITE)
+        cmd.setRootDir(rootDir)
+        cmd.setId('snippet:push')
+        const warn = vi.spyOn(cmd, 'warn').mockReturnValue(cmd as never)
+        ;(cmd as unknown as {wpClient: unknown}).wpClient = {get: logged({})}
+        await expect(cmd.testCaptureBeforePushState(fakeProvider({}), rootDir)).resolves.toBeUndefined()
+        expect(warn).toHaveBeenCalledWith('Snippets changed on https://example.com since the last push. Run `lps snippet pull` to keep the change, or pass --overwrite.')
+      })
+
+      it('asks in a terminal before overwriting the drift', async () => {
+        interactive.value = true
+        vi.mocked(confirm).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+        const declined = await ci({get: logged({})})
+        await expect(declined.promise).rejects.toThrow('Aborted.')
+        expect(declined.warn).toHaveBeenCalledWith(expect.stringContaining('since the last push.'))
+        expect(confirm).toHaveBeenCalledWith({default: false, message: 'Overwrite those changes?'})
+
+        await expect((await ci({get: logged({})})).promise).resolves.toBeDefined()
+      })
+
+      it('says why it cannot check the push log', async () => {
+        await expect((await ci({get: async () => ({resources: 'x'})})).promise).rejects.toThrow(
+          'https://example.com cannot be checked for changes made outside Loopress: the push log has an unexpected format. Update Loopress Full, or pass --overwrite.',
+        )
+        await expect((await ci({get: log(undefined)})).promise).rejects.toThrow(
+          'https://example.com cannot be checked for changes made outside Loopress: the push log does not report changes made on the site. Update Loopress Full, or pass --overwrite.',
+        )
+      })
+
+      it('asks the push log once, within 5 seconds', async () => {
+        const get = vi.fn(log(false))
+        await (await ci({get})).promise
+        expect(get).toHaveBeenCalledWith('loopress/v1/pushes', {timeoutMs: 5000})
+      })
+
+      it('refuses when the local files cannot be read for the check', async () => {
+        const cmd = make(false, SITE)
+        cmd.setRootDir(rootDir)
+        cmd.setId('snippet:push')
+        ;(cmd as unknown as {wpClient: unknown}).wpClient = {get: logged({})}
+        const provider = fakeProvider({
+          async local() {
+            throw new Error('boom')
+          },
+        })
+        await expect(cmd.testCaptureBeforePushState(provider, rootDir)).rejects.toThrow(
+          'Could not check for changes made on https://example.com outside Loopress: boom. Retry, or pass --overwrite.',
+        )
+      })
+
       describe('with a snapshot on the site', () => {
         const row = (after: Record<string, unknown>) => ({after, before: {}, createdAt: '2026-11-29T10:00:00Z', id: 4, payload: null, resource: 'snippet'})
         const site = (after: Record<string, unknown>) => async (path: string) =>
@@ -567,6 +651,63 @@ describe('PushCommand', () => {
       expect(remote).toHaveBeenCalledOnce()
       const [snapshot] = await listSnapshots(rootDir, 'snippet', 'test')
       expect(snapshot?.environment).toBe('test')
+    })
+
+    it('writeAfterPushSnapshot records a menu by its bare slug, every other resource by its id', async () => {
+      const cmd = makeWithClient(false, SITE)
+      const after = new Map<string, unknown>([['location/primary', {}], ['menu/main', {}]])
+      const menu = {...fakeProvider({remote: async () => after}), resource: 'menu'}
+      await cmd.testWriteAfterPushSnapshot(menu, rootDir, new Map())
+      expect((await readLastSeen(rootDir, 'menu', 'test'))?.keys).toEqual(new Set(['location/primary', 'main']))
+
+      await cmd.testWriteAfterPushSnapshot(fakeProvider({remote: async () => new Map([['menu/x', {}]])}), rootDir, new Map())
+      expect((await readLastSeen(rootDir, 'snippet', 'test'))?.keys).toEqual(new Set(['menu/x']))
+    })
+
+    it('readStateForSnapshot reads the site with no directory, and passes its warnings on', async () => {
+      const cmd = makeWithClient(false, SITE)
+      const warn = vi.spyOn(cmd, 'warn').mockImplementation((input) => input)
+      const remote = vi.fn(async (_wp: unknown, onWarn: (message: string) => void, dir: string) => {
+        onWarn(`read ${dir || 'nothing'}`)
+        return new Map([['a', 1]])
+      })
+      const read = (cmd as unknown as {readStateForSnapshot(p: ResourceStateProvider): Promise<ResourceState | undefined>}).readStateForSnapshot.bind(cmd)
+
+      expect(await read({...fakeProvider({}), remote})).toEqual(new Map([['a', 1]]))
+      expect(warn).toHaveBeenCalledWith('read nothing')
+    })
+
+    it('readStateForSnapshot only warns when the site cannot be read, and reads nothing on a dry run', async () => {
+      const read = async (cmd: TestPush) => (cmd as unknown as {readStateForSnapshot(p: ResourceStateProvider): Promise<ResourceState | undefined>}).readStateForSnapshot(
+        fakeProvider({
+          async remote() {
+            throw new Error('down')
+          },
+        }),
+      )
+      const cmd = makeWithClient(false, SITE)
+      const warn = vi.spyOn(cmd, 'warn').mockImplementation((input) => input)
+      expect(await read(cmd)).toBeUndefined()
+      expect(warn).toHaveBeenCalledWith('Could not read remote state for a rollback snapshot: down')
+
+      const dry = makeWithClient(true, SITE)
+      const dryWarn = vi.spyOn(dry, 'warn').mockImplementation((input) => input)
+      expect(await read(dry)).toBeUndefined()
+      expect(dryWarn).not.toHaveBeenCalled()
+    })
+
+    it('idsFromElsewhere is true only before the first push to this environment, never with --overwrite', async () => {
+      const cmd = makeWithClient(false, SITE)
+      cmd.setRootDir(rootDir)
+      const check = async () => (cmd as unknown as {idsFromElsewhere(resource: string): Promise<boolean>}).idsFromElsewhere('snippet')
+      expect(await check()).toBe(true)
+
+      cmd.setOverwrite(true)
+      expect(await check()).toBe(false)
+
+      cmd.setOverwrite(false)
+      await writeSnapshot({afterState: new Map(), beforeState: new Map(), environment: 'test', resource: 'snippet', rootDir})
+      expect(await check()).toBe(false)
     })
 
     it('writeAfterPushSnapshot does nothing on a dry run', async () => {

@@ -506,4 +506,127 @@ describe('validateLocal', () => {
 
     expect((await validateLocal(dir)).problems).toEqual([])
   })
+
+  it('reads the snippets from the legacy "snippetsDir" setting', async () => {
+    write('loopress.json', JSON.stringify({snippetsDir: 'snips'}))
+    write('snips/7-x.php', '<?php')
+    write('snips/7-x.json', JSON.stringify({type: 'ruby'}))
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toContainEqual({file: join(dir, 'snips', '7-x.json'), message: '"type": "ruby" is not one of css, html, js, php, text'})
+  })
+
+  it('flags a snippet sidecar that is not a JSON object', async () => {
+    write('snippets/7-x.php', '<?php')
+    write('snippets/7-x.json', '"x"')
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toContainEqual({file: join(dir, 'snippets', '7-x.json'), message: 'expected a JSON object'})
+  })
+
+  it('reads the resource directories under rootDir, with their overrides', async () => {
+    write('loopress.json', JSON.stringify({cptDir: 'types', rootDir: 'site'}))
+    write('site/types/book.json', '[]')
+    write('cpt/ignored.json', '[]')
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toEqual([{file: join(dir, 'site', 'types', 'book.json'), message: 'expected a JSON object'}])
+  })
+
+  it('counts and checks the blocks', async () => {
+    write('blocks/card/block.json', JSON.stringify({name: 'loopress/card', title: 'Card'}))
+    write('blocks/card/render.php', '<?php echo 1;')
+
+    const result = await validateLocal(dir)
+
+    expect(result).toEqual({checked: 2, problems: [], valid: true, warnings: []})
+  })
+
+  it('reports a block problem', async () => {
+    write('blocks/card/block.json', JSON.stringify({name: 'loopress/card', title: 'Card'}))
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toEqual([{file: join(dir, 'blocks', 'card'), message: 'render.php is missing'}])
+  })
+
+  it('counts a composer.json', async () => {
+    write('composer.json', JSON.stringify({require: {php: '^8.1'}}))
+
+    expect(await validateLocal(dir)).toEqual({checked: 2, problems: [], valid: true, warnings: []})
+  })
+
+  it.each([['"prod"'], ['[]']])('flags environments that is not an object: %s', async (environments) => {
+    write('loopress.json', `{"environments": ${environments}}`)
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toEqual([{file: 'loopress.json', message: '"environments" must be an object of environment name -> settings'}])
+    expect(result.warnings).toEqual([])
+  })
+
+  it('has nothing to warn about when no environment excludes anything', async () => {
+    write('loopress.json', JSON.stringify({environments: {production: {}}}))
+
+    expect(await validateLocal(dir)).toEqual({checked: 1, problems: [], valid: true, warnings: []})
+  })
+
+  it('warns about an exclude glob under a rootDir that does not exist', async () => {
+    write('loopress.json', JSON.stringify({environments: {production: {exclude: ['cpt/*.json']}}, rootDir: 'missing'}))
+
+    const result = await validateLocal(dir)
+
+    expect(result.warnings).toEqual([{file: 'loopress.json', message: 'environments.production.exclude: "cpt/*.json" matches no file'}])
+  })
+
+  it.each(['node_modules', '.git'])('does not match an exclude glob against files under %s', async (skipped) => {
+    write(`${skipped}/cpt/books.json`, '{}')
+    write('cpt/games.json', '{}')
+    write('loopress.json', JSON.stringify({environments: {production: {exclude: ['**/books.json', 'cpt/games.json']}}}))
+
+    const result = await validateLocal(dir)
+
+    expect(result.warnings).toEqual([{file: 'loopress.json', message: 'environments.production.exclude: "**/books.json" matches no file'}])
+  })
+
+  it('flags a pattern file name push would refuse', async () => {
+    write('patterns/Bad Name.html', '<!--\ntitle: Hero\n-->\n<p>Hi</p>')
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toEqual([
+      expect.objectContaining({message: expect.stringContaining('the file name must be 1 to ')}),
+    ])
+  })
+
+  it('names the pattern file in a pattern problem', async () => {
+    write('patterns/bad.html', '<!--\ninserter: maybe\n-->\n')
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toEqual([{file: join(dir, 'patterns', 'bad.html'), message: expect.any(String)}])
+  })
+
+  it.each([['"loopress-api/v1"'], ['[]']])('flags an api setting that is not an object: %s', async (api) => {
+    write('loopress.json', `{"api": ${api}}`)
+
+    expect((await validateLocal(dir)).problems).toEqual([{file: 'loopress.json', message: '"api" must be an object like {"namespace": "loopress-api/v1"}'}])
+  })
+
+  it('names every unknown key under api, singular or plural', async () => {
+    write('loopress.json', JSON.stringify({api: {base: 'x'}}))
+    expect((await validateLocal(dir)).problems).toEqual([{file: 'loopress.json', message: '"api" has unknown key: base (only "namespace" is supported)'}])
+
+    write('loopress.json', JSON.stringify({api: {base: 'x', version: 2}}))
+    expect((await validateLocal(dir)).problems).toEqual([{file: 'loopress.json', message: '"api" has unknown keys: base, version (only "namespace" is supported)'}])
+  })
+
+  it('accepts an api object without a namespace', async () => {
+    write('loopress.json', JSON.stringify({api: {}}))
+
+    expect((await validateLocal(dir)).problems).toEqual([])
+  })
 })
