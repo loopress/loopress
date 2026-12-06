@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-return -- JSON.parse returns any, it is only snapshotted */
 import {readdirSync} from 'node:fs'
 import {dirname, join, relative, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -31,7 +30,7 @@ type CommandStatics = {
 
 // Flags carry functions (parsers, defaults): keep what a user sees in `--help`.
 function describeFlag(flag: unknown): unknown {
-  return JSON.parse(JSON.stringify(flag, (_key, value) => (typeof value === 'function' ? '[fn]' : value)))
+  return JSON.parse(JSON.stringify(flag, (_key, value: unknown) => (typeof value === 'function' ? '[fn]' : value)))
 }
 
 // Pins the user-facing text of every command (help output, aliases, flags), so a reworded

@@ -7,8 +7,7 @@ import {openBrowser} from '../../src/lib/open-browser.js'
 vi.mock('../../src/lib/open-browser.js', () => ({openBrowser: vi.fn()}))
 
 /** Start a callback wait whose handler resolves as soon as it sees a `token` query param. */
-// eslint-disable-next-line @typescript-eslint/promise-function-async -- callers want the pending handle, not an awaited value
-function startTokenWait(): Promise<{token: string}> {
+async function startTokenWait(): Promise<{token: string}> {
   return waitForLocalCallback<{token: string}>({
     allowedOrigins: ['https://relay.example'],
     buildUrl: (base, state) => `${base}/callback?state=${state}`,
@@ -21,8 +20,7 @@ function startTokenWait(): Promise<{token: string}> {
 
       resolveWithPage('<html>ok</html>', {token})
     },
-    // eslint-disable-next-line unicorn/no-useless-undefined -- `() => undefined` is the only no-op form object-shorthand and strict-void-return both accept
-    log: () => undefined,
+    log: vi.fn<(message: string) => void>(),
     openingMessage: '',
     timeoutMessage: 'timed out',
   })
@@ -80,18 +78,16 @@ describe('waitForLocalCallback', () => {
   })
 
   describe('other callback outcomes', () => {
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- callers want the pending handle
-    function startWait<T>(
+    async function startWait<T>(
       handleRequest: (url: URL, helpers: CallbackHelpers<T>) => void,
       extra: {callbackHost?: string; log?: (m: string) => void; timeoutMs?: number} = {},
-    ) {
+    ): Promise<T> {
       return waitForLocalCallback<T>({
         ...extra,
         allowedOrigins: ['https://relay.example'],
         buildUrl: (base, state) => `${base}/callback?state=${state}`,
         handleRequest,
-        // eslint-disable-next-line unicorn/no-useless-undefined -- same no-op stub as above
-        log: extra.log ?? (() => undefined),
+        log: extra.log ?? vi.fn<(message: string) => void>(),
         openingMessage: 'Opening your browser...',
         timeoutMessage: 'timed out',
       })
@@ -190,8 +186,8 @@ describe('waitForLocalCallback', () => {
 
     it('wraps a non-Error thrown by the handler into an Error', async () => {
       const result = startWait(() => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error -- the case under test
-        throw 'plain string'
+        const notAnError: unknown = 'plain string'
+        throw notAnError
       })
       const callbackUrl = await openedCallbackUrl()
 

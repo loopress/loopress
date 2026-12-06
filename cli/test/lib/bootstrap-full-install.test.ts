@@ -41,8 +41,7 @@ describe('bootstrapLoopressFull', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    // eslint-disable-next-line sonarjs/publicly-writable-directories -- mocked return value, never written to disk
-    downloadLatestFullZipMock.mockResolvedValue('/tmp/lps-loopress-full-xyz/loopress-full.zip')
+    downloadLatestFullZipMock.mockResolvedValue('/fake/lps-loopress-full-xyz/loopress-full.zip')
     createTempAdminMock.mockResolvedValue(admin)
     deleteTempAdminMock.mockResolvedValue(undefined)
   })
@@ -68,8 +67,7 @@ describe('bootstrapLoopressFull', () => {
     expect(page.goto).toHaveBeenNthCalledWith(2, 'https://example.com/wp-admin/plugin-install.php?tab=upload', {
       waitUntil: 'domcontentloaded',
     })
-    // eslint-disable-next-line sonarjs/publicly-writable-directories -- fixture data, never written to disk
-    expect(page.setInputFiles).toHaveBeenCalledWith('#pluginzip', '/tmp/lps-loopress-full-xyz/loopress-full.zip')
+    expect(page.setInputFiles).toHaveBeenCalledWith('#pluginzip', '/fake/lps-loopress-full-xyz/loopress-full.zip')
     expect(page.click).toHaveBeenCalledWith('input[name="install-plugin-submit"]')
 
     expect(page.waitForSelector).toHaveBeenCalledWith('a[href*="action=activate"]', {timeout: 15_000})
@@ -89,7 +87,7 @@ describe('bootstrapLoopressFull', () => {
     const error = (await bootstrapLoopressFull(wp, 'https://example.com', log).catch((error_: unknown) => error_)) as Error
 
     expect(error.message).toMatch(
-      /Could not install Loopress Full automatically\..*upload \/tmp\/lps-loopress-full-xyz\/loopress-full\.zip at https:\/\/example\.com\/wp-admin\/plugin-install\.php\?tab=upload/su,
+      /Could not install Loopress Full automatically\..*upload \/fake\/lps-loopress-full-xyz\/loopress-full\.zip at https:\/\/example\.com\/wp-admin\/plugin-install\.php\?tab=upload/su,
     )
     expect(error.cause).toBeInstanceOf(Error)
     expect((error.cause as Error).message).toBe('No local browser found.')

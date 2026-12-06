@@ -1,5 +1,6 @@
 import got, {type Got} from 'got'
 
+import {parseResponseBody} from './json-contract.js'
 import {errorMessage, isRecord} from './narrow.js'
 import {withSpinner} from './spinner.js'
 import {parseBody, REQUEST_TIMEOUT_MS, responseOf} from './wp-client.js'
@@ -42,9 +43,7 @@ export class ApiClient {
   private async request<T>(method: HttpMethod, path: string, json?: Record<string, unknown>): Promise<T> {
     try {
       const response = await withSpinner('Waiting for the Loopress API', () => this.client(path, {json, method}))
-      // The API contract boundary: each endpoint's shape is the caller's `T`, not checked here.
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-      return (response.body ? JSON.parse(response.body) : undefined) as T
+      return parseResponseBody<T>(response.body)
     } catch (error) {
       throw new Error(formatApiError(error, `${this.baseUrl}/${path}`, this.timeoutMs), {cause: error})
     }

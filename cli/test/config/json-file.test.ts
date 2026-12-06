@@ -22,8 +22,8 @@ describe('json-file', () => {
       const filePath = join(dir, 'auth.json')
       writeJsonFileAtomic(filePath, {token: 'secret'})
 
-      // eslint-disable-next-line no-bitwise -- masking to the permission bits is the standard way to read a file mode
-      const mode = statSync(filePath).mode & 0o777
+      // The permission bits are the mode's last three octal digits.
+      const mode = statSync(filePath).mode % 0o1000
       expect(mode).toBe(0o600)
       expect(JSON.parse(readFileSync(filePath, 'utf8'))).toEqual({token: 'secret'})
     })

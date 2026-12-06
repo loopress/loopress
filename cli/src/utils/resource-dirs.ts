@@ -30,6 +30,13 @@ export const RESOURCE_DIR_DEFAULTS = {
 
 export type ResourceDirKind = keyof typeof RESOURCE_DIR_DEFAULTS
 
+function isResourceDirKind(key: string): key is ResourceDirKind {
+  return Object.hasOwn(RESOURCE_DIR_DEFAULTS, key)
+}
+
+// Object.keys() is typed string[] even on an `as const` object: narrowed back to its own keys.
+export const RESOURCE_DIR_KINDS: ResourceDirKind[] = Object.keys(RESOURCE_DIR_DEFAULTS).filter((key) => isResourceDirKind(key))
+
 const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   acf: 'acfDir',
   apps: 'appDir',

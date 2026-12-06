@@ -62,8 +62,8 @@ const COLUMNS = ['pull', 'push', 'diff'] as const
 type Row = {cells: Record<string, string>; name: string}
 
 function stripLinks(cell: string): string {
-  // eslint-disable-next-line sonarjs/super-linear-regex -- negated classes, no overlap, input is one table cell
-  return cell.replaceAll(/\[([^\]]*)\]\([^)]*\)/gu, '$1').trim()
+  // `[text](url)` keeps its text: the `](url)` part, then the `[`, are dropped.
+  return cell.replaceAll(/\]\([^)]*\)/gu, '').replaceAll('[', '').trim()
 }
 
 function splitRow(line: string): string[] {

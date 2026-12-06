@@ -434,20 +434,23 @@ function sharedFailure(errors: Array<string | undefined>): string | undefined {
 // resource comparison. Every other call goes to `wp` unchanged.
 export function sharedReads(wp: WpClient): WpClient {
   const reads = new Map<string, Promise<unknown>>()
-  // `Object.create` keeps every other WpClient method, bound to `wp`'s own state.
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-  const shared = Object.create(wp) as WpClient
-  shared.get = async <T>(path: string, options?: Parameters<WpClient['get']>[1]): Promise<T> => {
-    if (options !== undefined) return wp.get<T>(path, options)
+  const get = async (path: string, options?: Parameters<WpClient['get']>[1]): Promise<unknown> => {
+    if (options !== undefined) return wp.get(path, options)
     let read = reads.get(path)
     if (read === undefined) {
-      read = wp.get<T>(path)
+      read = wp.get(path)
       reads.set(path, read)
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the same path yields the same T
-    return read as Promise<T>
+    return read
   }
 
-  return shared
+  // Every other WpClient method goes to `wp` itself, with its own state.
+  return new Proxy(wp, {
+    get(target, property, receiver) {
+      if (property === 'get') return get
+      const value: unknown = Reflect.get(target, property, receiver)
+      return value
+    },
+  })
 }

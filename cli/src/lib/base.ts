@@ -3,6 +3,7 @@ import {Command, Flags} from '@oclif/core'
 import {Listr} from 'listr2'
 import {mkdir, rm} from 'node:fs/promises'
 import {dirname, join, resolve} from 'node:path'
+import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
 import {type EnvironmentConfig} from '../types/config.js'
@@ -26,12 +27,17 @@ import {writeSnapshot} from './snapshot-store.js'
 import {withoutSpinner} from './spinner.js'
 import {WpClient} from './wp-client.js'
 
-type ParsedBaseFlags = {
-  'dry-run'?: boolean
-  env?: string
-  overwrite?: boolean
-  'production-confirmed'?: boolean
-  yes?: boolean
+const BASE_FLAGS = z.object({
+  'dry-run': z.boolean().optional(),
+  env: z.string().optional(),
+  overwrite: z.boolean().optional(),
+  'production-confirmed': z.boolean().optional(),
+  yes: z.boolean().optional(),
+})
+
+// oclif types `this.ctor` as the base `typeof Command`: narrowed back to the LoopressCommand it is.
+function isLoopressCommandClass(ctor: typeof Command): ctor is typeof LoopressCommand {
+  return ctor.prototype instanceof LoopressCommand
 }
 
 // Listr's default renderer wraps every label to the terminal width, so a terminal reporting no
@@ -209,17 +215,16 @@ export abstract class LoopressCommand extends Command {
   override async init(): Promise<void> {
     await super.init()
 
-    // oclif types `this.ctor` as the base `typeof Command`, and parse() can't infer flags from a
-    // runtime-chosen subclass: both casts state what every LoopressCommand subclass declares.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-    const {flags} = (await this.parse({
-      args: this.ctor.args,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-      baseFlags: (this.ctor as typeof LoopressCommand).baseFlags,
-      enableJsonFlag: this.ctor.enableJsonFlag,
-      flags: this.ctor.flags,
-      strict: this.ctor.strict,
-    })) as unknown as {flags: ParsedBaseFlags}
+    const {ctor} = this
+    const {flags: parsed} = await this.parse({
+      args: ctor.args,
+      baseFlags: ctor.baseFlags,
+      enableJsonFlag: ctor.enableJsonFlag,
+      flags: ctor.flags,
+      strict: ctor.strict,
+    })
+    // parse() can't infer flags from a runtime-chosen subclass: read back the base flags it declares.
+    const flags = BASE_FLAGS.parse(parsed)
 
     this.dryRun = Boolean(flags['dry-run'])
     this.yes = Boolean(flags.yes)
@@ -228,8 +233,7 @@ export abstract class LoopressCommand extends Command {
     this.localConfig = await readLocalConfig()
     this.requestedEnv = flags.env
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-    if ((this.ctor as typeof LoopressCommand).optionalEnvironment && !flags.env) {
+    if (isLoopressCommandClass(ctor) && ctor.optionalEnvironment && !flags.env) {
       try {
         const resolved = this.resolveEnvironment(flags.env)
         this.siteConfig = resolved.env
@@ -248,8 +252,7 @@ export abstract class LoopressCommand extends Command {
       config: this.localConfig,
       cwd: process.cwd(),
       envName: this.siteConfig.name,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-      honors: (this.ctor as typeof LoopressCommand).honorsExclude,
+      honors: isLoopressCommandClass(ctor) && ctor.honorsExclude,
     })
 
     await this.maybeAutoRotate()
@@ -338,15 +341,14 @@ export abstract class LoopressCommand extends Command {
     await withoutSpinner(async () => {
       await new Listr(
         items.map((item) => ({
-          async task(_ctx, task) {
+          // Typed by what it uses: the wrapper Listr passes depends on the renderer chosen at runtime.
+          async task(_ctx: unknown, task: {output: string}) {
             await options.write(item, dir)
             task.output = `Pulled: ${options.title(item)}`
           },
           title: `Pull ${options.title(item)}`,
         })),
-        // Listr types the task wrapper per renderer, a union of renderer names does not fit it.
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- Listr ties the task wrapper type to one renderer
-        {renderer: listrRenderer(this.jsonEnabled()) as 'default'},
+        {renderer: listrRenderer(this.jsonEnabled())},
       ).run()
     })
 

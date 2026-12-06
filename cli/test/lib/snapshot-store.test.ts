@@ -28,12 +28,7 @@ describe('snapshot-store', () => {
   it('round-trips a ResourceState through stateToRecord/recordToState', () => {
     // Built out of insertion order, on purpose: two snapshots of an equivalent Map must
     // serialize identically regardless of iteration order.
-    /* eslint-disable perfectionist/sort-maps -- the out-of-order insertion is the point */
-    const state = new Map<string, unknown>([
-      ['2', {name: 'b'}],
-      ['1', {name: 'a'}],
-    ])
-    /* eslint-enable perfectionist/sort-maps */
+    const state = new Map<string, unknown>([['1', {name: 'a'}], ['2', {name: 'b'}]])
 
     const record = stateToRecord(state)
 
@@ -115,8 +110,7 @@ describe('snapshot-store', () => {
 
     const remaining = await listSnapshots(rootDir, 'snippet', 'staging')
 
-    // eslint-disable-next-line unicorn/no-array-reverse -- toReversed() needs an ES2023 lib target this package doesn't use
-    expect(remaining.map((s) => s.id)).toEqual([...ids].reverse().slice(0, 3))
+    expect(remaining.map((s) => s.id)).toEqual(ids.toReversed().slice(0, 3))
   })
 
   it('skips a corrupted snapshot file instead of failing the whole listing', async () => {

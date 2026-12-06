@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/max-nested-calls -- each provider with its own recorder */
 import {mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -143,7 +142,8 @@ describe('resource state providers', () => {
         post: async (path: string) => record('post', path),
       }
       try {
-        await provider.remote(wp as never, () => {}, mkdtempSync(join(tmpdir(), 'lps-rs-')))
+        const dir = mkdtempSync(join(tmpdir(), 'lps-rs-'))
+        await provider.remote(wp as never, () => {}, dir)
       } catch {
         calls.push('(throws on an empty site)')
       }

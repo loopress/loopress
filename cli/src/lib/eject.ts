@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/no-incorrect-template-string-interpolation -- this file writes PHP: `{$name}` is PHP string interpolation, not a mistyped `${name}` */
 import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {basename, join, resolve} from 'node:path'

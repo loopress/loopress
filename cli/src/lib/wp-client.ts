@@ -1,6 +1,7 @@
 import got, {type Got} from 'got'
 import {Buffer} from 'node:buffer'
 
+import {parseResponseBody} from './json-contract.js'
 import {causeOf, errorCode, isRecord} from './narrow.js'
 import {withSpinner} from './spinner.js'
 
@@ -108,9 +109,7 @@ export class WpClient {
       const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
         this.client(path, {json, method, timeout: {request: timeoutMs}}),
       )
-      // The REST contract boundary: each endpoint's shape is the caller's `T`, not checked here.
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-      return (response.body ? JSON.parse(response.body) : undefined) as T
+      return parseResponseBody<T>(response.body)
     } catch (error) {
       throw new Error(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs), {cause: error})
     }

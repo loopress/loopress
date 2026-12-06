@@ -16,6 +16,7 @@ import {withCloudBudget} from './cloud-budget.js'
 import {type ResourceState} from './diff-state.js'
 import {environmentUrlWarnings, type ScannedItem} from './environment-urls.js'
 import {heldBackPaths} from './exclude.js'
+import {findExecutable} from './executable.js'
 import {guardProductionPush} from './guard-production-push.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
@@ -32,9 +33,10 @@ type PushLogEntry = {drift?: boolean | null; lastPush?: {appPassword?: null | st
 // The Git state the deployment record carries: the HEAD commit, its subject line and whether the
 // working tree has uncommitted changes. Empty outside a Git repository (or without git), so nothing is sent then.
 function gitState(): {commit?: string; commitSubject?: string; dirty?: boolean} {
+  const gitPath = findExecutable('git')
+  if (gitPath === undefined) return {}
   try {
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- git is resolved from PATH like in every dev tool
-    const git = (args: string[]) => execFileSync('git', args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000}).trim()
+    const git = (args: string[]) => execFileSync(gitPath, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000}).trim()
     const commit = git(['rev-parse', 'HEAD'])
     if (!commit) return {}
     // The api caps the subject at 255 characters and rejects the whole record above it.

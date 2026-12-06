@@ -1,16 +1,12 @@
 import {Flags, ux} from '@oclif/core'
-import ttyTableModule, {type Header} from 'tty-table'
+import {type Header} from 'tty-table'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {withSpinner} from '../../lib/spinner.js'
+import {ttyTable} from '../../lib/tty-table.js'
 import {type ListedOption, OPTIONS_ENDPOINT} from '../../utils/option-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
-// tty-table 7 ships CJS-flavored typings (`types` before `import` in its exports map), so under
-// Node16 resolution TS types the default import as the whole CJS namespace, while at runtime the
-// ESM build's default export is the factory itself (it exports no named `Table`).
-// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-const ttyTable = ttyTableModule as unknown as typeof ttyTableModule.default
 
 // Same green/yellow pairing drives both SOURCE? and PLUGIN, so a row's whole "where did this come
 // from" story reads as one color at a glance instead of requiring the "?" to be spotted in text.

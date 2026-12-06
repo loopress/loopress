@@ -37,8 +37,9 @@ export type StateDiff = {
 const MAX_VALUE_LENGTH = 200
 
 function formatValue(value: unknown): string {
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- typed as string, but JSON.stringify returns undefined for `undefined` (a removed field)
-  const text = JSON.stringify(value) ?? String(value)
+  // JSON.stringify gives undefined, despite its string type, for `undefined` (a removed field), a function or a symbol.
+  const unserializable = value === undefined || typeof value === 'function' || typeof value === 'symbol'
+  const text = unserializable ? String(value) : JSON.stringify(value)
   return text.length > MAX_VALUE_LENGTH ? `${text.slice(0, MAX_VALUE_LENGTH - 1)}…` : text
 }
 
