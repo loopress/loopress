@@ -147,14 +147,16 @@ export abstract class LoopressCommand extends Command {
   // failure only warns, the pull itself is done.
   protected async commitLastSeen(dir: string): Promise<void> {
     const rootDir = resolve(process.cwd(), this.rootDir)
-    for (const [resource, {extraStateIds, keys, scope}] of this.pendingSeen) {
-      try {
-        const state = await this.writtenState(rootDir, resource, dir, {extraStateIds, keys, scope})
-        await writeLastSeen(rootDir, resource, this.siteConfig.name, {keys, state, ...(scope && {scope})})
-      } catch (error) {
-        this.warn(`Could not record what ${this.siteConfig.url} holds for ${resource}: ${error instanceof Error ? error.message : String(error)}`)
-      }
-    }
+    await Promise.all(
+      [...this.pendingSeen].map(async ([resource, {extraStateIds, keys, scope}]) => {
+        try {
+          const state = await this.writtenState(rootDir, resource, dir, {extraStateIds, keys, scope})
+          await writeLastSeen(rootDir, resource, this.siteConfig.name, {keys, state, ...(scope && {scope})})
+        } catch (error) {
+          this.warn(`Could not record what ${this.siteConfig.url} holds for ${resource}: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }),
+    )
 
     this.pendingSeen.clear()
   }

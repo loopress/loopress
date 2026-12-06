@@ -40,13 +40,13 @@ async function probe(target: string): Promise<SmokeCheck> {
 async function probeAll(targets: string[]): Promise<SmokeCheck[]> {
   const results: SmokeCheck[] = []
   let next = 0
-  const worker = async () => {
-    for (const [index, target] of targets.entries()) {
-      if (index < next) continue
-      next = index + 1
-      // eslint-disable-next-line no-await-in-loop -- each worker takes the next URL once its request ends
-      results[index] = await probe(target)
-    }
+  // Each worker takes the next URL once its request ends.
+  const worker = async (): Promise<void> => {
+    const index = next++
+    const target = targets[index]
+    if (target === undefined) return
+    results[index] = await probe(target)
+    await worker()
   }
 
   await Promise.all(Array.from({length: Math.min(PARALLEL_REQUESTS, targets.length)}, worker))

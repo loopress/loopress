@@ -9,17 +9,21 @@ const CHANNELS = ['chrome', 'msedge', 'chromium'] as const
  * make, so there's nothing a visible window would let anyone do differently.
  */
 export async function launchLocalBrowser(): Promise<Browser> {
-  let lastError: unknown
-
-  for (const channel of CHANNELS) {
+  const launchFrom = async (index: number, lastError?: unknown): Promise<Browser> => {
+    const channel = CHANNELS[index]
+    if (channel === undefined) throw noBrowser(lastError)
     try {
       return await chromium.launch({channel, headless: true})
     } catch (error) {
-      lastError = error
+      return launchFrom(index + 1, error)
     }
   }
 
-  throw new Error(
+  return launchFrom(0)
+}
+
+function noBrowser(lastError: unknown): Error {
+  return new Error(
     'No local Chrome, Edge, or Chromium install found. Install one of these browsers to install Loopress Full automatically, or install it manually from wp-admin.',
     {cause: lastError},
   )

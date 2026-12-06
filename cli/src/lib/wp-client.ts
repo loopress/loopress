@@ -73,23 +73,20 @@ export class WpClient {
   async getAll<T>(path: string, options?: RequestOptions & {perPage?: number}): Promise<T[]> {
     const perPage = options?.perPage ?? 100
     const separator = path.includes('?') ? '&' : '?'
-    const all: T[] = []
-
-    for (let page = 1; ; page += 1) {
+    const from = async (page: number): Promise<T[]> => {
       let batch: T[]
       try {
         batch = await this.get<T[]>(`${path}${separator}per_page=${perPage}&page=${page}`, options)
       } catch (error) {
-        if (isInvalidPageNumber(error)) break
+        if (isInvalidPageNumber(error)) return []
         throw error
       }
 
-      if (!Array.isArray(batch) || batch.length === 0) break
-      all.push(...batch)
-      if (batch.length < perPage) break
+      if (!Array.isArray(batch) || batch.length === 0) return []
+      return batch.length < perPage ? batch : [...batch, ...(await from(page + 1))]
     }
 
-    return all
+    return from(1)
   }
 
   async post<T = unknown>(path: string, json?: Record<string, unknown>, options?: RequestOptions): Promise<T> {

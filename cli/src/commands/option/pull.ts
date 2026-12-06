@@ -55,8 +55,8 @@ export default class Pull extends LoopressCommand {
     const refreshed: LocalOption[] = []
     const orphans: string[] = []
 
-    for (const option of tracked) {
-      const result = await this.pullOption(dir, option)
+    const pulled = await Promise.all(tracked.map(async (option) => ({option, result: await this.pullOption(dir, option)})))
+    for (const {option, result} of pulled) {
       if (result === null) {
         orphans.push(optionFileName(option.name))
       } else {

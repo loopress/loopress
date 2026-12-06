@@ -300,14 +300,10 @@ if (is_file(__DIR__ . '/vendor/autoload.php')) {
 // wp-content/loopress/lib/, autoloaded as LoopressLib\ (LoopressEnvironment): same prefix kept.
 async function readLib(ctx: Context): Promise<EjectFile[]> {
   const path = join(ctx.root, 'lib')
-  const files: EjectFile[] = []
-  for (const file of (await walkFiles(path)).toSorted((a, b) => a.localeCompare(b))) {
-    if (file === 'index.php' || !file.endsWith('.php') || file.split('/').some((part) => part.startsWith('.'))) continue
-    const raw = await readFile(join(path, file), 'utf8')
-    files.push({content: withAbspathGuard(raw), path: file})
-  }
-
-  return files
+  const names = (await walkFiles(path)).filter((file) => file !== 'index.php' && file.endsWith('.php') && file.split('/').every((part) => !part.startsWith('.')))
+  return Promise.all(
+    names.toSorted((a, b) => a.localeCompare(b)).map(async (file) => ({content: withAbspathGuard(await readFile(join(path, file), 'utf8')), path: file})),
+  )
 }
 
 function libSection(): string {
@@ -339,14 +335,33 @@ function routeFor(slug: string): string {
     .join('/')}`
 }
 
+// The files in name order, all read at once: each with its content, or the error that kept it from being read.
+function readSorted(path: string, names: string[]): Promise<Array<{error: unknown; file: string} | {file: string; raw: string}>> {
+  return Promise.all(
+    names.toSorted((a, b) => a.localeCompare(b)).map(async (file) => {
+      try {
+        return {file, raw: await readFile(join(path, file), 'utf8')}
+      } catch (error) {
+        return {error, file}
+      }
+    }),
+  )
+}
+
 async function readApi(ctx: Context): Promise<EjectedRoute[]> {
   const path = dir(ctx, 'route')
   const routes: EjectedRoute[] = []
   const seen = new Map<string, string>()
   const names = (await walkFiles(path)).filter((name) => name.endsWith('.php') && name !== 'index.php' && name.split('/').every((part) => !part.startsWith('.')))
-  for (const file of names.toSorted((a, b) => a.localeCompare(b))) {
+  for (const read of await readSorted(path, names)) {
+    const {file} = read
+    if ('error' in read) {
+      ctx.unsupported.push(`api/${file}: ${errorMessage(read.error)}`)
+      continue
+    }
+
     try {
-      const raw = await readFile(join(path, file), 'utf8')
+      const {raw} = read
       const lines = raw.split('\n').map((line) => line.trim())
       const classes = lines.map((line) => CLASS_LINE.exec(line)?.[1]).filter((name) => name !== undefined)
       if (classes.length !== 1) throw new Error(`expected exactly one class declaration, found ${classes.length}`)
@@ -510,12 +525,12 @@ async function readDeclared(ctx: Context, spec: DeclaredTypeSpec): Promise<Array
   const extension = fileExtension(spec)
   const items: Array<{args: DeclaredArgs; slug: string}> = []
   const names = (await walkFiles(path)).filter((name) => !name.includes('/') && name.endsWith(extension))
-  for (const file of names.toSorted((a, b) => a.localeCompare(b))) {
+  for (const read of await readSorted(path, names)) {
     try {
-      const raw = await readFile(join(path, file), 'utf8')
-      items.push(parseDeclaredFile(spec, join(path, file), raw))
+      if ('error' in read) ctx.unsupported.push(`${spec.dir}/${read.file}: ${errorMessage(read.error)}`)
+      else items.push(parseDeclaredFile(spec, join(path, read.file), read.raw))
     } catch (error) {
-      ctx.unsupported.push(`${spec.dir}/${file}: ${errorMessage(error)}`)
+      ctx.unsupported.push(`${spec.dir}/${read.file}: ${errorMessage(error)}`)
     }
   }
 
@@ -532,12 +547,12 @@ async function readHooks(ctx: Context): Promise<EjectedHook[]> {
   const path = dir(ctx, 'hooks')
   const hooks: EjectedHook[] = []
   const names = (await walkFiles(path)).filter((name) => name.endsWith('.php'))
-  for (const file of names.toSorted((a, b) => a.localeCompare(b))) {
+  for (const read of await readSorted(path, names)) {
     try {
-      const raw = await readFile(join(path, file), 'utf8')
-      hooks.push(ejectHookFile(file.slice(0, -'.php'.length), raw))
+      if ('error' in read) ctx.unsupported.push(`hooks/${read.file}: ${errorMessage(read.error)}`)
+      else hooks.push(ejectHookFile(read.file.slice(0, -'.php'.length), read.raw))
     } catch (error) {
-      ctx.unsupported.push(`hooks/${file}: ${errorMessage(error)}`)
+      ctx.unsupported.push(`hooks/${read.file}: ${errorMessage(error)}`)
     }
   }
 

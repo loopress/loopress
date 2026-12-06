@@ -7,16 +7,16 @@ const RETRYABLE_CODES = new Set(['EBUSY', 'EPERM'])
 // rename() fail with EPERM/EBUSY. Those clear within milliseconds, so retry a few times with a
 // growing delay before giving up. Other errors (ENOENT, EEXIST...) are thrown right away.
 export async function renameWithRetry(from: string, to: string, attempts = 5, baseDelayMs = 50): Promise<void> {
-  for (let attempt = 1; ; attempt++) {
+  const attempt = async (count: number): Promise<void> => {
     try {
-       
       await rename(from, to)
-      return
     } catch (error) {
       const code = error instanceof Error && 'code' in error ? String(error.code) : ''
-      if (!RETRYABLE_CODES.has(code) || attempt >= attempts) throw error
-       
-      await sleep(baseDelayMs * attempt)
+      if (!RETRYABLE_CODES.has(code) || count >= attempts) throw error
+      await sleep(baseDelayMs * count)
+      await attempt(count + 1)
     }
   }
+
+  await attempt(1)
 }

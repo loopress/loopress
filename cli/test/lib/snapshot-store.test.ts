@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {listSnapshots, readSnapshot, recordToState, stateToRecord, writeSnapshot} from '../../src/lib/snapshot-store.js'
+import {inSequence} from '../../src/utils/in-sequence.js'
 
 // Snapshot ids are millisecond timestamps; a couple of tests need two distinct ones to assert
 // ordering, so this nudges the clock forward between writes.
@@ -106,11 +107,11 @@ describe('snapshot-store', () => {
 
   it('prunes down to the retention limit, oldest first, on every write', async () => {
     const empty = new Map()
-    const ids: string[] = []
-    for (let index = 0; index < 5; index++) {
-      ids.push(await writeSnapshot({afterState: empty, beforeState: empty, environment: 'staging', resource: 'snippet', retain: 3, rootDir}))
+    const ids = await inSequence([1, 2, 3, 4, 5], async () => {
+      const id = await writeSnapshot({afterState: empty, beforeState: empty, environment: 'staging', resource: 'snippet', retain: 3, rootDir})
       await wait(2)
-    }
+      return id
+    })
 
     const remaining = await listSnapshots(rootDir, 'snippet', 'staging')
 
@@ -161,12 +162,10 @@ describe('snapshot-store', () => {
 
   it('prunes only the current environment, never another one sharing the same resource', async () => {
     const empty = new Map()
-    for (let index = 0; index < 3; index++) {
-       
+    await inSequence([1, 2, 3], async () => {
       await writeSnapshot({afterState: empty, beforeState: empty, environment: 'staging', resource: 'snippet', retain: 1, rootDir})
-       
       await wait(2)
-    }
+    })
 
     await writeSnapshot({afterState: empty, beforeState: empty, environment: 'production', resource: 'snippet', retain: 1, rootDir})
 

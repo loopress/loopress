@@ -71,17 +71,22 @@ async function detectWpVersion(siteUrl: string): Promise<string | undefined> {
     {pattern: /<meta name="generator" content="WordPress (\d+(?:\.\d+)*)/u, url: `${siteUrl}/`},
   ]
 
-  for (const {pattern, url} of sources) {
+  // In order, stopping at the first source that names a version.
+  const from = async (index: number): Promise<string | undefined> => {
+    const source = sources[index]
+    if (!source) return undefined
     try {
       const body = await withSpinner(`Checking ${siteUrl}`, () =>
-        got.get(url, {timeout: {request: REQUEST_TIMEOUT_MS}}).text(),
+        got.get(source.url, {timeout: {request: REQUEST_TIMEOUT_MS}}).text(),
       )
-      const version = pattern.exec(body)?.[1]
+      const version = source.pattern.exec(body)?.[1]
       if (version) return version
     } catch {
       // Feed disabled or page unreachable: try the next source.
     }
+
+    return from(index + 1)
   }
 
-  return undefined
+  return from(0)
 }

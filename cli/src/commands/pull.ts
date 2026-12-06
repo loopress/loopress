@@ -4,6 +4,7 @@ import {LoopressCommand} from '../lib/base.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../lib/capabilities.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
 import {errorMessage} from '../lib/narrow.js'
+import {inSequence} from '../utils/in-sequence.js'
 import {writeLocalConfig} from '../utils/loopress-config.js'
 import {pluralize} from '../utils/pluralize.js'
 import {projectUses, resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
@@ -79,18 +80,18 @@ export default class Pull extends LoopressCommand {
     this.guardLocalChanges(this.localChangePaths())
     // Before the targets: `plugin:pull` rewrites loopress.json from its own read of it.
     await this.recordRuntime(capabilities)
-    for (const target of PULL_TARGETS) {
+    await inSequence(PULL_TARGETS, async (target) => {
       const skipNote = target.commandId === 'theme:style:pull' ? await this.globalStylesSkipNote() : undefined
       if (skipNote) {
         this.log(`\n→ ${target.label}: ${skipNote}`)
         results.push({label: target.label, status: 'skipped'})
-        continue
+        return
       }
 
       const unavailable = this.unavailable(target, capabilities)
       if (unavailable) {
         results.push(unavailable)
-        continue
+        return
       }
 
       this.log(`\n→ Pulling ${target.label}...`)
@@ -104,7 +105,7 @@ export default class Pull extends LoopressCommand {
         this.log(`✗ ${target.label} failed: ${message}`)
         results.push({error: message, label: target.label, status: 'failed'})
       }
-    }
+    })
 
     if (this.failedCount > 0) {
       this.warnUnsupported()

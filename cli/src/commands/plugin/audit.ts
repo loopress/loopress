@@ -7,6 +7,7 @@ import {errorMessage, isRecord} from '../../lib/narrow.js'
 import {withSpinner} from '../../lib/spinner.js'
 import {type EnvironmentConfig} from '../../types/config.js'
 import {pinVersion, type PluginPin} from '../../types/plugin.js'
+import {inSequence} from '../../utils/in-sequence.js'
 import {compareVersions} from '../../utils/version.js'
 import {fetchPluginInfo} from '../../utils/wporg.js'
 
@@ -54,11 +55,12 @@ export default class Audit extends LoopressCommand {
 
     const advisories: Advisory[] = []
     const health: HealthNote[] = []
-    for (const [slug, pin] of Object.entries(manifest)) {
+    // One spinner at a time: they share the terminal line.
+    await inSequence(Object.entries(manifest), async ([slug, pin]) => {
       const found = await withSpinner(`Auditing ${slug}`, async () => this.auditOne(slug, pinVersion(pin)))
       advisories.push(...found.advisories)
       health.push(...found.health)
-    }
+    })
 
     // Print first: report() may set the exit code, and the console request must not delay the output.
     const result = this.report(advisories, health, slugs.length)

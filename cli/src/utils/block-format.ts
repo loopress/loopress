@@ -70,15 +70,20 @@ export async function readLocalBlocks(dir: string): Promise<{blocks: LocalBlock[
 
   const blocks: LocalBlock[] = []
   const problems: BlockProblem[] = []
-  for (const entry of entries.filter((candidate) => candidate.isDirectory()).toSorted((a, b) => a.name.localeCompare(b.name))) {
-    const slug = entry.name
-    const names = (await readdir(join(dir, slug), {withFileTypes: true}))
-      .filter((file) => file.isFile() && !file.name.startsWith('.'))
-      .map((file) => file.name)
-    const files: BlockFiles = Object.fromEntries(
-      await Promise.all(names.map(async (name) => [name, await readFile(join(dir, slug, name), 'utf8')] as const)),
-    )
+  const folders = entries.filter((candidate) => candidate.isDirectory()).toSorted((a, b) => a.name.localeCompare(b.name))
+  const read = await Promise.all(
+    folders.map(async ({name: slug}) => {
+      const names = (await readdir(join(dir, slug), {withFileTypes: true}))
+        .filter((file) => file.isFile() && !file.name.startsWith('.'))
+        .map((file) => file.name)
+      const files: BlockFiles = Object.fromEntries(
+        await Promise.all(names.map(async (name) => [name, await readFile(join(dir, slug, name), 'utf8')] as const)),
+      )
+      return {files, slug}
+    }),
+  )
 
+  for (const {files, slug} of read) {
     // Checked whole, then the environment's excluded files are dropped: a push keeps the site's
     // copy of those (see blockFilesToPush), a diff holds the block back.
     for (const message of blockProblems(slug, files)) problems.push({file: join(dir, slug), message})

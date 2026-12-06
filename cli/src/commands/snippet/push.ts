@@ -14,6 +14,7 @@ import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {type LoopressSnippetMetadata} from '../../types/snippet.generated.js'
 import {type Snippet} from '../../types/snippet.js'
+import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
 import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag} from '../../utils/snippet-format.js'
@@ -210,12 +211,11 @@ export default class Push extends PushCommand {
       }
     }
 
-    const done: PushedSnippet[] = []
-    for (const orphan of orphans) {
-      // eslint-disable-next-line no-await-in-loop -- one DELETE at a time, a failure stops the run with the rest untouched
+    // One DELETE at a time: a failure stops the run with the rest untouched.
+    const done = await inSequence(orphans, async (orphan) => {
       await this.wp.delete(`${SNIPPETS_ENDPOINT}/${orphan.id}`)
-      done.push(orphan)
-    }
+      return orphan
+    })
 
     this.log(`Pruned ${summary}`)
     return done

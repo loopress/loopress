@@ -8,6 +8,7 @@ import {isInteractive} from '../../lib/interactive.js'
 import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {isLocalEnvironment, WpClient} from '../../lib/wp-client.js'
 import {type InstalledPlugin, type WpNativePlugin} from '../../types/plugin.js'
+import {inSequence} from '../../utils/in-sequence.js'
 import {parseInstalledPlugins} from '../../utils/plugins.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {CHILD_THEME_SUFFIX, type WpThemeSupportInfo} from '../../utils/theme-styles-format.js'
@@ -128,15 +129,15 @@ export default class Copy extends LoopressCommand {
       const here = local.get(plugin.slug)
       return here && !here.active ? [here] : []
     })
-    for (const plugin of toActivate) {
+    await inSequence(toActivate, async (plugin) => {
       if (this.dryRun) {
         this.log(`[dry-run] Would activate ${plugin.slug}, active on ${from}.`)
-        continue
+        return
       }
 
       await this.wp.put(`wp/v2/plugins/${plugin.file}`, {status: 'active'})
       this.log(`Activated ${plugin.slug}, like on ${from}.`)
-    }
+    })
   }
 
   // Activates locally the theme active on <from>. When that is the Loopress child, not written
@@ -178,22 +179,15 @@ export default class Copy extends LoopressCommand {
     if (!isProceed) this.error('Aborted.')
   }
 
-  // Pages through the source, each page posted to the local site as is.
-  private async copy(kind: 'posts' | 'terms', source: WpClient): Promise<number> {
-    let count = 0
-    let after: null | number = 0
-    while (after !== null) {
-      const page: ContentPage = await source.get<ContentPage>(`loopress/v1/content/${kind}?after=${after}&limit=${BATCH_SIZE}`)
-      const {next, ...rows} = page
-      const batch = rows[kind]
-      // The local site is already emptied: a page without its list must stop the copy, not count as 0.
-      if (!Array.isArray(batch)) this.error(`${kind} page after ${after} from the source has no "${kind}" list.`)
-      count += batch.length
-      if (!this.dryRun) await this.wp.post(`loopress/v1/content/${kind}`, rows)
-      after = next
-    }
-
-    return count
+  // Pages through the source, each page posted to the local site as is, then the next one.
+  private async copy(kind: 'posts' | 'terms', source: WpClient, after = 0): Promise<number> {
+    const page: ContentPage = await source.get<ContentPage>(`loopress/v1/content/${kind}?after=${after}&limit=${BATCH_SIZE}`)
+    const {next, ...rows} = page
+    const batch = rows[kind]
+    // The local site is already emptied: a page without its list must stop the copy, not count as 0.
+    if (!Array.isArray(batch)) this.error(`${kind} page after ${after} from the source has no "${kind}" list.`)
+    if (!this.dryRun) await this.wp.post(`loopress/v1/content/${kind}`, rows)
+    return next === null ? batch.length : batch.length + (await this.copy(kind, source, next))
   }
 
   // Everything alignPlugins and alignTheme read. The local theme list only matters when the

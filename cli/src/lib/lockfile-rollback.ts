@@ -7,6 +7,7 @@
 
 import {type InstalledPlugin, type WpNativePlugin} from '../types/plugin.js'
 import {parseComposerJson, requireToInstall, toIntent} from '../utils/composer.js'
+import {inSequence} from '../utils/in-sequence.js'
 import {isDowngrade, parseCollisions, SYNC_TIMEOUT_MS, type SyncIntent, type SyncResponse} from '../utils/plugin-sync.js'
 import {parseInstalledPlugins, preferredCopy} from '../utils/plugins.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -226,22 +227,19 @@ async function setPluginStatus(wp: WpClient, log: (message: string) => void, plu
 // WordPress refuses to activate a plugin whose `Requires Plugins` are inactive, and the snapshot
 // has no dependency order: a refused plugin is retried after the others, until a round
 // activates nothing (the same loop as `plugin push`).
-async function activateAll(wp: WpClient, log: (message: string) => void, plugins: InstalledPlugin[]): Promise<void> {
-  let pending = plugins
-  while (pending.length > 0) {
-    const failed: Array<{error: unknown; plugin: InstalledPlugin}> = []
-    for (const plugin of pending) {
-      try {
-        await setPluginStatus(wp, log, plugin, true)
-      } catch (error) {
-        failed.push({error, plugin})
-      }
+async function activateAll(wp: WpClient, log: (message: string) => void, pending: InstalledPlugin[]): Promise<void> {
+  const failed: Array<{error: unknown; plugin: InstalledPlugin}> = []
+  await inSequence(pending, async (plugin) => {
+    try {
+      await setPluginStatus(wp, log, plugin, true)
+    } catch (error) {
+      failed.push({error, plugin})
     }
+  })
 
-    const [first] = failed
-    if (first && failed.length === pending.length) throw first.error
-    pending = failed.map(({plugin}) => plugin)
-  }
+  const [first] = failed
+  if (first && failed.length === pending.length) throw first.error
+  if (failed.length > 0) await activateAll(wp, log, failed.map(({plugin}) => plugin))
 }
 
 export const restorePlugins: RollbackRestore = async (context) => {
@@ -255,11 +253,13 @@ export const restorePlugins: RollbackRestore = async (context) => {
   const installed = parseInstalledPlugins(await wp.get<WpNativePlugin[]>('wp/v2/plugins'))
   const switchedOff: InstalledPlugin[] = []
   try {
-    for (const plugin of installed) {
-      if (!plugin.active || !endangered.has(plugin.slug)) continue
-      await setPluginStatus(wp, log, plugin, false)
-      switchedOff.push(plugin)
-    }
+    await inSequence(
+      installed.filter((plugin) => plugin.active && endangered.has(plugin.slug)),
+      async (plugin) => {
+        await setPluginStatus(wp, log, plugin, false)
+        switchedOff.push(plugin)
+      },
+    )
 
     await syncSection(context, 'plugins', intent)
   } catch (error) {
@@ -288,6 +288,7 @@ export const restorePlugins: RollbackRestore = async (context) => {
 async function restoreActiveStates({log, snapshot, warn, wp}: RestoreContext, intent: Record<string, string>): Promise<void> {
   const after = parseInstalledPlugins(await wp.get<WpNativePlugin[]>('wp/v2/plugins'))
   const toActivate: InstalledPlugin[] = []
+  const toDeactivate: InstalledPlugin[] = []
   for (const [slug, value] of Object.entries(snapshot.beforeState)) {
     const parsed = entryOf(value)
     if (!parsed) continue
@@ -302,9 +303,10 @@ async function restoreActiveStates({log, snapshot, warn, wp}: RestoreContext, in
     }
 
     if (parsed.active === true && !copy.active) toActivate.push(copy)
-    if (parsed.active === false && copy.active) await setPluginStatus(wp, log, copy, false)
+    if (parsed.active === false && copy.active) toDeactivate.push(copy)
   }
 
+  await inSequence(toDeactivate, (copy) => setPluginStatus(wp, log, copy, false))
   await activateAll(wp, log, toActivate)
 }
 

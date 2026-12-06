@@ -1,11 +1,11 @@
 import {Args, Flags} from '@oclif/core'
-import {readFile, writeFile} from 'node:fs/promises'
-import {basename, dirname, extname, join} from 'node:path'
+import {writeFile} from 'node:fs/promises'
+import {basename, dirname, join} from 'node:path'
 
+import {loadFiles} from '../../lib/load-files.js'
 import {errorMessage, isRecord} from '../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {putOrCreate} from '../../lib/put-or-create.js'
-import {readdirTolerant} from '../../lib/readdir-tolerant.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {FORM_ENDPOINT, formEndpoint, getFormId, getFormTitle, type RemoteForm} from '../../utils/form-format.js'
@@ -95,34 +95,17 @@ export default class Push extends PushCommand {
     if (filePath !== canonicalPath) await renameWithRetry(filePath, canonicalPath)
   }
 
-  // One file is read in isolation: a corrupted or hand-broken JSON file must only skip that
-  // form, not abort loading the rest of the directory, same principle as loadObjects() in
-  // commands/acf/push.ts.
+  // A corrupted or hand-broken JSON file only skips that form (see lib/load-files.ts).
   private async loadFiles(dir: string): Promise<Array<{data: Record<string, unknown>; filePath: string}>> {
-    const files = await readdirTolerant(dir)
-
-    const forms: Array<{data: Record<string, unknown>; filePath: string}> = []
-    for (const file of files) {
-      if (extname(file) !== '.json') continue
-
-      const filePath = join(dir, file)
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(await readFile(filePath, 'utf8'))
-      } catch (error) {
-        this.skipFile(`Skipping "${filePath}": ${errorMessage(error)}`)
-        continue
-      }
-
-      if (!isRecord(parsed)) {
-        this.skipFile(`Skipping "${filePath}": not a JSON object`)
-        continue
-      }
-
-      forms.push({data: parsed, filePath})
-    }
-
-    return forms
+    return loadFiles(dir, {
+      extension: '.json',
+      onSkip: (message) => { this.skipFile(message); },
+      parse(raw, filePath) {
+        const data: unknown = JSON.parse(raw)
+        if (!isRecord(data)) throw new Error('not a JSON object')
+        return {data, filePath}
+      },
+    })
   }
 
   private async pushForm(filePath: string, data: Record<string, unknown>, task?: {output: string}): Promise<void> {

@@ -11,6 +11,7 @@ import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCol
 import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
 import {pinActive} from '../types/plugin.js'
 import {assertNoWpackagist} from '../utils/composer.js'
+import {inSequence} from '../utils/in-sequence.js'
 import {projectHasChildThemeFiles, projectUses, resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {globalStylesSkipNote} from '../utils/theme-styles-format.js'
 
@@ -114,12 +115,13 @@ export default class Push extends LoopressCommand {
     }
 
     const refused: string[] = []
-    for (const target of PUSH_TARGETS) {
+    // In order, stopping at the first failure: later targets depend on earlier ones.
+    await inSequence(PUSH_TARGETS, async (target) => {
       const skip = skips.get(target.commandId)
       if (skip) {
         this.log(`\n→ ${target.label}: ${skip.note}`)
         results.push({label: target.label, ...(skip.reason && {reason: skip.reason}), status: skip.status})
-        continue
+        return
       }
 
       this.log(`\n→ Pushing ${target.label}...`)
@@ -134,7 +136,7 @@ export default class Push extends LoopressCommand {
         // The prune guard changed nothing on the site: carry on, report the step at the end.
         if (error instanceof PruneRefusedError) {
           refused.push(`${target.label}: ${message}`)
-          continue
+          return
         }
 
         // Stop here: later targets depend on earlier ones (hooks use what composer installs,
@@ -144,7 +146,7 @@ export default class Push extends LoopressCommand {
         await record('failure')
         this.error(`${target.label} failed to push: ${message.endsWith('.') ? message.slice(0, -1) : message}.${skippedNote}`)
       }
-    }
+    })
 
     if (refused.length > 0) {
       this.warnUnsupported()

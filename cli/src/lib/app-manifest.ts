@@ -69,19 +69,19 @@ export function isAllowedAsset(relPath: string): boolean {
 export async function buildFileList(distDir: string): Promise<AppFile[]> {
   const relPaths = (await walkFiles(distDir)).toSorted((a, b) => a.localeCompare(b))
 
-  const files: AppFile[] = []
-  for (const path of relPaths) {
-    if (!isAllowedAsset(path)) {
-      throw new Error(
-        `${path}: extension ${extname(path) || '(none)'} is not an allowed static asset. Remove it from the build output or the bundle.`,
-      )
-    }
-
-    const buf = await readFile(join(distDir, path))
-    files.push({path, sha256: createHash('sha256').update(buf).digest('hex'), size: buf.length})
+  const refused = relPaths.find((path) => !isAllowedAsset(path))
+  if (refused !== undefined) {
+    throw new Error(
+      `${refused}: extension ${extname(refused) || '(none)'} is not an allowed static asset. Remove it from the build output or the bundle.`,
+    )
   }
 
-  return files
+  return Promise.all(
+    relPaths.map(async (path): Promise<AppFile> => {
+      const buf = await readFile(join(distDir, path))
+      return {path, sha256: createHash('sha256').update(buf).digest('hex'), size: buf.length}
+    }),
+  )
 }
 
 // A stable content hash of the whole build: changes if and only if some file's bytes change.

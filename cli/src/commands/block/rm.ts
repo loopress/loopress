@@ -84,25 +84,18 @@ export default class Rm extends LoopressCommand {
   }
 
   private async filesPlacing(dir: string, marker: RegExp): Promise<string[]> {
-    const files: string[] = []
-    for (const entry of await readdirTolerant(dir, {recursive: true, withFileTypes: true})) {
-      if (!entry.isFile() || !entry.name.endsWith('.html')) continue
-      const file = join(entry.parentPath, entry.name)
-      if (marker.test(await readFile(file, 'utf8'))) files.push(relative(process.cwd(), file))
-    }
-
-    return files
+    const html = (await readdirTolerant(dir, {recursive: true, withFileTypes: true}))
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.html'))
+      .map((entry) => join(entry.parentPath, entry.name))
+    const placing = await Promise.all(html.map(async (file) => marker.test(await readFile(file, 'utf8'))))
+    return html.filter((_, index) => placing[index]).map((file) => relative(process.cwd(), file))
   }
 
   // The project's own files still placing the block: pages, templates, parts and patterns.
   private async localReferences(slug: string): Promise<string[]> {
     const marker = new RegExp(String.raw`<!--\s*wp:loopress/${slug}[\s/]`, 'u')
-    const found: string[] = []
-    for (const kind of ['page', 'template', 'part', 'pattern'] as const) {
-      const dir = resolveResourceDir(kind, this.localConfig)
-      for (const file of await this.filesPlacing(dir, marker)) found.push(file)
-    }
-
-    return found
+    const kinds = ['page', 'template', 'part', 'pattern'] as const
+    const found = await Promise.all(kinds.map((kind) => this.filesPlacing(resolveResourceDir(kind, this.localConfig), marker)))
+    return found.flat()
   }
 }

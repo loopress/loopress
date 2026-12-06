@@ -7,6 +7,7 @@ import {buildWatchTargets, createDebouncedBatcher, resolveResourceTypes, RESOURC
 import {disableExclusions} from '../lib/exclude.js'
 import {errorMessage, isOneOf} from '../lib/narrow.js'
 import {parseSelectionFlag, selectionFlags} from '../lib/resource-selection.js'
+import {inSequence} from '../utils/in-sequence.js'
 import {readLocalConfig} from '../utils/loopress-config.js'
 
 const DEBOUNCE_MS = 400
@@ -68,7 +69,7 @@ export default class Dev extends Command {
       byCommand.set(target.commandId, batch)
     }
 
-    for (const [commandId, {paths, types}] of byCommand) {
+    await inSequence(byCommand, async ([commandId, {paths, types}]) => {
       const label = types.join(', ')
       this.log(`\n→ ${label} changed (${paths.map((path) => basename(path)).join(', ')}), pushing to local...`)
       try {
@@ -77,7 +78,7 @@ export default class Dev extends Command {
       } catch (error) {
         this.log(`✗ ${label} failed: ${errorMessage(error)}`)
       }
-    }
+    })
   }
 
   private async watch(targets: WatchTarget[]): Promise<void> {

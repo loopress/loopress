@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
 
+import {inSequence} from '../utils/in-sequence.js'
 import {pluralize} from '../utils/pluralize.js'
 import {type AppManifest} from './app-manifest.js'
 import {type ResourceState} from './diff-state.js'
@@ -51,15 +52,20 @@ function manifestState(manifest: RemoteManifest): Record<string, unknown> {
 export async function appsState(wp: WpClient, names?: Set<string>): Promise<ResourceState> {
   const state: ResourceState = new Map()
   const apps = await wp.get<RemoteApp[]>('loopress/v1/apps')
-  for (const app of apps) {
-    names?.add(app.name)
-    if (!app.committed) continue
-    try {
-      state.set(app.name, manifestState(await wp.get<RemoteManifest>(`loopress/v1/apps/${app.name}/manifest`)))
-    } catch (error) {
-      if (!isNotFoundError(error)) throw error
-    }
-  }
+  for (const app of apps) names?.add(app.name)
+  const manifests = await Promise.all(
+    apps
+      .filter((app) => app.committed)
+      .map(async (app) => {
+        try {
+          return [app.name, await wp.get<RemoteManifest>(`loopress/v1/apps/${app.name}/manifest`)] as const
+        } catch (error) {
+          if (!isNotFoundError(error)) throw error
+          return null
+        }
+      }),
+  )
+  for (const entry of manifests) if (entry !== null) state.set(entry[0], manifestState(entry[1]))
 
   return state
 }
@@ -86,16 +92,18 @@ export async function readBundle(distDir: string, manifest: AppManifest): Promis
 // The bundle of `name` with this build id kept by a snapshot of this machine, newest first:
 // the one a push sent, or the one before it (put back by a rollback since).
 async function findBundle(rootDir: string, environment: string, name: string, buildId: string): Promise<AppBundle | undefined> {
-  for (const summary of await listSnapshots(rootDir, APP_RESOURCE, environment)) {
+  const summaries = await listSnapshots(rootDir, APP_RESOURCE, environment)
+  // One snapshot at a time, stopping at the first match: each holds whole bundles.
+  const search = async (index: number): Promise<AppBundle | undefined> => {
+    const summary = summaries[index]
+    if (!summary) return undefined
     const snapshot = await readSnapshot(rootDir, APP_RESOURCE, environment, summary.id)
     const bundles = APP_BUNDLES.safeParse(snapshot.payload?.bundles)
     const entry = bundles.success ? own(bundles.data, name) : undefined
-    for (const bundle of [entry?.after, entry?.before]) {
-      if (bundle?.buildId === buildId) return bundle
-    }
+    return [entry?.after, entry?.before].find((bundle) => bundle?.buildId === buildId) ?? search(index + 1)
   }
 
-  return undefined
+  return search(0)
 }
 
 // The build `lps app push` is about to replace (`before`, the site's committed manifest), read
@@ -120,10 +128,11 @@ export async function replacedBundle(options: {
 
   const unchanged = new Map(after.files.map((file) => [file.path, file.sha256]))
   const files: Record<string, string> = {}
-  for (const file of filesOf(before)) {
+  // One asset at a time: an app can ship hundreds, not hundreds of requests at once on the site.
+  await inSequence(filesOf(before), async (file) => {
     if (unchanged.get(file.path) === file.sha256) {
       files[file.path] = (await readFile(join(distDir, file.path))).toString('base64')
-      continue
+      return
     }
 
     const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${after.name}/asset?path=${encodeURIComponent(file.path)}`)
@@ -132,7 +141,7 @@ export async function replacedBundle(options: {
     }
 
     files[file.path] = content
-  }
+  })
 
   return {buildId, files}
 }
@@ -187,24 +196,28 @@ export async function removedAppPayload(wp: WpClient, name: string, manifest: un
   const buildId = buildIdOf(manifest)
   if (buildId === undefined) return {overCap: undefined, payload: {bundles: {}}}
 
+  const list = filesOf(manifest)
   const files: Record<string, string> = {}
-  let bytes = 0
-  try {
-    for (const file of filesOf(manifest)) {
-      const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`)
-      bytes += content.length
-      // The site's committed manifest names the build: a file with other bytes comes from a push that never committed.
-      if (createHash('sha256').update(Buffer.from(content, 'base64')).digest('hex') !== file.sha256) {
-        throw new Error(`${file.path} on the site does not match the build it has committed`)
-      }
-
-      if (bytes > APP_SNAPSHOT_MAX_BYTES) {
-        const reason = `its build took more than ${megabytes(APP_SNAPSHOT_MAX_BYTES)}, above what a snapshot keeps`
-        return {overCap: reason, payload: {bundles: {}, missing: {[name]: reason}}}
-      }
-
-      files[file.path] = content
+  // One asset at a time, stopping once the build is over the cap: returns that reason, if any.
+  const fetchFrom = async (index: number, bytesBefore: number): Promise<string | undefined> => {
+    const file = list[index]
+    if (!file) return undefined
+    const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`)
+    const bytes = bytesBefore + content.length
+    // The site's committed manifest names the build: a file with other bytes comes from a push that never committed.
+    if (createHash('sha256').update(Buffer.from(content, 'base64')).digest('hex') !== file.sha256) {
+      throw new Error(`${file.path} on the site does not match the build it has committed`)
     }
+
+    if (bytes > APP_SNAPSHOT_MAX_BYTES) return `its build took more than ${megabytes(APP_SNAPSHOT_MAX_BYTES)}, above what a snapshot keeps`
+
+    files[file.path] = content
+    return fetchFrom(index + 1, bytes)
+  }
+
+  try {
+    const reason = await fetchFrom(0, 0)
+    if (reason !== undefined) return {overCap: reason, payload: {bundles: {}, missing: {[name]: reason}}}
   } catch (error) {
     const reason = `the site could not give its files back: ${error instanceof Error ? error.message : String(error)}`
     return {overCap: reason, payload: {bundles: {}, missing: {[name]: reason}}}
@@ -259,18 +272,18 @@ export const restoreApps: RollbackRestore = async ({ids, log, remove = [], snaps
     )
   }
 
-  for (const {bundle, files, manifest, name} of plan) {
-    for (const file of files) {
-      await wp.put(`loopress/v1/apps/${name}/assets`, {content: bundle.files[file.path], encoding: 'base64', path: file.path})
-    }
+  await inSequence(plan, async ({bundle, files, manifest, name}) => {
+    await inSequence(files, (file) =>
+      wp.put(`loopress/v1/apps/${name}/assets`, {content: bundle.files[file.path], encoding: 'base64', path: file.path}),
+    )
 
     const {crossOrigin, ...rest} = manifest
     await wp.post(`loopress/v1/apps/${name}/commit`, {...rest, ...(typeof crossOrigin === 'string' && {crossOrigin}), name})
     log(`${name}: uploaded ${pluralize(files.length, 'file')}, committed build ${buildIdOf(manifest)}`)
-  }
+  })
 
-  for (const name of remove) {
+  await inSequence(remove, async (name) => {
     await wp.delete(`loopress/v1/apps/${name}`)
     log(`${name}: removed, that push created it`)
-  }
+  })
 }

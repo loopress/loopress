@@ -2,6 +2,7 @@ import {mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
 
+import {inSequence} from '../utils/in-sequence.js'
 import {type ResourceState} from './diff-state.js'
 import {errorCode} from './narrow.js'
 
@@ -103,16 +104,18 @@ export async function writeSnapshot(options: {
   }
   const content = JSON.stringify(snapshot, null, 2) + '\n'
 
-  let id = Date.now()
-  for (;;) {
+  // `wx` refuses a taken id: the next one is tried.
+  const writeFree = async (id: number): Promise<number> => {
     try {
       await writeFile(join(dir, `${id}.json`), content, {flag: 'wx'})
-      break
+      return id
     } catch (error) {
       if (!isEexist(error)) throw error
-      id += 1
+      return writeFree(id + 1)
     }
   }
+
+  const id = await writeFree(Date.now())
 
   await pruneSnapshots(rootDir, resource, environment, retain)
   return String(id)
@@ -146,7 +149,8 @@ export async function listSnapshots(rootDir: string, resource: string, environme
 
   const summaries: SnapshotSummary[] = []
   const snapshotFiles = entries.filter((entry) => isSnapshotFilename(entry))
-  for (const entry of snapshotFiles) {
+  // One file at a time: a snapshot can hold a whole app build, never all of them in memory at once.
+  await inSequence(snapshotFiles, async (entry) => {
     const id = entry.slice(0, -'.json'.length)
     try {
       const raw: unknown = JSON.parse(await readFile(join(dir, entry), 'utf8'))
@@ -156,7 +160,7 @@ export async function listSnapshots(rootDir: string, resource: string, environme
       // A corrupted or partially-written snapshot file (e.g. an interrupted write) is skipped
       // rather than failing the whole listing; it stays on disk for a human to inspect.
     }
-  }
+  })
 
   return summaries.toSorted((a, b) => Number(b.id) - Number(a.id))
 }
