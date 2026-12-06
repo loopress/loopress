@@ -50,7 +50,7 @@ export function hasExclusions(): boolean {
 export function isExcluded(path: string): boolean {
   if (!active || suspended.getStore()) return false
   const rel = relative(active.root, resolve(path))
-  if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return false
+  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return false
   return matchesAny(active.matchers, rel.split(sep))
 }
 

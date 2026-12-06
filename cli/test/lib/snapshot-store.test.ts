@@ -182,4 +182,41 @@ describe('snapshot-store', () => {
       vi.spyOn(Date, 'now').mockRestore()
     }
   })
+
+  it('writes one sanitized directory per environment, the JSON pretty-printed with a final newline', async () => {
+    vi.useFakeTimers({now: 1_700_000_000_000, toFake: ['Date']})
+    try {
+      const id = await writeSnapshot({afterState: new Map(), beforeState: new Map([['a', 1]]), environment: 'staging.eu', payload: {x: 1}, resource: 'snippet', rootDir})
+      expect(id).toBe('1700000000000')
+      const raw = readFileSync(join(rootDir, '.loopress', 'snapshots', 'snippet', 'staging-eu', `${id}.json`), 'utf8')
+      expect(raw).toBe(
+        JSON.stringify({afterState: {}, beforeState: {a: 1}, createdAt: '2023-11-14T22:13:20.000Z', environment: 'staging.eu', payload: {x: 1}, resource: 'snippet'}, null, 2) + '\n',
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lists only files named after a numeric id', async () => {
+    const id = await writeSnapshot({afterState: new Map(), beforeState: new Map(), environment: 'staging', resource: 'snippet', rootDir})
+    const dir = join(rootDir, '.loopress', 'snapshots', 'snippet', 'staging')
+    const content = readFileSync(join(dir, `${id}.json`), 'utf8')
+    for (const name of ['x1.json', '1.json.bak', '2.jsonx', 'notes.json']) writeFileSync(join(dir, name), content)
+
+    expect((await listSnapshots(rootDir, 'snippet', 'staging')).map((summary) => summary.id)).toEqual([id])
+  })
+
+  it('throws a listing error that is not a missing directory', async () => {
+    mkdirSync(join(rootDir, '.loopress', 'snapshots', 'snippet'), {recursive: true})
+    writeFileSync(join(rootDir, '.loopress', 'snapshots', 'snippet', 'staging'), 'not a directory')
+
+    await expect(listSnapshots(rootDir, 'snippet', 'staging')).rejects.toMatchObject({code: 'ENOTDIR'})
+  })
+
+  it('throws a read error that is not a missing file as it is', async () => {
+    mkdirSync(join(rootDir, '.loopress', 'snapshots', 'snippet', 'staging', '5.json'), {recursive: true})
+
+    await expect(readSnapshot(rootDir, 'snippet', 'staging', '5')).rejects.toMatchObject({code: 'EISDIR'})
+  })
 })
+

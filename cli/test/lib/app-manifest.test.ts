@@ -193,6 +193,12 @@ describe('app-manifest', () => {
       ])
     })
 
+    it('names every entry file missing from the build output', async () => {
+      scaffold({}, '<script type="module" src="/assets/missing.js"></script><link rel="stylesheet" href="/assets/gone.css">')
+
+      await expect(loadAppManifest(dir, 'search')).rejects.toThrow('Entry references files not in the build output: assets/missing.js, assets/gone.css')
+    })
+
     it('fails when the entry references a file not in the build output', async () => {
       scaffold({}, '<script type="module" src="/assets/missing.js"></script>')
 
@@ -285,3 +291,41 @@ describe('app-manifest', () => {
     })
   })
 })
+
+describe('app manifest edge cases', () => {
+  let dir: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'lps-app-manifest-edge-'))
+  })
+
+  afterEach(() => {
+    rmSync(dir, {force: true, recursive: true})
+  })
+
+  it('names the refused file and its extension, or says it has none', async () => {
+    writeFileSync(join(dir, 'LICENSE'), 'MIT')
+    await expect(buildFileList(dir)).rejects.toThrow(
+      'LICENSE: extension (none) is not an allowed static asset. Remove it from the build output or the bundle.',
+    )
+    rmSync(join(dir, 'LICENSE'))
+    writeFileSync(join(dir, 'tool.exe'), '')
+    await expect(buildFileList(dir)).rejects.toThrow('tool.exe: extension .exe is not an allowed static asset.')
+  })
+
+  it('normalizes entry URLs: trimmed, origin and protocol-relative host stripped, a nested path kept', () => {
+    const html =
+      '<script type="module" src=" /a.js "></script>' +
+      '<script type="module" src="//cdn.example.com/b.js"></script>' +
+      '<script type="module" src="dir//x/c.js"></script>' +
+      '<link rel="stylesheet" href="dir/d.css">'
+    expect(deriveEntry(html)).toEqual({scripts: ['a.js', 'b.js', 'dir//x/c.js'], styles: ['dir/d.css']})
+  })
+
+  it('lists the supported crossOrigin policies in the refusal', () => {
+    expect(() => parseAppConfig(JSON.stringify({crossOrigin: 'cross-origin'}), dir)).toThrow(
+      `${join(dir, 'loopress.app.json')}: crossOrigin "cross-origin" is not supported, use "same-origin" or "same-site"`,
+    )
+  })
+})
+

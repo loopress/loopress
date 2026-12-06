@@ -1,7 +1,8 @@
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {findOrphanedFiles, findUnpushedFiles, numericPrefixKey} from '../../src/lib/find-orphaned-files.js'
 import {readLastSeen, writeLastSeen} from '../../src/lib/last-seen.js'
@@ -48,6 +49,70 @@ describe('last seen', () => {
     await writeLastSeen(dir, 'snippet', 'staging.eu', {keys: ['1']})
     await expect(readLastSeen(dir, 'snippet', 'staging-eu')).resolves.toBeUndefined()
     await expect(readLastSeen(dir, 'snippet', 'staging.eu')).resolves.toBeDefined()
+  })
+
+  it('writes one sorted JSON file per resource and environment, with a self-ignoring .loopress', async () => {
+    vi.useFakeTimers({now: new Date('2026-12-06T10:00:00.000Z'), toFake: ['Date']})
+    try {
+      await writeLastSeen(dir, 'theme/child', 'staging.eu', {keys: ['b', 'a'], state: new Map([['a', {title: 'A'}]])})
+      await writeLastSeen(dir, 'theme/child', 'production', {keys: ['c']})
+    } finally {
+      vi.useRealTimers()
+    }
+
+    const hash = createHash('sha256').update('staging.eu').digest('hex').slice(0, 8)
+    const resourceDir = join(dir, '.loopress', 'last-seen', 'theme-child')
+    expect(readdirSync(resourceDir).toSorted((a, b) => a.localeCompare(b))).toEqual(['production.json', `staging-eu-${hash}.json`])
+    expect(readFileSync(join(resourceDir, `staging-eu-${hash}.json`), 'utf8')).toBe(
+      JSON.stringify({keys: ['a', 'b'], state: {a: {title: 'A'}}, updatedAt: '2026-12-06T10:00:00.000Z'}, null, 2) + '\n',
+    )
+    expect(readFileSync(join(resourceDir, 'production.json'), 'utf8')).toBe(
+      JSON.stringify({keys: ['c'], updatedAt: '2026-12-06T10:00:00.000Z'}, null, 2) + '\n',
+    )
+    expect(readFileSync(join(dir, '.loopress', '.gitignore'), 'utf8')).toBe('# Written by the Loopress CLI: local rollback snapshots, never commit them.\n*\n')
+  })
+
+  it('keeps an existing .loopress/.gitignore as it is', async () => {
+    mkdirSync(join(dir, '.loopress'))
+    writeFileSync(join(dir, '.loopress', '.gitignore'), 'mine\n')
+
+    await writeLastSeen(dir, 'snippet', 'staging', {keys: ['1']})
+
+    expect(readFileSync(join(dir, '.loopress', '.gitignore'), 'utf8')).toBe('mine\n')
+    expect(existsSync(join(dir, '.loopress', 'last-seen', 'snippet', 'staging.json'))).toBe(true)
+  })
+
+  it('reads back the keys, the state and the date it recorded', async () => {
+    mkdirSync(join(dir, '.loopress', 'last-seen', 'snippet'), {recursive: true})
+    writeFileSync(join(dir, '.loopress', 'last-seen', 'snippet', 'staging.json'), JSON.stringify({keys: ['1'], state: {1: 'x'}, updatedAt: 'then'}))
+
+    const seen = await readLastSeen(dir, 'snippet', 'staging')
+    expect(seen).toEqual({keys: new Set(['1']), state: new Map([['1', 'x']]), updatedAt: 'then'})
+  })
+
+  it('reads undefined for a record of the wrong shape, and throws on any other read error', async () => {
+    mkdirSync(join(dir, '.loopress', 'last-seen', 'snippet', 'staging.json'), {recursive: true})
+    await expect(readLastSeen(dir, 'snippet', 'staging')).rejects.toMatchObject({code: 'EISDIR'})
+
+    writeFileSync(join(dir, '.loopress', 'last-seen', 'snippet', 'production.json'), JSON.stringify({keys: 'nope', updatedAt: 'then'}))
+    await expect(readLastSeen(dir, 'snippet', 'production')).resolves.toBeUndefined()
+  })
+
+  it('records an empty state when a scoped write has none', async () => {
+    await writeLastSeen(dir, 'acf', 'staging', {keys: ['group/a'], scope: 'group/'})
+
+    const raw = JSON.parse(readFileSync(join(dir, '.loopress', 'last-seen', 'acf', 'staging.json'), 'utf8')) as {state?: unknown}
+    expect(raw.state).toEqual({})
+    expect((await readLastSeen(dir, 'acf', 'staging'))?.state).toEqual(new Map())
+  })
+
+  it('keeps the previous state when an unscoped write has none', async () => {
+    await writeLastSeen(dir, 'snippet', 'staging', {keys: ['1'], state: new Map([['1', 'x']])})
+    await writeLastSeen(dir, 'snippet', 'staging', {keys: ['2']})
+
+    const seen = await readLastSeen(dir, 'snippet', 'staging')
+    expect([...(seen?.keys ?? [])]).toEqual(['2'])
+    expect(seen?.state).toEqual(new Map([['1', 'x']]))
   })
 })
 

@@ -3,6 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
+import {activateExclusions} from '../../src/lib/exclude.js'
 import {loadSnippets} from '../../src/lib/load-snippets.js'
 
 describe('loadSnippets', () => {
@@ -134,4 +135,49 @@ describe('loadSnippets', () => {
   it('explains a missing directory', async () => {
     await expect(loadSnippets(join(dir, 'missing'))).rejects.toThrow(/^Error loading snippets: ENOENT/u)
   })
+
+  it('ignores a description that is not a string and an id that is not a number', async () => {
+    writeFileSync(join(dir, 'a.php'), '<?php')
+    writeFileSync(join(dir, 'a.json'), JSON.stringify({description: 5, id: '3'}))
+
+    const [snippet] = await loadSnippets(dir)
+
+    expect(snippet?.description).toBeUndefined()
+    expect(snippet?.id).toBeUndefined()
+  })
+
+  it('skips a snippet whose sidecar is not a JSON object, or cannot be read', async () => {
+    writeFileSync(join(dir, 'list.php'), '<?php')
+    writeFileSync(join(dir, 'list.json'), '"text"')
+    writeFileSync(join(dir, 'dir.php'), '<?php')
+    mkdirSync(join(dir, 'dir.json'))
+    const skipped: string[] = []
+
+    expect(
+      await loadSnippets(dir, (message) => {
+        skipped.push(message)
+      }),
+    ).toEqual([])
+    expect(skipped.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      `Skipping "${join(dir, 'dir.json')}": EISDIR: illegal operation on a directory, read`,
+      `Skipping "${join(dir, 'list.json')}": not a JSON object`,
+    ])
+  })
+
+  it('leaves out the files the environment excludes', async () => {
+    writeFileSync(join(dir, 'kept.php'), '<?php')
+    writeFileSync(join(dir, 'held.php'), '<?php')
+    activateExclusions({config: {environments: {production: {exclude: ['held.php']}}}, cwd: dir, envName: 'production', honors: true})
+    try {
+      expect((await loadSnippets(dir)).map((snippet) => snippet.name)).toEqual(['kept'])
+    } finally {
+      activateExclusions({config: {}, cwd: dir, envName: 'production', honors: false})
+    }
+  })
+
+  it('keeps the listing error as the cause', async () => {
+    const error = await loadSnippets(join(dir, 'missing')).catch((error_: unknown) => error_)
+    expect((error as Error).cause).toMatchObject({code: 'ENOENT'})
+  })
 })
+
