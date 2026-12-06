@@ -17,6 +17,7 @@ import {
   type WpNativePlugin,
 } from '../../types/plugin.js'
 import {assertNoWpackagist} from '../../utils/composer.js'
+import {inSequence} from '../../utils/in-sequence.js'
 import {
   isDowngrade,
   parseCollisions,
@@ -171,42 +172,41 @@ export default class Push extends PushCommand {
   // WordPress refuses to activate a plugin whose `Requires Plugins` are inactive, and loopress.json
   // has no dependency order (dokan-lite sorts before woocommerce). A refused plugin is retried
   // after the others, until a round activates nothing.
-  private async activate(plugins: Plugin[]): Promise<void> {
-    let pending = plugins
-    while (pending.length > 0) {
-      const blocked: Plugin[] = []
-      let missing: string[] = []
-      for (const plugin of pending) {
-        this.log(`  ⊙ activating ${plugin.slug}`)
+  private async activate(pending: Plugin[]): Promise<void> {
+    if (pending.length === 0) return
 
-        try {
-          await this.wp.put(`wp/v2/plugins/${plugin.file}`, {status: 'active'})
-        } catch (error) {
-          const notInstalled = missingDependencies(error)
-          if (!notInstalled) throw error
-          blocked.push(plugin)
-          missing = [...missing, ...notInstalled]
-        }
+    const blocked: Plugin[] = []
+    let missing: string[] = []
+    await inSequence(pending, async (plugin) => {
+      this.log(`  ⊙ activating ${plugin.slug}`)
+
+      try {
+        await this.wp.put(`wp/v2/plugins/${plugin.file}`, {status: 'active'})
+      } catch (error) {
+        const notInstalled = missingDependencies(error)
+        if (!notInstalled) throw error
+        blocked.push(plugin)
+        missing = [...missing, ...notInstalled]
       }
+    })
 
-      if (blocked.length === pending.length) {
-        const hint = missing.length > 0 ? ` Not installed: ${[...new Set(missing)].join(', ')}.` : ''
-        this.error(
-          `Could not activate ${blocked.map((p) => p.slug).join(', ')}: WordPress reports required plugins missing or inactive.${hint} ` +
-            'Add them with `lps plugin add <slug>`, then push again.',
-        )
-      }
-
-      pending = blocked
+    if (blocked.length === pending.length) {
+      const hint = missing.length > 0 ? ` Not installed: ${[...new Set(missing)].join(', ')}.` : ''
+      this.error(
+        `Could not activate ${blocked.map((p) => p.slug).join(', ')}: WordPress reports required plugins missing or inactive.${hint} ` +
+          'Add them with `lps plugin add <slug>`, then push again.',
+      )
     }
+
+    if (blocked.length > 0) await this.activate(blocked)
   }
 
   private async deactivate(plugins: Plugin[]): Promise<void> {
-    for (const plugin of plugins) {
+    await inSequence(plugins, async (plugin) => {
       this.log(`  ⊘ deactivating ${plugin.slug}`)
 
       await this.wp.put(`wp/v2/plugins/${plugin.file}`, {status: 'inactive'})
-    }
+    })
   }
 
   // Deactivate anything whose folder is about to be deleted or replaced (removed, re-pinned to
@@ -320,7 +320,7 @@ export default class Push extends PushCommand {
       return copy && afterSync.some((a) => a.file === old.file) ? [{copy, old}] : []
     })
     const kept: string[] = []
-    for (const {copy, old} of replaced) {
+    await inSequence(replaced, async ({copy, old}) => {
       this.log(`  ✕ removing ${old.file} (replaced by ${copy.file})`)
       try {
         // Deactivated before the sync if it was active (deactivateEndangered): WordPress
@@ -333,7 +333,7 @@ export default class Push extends PushCommand {
             `${copy.file} stays inactive until it is deleted: remove ${old.file} in wp-admin, then activate ${copy.slug}.`,
         )
       }
-    }
+    })
 
     return kept
   }

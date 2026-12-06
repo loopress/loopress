@@ -11,6 +11,7 @@ import {errorMessage} from '../../lib/narrow.js'
 import {withoutSpinner} from '../../lib/spinner.js'
 import {type EnvironmentConfig, type ProjectConfig} from '../../types/config.js'
 import {isEnvironmentType} from '../../types/environment-type.js'
+import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {toSlug} from '../../utils/to-slug.js'
 
@@ -306,25 +307,21 @@ export default class Link extends Command {
     const claimedProjectIds = new Set<string>()
     const envPlansByProject = new Map<string, EnvPlan[]>()
 
-    const projectPlans: ProjectPlan[] = []
-    for (const project of projects) {
+    // One project, then one environment, at a time: each may prompt, and claims what the next can no longer take.
+    const projectPlans = await inSequence(projects, async (project) => {
       const plan = await this.planProject(project, apiProjects, claimedProjectIds)
-      projectPlans.push(plan)
 
       const apiProject = plan.apiProjectId ? apiProjects.find((candidate) => candidate.id === plan.apiProjectId) : undefined
       const claimedEnvironmentIds = new Set<string>()
-      const envPlans: EnvPlan[] = []
-
-      for (const env of configManager.listEnvironments(project.id)) {
-        envPlans.push(
-          plan.action === 'create'
-            ? {action: 'create', env, projectId: project.id}
-            : await this.planEnvironment(env, project.id, apiProject, claimedEnvironmentIds),
-        )
-      }
+      const envPlans = await inSequence(configManager.listEnvironments(project.id), async (env): Promise<EnvPlan> =>
+        plan.action === 'create'
+          ? {action: 'create', env, projectId: project.id}
+          : this.planEnvironment(env, project.id, apiProject, claimedEnvironmentIds),
+      )
 
       envPlansByProject.set(project.id, envPlans)
-    }
+      return plan
+    })
 
     return {envPlansByProject, projectPlans}
   }

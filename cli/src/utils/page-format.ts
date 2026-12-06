@@ -138,35 +138,35 @@ export async function readLocalHtmlFiles<T>(
     throw error
   }
 
+  entries.sort((a, b) => a.name.localeCompare(b.name))
+  // Read at once, reported in name order.
+  const results = await Promise.all(
+    entries
+      .filter((entry) => !entry.name.startsWith('.'))
+      .map(async (entry): Promise<{file: T} | {problem: PageProblem}> => {
+        const filePath = join(dir, entry.name)
+        if (!entry.isFile()) {
+          return {problem: {file: filePath, message: `subdirectories are not supported, keep every file at the top of ${dir}`}}
+        }
+
+        if (extname(entry.name) !== '.html') return {problem: {file: filePath, message: `only .html files are allowed in ${dir}`}}
+
+        const slug = basename(entry.name, '.html')
+        if (!slugRule.pattern.test(slug)) return {problem: {file: filePath, message: slugRule.message}}
+
+        try {
+          return {file: parse(slug, await readFile(filePath, 'utf8'))}
+        } catch (error) {
+          return {problem: {file: filePath, message: errorMessage(error)}}
+        }
+      }),
+  )
+
   const files: T[] = []
   const problems: PageProblem[] = []
-
-  entries.sort((a, b) => a.name.localeCompare(b.name))
-  for (const entry of entries) {
-    if (entry.name.startsWith('.')) continue
-
-    const filePath = join(dir, entry.name)
-    if (!entry.isFile()) {
-      problems.push({file: filePath, message: `subdirectories are not supported, keep every file at the top of ${dir}`})
-      continue
-    }
-
-    if (extname(entry.name) !== '.html') {
-      problems.push({file: filePath, message: `only .html files are allowed in ${dir}`})
-      continue
-    }
-
-    const slug = basename(entry.name, '.html')
-    if (!slugRule.pattern.test(slug)) {
-      problems.push({file: filePath, message: slugRule.message})
-      continue
-    }
-
-    try {
-      files.push(parse(slug, await readFile(filePath, 'utf8')))
-    } catch (error) {
-      problems.push({file: filePath, message: errorMessage(error)})
-    }
+  for (const result of results) {
+    if ('problem' in result) problems.push(result.problem)
+    else files.push(result.file)
   }
 
   return {files, problems}

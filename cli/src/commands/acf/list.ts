@@ -16,10 +16,9 @@ export default class List extends LoopressCommand {
     const {flags} = await this.parse(List)
     const types = flags.type && flags.type.length > 0 ? flags.type : [...ACF_OBJECT_TYPES]
 
-    const byType: Record<string, Array<Record<string, unknown>>> = {}
-    for (const type of types) {
-      byType[type] = await this.wp.get<Array<Record<string, unknown>>>(acfEndpoint(type))
-    }
+    const byType: Record<string, Array<Record<string, unknown>>> = Object.fromEntries(
+      await Promise.all(types.map(async (type) => [type, await this.wp.get<Array<Record<string, unknown>>>(acfEndpoint(type))] as const)),
+    )
 
     for (const [type, objects] of Object.entries(byType)) {
       this.log(`${type} (${objects.length}):`)

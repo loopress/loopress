@@ -26,13 +26,21 @@ export async function loadFiles<T>(
   const entries = options.recursive ? await walkFiles(dir) : await readdirTolerant(dir)
   const filePaths = entries.filter((entry) => extname(entry) === options.extension).map((entry) => join(dir, entry))
 
+  const results = await Promise.all(
+    filePaths.map(async (filePath) => {
+      try {
+        return {item: options.parse(await readFile(filePath, 'utf8'), filePath)}
+      } catch (error) {
+        return {skip: `Skipping "${filePath}": ${errorMessage(error)}`}
+      }
+    }),
+  )
+
+  // Reported in file order, as the files are listed.
   const items: T[] = []
-  for (const filePath of filePaths) {
-    try {
-      items.push(options.parse(await readFile(filePath, 'utf8'), filePath))
-    } catch (error) {
-      options.onSkip(`Skipping "${filePath}": ${errorMessage(error)}`)
-    }
+  for (const result of results) {
+    if ('skip' in result) options.onSkip(result.skip)
+    else items.push(result.item)
   }
 
   return items

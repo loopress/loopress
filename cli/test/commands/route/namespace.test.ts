@@ -68,14 +68,12 @@ describe('api namespace', () => {
       expect(log).toHaveBeenCalledWith(expect.stringContaining('Would change the API namespace'))
     })
 
-    it('refuses an invalid namespace before any request', async () => {
-      for (const namespace of ['loopress/v1', 'Bad Name', null]) {
-        const cmd = new Push([], fakeOclifConfig)
-        const {wp} = setup(cmd, 'loopress-api/v1', {api: {namespace}})
-        await expect(cmd.run()).rejects.toThrow(/api\.namespace/u)
-        expect(wp.get).not.toHaveBeenCalled()
-        expect(wp.put).not.toHaveBeenCalled()
-      }
+    it.each(['loopress/v1', 'Bad Name', null])('refuses the invalid namespace %j before any request', async (namespace) => {
+      const cmd = new Push([], fakeOclifConfig)
+      const {wp} = setup(cmd, 'loopress-api/v1', {api: {namespace}})
+      await expect(cmd.run()).rejects.toThrow(/api\.namespace/u)
+      expect(wp.get).not.toHaveBeenCalled()
+      expect(wp.put).not.toHaveBeenCalled()
     })
   })
 

@@ -300,14 +300,12 @@ describe('validateLocal', () => {
     expect((await validateLocal(dir)).problems).toEqual([])
   })
 
-  it('flags a malformed or reserved api.namespace', async () => {
-    for (const namespace of ['loopress/v1', 'My API']) {
-      write('loopress.json', JSON.stringify({api: {namespace}}))
+  it.each(['loopress/v1', 'My API'])('flags the malformed or reserved api.namespace %s', async (namespace) => {
+    write('loopress.json', JSON.stringify({api: {namespace}}))
 
-      const {problems} = await validateLocal(dir)
+    const {problems} = await validateLocal(dir)
 
-      expect(problems).toContainEqual(expect.objectContaining({file: 'loopress.json', message: expect.stringContaining('api.namespace')}))
-    }
+    expect(problems).toContainEqual(expect.objectContaining({file: 'loopress.json', message: expect.stringContaining('api.namespace')}))
   })
 
   it('flags an unknown key under api and a null namespace', async () => {

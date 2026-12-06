@@ -18,6 +18,7 @@ import {errorCode, errorMessage} from '../../lib/narrow.js'
 import {PushCommand} from '../../lib/push-command.js'
 import {writeSnapshot} from '../../lib/snapshot-store.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
+import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PushedApp = {
@@ -199,10 +200,10 @@ export default class Push extends PushCommand {
 
     await this.keepReplaced(distDir, manifest, task)
 
-    for (const [index, file] of changed.entries()) {
+    await inSequence(changed, async (file, index) => {
       if (task) task.output = `${manifest.name}: uploading ${file.path} (${index + 1}/${changed.length})`
       await this.uploadAsset(manifest.name, distDir, file)
-    }
+    })
 
     let committed: {crossOrigin?: null | string}
     try {

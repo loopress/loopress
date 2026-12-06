@@ -1,4 +1,4 @@
-/* eslint-disable no-await-in-loop, unicorn/max-nested-calls -- one provider at a time, each with its own recorder */
+/* eslint-disable unicorn/max-nested-calls -- each provider with its own recorder */
 import {mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -128,7 +128,8 @@ describe('resource state providers', () => {
 
   it('reads the site through the endpoints the plugin serves', async () => {
     const seen: Record<string, string[]> = {}
-    for (const provider of RESOURCE_STATE_PROVIDERS) {
+    await Promise.all(
+      RESOURCE_STATE_PROVIDERS.map(async (provider) => {
       const calls: string[] = []
       seen[provider.resource] = calls
       const record = async (method: string, path: string) => {
@@ -146,7 +147,8 @@ describe('resource state providers', () => {
       } catch {
         calls.push('(throws on an empty site)')
       }
-    }
+      }),
+    )
 
     expect(seen).toMatchInlineSnapshot(`
       {

@@ -86,16 +86,16 @@ export default class Add extends LoopressCommand {
 // and `lps plugin push` still names a missing one when WordPress refuses the activation.
 async function requiredPlugins(slug: string): Promise<string[]> {
   const found: string[] = []
-  const queue = [slug]
-  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    const fresh = new Set((await requiresOf(next)).filter((dep) => dep !== slug && !found.includes(dep)))
-    for (const dep of fresh) {
-      found.push(dep)
-      queue.push(dep)
-    }
+  // One level of the dependency tree at a time, its plugins looked up together.
+  const visit = async (level: string[]): Promise<string[]> => {
+    if (level.length === 0) return found
+    const deps = (await Promise.all(level.map((next) => requiresOf(next)))).flat()
+    const fresh = [...new Set(deps)].filter((dep) => dep !== slug && !found.includes(dep))
+    found.push(...fresh)
+    return visit(fresh)
   }
 
-  return found
+  return visit([slug])
 }
 
 // The `requires_plugins` of one plugin on WordPress.org, empty when it is unknown or unreachable.

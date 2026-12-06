@@ -1,5 +1,7 @@
 import {vi} from 'vitest'
 
+import {inSequence} from '../../src/utils/in-sequence.js'
+
 export type FakeListrOptions = {
   exitOnError?: boolean
 }
@@ -55,7 +57,7 @@ export function createListrMock() {
       this.tasks = tasks
       this.outputs = []
       this.run = async (ctx: Record<string, unknown> = {}) => {
-        for (const t of tasks) {
+        await inSequence(tasks, async (t) => {
           const fakeTask = {output: ''}
           try {
             await t.task(ctx, fakeTask)
@@ -64,7 +66,7 @@ export function createListrMock() {
           } finally {
             this.outputs.push(fakeTask.output)
           }
-        }
+        })
 
         return ctx
       }

@@ -53,11 +53,13 @@ export default class Pull extends LoopressCommand {
       return {orphans, pulled, status: 'dry-run'}
     }
 
-    for (const block of remote) {
-      // Replaced as a whole, like on the site: a file dropped there is dropped here too.
-      await rm(join(path, block.slug), {force: true, recursive: true})
-      await writeBlock(path, {files: block.files, slug: block.slug})
-    }
+    await Promise.all(
+      remote.map(async (block) => {
+        // Replaced as a whole, like on the site: a file dropped there is dropped here too.
+        await rm(join(path, block.slug), {force: true, recursive: true})
+        await writeBlock(path, {files: block.files, slug: block.slug})
+      }),
+    )
 
     await this.removeOrphanBlocks(path, orphans)
     this.log(`Pulled ${pluralize(remote.length, 'block')} to ${path}`)

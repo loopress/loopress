@@ -7,6 +7,7 @@ import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, acfFieldChanges, acfObjectEndpoint, type AcfObjectType, getAcfKey} from '../../utils/acf-format.js'
+import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 // A changed field group also names its fields that the push adds, removes or changes.
@@ -42,9 +43,7 @@ export default class Push extends PushCommand {
     // `--type` leaves the other types untouched: only the pushed ones count as overwritten.
     const beforeState = await this.captureBeforePushState(provider, path, (id) => types.some((type) => id.startsWith(`${type}/`)))
 
-    for (const type of types) {
-      await this.pushType(type, path)
-    }
+    await inSequence(types, (type) => this.pushType(type, path))
 
     await this.writeAfterPushSnapshot(provider, path, beforeState)
 

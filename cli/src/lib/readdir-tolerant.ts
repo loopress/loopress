@@ -34,13 +34,9 @@ export async function readdirTolerant(
 // link a route in from a shared checkout); a broken one, or one to a directory, is skipped.
 export async function walkFiles(dir: string): Promise<string[]> {
   const entries = await readdirTolerant(dir, {recursive: true, withFileTypes: true})
-  const files: string[] = []
-  for (const entry of entries) {
-    const path = join(entry.parentPath, entry.name)
-    if (entry.isFile() || (entry.isSymbolicLink() && (await isFile(path)))) files.push(relative(dir, path).split(sep).join('/'))
-  }
-
-  return files
+  const paths = entries.map((entry) => join(entry.parentPath, entry.name))
+  const kept = await Promise.all(entries.map(async (entry, index) => entry.isFile() || (entry.isSymbolicLink() && isFile(paths[index] ?? ''))))
+  return paths.filter((_, index) => kept[index]).map((path) => relative(dir, path).split(sep).join('/'))
 }
 
 function isFile(path: string): Promise<boolean> {

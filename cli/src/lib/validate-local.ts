@@ -8,6 +8,7 @@ import {apiNamespaceProblem} from '../utils/api-namespace.js'
 import {readLocalBlocks} from '../utils/block-format.js'
 import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
 import {CPT_SPEC, declaredFileChecker, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
+import {inSequence} from '../utils/in-sequence.js'
 import {parseLocalOption} from '../utils/option-format.js'
 import {readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
 import {configuredResourceDir, resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
@@ -72,9 +73,9 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
 
   checked += await checkComposerJson(cwd, problems)
 
-  for (const key of JSON_RESOURCE_DIRS) {
-    checked += await checkJsonDir(resolve(key), problems)
-  }
+  // In order, so the problems come out in directory order.
+  const counts = await inSequence(JSON_RESOURCE_DIRS, (key) => checkJsonDir(resolve(key), problems))
+  checked += counts.reduce((sum, count) => sum + count, 0)
 
   // Same reader `option push` uses: a file missing "name", "autoload" or "value" is skipped
   // there with a warning, so it's a problem here.
@@ -117,25 +118,25 @@ async function checkExcludes(localConfig: Record<string, unknown>, root: string,
     return []
   }
 
-  const warnings: Problem[] = []
-  let files: string[][] | undefined
+  const excludes: Array<{name: string; pattern: string}> = []
   for (const [name, settings] of Object.entries(environments)) {
     const parsed = ENVIRONMENT_SETTINGS.safeParse(settings)
-    if (!parsed.success) {
+    if (parsed.success) {
+      for (const pattern of parsed.data.exclude ?? []) excludes.push({name, pattern})
+    } else {
       problems.push({file: 'loopress.json', message: `environments.${name} must be an object with an optional "exclude" list of glob strings`})
-      continue
-    }
-
-    for (const pattern of parsed.data.exclude ?? []) {
-      files ??= await projectFiles(root)
-      const matcher = globToRegExp(pattern)
-      if (files.every((segments) => !matchesAny([matcher], segments))) {
-        warnings.push({file: 'loopress.json', message: `environments.${name}.exclude: "${pattern}" matches no file`})
-      }
     }
   }
 
-  return warnings
+  // The project is only walked when some environment excludes something.
+  if (excludes.length === 0) return []
+  const files = await projectFiles(root)
+  return excludes
+    .filter(({pattern}) => {
+      const matcher = globToRegExp(pattern)
+      return files.every((segments) => !matchesAny([matcher], segments))
+    })
+    .map(({name, pattern}) => ({file: 'loopress.json', message: `environments.${name}.exclude: "${pattern}" matches no file`}))
 }
 
 const ENVIRONMENT_SETTINGS = z.strictObject({exclude: z.array(z.string()).optional()})
@@ -152,14 +153,14 @@ async function projectFiles(root: string): Promise<string[][]> {
       throw error
     }
 
+    const subdirs: string[] = []
     for (const entry of entries) {
       const path = join(dir, entry.name)
-      if (entry.isDirectory()) {
-        if (entry.name !== 'node_modules' && entry.name !== '.git') await walk(path)
-      } else {
-        files.push(relative(root, path).split(sep))
-      }
+      if (!entry.isDirectory()) files.push(relative(root, path).split(sep))
+      else if (entry.name !== 'node_modules' && entry.name !== '.git') subdirs.push(path)
     }
+
+    await Promise.all(subdirs.map((subdir) => walk(subdir)))
   }
 
   await walk(root)
@@ -184,17 +185,14 @@ async function checkPatterns(dir: string, problems: Problem[]): Promise<number> 
 // never check those.
 async function checkPhpDir(dir: string, problems: Problem[], emptyMessage: string, spec: PhpFilesResource): Promise<number> {
   const entries = await readdirTolerant(dir, {recursive: true, withFileTypes: true})
-  let checked = 0
+  // parentPath is the entry's actual containing directory, which only equals `dir` itself
+  // for a top-level file: recursive readdir() nests entry.name to the basename alone, so
+  // join(dir, entry.name) would silently point at the wrong (top-level) path for anything
+  // one level deep or more.
+  const filePaths = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.php')).map((entry) => join(entry.parentPath, entry.name))
+  const files = await Promise.all(filePaths.map(async (filePath) => ({content: await readFile(filePath, 'utf8'), filePath})))
 
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.php')) continue
-    checked += 1
-    // parentPath is the entry's actual containing directory, which only equals `dir` itself
-    // for a top-level file: recursive readdir() nests entry.name to the basename alone, so
-    // join(dir, entry.name) would silently point at the wrong (top-level) path for anything
-    // one level deep or more.
-    const filePath = join(entry.parentPath, entry.name)
-    const content = await readFile(filePath, 'utf8')
+  for (const {content, filePath} of files) {
     if (content.trim() === '') {
       problems.push({file: filePath, message: emptyMessage})
       continue
@@ -205,7 +203,7 @@ async function checkPhpDir(dir: string, problems: Problem[], emptyMessage: strin
     for (const message of phpFileProblems(spec, filename, content)) problems.push({file: filePath, message})
   }
 
-  return checked
+  return files.length
 }
 
 const JSON_OBJECT = z.record(z.string(), z.unknown())
@@ -243,14 +241,11 @@ async function checkComposerJson(cwd: string, problems: Problem[]): Promise<numb
 // throws to report a resource-specific problem.
 async function checkJsonDir(dir: string, problems: Problem[], shape?: (raw: string, filePath: string) => unknown): Promise<number> {
   const entries = await readdirTolerant(dir, {recursive: true, withFileTypes: true})
-  let checked = 0
+  // parentPath, not dir: see checkPhpDir.
+  const filePaths = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => join(entry.parentPath, entry.name))
+  const files = await Promise.all(filePaths.map(async (filePath) => ({filePath, raw: await readFile(filePath, 'utf8')})))
 
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-    checked += 1
-    // parentPath, not dir: see checkPhpDir.
-    const filePath = join(entry.parentPath, entry.name)
-    const raw = await readFile(filePath, 'utf8')
+  for (const {filePath, raw} of files) {
     let parsed: unknown
     try {
       parsed = JSON.parse(raw)
@@ -271,7 +266,7 @@ async function checkJsonDir(dir: string, problems: Problem[], shape?: (raw: stri
     }
   }
 
-  return checked
+  return files.length
 }
 
 function checkApiConfig(api: unknown, problems: Problem[]): void {
@@ -341,11 +336,17 @@ async function checkSnippets(dir: string, problems: Problem[]): Promise<number> 
   // loadSnippets coerces an invalid `type` to the extension default rather than failing, so
   // check the raw sidecars for a bogus enum value the schema would reject.
   const sidecars = listing.filter((file) => file.endsWith('.json'))
-  for (const file of sidecars) {
-    const filePath = join(dir, file)
+  // An unreadable sidecar reads as '', reported as not valid JSON like a broken one.
+  const raws = await Promise.all(
+    sidecars.map(async (file) => {
+      const filePath = join(dir, file)
+      return {filePath, raw: await readFile(filePath, 'utf8').catch(() => '')}
+    }),
+  )
+  for (const {filePath, raw} of raws) {
     let meta: unknown
     try {
-      meta = JSON.parse(await readFile(filePath, 'utf8'))
+      meta = JSON.parse(raw)
     } catch {
       problems.push({file: filePath, message: 'not valid JSON'})
       continue

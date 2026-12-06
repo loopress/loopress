@@ -15,6 +15,7 @@ import {
   TAXONOMY_SPEC,
 } from '../utils/declared-type-format.js'
 import {FORM_ENDPOINT, getFormId} from '../utils/form-format.js'
+import {inSequence} from '../utils/in-sequence.js'
 import {getMenuSlug, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT} from '../utils/menu-format.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from '../utils/option-format.js'
 import {formatPageProblems, type Page, PAGES_ENDPOINT, readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
@@ -207,7 +208,8 @@ const acfProvider: ResourceStateProvider = {
   fileExtension: '.json',
   async local(dir, onWarn, wp) {
     const state: ResourceState = new Map()
-    for (const type of ACF_OBJECT_TYPES) {
+    // One type after another: the warnings come out grouped by type.
+    await inSequence(ACF_OBJECT_TYPES, async (type) => {
       const files = await loadFiles<Record<string, unknown>>(join(dir, type), {
         extension: '.json',
         onSkip: onWarn,
@@ -218,15 +220,15 @@ const acfProvider: ResourceStateProvider = {
         const key = getAcfKey(object)
         if (key !== null) state.set(`${type}/${key}`, omit(object, ACF_VOLATILE_KEYS))
       }
-    }
+    })
 
     return state
   },
   async remote(wp) {
     const state: ResourceState = new Map()
-    for (const type of ACF_OBJECT_TYPES) {
-      const raw = await wp.get<Array<Record<string, unknown>>>(acfEndpoint(type))
-      for (const object of raw) {
+    const lists = await Promise.all(ACF_OBJECT_TYPES.map(async (type) => ({objects: await wp.get<Array<Record<string, unknown>>>(acfEndpoint(type)), type})))
+    for (const {objects, type} of lists) {
+      for (const object of objects) {
         const key = getAcfKey(object)
         if (key !== null) state.set(`${type}/${key}`, omit(object, ACF_VOLATILE_KEYS))
       }
@@ -554,20 +556,22 @@ const optionsProvider: ResourceStateProvider = {
       parse: parseLocalOption,
     })
 
-    const state: ResourceState = new Map()
-    for (const {name, refs} of tracked) {
-      try {
-        // With the file's refs, so post references compare as paths on both sides.
-        const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
-        state.set(name, {autoload: option.autoload, value: option.value})
-      } catch (error) {
-        if (!isNotFoundError(error)) throw error
-        // Absent on this environment (never pushed here, or deleted there): left out of the
-        // map, which reads as "removed" on this side, exactly the right signal.
-      }
-    }
+    const options = await Promise.all(
+      tracked.map(async ({name, refs}) => {
+        try {
+          // With the file's refs, so post references compare as paths on both sides.
+          const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
+          return [name, {autoload: option.autoload, value: option.value}] as const
+        } catch (error) {
+          if (!isNotFoundError(error)) throw error
+          // Absent on this environment (never pushed here, or deleted there): left out of the
+          // map, which reads as "removed" on this side, exactly the right signal.
+          return null
+        }
+      }),
+    )
 
-    return state
+    return new Map(options.filter((option) => option !== null))
   },
   resource: 'option',
   title: 'Options',
@@ -734,14 +738,16 @@ export async function composerRemoteState(wp: WpClient): Promise<ResourceState> 
 }
 
 export async function composerLocalState(rootDir: string): Promise<ResourceState> {
-  const state: ResourceState = new Map()
-  for (const file of ['composer.json', 'composer.lock']) {
-    try {
-      state.set(file, await readFile(join(rootDir, file), 'utf8'))
-    } catch (error) {
-      if (errorCode(error) !== 'ENOENT') throw error
-    }
-  }
+  const files = await Promise.all(
+    ['composer.json', 'composer.lock'].map(async (file) => {
+      try {
+        return [file, await readFile(join(rootDir, file), 'utf8')] as const
+      } catch (error) {
+        if (errorCode(error) !== 'ENOENT') throw error
+        return null
+      }
+    }),
+  )
 
-  return state
+  return new Map(files.filter((file) => file !== null))
 }

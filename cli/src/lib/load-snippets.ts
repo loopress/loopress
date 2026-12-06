@@ -89,11 +89,16 @@ export async function loadSnippets(path: string, onSkip?: (message: string) => v
     throw new Error(`Error loading snippets: ${errorMessage(error)}`, {cause: error})
   }
 
-  const snippets: Snippet[] = []
-  for (const file of files) {
-    const snippet = await loadSnippet(path, file, onSkip)
-    if (snippet) snippets.push(snippet)
-  }
-
-  return snippets
+  // Read at once, skips reported in file order.
+  const loaded = await Promise.all(
+    files.map(async (file) => {
+      const skips: string[] = []
+      const snippet = await loadSnippet(path, file, (message) => {
+        skips.push(message)
+      })
+      return {skips, snippet}
+    }),
+  )
+  for (const {skips} of loaded) for (const message of skips) onSkip?.(message)
+  return loaded.flatMap(({snippet}) => (snippet ? [snippet] : []))
 }

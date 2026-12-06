@@ -52,11 +52,13 @@ export default class Eject extends Command {
       await rm(out, {force: true, recursive: true})
     }
 
-    for (const file of plan.files) {
-      const path = join(out, file.path)
-      await mkdir(dirname(path), {recursive: true})
-      await writeFile(path, file.content, 'utf8')
-    }
+    await Promise.all(
+      plan.files.map(async (file) => {
+        const path = join(out, file.path)
+        await mkdir(dirname(path), {recursive: true})
+        await writeFile(path, file.content, 'utf8')
+      }),
+    )
 
     this.log(`${plan.files.length} file(s) written. Nothing changed on any site.`)
     const notes = hasComposer ? await this.installComposer(out, plan.notes) : plan.notes
