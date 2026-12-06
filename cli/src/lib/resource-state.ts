@@ -693,7 +693,7 @@ export function normalizeComposerJson(text: string): string {
 }
 
 function stripPublishedTime(list: unknown): unknown {
-  return Array.isArray(list) ? list.map((pkg: unknown) => (isObject(pkg) ? without(pkg, 'published-time') : pkg)) : list
+  return Array.isArray(list) ? list.map((pkg: unknown) => (isObject(pkg) ? without(pkg, 'published-time', 'time') : pkg)) : list
 }
 
 export function normalizeComposerLock(text: string): string {

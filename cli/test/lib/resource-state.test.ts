@@ -627,7 +627,7 @@ describe('composer state', () => {
   })
 
   const lock = (version: string, extra: Record<string, unknown>, time: string) =>
-    JSON.stringify({'content-hash': time, packages: [{name: 'a/b', 'published-time': time, version}], ...extra}, null, 4)
+    JSON.stringify({'content-hash': time, packages: [{name: 'a/b', 'published-time': time, time, version}], ...extra}, null, 4)
   const json = (php: string) => JSON.stringify({config: {platform: {php}}, name: 'acme/site', require: {'a/b': '^1.0'}}, null, 4)
 
   it('ignores the per-site platform metadata', async () => {
