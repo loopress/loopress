@@ -8,6 +8,7 @@ import {
   composerLocalState,
   composerRemoteState,
   getResourceStateProvider,
+  normalizeComposerState,
   RESOURCE_STATE_PROVIDERS,
   type ResourceStateProvider,
 } from '../../src/lib/resource-state.js'
@@ -623,6 +624,44 @@ describe('composer state', () => {
     const diff = compareStates(await composerRemoteState(wp), await composerLocalState(dir), labels)
 
     expect(isEmptyDiff(diff)).toBe(true)
+  })
+
+  const lock = (version: string, extra: Record<string, unknown>, time: string) =>
+    JSON.stringify({'content-hash': time, packages: [{name: 'a/b', 'published-time': time, time, version}], ...extra}, null, 4)
+  const json = (php: string) => JSON.stringify({config: {platform: {php}}, name: 'acme/site', require: {'a/b': '^1.0'}}, null, 4)
+
+  it('ignores the per-site platform metadata', async () => {
+    const wp = fakeWp({
+      'loopress/v1/composer/json': {composerJson: json('8.5.13')},
+      'loopress/v1/composer/lock': {composerLock: lock('1.0.0', {'platform-overrides': {php: '8.5.13'}, 'plugin-api-version': '2.9.0'}, 'x')},
+    })
+    writeFileSync(join(dir, 'composer.json'), json('8.5.11'))
+    writeFileSync(join(dir, 'composer.lock'), lock('1.0.0', {'platform-overrides': {php: '8.5.11'}, 'plugin-api-version': '2.8.1'}, 'y'))
+
+    const diff = compareStates(
+      normalizeComposerState(await composerRemoteState(wp)),
+      normalizeComposerState(await composerLocalState(dir)),
+      labels,
+    )
+
+    expect(isEmptyDiff(diff)).toBe(true)
+  })
+
+  it('still reports a package version bump', async () => {
+    const wp = fakeWp({
+      'loopress/v1/composer/json': {composerJson: json('8.5.13')},
+      'loopress/v1/composer/lock': {composerLock: lock('1.1.0', {}, 'x')},
+    })
+    writeFileSync(join(dir, 'composer.json'), json('8.5.11'))
+    writeFileSync(join(dir, 'composer.lock'), lock('1.0.0', {}, 'y'))
+
+    const diff = compareStates(
+      normalizeComposerState(await composerRemoteState(wp)),
+      normalizeComposerState(await composerLocalState(dir)),
+      labels,
+    )
+
+    expect(isEmptyDiff(diff)).toBe(false)
   })
 
   it('reports composer.lock present remotely but absent locally', async () => {

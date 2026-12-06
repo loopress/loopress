@@ -14,7 +14,7 @@ import {withCloudBudget} from './cloud-budget.js'
 import {compareStates, isEmptyDiff, type ResourceState, type StateChange, type StateDiff} from './diff-state.js'
 import {hasExclusions, isExcluded, withoutExclusions} from './exclude.js'
 import {errorMessage} from './narrow.js'
-import {composerLocalState, composerRemoteState, getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
+import {composerLocalState, composerRemoteState, getResourceStateProvider, normalizeComposerState, type ResourceStateProvider} from './resource-state.js'
 import {warnIfUnlinked} from './unlinked-report.js'
 import {WpClient} from './wp-client.js'
 
@@ -95,9 +95,9 @@ export abstract class DiffCommand extends LoopressCommand {
     const localRoot = resolve(process.cwd(), this.rootDir)
     const {againstWp} = sides
     return {
-      left: async () => composerRemoteState(this.wp),
+      left: async () => normalizeComposerState(await composerRemoteState(this.wp)),
       resource: 'composer',
-      right: againstWp ? async () => composerRemoteState(againstWp) : async () => composerLocalState(localRoot),
+      right: againstWp ? async () => normalizeComposerState(await composerRemoteState(againstWp)) : async () => normalizeComposerState(await composerLocalState(localRoot)),
       title: 'Composer',
     }
   }

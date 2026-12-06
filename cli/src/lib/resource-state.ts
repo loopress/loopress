@@ -654,6 +654,67 @@ export function getResourceStateProvider(resource: string): ResourceStateProvide
 const COMPOSER_JSON_ENDPOINT = 'loopress/v1/composer/json'
 const COMPOSER_LOCK_ENDPOINT = 'loopress/v1/composer/lock'
 
+// Environment metadata, not packages: each server realigns `config.platform.php` on its own
+// PHP_VERSION and writes its Composer version and the resolution time into the lock. They
+// differ between two sites with the same packages, so they never count as drift.
+type JsonObject = Record<string, unknown>
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function without(object: JsonObject, ...keys: string[]): JsonObject {
+  return Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)))
+}
+
+function normalizeJson(text: string, strip: (data: JsonObject) => JsonObject): string {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return text
+  }
+
+  return isObject(data) ? `${JSON.stringify(strip(data), null, 4)}\n` : text
+}
+
+export function normalizeComposerJson(text: string): string {
+  return normalizeJson(text, (data) => {
+    const {config} = data
+    if (!isObject(config)) return data
+    const {platform} = config
+    const platformRest = isObject(platform) ? without(platform, 'php') : platform
+    const nextConfig =
+      isObject(platformRest) && Object.keys(platformRest).length === 0
+        ? without(config, 'platform')
+        : {...config, ...(platform !== undefined && {platform: platformRest})}
+    return Object.keys(nextConfig).length === 0 ? without(data, 'config') : {...data, config: nextConfig}
+  })
+}
+
+function stripPublishedTime(list: unknown): unknown {
+  return Array.isArray(list) ? list.map((pkg: unknown) => (isObject(pkg) ? without(pkg, 'published-time', 'time') : pkg)) : list
+}
+
+export function normalizeComposerLock(text: string): string {
+  return normalizeJson(text, (data) => ({
+    ...without(data, 'platform-overrides', 'plugin-api-version', 'content-hash'),
+    ...(data.packages !== undefined && {packages: stripPublishedTime(data.packages)}),
+    ...(data['packages-dev'] !== undefined && {'packages-dev': stripPublishedTime(data['packages-dev'])}),
+  }))
+}
+
+// The state to compare: the raw one (kept as is for rollback snapshots) minus that metadata.
+export function normalizeComposerState(state: ResourceState): ResourceState {
+  const normalized: ResourceState = new Map()
+  for (const [file, text] of state) {
+    if (typeof text === 'string') {normalized.set(file, file === 'composer.json' ? normalizeComposerJson(text) : normalizeComposerLock(text))}
+    else {normalized.set(file, text)}
+  }
+
+  return normalized
+}
+
 export async function composerRemoteState(wp: WpClient): Promise<ResourceState> {
   const state: ResourceState = new Map()
 
