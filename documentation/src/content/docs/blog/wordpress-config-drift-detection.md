@@ -1,5 +1,5 @@
 ---
-title: "WordPress Configuration Drift: See It, Keep It or Undo It"
+title: "WordPress Config Drift: See It, Keep It or Undo It"
 description: A client changed an ACF field group in wp-admin. lps diff compares your Git repo with the live site, push won't overwrite the change, and a nightly CI job warns you.
 date: 2026-12-06
 draft: false
