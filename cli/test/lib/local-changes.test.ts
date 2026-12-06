@@ -121,6 +121,7 @@ describe('local changes guard', () => {
   })
 
   it('lists a rename once, by its new name', () => {
+    git(root, 'config', 'status.renames', 'true')
     git(root, 'mv', 'options/a.json', 'options/c.json')
     writeFileSync(join(dir, 'd.json'), '{}\n')
 

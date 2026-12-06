@@ -47,7 +47,7 @@ describe('environmentUrlWarnings', () => {
     const value = [String.raw`https:\/\/staging.example.com\/a`, 'https://staging.example.com/b https://wordpress.org/c']
     expect(environmentUrlWarnings([{id: 'pages/about', value}], production, environments)).toEqual([
       'pages/about links to the "staging" environment (staging.example.com), it will still point there on production: ' +
-        'https://staging.example.com, https://staging.example.com/b. Use a relative path (/about) instead.',
+        'https://staging.example.com/a, https://staging.example.com/b. Use a relative path (/about) instead.',
     ])
   })
 
