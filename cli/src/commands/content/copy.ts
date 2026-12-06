@@ -1,5 +1,7 @@
 import {confirm} from '@inquirer/prompts'
 import {Args, Flags} from '@oclif/core'
+import {existsSync} from 'node:fs'
+import {join} from 'node:path'
 
 import {configManager} from '../../config/project-config.manager.js'
 import {LoopressCommand} from '../../lib/base.js'
@@ -9,6 +11,7 @@ import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {isLocalEnvironment, WpClient} from '../../lib/wp-client.js'
 import {type InstalledPlugin, type WpNativePlugin} from '../../types/plugin.js'
 import {inSequence} from '../../utils/in-sequence.js'
+import {optionFileName} from '../../utils/option-format.js'
 import {parseInstalledPlugins} from '../../utils/plugins.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {CHILD_THEME_SUFFIX, type WpThemeSupportInfo} from '../../utils/theme-styles-format.js'
@@ -76,7 +79,15 @@ export default class Copy extends LoopressCommand {
     const alignment = await this.readAlignment(source, from)
     const info = await source.get<ContentInfo>('loopress/v1/content')
     if (!this.dryRun) {
-      await this.wp.post('loopress/v1/content/reset', {home: info.home, icon: info.icon, logo: info.logo, uploadsUrl: info.uploadsUrl})
+      // A tracked site_logo or site_icon is left alone: the push restores it, and a value changed
+      // here would stop that push as a change made outside Loopress.
+      const tracked = (option: string): boolean => existsSync(join(this.resolveOptionsPath(), optionFileName(option)))
+      await this.wp.post('loopress/v1/content/reset', {
+        home: info.home,
+        icon: tracked('site_icon') ? undefined : info.icon,
+        logo: tracked('site_logo') ? undefined : info.logo,
+        uploadsUrl: info.uploadsUrl,
+      })
     }
 
     this.log(`\n→ Copying terms from ${from}...`)

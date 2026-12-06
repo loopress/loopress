@@ -1,3 +1,6 @@
+import {mkdtempSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Copy from '../../../src/commands/content/copy.js'
@@ -84,6 +87,22 @@ describe('content copy', () => {
     expect(local.post.mock.calls[3]?.[1]).toEqual({postmeta: [], posts: [{ID: 101}], termRelationships: []})
     expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('push', ['--env', 'local', '--yes'])
     expect(result).toEqual({from: 'production', posts: 101, status: 'copied', terms: 1})
+  })
+
+  it('leaves a tracked site_logo to the push: sending the source one would stop it as an outside change', async () => {
+    const {cmd, local} = make(['production'])
+    const dir = mkdtempSync(join(tmpdir(), 'lps-copy-'))
+    writeFileSync(join(dir, 'site_logo.json'), '{}')
+    ;(cmd as unknown as {resolveOptionsPath: () => string}).resolveOptionsPath = () => dir
+
+    await cmd.run()
+
+    expect(local.post).toHaveBeenNthCalledWith(1, 'loopress/v1/content/reset', {
+      home: 'https://acme.com',
+      icon: 13,
+      logo: undefined,
+      uploadsUrl: 'https://acme.com/wp-content/uploads',
+    })
   })
 
   it('reads what the alignment needs before the reset: a failing read leaves the local site untouched', async () => {
