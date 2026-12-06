@@ -1,0 +1,191 @@
+---
+// Setup help and demos: the page outreach messages link to. Free during the alpha: say it
+// here, and say it again the day that changes (rule 4 of the Principles). Every command named
+// below was checked in cli/src/commands and documentation/ (existing-site, ci/, rollback).
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/site/Header.astro";
+import Footer from "@/components/site/Footer.astro";
+import ContactForm from "@/components/ContactForm";
+
+export const prerender = true;
+
+const title = "Loopress Setup Help and Demo, Free During the Alpha";
+const description =
+  "Put your first client WordPress site under Git in one call, with the developer who builds Loopress. Or see the whole loop in a live demo first. Free in the alpha.";
+
+const moments = [
+  {
+    when: "A client changed something in wp-admin and the site broke.",
+    cmd: "lps diff",
+    then: "shows what differs between the site and the repo, so you see what changed instead of guessing.",
+    href: "https://docs.loopress.dev/ci/drift-detection/",
+  },
+  {
+    when: "A plugin update broke the shop.",
+    then: "Plugin versions are pinned in Git, and a weekly CI job installs the new ones on a throwaway WordPress before opening a pull request.",
+    href: "/plugin-updates",
+  },
+  {
+    when: "You inherited a site nobody documented.",
+    then: "The first pull puts its field groups, menus, options and code in a repo you can read, without restructuring the site or moving host.",
+    href: "https://docs.loopress.dev/existing-site/",
+  },
+  {
+    when: "A vulnerability came out for a plugin you use everywhere.",
+    cmd: "lps plugin audit",
+    then: "checks every pinned version against wpvulnerability.net, locally or in CI.",
+    href: "https://docs.loopress.dev/plugins/",
+  },
+];
+---
+
+<Layout title={title} description={description} canonical="https://loopress.dev/help" ogTitle={title} ogDescription={description}>
+  <div class="page">
+    <Header />
+
+    <main>
+      <section class="wrap hero">
+        <p class="mono kicker">setup help · demo · free during the alpha</p>
+        <h1>Your first client site in Git, <span class="hl">in one call.</span></h1>
+        <p class="lede">
+          Loopress works on the WordPress sites you already run, but the first one is always the
+          hardest. Book a call with the developer who builds it: we put one of your sites under Git
+          together, and you leave with a repo, a first pull request and a CI that runs.
+        </p>
+        <div class="ctas">
+          <a href="#book" class="btn">Book a setup call</a>
+          <a href="#book" class="mono underline">or ask for a demo first →</a>
+        </div>
+        <p class="mono trust">free during the alpha · on your site or on a demo site · your credentials stay on your machine</p>
+      </section>
+
+      <section class="wrap offers">
+        <article class="card">
+          <p class="mono tag">setup call · about an hour</p>
+          <h2>We set it up on your site.</h2>
+          <ol>
+            <li><code>lps project config</code> connects the site and installs the plugin.</li>
+            <li><code>lps init</code> then <code>lps pull</code>: its configuration and code land in Git.</li>
+            <li>A first change goes through a pull request, then to staging with <code>lps push</code>.</li>
+            <li>The CI: a weekly pull request for plugin updates, drift detection if you want it.</li>
+          </ol>
+          <p class="note">You type, I guide: the Application Password is created on your machine and never shared.</p>
+        </article>
+        <article class="card card-alt">
+          <p class="mono tag">demo · about 30 minutes</p>
+          <h2>You see the whole loop first.</h2>
+          <ol>
+            <li>Pull a real client site: <a href="https://github.com/loopress/demo-bakery" class="underline">a bakery, in Git</a>.</li>
+            <li>Change a field group, review it in a pull request, push it.</li>
+            <li>Break something on purpose, and roll it back.</li>
+            <li>Your questions, on your own setup: host, page builder, CI.</li>
+          </ol>
+          <p class="note">No install needed on your side.</p>
+        </article>
+      </section>
+
+      <section class="moments">
+        <div class="wrap py-24">
+          <h2 class="max-w-3xl">Good moments to get in touch.</h2>
+          <ul class="moment-list">
+            {moments.map((m) => (
+              <li>
+                <p class="when">{m.when}</p>
+                <p class="then">{m.cmd && <><code>{m.cmd}</code> </>}{m.then} <a href={m.href} class="mono">how →</a></p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section class="wrap why">
+        <h2>Why free?</h2>
+        <p>
+          Loopress is in alpha. Every site I help set up shows me what breaks on real hosts, real
+          plugins and real habits, and right now that is worth more to me than a fee. The open source
+          (CLI, plugin, CI action) stays free in any case.
+        </p>
+      </section>
+
+      <section id="book" class="book">
+        <div class="wrap book-grid">
+          <div>
+            <h2>Tell me about your sites.</h2>
+            <p class="lede">
+              How many you look after, which host, what you use today to deploy or update them, and
+              whether you want a setup call or a demo. I answer every message myself and we pick a
+              time together.
+            </p>
+            <p class="mono trust">Rather write in public? <a href="https://github.com/loopress/loopress/issues" class="underline">GitHub issues</a> for bugs and ideas.</p>
+          </div>
+          <div class="form-card">
+            <ContactForm client:load defaultSubject="Setup call" />
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <Footer />
+  </div>
+</Layout>
+
+<style>
+  /* Same palette and type as the home, so /help reads as part of it. */
+  .page {
+    --paper: oklch(0.975 0.008 95);
+    --paper-2: oklch(0.94 0.012 95);
+    --navy: oklch(0.22 0.05 255);
+    --cyan: oklch(0.76 0.14 215);
+    --cyan-ink: oklch(0.5 0.12 225);
+    --yellow: oklch(0.88 0.16 95);
+    --violet: oklch(0.55 0.18 290);
+    --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --logo-accent: var(--cyan);
+    background: var(--paper);
+    color: var(--navy);
+    font-family: var(--font-display);
+    overflow-x: clip;
+  }
+  .wrap { margin-inline: auto; max-width: 72rem; padding-inline: 1.5rem; }
+  .mono { font-family: var(--font-mono); }
+  a:hover { color: var(--cyan-ink); }
+  h1, h2 { font-weight: 800; letter-spacing: -0.035em; line-height: 1; }
+  h1 { font-size: clamp(2.6rem, 5.5vw, 4.6rem); max-width: 52rem; }
+  h2 { font-size: clamp(1.9rem, 3.6vw, 3rem); }
+  .hl { background: var(--yellow); padding-inline: 0.12em; box-decoration-break: clone; }
+  code { font-family: var(--font-mono); font-size: 0.88em; }
+
+  .hero { padding-block: 3rem 5rem; }
+  .kicker { margin-bottom: 1rem; font-size: 0.8rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cyan-ink); }
+  .lede { margin-top: 1.75rem; max-width: 38rem; font-size: 1.15rem; line-height: 1.6; }
+  .ctas { margin-top: 2.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+  .btn { display: inline-flex; align-items: center; height: 2.9rem; padding-inline: 1.4rem; border-radius: 0.5rem; background: var(--navy); color: var(--paper); font-weight: 800; }
+  .btn:hover { background: var(--cyan); color: var(--navy); }
+  .trust { margin-top: 1rem; font-size: 0.75rem; opacity: 0.75; }
+
+  .offers { display: grid; gap: 1.5rem; padding-bottom: 6rem; }
+  @media (min-width: 900px) { .offers { grid-template-columns: 1fr 1fr; } }
+  .card { border: 2px solid var(--navy); border-radius: 0.9rem; padding: 2rem; background: white; }
+  .card-alt { background: var(--paper-2); border-color: transparent; }
+  .card h2 { font-size: 1.9rem; }
+  .tag { margin-bottom: 0.9rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan-ink); }
+  .card ol { margin-top: 1.5rem; padding-left: 1.2rem; list-style: decimal; display: grid; gap: 0.7rem; line-height: 1.5; }
+  .note { margin-top: 1.5rem; font-size: 0.9rem; opacity: 0.75; }
+
+  .moments { background: var(--navy); color: var(--paper); }
+  .moments a { color: var(--cyan); }
+  .moment-list { margin-top: 3rem; display: grid; gap: 2rem 3rem; }
+  @media (min-width: 900px) { .moment-list { grid-template-columns: 1fr 1fr; } }
+  .moment-list li { border-top: 1px solid oklch(1 0 0 / 0.18); padding-top: 1.25rem; }
+  .when { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+  .then { margin-top: 0.6rem; line-height: 1.55; opacity: 0.85; }
+
+  .why { padding-block: 6rem; max-width: 52rem; }
+  .why p { margin-top: 1.5rem; font-size: 1.15rem; line-height: 1.6; }
+
+  .book { background: var(--yellow); }
+  .book-grid { display: grid; gap: 3rem; padding-block: 6rem; align-items: start; }
+  @media (min-width: 1024px) { .book-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+  .form-card { background: var(--paper); border-radius: 0.9rem; padding: 2rem; }
+</style>
