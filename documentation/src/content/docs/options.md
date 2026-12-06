@@ -85,7 +85,7 @@ Then run `lps option pull`: the IDs in `value` are rewritten as page paths. From
 - The push fails for that option, with a message naming the setting, when the page doesn't exist on the target, or when the file still holds an ID instead of a path.
 - Like `readonly`, `refs` is a local declaration: `option pull` keeps it.
 
-Images are not covered: a reference to an image (a logo set as `site_logo`, for instance) only resolves if that image already exists on the target environment, and Loopress doesn't sync content.
+Images are not covered: a reference to an image only resolves if that image already exists on the target environment. Loopress only copies content down, with [`lps content copy`](/workflow/#lps-content-copy), which also brings the site logo and icon.
 
 ### What the plugin refuses
 

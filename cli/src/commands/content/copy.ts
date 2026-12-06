@@ -13,7 +13,8 @@ import {parseInstalledPlugins} from '../../utils/plugins.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {CHILD_THEME_SUFFIX, type WpThemeSupportInfo} from '../../utils/theme-styles-format.js'
 
-type ContentInfo = {home: string; uploadsUrl: string}
+// logo and icon: attachment IDs, 0 for none, absent from a plugin older than the logo copy.
+type ContentInfo = {home: string; icon?: number; logo?: number; uploadsUrl: string}
 
 type ContentPage = Record<string, unknown> & {next: null | number}
 
@@ -48,7 +49,7 @@ export default class Copy extends LoopressCommand {
   }
 
   static override description =
-    'Replace the local environment\'s content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. Media stay served by <from>, users, comments and orders are never copied.'
+    'Replace the local environment\'s content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. The site logo and icon follow the content. Media stay served by <from>, users, comments and orders are never copied.'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps content copy production', '$ lps content copy staging --dry-run']
@@ -75,7 +76,7 @@ export default class Copy extends LoopressCommand {
     const alignment = await this.readAlignment(source, from)
     const info = await source.get<ContentInfo>('loopress/v1/content')
     if (!this.dryRun) {
-      await this.wp.post('loopress/v1/content/reset', {home: info.home, uploadsUrl: info.uploadsUrl})
+      await this.wp.post('loopress/v1/content/reset', {home: info.home, icon: info.icon, logo: info.logo, uploadsUrl: info.uploadsUrl})
     }
 
     this.log(`\n→ Copying terms from ${from}...`)

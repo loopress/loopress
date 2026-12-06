@@ -15,7 +15,7 @@ const interactive = vi.hoisted(() => ({value: true}))
 vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
 
 const PAGES: Record<string, unknown> = {
-  'loopress/v1/content': {home: 'https://acme.com', uploadsUrl: 'https://acme.com/wp-content/uploads'},
+  'loopress/v1/content': {home: 'https://acme.com', icon: 13, logo: 12, uploadsUrl: 'https://acme.com/wp-content/uploads'},
   'loopress/v1/content/posts?after=0&limit=100': {next: 100, postmeta: [], posts: Array.from({length: 100}, (_, i) => ({ID: i + 1})), termRelationships: []},
   'loopress/v1/content/posts?after=100&limit=100': {next: null, postmeta: [], posts: [{ID: 101}], termRelationships: []},
   'loopress/v1/content/terms?after=0&limit=100': {next: null, termTaxonomy: [], termmeta: [], terms: [{term_id: 1}]},
@@ -68,7 +68,7 @@ describe('content copy', () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
   })
 
-  it('resets the local site, copies terms then every post page from <from>, then pushes the project to local', async () => {
+  it('resets the local site with the source logo and icon, copies terms then every post page from <from>, then pushes the project to local', async () => {
     const {cmd, internals, local} = make(['production'])
 
     const result = await cmd.run()
@@ -80,7 +80,7 @@ describe('content copy', () => {
       'loopress/v1/content/posts',
       'loopress/v1/content/posts',
     ])
-    expect(local.post).toHaveBeenNthCalledWith(1, 'loopress/v1/content/reset', {home: 'https://acme.com', uploadsUrl: 'https://acme.com/wp-content/uploads'})
+    expect(local.post).toHaveBeenNthCalledWith(1, 'loopress/v1/content/reset', {home: 'https://acme.com', icon: 13, logo: 12, uploadsUrl: 'https://acme.com/wp-content/uploads'})
     expect(local.post.mock.calls[3]?.[1]).toEqual({postmeta: [], posts: [{ID: 101}], termRelationships: []})
     expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('push', ['--env', 'local', '--yes'])
     expect(result).toEqual({from: 'production', posts: 101, status: 'copied', terms: 1})

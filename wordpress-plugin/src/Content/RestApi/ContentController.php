@@ -83,17 +83,26 @@ final class ContentController
         $body    = $request->get_json_params();
         $home    = null;
         $uploads = null;
+        $logo    = null;
+        $icon    = null;
         if (is_array($body)) {
             $home    = $body['home'] ?? null;
             $uploads = $body['uploadsUrl'] ?? null;
+            $logo    = $body['logo'] ?? null;
+            $icon    = $body['icon'] ?? null;
         }
 
         if (!is_string($home) || !is_string($uploads) || $home === '') {
             return new WP_REST_Response(['error' => 'Request body must include the source site\'s "home" and "uploadsUrl".'], 400);
         }
 
+        // logo and icon are optional: a CLI older than the logo copy sends neither, and the local
+        // ones are kept.
         return $this->mapServiceExceptions(
-            fn(): WP_REST_Response => new WP_REST_Response($this->service->reset($home, $uploads), 200),
+            fn(): WP_REST_Response => new WP_REST_Response(
+                $this->service->reset($home, $uploads, is_int($logo) ? $logo : null, is_int($icon) ? $icon : null),
+                200,
+            ),
             self::STATUSES,
         );
     }

@@ -160,6 +160,7 @@ lps content copy staging --dry-run
 It is not a `pull`: nothing is written to your project files. It replaces the posts of every public post type (posts, pages, products, ...) and the terms of every public taxonomy on the `local` environment, always the target, with the source's, IDs unchanged, activates locally the theme and plugins active on the source, then runs `lps push` to the local site so your tracked configuration (menus, ACF, snippets, templates...) wins over the source's. The local content is **deleted** first, so it asks for confirmation (`--yes` to skip it).
 
 - Theme and plugins are only activated, never installed. One active on the source but missing locally is reported, declare it in `loopress.json`. When the source runs the Loopress child theme, its parent is activated first and the child once the push has written it.
+- The site logo and site icon follow the content: the local site points at the source's, served like any other media.
 - Media are not downloaded: an image missing locally is served from the source site's uploads URL. Files you upload locally keep their local URL.
 - A local row whose ID is also used by an incoming post or term is replaced, whatever its type. Tracked configuration (ACF, menus, snippets, templates...) comes back with the push that follows. Anything else that only exists locally, a test order for example, is lost.
 - If the copy stops halfway (network, timeout), run it again: it starts over from a clean local content.

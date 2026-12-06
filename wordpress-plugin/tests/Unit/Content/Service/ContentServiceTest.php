@@ -34,6 +34,8 @@ class ContentServiceTest extends TestCase
         Functions\when('get_current_user_id')->justReturn(7);
         Functions\when('update_option')->justReturn(true);
         Functions\when('wp_cache_flush')->justReturn(true);
+        Functions\when('get_theme_mod')->justReturn(false);
+        Functions\when('delete_option')->justReturn(true);
         Functions\when('clean_taxonomy_cache')->justReturn(null);
         Functions\when('is_serialized')->alias(static fn (string $value): bool => preg_match('/^[as]:\d+:/', $value) === 1);
     }
@@ -47,11 +49,16 @@ class ContentServiceTest extends TestCase
 
     public function test_info_describes_the_site_and_its_public_content_types(): void
     {
+        Functions\when('get_theme_mod')->justReturn(12);
+        Functions\when('get_option')->justReturn('13');
+
         $this->assertSame([
             'home'       => 'https://local.test',
             'uploadsUrl' => 'https://local.test/wp-content/uploads',
             'postTypes'  => ['post', 'page'],
             'taxonomies' => ['category'],
+            'logo'       => 12,
+            'icon'       => 13,
         ], $this->service->info());
     }
 
@@ -145,6 +152,47 @@ class ContentServiceTest extends TestCase
         $this->assertStringContainsString('DELETE FROM wp_posts WHERE ID IN (1,2)', $deletes);
         $this->assertStringContainsString('DELETE FROM wp_postmeta WHERE post_id IN (1,2)', $deletes);
         $this->assertStringContainsString('DELETE FROM wp_terms WHERE term_id IN (5)', $deletes);
+    }
+
+    public function test_reset_takes_the_source_logo_and_icon_and_clears_a_logo_the_source_has_not(): void
+    {
+        $this->wpdb->columns = [[], []];
+        $updated             = [];
+        $deleted             = [];
+        Functions\when('update_option')->alias(static function (string $name, mixed $value) use (&$updated): bool {
+            $updated[$name] = $value;
+
+            return true;
+        });
+        Functions\when('delete_option')->alias(static function (string $name) use (&$deleted): bool {
+            $deleted[] = $name;
+
+            return true;
+        });
+
+        $this->service->reset('https://prod.test', 'u', 12, 13);
+        $this->assertSame(12, $updated['site_logo']);
+        $this->assertSame(13, $updated['site_icon']);
+
+        $this->service->reset('https://prod.test', 'u', 0, 0);
+        $this->assertSame(['site_logo'], $deleted);
+        $this->assertSame(0, $updated['site_icon']);
+    }
+
+    public function test_reset_without_logo_or_icon_keeps_the_local_ones(): void
+    {
+        $this->wpdb->columns = [[], []];
+        $names               = [];
+        Functions\when('update_option')->alias(static function (string $name) use (&$names): bool {
+            $names[] = $name;
+
+            return true;
+        });
+        Functions\expect('delete_option')->never();
+
+        $this->service->reset('https://prod.test', 'u');
+
+        $this->assertSame(['loopress_content_source'], $names);
     }
 
     public function test_reset_without_public_taxonomies_deletes_no_term(): void
