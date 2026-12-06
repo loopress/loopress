@@ -14,7 +14,7 @@ export function registerContentTools(server: McpServer): void {
     'content_copy',
     {
       description:
-        'Replace the local environment\'s posts, pages, public custom post types and terms with the content of `from`, then push the project to the local site, the equivalent of `lps content copy`. Deletes the local content. Media stay served by `from`, users, comments and orders are never copied.' +
+        'Replace the local environment\'s posts, pages, public custom post types and terms with the content of `from`, then push the project to the local site, the equivalent of `lps content copy`. Deletes the local content. The site logo and icon follow the content, media stay served by `from`, users, comments and orders are never copied.' +
         PREVIEW_SUFFIX,
       inputSchema: {
         confirmation: confirmationFlag,

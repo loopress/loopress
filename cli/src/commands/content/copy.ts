@@ -1,5 +1,7 @@
 import {confirm} from '@inquirer/prompts'
 import {Args, Flags} from '@oclif/core'
+import {existsSync} from 'node:fs'
+import {join} from 'node:path'
 
 import {configManager} from '../../config/project-config.manager.js'
 import {LoopressCommand} from '../../lib/base.js'
@@ -9,11 +11,13 @@ import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {isLocalEnvironment, WpClient} from '../../lib/wp-client.js'
 import {type InstalledPlugin, type WpNativePlugin} from '../../types/plugin.js'
 import {inSequence} from '../../utils/in-sequence.js'
+import {optionFileName} from '../../utils/option-format.js'
 import {parseInstalledPlugins} from '../../utils/plugins.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {CHILD_THEME_SUFFIX, type WpThemeSupportInfo} from '../../utils/theme-styles-format.js'
 
-type ContentInfo = {home: string; uploadsUrl: string}
+// logo and icon: attachment IDs, 0 for none, absent from a plugin older than the logo copy.
+type ContentInfo = {home: string; icon?: number; logo?: number; uploadsUrl: string}
 
 type ContentPage = Record<string, unknown> & {next: null | number}
 
@@ -48,7 +52,7 @@ export default class Copy extends LoopressCommand {
   }
 
   static override description =
-    'Replace the local environment\'s content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. Media stay served by <from>, users, comments and orders are never copied.'
+    'Replace the local environment\'s content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. The site logo and icon follow the content. Media stay served by <from>, users, comments and orders are never copied.'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps content copy production', '$ lps content copy staging --dry-run']
@@ -75,7 +79,15 @@ export default class Copy extends LoopressCommand {
     const alignment = await this.readAlignment(source, from)
     const info = await source.get<ContentInfo>('loopress/v1/content')
     if (!this.dryRun) {
-      await this.wp.post('loopress/v1/content/reset', {home: info.home, uploadsUrl: info.uploadsUrl})
+      // A tracked site_logo or site_icon is left alone: the push restores it, and a value changed
+      // here would stop that push as a change made outside Loopress.
+      const tracked = (option: string): boolean => existsSync(join(this.resolveOptionsPath(), optionFileName(option)))
+      await this.wp.post('loopress/v1/content/reset', {
+        home: info.home,
+        icon: tracked('site_icon') ? undefined : info.icon,
+        logo: tracked('site_logo') ? undefined : info.logo,
+        uploadsUrl: info.uploadsUrl,
+      })
     }
 
     this.log(`\n→ Copying terms from ${from}...`)

@@ -37,6 +37,7 @@ class ContentControllerTest extends TestCase
         Functions\when('get_option')->justReturn(false);
         Functions\when('update_option')->justReturn(true);
         Functions\when('wp_cache_flush')->justReturn(true);
+        Functions\when('get_theme_mod')->justReturn(false);
         Functions\when('clean_taxonomy_cache')->justReturn(null);
         Functions\when('is_serialized')->alias(static fn (string $value): bool => preg_match('/^[as]:\d+:/', $value) === 1);
         Functions\when('get_current_user_id')->justReturn(1);
@@ -130,6 +131,22 @@ class ContentControllerTest extends TestCase
 
         $this->assertSame(200, $response->status);
         $this->assertSame(['posts' => 2, 'terms' => 0], $response->get_data());
+    }
+
+    public function test_reset_passes_the_source_logo_and_icon_and_ignores_non_integers(): void
+    {
+        $this->wpdb->columns = [[], []];
+        $updated             = [];
+        Functions\when('update_option')->alias(static function (string $name, mixed $value) use (&$updated): bool {
+            $updated[$name] = $value;
+
+            return true;
+        });
+
+        $this->call('/content/reset', 'POST', [], ['home' => 'h', 'uploadsUrl' => 'u', 'logo' => 12, 'icon' => '13']);
+
+        $this->assertSame(12, $updated['site_logo']);
+        $this->assertArrayNotHasKey('site_icon', $updated);
     }
 
     public function test_writes_are_forbidden_outside_a_local_site(): void

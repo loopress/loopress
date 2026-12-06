@@ -31,7 +31,10 @@ final class ContentService
     private const TAXONOMY_COLUMNS   = ['term_taxonomy_id', 'term_id', 'taxonomy', 'description', 'parent', 'count'];
     private const SKIPPED_META_KEYS  = ['_edit_lock', '_edit_last'];
 
-    /** @return array{home: string, uploadsUrl: string, postTypes: list<string>, taxonomies: list<string>} */
+    // logo and icon are attachment IDs (0 when unset), copied with the content: the attachments
+    // keep their IDs, so the local site can point at them too. get_theme_mod() and not the
+    // site_logo option: a logo set in the Customizer before WordPress 5.8 only lives there.
+    /** @return array{home: string, uploadsUrl: string, postTypes: list<string>, taxonomies: list<string>, logo: int, icon: int} */
     public function info(): array
     {
         return [
@@ -39,6 +42,8 @@ final class ContentService
             'uploadsUrl' => wp_get_upload_dir()['baseurl'],
             'postTypes'  => $this->postTypes(),
             'taxonomies' => $this->taxonomies(),
+            'logo'       => Narrow::int(get_theme_mod('custom_logo')),
+            'icon'       => Narrow::int(get_option('site_icon')),
         ];
     }
 
@@ -126,9 +131,11 @@ final class ContentService
 
     // Deletes every local post of a public post type and every term of a public taxonomy, then
     // remembers the source site for the URL rewriting of the imports that follow and for
-    // RemoteUploads.
+    // RemoteUploads. The source's logo and site icon (attachment IDs, 0 for none) replace the
+    // local ones, null leaves them as they are. site_logo overrides every theme's custom_logo
+    // mod (wp-includes/blocks/site-logo.php), so it holds whichever theme ends up active.
     /** @return array{posts: int, terms: int} */
-    public function reset(string $sourceHome, string $sourceUploadsUrl): array
+    public function reset(string $sourceHome, string $sourceUploadsUrl, ?int $logo = null, ?int $icon = null): array
     {
         /** @var \wpdb $wpdb */
         global $wpdb;
@@ -149,6 +156,14 @@ final class ContentService
         $this->deleteTerms($termIds, []);
 
         update_option(self::SOURCE_OPTION, ['home' => $sourceHome, 'uploadsUrl' => $sourceUploadsUrl], false);
+        if ($logo !== null && $logo > 0) {
+            update_option('site_logo', $logo);
+        } elseif ($logo === 0) {
+            delete_option('site_logo');
+        }
+        if ($icon !== null) {
+            update_option('site_icon', $icon);
+        }
         wp_cache_flush();
 
         return ['posts' => count($postIds), 'terms' => count($termIds)];
