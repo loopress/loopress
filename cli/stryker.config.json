@@ -4,7 +4,8 @@
   "plugins": ["@stryker-mutator/vitest-runner"],
   "testRunner": "vitest",
   "vitest": {
-    "configFile": "vitest.config.ts"
+    "configFile": "vitest.config.ts",
+    "related": false
   },
   "reporters": ["html", "json", "clear-text", "progress"],
   "mutate": ["src/**/*.ts", "!src/**/*.generated.ts"],

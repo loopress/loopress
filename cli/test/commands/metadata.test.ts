@@ -4,17 +4,26 @@ import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const commandsDir = join(here, '../../src/commands')
+const srcDir = join(here, '../../src')
+const commandsDir = join(srcDir, 'commands')
 
-function commandFiles(dir: string): string[] {
+function sourceFiles(dir: string): string[] {
   return readdirSync(dir, {withFileTypes: true}).flatMap((entry) => {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) return commandFiles(path)
-    return entry.name.endsWith('.ts') ? [path] : []
+    if (entry.isDirectory()) return sourceFiles(path)
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts') ? [path] : []
   })
 }
 
-const files = commandFiles(commandsDir)
+// Stryker credits a module's top-level code to the test that first loads it. Loaded from a test
+// below, the constants of every library a command imports would be checked only by these
+// snapshots, which cannot see them. Load them here, outside any test, so they stay static mutants
+// like in every other test file, and each test below only claims its own command file.
+await Promise.all(sourceFiles(srcDir).filter((path) => !path.startsWith(commandsDir + sep)).map(async (path) => {
+  await import(path)
+}))
+
+const files = sourceFiles(commandsDir)
   .map((path) => relative(commandsDir, path).split(sep).join('/'))
   .toSorted((a, b) => a.localeCompare(b))
 
