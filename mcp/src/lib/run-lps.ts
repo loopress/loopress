@@ -95,9 +95,11 @@ export async function runLps<T>(args: string[], options: RunLpsOptions = {}): Pr
   } as const
 
   const child = x(LPS.file, [...LPS.pre, ...args, '--json'], {nodeOptions: {cwd: options.cwd ?? process.cwd()}, nodePath: false})
-  let isTimedOut = false
+  // A signal, not a `let` flag: TypeScript can't see the timer callback flip a local boolean and
+  // narrows it to always false.
+  const timeout = new AbortController()
   const timer = setTimeout(() => {
-    isTimedOut = true
+    timeout.abort()
     killTree(child)
   }, timeoutMs)
 
@@ -105,12 +107,12 @@ export async function runLps<T>(args: string[], options: RunLpsOptions = {}): Pr
   try {
     output = await child
   } catch (error) {
-    return isTimedOut ? timeoutError : {error: {message: (error as Error).message, name: 'ExecError'}, ok: false}
+    return timeout.signal.aborted ? timeoutError : {error: {message: (error as Error).message, name: 'ExecError'}, ok: false}
   } finally {
     clearTimeout(timer)
   }
 
-  if (isTimedOut) return timeoutError
+  if (timeout.signal.aborted) return timeoutError
 
   try {
     const parsed = JSON.parse(output.stdout) as {error?: LpsError}
