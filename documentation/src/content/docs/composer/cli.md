@@ -98,6 +98,8 @@ The files are written to the path resolved from `rootDir` in `loopress.json` (de
 
 ---
 
+`lps diff` compares `composer.json` and `composer.lock` without the PHP platform pin (`config.platform.php`, `platform-overrides`), the Composer version and the packages' `published-time`: they are set per site, so two sites on different PHP patch versions are not reported as drift.
+
 ## Typical workflow
 
 ```bash
