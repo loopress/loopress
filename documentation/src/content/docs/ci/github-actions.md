@@ -101,9 +101,9 @@ jobs:
 
 Store the secret with `cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`; see [Refreshing the secret](/ci/#refreshing-the-secret) for the 90-day rotation.
 
-## Guard against wp-admin edits before a deploy
+## Deploy without overwriting wp-admin edits
 
-`lps push` overwrites what was changed on the site outside the repository. `lps push` already checks outside changes against the site's snapshot. The setup-ci drift guard adds a comparison of the site with the previous commit, which the push's own check does not make. This workflow runs it before the push. It fails the deploy when it would overwrite an edit made in wp-admin, and names the resources.
+`lps push` refuses to overwrite a change made on the site outside Loopress (an edit in wp-admin, another tool) and names what it would overwrite. In CI, where nothing was pulled or pushed before, it compares the site with the latest snapshot the last push kept on the site, and with the site's push log for a resource the site holds no snapshot of yet. If the site's state cannot be read, it stops before writing anything. See [changes made outside Loopress](/concepts/#changes-made-outside-loopress).
 
 ```yaml
 name: Deploy
@@ -128,25 +128,14 @@ jobs:
           config: ${{ secrets.LOOPRESS_CONFIG }}
 ```
 
-The `loopress/setup-ci/deploy` action installs the CLI (`cli-version` pins it, default `latest`), restores the credentials from `config`, runs the guard, pushes with `--yes`, then verifies with `lps diff --json`. The job is the confirmation, so put it behind a GitHub `environment` with required reviewers: a person approves every production deploy.
+The `loopress/setup-ci/deploy` action installs the CLI (`cli-version` pins it, default `latest`, 0.38.0 or later is required), restores the credentials from `config`, pushes with `--yes`, then verifies with `lps diff --json`. The job is the confirmation, so put it behind a GitHub `environment` with required reviewers: a person approves every production deploy.
 
 How it works:
 
-- The guard compares against the previous commit, `github.event.before`. The action fetches it itself when the checkout is shallow, so the default `actions/checkout` is enough.
-- The guard runs `lps diff --env production --json` twice: in a temporary `git worktree` of the previous commit, and in the checkout being deployed. It needs `jq`, which GitHub-hosted runners include.
-- It blocks only on resources present in both reports. Those differ from the previous commit (so the site was edited outside the repository) and from the commit being deployed (so the push would overwrite the edit). Run `lps pull --env production`, commit the result and deploy again. `lps pull` does not cover static pages (they have no `pull`): for a blocked page, copy the wp-admin edit into the page's file by hand, commit and deploy again.
-- A comparison that exits `2` (a resource could not be compared) only warns.
-- With no previous commit (first push, new branch) or one that cannot be fetched, the guard is skipped with a warning.
+- When the push stops on an outside edit, run `lps pull --env production`, commit the result and deploy again. `lps pull` does not cover static pages (they have no `pull`): for a blocked page, copy the wp-admin edit into the page's file by hand, commit and deploy again.
+- To replace the site's version on purpose, push from your machine with `lps push --env production --overwrite`: the action has no input for `--overwrite`.
 - `lps diff --env production --json` after the push verifies that the site now matches the repository.
 - `concurrency` keeps two runs from deploying to the same environment at once.
-
-### Why two diffs
-
-Comparing the site with the previous commit alone would refuse the very commit that pulls a wp-admin edit into the repository: the site still differs from the previous commit, but the deployed files now contain the edit, so nothing would be overwritten. Requiring the id in both reports lets that commit through.
-
-### Limit
-
-The guard assumes the previous commit was deployed. After a failed or skipped deploy, the site legitimately differs from it and the guard can raise a false alarm. The opposite can happen too: a production resource that already matches the previous commit is absent from the baseline diff, so the guard can let a push overwrite an edit made on the site. Deploy the previous commit before relying on the guard. Pass `skip-drift-guard: true` to the action to skip it for one run, then remove it.
 
 ## Staging then production from the same commit
 
@@ -190,7 +179,7 @@ jobs:
           config: ${{ secrets.LOOPRESS_CONFIG_PRODUCTION }}
 ```
 
-Both jobs deploy from the same commit. The resulting site state can still differ, since environment exclusions can hold resources back and a push leaves existing resources in place. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `token`, `cli-version`, `skip-drift-guard`) are the ones used above.
+Both jobs deploy from the same commit. The resulting site state can still differ, since environment exclusions can hold resources back and a push leaves existing resources in place. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `token`, `cli-version`) are the ones used above.
 
 Use `lps promote` when you built a state on staging by hand and want to copy it to production from your machine. It does not fit CI.
 
