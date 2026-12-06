@@ -60,7 +60,8 @@ async function resolveTarget(
   args: string[],
 ): Promise<{args: string[]; isProduction: boolean; ok: true} | {error: LpsError; ok: false}> {
   const named = namedEnvironment(args)
-  const status = await runLps<{environment?: string; environmentType?: string; note?: string}>(
+  // `| null`: the payload is parsed CLI output, not something TypeScript can vouch for.
+  const status = await runLps<{environment?: string; environmentType?: string; note?: string} | null>(
     named === undefined ? ['status'] : ['status', '--env', named],
   )
   if (!status.ok) return status
@@ -69,7 +70,7 @@ async function resolveTarget(
   if (!environment) {
     return {
       error: {
-        message: `Could not tell which environment this would change${note ? ` (${note})` : ''}. Pass env explicitly.`,
+        message: `Could not tell which environment this would change${note ? ' (' + note + ')' : ''}. Pass env explicitly.`,
         name: 'UNRESOLVED_ENVIRONMENT',
       },
       ok: false,
@@ -102,26 +103,29 @@ export async function runMutatingTool(
   // rm/rollback/prune and promote pass) otherwise bypasses the CLI's production confirmation
   // entirely. Refuse any production-targeting mutation here so a human must run it via `lps`,
   // where the change is confirmed interactively. Non-production environments are unaffected.
-  if (!confirmation) {
-    const target = await resolveTarget(args)
-    if (!target.ok) return {error: target.error, status: 'error'}
-    if (target.isProduction) return PRODUCTION_BLOCKED
-    // The token stores these pinned args, so the confirmed call needs no second check.
-    args = target.args
+  return confirmation ? applyConfirmed(tool, confirmation, options) : preview(tool, args, options)
+}
 
-    const snapshotDir = await createSnapshot(process.cwd())
+async function preview(tool: string, args: string[], options?: RunLpsOptions): Promise<MutatingToolResult> {
+  const target = await resolveTarget(args)
+  if (!target.ok) return {error: target.error, status: 'error'}
+  if (target.isProduction) return PRODUCTION_BLOCKED
 
-    // oclif expects the topic/command first; the flag has to come after it, not before.
-    const preview = await runLps([...args, '--dry-run'], {...options, cwd: snapshotDir})
-    if (!preview.ok) {
-      removeSnapshot(snapshotDir)
-      return {error: preview.error, status: 'error'}
-    }
+  const snapshotDir = await createSnapshot(process.cwd())
 
-    const token = createConfirmation(tool, args, snapshotDir, fingerprintPreview(preview.data))
-    return {confirmation: token.confirmation, expiresAt: token.expiresAt, dryRun: preview.data, status: 'dryRun'}
+  // oclif expects the topic/command first; the flag has to come after it, not before.
+  const dryRun = await runLps([...target.args, '--dry-run'], {...options, cwd: snapshotDir})
+  if (!dryRun.ok) {
+    removeSnapshot(snapshotDir)
+    return {error: dryRun.error, status: 'error'}
   }
 
+  // The token stores the pinned args, so the confirmed call targets the previewed environment.
+  const token = createConfirmation(tool, target.args, snapshotDir, fingerprintPreview(dryRun.data))
+  return {confirmation: token.confirmation, expiresAt: token.expiresAt, dryRun: dryRun.data, status: 'dryRun'}
+}
+
+async function applyConfirmed(tool: string, confirmation: string, options?: RunLpsOptions): Promise<MutatingToolResult> {
   const consumed = consumeConfirmation(tool, confirmation)
   if (!consumed.ok) return {error: consumed.error, status: 'error'}
 
@@ -153,25 +157,22 @@ export async function runMutatingTool(
   }
 
   const result = await runLps(consumed.args, {...options, cwd: consumed.snapshotDir})
-  // The command ran in a throwaway copy: bring back what it wrote (id sidecars, renames, .loopress/).
-  let writeback: Awaited<ReturnType<typeof writeBack>> | undefined
-  let writebackFailure: string | undefined
-  if (result.ok) {
-    try {
-      writeback = await writeBack(consumed.snapshotDir)
-    } catch (error) {
-      writebackFailure = error instanceof Error ? error.message : String(error)
-    }
+  if (!result.ok) {
+    removeSnapshot(consumed.snapshotDir)
+    return {error: result.error, status: 'error'}
   }
 
-  // Keep the snapshot when the copy back failed: it holds the output not yet in the project.
-  if (!writebackFailure) removeSnapshot(consumed.snapshotDir)
-  if (!result.ok) return {error: result.error, status: 'error'}
+  return {result: result.data, status: 'applied', ...(await copyBack(consumed.snapshotDir))}
+}
 
-  return {
-    result: result.data,
-    status: 'applied',
-    ...(writeback?.conflicts.length ? {writebackConflicts: writeback.conflicts} : {}),
-    ...(writebackFailure ? {writebackError: writebackFailure, writebackSnapshot: consumed.snapshotDir} : {}),
+// The command ran in a throwaway copy: bring back what it wrote (id sidecars, renames, .loopress/).
+async function copyBack(snapshotDir: string): Promise<Partial<MutatingToolResult>> {
+  try {
+    const {conflicts} = await writeBack(snapshotDir)
+    removeSnapshot(snapshotDir)
+    return conflicts.length > 0 ? {writebackConflicts: conflicts} : {}
+  } catch (error) {
+    // Keep the snapshot when the copy back failed: it holds the output not yet in the project.
+    return {writebackError: error instanceof Error ? error.message : String(error), writebackSnapshot: snapshotDir}
   }
 }

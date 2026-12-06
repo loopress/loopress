@@ -181,8 +181,13 @@ export async function writeBack(snapshotDir: string): Promise<WritebackResult> {
     result.copied.push(path)
   }
 
-  // A file the command removed or renamed away: remove it from the project too, but only if the
-  // project's copy is still what the preview saw.
+  await removeDeleted(origin, now, result)
+  return result
+}
+
+// A file the command removed or renamed away: remove it from the project too, but only if the
+// project's copy is still what the preview saw.
+async function removeDeleted(origin: Origin, now: Map<string, string>, result: WritebackResult): Promise<void> {
   for (const [path, before] of origin.baseline) {
     if (now.has(path)) continue
     const target = join(origin.source, path)
@@ -196,6 +201,4 @@ export async function writeBack(snapshotDir: string): Promise<WritebackResult> {
     await rm(target, {force: true})
     result.copied.push(path)
   }
-
-  return result
 }

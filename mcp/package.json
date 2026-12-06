@@ -33,7 +33,7 @@
   "scripts": {
     "build": "shx rm -rf dist && tsc -b",
     "dev": "tsx src/server.ts",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings 0",
     "test": "vitest run",
     "posttest": "pnpm run lint"
   },
