@@ -1,4 +1,5 @@
-import {mkdir, mkdtemp, readFile, rename, rm, stat, writeFile} from 'node:fs/promises'
+import {mkdir, mkdtemp, readFile, rename, rm, stat, symlink, writeFile} from 'node:fs/promises'
+import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -38,6 +39,81 @@ describe('createSnapshot', () => {
     expect(await readFile(join(snap, 'snippets', 'demo.php'), 'utf8')).toBe('<?php echo "safe";')
 
     removeSnapshot(snap)
+  })
+
+  it('in a git project, skips gitignored folders however large', async () => {
+    // eslint-disable-next-line sonarjs/no-os-command-from-path
+    execFileSync('git', ['init', '-q'], {cwd: source})
+    await writeFile(join(source, '.gitignore'), 'reports/\n')
+    await mkdir(join(source, 'reports'), {recursive: true})
+    await writeFile(join(source, 'reports', 'huge.bin'), Buffer.alloc(51 * 1024 * 1024))
+
+    const snap = await createSnapshot(source)
+
+    expect(await readFile(join(snap, 'snippets', 'demo.php'), 'utf8')).toBe('<?php echo "safe";')
+    expect(await readFile(join(snap, '.gitignore'), 'utf8')).toBe('reports/\n')
+    await expect(stat(join(snap, 'reports'))).rejects.toThrow()
+    removeSnapshot(snap)
+  })
+
+  it('in a git project, keeps the self-ignored .loopress/ state and writes back without a false conflict', async () => {
+    // eslint-disable-next-line sonarjs/no-os-command-from-path
+    execFileSync('git', ['init', '-q'], {cwd: source})
+    await mkdir(join(source, '.loopress', 'last-seen'), {recursive: true})
+    await writeFile(join(source, '.loopress', '.gitignore'), '*\n')
+    await writeFile(join(source, '.loopress', 'last-seen', 'hooks.json'), 'old')
+
+    const snap = await createSnapshot(source)
+    expect(await readFile(join(snap, '.loopress', 'last-seen', 'hooks.json'), 'utf8')).toBe('old')
+
+    await writeFile(join(snap, '.loopress', 'last-seen', 'hooks.json'), 'new')
+    expect(await writeBack(snap)).toEqual({conflicts: [], copied: [join('.loopress', 'last-seen', 'hooks.json')]})
+    expect(await readFile(join(source, '.loopress', 'last-seen', 'hooks.json'), 'utf8')).toBe('new')
+    removeSnapshot(snap)
+  })
+
+  it('in a git project, skips a tracked file whose folder became a symlink, copies a nested repo', async () => {
+    // eslint-disable-next-line sonarjs/no-os-command-from-path
+    execFileSync('git', ['init', '-q'], {cwd: source})
+    // eslint-disable-next-line sonarjs/no-os-command-from-path
+    execFileSync('git', ['add', '.'], {cwd: source})
+    const outside = await mkdtemp(join(tmpdir(), 'loopress-snap-out-'))
+    await writeFile(join(outside, 'demo.php'), '<?php echo "outside";')
+    await rename(join(source, 'snippets'), join(source, 'snippets-real'))
+    await symlink(outside, join(source, 'snippets'))
+    await mkdir(join(source, 'forms'), {recursive: true})
+    // eslint-disable-next-line sonarjs/no-os-command-from-path
+    execFileSync('git', ['init', '-q'], {cwd: join(source, 'forms')})
+    await writeFile(join(source, 'forms', 'contact.json'), '{}')
+
+    const snap = await createSnapshot(source)
+
+    await expect(stat(join(snap, 'snippets', 'demo.php'))).rejects.toThrow()
+    expect(await readFile(join(snap, 'forms', 'contact.json'), 'utf8')).toBe('{}')
+    await expect(stat(join(snap, 'forms', '.git'))).rejects.toThrow()
+    removeSnapshot(snap)
+    await rm(outside, {force: true, recursive: true})
+  })
+
+  it('in a git project, skips a symlinked .loopress/', async () => {
+    // eslint-disable-next-line sonarjs/no-os-command-from-path
+    execFileSync('git', ['init', '-q'], {cwd: source})
+    const outside = await mkdtemp(join(tmpdir(), 'loopress-snap-out-'))
+    await writeFile(join(outside, 'secret.txt'), 'outside')
+    await symlink(outside, join(source, '.loopress'))
+
+    const snap = await createSnapshot(source)
+
+    await expect(stat(join(snap, '.loopress'))).rejects.toThrow()
+    removeSnapshot(snap)
+    await rm(outside, {force: true, recursive: true})
+  })
+
+  it('outside git, still refuses a tree over the size guard', async () => {
+    await mkdir(join(source, 'reports'), {recursive: true})
+    await writeFile(join(source, 'reports', 'huge.bin'), Buffer.alloc(51 * 1024 * 1024))
+
+    await expect(createSnapshot(source)).rejects.toThrow('too large')
   })
 })
 

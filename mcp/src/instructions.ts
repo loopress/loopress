@@ -23,4 +23,12 @@ Each resource has a strict file format, different from plain WordPress code: rea
 - forms/: https://docs.loopress.dev/forms/
 - plugins: https://docs.loopress.dev/plugins/
 
-To ship a change: edit the local files, run validate (it catches file format problems before push; the server still checks PHP syntax and class-name collisions), then the resource's _push tool, which dry runs before applying. Only resources with a _rollback tool can undo a push (hooks, blocks, api, snippets, acf, menus, options, forms, patterns, roles, post types, taxonomies, meta, Global Styles, pages, templates and parts, plugins, theme versions, Composer dependencies): apps can't. A plugin, theme or Composer rollback that downgrades a package needs force: a downgrade does not undo database migrations.`
+Choosing a resource (which one to use: https://docs.loopress.dev/which-one/):
+- Fixed markup reused on several pages, with nothing to compute: a block pattern in patterns/.
+- Markup computed on each render, shown in a template, part or page: a dynamic block in blocks/, not a shortcode registered in a hook nor a the_content filter (a block gets postId from its context, works in a Query Loop and loads its CSS only where it renders).
+- Changing WordPress behaviour or data (actions, filters, cron): hooks/.
+- Data fetched by front-end code: a REST route in routes/.
+- An interactive front-end UI: apps/, mounted by a block or a page.
+- Before adding a file, look at what the project already has in that folder and follow it.
+
+To ship a change: edit the local files, run validate (it catches file format problems before push; the server still checks PHP syntax and class-name collisions), then the resource's _push tool, which dry runs before applying. Only resources with a _rollback tool can undo a push (hooks, blocks, routes, snippets, acf, menus, options, forms, patterns, roles, post types, taxonomies, meta, Global Styles, pages, templates and parts, plugins, theme versions, Composer dependencies): apps can't. A plugin, theme or Composer rollback that downgrades a package needs force: a downgrade does not undo database migrations.`

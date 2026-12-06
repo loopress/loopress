@@ -1,7 +1,11 @@
+import {execFile} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink} from 'node:fs/promises'
+import {copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative} from 'node:path'
+import {promisify} from 'node:util'
+
+const execFileAsync = promisify(execFile)
 
 // Large, machine-generated, or irrelevant to any push: copying them would make every preview
 // slow for no gain.
@@ -11,6 +15,48 @@ const SKIP_TOP_LEVEL = new Set(['.git', 'node_modules', 'vendor', 'dist', '.next
 // nature: PHP snippet files and JSON. If a filtered copy exceeds this, something unexpected is
 // in the tree; fail loudly rather than freeze half of it.
 const MAX_SNAPSHOT_BYTES = 50 * 1024 * 1024
+const TOO_LARGE = 'Working directory is too large to snapshot for a safe apply. Run the push directly with the lps CLI.'
+
+// Files git would track or could track: gitignored ones (build output, reports) are left out.
+// Undefined when the directory is not a git work tree (or git is missing): the caller walks it.
+async function listGitFiles(src: string): Promise<string[] | undefined> {
+  try {
+    const {stdout} = await execFileAsync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      cwd: src,
+      maxBuffer: 256 * 1024 * 1024,
+    })
+    return stdout.split('\0').filter(Boolean)
+  } catch {
+    return undefined
+  }
+}
+
+async function copyListed(src: string, dest: string, files: string[]): Promise<void> {
+  const root = await realpath(src)
+  // .loopress/ ignores itself (last-seen records, rollback snapshots) but push and rollback read it.
+  // A symlinked .loopress/ is skipped, like any symlink: it could point outside the project.
+  let bytes = (await lstat(join(src, '.loopress')).catch(() => undefined))?.isDirectory() ? await copyTree(join(src, '.loopress'), join(dest, '.loopress'), false) : 0
+  for (const listed of files) {
+    // git lists an untracked nested repo as `dir/`, and a submodule as its bare path.
+    const file = listed.replace(/\/$/, '')
+    if (SKIP_TOP_LEVEL.has(file.split('/')[0]) || file.split('/')[0] === '.loopress') continue
+
+    const from = join(src, file)
+    // Skip symlinks anywhere on the path (a tracked file under a dir later replaced by a symlink),
+    // and files deleted but still listed, like copyTree does.
+    if ((await realpath(from).catch(() => undefined)) !== join(root, file)) continue
+    const info = await stat(from)
+
+    if (info.isDirectory()) bytes += await copyTree(from, join(dest, file), true)
+    else if (info.isFile()) {
+      await mkdir(dirname(join(dest, file)), {recursive: true})
+      await copyFile(from, join(dest, file))
+      bytes += info.size
+    }
+
+    if (bytes > MAX_SNAPSHOT_BYTES) throw new Error(TOO_LARGE)
+  }
+}
 
 async function copyTree(src: string, dest: string, filterTopLevel: boolean): Promise<number> {
   await mkdir(dest, {recursive: true})
@@ -32,9 +78,7 @@ async function copyTree(src: string, dest: string, filterTopLevel: boolean): Pro
     // symlink could pull in something huge or outside the tree.
 
     if (bytes > MAX_SNAPSHOT_BYTES) {
-      throw new Error(
-        'Working directory is too large to snapshot for a safe apply. Run the push directly with the lps CLI.',
-      )
+      throw new Error(TOO_LARGE)
     }
   }
 
@@ -55,7 +99,9 @@ export async function createSnapshot(sourceDir: string): Promise<string> {
   const dest = await mkdtemp(join(tmpdir(), 'loopress-mcp-'))
 
   try {
-    await copyTree(sourceDir, dest, true)
+    const listed = await listGitFiles(sourceDir)
+    if (listed) await copyListed(sourceDir, dest, listed)
+    else await copyTree(sourceDir, dest, true)
     // The command may need the project's git history (the deployment record names the commit).
     // A symlink keeps .git reachable without copying it; the walkers below skip symlinks.
     await symlink(join(sourceDir, '.git'), join(dest, '.git')).catch(() => {})
