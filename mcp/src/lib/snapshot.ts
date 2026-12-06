@@ -1,6 +1,7 @@
 import {execFile} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink} from 'node:fs/promises'
+import {existsSync} from 'node:fs'
+import {copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative} from 'node:path'
 import {promisify} from 'node:util'
@@ -32,19 +33,27 @@ async function listGitFiles(src: string): Promise<string[] | undefined> {
 }
 
 async function copyListed(src: string, dest: string, files: string[]): Promise<void> {
-  let bytes = 0
-  for (const file of files) {
-    if (SKIP_TOP_LEVEL.has(file.split('/')[0])) continue
+  const root = await realpath(src)
+  // .loopress/ ignores itself (last-seen records, rollback snapshots) but push and rollback read it.
+  let bytes = existsSync(join(src, '.loopress')) ? await copyTree(join(src, '.loopress'), join(dest, '.loopress'), false) : 0
+  for (const listed of files) {
+    // git lists an untracked nested repo as `dir/`, and a submodule as its bare path.
+    const file = listed.replace(/\/$/, '')
+    if (SKIP_TOP_LEVEL.has(file.split('/')[0]) || file.split('/')[0] === '.loopress') continue
 
     const from = join(src, file)
-    // Symlinks (and files deleted but still listed) are skipped, like in copyTree.
-    const info = await stat(from).catch(() => undefined)
-    const link = await lstat(from).catch(() => undefined)
-    if (!info?.isFile() || link?.isSymbolicLink()) continue
+    // Skip symlinks anywhere on the path (a tracked file under a dir later replaced by a symlink),
+    // and files deleted but still listed, like copyTree does.
+    if ((await realpath(from).catch(() => undefined)) !== join(root, file)) continue
+    const info = await stat(from)
 
-    await mkdir(dirname(join(dest, file)), {recursive: true})
-    await copyFile(from, join(dest, file))
-    bytes += info.size
+    if (info.isDirectory()) bytes += await copyTree(from, join(dest, file), true)
+    else if (info.isFile()) {
+      await mkdir(dirname(join(dest, file)), {recursive: true})
+      await copyFile(from, join(dest, file))
+      bytes += info.size
+    }
+
     if (bytes > MAX_SNAPSHOT_BYTES) throw new Error(TOO_LARGE)
   }
 }

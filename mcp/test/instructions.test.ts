@@ -20,5 +20,7 @@ describe('SERVER_INSTRUCTIONS', () => {
     expect(SERVER_INSTRUCTIONS).toContain('Choosing a resource')
     expect(SERVER_INSTRUCTIONS).toContain('https://docs.loopress.dev/which-one/')
     expect(SERVER_INSTRUCTIONS).toMatch(/dynamic block in blocks\/, not a shortcode/)
+    expect(SERVER_INSTRUCTIONS).toContain('block pattern in patterns/')
+    expect(SERVER_INSTRUCTIONS).not.toMatch(/\bapi\//)
   })
 })
