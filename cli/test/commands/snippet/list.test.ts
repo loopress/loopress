@@ -20,9 +20,7 @@ describe('snippet list', () => {
     await cmd.run()
 
     expect(get).toHaveBeenCalledWith('loopress/v1/snippets')
-    expect(logs.log).toHaveBeenCalledWith('Found 1 snippet:')
-    expect(logs.log).toHaveBeenCalledWith('  3. Cookie Banner')
-    expect(logs.log).toHaveBeenCalledWith('     Active: yes')
+    expect(logs.log.mock.calls).toEqual([['Found 1 snippet:'], [''], ['  3. Cookie Banner'], ['     Active: yes'], ['']])
   })
 
   it('uses singular/plural correctly for more than one snippet', async () => {
