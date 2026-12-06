@@ -6,6 +6,7 @@ namespace Loopress\Snippets\RestApi;
 
 use Loopress\Infrastructure\Narrow;
 use Loopress\RestApi\MapsServiceExceptions;
+use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Exception\NoActiveSnippetPluginException;
@@ -19,6 +20,7 @@ use WP_REST_Response;
 final class SnippetController
 {
     use MapsServiceExceptions;
+    use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
     /**
@@ -57,7 +59,7 @@ final class SnippetController
             [
                 'methods'             => 'POST',
                 'callback'            => [$this, 'create_snippet'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
                     'name'                 => ['required' => true,  'type' => 'string'],
                     'code'                 => ['required' => true,  'type' => 'string'],
@@ -83,7 +85,7 @@ final class SnippetController
             [
                 'methods'             => 'PUT',
                 'callback'            => [$this, 'update_snippet'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => array_merge($this->idArg(), [
                     'name'                 => ['required' => false, 'type' => 'string'],
                     'code'                 => ['required' => false, 'type' => 'string'],
@@ -100,7 +102,7 @@ final class SnippetController
             [
                 'methods'             => 'DELETE',
                 'callback'            => [$this, 'delete_snippet'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => $this->idArg(),
             ],
         ]);

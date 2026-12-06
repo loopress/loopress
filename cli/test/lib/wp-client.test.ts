@@ -364,6 +364,12 @@ describe('formatWpError', () => {
     expect(message).toBe(`Request refused (403) on ${url}: "secure_auth_key" looks like a stored secret and is not readable.`)
   })
 
+  it('shows a Loopress permission check refusal (multisite) instead of blaming the credentials', () => {
+    const body = JSON.stringify({code: 'loopress_multisite_super_admin_required', data: {status: 403}, message: 'On a multisite network, only a super admin can change code.'})
+    const message = formatWpError({response: {body, statusCode: 403}}, url)
+    expect(message).toBe(`Request refused (403) on ${url}: On a multisite network, only a super admin can change code.`)
+  })
+
   it("keeps the credentials hint for WordPress core's own 401/403 bodies", () => {
     const body = JSON.stringify({code: 'rest_forbidden', message: 'Sorry, you are not allowed to do that.'})
     expect(formatWpError({response: {body, statusCode: 403}}, url)).toContain('lps project config')

@@ -30,6 +30,7 @@ class SnippetControllerTest extends TestCase
         parent::setUp();
         Monkey\setUp();
 
+        Functions\when('is_multisite')->justReturn(false);
         $this->snippetService = $this->createMock(SnippetService::class);
         $this->controller     = new SnippetController($this->snippetService);
     }

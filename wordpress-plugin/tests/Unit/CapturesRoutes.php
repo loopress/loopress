@@ -68,6 +68,7 @@ trait CapturesRoutes
             foreach ($handlers as $handler) {
                 $check = $handler['permission_callback'];
                 $this->assertIsCallable($check);
+                Functions\when('is_multisite')->justReturn(false);
                 Functions\when('current_user_can')->alias(static fn(string $cap): bool => $cap === 'manage_options');
                 $this->assertTrue($check(), "{$route} must allow manage_options");
                 Functions\when('current_user_can')->justReturn(false);

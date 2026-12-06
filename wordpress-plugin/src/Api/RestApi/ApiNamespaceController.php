@@ -6,12 +6,14 @@ namespace Loopress\Api\RestApi;
 
 use Loopress\Api\ApiNamespace;
 use Loopress\Infrastructure\Narrow;
+use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
 final class ApiNamespaceController
 {
+    use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
     public function register_routes(): void
@@ -25,7 +27,7 @@ final class ApiNamespaceController
             [
                 'methods'             => 'PUT',
                 'callback'            => [$this, 'update_namespace'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
                     'namespace' => [
                         'required'          => true,

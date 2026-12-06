@@ -8,6 +8,7 @@ use Loopress\Infrastructure\AbstractFilesDirectory;
 use Loopress\Infrastructure\Filters;
 use Loopress\Infrastructure\Narrow;
 use Loopress\Pages\Frontend\ChildThemeStyles;
+use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use Symfony\Component\Filesystem\Filesystem;
 use WP_REST_Request;
@@ -35,6 +36,7 @@ use WP_REST_Response;
  */
 final class ChildThemeController
 {
+    use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
     public const SUFFIX = '-loopress';
@@ -103,7 +105,7 @@ final class ChildThemeController
             [
                 'methods'             => 'PUT',
                 'callback'            => [$this, 'put_child_theme'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
                     'templates' => ['required' => true, 'type' => 'array', 'items' => $file],
                     'parts'     => ['required' => true, 'type' => 'array', 'items' => $file],

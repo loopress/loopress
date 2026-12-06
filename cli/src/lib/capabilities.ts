@@ -10,6 +10,9 @@ export type SiteCapabilities = {
   integrations: {acf: boolean; form: boolean; snippets?: boolean | undefined}
   // Same list as `resources`, sent by the plugin until a later release drops it.
   modules?: string[] | undefined
+  // A multisite network, where the routes that change code or switch themes need a super admin.
+  // Absent on a plugin from before it.
+  multisite?: boolean | undefined
   // The resources the plugin handles: Light's own, plus `api`, `apps`, `blocks`, `dependencies`,
   // `hooks`, `pages`, `snippets` on Full. A plugin from before `resources` sends `modules` only,
   // which getCapabilities copies here.

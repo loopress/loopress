@@ -10,6 +10,7 @@ use Loopress\Apps\Infrastructure\AppStore;
 use Loopress\Apps\Service\AppsDiagnostics;
 use Loopress\Infrastructure\Filters;
 use Loopress\Infrastructure\Narrow;
+use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -25,6 +26,7 @@ use WP_REST_Response;
  */
 final class AppsController
 {
+    use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
     // 8 MiB of decoded bytes per asset. A single bundle chunk above this is rare for a real
@@ -74,7 +76,7 @@ final class AppsController
         register_rest_route('loopress/v1', '/apps/' . self::NAME_ROUTE_PARAM . '/assets', [
             'methods'             => 'PUT',
             'callback'            => [$this, 'put_asset'],
-            'permission_callback' => $this->permissionCallback(),
+            'permission_callback' => $this->codePermissionCallback(),
             'args'                => [
                 'path'     => ['required' => true, 'type' => 'string'],
                 'content'  => ['required' => true, 'type' => 'string'],
@@ -85,13 +87,13 @@ final class AppsController
         register_rest_route('loopress/v1', '/apps/' . self::NAME_ROUTE_PARAM . '/commit', [
             'methods'             => 'POST',
             'callback'            => [$this, 'commit'],
-            'permission_callback' => $this->permissionCallback(),
+            'permission_callback' => $this->codePermissionCallback(),
         ]);
 
         register_rest_route('loopress/v1', '/apps/' . self::NAME_ROUTE_PARAM, [
             'methods'             => 'DELETE',
             'callback'            => [$this, 'delete_app'],
-            'permission_callback' => $this->permissionCallback(),
+            'permission_callback' => $this->codePermissionCallback(),
         ]);
     }
 
