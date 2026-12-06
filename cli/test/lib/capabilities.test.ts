@@ -43,6 +43,15 @@ describe('getCapabilities', () => {
     await expect(getCapabilities(wp, 'staging')).rejects.toThrow('The Loopress plugin on staging is too old for this CLI. Update it, then try again.')
   })
 
+  it('keeps the 404 as the cause of the too-old error', async () => {
+    const notFound = new Error('Endpoint not found (404).', {cause: {response: {statusCode: 404}}})
+    const {wp} = fakeWp(async () => {
+      throw notFound
+    })
+
+    await expect(getCapabilities(wp, 'staging')).rejects.toHaveProperty('cause', notFound)
+  })
+
   it('asks to update a plugin whose capabilities predate the resources field', async () => {
     const {wp} = fakeWp(async () => ({edition: 'full', integrations: {acf: false, form: false}}))
 
@@ -233,6 +242,7 @@ describe('capabilities, exact outputs', () => {
 
   it('words the fix for a missing integration', () => {
     expect(integrationFix({plugins: ['a', 'b'], reason: 'r'}, [])).toBe('Declare a (or b) ("a" in loopress.json plugins), then activate it: "a": {"active": true, ...} in loopress.json, then `lps plugin push`')
+    expect(integrationFix({plugins: ['a', 'b', 'c'], reason: 'r'}, [])).toBe('Declare a (or b, c) ("a" in loopress.json plugins), then activate it: "a": {"active": true, ...} in loopress.json, then `lps plugin push`')
     expect(integrationFix({plugins: ['a'], reason: 'r'}, [])).toBe('Declare a ("a" in loopress.json plugins), then activate it: "a": {"active": true, ...} in loopress.json, then `lps plugin push`')
     expect(integrationFix({plugins: ['a', 'b'], reason: 'r'}, ['b'])).toBe('The project declares b, activate it: "b": {"active": true, ...} in loopress.json, then `lps plugin push`')
     expect(integrationFix({plugins: [], reason: 'r'}, [])).toBeUndefined()

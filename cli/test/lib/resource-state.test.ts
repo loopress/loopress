@@ -765,3 +765,38 @@ describe('template and part providers', () => {
     await expect(provider('part').local(dir, noWarn)).rejects.toThrow('notes.txt')
   })
 })
+
+describe('normalizeComposerState', () => {
+  const json = (value: unknown) => `${JSON.stringify(value, null, 4)}\n`
+  const normalized = (file: string, value: unknown) => normalizeComposerState(new Map([[file, typeof value === 'string' ? value : JSON.stringify(value)]])).get(file)
+
+  it.each([
+    ['drops the PHP platform and an emptied config', {config: {platform: {php: '8.1'}}, require: {}}, {require: {}}],
+    ['keeps the other platform entries', {config: {platform: {'ext-gd': '1', php: '8.1'}}}, {config: {platform: {'ext-gd': '1'}}}],
+    ['keeps the rest of the config', {config: {platform: {php: '8.1'}, 'sort-packages': true}}, {config: {'sort-packages': true}}],
+    ['keeps a config with no platform as is', {config: {'sort-packages': true}}, {config: {'sort-packages': true}}],
+    ['keeps a platform that is not an object', {config: {platform: 'x'}}, {config: {platform: 'x'}}],
+    ['drops an empty config', {config: {}, name: 'a/b'}, {name: 'a/b'}],
+    ['keeps a config that is not an object', {config: 'x'}, {config: 'x'}],
+  ])('composer.json: %s', (_name, input, expected) => {
+    expect(normalized('composer.json', input)).toBe(json(expected))
+  })
+
+  it.each([
+    [
+      'drops the environment metadata and the package times',
+      {'content-hash': 'h', packages: [{name: 'a', 'published-time': 't', time: 't', version: '1'}, 'odd'], 'packages-dev': [{name: 'b', time: 't'}], 'platform-overrides': {}, 'plugin-api-version': '2'},
+      {packages: [{name: 'a', version: '1'}, 'odd'], 'packages-dev': [{name: 'b'}]},
+    ],
+    ['adds no package list the lock does not have', {'content-hash': 'h'}, {}],
+    ['keeps a package list that is not an array', {packages: 'x'}, {packages: 'x'}],
+  ])('composer.lock: %s', (_name, input, expected) => {
+    expect(normalized('composer.lock', input)).toBe(json(expected))
+  })
+
+  it('keeps what is not a JSON object, or not text, as is', () => {
+    expect(normalized('composer.json', '[1]')).toBe('[1]')
+    expect(normalized('composer.lock', '{oops')).toBe('{oops')
+    expect(normalizeComposerState(new Map([['composer.lock', null]])).get('composer.lock')).toBeNull()
+  })
+})

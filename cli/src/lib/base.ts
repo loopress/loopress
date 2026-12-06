@@ -463,20 +463,12 @@ export abstract class LoopressCommand extends Command {
     return resolveResourceDir('acf', this.localConfig, override)
   }
 
-  protected resolveApiPath(override?: string): string {
-    return resolveResourceDir('route', this.localConfig, override)
-  }
-
   protected resolveAppsPath(override?: string): string {
     return resolveResourceDir('apps', this.localConfig, override)
   }
 
   protected resolveFormPath(override?: string): string {
     return resolveResourceDir('form', this.localConfig, override)
-  }
-
-  protected resolveHooksPath(override?: string): string {
-    return resolveResourceDir('hooks', this.localConfig, override)
   }
 
   protected resolveMenuPath(override?: string): string {
