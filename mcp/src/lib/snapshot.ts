@@ -1,7 +1,6 @@
 import {execFile} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {existsSync} from 'node:fs'
-import {copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink} from 'node:fs/promises'
+import {copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative} from 'node:path'
 import {promisify} from 'node:util'
@@ -35,7 +34,8 @@ async function listGitFiles(src: string): Promise<string[] | undefined> {
 async function copyListed(src: string, dest: string, files: string[]): Promise<void> {
   const root = await realpath(src)
   // .loopress/ ignores itself (last-seen records, rollback snapshots) but push and rollback read it.
-  let bytes = existsSync(join(src, '.loopress')) ? await copyTree(join(src, '.loopress'), join(dest, '.loopress'), false) : 0
+  // A symlinked .loopress/ is skipped, like any symlink: it could point outside the project.
+  let bytes = (await lstat(join(src, '.loopress')).catch(() => undefined))?.isDirectory() ? await copyTree(join(src, '.loopress'), join(dest, '.loopress'), false) : 0
   for (const listed of files) {
     // git lists an untracked nested repo as `dir/`, and a submodule as its bare path.
     const file = listed.replace(/\/$/, '')

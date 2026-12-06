@@ -95,6 +95,20 @@ describe('createSnapshot', () => {
     await rm(outside, {force: true, recursive: true})
   })
 
+  it('in a git project, skips a symlinked .loopress/', async () => {
+    // eslint-disable-next-line sonarjs/no-os-command-from-path
+    execFileSync('git', ['init', '-q'], {cwd: source})
+    const outside = await mkdtemp(join(tmpdir(), 'loopress-snap-out-'))
+    await writeFile(join(outside, 'secret.txt'), 'outside')
+    await symlink(outside, join(source, '.loopress'))
+
+    const snap = await createSnapshot(source)
+
+    await expect(stat(join(snap, '.loopress'))).rejects.toThrow()
+    removeSnapshot(snap)
+    await rm(outside, {force: true, recursive: true})
+  })
+
   it('outside git, still refuses a tree over the size guard', async () => {
     await mkdir(join(source, 'reports'), {recursive: true})
     await writeFile(join(source, 'reports', 'huge.bin'), Buffer.alloc(51 * 1024 * 1024))
