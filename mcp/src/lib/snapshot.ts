@@ -1,7 +1,11 @@
+import {execFile} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink} from 'node:fs/promises'
+import {copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative} from 'node:path'
+import {promisify} from 'node:util'
+
+const execFileAsync = promisify(execFile)
 
 // Large, machine-generated, or irrelevant to any push: copying them would make every preview
 // slow for no gain.
@@ -11,6 +15,39 @@ const SKIP_TOP_LEVEL = new Set(['.git', 'node_modules', 'vendor', 'dist', '.next
 // nature: PHP snippet files and JSON. If a filtered copy exceeds this, something unexpected is
 // in the tree; fail loudly rather than freeze half of it.
 const MAX_SNAPSHOT_BYTES = 50 * 1024 * 1024
+const TOO_LARGE = 'Working directory is too large to snapshot for a safe apply. Run the push directly with the lps CLI.'
+
+// Files git would track or could track: gitignored ones (build output, reports) are left out.
+// Undefined when the directory is not a git work tree (or git is missing): the caller walks it.
+async function listGitFiles(src: string): Promise<string[] | undefined> {
+  try {
+    const {stdout} = await execFileAsync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+      cwd: src,
+      maxBuffer: 256 * 1024 * 1024,
+    })
+    return stdout.split('\0').filter(Boolean)
+  } catch {
+    return undefined
+  }
+}
+
+async function copyListed(src: string, dest: string, files: string[]): Promise<void> {
+  let bytes = 0
+  for (const file of files) {
+    if (SKIP_TOP_LEVEL.has(file.split('/')[0])) continue
+
+    const from = join(src, file)
+    // Symlinks (and files deleted but still listed) are skipped, like in copyTree.
+    const info = await stat(from).catch(() => undefined)
+    const link = await lstat(from).catch(() => undefined)
+    if (!info?.isFile() || link?.isSymbolicLink()) continue
+
+    await mkdir(dirname(join(dest, file)), {recursive: true})
+    await copyFile(from, join(dest, file))
+    bytes += info.size
+    if (bytes > MAX_SNAPSHOT_BYTES) throw new Error(TOO_LARGE)
+  }
+}
 
 async function copyTree(src: string, dest: string, filterTopLevel: boolean): Promise<number> {
   await mkdir(dest, {recursive: true})
@@ -32,9 +69,7 @@ async function copyTree(src: string, dest: string, filterTopLevel: boolean): Pro
     // symlink could pull in something huge or outside the tree.
 
     if (bytes > MAX_SNAPSHOT_BYTES) {
-      throw new Error(
-        'Working directory is too large to snapshot for a safe apply. Run the push directly with the lps CLI.',
-      )
+      throw new Error(TOO_LARGE)
     }
   }
 
@@ -55,7 +90,9 @@ export async function createSnapshot(sourceDir: string): Promise<string> {
   const dest = await mkdtemp(join(tmpdir(), 'loopress-mcp-'))
 
   try {
-    await copyTree(sourceDir, dest, true)
+    const listed = await listGitFiles(sourceDir)
+    if (listed) await copyListed(sourceDir, dest, listed)
+    else await copyTree(sourceDir, dest, true)
     // The command may need the project's git history (the deployment record names the commit).
     // A symlink keeps .git reachable without copying it; the walkers below skip symlinks.
     await symlink(join(sourceDir, '.git'), join(dest, '.git')).catch(() => {})

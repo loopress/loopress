@@ -1,4 +1,5 @@
 import {mkdir, mkdtemp, readFile, rename, rm, stat, writeFile} from 'node:fs/promises'
+import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -38,6 +39,28 @@ describe('createSnapshot', () => {
     expect(await readFile(join(snap, 'snippets', 'demo.php'), 'utf8')).toBe('<?php echo "safe";')
 
     removeSnapshot(snap)
+  })
+
+  it('in a git project, skips gitignored folders however large', async () => {
+    // eslint-disable-next-line sonarjs/no-os-command-from-path
+    execFileSync('git', ['init', '-q'], {cwd: source})
+    await writeFile(join(source, '.gitignore'), 'reports/\n')
+    await mkdir(join(source, 'reports'), {recursive: true})
+    await writeFile(join(source, 'reports', 'huge.bin'), Buffer.alloc(51 * 1024 * 1024))
+
+    const snap = await createSnapshot(source)
+
+    expect(await readFile(join(snap, 'snippets', 'demo.php'), 'utf8')).toBe('<?php echo "safe";')
+    expect(await readFile(join(snap, '.gitignore'), 'utf8')).toBe('reports/\n')
+    await expect(stat(join(snap, 'reports'))).rejects.toThrow()
+    removeSnapshot(snap)
+  })
+
+  it('outside git, still refuses a tree over the size guard', async () => {
+    await mkdir(join(source, 'reports'), {recursive: true})
+    await writeFile(join(source, 'reports', 'huge.bin'), Buffer.alloc(51 * 1024 * 1024))
+
+    await expect(createSnapshot(source)).rejects.toThrow('too large')
   })
 })
 

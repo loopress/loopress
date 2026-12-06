@@ -15,4 +15,10 @@ describe('SERVER_INSTRUCTIONS', () => {
     const missing = slugs.filter((slug) => !['.md', '.mdx', '/index.md', '/index.mdx'].some((ext) => existsSync(join(DOCS, slug + ext))))
     expect(missing).toEqual([])
   })
+
+  it('guides the choice of a resource', () => {
+    expect(SERVER_INSTRUCTIONS).toContain('Choosing a resource')
+    expect(SERVER_INSTRUCTIONS).toContain('https://docs.loopress.dev/which-one/')
+    expect(SERVER_INSTRUCTIONS).toMatch(/dynamic block in blocks\/, not a shortcode/)
+  })
 })
