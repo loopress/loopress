@@ -27,6 +27,7 @@ class ComposerControllerTest extends TestCase
         parent::setUp();
         Monkey\setUp();
 
+        Functions\when('is_multisite')->justReturn(false);
         $this->composerService = $this->createMock(ComposerService::class);
         $this->controller    = new ComposerController($this->composerService);
     }

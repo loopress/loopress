@@ -254,9 +254,12 @@ const NETWORK_ERROR_HINTS: Record<string, string> = {
   ETIMEDOUT: 'connection timed out',
 }
 
+// Also a refusal from a Loopress permission check, a WP_Error with a `loopress_` code
+// (`{code, message}`): e.g. a code route on a multisite network, which needs a super admin.
 function extractLoopressError(body: string | undefined): string | undefined {
-  const {error} = parseBody(body)
-  return typeof error === 'string' && error.trim() ? decodeEntities(error) : undefined
+  const {code, error, message} = parseBody(body)
+  const refusal = typeof code === 'string' && code.startsWith('loopress_') ? message : error
+  return typeof refusal === 'string' && refusal.trim() ? decodeEntities(refusal) : undefined
 }
 
 // Plugin exception messages go through esc_html() (WordPress coding standards require it for

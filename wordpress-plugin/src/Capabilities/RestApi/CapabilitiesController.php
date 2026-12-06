@@ -41,6 +41,9 @@ final readonly class CapabilitiesController
             // refuses a step whose module is missing instead of hitting its 404.
             'modules'         => ['acf', 'content', 'form', 'menu', 'options', 'post-types', 'themes'],
             'environmentType' => wp_get_environment_type(),
+            // On a network, the routes that write code or switch themes need a super admin (see
+            // RequiresCodeCapability), so the CLI can explain their 403.
+            'multisite'       => is_multisite(),
             // The stack the site runs on, so the CLI can record it (`runtime` in loopress.json).
             'runtime'         => ['wordpress' => get_bloginfo('version'), 'php' => PHP_VERSION],
             'integrations'    => ['acf' => $this->acf->isActive(), 'form' => $this->forms->isActive()],

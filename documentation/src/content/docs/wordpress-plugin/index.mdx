@@ -124,6 +124,10 @@ This is why the plugin ships as two editions instead of one: Loopress Light is o
 - PHP 8.2+
 - `manage_options` capability (administrator role)
 
+### Multisite
+
+Multisite is not supported. On a network, every site shares the same `wp-content/loopress/` folder and the same themes folder, so the same hooks, API routes, dynamic blocks, apps and Composer `vendor/`: a push from one site changes all of them. That is why, on a network, only a super admin can push code (hooks, routes, blocks, apps, Composer, snippets, the child theme) or activate a theme. A site administrator gets `Request refused (403)` with the reason. Reading and pushing the database resources (options, menus, post types, ACF, …) keep needing `manage_options` only.
+
 ## Installation
 
 ### Loopress Light

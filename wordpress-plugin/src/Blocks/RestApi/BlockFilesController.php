@@ -6,6 +6,7 @@ namespace Loopress\Blocks\RestApi;
 
 use Loopress\Blocks\Infrastructure\BlocksDirectory;
 use Loopress\Infrastructure\Narrow;
+use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -16,6 +17,7 @@ use WP_REST_Response;
  */
 final readonly class BlockFilesController
 {
+    use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
     public function __construct(private BlocksDirectory $directory) {}
@@ -31,7 +33,7 @@ final readonly class BlockFilesController
             [
                 'methods'             => 'PUT',
                 'callback'            => [$this, 'push_block'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
                     'slug'  => ['required' => true, 'type' => 'string'],
                     'files' => ['required' => true, 'type' => 'object'],
@@ -40,7 +42,7 @@ final readonly class BlockFilesController
             [
                 'methods'             => 'DELETE',
                 'callback'            => [$this, 'delete_block'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => ['slug' => ['required' => true, 'type' => 'string']],
             ],
         ]);

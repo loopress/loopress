@@ -23,6 +23,7 @@ class CapabilitiesControllerTest extends TestCase
         Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
         Functions\when('get_template')->justReturn('twentytwentyfive');
         Functions\when('wp_is_block_theme')->justReturn(true);
+        Functions\when('is_multisite')->justReturn(false);
     }
 
     protected function tearDown(): void
@@ -51,6 +52,7 @@ class CapabilitiesControllerTest extends TestCase
             'edition'         => 'light',
             'modules'         => ['acf', 'content', 'form', 'menu', 'options', 'post-types', 'themes'],
             'environmentType' => 'local',
+            'multisite'       => false,
             'runtime'         => ['wordpress' => '6.8.3', 'php' => PHP_VERSION],
             'integrations'    => ['acf' => true, 'form' => false],
             'theme'           => ['active' => 'twentytwentyfive', 'template' => 'twentytwentyfive', 'isBlock' => true],

@@ -10,6 +10,7 @@ use Loopress\Dependencies\Exception\UnmanagedPackageException;
 use Loopress\Dependencies\Service\ComposerService;
 use Loopress\Infrastructure\Narrow;
 use Loopress\RestApi\MapsServiceExceptions;
+use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_Error;
 use WP_REST_Request;
@@ -18,6 +19,7 @@ use WP_REST_Response;
 final class ComposerController
 {
     use MapsServiceExceptions;
+    use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
     // The client composer.lock is advisory (the server resolves composer.json itself, it never
@@ -367,11 +369,12 @@ final class ComposerController
     /** @return callable(): (bool|WP_Error) */
     private function fileModsPermissionCallback(): callable
     {
-        $canManage = $this->permissionCallback();
+        $canChangeCode = $this->codePermissionCallback();
 
-        return static function () use ($canManage): bool|WP_Error {
-            if (!$canManage()) {
-                return false;
+        return static function () use ($canChangeCode): bool|WP_Error {
+            $allowed = $canChangeCode();
+            if ($allowed !== true) {
+                return $allowed;
             }
 
             if (!self::fileModsAllowed()) {

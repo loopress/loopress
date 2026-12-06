@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Infrastructure;
 
+use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -18,6 +19,7 @@ use WP_REST_Response;
  */
 abstract class AbstractFilesController
 {
+    use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
     // The files directory, typed to its concrete subclass by each controller so PHP-DI
@@ -62,7 +64,7 @@ abstract class AbstractFilesController
             [
                 'methods'             => 'PUT',
                 'callback'            => [$this, 'push_file'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
                     'filename' => [
                         'required'          => true,
@@ -86,7 +88,7 @@ abstract class AbstractFilesController
             [
                 'methods'             => 'DELETE',
                 'callback'            => [$this, 'delete_file'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
                     // Sent in the query string, not the body: a DELETE has no body in every
                     // HTTP stack, and a nested slug's '/' and '[]' are safe there (unlike a
@@ -109,7 +111,7 @@ abstract class AbstractFilesController
             [
                 'methods'             => 'POST',
                 'callback'            => [$this, 'push_batch'],
-                'permission_callback' => $this->permissionCallback(),
+                'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
                     // Neither is individually required: a prune-only batch (no local files,
                     // `--prune` removing server-side orphans) sends an empty 'files' array.

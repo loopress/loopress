@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Themes\RestApi;
 
 use Loopress\Infrastructure\Narrow;
+use Loopress\RestApi\RequiresCodeCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -17,12 +18,14 @@ use WP_REST_Response;
  */
 final class ThemeController
 {
+    use RequiresCodeCapability;
+
     public function register_routes(): void
     {
         register_rest_route('loopress/v1', '/theme/activate', [
             'methods'             => 'POST',
             'callback'            => [$this, 'activate'],
-            'permission_callback' => static fn(): bool => current_user_can('switch_themes'),
+            'permission_callback' => $this->codePermissionCallback('switch_themes'),
             'args'                => [
                 'stylesheet' => ['required' => true, 'type' => 'string'],
             ],
