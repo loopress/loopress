@@ -12,6 +12,13 @@ const {gotFn} = vi.hoisted(() => {
 })
 
 vi.mock('got', () => ({default: gotFn}))
+const {spinnerLabels} = vi.hoisted(() => ({spinnerLabels: [] as string[]}))
+vi.mock('../../../src/lib/spinner.js', () => ({
+  async withSpinner<T>(label: string, work: () => Promise<T>): Promise<T> {
+    spinnerLabels.push(label)
+    return work()
+  },
+}))
 
 // Routes a got(url, opts) call to a fixture keyed by whether it targets wpvulnerability.net or
 // the wordpress.org info API (audit.ts's only two outbound calls), so a single mock can serve
@@ -537,5 +544,110 @@ describe('plugin audit', () => {
     await expect(cmd.run()).rejects.toThrow(
       'Could not reach the vulnerability database (wpvulnerability.net) for "x": ETIMEDOUT. Audit aborted so a service outage is not reported as a clean result.',
     )
+  })
+  describe('advisory fields and versions', () => {
+    const DAY = 24 * 3600 * 1000
+    const advisory = (fields: Record<string, unknown>) => ({data: {vulnerability: [{name: 'Bug', ...fields}]}})
+
+    beforeEach(() => {
+      spinnerLabels.length = 0
+    })
+
+    it('shows one spinner per plugin, named after it', async () => {
+      mockGot({vuln: () => ({data: {vulnerability: []}}), wporg: {error: 'x'}})
+      await make({plugins: {akismet: '1.0.0', hello: '2.0.0'}}).cmd.run()
+      expect(spinnerLabels).toEqual(['Auditing akismet', 'Auditing hello'])
+    })
+
+    it('audits an exact pin as pinned, even when WordPress.org has a newer release', async () => {
+      mockGot({vuln: () => advisory({operator: {max_operator: 'lt', max_version: '5.3.3'}}), wporg: {version: '5.3.3'}})
+      const {cmd} = make({plugins: {akismet: '5.3.2'}})
+      vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+      const result = await cmd.run()
+      expect(result.advisories.map((a) => a.fixedIn)).toEqual(['5.3.3'])
+    })
+
+    it('reports every advisory of a "latest" pin when WordPress.org gives no version', async () => {
+      mockGot({vuln: () => advisory({operator: {max_operator: 'lt', max_version: '1.0.0'}}), wporg: {error: 'x'}})
+      const {cmd} = make({plugins: {akismet: 'latest'}})
+      vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+      expect((await cmd.run()).advisories).toHaveLength(1)
+    })
+
+    it('keeps the score and severity only when they have the right type, and decodes &quot;', async () => {
+      mockGot({
+        vuln: () => ({
+          data: {
+            vulnerability: [
+              {cvss: {score: 7.5, severity: 'high'}, name: 'Say &quot;hi&quot;'},
+              {cvss: {score: '7.5', severity: 5}, name: 'Typed wrong'},
+            ],
+          },
+        }),
+        wporg: {error: 'x'},
+      })
+      const {cmd} = make({plugins: {x: '1.0.0'}})
+      vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+      const {advisories} = await cmd.run()
+      expect(advisories).toEqual([
+        {cve: undefined, fixedIn: undefined, score: 7.5, severity: 'high', slug: 'x', title: 'Say "hi"'},
+        {cve: undefined, fixedIn: undefined, score: undefined, severity: undefined, slug: 'x', title: 'Typed wrong'},
+      ])
+    })
+
+    it.each([
+      ['an empty version', {max_operator: 'lt', max_version: ''}],
+      ['a version that is not a string', {max_operator: 'lt', max_version: 5}],
+    ])('reads a bound with %s as no bound: affected, no fixed version', async (_label, operator) => {
+      mockGot({vuln: () => advisory({operator}), wporg: {error: 'x'}})
+      const {cmd} = make({plugins: {x: '9.9.9'}})
+      vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+      const {advisories} = await cmd.run()
+      expect(advisories).toHaveLength(1)
+      expect(advisories[0]).not.toHaveProperty('fixedIn', expect.anything())
+    })
+
+    it('rejects a list holding something other than advisories, naming the plugin', async () => {
+      mockGot({vuln: () => ({data: {vulnerability: ['nope']}}), wporg: {error: 'x'}})
+      await expect(make({plugins: {x: '1.0.0'}}).cmd.run()).rejects.toThrow(
+        'Unexpected answer from the vulnerability database (wpvulnerability.net) for "x". Audit aborted so a malformed response is not reported as a clean result.',
+      )
+    })
+
+    it('keeps the network error as the cause of an unreachable database', async () => {
+      const down = new Error('ETIMEDOUT')
+      gotFn.mockImplementation(() => ({
+        async json() {
+          throw down
+        },
+      }))
+      await expect(make({plugins: {x: '1.0.0'}}).cmd.run()).rejects.toMatchObject({cause: down})
+    })
+
+    function abandonedAt(lastUpdated: string, now: number) {
+      vi.spyOn(Date, 'now').mockReturnValue(now)
+      mockGot({vuln: () => ({data: {vulnerability: []}}), wporg: {last_updated: lastUpdated, version: '1.0.0'}})
+      return make({plugins: {x: '1.0.0'}}).cmd.run().then((r) => r.health.map((h) => h.message))
+    }
+
+    it('flags a plugin only once it is more than two years old', async () => {
+      const updated = Date.parse('2020-01-01T10:00:00Z')
+      expect(await abandonedAt('2020-01-01 10:00am GMT', updated + 730 * DAY)).toEqual([])
+      expect(await abandonedAt('2020-01-01 10:00am GMT', updated + 730 * DAY + 60_000)).toEqual(['last updated 2020-01-01 (possibly abandoned)'])
+    })
+
+    it('reads the am/pm of a WordPress.org date in either case', async () => {
+      const pm = Date.parse('2020-01-01T22:00:00Z') + 730 * DAY
+      expect(await abandonedAt('2020-01-01 10:00pm GMT', pm - 1_800_000)).toEqual([])
+      expect(await abandonedAt('2020-01-01 10:00PM GMT', pm - 1_800_000)).toEqual([])
+      const am = Date.parse('2020-01-01T10:00:00Z') + 730 * DAY
+      expect(await abandonedAt('2020-01-01 10:00am GMT', am + 1_800_000)).toEqual(['last updated 2020-01-01 (possibly abandoned)'])
+    })
+
+    it('does not read a date with text around the WordPress.org form', async () => {
+      const now = Date.parse('2026-01-01T00:00:00Z')
+      expect(await abandonedAt('on 2015-03-04 10:00am GMT', now)).toEqual([])
+      expect(await abandonedAt('2015-03-04 10:00am GMT+1', now)).toEqual([])
+    })
   })
 })

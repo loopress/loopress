@@ -186,4 +186,59 @@ describe('plugin add', () => {
     expect(logs.log).toHaveBeenCalledWith('[dry-run] Would add woocommerce (latest) in loopress.json')
     await expect(readFile(join(tmpDir, 'loopress.json'), 'utf8')).rejects.toThrow()
   })
+  it('says "update" on a dry run over an existing pin', async () => {
+    const {cmd, logs} = make(['woocommerce', '--version', '9.5.0'], {plugins: {woocommerce: '9.4.2'}}, true)
+
+    await cmd.run()
+
+    expect(logs.log.mock.calls).toEqual([['[dry-run] Would update woocommerce (9.5.0) in loopress.json']])
+  })
+
+  it('keeps a re-pinned inactive plugin inactive, with its other keys', async () => {
+    const {cmd, logs} = make(['woocommerce', '--version', '9.5.0'], {plugins: {woocommerce: {active: false, version: '9.4.2'}}})
+
+    await cmd.run()
+
+    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    expect(written.plugins).toEqual({woocommerce: {active: false, version: '9.5.0'}})
+    expect(logs.warn).not.toHaveBeenCalled()
+  })
+
+  it('warns only about the dependencies pinned inactive, comma separated', async () => {
+    wporg.set('dokan', ['woocommerce', 'akismet', 'fresh'])
+    const {cmd, logs} = make(['dokan'], {plugins: {akismet: {active: false, version: '1.0.0'}, woocommerce: {active: false, version: '9.4.2'}}})
+
+    const result = await cmd.run()
+
+    expect(logs.warn.mock.calls).toEqual([
+      ['dokan requires woocommerce, akismet, pinned inactive in loopress.json. Remove `"active": false` there, or push cannot activate dokan.'],
+    ])
+    expect(result.dependencies).toEqual(['fresh'])
+  })
+
+  it('lists each dependency once, never the plugin itself, through shared and circular requirements', async () => {
+    wporg.set('x', ['a', 'b'])
+    wporg.set('a', ['c', 'x'])
+    wporg.set('b', ['c'])
+    const {cmd} = make(['x'])
+
+    expect((await cmd.run()).dependencies).toEqual(['a', 'b', 'c'])
+  })
+
+  it('asks WordPress.org for the plugin information with a timeout', async () => {
+    await make(['woocommerce']).cmd.run()
+
+    expect(gotFn).toHaveBeenCalledWith('https://api.wordpress.org/plugins/info/1.2/', {
+      searchParams: {action: 'plugin_information', 'request[slug]': 'woocommerce'},
+      timeout: {request: 10_000},
+    })
+  })
+
+  it('ignores a requires_plugins that is not a list of slugs', async () => {
+    gotFn.mockImplementation((_url: string, opts: {searchParams: Record<string, string>}) => ({
+      json: async () => ({requires_plugins: opts.searchParams['request[slug]'] === 'x' ? ['a', 5] : 'a'}),
+    }))
+
+    expect((await make(['x']).cmd.run()).dependencies).toEqual(['a'])
+  })
 })

@@ -4,9 +4,15 @@ import Update, {pickUpdate} from '../../../src/commands/plugin/update.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 
-const {gotFn, writeLocalConfig} = vi.hoisted(() => ({gotFn: vi.fn(), writeLocalConfig: vi.fn()}))
+const {gotFn, spinnerLabels, writeLocalConfig} = vi.hoisted(() => ({gotFn: vi.fn(), spinnerLabels: [] as string[], writeLocalConfig: vi.fn()}))
 
 vi.mock('got', () => ({default: gotFn}))
+vi.mock('../../../src/lib/spinner.js', () => ({
+  async withSpinner<T>(label: string, work: () => Promise<T>): Promise<T> {
+    spinnerLabels.push(label)
+    return work()
+  },
+}))
 vi.mock('../../../src/utils/loopress-config.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   writeLocalConfig,
@@ -35,10 +41,101 @@ function make(config: LoopressLocalConfig, argv: string[] = []) {
   return cmd
 }
 
+function logged(config: LoopressLocalConfig, argv: string[] = []) {
+  const cmd = make(config, argv)
+  return {cmd, log: vi.mocked(cmd.log), warn: vi.mocked(cmd.warn)}
+}
+
+// WordPress.org answering `body` for every slug.
+function mockInfo(body: Record<string, unknown>) {
+  gotFn.mockImplementation(() => ({json: async () => body}))
+}
+
 describe('plugin update', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     process.exitCode = undefined
+    spinnerLabels.length = 0
+  })
+
+  it('logs each change and where it was written, under the "Checking plugins" spinner', async () => {
+    mockWporg({woocommerce: ['10.1.0']})
+    const {cmd, log} = logged({plugins: {woocommerce: '9.4.2'}})
+    await cmd.run()
+    expect(spinnerLabels).toEqual(['Checking plugins'])
+    expect(log.mock.calls).toEqual([
+      ['woocommerce  9.4.2 -> 10.1.0  (major)'],
+      ['\nUpdated 1 plugin(s) in loopress.json. Run `lps plugin push` to apply.'],
+    ])
+  })
+
+  it('prefixes each change with [dry-run] and writes nothing under --dry-run', async () => {
+    mockWporg({woocommerce: ['10.1.0']})
+    const {cmd, log} = logged({plugins: {woocommerce: '9.4.2'}}, ['--dry-run'])
+    await cmd.run()
+    expect(log.mock.calls).toEqual([['[dry-run] woocommerce  9.4.2 -> 10.1.0  (major)']])
+    expect(writeLocalConfig).not.toHaveBeenCalled()
+  })
+
+  it('says every plugin is current only when each one could be checked', async () => {
+    mockWporg({akismet: ['5.3.3']})
+    const current = logged({plugins: {akismet: '5.3.3', hello: 'latest'}})
+    await current.cmd.run()
+    expect(current.log.mock.calls).toEqual([['Every plugin is already at the newest version allowed.']])
+
+    const unknown = logged({plugins: {akismet: '5.3.3', 'acf-pro': '6.0.0'}})
+    await unknown.cmd.run()
+    expect(unknown.log).not.toHaveBeenCalled()
+    expect(writeLocalConfig).not.toHaveBeenCalled()
+  })
+
+  it('does not claim every plugin is current when WordPress.org could not be reached', async () => {
+    gotFn.mockImplementation(() => ({
+      async json() {
+        throw new Error('network down')
+      },
+    }))
+    const {cmd, log, warn} = logged({plugins: {akismet: '5.0.0', woocommerce: '9.4.2'}})
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+    await cmd.run()
+    expect(log).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith('Could not check akismet, woocommerce (WordPress.org unreachable).')
+  })
+
+  it('exits with 1 outside --json when WordPress.org could not be reached', async () => {
+    gotFn.mockImplementation(() => ({
+      async json() {
+        throw new Error('network down')
+      },
+    }))
+    const {cmd} = logged({plugins: {akismet: '5.0.0'}})
+    await expect(cmd.run()).rejects.toMatchObject({oclif: {exit: 1}})
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('says so and checks nothing when loopress.json has no plugins', async () => {
+    const {cmd, log} = logged({})
+    expect(await cmd.run()).toEqual({changes: [], skipped: []})
+    expect(log.mock.calls).toEqual([['No plugins in loopress.json.']])
+    expect(gotFn).not.toHaveBeenCalled()
+  })
+
+  it('asks WordPress.org for the release list only under a cap', async () => {
+    mockWporg({akismet: ['5.3.4', '5.3.3']})
+    await make({plugins: {akismet: '5.3.3'}}).run()
+    expect(gotFn.mock.calls[0]?.[1]).toMatchObject({searchParams: {'request[slug]': 'akismet'}})
+    expect(gotFn.mock.calls[0]?.[1].searchParams).not.toHaveProperty('request[fields][versions]')
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['empty', {}],
+    ['not an object', 'none'],
+  ])('reports unknown under a cap when the release list is %s', async (_label, versions) => {
+    mockInfo({version: '9.4.5', versions})
+    const result = await make({plugins: {woocommerce: '9.4.2'}}, ['--patch']).run()
+    expect(result).toEqual({changes: [], skipped: [{reason: 'unknown', slug: 'woocommerce', version: '9.4.2'}]})
   })
 
   it('rewrites every outdated pin to the latest release and keeps object pins', async () => {
@@ -86,8 +183,8 @@ describe('plugin update', () => {
   })
 
   it('refuses a slug missing from loopress.json', async () => {
-    const cmd = make({plugins: {akismet: '5.3.3'}}, ['nope'])
-    await expect(cmd.run()).rejects.toThrow(/Not in loopress.json: nope/u)
+    const cmd = make({plugins: {akismet: '5.3.3'}}, ['nope', 'akismet', 'other'])
+    await expect(cmd.run()).rejects.toThrow('Not in loopress.json: nope, other. Add it with `lps plugin add`.')
     expect(gotFn).not.toHaveBeenCalled()
   })
 
@@ -122,6 +219,17 @@ describe('plugin update', () => {
 describe('pickUpdate', () => {
   it('never moves to a prerelease or past the latest release under a cap', () => {
     expect(pickUpdate('1.0.0', '1.0.2', {'1.0.1': '', '1.0.3': '', '1.0.4-rc1': ''}, 'patch')).toBe('1.0.2')
+  })
+
+  it('skips prereleases and keeps every numeric segment of a candidate', () => {
+    expect(pickUpdate('9.4.2', '9.5.0', {'9.4.3': '', '9.4.9-rc1': ''}, 'patch')).toBe('9.4.3')
+    expect(pickUpdate('9.4.2', '9.5.0', {'9.4.3': '', '9.4.10': ''}, 'patch')).toBe('9.4.10')
+    expect(pickUpdate('10.0.0', '11.0.0', {'10.0.1': ''}, 'patch')).toBe('10.0.1')
+  })
+
+  it('keeps the first of two equal versions and reads a missing list as empty', () => {
+    expect(pickUpdate('9.4.2', '9.5.0', {'9.4.5': '', '9.4.5.0': ''}, 'patch')).toBe('9.4.5')
+    expect(pickUpdate('9.4.2', '9.4.3', null, 'patch')).toBe('9.4.3')
   })
 
   it('returns null when nothing newer fits the cap', () => {
