@@ -1,6 +1,6 @@
 ---
-title: A Client Changed a Field Group in wp-admin. See It, Keep It or Undo It
-description: WordPress configuration changes through admin screens nobody reviews. lps diff compares your Git repo with a live site, push stops before overwriting an edit made outside it, and a nightly CI job tells you before the client does.
+title: "WordPress Configuration Drift: See It, Keep It or Undo It"
+description: A client changed an ACF field group in wp-admin. lps diff compares your Git repo with the live site, push won't overwrite the change, and a nightly CI job warns you.
 date: 2026-12-06
 draft: false
 cliVersion: 0.38.0
