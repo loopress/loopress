@@ -205,7 +205,9 @@ final class PageFilters
         }
 
         if ($hideTitle) {
-            $rules[] = "{$selector} .wp-block-post-title { display: none; }";
+            // Only the page's own title: a Query Loop on the page renders its posts' titles with
+            // the same block, inside .wp-block-post-template, and those must stay visible.
+            $rules[] = "{$selector} .wp-block-post-title:not(.wp-block-post-template *) { display: none; }";
         }
 
         echo '<style id="loopress-page-styles">' . implode(' ', $rules) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

@@ -274,7 +274,7 @@ add_action('wp_head', static function () use ($pages, $pageFile): void {
             . '--wp--style--root--padding-left: 0px; --wp--style--root--padding-right: 0px; }';
     }
     if ($page['hideTitle']) {
-        $rules[] = "{$selector} .wp-block-post-title { display: none; }";
+        $rules[] = "{$selector} .wp-block-post-title:not(.wp-block-post-template *) { display: none; }";
     }
     if ($rules !== []) {
         echo '<style id="loopress-page-styles">' . implode(' ', $rules) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

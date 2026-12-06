@@ -149,4 +149,23 @@ class PageFiltersTest extends TestCase
         );
         $this->assertStringNotContainsString('wp-block-post-title', $css);
     }
+
+    public function test_hide_title_keeps_the_titles_of_a_query_loop(): void
+    {
+        Functions\when('is_page')->justReturn(true);
+        Functions\when('get_queried_object_id')->justReturn(5);
+        Functions\when('get_post_meta')->alias(fn(int $id, string $key): string => match ($key) {
+            ManagedPage::MARKER_META, ManagedPage::HIDE_TITLE_META => '1',
+            default => '',
+        });
+
+        ob_start();
+        $this->filters->printPageStyles();
+        $css = (string) ob_get_clean();
+
+        $this->assertStringContainsString(
+            'body.page-id-5 .wp-block-post-title:not(.wp-block-post-template *) { display: none; }',
+            $css,
+        );
+    }
 }
