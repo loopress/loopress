@@ -118,6 +118,30 @@ export default defineConfig([
       'unicorn/require-array-sort-compare': 'error',
     },
   },
+  // Reviewed exceptions. No eslint-disable comment in the code: a rule that does not fit some
+  // code is turned off here, for the fewest files, saying why.
+  {
+    // The one unchecked cast of a REST response body, and tty-table's CJS-flavored typings:
+    // each isolated in its own file.
+    files: ['src/lib/json-contract.ts', 'src/lib/tty-table.ts'],
+    rules: {'@typescript-eslint/no-unnecessary-type-parameters': 'off', '@typescript-eslint/no-unsafe-type-assertion': 'off'},
+  },
+  {
+    // This file writes PHP: `{$name}` is PHP string interpolation, not a mistyped `${name}`.
+    files: ['src/lib/eject.ts'],
+    rules: {'unicorn/no-incorrect-template-string-interpolation': 'off'},
+  },
+  {
+    // A CLI runs the developer's own git and composer, found on PATH like in every dev tool.
+    files: ['src/lib/composer-install.ts', 'src/lib/local-changes.ts', 'src/lib/push-command.ts', 'test/lib/local-changes.test.ts'],
+    rules: {'sonarjs/no-os-command-from-path': 'off'},
+  },
+  {
+    // These tests exercise the plain http handling itself (refused unless the environment is
+    // local): prefer-https would autofix their http:// URLs into https://, testing nothing.
+    files: ['test/lib/wp-client.test.ts', 'test/commands/project/config.test.ts'],
+    rules: {'sonarjs/no-clear-text-protocols': 'off', 'unicorn/prefer-https': 'off'},
+  },
   {
     // Sources only: the test fakes are async by contract with the mocked signature.
     // xo's promise-function-async asks for `async` on anything returning a promise, the opposite

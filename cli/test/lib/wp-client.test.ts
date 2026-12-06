@@ -27,7 +27,6 @@ describe('isLocalEnvironment', () => {
   })
 })
 
-/* eslint-disable unicorn/prefer-https, sonarjs/no-clear-text-protocols -- exercising exactly the http handling this function gates on */
 describe('assertSecureSiteUrl', () => {
   it('allows https for any environment and http only for the local one', () => {
     expect(() => { assertSecureSiteUrl('https://example.com', {name: 'production', type: 'production'}) }).not.toThrow()
@@ -45,7 +44,6 @@ describe('assertSecureSiteUrl', () => {
     expect(() => new WpClient('http://example.com', 'user:pw', {name: 'production', type: 'production'})).toThrow(/cleartext/iu)
   })
 })
-/* eslint-enable unicorn/prefer-https, sonarjs/no-clear-text-protocols */
 
 describe('WpClient', () => {
   let server: Server | undefined

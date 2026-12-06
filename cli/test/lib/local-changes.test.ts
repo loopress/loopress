@@ -11,7 +11,6 @@ import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 type Guarded = {dryRun: boolean; guardLocalChanges(paths: string[]): void; overwrite: boolean}
 
 function git(cwd: string, ...args: string[]): void {
-  // eslint-disable-next-line sonarjs/no-os-command-from-path -- git from PATH, like the code under test
   execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {cwd, stdio: 'ignore'})
 }
 

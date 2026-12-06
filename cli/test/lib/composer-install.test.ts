@@ -1,4 +1,4 @@
-import {EventEmitter} from 'node:events'
+import {PassThrough} from 'node:stream'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {COMPOSER_INSTALL_ARGS, runComposerInstall} from '../../src/lib/composer-install.js'
@@ -6,10 +6,9 @@ import {COMPOSER_INSTALL_ARGS, runComposerInstall} from '../../src/lib/composer-
 const spawn = vi.hoisted(() => vi.fn())
 vi.mock('node:child_process', () => ({spawn}))
 
- 
-function fakeChild(): EventEmitter {
-  // eslint-disable-next-line unicorn/prefer-event-target -- stands in for a ChildProcess, which is an EventEmitter
-  const child = new EventEmitter()
+// A stream stands in for the ChildProcess: both are EventEmitters, and only events are used.
+function fakeChild(): PassThrough {
+  const child = new PassThrough()
   spawn.mockReturnValue(child)
   return child
 }

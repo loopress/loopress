@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-return, @typescript-eslint/consistent-type-assertions, unicorn/max-nested-calls -- WpClient and Snapshot test doubles */
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
@@ -170,7 +169,14 @@ describe('replacedBundle', () => {
     rmSync(dir, {force: true, recursive: true})
   })
 
-  const after = {buildId: 'new', files: [{path: 'same.js', sha256: sha('SAME'), size: 4}], name: 'shop'} as never
+  const after: Parameters<typeof replacedBundle>[0]['after'] = {
+    buildId: 'new',
+    entry: {scripts: [], styles: []},
+    files: [{path: 'same.js', sha256: sha('SAME'), size: 4}],
+    mountSelector: '#app',
+    name: 'shop',
+    routing: 'hash',
+  }
   const options = (before: unknown, wp: unknown) => ({after, before, distDir: join(dir, 'dist'), environment: 'staging', rootDir: dir, wp: wp as never})
 
   it('replaces nothing for a new app or the same build', async () => {
@@ -185,7 +191,8 @@ describe('replacedBundle', () => {
     expect(await replacedBundle(options(before, {get}))).toEqual({buildId: 'old', files: {'old one.js': b64('OLD'), 'same.js': b64('SAME')}})
     expect(get).toHaveBeenCalledTimes(1)
     expect(get).toHaveBeenCalledWith('loopress/v1/apps/shop/asset?path=old%20one.js')
-    await expect(replacedBundle(options({buildId: 'old', files: [{path: 'x.js', sha256: sha('NOPE')}]}, {get}))).rejects.toThrow(
+    const tampered = options({buildId: 'old', files: [{path: 'x.js', sha256: sha('NOPE')}]}, {get})
+    await expect(replacedBundle(tampered)).rejects.toThrow(
       'x.js on the site does not match the build it has committed',
     )
   })
@@ -195,7 +202,7 @@ describe('restoreApps', () => {
   const manifest = {buildId: 'b1', crossOrigin: 'anonymous', files: [{path: 'a.js', sha256: 's'}], routing: 'hash'}
   const bundle = {buildId: 'b1', files: {'a.js': b64('AAA')}}
   const run = async (snapshot: unknown, ids: string[], remove: string[] | undefined, wp: Record<string, unknown>) => {
-    const log = vi.fn()
+    const log = vi.fn<(message: string) => void>()
     await restoreApps({ids, log, remove, snapshot, wp} as never)
     return log
   }

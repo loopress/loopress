@@ -21,8 +21,9 @@ function start(): void {
   const rawOut = process.stdout.write
   const rawErr = process.stderr.write
   const draw = () => {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- typed as number, but undefined when stderr is not a TTY
-    const text = `${FRAMES[frame]} ${label}`.slice(0, (process.stderr.columns ?? 80) - 1)
+    // Typed number, but undefined when stderr is not a TTY.
+    const {columns} = process.stderr
+    const text = `${FRAMES[frame]} ${label}`.slice(0, (Number.isFinite(columns) ? columns : 80) - 1)
     rawErr.call(process.stderr, `\r\u{1B}[2K${text}`)
   }
 
@@ -37,10 +38,8 @@ function start(): void {
     }
 
   // write() is overloaded, and a single rest-args wrapper can't be typed as every overload.
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-  process.stdout.write = intercept(process.stdout, rawOut) as typeof rawOut
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-  process.stderr.write = intercept(process.stderr, rawErr) as typeof rawErr
+  Object.assign(process.stdout, {write: intercept(process.stdout, rawOut)})
+  Object.assign(process.stderr, {write: intercept(process.stderr, rawErr)})
   draw()
   const timer = setInterval(() => {
     frame = (frame + 1) % FRAMES.length

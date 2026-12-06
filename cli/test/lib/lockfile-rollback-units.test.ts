@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/max-nested-calls, unicorn/no-error-property-assignment, @typescript-eslint/consistent-type-assertions -- test doubles for the WpClient and the rollback context, errors shaped like got's */
 import {describe, expect, it, vi} from 'vitest'
 
 import {type ResourceState} from '../../src/lib/diff-state.js'
@@ -16,6 +15,8 @@ import {
   themeLockProvider,
   themeLockState,
 } from '../../src/lib/lockfile-rollback.js'
+import {type RollbackRestore} from '../../src/lib/rollback-command.js'
+import {type Snapshot} from '../../src/lib/snapshot-store.js'
 
 const lock = (packages: Array<{name: string; version: string}>, dev: Array<{name: string; version: string}> = []) =>
   JSON.stringify({packages, 'packages-dev': dev})
@@ -70,7 +71,7 @@ describe('lock states', () => {
 
   it('themes: no lock on the site means no locked version', async () => {
     const wp = fakeWp({
-      'loopress/v1/composer/lock': Object.assign(new Error('nf'), {cause: {response: {statusCode: 404}}}),
+      'loopress/v1/composer/lock': new Error('nf', {cause: {response: {statusCode: 404}}}),
       'wp/v2/themes': [nativeTheme('t', '1.2.3', 'active')],
     })
     expect([...(await themeLockState(wp as never))]).toEqual([['t', {version: '1.2.3'}]])
@@ -125,7 +126,7 @@ describe('restoreIntent', () => {
 })
 
 describe('downgrades', () => {
-  const snapshot = (beforeState: Record<string, unknown>) => ({beforeState}) as never
+  const snapshot = snapshotOf
 
   it('lists each package going to an older version, installed first then locked, no duplicates', () => {
     const current: ResourceState = new Map([
@@ -144,11 +145,20 @@ describe('downgrades', () => {
   })
 })
 
+function snapshotOf(beforeState: Record<string, unknown>): Snapshot {
+  return {afterState: {}, beforeState, createdAt: '2026-01-01T00:00:00.000Z', environment: 'staging', resource: 'plugin'}
+}
+
 function context(wp: ReturnType<typeof fakeWp>, current: ResourceState, beforeState: Record<string, unknown>, force = false) {
-  return {current, environment: 'staging', force, log: vi.fn(), snapshot: {beforeState}, warn: vi.fn(), wp} as never as Parameters<typeof restoreThemes>[0] & {
-    log: ReturnType<typeof vi.fn>
-    warn: ReturnType<typeof vi.fn>
-  }
+  const log = vi.fn<(message: string) => void>()
+  const warn = vi.fn<(message: string) => void>()
+  const restore: Parameters<RollbackRestore>[0] = {current, environment: {}, force, ids: [], log, snapshot: snapshotOf(beforeState), warn, wp: wp as never}
+  return {...restore, log, warn}
+}
+
+// Runs one restore, for the call to stay a single level inside expect().
+async function restoring(restore: RollbackRestore, ...args: Parameters<typeof context>): Promise<void> {
+  await restore(context(...args))
 }
 
 describe('restoreThemes', () => {
@@ -156,14 +166,14 @@ describe('restoreThemes', () => {
 
   it('refuses to uninstall the active theme', async () => {
     const wp = fakeWp({'wp/v2/themes': [nativeTheme('t', '1.0.0', 'active')]})
-    await expect(restoreThemes(context(wp, lockedTheme, {}))).rejects.toThrow(
+    await expect(restoring(restoreThemes, wp, lockedTheme, {})).rejects.toThrow(
       'Refusing to uninstall "t": it is the site\'s active theme. Switch the site to another theme, then roll back again.',
     )
   })
 
   it('refuses to take over the active theme', async () => {
     const wp = fakeWp({'wp/v2/themes': [nativeTheme('o', '1.0.0', 'active')]})
-    await expect(restoreThemes(context(wp, new Map([['o', {version: '1.0.0'}]]), {o: {locked: '1.0.0', version: '1.0.0'}}))).rejects.toThrow(
+    await expect(restoring(restoreThemes, wp, new Map([['o', {version: '1.0.0'}]]), {o: {locked: '1.0.0', version: '1.0.0'}})).rejects.toThrow(
       'Refusing to take over "o": it is the site\'s active theme, installed outside Loopress. Switch the site to another theme, then roll back again.',
     )
   })
@@ -195,15 +205,15 @@ describe('restoreThemes', () => {
     const wp = fakeWp({'wp/v2/themes': [nativeTheme('t', '2.0.0')]})
     const before = {t: {locked: '1.0.0', version: '1.0.0'}}
     wp.post.mockRejectedValue(withResponse(422, {collisions: [{slug: 'a'}], error: 'unmanaged_plugins_present'}))
-    await expect(restoreThemes(context(wp, new Map([['t', {locked: '2.0.0', version: '2.0.0'}]]), before))).rejects.toThrow(
+    await expect(restoring(restoreThemes, wp, new Map([['t', {locked: '2.0.0', version: '2.0.0'}]]), before)).rejects.toThrow(
       'The site rejected the rollback: a installed outside Loopress. Re-run with --force to take it over.',
     )
     wp.post.mockRejectedValue(withResponse(422, {collisions: [{slug: 'a'}, {slug: 'b'}], error: 'unmanaged_plugins_present'}))
-    await expect(restoreThemes(context(wp, new Map([['t', {locked: '2.0.0', version: '2.0.0'}]]), before))).rejects.toThrow(
+    await expect(restoring(restoreThemes, wp, new Map([['t', {locked: '2.0.0', version: '2.0.0'}]]), before)).rejects.toThrow(
       'a, b installed outside Loopress. Re-run with --force to take them over.',
     )
     wp.post.mockRejectedValue(withResponse(500, {}))
-    await expect(restoreThemes(context(wp, new Map([['t', {locked: '2.0.0', version: '2.0.0'}]]), before))).rejects.toThrow('boom')
+    await expect(restoring(restoreThemes, wp, new Map([['t', {locked: '2.0.0', version: '2.0.0'}]]), before)).rejects.toThrow('boom')
   })
 })
 
@@ -251,12 +261,12 @@ describe('restorePlugins', () => {
       ['c', {active: true, locked: '2.0.0', version: '2.0.0'}],
     ])
     const before = {a: {locked: '1.0.0', version: '1.0.0'}, c: {locked: '1.0.0', version: '1.0.0'}}
-    await expect(restorePlugins(context(wp, current, before))).rejects.toThrow(
+    await expect(restoring(restorePlugins, wp, current, before)).rejects.toThrow(
       'slow The Composer run may still be in progress on the server. Once it is done, check `lps plugin status` and activate a, c if needed.',
     )
     const none = fakeWp({'wp/v2/plugins': []})
     none.post.mockRejectedValue(new Error('slow', {cause: {name: 'TimeoutError'}}))
-    await expect(restorePlugins(context(none, new Map([['a', {locked: '2', version: '2'}]]), {}))).rejects.toThrow(
+    await expect(restoring(restorePlugins, none, new Map([['a', {locked: '2', version: '2'}]]), {})).rejects.toThrow(
       'slow The Composer run may still be in progress on the server. Once it is done, check `lps plugin status`.',
     )
   })
@@ -274,7 +284,7 @@ describe('restorePlugins', () => {
       ['a', {active: true, locked: '2', version: '2'}],
       ['b', {active: true, locked: '2', version: '2'}],
     ])
-    await expect(restorePlugins(context(wp, current, {a: {locked: '1', version: '1'}, b: {locked: '1', version: '1'}}))).rejects.toThrow('composer failed')
+    await expect(restoring(restorePlugins, wp, current, {a: {locked: '1', version: '1'}, b: {locked: '1', version: '1'}})).rejects.toThrow('composer failed')
     expect(attempts).toEqual([
       'wp/v2/plugins/a/a.php:inactive',
       'wp/v2/plugins/b/b.php:inactive',
@@ -291,7 +301,7 @@ describe('restorePlugins', () => {
       if (body.status === 'active') throw new Error('cannot activate')
       return {}
     })
-    await expect(restorePlugins(context(wp, new Map([['a', {active: true, locked: '2', version: '2'}]]), {a: {locked: '1', version: '1'}}))).rejects.toThrow('cannot activate')
+    await expect(restoring(restorePlugins, wp, new Map([['a', {active: true, locked: '2', version: '2'}]]), {a: {locked: '1', version: '1'}})).rejects.toThrow('cannot activate')
   })
 })
 
@@ -299,8 +309,8 @@ describe('restoreComposer', () => {
   const composerJson = JSON.stringify({require: {'wpackagist-plugin/a': '^1.0'}})
 
   it('needs the snapshot composer.json', async () => {
-    await expect(restoreComposer(context(fakeWp({}), new Map(), {}))).rejects.toThrow('The snapshot has no composer.json.')
-    await expect(restoreComposer(context(fakeWp({}), new Map(), {'composer.json': 3}))).rejects.toThrow('The snapshot has no composer.json.')
+    await expect(restoring(restoreComposer, fakeWp({}), new Map(), {})).rejects.toThrow('The snapshot has no composer.json.')
+    await expect(restoring(restoreComposer, fakeWp({}), new Map(), {'composer.json': 3})).rejects.toThrow('The snapshot has no composer.json.')
   })
 
   it('syncs, sends the lock, logs the output and reports the drift', async () => {

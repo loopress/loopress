@@ -4,8 +4,7 @@ import {compareVersions, isExactVersion, versionJump} from '../../src/utils/vers
 
 describe('isExactVersion', () => {
   it('accepts 2-4 segment versions with an optional prerelease tag', () => {
-    // eslint-disable-next-line sonarjs/no-hardcoded-ip -- "4.9.8.2" is a 4-segment plugin version, not an IP
-    for (const v of ['6.0', '9.4.2', '4.9.8.2', '3.0.0-beta1', '2.1.0-RC.2']) {
+    for (const v of ['6.0', '9.4.2', '4.9.8.300', '3.0.0-beta1', '2.1.0-RC.2']) {
       expect(isExactVersion(v), v).toBe(true)
     }
   })

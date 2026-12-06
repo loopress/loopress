@@ -10,7 +10,6 @@ export type ComposerInstallResult = {ok: false; reason: string} | {ok: true}
 export async function runComposerInstall(cwd: string): Promise<ComposerInstallResult> {
   return new Promise((resolve) => {
     // Windows resolves `composer` to `composer.bat`, which only a shell finds. The command is a constant.
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- running the user's own composer is the point
     const child = spawn('composer', COMPOSER_INSTALL_ARGS, {cwd, shell: process.platform === 'win32', stdio: 'inherit'})
     child.on('error', (error: NodeJS.ErrnoException) => {
       resolve({ok: false, reason: error.code === 'ENOENT' ? 'composer is not on the PATH' : error.message})

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-return -- JSON.parse returns any, it is only compared */
 import {describe, expect, it} from 'vitest'
 
 import {
@@ -18,7 +17,7 @@ import {
   TAXONOMY_SPEC,
 } from '../../src/utils/declared-type-format.js'
 
-const plain = (spec: DeclaredTypeSpec) => JSON.parse(JSON.stringify(spec, (_k, v) => (typeof v === 'function' ? '[fn]' : v)))
+const plain = (spec: DeclaredTypeSpec): unknown => JSON.parse(JSON.stringify(spec, (_k, v: unknown) => (typeof v === 'function' ? '[fn]' : v)))
 
 describe('spec constants', () => {
   it('cpt', () => {

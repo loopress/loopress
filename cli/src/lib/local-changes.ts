@@ -26,13 +26,11 @@ export function findLocalChanges(paths: string[]): LocalChanges {
 
   const cwd = existingAncestor(first)
   try {
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- git is resolved from PATH like in every dev tool
     execFileSync('git', ['rev-parse', '--is-inside-work-tree'], {cwd, stdio: 'ignore'})
   } catch {
     return {dirty: [], status: 'no-git'}
   }
 
-  // eslint-disable-next-line sonarjs/no-os-command-from-path -- git is resolved from PATH like in every dev tool
   const stdout = execFileSync('git', ['status', '--porcelain', '-z', '--untracked-files=all', '--', ...paths.map((path) => resolve(path))], {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
   const dirty: string[] = []
   const entries = stdout.split('\0').filter(Boolean)

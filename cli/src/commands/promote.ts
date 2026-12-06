@@ -1,6 +1,5 @@
 import {confirm} from '@inquirer/prompts'
 import {Args, Command} from '@oclif/core'
-// eslint-disable-next-line n/no-unsupported-features/node-builtins -- stable since 22.3, works unflagged on 22.0+
 import {cp, mkdtemp, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {basename, isAbsolute, join, relative, resolve} from 'node:path'
@@ -14,7 +13,7 @@ import {errorMessage} from '../lib/narrow.js'
 import {PushCommand} from '../lib/push-command.js'
 import {type EnvironmentConfig} from '../types/config.js'
 import {readLocalConfig} from '../utils/loopress-config.js'
-import {resolveResourceDir, RESOURCE_DIR_DEFAULTS, type ResourceDirKind} from '../utils/resource-dirs.js'
+import {resolveResourceDir, RESOURCE_DIR_KINDS} from '../utils/resource-dirs.js'
 
 type PromoteResult = {from: string; status: 'dry-run' | 'promoted'; to: string}
 
@@ -93,10 +92,7 @@ export default class Promote extends Command {
   // resource dir would land outside the copy, in the user's real files, during a dry run.
   private async assertDirsInsideProject(projectDir: string): Promise<void> {
     const localConfig = await readLocalConfig()
-    // Object.keys() is typed string[] even on an `as const` object: these are its own keys.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- see above
-    const kinds = Object.keys(RESOURCE_DIR_DEFAULTS) as ResourceDirKind[]
-    const dirs = [localConfig.rootDir ?? '.', ...kinds.map((kind) => resolveResourceDir(kind, localConfig))]
+    const dirs = [localConfig.rootDir ?? '.', ...RESOURCE_DIR_KINDS.map((kind) => resolveResourceDir(kind, localConfig))]
     const outside = dirs.find((dir) => {
       const rel = relative(projectDir, resolve(projectDir, dir))
       return rel.startsWith('..') || isAbsolute(rel)

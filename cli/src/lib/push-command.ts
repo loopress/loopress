@@ -33,7 +33,6 @@ type PushLogEntry = {drift?: boolean | null; lastPush?: {appPassword?: null | st
 // working tree has uncommitted changes. Empty outside a Git repository (or without git), so nothing is sent then.
 function gitState(): {commit?: string; commitSubject?: string; dirty?: boolean} {
   try {
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- git is resolved from PATH like in every dev tool
     const git = (args: string[]) => execFileSync('git', args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000}).trim()
     const commit = git(['rev-parse', 'HEAD'])
     if (!commit) return {}
