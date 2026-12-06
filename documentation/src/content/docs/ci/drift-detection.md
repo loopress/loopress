@@ -3,7 +3,7 @@ title: Drift detection
 description: Run lps diff on a schedule in GitHub Actions and notify a webhook when a live site no longer matches your repository.
 ---
 
-Drift is a change made directly on a site (in wp-admin, by a plugin, by a teammate) that your repository does not know about. `lps diff` compares your tracked files with an environment and reports the difference, so a scheduled job can warn you before the next `lps push` overwrites it.
+Drift is a change made directly on a site (in wp-admin, by a plugin, by a teammate) that your repository does not know about. `lps diff` compares your tracked files with an environment and reports the difference, so a scheduled job can warn you before the next `lps push` overwrites it. For the whole workflow, from spotting a change to keeping or undoing it, read [WordPress Config Drift: See It, Keep It or Undo It](/blog/wordpress-config-drift-detection/).
 
 The webhook variant below needs no token: the job only reads from the site, using the site credentials already stored in your project configuration. You can also [report to Loopress](#report-to-loopress) instead, with a token and no webhook.
 

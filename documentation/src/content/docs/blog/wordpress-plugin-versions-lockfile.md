@@ -109,7 +109,7 @@ Version drift: woocommerce is 9.5.0, loopress.json pins 9.4.2
 Active but untracked: hello-dolly
 ```
 
-It exits non-zero on drift, so it drops straight into a scheduled CI job: the day someone clicks "Update" on production, the job goes red and tells you which plugin moved.
+It exits non-zero on drift, so it drops straight into a scheduled CI job: the day someone clicks "Update" on production, the job goes red and tells you which plugin moved. Plugins are one part of it: [the same nightly check with `lps diff`](/blog/wordpress-config-drift-detection/) covers field groups, menus and options changed in wp-admin.
 
 And for known vulnerabilities in the versions you've pinned:
 

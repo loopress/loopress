@@ -1,10 +1,10 @@
 ---
-title: A Client Changed a Field Group in wp-admin. See It, Keep It or Undo It
-description: WordPress configuration changes through admin screens nobody reviews. lps diff compares your Git repo with a live site, push stops before overwriting an edit made outside it, and a nightly CI job tells you before the client does.
-date: 2026-12-15
-draft: true
-cliVersion: 0.37.0
-wordpressPluginVersion: 2026.21.0
+title: "WordPress Config Drift: See It, Keep It or Undo It"
+description: A client changed an ACF field group in wp-admin. lps diff compares your Git repo with the live site, push won't overwrite the change, and a nightly CI job warns you.
+date: 2026-12-06
+draft: false
+cliVersion: 0.38.0
+wordpressPluginVersion: 2026.22.0
 authors:
   - maxime
 tags:
@@ -29,7 +29,7 @@ You can't prevent all of it, and you shouldn't try: clients and editors need the
 lps diff --env production
 ```
 
-This reads every resource Loopress tracks from the site (ACF field groups, menus, options, snippets, forms, API routes, hooks, pages, theme styles, Composer and more) and compares each one with your local files. Resources that match print `in sync`. The others list each item that differs:
+This reads every resource Loopress tracks from the site (ACF field groups, menus, options, snippets, forms, REST routes, hooks, pages, theme styles, Composer and more) and compares each one with your local files. Resources that match print `in sync`, resources your project doesn't use are skipped, and the others list each item that differs:
 
 ```text
 Comparing production → local files
@@ -39,7 +39,9 @@ ACF
   ~ group_product_delivery
 Options
   ~ wpseo_titles
+Menus  not configured, skipped
 
+3 compared: 2 changed, 0 added, 0 removed
 Drift detected.
 ```
 
@@ -62,7 +64,7 @@ Once you can see the change, there are three honest answers, and the diff tells 
 lps acf pull --env production
 ```
 
-The change is now in Git, reviewed after the fact instead of never.
+The change is now in Git, reviewed after the fact instead of never. If your local field group files have uncommitted edits, the pull names them and stops before writing anything: commit or stash them first, or pass `--overwrite` to replace them.
 
 **The repo is right, the site is wrong.** Push your version back:
 
@@ -73,12 +75,20 @@ lps acf push --env production
 Loopress doesn't let you do that by accident. Before writing, a push compares the site with the state your machine saw at its last pull or push. If something was changed there since and the push would overwrite it, the push stops and names it:
 
 ```text
-Changed on https://shop.example.com outside Loopress since this machine last pulled or pushed (2026-11-28T16:42:10.000Z), this push would overwrite: group_product_delivery.
+Changed on https://shop.example.com outside Loopress since this machine last pulled or pushed (2026-11-28T16:42:10.000Z), this push would overwrite: group_product_delivery. Review with `lps diff --only acf`, bring the site's version into your files, or pass --overwrite.
 ```
 
 In a terminal it asks you instead. In a script it stops, and `--overwrite` is how you say "yes, replace it". `--yes` doesn't imply it.
 
-The guard has two limits. It needs that last pull or push: on a machine that has never done either for this site, there is nothing to compare with, so run `lps diff --only acf` before that first push. And it covers objects the site still has: a field group deleted in wp-admin is recreated by the push, without a warning. If a deletion on the site was intended, check `lps diff --only acf` before pushing.
+It also works from a machine that has never pulled or pushed this site, such as a teammate's laptop or a fresh CI checkout. The last push stored a snapshot on the site, and the push compares with that. Without one, it reads the site's push log, which records whether the resource was changed since the last push and which Application Password made that push:
+
+```text
+ACF changed on https://shop.example.com since the last push (3 days ago, from "Loopress CLI (laptop)"). Run `lps acf pull` to keep the change, or pass --overwrite.
+```
+
+When the site can't answer at all (a Loopress plugin too old to keep that log, or the request fails), the push refuses instead of going ahead unchecked.
+
+The guard has one limit. It covers objects the site still has: a field group deleted in wp-admin is recreated by the push, without a warning. If a deletion on the site was intended, check `lps diff --only acf` before pushing.
 
 **Both are partly right.** Pull, resolve the difference in Git like any other conflict, push.
 
@@ -142,7 +152,7 @@ For machine consumption, every variant takes `--json` and returns `{drift, left,
 ## What it doesn't do
 
 - **It doesn't tell you who.** The diff shows what changed, not which user changed it. For that, WordPress needs an activity log plugin.
-- **It compares with the last state this machine saw.** The push guard protects the machine that pulled or pushed last. A teammate's machine, or a fresh CI checkout, hasn't seen that state: run `lps diff` before pushing from there.
+- **It doesn't warn about deletions on push.** A field group deleted in wp-admin is recreated by the next push. `lps diff` lists it as removed: read it first when a deletion might have been intended.
 - **Content isn't part of it.** Posts, orders and users are never pushed, so they never drift in this sense.
 
 ---
@@ -151,4 +161,4 @@ For machine consumption, every variant takes `--json` and returns `{drift, left,
 npm install -g @loopress/cli
 ```
 
-The [CLI overview](/cli/) lists every resource `lps diff` covers. Composer, API routes, hooks, forms, snippets, and static pages need [Loopress Full](/wordpress-plugin/); ACF, menus, and options work with Light too.
+The [CLI overview](/cli/) lists every resource `lps diff` covers. Composer, REST routes, hooks, forms, snippets, and static pages need [Loopress Full](/wordpress-plugin/); ACF, menus, and options work with Light too.
