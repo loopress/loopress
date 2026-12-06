@@ -99,4 +99,46 @@ describe('local changes guard', () => {
       rmSync(outside, {force: true, recursive: true})
     }
   })
+
+  it('is clean with no path to check', () => {
+    expect(findLocalChanges([])).toEqual({dirty: [], status: 'clean'})
+  })
+
+  it('reads no-git when git is not on the PATH', () => {
+    const {PATH} = process.env
+    process.env.PATH = ''
+    try {
+      expect(findLocalChanges([dir])).toEqual({dirty: [], status: 'no-git'})
+    } finally {
+      process.env.PATH = PATH
+    }
+  })
+
+  it('checks from the nearest existing directory of a path a first pull will create', () => {
+    writeFileSync(join(dir, 'a.json'), '{"edited":true}\n')
+    expect(findLocalChanges([join(dir, 'new', 'deeper')])).toEqual({dirty: [], status: 'clean'})
+    expect(findLocalChanges([join(dir, 'new', 'deeper'), dir])).toEqual({dirty: ['options/a.json'], status: 'dirty'})
+  })
+
+  it('lists a rename once, by its new name', () => {
+    git(root, 'config', 'status.renames', 'true')
+    git(root, 'mv', 'options/a.json', 'options/c.json')
+    writeFileSync(join(dir, 'd.json'), '{}\n')
+
+    expect(findLocalChanges([dir])).toEqual({dirty: ['options/c.json', 'options/d.json'], status: 'dirty'})
+  })
+
+  it('reads every entry after a file whose name ends with R or C', () => {
+    for (const name of ['aC', 'bR', 'c', 'd']) writeFileSync(join(dir, name), '')
+
+    expect(findLocalChanges([dir]).dirty.toSorted((a, b) => a.localeCompare(b))).toEqual(['options/aC', 'options/bR', 'options/c', 'options/d'])
+  })
+
+  it('reads a status longer than 64 KiB', () => {
+    const names = Array.from({length: 700}, (_, index) => `${String(index).padStart(4, '0')}-${'x'.repeat(100)}.json`)
+    for (const name of names) writeFileSync(join(dir, name), '')
+
+    expect(findLocalChanges([dir]).dirty).toHaveLength(700)
+  })
 })
+

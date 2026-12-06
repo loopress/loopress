@@ -122,4 +122,64 @@ describe('site-snapshots', () => {
     expect(await clearSiteSnapshots(context({delete: del}), 'option')).toBe(3)
     expect(del).toHaveBeenCalledWith('loopress/v1/snapshots?resource=option')
   })
+
+  it('sends the payload of a push, even one whose states did not change', async () => {
+    const post = vi.fn().mockResolvedValue({})
+    await sendSiteSnapshot(context({post}), {afterState: new Map([['a', 1]]), beforeState: new Map([['a', 1]]), payload: {css: 'x'}, resource: 'theme-template'})
+
+    expect(post.mock.calls).toEqual([['loopress/v1/snapshots', {after: {a: 1}, before: {a: 1}, payload: {css: 'x'}, resource: 'theme-template'}]])
+  })
+
+  it('reads the site copies with a short timeout, the payload only when there is one', async () => {
+    const withPayload = {...ROW, id: 8, payload: {css: 'x'}}
+    const get = vi.fn().mockImplementation(async (path: string) => {
+      if (path.startsWith('loopress/v1/snapshots?')) return {snapshots: [{createdAt: ROW.createdAt, id: 7}]}
+      return path.endsWith('/8') ? withPayload : ROW
+    })
+    const ctx = context({get})
+
+    expect(await readSnapshotWithSite(ctx, rootDir, 'option', 'production')).toStrictEqual({
+      afterState: {a: 2},
+      beforeState: {a: 1},
+      createdAt: ROW.createdAt,
+      environment: 'https://acme.com',
+      id: '7',
+      resource: 'option',
+    })
+    expect((await readSnapshotWithSite(ctx, rootDir, 'option', 'production', '8')).payload).toEqual({css: 'x'})
+    expect(get.mock.calls).toEqual([
+      ['loopress/v1/snapshots?resource=option', {timeoutMs: 10_000}],
+      ['loopress/v1/snapshots/7', {timeoutMs: 10_000}],
+      ['loopress/v1/snapshots/8', {timeoutMs: 10_000}],
+    ])
+  })
+
+  it('reads no site copy when the site lists none', async () => {
+    const get = vi.fn().mockImplementation(async (path: string) => (path.startsWith('loopress/v1/snapshots?') ? {snapshots: []} : ROW))
+
+    await expect(readSnapshotWithSite(context({get}), rootDir, 'option', 'production')).rejects.toThrow('No snapshots found for "option" on "production".')
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('warns about an old plugin when listing or reading a site copy, and keeps the local error', async () => {
+    const listing = context({get: vi.fn().mockRejectedValue(httpError(404, {code: 'rest_no_route'}))})
+    await expect(readSnapshotWithSite(listing, rootDir, 'option', 'production')).rejects.toThrow('No snapshots found')
+    expect(listing.warnings).toHaveBeenCalledTimes(1)
+
+    resetSiteSnapshotWarning()
+    const reading = context({get: vi.fn().mockRejectedValue(httpError(404, {code: 'rest_no_route'}))})
+    await expect(readSnapshotWithSite(reading, rootDir, 'option', 'production', '9')).rejects.toThrow('Snapshot "9" not found')
+    expect(reading.warnings).toHaveBeenCalledTimes(1)
+
+    resetSiteSnapshotWarning()
+    const listFailing = context({get: vi.fn().mockRejectedValue(httpError(500))})
+    await expect(readSnapshotWithSite(listFailing, rootDir, 'option', 'production')).rejects.toThrow('No snapshots found')
+    expect(listFailing.warnings).not.toHaveBeenCalled()
+
+    resetSiteSnapshotWarning()
+    const failing = context({get: vi.fn().mockRejectedValue(httpError(500))})
+    await expect(readSnapshotWithSite(failing, rootDir, 'option', 'production', '9')).rejects.toThrow('Snapshot "9" not found')
+    expect(failing.warnings).not.toHaveBeenCalled()
+  })
 })
+

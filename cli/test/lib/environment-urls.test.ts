@@ -42,4 +42,24 @@ describe('environmentUrlWarnings', () => {
   it('has nothing to compare against in a single-environment project', () => {
     expect(environmentUrlWarnings([{id: 'x', value: 'https://staging.example.com'}], production, [production])).toEqual([])
   })
+
+  it('words the warning with the environment, its host, the target and every URL found', () => {
+    const value = [String.raw`https:\/\/staging.example.com\/a`, 'https://staging.example.com/b https://wordpress.org/c']
+    expect(environmentUrlWarnings([{id: 'pages/about', value}], production, environments)).toEqual([
+      'pages/about links to the "staging" environment (staging.example.com), it will still point there on production: ' +
+        'https://staging.example.com/a, https://staging.example.com/b. Use a relative path (/about) instead.',
+    ])
+  })
+
+  it('names the first environment of a shared host and skips one without a valid URL', () => {
+    const twin = {name: 'twin', url: 'https://staging.example.com/other'}
+    const broken = {name: 'broken', url: 'not a url'}
+    const warnings = environmentUrlWarnings([{id: 'x', value: 'https://staging.example.com/a'}], production, [broken, staging, twin, production])
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain('"staging" environment')
+  })
+
+  it('ignores values without strings', () => {
+    expect(environmentUrlWarnings([{id: 'a', value: null}, {id: 'b', value: undefined}, {id: 'c', value: 42}, {id: 'd', value: [null, {x: undefined}]}], production, environments)).toEqual([])
+  })
 })

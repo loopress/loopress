@@ -342,3 +342,144 @@ describe('restoreComposer', () => {
     expect(ctx.warn).not.toHaveBeenCalled()
   })
 })
+
+describe('lock edge cases', () => {
+  it('reads a lock only from a string, and nothing from a JSON null', () => {
+    const raw = lock([{name: 'a', version: '1'}])
+    expect(lockedVersions([raw]).size).toBe(0)
+    expect(lockedVersions('null').size).toBe(0)
+    expect([...lockedVersions(raw)]).toEqual([['a', '1']])
+  })
+
+  it('records no active flag for a theme, and no locked version for an unmanaged one', async () => {
+    const wp = fakeWp({
+      'loopress/v1/composer/lock': {composerLock: lock([{name: 'wpackagist-theme/t', version: '1'}])},
+      'wp/v2/themes': [nativeTheme('t', '1', 'active'), nativeTheme('u', '2')],
+    })
+    expect([...(await themeLockState(wp as never))]).toStrictEqual([
+      ['t', {locked: '1', version: '1'}],
+      ['u', {version: '2'}],
+    ])
+  })
+
+  it('reads each plugin slug from its own copies', async () => {
+    const wp = fakeWp({
+      'loopress/v1/composer/lock': new Error('no lock', {cause: {response: {statusCode: 404}}}),
+      'wp/v2/plugins': [nativePlugin('a', '1'), {...nativePlugin('solo', '9', 'inactive'), plugin: 'solo.php'}],
+    })
+    expect([...(await pluginLockState(wp as never))]).toStrictEqual([
+      ['a', {active: true, version: '1'}],
+      ['solo.php', {active: false, version: '9'}],
+    ])
+  })
+
+  it('ignores a locked version that is not a string, and a current value that is not an entry', () => {
+    const current: ResourceState = new Map<string, unknown>([['a', {locked: '2', version: '2'}], ['junk', 'nope']])
+    expect(restoreIntent({a: {locked: 3, version: '1'}, b: {locked: 4, version: '1'}}, current)).toEqual({a: '1'})
+    expect(packageDowngrades({current, snapshot: snapshotOf({a: {locked: '1', version: '1'}, junk: {locked: '1', version: '1'}})})).toEqual(['a 2 to 1'])
+  })
+
+  it('lists no downgrade for a package that is not installed now', () => {
+    expect(packageDowngrades({current: new Map(), snapshot: snapshotOf({a: {locked: '1', version: '1'}})})).toEqual([])
+  })
+})
+
+describe('restore edge cases', () => {
+  it('runs Composer for a managed plugin whose installed version is not its lock, and not when both match', async () => {
+    const wp = fakeWp({'wp/v2/plugins': [nativePlugin('a', '1.1', 'inactive')]})
+    await restorePlugins(context(wp, new Map([['a', {active: false, locked: '1.0', version: '1.1'}]]), {a: {active: false, locked: '1.0', version: '1.0'}}))
+    expect(wp.post).toHaveBeenCalledTimes(1)
+
+    const same = fakeWp({'wp/v2/plugins': [nativePlugin('a', '1.0', 'inactive')]})
+    await restorePlugins(context(same, new Map([['a', {active: false, locked: '1.0', version: '1.0'}]]), {a: {active: false, locked: '1.0', version: '1.0'}}))
+    expect(same.post).not.toHaveBeenCalled()
+  })
+
+  it('runs Composer to install a snapshot package missing now, or to take over one installed outside Loopress', async () => {
+    const gone = fakeWp({'wp/v2/plugins': []})
+    await restorePlugins(context(gone, new Map(), {a: {locked: '1', version: '1'}}))
+    expect(gone.post).toHaveBeenCalledTimes(1)
+
+    const outside = fakeWp({'wp/v2/plugins': [nativePlugin('a', '1', 'inactive')]})
+    await restorePlugins(context(outside, new Map([['a', {active: false, version: '1'}]]), {a: {active: false, locked: '1', version: '1'}}))
+    expect(outside.post).toHaveBeenCalledWith('loopress/v1/composer/sync', {force: false, intent: {plugins: {a: '1'}}, lock: null}, {timeoutMs: 600_000})
+  })
+
+  it('switches off an active plugin installed outside Loopress before Composer takes it over', async () => {
+    const wp = fakeWp({'wp/v2/plugins': [nativePlugin('a', '1')]})
+    await restorePlugins(context(wp, new Map([['a', {active: true, version: '1'}]]), {a: {active: true, locked: '1', version: '1'}}))
+    expect(wp.put.mock.calls).toEqual([['wp/v2/plugins/a/a.php', {status: 'inactive'}]])
+    expect(wp.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the error a Composer timeout wraps as its cause', async () => {
+    const wp = fakeWp({'wp/v2/plugins': []})
+    const timeout = new Error('slow', {cause: {name: 'TimeoutError'}})
+    wp.post.mockRejectedValue(timeout)
+    await expect(restoring(restorePlugins, wp, new Map([['a', {locked: '2', version: '2'}]]), {})).rejects.toHaveProperty('cause', timeout)
+  })
+
+  it('keeps the collision error as the cause of its explanation', async () => {
+    const wp = fakeWp({'wp/v2/themes': []})
+    const rejection = withResponse(422, {collisions: [{slug: 'a'}], error: 'unmanaged_plugins_present'})
+    wp.post.mockRejectedValue(rejection)
+    await expect(restoring(restoreThemes, wp, new Map(), {t: {locked: '1', version: '1'}})).rejects.toHaveProperty('cause', rejection)
+  })
+
+  it('warns only about plugins neither in the snapshot nor managed, all in one line', async () => {
+    const wp = fakeWp({'wp/v2/plugins': [nativePlugin('a', '1')]})
+    const current: ResourceState = new Map([
+      ['a', {active: true, locked: '1', version: '1'}],
+      ['managed', {active: true, locked: '1', version: '1'}],
+      ['x', {active: true, version: '1'}],
+      ['y', {active: true, version: '1'}],
+      ['z', {active: true, version: '1'}],
+    ])
+    const ctx = context(wp, current, {z: {version: '1'}, a: {active: true, locked: '1', version: '1'}, managed: {active: true, locked: '1', version: '1'}, junk: 'nope'})
+    await restorePlugins(ctx)
+    expect(ctx.warn.mock.calls).toEqual([
+      ['z could not be put back: it was installed outside Loopress, reinstall it by hand.'],
+      ['managed is not installed after the Composer run, check `lps plugin status`.'],
+      ['Installed outside Loopress since that push, left as they are: x, y.'],
+    ])
+    expect(wp.put).not.toHaveBeenCalled()
+  })
+
+  it('restores the active state of a single-file plugin from its own entry', async () => {
+    const wp = fakeWp({'wp/v2/plugins': [nativePlugin('a', '1'), {...nativePlugin('solo', '1', 'inactive'), plugin: 'solo.php'}]})
+    const ctx = context(wp, new Map([['a', {active: true, locked: '1', version: '1'}]]), {a: {active: true, locked: '1', version: '1'}, 'solo.php': {active: true, version: '1'}})
+    await restorePlugins(ctx)
+    expect(wp.put.mock.calls).toEqual([['wp/v2/plugins/solo.php', {status: 'active'}]])
+  })
+
+  it('stays quiet when nothing was installed outside Loopress, and does not log a blank Composer output', async () => {
+    const wp = fakeWp({'wp/v2/plugins': [nativePlugin('a', '1', 'inactive'), nativePlugin('b', '1', 'inactive')]})
+    wp.post.mockResolvedValue({output: '  \n'})
+    const ctx = context(wp, new Map([['a', {active: false, locked: '2', version: '2'}]]), {a: {active: false, locked: '1', version: '1'}, b: {active: true, locked: '1', version: '1'}})
+    await restorePlugins(ctx)
+    expect(ctx.warn).not.toHaveBeenCalled()
+    expect(ctx.log.mock.calls).toEqual([['Running Composer on the server, this can take a few minutes...'], ['  ⊙ activating b']])
+    expect(wp.put.mock.calls).toEqual([['wp/v2/plugins/b/b.php', {status: 'active'}]])
+  })
+
+  it('does not refuse a theme rollback over an inactive or kept theme, and lists every theme it could not put back', async () => {
+    const wp = fakeWp({'wp/v2/themes': [nativeTheme('kept', '1', 'active'), nativeTheme('old', '1')]})
+    const ctx = context(wp, new Map([['kept', {locked: '1', version: '1'}], ['old', {locked: '1', version: '1'}]]), {
+      kept: {locked: '1', version: '1'},
+      x: {version: '1'},
+      y: {version: '1'},
+    })
+    await restoreThemes(ctx)
+    expect(wp.post).toHaveBeenCalledTimes(1)
+    expect(ctx.warn).toHaveBeenCalledWith('Installed outside Loopress, could not be put back: x, y. Reinstall them by hand.')
+  })
+
+  it('composer: sends a null lock for one that is not a string, and logs no blank output', async () => {
+    const wp = fakeWp({})
+    wp.post.mockResolvedValue({output: ' \n '})
+    const ctx = context(wp, new Map(), {'composer.json': JSON.stringify({require: {}}), 'composer.lock': 5})
+    await restoreComposer(ctx)
+    expect((wp.post.mock.calls[0] as unknown[])[1]).toStrictEqual({force: false, intent: expect.anything(), lock: null})
+    expect(ctx.log.mock.calls).toEqual([['Running Composer on the server, this can take a few minutes...']])
+  })
+})
