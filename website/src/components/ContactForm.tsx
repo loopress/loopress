@@ -104,7 +104,7 @@ export default function ContactForm({
             <FormItem>
               <FormLabel>Subject</FormLabel>
               <FormControl>
-                <Input placeholder="Trademark usage request" {...field} />
+                <Input placeholder="Help setting up 3 client sites" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -118,7 +118,7 @@ export default function ContactForm({
             <FormItem>
               <FormLabel>Message</FormLabel>
               <FormControl>
-                <Textarea placeholder="Describe your request..." rows={6} {...field} />
+                <Textarea placeholder="How many sites, which host, what you use today..." rows={6} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
