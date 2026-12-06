@@ -6,7 +6,7 @@ export const fakeOclifConfig = {
   configDir: '/fake/config',
   dataDir: '/fake/data',
   runCommand: vi.fn(),
-  runHook: async () => ({failures: [], successes: []}),
+  runHook: vi.fn().mockResolvedValue({failures: [], successes: []}),
 } as unknown as Config
 
 // fakeOclifConfig is a shared singleton imported across many test files. `restoreMocks` in
