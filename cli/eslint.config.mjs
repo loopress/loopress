@@ -132,11 +132,6 @@ export default defineConfig([
     rules: {'unicorn/no-incorrect-template-string-interpolation': 'off'},
   },
   {
-    // A CLI runs the developer's own git and composer, found on PATH like in every dev tool.
-    files: ['src/lib/composer-install.ts', 'src/lib/local-changes.ts', 'src/lib/push-command.ts', 'test/lib/local-changes.test.ts'],
-    rules: {'sonarjs/no-os-command-from-path': 'off'},
-  },
-  {
     // These tests exercise the plain http handling itself (refused unless the environment is
     // local): prefer-https would autofix their http:// URLs into https://, testing nothing.
     files: ['test/lib/wp-client.test.ts', 'test/commands/project/config.test.ts'],

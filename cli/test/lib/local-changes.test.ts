@@ -5,13 +5,22 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
 import Pull from '../../src/commands/option/pull.js'
+import {findExecutable} from '../../src/lib/executable.js'
 import {findLocalChanges} from '../../src/lib/local-changes.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
+
+function requireGit(): string {
+  const path = findExecutable('git')
+  if (path === undefined) throw new Error('These tests need git on the PATH.')
+  return path
+}
+
+const GIT = requireGit()
 
 type Guarded = {dryRun: boolean; guardLocalChanges(paths: string[]): void; overwrite: boolean}
 
 function git(cwd: string, ...args: string[]): void {
-  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {cwd, stdio: 'ignore'})
+  execFileSync(GIT, ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {cwd, stdio: 'ignore'})
 }
 
 function makeCmd() {
