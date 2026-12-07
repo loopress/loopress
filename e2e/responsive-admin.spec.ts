@@ -46,10 +46,11 @@ test('plugin admin table cells never split a word at 360px', async ({page, wp}) 
   await expect(page.locator('#loopress-admin-root table td').first()).toBeVisible({timeout: 15_000})
 
   // A narrow column must grow (its table scrolls) rather than break "Posts" into "Post s":
-  // each cell is at least as wide as its longest word.
+  // each cell is at least as wide as its longest word (a hyphen is a native break point, so
+  // "e2e-menu-rb-1" counts as its parts).
   const narrow = await page.locator('#loopress-admin-root table td').evaluateAll((cells) =>
     cells.flatMap((cell) => {
-      const word = (cell.textContent ?? '').split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), '')
+      const word = (cell.textContent ?? '').split(/[\s-]+/).reduce((a, b) => (b.length > a.length ? b : a), '')
       if (!word) return []
       const probe = document.createElement('span')
       probe.style.whiteSpace = 'nowrap'
