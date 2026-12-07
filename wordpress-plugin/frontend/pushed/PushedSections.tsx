@@ -15,6 +15,8 @@ function asArray<T>(data: T[] | undefined): T[] {
     return Array.isArray(data) ? data : [];
 }
 
+const PAGE_STATUS: Record<string, string> = { publish: 'Published', future: 'Scheduled', pending: 'Pending', private: 'Private', draft: 'Draft' };
+
 function errorText(error: Error | null, fallback: string): string {
     return error?.message || fallback;
 }
@@ -28,6 +30,7 @@ export function PagesSection() {
             title="Pages"
             description={<>Pushed from <code>pages/</code> with <code>lps page push</code>.</>}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={pages.length === 0}
             errorText={errorText(query.error, 'Failed to load pages.')}
             empty={<>No pages pushed yet. Push some with <code>lps page push</code>.</>}
@@ -39,7 +42,7 @@ export function PagesSection() {
                             <strong>{page.link ? <a href={page.link}>{page.title || page.slug}</a> : page.title || page.slug}</strong>
                         </td>
                         <td style={MONO}>{page.slug}</td>
-                        <td style={CELL}>{page.status === 'publish' ? 'Published' : 'Draft'}</td>
+                        <td style={CELL}>{PAGE_STATUS[page.status] ?? page.status}</td>
                     </Row>
                 ))}
             </Table>
@@ -50,13 +53,14 @@ export function PagesSection() {
 // Only Loopress's: the theme's and plugins' patterns are not pulled or pushed.
 export function PatternsSection() {
     const query = useList<RegisteredPattern[]>('registered-patterns', '/registered-patterns');
-    const patterns = asArray(query.data).filter((pattern) => pattern.managed);
+    const patterns = asArray(query.data).filter((pattern) => pattern.managed || pattern.conflict);
 
     return (
         <ResourceSection
             title="Patterns"
             description={<>Pulled into your repository with <code>lps pattern pull</code>.</>}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={patterns.length === 0}
             errorText={errorText(query.error, 'Failed to load patterns.')}
             empty={<>No patterns pushed yet. Push some with <code>lps pattern push</code>.</>}
@@ -100,6 +104,7 @@ export function BlockTemplatesSection() {
                     : <>Pushed from <code>theme/</code> with <code>lps theme child push</code>.</>
             }
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={rows.length === 0}
             errorText={errorText(query.error, 'Failed to load block templates.')}
             empty={<>No block templates pushed yet. Push some with <code>lps theme child push</code>.</>}
@@ -109,7 +114,7 @@ export function BlockTemplatesSection() {
                     <Row key={`${row.kind}:${row.slug}`}>
                         <td style={MONO}>
                             {row.slug}
-                            {customized.has(row.slug) && (
+                            {customized.has(`${row.kind === 'Template' ? 'templates' : 'parts'}/${row.slug}`) && (
                                 <Pill tone="warning" title="Edited in the Site Editor: its database copy wins over the pushed file.">
                                     Edited in the Site Editor
                                 </Pill>
@@ -132,6 +137,7 @@ export function BlocksSection() {
             title="Dynamic blocks"
             description={<>Pulled into your repository with <code>lps block pull</code>.</>}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={blocks.length === 0}
             errorText={errorText(query.error, 'Failed to load dynamic blocks.')}
             empty={<>No dynamic blocks pushed yet. Push some with <code>lps block push</code>.</>}
@@ -154,15 +160,17 @@ export function BlocksSection() {
 
 export function SnippetsSection() {
     const query = useList<PushedSnippet[]>('snippets', '/snippets');
-    const snippets = asArray(query.data);
     // 409 when neither WPCode nor Code Snippets is active: an optional integration, not a failure.
     const off = query.error instanceof ApiError && query.error.status === 409 ? query.error.message : null;
+    // Rows cached from before the integration turned off are not the current state.
+    const snippets = off ? [] : asArray(query.data);
 
     return (
         <ResourceSection
             title="Snippets"
             description={<>Pulled into your repository with <code>lps snippet pull</code>.</>}
             query={{ ...query, isError: query.isError && !off }}
+            onRetry={() => void query.refetch()}
             isEmpty={snippets.length === 0}
             errorText={errorText(query.error, 'Failed to load snippets.')}
             empty={off ? `${off}.` : <>No snippets yet. Push some with <code>lps snippet push</code>.</>}

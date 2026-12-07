@@ -73,7 +73,7 @@ describe('pushed sections rows', () => {
     test('patterns list only the Loopress ones, with their conflicts', async () => {
         apiFetchMock.mockResolvedValue([
             { slug: 'bakery/hero', label: 'Hero', managed: true, conflict: false },
-            { slug: 'bakery/footer', label: 'Footer', managed: true, conflict: true },
+            { slug: 'bakery/footer', label: 'Footer', managed: false, conflict: true },
             { slug: 'twentytwentyfive/banner', label: 'Banner', managed: false, conflict: false },
         ]);
         render(<PatternsSection />, { wrapper });
@@ -89,7 +89,7 @@ describe('pushed sections rows', () => {
             active: true,
             templates: [{ slug: 'single-product' }],
             parts: [{ slug: 'header' }],
-            customized: ['header'],
+            customized: ['parts/header'],
         });
         render(<BlockTemplatesSection />, { wrapper });
         expect(await screen.findByText('single-product')).toBeInTheDocument();
