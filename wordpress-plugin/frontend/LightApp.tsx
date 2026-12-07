@@ -18,10 +18,11 @@ export default function LightApp() {
     return (
         <AppShell edition="Light">
             <p style={{ maxWidth: 600, fontSize: 13, marginTop: 0 }}>
-                Loopress Light syncs this site's ACF field groups, forms, menus, options, and the post
-                types, taxonomies, post meta keys and roles declared in your project with the
-                Loopress CLI, so all of it can live in Git: history, diffs, code review, rollbacks, and
-                moves between environments.
+                Loopress Light syncs this site's ACF field groups, menus, post types, taxonomies, post
+                meta keys, roles and WPForms forms, listed in the Config tab, and the{' '}
+                <a href="https://docs.loopress.dev/options/" target="_blank" rel="noreferrer">options</a>{' '}
+                your project tracks, with the Loopress CLI, so all of it can live in Git: history, diffs,
+                code review, rollbacks, and moves between environments.
             </p>
 
             <TabPanel key={activeTab} tabs={TABS} initialTabName={activeTab} onSelect={onSelect}>
@@ -33,8 +34,7 @@ export default function LightApp() {
             </TabPanel>
 
             <p style={{ color: MUTED, fontSize: 13, marginTop: 32 }}>
-                Loopress Full adds hooks, REST routes, single-page apps, static pages, block
-                templates and patterns, snippets and Composer dependencies, free, from loopress.dev
+                Loopress Full adds hooks, REST routes, dynamic blocks, single-page apps, static pages, block templates and patterns, snippets and Composer packages, free, from loopress.dev
                 instead of wordpress.org.{' '}
                 <Button variant="link" href="https://docs.loopress.dev/wordpress-plugin/" target="_blank" rel="noreferrer">
                     Get Loopress Full

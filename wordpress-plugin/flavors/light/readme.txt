@@ -28,7 +28,7 @@ Features:
 * Move configuration between environments (local, staging, production)
 * REST API restricted to administrators, authenticated with WordPress application passwords
 
-Need hooks, custom API routes, single-page apps, static pages, block templates, code snippets or Composer dependency management too? [Loopress Full](https://docs.loopress.dev/wordpress-plugin/) is the full edition, free of charge, downloaded directly from loopress.dev instead of wordpress.org (see FAQ for why).
+Need hooks, REST routes, dynamic blocks, single-page apps, static pages, block templates and patterns, snippets or Composer packages too? [Loopress Full](https://docs.loopress.dev/wordpress-plugin/) is the full edition, free of charge, downloaded directly from loopress.dev instead of wordpress.org (see FAQ for why).
 
 Full documentation and examples: https://loopress.dev/light/
 

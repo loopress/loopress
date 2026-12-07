@@ -97,6 +97,8 @@ add_filter('loopress_capabilities', fn(array $capabilities): array => array_merg
     'edition' => 'full',
     'modules' => array_merge((array) ($capabilities['modules'] ?? []), ['api', 'apps', 'blocks', 'dependencies', 'hooks', 'pages', 'snippets']),
 ]));
+// Full keeps the Loopress admin bar node on the front end too, Light shows it in wp-admin only.
+add_filter('loopress_admin_bar_on_front_end', '__return_true');
 /* LOOPRESS_FULL_END */
 
 // Booting on plugins_loaded rather than at file inclusion; priority 1 because snippet

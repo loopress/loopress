@@ -23,7 +23,7 @@ function Status({ resource }: Readonly<{ resource: PushedResource }>) {
 // Shown until the first push: the commands to get there, with this site's URL ready to paste.
 function ConnectCli() {
     const siteUrl = window.loopressData?.siteUrl ?? '';
-    const commands = ['npm install -g @loopress/cli', 'lps project config', 'lps init', 'lps acf pull'].join('\n');
+    const commands = ['npm install -g @loopress/cli', 'lps project config', 'lps init', 'lps pull'].join('\n');
 
     return (
         <Card>

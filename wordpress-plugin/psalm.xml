@@ -225,6 +225,8 @@
                 <file name="src/Content/Service/RemoteUploads.php" />
                 <!-- keepOutOfDatabase() is a pre_update_option filter callback. -->
                 <file name="src/PostTypes/Service/RoleService.php" />
+                <!-- addSettingsLink() is a plugin_action_links_{basename} filter callback. -->
+                <file name="src/AdminPage/Module/AdminPageModule.php" />
             </errorLevel>
         </PossiblyUnusedReturnValue>
 

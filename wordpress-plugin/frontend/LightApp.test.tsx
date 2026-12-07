@@ -54,4 +54,10 @@ describe('LightApp', () => {
         expect(await screen.findByText('Connect your repository')).toBeInTheDocument();
         expect(screen.getByText(/lps project config/, { selector: 'pre' })).toBeInTheDocument();
     });
+
+    test('the intro names what the Config tab lists, and links options to the docs', async () => {
+        await renderApp();
+
+        expect(screen.getByRole('link', { name: 'options' })).toHaveAttribute('href', 'https://docs.loopress.dev/options/');
+    });
 });
