@@ -18,8 +18,9 @@ export default function LightApp() {
     return (
         <AppShell edition="Light">
             <p style={{ maxWidth: 600, fontSize: 13, marginTop: 0 }}>
-                Loopress Light syncs this site's ACF field groups, menus, post types, taxonomies, post
-                meta keys, roles and WPForms forms, listed in the Config tab, and the{' '}
+                Loopress Light syncs this site's ACF field groups, menus, WPForms forms, and the post
+                types, taxonomies, post meta keys and roles declared in your project, all listed in the
+                Config tab, and the{' '}
                 <a href="https://docs.loopress.dev/options/" target="_blank" rel="noreferrer">options</a>{' '}
                 your project tracks, with the Loopress CLI, so all of it can live in Git: history, diffs,
                 code review, rollbacks, and moves between environments.
