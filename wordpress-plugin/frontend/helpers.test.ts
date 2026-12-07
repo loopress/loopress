@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { confirmChange, highlightPhp, timeAgo } from './helpers';
+import { describe, expect, test } from 'vitest';
+import { highlightPhp, timeAgo } from './helpers';
 
 const NOW = Date.parse('2026-10-09T12:00:00Z');
 
@@ -13,30 +13,6 @@ describe('timeAgo', () => {
 
     test('returns an unparseable value untouched', () => {
         expect(timeAgo('not a date', NOW)).toBe('not a date');
-    });
-});
-
-describe('confirmChange', () => {
-    afterEach(() => {
-        window.loopressData = { ...window.loopressData, environment: 'local' };
-    });
-
-    test('only asks on production unless asked to always confirm', () => {
-        window.confirm = vi.fn().mockReturnValue(false);
-        window.loopressData = { ...window.loopressData, environment: 'staging' };
-
-        expect(confirmChange('Install x?')).toBe(true);
-        expect(window.confirm).not.toHaveBeenCalled();
-        expect(confirmChange('Remove x?', true)).toBe(false);
-        expect(window.confirm).toHaveBeenCalledWith('Remove x?');
-    });
-
-    test('names the production site', () => {
-        window.confirm = vi.fn().mockReturnValue(true);
-        window.loopressData = { ...window.loopressData, environment: 'production' };
-
-        expect(confirmChange('Install x?')).toBe(true);
-        expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('PRODUCTION'));
     });
 });
 

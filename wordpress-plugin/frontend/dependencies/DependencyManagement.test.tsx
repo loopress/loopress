@@ -83,4 +83,17 @@ describe('DependencyManagement', () => {
         expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
         expect(screen.getByText('guzzlehttp/guzzle')).toBeInTheDocument();
     });
+
+    // What AdminPageModule prints on a production site: the data as JSON, booleans kept.
+    test('reads the flags the server prints on a production site', () => {
+        const printed = JSON.parse('{"environment":"production","fileModsAllowed":true,"composerWritable":false}') as Partial<Window['loopressData']>;
+        window.loopressData = { ...window.loopressData, ...printed };
+        render(<DependencyManagement />, {
+            wrapper: makeWrapper([{ name: 'guzzlehttp/guzzle', version: '7.8.1' }]),
+        });
+
+        expect(screen.getByText(/Dependencies are read-only here/i)).toBeInTheDocument();
+        expect(screen.queryByText('Add a package')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    });
 });

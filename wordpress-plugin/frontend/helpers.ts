@@ -25,17 +25,6 @@ export function timeAgo(iso: string, now = Date.now()): string {
     return seconds < 0 ? 'just now' : 'in less than a minute';
 }
 
-export function isProduction(): boolean {
-    return window.loopressData?.environment === 'production';
-}
-
-// Native confirm(), like WordPress core's own delete prompts. Without `always`, only asks on a
-// production site: there, a wp-admin change is the one most likely to drift from the repo.
-export function confirmChange(message: string, always = false): boolean {
-    if (isProduction()) return window.confirm(`This is the PRODUCTION site.\n\n${message}`);
-    return always ? window.confirm(message) : true;
-}
-
 export type PhpToken = { text: string; kind: 'comment' | 'attribute' | 'string' | 'variable' | 'keyword' | 'tag' | 'number' | null };
 
 // Order matters: a comment or a string swallows whatever looks like code inside it.
