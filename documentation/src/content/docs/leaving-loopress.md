@@ -10,7 +10,7 @@ This page lists both, so you can plan the exit before you need it.
 ## Deactivating versus uninstalling
 
 - **Deactivating** the plugin stops everything it registers at runtime (the "lost" rows below). Files and database rows stay, so activating it again brings everything back.
-- **Uninstalling** it (deleting it from **Plugins**) also removes the whole `wp-content/loopress/` tree: REST route and hook files, `lib/`, dynamic blocks, built apps, and the Composer environment (`composer.json`, `composer.lock`, `vendor/`). Copy what you need out of that folder first, or rebuild it from your repository. The options Loopress stored its definitions in (`loopress_post_types`, `loopress_taxonomies`, `loopress_post_meta`, `loopress_roles`, `loopress_patterns`) and the page meta are left in the database.
+- **Uninstalling** it (deleting it from **Plugins**) also removes the whole `wp-content/loopress/` tree: REST route and hook files, `lib/`, dynamic blocks, built apps, and the Composer environment (`composer.json`, `composer.lock`, `vendor/`). Copy what you need out of that folder first, or rebuild it from your repository. While Loopress Full is active, its row on the **Plugins** screen counts what deleting it would remove (API routes, hooks, blocks, apps, the Composer vendor folder), for users who can delete plugins. The options Loopress stored its definitions in (`loopress_post_types`, `loopress_taxonomies`, `loopress_post_meta`, `loopress_roles`, `loopress_patterns`) and the page meta are left in the database.
 
 ## What survives
 

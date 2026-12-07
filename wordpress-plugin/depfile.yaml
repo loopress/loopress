@@ -77,6 +77,8 @@ deptrac:
           value: '#^Loopress\\Pages\\.+$#'
         - type: classNameRegex
           value: '#^Loopress\\TempAdmin\\.+$#'
+        - type: classNameRegex
+          value: '#^Loopress\\Uninstall\\.+$#'
 
   ruleset:
     # Light (Loopress Light edition) may use the shared Module contract but must never
