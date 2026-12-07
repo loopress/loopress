@@ -1,0 +1,40 @@
+import { Button } from '@wordpress/components';
+
+// What each data-sharing feature sends, written once so the question and the Settings toggle list
+// the same thing (rule 8: what is sent is listed where the admin decides). Keep each line in step
+// with the code that builds the payload, named next to it.
+
+// src/Sentry/Module/SentryModule.php, scrub().
+export const CRASH_REPORT_CONTENTS =
+    'Errors from Loopress\'s own code are sent to Loopress so we can fix bugs faster. Each report contains only: ' +
+    'the error message and its stack trace (function names, line numbers and file paths relative to the WordPress ' +
+    'folder, never source lines or argument values), the Loopress version, whether WP_DEBUG is on, and the request ' +
+    'method and path (without the host, query string or fragment). Never request bodies, headers, cookies, user or ' +
+    'visitor data, the server name, or errors from your theme or other plugins.';
+
+// src/Update/UsageStats.php, also listed by src/Update/UsageStatsNotice.php.
+export const USAGE_STATS_CONTENTS =
+    'At most twice a day, Loopress sends: a random site identifier, the Loopress, WordPress and PHP versions, the ' +
+    'site language, its timezone and its environment type (production, staging...). Never your site URL, email, ' +
+    'content or plugin list.';
+
+// src/SiteReport/Service/ReportPayload.php.
+export const SITE_REPORT_CONTENTS =
+    'Twice a day, this site sends the Loopress console: its URL, the WordPress, PHP and Loopress versions, a pending ' +
+    'WordPress update, the active theme and every plugin with their versions, active state and pending updates, the Site Health ' +
+    'counts (good, recommended, critical), and for each resource the CLI pushed, the date of its last push and ' +
+    'whether it changed since. Never your content or user data.';
+
+// The two answers of every consent question, same weight on purpose: the question exists to ask, not to nudge.
+export function ConsentButtons({ disabled, onAnswer }: Readonly<{ disabled: boolean; onAnswer: (yes: boolean) => void }>) {
+    return (
+        <div style={{ display: 'flex', gap: 8 }}>
+            <Button variant="secondary" disabled={disabled} onClick={() => onAnswer(true)}>
+                Turn on
+            </Button>
+            <Button variant="secondary" disabled={disabled} onClick={() => onAnswer(false)}>
+                No thanks
+            </Button>
+        </div>
+    );
+}

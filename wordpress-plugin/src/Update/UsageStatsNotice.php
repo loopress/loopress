@@ -42,11 +42,15 @@ final class UsageStatsNotice
             return;
         }
 
-        $message = __('Loopress Full can send anonymous usage statistics, at most twice a day, once you turn them on: a random site identifier, the Loopress, WordPress and PHP versions, the site language, its timezone and its environment type. Never your site URL, email, content or plugin list.', 'loopress');
+        $question = __('Send anonymous usage statistics to Loopress?', 'loopress');
+        // Same list as USAGE_STATS_CONTENTS in frontend/settings/consent.tsx.
+        $message = __('At most twice a day, Loopress sends: a random site identifier, the Loopress, WordPress and PHP versions, the site language, its timezone and its environment type (production, staging...). Never your site URL, email, content or plugin list. Nothing is sent until you turn it on.', 'loopress');
 
-        // Same weight for both buttons on purpose: the notice exists to ask, not to nudge.
+        // Same question shape, labels and weight as the crash report question in the Loopress page
+        // (frontend/settings/consent.tsx): the notice exists to ask, not to nudge.
         printf(
-            '<div class="notice notice-info"><p>%s</p><p><a class="button" href="%s">%s</a> <a class="button" href="%s">%s</a> %s</p></div>',
+            '<div class="notice notice-info"><p><strong>%s</strong> %s</p><p><a class="button" href="%s">%s</a> <a class="button" href="%s">%s</a> %s</p></div>',
+            esc_html($question),
             esc_html($message),
             esc_url(wp_nonce_url(add_query_arg(self::ARG, '1'), self::NONCE)),
             esc_html__('Turn on', 'loopress'),

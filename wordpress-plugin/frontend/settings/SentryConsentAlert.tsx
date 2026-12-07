@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Notice } from '@wordpress/components';
+import { Notice } from '@wordpress/components';
 import { apiFetch } from '../api';
 import type { SentryConsent } from '../types';
+import { ConsentButtons, CRASH_REPORT_CONTENTS } from './consent';
 
 // Page-level banner (rendered in App.tsx, next to UpdateNotice), not inside the Settings
 // tab: nobody has decided yet (first run, or right after a reset via SettingsPanel) is a
@@ -29,20 +30,9 @@ export function SentryConsentAlert() {
         <div style={{ maxWidth: 600, marginBottom: 20 }}>
             <Notice status="info" isDismissible={false}>
                 <p style={{ marginTop: 0 }}>
-                    <strong>Send crash reports to Loopress?</strong> Errors from Loopress&apos;s own code would be
-                    sent to Loopress so we can fix bugs faster. Each report contains only: the error message and
-                    stack trace, the Loopress version, whether WP_DEBUG is on, and the request method and URL
-                    (without its query string or fragment). It never contains request bodies, headers, cookies, query strings,
-                    user or visitor data, the server name, or anything from your theme or other plugins.
+                    <strong>Send crash reports to Loopress?</strong> {CRASH_REPORT_CONTENTS}
                 </p>
-                <div style={{ display: 'flex', gap: 8 }}>
-                    <Button variant="primary" disabled={isPending} onClick={() => setEnabled(true)}>
-                        Allow
-                    </Button>
-                    <Button variant="secondary" disabled={isPending} onClick={() => setEnabled(false)}>
-                        Deny
-                    </Button>
-                </div>
+                <ConsentButtons disabled={isPending} onAnswer={setEnabled} />
             </Notice>
         </div>
     );
