@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 
 vi.mock('@wordpress/components', () => ({
     Button: ({ children, onClick, disabled, variant, isDestructive, size, type, style, icon, label, ...rest }: any) => (
-        <button onClick={onClick} disabled={disabled} type={type ?? 'button'} style={style} aria-label={label} {...rest}>
+        <button onClick={onClick} disabled={disabled} type={type ?? 'button'} style={style} aria-label={label} data-variant={variant} {...rest}>
             {children}
         </button>
     ),

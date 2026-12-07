@@ -40,4 +40,22 @@ describe('SentrySettings', () => {
         });
         await waitFor(() => expect(toggle).toBeChecked());
     });
+
+    test('says the question is still open while nothing has been decided', async () => {
+        apiFetchMock.mockResolvedValue({ enabled: null });
+
+        render(<SentrySettings />, { wrapper });
+
+        expect(await screen.findByText(/^Not decided yet\./)).toBeInTheDocument();
+        expect(screen.queryByText(/Off by default/)).toBeNull();
+    });
+
+    test('drops the open question once decided', async () => {
+        apiFetchMock.mockResolvedValue({ enabled: false });
+
+        render(<SentrySettings />, { wrapper });
+
+        await waitFor(() => expect(screen.getByLabelText(/Send crash reports to Loopress/i)).toBeEnabled());
+        expect(screen.queryByText(/Not decided yet/)).toBeNull();
+    });
 });

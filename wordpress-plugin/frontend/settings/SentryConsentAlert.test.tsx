@@ -27,7 +27,17 @@ describe('SentryConsentAlert', () => {
         expect(screen.getByText(/Send crash reports to Loopress\?/i)).toBeInTheDocument();
     });
 
-    test('allow sends the PUT and the alert then disappears', async () => {
+    test('both answers have the same weight', async () => {
+        apiFetchMock.mockResolvedValue({ enabled: null });
+
+        render(<SentryConsentAlert />, { wrapper });
+
+        await screen.findByRole('alert');
+        expect(screen.getByRole('button', { name: 'Turn on' })).toHaveAttribute('data-variant', 'secondary');
+        expect(screen.getByRole('button', { name: 'No thanks' })).toHaveAttribute('data-variant', 'secondary');
+    });
+
+    test('turn on sends the PUT and the alert then disappears', async () => {
         let enabled: boolean | null = null;
         apiFetchMock.mockImplementation(async (path: string, options?: RequestInit) => {
             if (options) {
@@ -41,7 +51,7 @@ describe('SentryConsentAlert', () => {
         await screen.findByRole('alert');
 
         const user = userEvent.setup();
-        await user.click(screen.getByRole('button', { name: 'Allow' }));
+        await user.click(screen.getByRole('button', { name: 'Turn on' }));
 
         await waitFor(() => {
             expect(apiFetchMock).toHaveBeenCalledWith('/sentry/consent', {
@@ -52,7 +62,7 @@ describe('SentryConsentAlert', () => {
         await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     });
 
-    test('deny sends the PUT and the alert then disappears', async () => {
+    test('no thanks sends the PUT and the alert then disappears', async () => {
         let enabled: boolean | null = null;
         apiFetchMock.mockImplementation(async (path: string, options?: RequestInit) => {
             if (options) {
@@ -66,7 +76,7 @@ describe('SentryConsentAlert', () => {
         await screen.findByRole('alert');
 
         const user = userEvent.setup();
-        await user.click(screen.getByRole('button', { name: 'Deny' }));
+        await user.click(screen.getByRole('button', { name: 'No thanks' }));
 
         await waitFor(() => {
             expect(apiFetchMock).toHaveBeenCalledWith('/sentry/consent', {

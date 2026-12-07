@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice, TextControl } from '@wordpress/components';
 import { apiFetch, ApiError } from '../api';
 import type { SiteReportState } from '../types';
+import { SITE_REPORT_CONTENTS } from './consent';
 
 // Saving sends one report right away, so the answer tells the admin whether the token works:
 // a rejected token (revoked, or issued for another site) is not kept.
@@ -42,9 +43,7 @@ export function SiteReportSettings() {
             {data?.connected ? (
                 <>
                     <p style={{ marginTop: 0 }}>
-                        Connected with <code>{data.token}</code>. This site reports its versions, plugins, pending
-                        updates, Site Health and which pushed resources changed since their last push to the console
-                        twice a day.
+                        Connected with <code>{data.token}</code>. {SITE_REPORT_CONTENTS}
                     </p>
                     {connect.data?.result === 'unreachable' && (
                         <Notice status="warning" isDismissible={false}>
@@ -70,6 +69,10 @@ export function SiteReportSettings() {
                 </>
             ) : (
                 <>
+                    <p style={{ marginTop: 0 }}>
+                        <strong>Send site reports to the Loopress console?</strong> Nothing is sent until you connect
+                        with a token. {SITE_REPORT_CONTENTS}
+                    </p>
                     <TextControl
                         label="Environment token"
                         value={draft}

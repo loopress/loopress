@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ToggleControl } from '@wordpress/components';
 import { apiFetch } from '../api';
 import type { SentryConsent } from '../types';
+import { CRASH_REPORT_CONTENTS } from './consent';
 
 export function SentrySettings() {
     const queryClient = useQueryClient();
@@ -26,7 +27,7 @@ export function SentrySettings() {
                 checked={data?.enabled ?? false}
                 disabled={!data || isPending}
                 onChange={(enabled: boolean) => setEnabled(enabled)}
-                help="Off by default. When enabled, errors from Loopress's own code are sent to Loopress so we can fix bugs faster. No data from your theme, other plugins, or site visitors is included."
+                help={data?.enabled === null ? `Not decided yet. ${CRASH_REPORT_CONTENTS}` : CRASH_REPORT_CONTENTS}
             />
         </div>
     );

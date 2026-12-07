@@ -31,6 +31,18 @@ async function paste() {
 }
 
 describe('SiteReportSettings', () => {
+    test('lists what a report contains before a token is entered', async () => {
+        apiFetchMock.mockResolvedValue(disconnected);
+
+        render(<SiteReportSettings />, { wrapper });
+
+        await screen.findByLabelText(/^Environment token/);
+        const list = screen.getByText(/Nothing is sent until you connect/);
+        for (const item of [/versions/, /plugin/, /pending updates/, /Site Health/, /changed since/]) {
+            expect(list).toHaveTextContent(item);
+        }
+    });
+
     test('connecting sends the token and shows the masked one', async () => {
         apiFetchMock.mockImplementation(async (path: string, options?: RequestInit) =>
             options?.method === 'PUT' ? { ...connected, result: 'connected' } : disconnected);
