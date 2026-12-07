@@ -132,3 +132,49 @@ describe('bundleThemeCss', () => {
     await expect(bundleThemeCss(cssDir, blocksDir)).rejects.toThrow()
   })
 })
+
+describe('bundleThemeCss, exact output', () => {
+  let root: string
+
+  const write = (path: string, content: string): void => {
+    mkdirSync(dirname(join(root, path)), {recursive: true})
+    writeFileSync(join(root, path), content)
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'lps-theme-css-exact-'))
+  })
+
+  afterEach(() => {
+    rmSync(root, {force: true, recursive: true})
+  })
+
+  it('names the global stylesheet and a single block after their paths, and keeps UTF-8 as is', async () => {
+    write('theme/css/style.css', '.a::before { content: "→"; }\n')
+    write('theme/blocks/core/quote.css', '.q { color: red; }\n')
+
+    expect(await bundleThemeCss(join(root, 'theme/css'), join(root, 'theme/blocks'))).toEqual({
+      css: {assets: [], blocks: [{css: '.q{color:red}\n', name: 'core/quote'}], style: '.a:before{content:"→"}\n'},
+      problems: [],
+    })
+  })
+
+  it('bundles nothing while a block file is misplaced, even with a valid style.css', async () => {
+    write('theme/css/style.css', '.a { color: red; }\n')
+    write('theme/blocks/button.css', '')
+
+    const blocksDir = join(root, 'theme/blocks')
+    expect(await bundleThemeCss(join(root, 'theme/css'), blocksDir)).toEqual({
+      css: {assets: [], blocks: [], style: ''},
+      problems: [{file: join(blocksDir, 'button.css'), message: `must be <namespace>/<block>.css, named after a block (e.g. ${join(blocksDir, 'core', 'button.css')})`}],
+    })
+  })
+
+  it('reports the misplaced block files in path order', async () => {
+    const names = ['core/Zeta.css', 'acme/Mid.css', 'core/Alpha.css', 'zed/B_c.css', 'b/X.css', 'core/9.css']
+    for (const name of names) write(`theme/blocks/${name}`, '')
+
+    const {problems} = await bundleThemeCss(join(root, 'theme/css'), join(root, 'theme/blocks'))
+    expect(problems.map((problem) => problem.file)).toEqual(names.map((name) => join(root, 'theme/blocks', name)).toSorted((a, b) => a.localeCompare(b)))
+  })
+})

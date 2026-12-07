@@ -182,3 +182,51 @@ describe('composer utils', () => {
     })
   })
 })
+
+describe('composer utils, exact edges', () => {
+  it('lists every schema issue when composer.json has the wrong shape', () => {
+    expect(() => withoutWpackagist('{"require": 1, "require-dev": {"a/b": 1}}')).toThrow(
+      new Error('Invalid composer.json: "require" must be an object, "require-dev" must map each package to a version constraint'),
+    )
+    expect(() => withoutWpackagist('[]')).toThrow(new Error('Invalid composer.json: expected a JSON object'))
+  })
+
+  it('writes 4 spaces for a one-line file and keeps the missing trailing newline', () => {
+    const raw = '{"require": {"wpackagist-plugin/akismet": "5.3", "monolog/monolog": "^3.0"}}'
+    expect(withoutWpackagist(raw)).toBe('{\n    "require": {\n        "monolog/monolog": "^3.0"\n    }\n}')
+  })
+
+  it('copies tab indentation and keeps the trailing newline', () => {
+    const raw = '{\n\t"require-dev": {\n\t\t"phpunit/phpunit": "^11.0",\n\t\t"wpackagist-theme/astra": "4.0"\n\t}\n}\n'
+    expect(withoutWpackagist(raw)).toBe('{\n\t"require-dev": {\n\t\t"phpunit/phpunit": "^11.0"\n\t}\n}\n')
+  })
+
+  it('returns a clean require-dev only file untouched', () => {
+    const raw = '{"require-dev": {"phpunit/phpunit": "^11.0"}}'
+    expect(withoutWpackagist(raw)).toBe(raw)
+  })
+
+  it('gives the whole message, with no themes block when only plugins are declared', () => {
+    expect(wpackagistProblem({require: {'wpackagist-plugin/akismet': '5.3'}})).toBe(
+      'composer.json declares WordPress.org plugins or themes (wpackagist-plugin/akismet). ' +
+        'Those belong in loopress.json, composer.json is for PHP libraries only. Remove them from composer.json and add this to loopress.json:\n' +
+        '  "plugins": {\n    "akismet": {"version": "5.3", "active": true}\n  }',
+    )
+    expect(wpackagistProblem({require: {'wpackagist-theme/astra': '^4.0'}})).toMatch(/loopress\.json:\n {2}"themes": \{\n {4}"astra": "latest"\n {2}\}$/u)
+  })
+
+  it('keeps the parse error as the cause of an invalid composer.json', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lps-composer-cause-test-'))
+    try {
+      writeFileSync(join(dir, 'composer.json'), '{not json')
+      const error = await assertNoWpackagist(join(dir, 'composer.json')).catch((error_: unknown) => error_)
+      expect(error).toBeInstanceOf(Error)
+      expect((error as Error).message).toMatch(/^Invalid composer\.json: /u)
+      expect((error as Error).cause).toBeInstanceOf(SyntaxError)
+      writeFileSync(join(dir, 'composer.json'), '{"require": 1}')
+      await expect(assertNoWpackagist(join(dir, 'composer.json'))).rejects.toThrow(new Error('Invalid composer.json: "require" must be an object'))
+    } finally {
+      rmSync(dir, {force: true, recursive: true})
+    }
+  })
+})

@@ -269,3 +269,22 @@ describe('plugins', () => {
     })
   })
 })
+
+describe('diffPlugins, duplicate copies and lockfile edges', () => {
+  it('compares each slug with its own copy, the one in its folder when there are two', () => {
+    const installed = [
+      {active: true, file: 'hello-dolly/hello.php', name: 'P', slug: 'hello-dolly', version: '1.7.2'},
+      {active: false, file: 'akismet/akismet.php', name: 'P', slug: 'akismet', version: '5.3'},
+      {active: true, file: 'hello.php', name: 'P', slug: 'hello-dolly', version: '1.6'},
+      {active: true, file: 'single.php', name: 'P', slug: 'single', version: '2.0'},
+    ]
+    const diff = diffPlugins({akismet: '5.3', 'hello-dolly': '1.7.2', single: '2.0'}, installed, new Set(['akismet', 'hello-dolly', 'single']))
+    expect(diff.inSync).toEqual(['hello-dolly', 'single'])
+    expect(diff.toActivate).toEqual([{file: 'akismet/akismet.php', slug: 'akismet'}])
+    expect(diff.toPin).toEqual([])
+  })
+
+  it.each([['null'], ['[]'], ['{"packages": {}}'], ['{}'], ['']])('reads no slug from the lockfile %j', (lock) => {
+    expect(lockedWpackagistSlugs(lock, 'plugin')).toEqual(new Set())
+  })
+})

@@ -68,3 +68,10 @@ describe('versionJump', () => {
     expect(versionJump('v1.0.0', '1.1.0')).toBe('minor')
   })
 })
+
+describe('versionJump, not comparable', () => {
+  it('is null when either side is not a version', () => {
+    expect(versionJump('latest', '1.0.0')).toBeNull()
+    expect(versionJump('1.0.0', 'latest')).toBeNull()
+  })
+})

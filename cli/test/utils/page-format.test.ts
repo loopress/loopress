@@ -230,3 +230,27 @@ describe('parsePageFile block markup', () => {
     expect(() => parsePageFile('a', '<!--\nbogus: 1\n-->\n<p>x</p>')).toThrow(/unknown header key/u)
   })
 })
+
+describe('page header edges', () => {
+  it('reads a header whose value contains "wp:", and skips blank lines', () => {
+    const page = parsePageFile('about', '<!--\n  \ntitle: About wp: us\n-->\n<p>x</p>')
+    expect(page.title).toBe('About wp: us')
+    expect(page.html).toBe('<p>x</p>')
+  })
+
+  it('treats a leading wp: comment with no space as block markup, not a header', () => {
+    const raw = '<!--wp:paragraph--><p>x</p><!--/wp:paragraph-->'
+    expect(parsePageFile('about', raw).html).toBe(raw)
+  })
+
+  it('returns the pages in name order', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lps-pages-order-'))
+    try {
+      const slugs = ['zeta', 'alpha', 'mike', 'bravo', 'yankee', 'charlie', 'xray', 'delta']
+      for (const slug of slugs) writeFileSync(join(dir, `${slug}.html`), '<p>x</p>')
+      expect((await readLocalPages(dir)).pages.map((page) => page.slug)).toEqual(['alpha', 'bravo', 'charlie', 'delta', 'mike', 'xray', 'yankee', 'zeta'])
+    } finally {
+      rmSync(dir, {force: true, recursive: true})
+    }
+  })
+})

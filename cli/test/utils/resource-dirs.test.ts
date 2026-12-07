@@ -1,9 +1,9 @@
-import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
 
-import {projectUses, resolveResourceDir, RESOURCE_DIR_DEFAULTS} from '../../src/utils/resource-dirs.js'
+import {configuredResourceDir, projectUses, resolveResourceDir, RESOURCE_DIR_DEFAULTS} from '../../src/utils/resource-dirs.js'
 
 describe('resolveResourceDir', () => {
   it('prefers an explicit override, as given', () => {
@@ -100,5 +100,22 @@ describe('REST route directory, renamed from api', () => {
     expect(resolveResourceDir('route', {rootDir: root})).toBe(join(root, 'api'))
     mkdirSync(join(root, 'routes'))
     expect(resolveResourceDir('route', {rootDir: root})).toBe(join(root, 'routes'))
+  })
+})
+
+describe('resource dirs, snippetsDir and unreadable directories', () => {
+  it('reads snippetsDir for snippets only', () => {
+    expect(configuredResourceDir('page', {snippetsDir: 'old'})).toBeUndefined()
+    expect(resolveResourceDir('page', {rootDir: 'site', snippetsDir: 'old'})).toBe(join('site', RESOURCE_DIR_DEFAULTS.page))
+  })
+
+  it('is false when the directory is a file', () => {
+    const root = mkdtempSync(join(tmpdir(), 'lps-uses-file-'))
+    try {
+      writeFileSync(join(root, 'pages'), 'not a folder')
+      expect(projectUses('page', {rootDir: root})).toBe(false)
+    } finally {
+      rmSync(root, {force: true, recursive: true})
+    }
   })
 })
