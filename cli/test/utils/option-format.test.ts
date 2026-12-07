@@ -192,3 +192,13 @@ describe('option-format', () => {
     expect(() => parseLocalOption(JSON.stringify({autoload: 'auto', name: 'shop', refs, value: {}}))).toThrow('"refs" must map a value path to a post type')
   })
 })
+
+describe('isWindowsReservedName, trailing spaces', () => {
+  it.each([
+    ['nul .json', true],
+    ['CON ', true],
+    [' nul.json', false],
+  ])('%j is reserved: %s', (name, reserved) => {
+    expect(isWindowsReservedName(name)).toBe(reserved)
+  })
+})

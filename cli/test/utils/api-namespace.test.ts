@@ -16,3 +16,15 @@ describe('apiNamespaceProblem', () => {
     expect(localApiNamespace({api: {namespace: 'my-api/v2'}})).toBe('my-api/v2')
   })
 })
+
+describe('apiNamespaceProblem, reserved namespace', () => {
+  it("refuses Loopress's own namespace", () => {
+    expect(apiNamespaceProblem('loopress/v1')).toBe(`"api.namespace" cannot be "loopress/v1": it is reserved for Loopress's own endpoints`)
+  })
+})
+
+describe('apiNamespaceProblem, not a string', () => {
+  it.each([[42], [null], [['loopress-api/v1']]])('refuses %j with the type message', (value) => {
+    expect(apiNamespaceProblem(value)).toBe('"api.namespace" must be a string like "loopress-api/v1"')
+  })
+})

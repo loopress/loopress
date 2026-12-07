@@ -147,3 +147,17 @@ final class Card
     expect(startsWithStrictTypes(content)).toBe(expected)
   })
 })
+
+describe('firstTopLevelSideEffect, lexer edges', () => {
+  it.each([
+    ['HTML after a closing tag at the end of the file', '<?php\nfunction f() {}\n?>hello', 'inline HTML after ?>'],
+    ['a closing tag followed by one newline only', '<?php\nfunction f() {}\n?>\n', null],
+    ['a backtick shell command', '<?php\n`ls`;\n', '`'],
+    ['a quoted string statement', "<?php\n'x';\n", 'a string'],
+    ['a heredoc whose body looks like code', '<?php\nconst A = <<<EOT\n  foo();\n  EOT;\nfunction f() {}\n', null],
+    ['code after a heredoc', '<?php\nconst A = <<<EOT\n}\nEOT;\nfoo();\n', 'foo'],
+    ['code after a quoted nowdoc', "<?php\nconst A = <<<'EOT'\n{\nEOT;\nbar();\n", 'bar'],
+  ])('%s', (_name, source, expected) => {
+    expect(firstTopLevelSideEffect(source)).toBe(expected)
+  })
+})

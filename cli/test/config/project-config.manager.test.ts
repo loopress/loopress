@@ -582,3 +582,30 @@ describe('ProjectConfigManager', () => {
     })
   })
 })
+
+describe('ProjectConfigManager, edge cases', () => {
+  let tmpDir: string
+
+  beforeEach(() => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'lps-test-edges-'))
+  })
+
+  afterEach(() => {
+    rmSync(tmpDir, {force: true, recursive: true})
+  })
+
+  it('throws when used before setConfigDir() has been called', () => {
+    expect(() => new ProjectConfigManager().getConfigFilePath()).toThrow(new Error('ProjectConfigManager used before setConfigDir() was called'))
+  })
+
+  it('drops a legacy token that is not a string, and keeps an environment that is not an object as it is', () => {
+    const manager = new ProjectConfigManager(tmpDir)
+    const env = {addedAt: '2024-01-01T00:00:00.000Z', name: 'production', token: 5, type: 'production', url: 'https://acme.com'}
+    writeFileSync(
+      manager.getConfigFilePath(),
+      JSON.stringify({currentProject: null, projects: {acme: {addedAt: '2024-01-01T00:00:00.000Z', environments: {broken: 'oops', production: env}, name: 'acme'}}}),
+    )
+    expect(manager.getEnvironment('acme', 'production')).toEqual({addedAt: '2024-01-01T00:00:00.000Z', name: 'production', type: 'production', url: 'https://acme.com'})
+    expect(manager.getProject('acme')?.environments.broken).toBe('oops')
+  })
+})

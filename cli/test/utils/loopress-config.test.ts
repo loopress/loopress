@@ -108,3 +108,16 @@ describe('loopress-config', () => {
     })
   })
 })
+
+describe('writeLocalConfig output', () => {
+  it('writes 2-space JSON with a trailing newline', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lps-config-exact-'))
+    vi.spyOn(process, 'cwd').mockReturnValue(dir)
+    try {
+      await writeLocalConfig({plugins: {hello: '1.0.0'}})
+      expect(readFileSync(join(dir, 'loopress.json'), 'utf8')).toBe('{\n  "plugins": {\n    "hello": "1.0.0"\n  }\n}\n')
+    } finally {
+      rmSync(dir, {force: true, recursive: true})
+    }
+  })
+})

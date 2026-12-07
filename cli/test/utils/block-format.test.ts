@@ -1,4 +1,4 @@
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -7,7 +7,7 @@ import {activateExclusions, heldBackPaths} from '../../src/lib/exclude.js'
 import {getResourceStateProvider} from '../../src/lib/resource-state.js'
 import {materializeSnapshot} from '../../src/lib/rollback-materialize.js'
 import {type WpClient} from '../../src/lib/wp-client.js'
-import {blockFilesToPush, blockProblems, readLocalBlocks} from '../../src/utils/block-format.js'
+import {assertSafeBlock, blockFilesToPush, blockProblems, formatBlockProblems, readLocalBlocks, writeBlock} from '../../src/utils/block-format.js'
 
 const BLOCK_JSON = JSON.stringify({apiVersion: 3, name: 'loopress/hero', style: 'file:./style.css', viewScriptModule: ['file:./view.js']})
 
@@ -105,5 +105,74 @@ describe('excluded files inside a block folder', () => {
     const wp = {get: async () => [{files: {'view.js': 'site view'}, slug: 'hero'}]} as unknown as WpClient
     const state = await getResourceStateProvider('block').local(join(root, 'blocks'), () => {}, wp)
     expect(state.get('hero')).toEqual({'block.json': BLOCK_JSON, 'render.php': 'local render', 'style.css': 'local style', 'view.js': 'site view'})
+  })
+})
+
+describe('block format edges', () => {
+  it('lists the problems found before a missing block.json', () => {
+    expect(blockProblems('hero', {'notes.md': ''})).toEqual([
+      'notes.md is not a block file, a block folder holds only block.json, render.php, style.css, view.js',
+      'render.php is missing',
+      'block.json is missing',
+    ])
+  })
+
+  it.each([['[]'], ['1'], ['null'], ['"loopress/hero"']])('refuses block.json %s, not an object', (raw) => {
+    expect(blockProblems('hero', {'block.json': raw})).toEqual(['render.php is missing', 'block.json is not a JSON object'])
+  })
+
+  it('strips only a leading ./ from a file: reference', () => {
+    const raw = JSON.stringify({name: 'loopress/hero', style: 'file:assets/./style.css'})
+    expect(blockProblems('hero', {'block.json': raw, 'render.php': ''})).toEqual(['block.json references file:./assets/./style.css, which is not in the folder'])
+  })
+
+  it('joins the problems one per line', () => {
+    expect(formatBlockProblems([{file: 'blocks/a', message: 'one'}, {file: 'blocks/b', message: 'two'}])).toBe('blocks/a: one\nblocks/b: two')
+  })
+
+  it('refuses a block holding one unknown file among valid ones', () => {
+    expect(() => {
+      assertSafeBlock({files: {'../x.php': '', 'block.json': ''}, slug: 'hero'})
+    }).toThrow(
+      new Error('Refusing block "hero": invalid slug or file name (../x.php, block.json)'),
+    )
+  })
+
+  it("keeps the local copy of a file the environment doesn't exclude", () => {
+    const block = {files: {'render.php': 'local render'}, slug: 'hero'}
+    expect(blockFilesToPush('/nowhere/blocks', block, {'render.php': 'site render'})).toEqual({'render.php': 'local render'})
+  })
+
+  describe('on disk', () => {
+    let dir: string
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'lps-blocks-edges-'))
+    })
+
+    afterEach(() => {
+      rmSync(dir, {force: true, recursive: true})
+    })
+
+    it('writes into an existing block folder', async () => {
+      await writeBlock(dir, {files: {'render.php': 'one'}, slug: 'hero'})
+      await writeBlock(dir, {files: {'render.php': 'two'}, slug: 'hero'})
+      expect(readFileSync(join(dir, 'hero', 'render.php'), 'utf8')).toBe('two')
+    })
+
+    it('reads the blocks in slug order', async () => {
+      const slugs = ['zeta', 'alpha', 'mike', 'bravo', 'yankee', 'charlie', 'xray', 'delta']
+      for (const slug of slugs) {
+        mkdirSync(join(dir, slug))
+        writeFileSync(join(dir, slug, 'render.php'), '')
+      }
+
+      expect((await readLocalBlocks(dir)).blocks.map((block) => block.slug)).toEqual(['alpha', 'bravo', 'charlie', 'delta', 'mike', 'xray', 'yankee', 'zeta'])
+    })
+
+    it('throws when the blocks path is not a directory', async () => {
+      writeFileSync(join(dir, 'file'), '')
+      await expect(readLocalBlocks(join(dir, 'file'))).rejects.toThrow(/ENOTDIR/u)
+    })
   })
 })
