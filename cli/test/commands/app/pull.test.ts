@@ -73,6 +73,7 @@ describe('app pull', () => {
 
   beforeEach(() => {
     interactive.value = false
+    vi.mocked(confirm).mockReset()
     dir = mkdtempSync(join(tmpdir(), 'lps-app-pull-test-'))
   })
 
