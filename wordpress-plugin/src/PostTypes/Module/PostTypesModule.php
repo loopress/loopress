@@ -31,13 +31,16 @@ final readonly class PostTypesModule implements Module
 
     public function boot(): void
     {
-        // Read on every request (register() and flushIfNeeded() below).
+        // Read on every request (register() and flushIfNeeded() below). The flush flag starts at 1,
+        // not 0: AutoloadedOptions can still insert its value over a 1 a declaration save wrote in the
+        // same instant, and a 1 can only cost one extra flush where a 0 would leave the new rewrite
+        // rules out (404s on the new URLs). The first request after install or upgrade flushes once.
         add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [
             PostTypeService::OPTION       => [],
             TaxonomyService::OPTION       => [],
             PostMetaService::OPTION       => [],
             RoleService::OPTION           => [],
-            PostTypeService::FLUSH_OPTION => 0,
+            PostTypeService::FLUSH_OPTION => 1,
         ]);
 
         // Priority 9, before the default 10: plugins that read post types during `init` and cache
