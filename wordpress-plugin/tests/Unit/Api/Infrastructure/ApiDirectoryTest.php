@@ -479,4 +479,66 @@ class ApiDirectoryTest extends TestCase
         $this->assertTrue(flock($after, LOCK_EX | LOCK_NB));
         fclose($after);
     }
+
+    // ── restoreInterruptedSwap ───────────────────────────────────────────────
+
+    // The state commitBatch() leaves when PHP dies between its two renames.
+    private function interruptSwap(ApiDirectory $directory): void
+    {
+        $directory->write('orders', '<?php // old');
+        rename(rtrim($this->apiPath(), '/'), rtrim($this->apiPath(), '/') . '.old-' . uniqid('', true));
+    }
+
+    public function test_restoreInterruptedSwap_moves_the_backup_back_when_the_live_directory_is_missing(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $restored = $directory->restoreInterruptedSwap();
+
+        $this->assertStringStartsWith('api.old-', (string) $restored);
+        $this->assertSame('<?php // old', $directory->read('orders'));
+        $this->assertSame([], glob(WP_CONTENT_DIR . '/loopress/api.old-*'));
+    }
+
+    public function test_restoreInterruptedSwap_picks_the_newest_backup(): void
+    {
+        $directory = new ApiDirectory();
+        $base      = rtrim($this->apiPath(), '/');
+        mkdir($base . '.old-00000000000aa.1', 0755, true);
+        file_put_contents($base . '.old-00000000000aa.1/orders.php', 'older');
+        mkdir($base . '.old-00000000000bb.1', 0755, true);
+        file_put_contents($base . '.old-00000000000bb.1/orders.php', 'newer');
+
+        $this->assertSame('api.old-00000000000bb.1', $directory->restoreInterruptedSwap());
+        $this->assertSame('newer', $directory->read('orders'));
+    }
+
+    public function test_restoreInterruptedSwap_leaves_an_existing_live_directory_alone(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+        $directory->write('orders', '<?php // new');
+
+        $this->assertNull($directory->restoreInterruptedSwap());
+        $this->assertSame('<?php // new', $directory->read('orders'));
+    }
+
+    public function test_restoreInterruptedSwap_does_nothing_without_a_backup(): void
+    {
+        $this->assertNull((new ApiDirectory())->restoreInterruptedSwap());
+        $this->assertDirectoryDoesNotExist($this->apiPath());
+    }
+
+    public function test_restoreInterruptedSwap_waits_for_a_push_that_holds_the_lock(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        // A commit in progress holds the lock while the live directory is briefly missing.
+        $restored = $directory->exclusively(static fn (): ?string => (new ApiDirectory())->restoreInterruptedSwap());
+
+        $this->assertNull($restored);
+        $this->assertDirectoryDoesNotExist($this->apiPath());
+    }
 }
