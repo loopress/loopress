@@ -28,7 +28,9 @@ describe('Overview', () => {
         render(<Overview />, { wrapper: wrapperWith({ entries: [], resources: [] }) });
 
         expect(screen.getByText('Connect your repository')).toBeInTheDocument();
-        expect(screen.getByText(/lps project config/, { selector: 'pre' })).toBeInTheDocument();
+        expect(screen.getByText(/lps project config/, { selector: 'pre' }).textContent).toBe(
+            'npm install -g @loopress/cli\nlps project config\nlps init\nlps pull',
+        );
         expect(screen.getByText('https://example.test')).toBeInTheDocument();
     });
 

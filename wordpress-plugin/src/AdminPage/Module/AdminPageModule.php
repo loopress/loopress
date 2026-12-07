@@ -16,8 +16,10 @@ final readonly class AdminPageModule implements Module
     public function boot(): void
     {
         add_action('admin_menu', [$this, 'addMenuPage']);
-        // Front end included: the admin bar shows there too for logged-in admins.
+        // Front end included in Full: the admin bar shows there too for logged-in admins.
         add_action('admin_bar_menu', [$this, 'addAdminBarNode'], 100);
+        // The plugin's own row only: WordPress keys this filter by the plugin's basename.
+        add_filter('plugin_action_links_' . LOOPRESS_PLUGIN_SLUG . '/loopress.php', [$this, 'addSettingsLink']);
         // Fires on every admin screen, unlike enqueueScripts below, because the menu
         // icon it styles sits in the sidebar that's present on every admin screen.
         add_action('admin_enqueue_scripts', [$this, 'enqueueMenuIconStyle']);
@@ -37,10 +39,31 @@ final readonly class AdminPageModule implements Module
         );
     }
 
+    /**
+     * "Settings" first on the Plugins row, like most plugins with an admin page.
+     *
+     * @param array<array-key, string> $links
+     * @return array<array-key, string>
+     */
+    public function addSettingsLink(array $links): array
+    {
+        if (!current_user_can('manage_options')) {
+            return $links;
+        }
+
+        return ['settings' => '<a href="' . esc_url(admin_url('admin.php?page=loopress')) . '">Settings</a>'] + $links;
+    }
+
     // The Loopress link in the top bar, with the site's Loopress state in its hover dropdown.
+    // Loopress Light keeps it to wp-admin: on the front end it is noise for a configuration tool.
     public function addAdminBarNode(WP_Admin_Bar $bar): void
     {
         if (!current_user_can('manage_options')) {
+            return;
+        }
+
+        // Loopress Full turns it on (loopress.php), Light leaves it off.
+        if (!is_admin() && apply_filters('loopress_admin_bar_on_front_end', false) !== true) {
             return;
         }
 

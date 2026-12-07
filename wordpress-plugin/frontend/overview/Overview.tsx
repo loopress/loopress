@@ -23,7 +23,7 @@ function Status({ resource }: Readonly<{ resource: PushedResource }>) {
 // Shown until the first push: the commands to get there, with this site's URL ready to paste.
 function ConnectCli() {
     const siteUrl = window.loopressData?.siteUrl ?? '';
-    const commands = ['npm install -g @loopress/cli', 'lps project config', 'lps init', 'lps acf pull'].join('\n');
+    const commands = ['npm install -g @loopress/cli', 'lps project config', 'lps init', 'lps pull'].join('\n');
 
     return (
         <Card>
@@ -38,6 +38,11 @@ function ConnectCli() {
                 }}>
                     {commands}
                 </pre>
+                <p style={{ fontSize: 13, marginBottom: 0 }}>
+                    <code>lps pull</code> also lists the installed plugins, so the user it connects as needs the
+                    permission to view them (<code>activate_plugins</code>, which administrators have). Without it,
+                    the pull is refused with a 403 even when the credentials are right.
+                </p>
                 {siteUrl && (
                     <p style={{ fontSize: 13, marginBottom: 0 }}>
                         When <code>lps project config</code> asks for the WordPress URL, enter <code>{siteUrl}</code>

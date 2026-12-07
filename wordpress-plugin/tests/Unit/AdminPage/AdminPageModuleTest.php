@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\AdminPage;
 
 use Brain\Monkey;
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Loopress\AdminPage\Module\AdminPageModule;
 use Loopress\Pushes\PushLog;
@@ -29,6 +30,7 @@ class AdminPageModuleTest extends TestCase
         Functions\when('wp_get_environment_type')->justReturn('staging');
         Functions\when('human_time_diff')->justReturn('5 mins');
         Functions\when('esc_url')->returnArg();
+        Functions\when('is_admin')->justReturn(true);
     }
 
     protected function tearDown(): void
@@ -61,10 +63,39 @@ class AdminPageModuleTest extends TestCase
         self::assertSame([], $bar->nodes);
     }
 
+    public function test_admin_bar_stays_in_wp_admin_unless_the_edition_turns_on_the_front_end(): void
+    {
+        Functions\when('is_admin')->justReturn(false);
+        $module = new AdminPageModule($this->createMock(PushLog::class));
+
+        $light = new WP_Admin_Bar();
+        $module->addAdminBarNode($light);
+        self::assertSame([], $light->nodes);
+
+        Filters\expectApplied('loopress_admin_bar_on_front_end')->once()->andReturn(true);
+        $full = new WP_Admin_Bar();
+        $module->addAdminBarNode($full);
+        self::assertSame('https://site.test/wp-admin/admin.php?page=loopress', self::at($full->nodes, 'loopress', 'href'));
+    }
+
+    public function test_settings_link_is_added_to_the_plugin_row_for_admins_only(): void
+    {
+        $module = new AdminPageModule($this->createMock(PushLog::class));
+
+        $links = $module->addSettingsLink(['deactivate' => '<a>Deactivate</a>']);
+        self::assertSame(['settings', 'deactivate'], array_keys($links));
+        self::assertSame('<a href="https://site.test/wp-admin/admin.php?page=loopress">Settings</a>', $links['settings']);
+
+        Functions\when('current_user_can')->justReturn(false);
+        self::assertSame(['deactivate' => '<a>Deactivate</a>'], $module->addSettingsLink(['deactivate' => '<a>Deactivate</a>']));
+    }
+
     public function test_boot_hooks_the_menu_the_admin_bar_and_the_scripts(): void
     {
         (new AdminPageModule($this->createMock(PushLog::class)))->boot();
 
+        self::assertNotFalse(has_filter('plugin_action_links_' . LOOPRESS_PLUGIN_SLUG . '/loopress.php'));
+        self::assertFalse(has_filter('plugin_action_links'));
         self::assertNotFalse(has_action('admin_menu'));
         self::assertNotFalse(has_action('admin_bar_menu'));
         self::assertNotFalse(has_action('admin_enqueue_scripts'));
