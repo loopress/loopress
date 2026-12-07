@@ -185,6 +185,8 @@ lps theme activate twentytwentyfive --env staging
 
 WordPress stores theme mods and Global Styles per theme, so a child that has none of its own yet starts from a copy of its parent's: the site looks the same after the switch. The child must exist first (`lps theme child push`), and the parent must be a block theme that isn't itself a child theme. Set `"activateChildTheme": true` in [`loopress.json`](/loopress-json/#plugins-and-themes) to have every template push keep the child active.
 
+On a multisite network, only a theme enabled for the site can be activated, like in wp-admin: any other one is refused with a 403 until the network admin enables it. The Loopress child of an enabled theme is the exception, it is enabled for the site when it is activated.
+
 ## In wp-admin
 
 Global Styles show in **Appearance > Editor > Styles**, templates and parts in **Appearance > Editor**, where a template edited in the Site Editor is flagged as customized (see above). The child theme appears under **Appearance > Themes**.
