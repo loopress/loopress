@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '../api';
 import { Pill, ResourceSection, Row, Table } from '../ui';
-import { ACCENT, CELL, MONO, MUTED } from '../helpers';
+import { asList, ACCENT, CELL, MONO, MUTED } from '../helpers';
 
 // Mirrors the plugin's list endpoints (AcfService::list(), MenuService::exportMenu(),
 // PostTypeService::registered(), TaxonomyService::registered(), PostMetaService::registered(),
@@ -91,7 +91,7 @@ function AcfSection() {
             staleTime: 30_000,
         })),
     });
-    const rows = results.flatMap((result, i) => (result.data ?? []).map((object) => ({ ...object, type: ACF_TYPES[i].label })));
+    const rows = results.flatMap((result, i) => asList(result.data).map((object) => ({ ...object, type: ACF_TYPES[i].label })));
     const failed = results.find((result) => result.isError);
     const off = notActive(failed?.error);
 
@@ -103,6 +103,9 @@ function AcfSection() {
                 isPending: results.some((result) => result.isPending),
                 isFetching: results.some((result) => result.isFetching),
                 isError: Boolean(failed) && !off,
+            }}
+            onRetry={() => {
+                for (const result of results) if (result.isError) void result.refetch();
             }}
             isEmpty={rows.length === 0}
             errorText={errorText(failed?.error ?? null, 'Failed to load ACF objects.')}
@@ -123,13 +126,14 @@ function AcfSection() {
 
 function MenusSection() {
     const query = useQuery<Menu[]>({ queryKey: ['menus'], queryFn: () => apiFetch<Menu[]>('/menus'), staleTime: 30_000 });
-    const menus = query.data ?? [];
+    const menus = asList(query.data);
 
     return (
         <ResourceSection
             title="Menus"
             description={<Pull command="lps menu pull" />}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={menus.length === 0}
             errorText={errorText(query.error, 'Failed to load menus.')}
             empty="No menus yet."
@@ -155,13 +159,14 @@ function PostTypesSection() {
         queryFn: () => apiFetch<RegisteredPostType[]>('/registered-post-types'),
         staleTime: 30_000,
     });
-    const postTypes = query.data ?? [];
+    const postTypes = asList(query.data);
 
     return (
         <ResourceSection
             title="Post types"
             description={<>Loopress post types are declared in <code>cpt/</code> files and pulled with <code>lps cpt pull</code>.</>}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={postTypes.length === 0}
             errorText={errorText(query.error, 'Failed to load post types.')}
             empty="No post types."
@@ -194,13 +199,14 @@ function TaxonomiesSection() {
         queryFn: () => apiFetch<RegisteredTaxonomy[]>('/registered-taxonomies'),
         staleTime: 30_000,
     });
-    const taxonomies = query.data ?? [];
+    const taxonomies = asList(query.data);
 
     return (
         <ResourceSection
             title="Taxonomies"
             description={<>Loopress taxonomies are declared in <code>taxonomies/</code> files and pulled with <code>lps taxonomy pull</code>. Their terms are never synced.</>}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={taxonomies.length === 0}
             errorText={errorText(query.error, 'Failed to load taxonomies.')}
             empty="No taxonomies."
@@ -235,13 +241,14 @@ function MetaSection() {
         queryFn: () => apiFetch<RegisteredMeta[]>('/registered-post-meta'),
         staleTime: 30_000,
     });
-    const keys = query.data ?? [];
+    const keys = asList(query.data);
 
     return (
         <ResourceSection
             title="Meta"
             description={<>Loopress meta keys are declared in <code>meta/</code> files and pulled with <code>lps meta pull</code>. Their values are never synced.</>}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={keys.length === 0}
             errorText={errorText(query.error, 'Failed to load meta keys.')}
             empty="No registered meta keys."
@@ -276,13 +283,14 @@ function RolesSection() {
         queryFn: () => apiFetch<RegisteredPostType[]>('/registered-roles'),
         staleTime: 30_000,
     });
-    const roles = query.data ?? [];
+    const roles = asList(query.data);
 
     return (
         <ResourceSection
             title="Roles"
             description={<>Loopress roles are declared in <code>roles/</code> files and pulled with <code>lps role pull</code>. Which users have them is never synced.</>}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={roles.length === 0}
             errorText={errorText(query.error, 'Failed to load roles.')}
             empty="No roles."
@@ -310,7 +318,7 @@ function RolesSection() {
 
 function FormsSection() {
     const query = useQuery<Form[]>({ queryKey: ['forms'], queryFn: () => apiFetch<Form[]>('/forms'), staleTime: 30_000 });
-    const forms = query.data ?? [];
+    const forms = asList(query.data);
     const off = notActive(query.error);
 
     return (
@@ -318,6 +326,7 @@ function FormsSection() {
             title="Forms"
             description={<Pull command="lps form pull" />}
             query={{ ...query, isError: query.isError && !off }}
+            onRetry={() => void query.refetch()}
             isEmpty={forms.length === 0}
             errorText={errorText(query.error, 'Failed to load forms.')}
             empty={off ?? 'No forms yet.'}

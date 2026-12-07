@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Dropdown } from '@wordpress/components';
 import { apiFetch } from '../api';
 import { CopyButton, Pill, ResourceSection, Row, SourceDrawer, Table } from '../ui';
-import { CELL, MONO } from '../helpers';
+import { asList, CELL, MONO } from '../helpers';
 import { ApiNamespaceSettings } from './ApiNamespaceSettings';
 import type { ApiFile, ApiNamespace } from '../types';
 
@@ -16,7 +16,7 @@ export function ApiRoutes() {
         queryFn: () => apiFetch<ApiFile[]>('/api-files'),
         staleTime: 30_000,
     });
-    const files = query.data ?? [];
+    const files = asList(query.data);
 
     const { data: namespaceData } = useQuery<ApiNamespace>({
         queryKey: ['api-namespace'],
@@ -38,6 +38,7 @@ export function ApiRoutes() {
                 />
             )}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
             errorText="Failed to load REST routes."
             empty={<>No REST route files uploaded yet. Push some with <code>lps route push</code>.</>}

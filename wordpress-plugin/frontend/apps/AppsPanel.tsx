@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../api';
 import { CopyButton, Pill, ResourceSection, Row, Table } from '../ui';
-import { CELL, MONO, MUTED, timeAgo } from '../helpers';
+import { asList, CELL, MONO, MUTED, timeAgo } from '../helpers';
 import type { RemoteApp } from '../types';
 import { AppsDiagnosticsBanner } from './AppsDiagnosticsBanner';
 
@@ -20,13 +20,14 @@ export function AppsPanel() {
         queryFn: () => apiFetch<RemoteApp[]>('/apps'),
         staleTime: 30_000,
     });
-    const apps = query.data ?? [];
+    const apps = asList(query.data);
 
     return (
         <ResourceSection
             title="Single-page apps"
             alert={<AppsDiagnosticsBanner />}
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={apps.length === 0}
             errorText="Failed to load apps."
             empty={<>No apps deployed yet. Push a built bundle with <code>lps app push</code>.</>}

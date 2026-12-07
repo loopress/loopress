@@ -78,8 +78,23 @@ export function Section({ title, description, busy = false, actions, children }:
     );
 }
 
+// A failed load, with a way to try again when the caller gives one.
+export function ErrorNotice({ message, onRetry }: Readonly<{ message: string; onRetry?: () => void }>) {
+    return (
+        <Notice status="error" isDismissible={false}>
+            {message}
+            {onRetry && (
+                <>
+                    {' '}
+                    <Button variant="link" onClick={onRetry}>Try again</Button>
+                </>
+            )}
+        </Notice>
+    );
+}
+
 // Header, loading, error and empty states shared by every list panel: only the table differs.
-export function ResourceSection({ title, description, actions, alert, query, isEmpty, empty, errorText, children }: Readonly<{
+export function ResourceSection({ title, description, actions, alert, query, isEmpty, empty, errorText, onRetry, children }: Readonly<{
     title: string;
     description?: React.ReactNode;
     actions?: React.ReactNode;
@@ -89,6 +104,8 @@ export function ResourceSection({ title, description, actions, alert, query, isE
     isEmpty: boolean;
     empty: React.ReactNode;
     errorText: string;
+    // Fetches the list again from the error notice, instead of reloading the whole page.
+    onRetry?: () => void;
     children: React.ReactNode;
 }>) {
     const { isPending, isFetching, isError } = query;
@@ -96,7 +113,7 @@ export function ResourceSection({ title, description, actions, alert, query, isE
     return (
         <Section title={title} description={description} busy={isFetching && !isPending} actions={actions}>
             {alert}
-            {isError && <Notice status="error" isDismissible={false}>{errorText}</Notice>}
+            {isError && <ErrorNotice message={errorText} onRetry={onRetry} />}
             {isPending && <Skeleton />}
             {!isPending && !isError && isEmpty && <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{empty}</p>}
             {!isEmpty && children}

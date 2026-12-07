@@ -1,32 +1,19 @@
-import { Component, createRoot } from '@wordpress/element';
+import { createRoot } from '@wordpress/element';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from './api';
+import { ErrorBoundary } from './ErrorBoundary';
 
-interface ErrorBoundaryState {
-    error: Error | null;
-}
-
-class ErrorBoundary extends Component<{ children: React.ReactNode }, ErrorBoundaryState> {
-    state: ErrorBoundaryState = { error: null };
-
-    static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-        return { error };
-    }
-
-    // eslint-disable-next-line sonarjs/function-return-type -- React render returns the fallback or the children
-    render() {
-        if (this.state.error) {
-            return (
-                <div style={{ padding: '16px', color: '#d63638' }}>
-                    <strong>Something went wrong.</strong>
-                    <pre style={{ marginTop: '8px', fontSize: '12px', whiteSpace: 'pre-wrap' }}>
-                        {this.state.error.message}
-                    </pre>
-                </div>
-            );
-        }
-        return this.props.children;
-    }
+// Last resort, around the whole page: a render error inside a tab is caught by that tab's own
+// boundary (TabErrorBoundary), this one only sees the header and the banners failing.
+function pageError(error: Error) {
+    return (
+        <div style={{ padding: '16px', color: '#d63638' }}>
+            <strong>Something went wrong.</strong>
+            <pre style={{ marginTop: '8px', fontSize: '12px', whiteSpace: 'pre-wrap' }}>
+                {error.message}
+            </pre>
+        </div>
+    );
 }
 
 // Shared bootstrap for both edition entry points (full/index.tsx / light/index.tsx):
@@ -45,7 +32,7 @@ export function mount(app: React.ReactElement) {
     const container = document.getElementById('loopress-admin-root');
     if (container) {
         createRoot(container).render(
-            <ErrorBoundary>
+            <ErrorBoundary fallback={pageError}>
                 <QueryClientProvider client={queryClient}>{app}</QueryClientProvider>
             </ErrorBoundary>
         );

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardBody, CardHeader, Notice } from '@wordpress/components';
 import { apiFetch } from '../api';
-import { CopyButton, Pill, Row, Section, Skeleton, Table } from '../ui';
-import { CELL, MUTED, timeAgo } from '../helpers';
+import { CopyButton, ErrorNotice, Pill, Row, Section, Skeleton, Table } from '../ui';
+import { asList, CELL, MUTED, timeAgo } from '../helpers';
 import type { PushEntry, PushedResource, PushSummary } from '../types';
 
 const RECENT = 10;
@@ -55,17 +55,20 @@ function ConnectCli() {
 }
 
 export function Overview() {
-    const { data, isPending, isError } = useQuery<PushSummary>({
+    const { data, isPending, isError, error, refetch } = useQuery<PushSummary>({
         queryKey: ['pushes'],
         queryFn: () => apiFetch<PushSummary>('/pushes'),
         staleTime: 30_000,
     });
 
     if (isPending) return <Skeleton />;
-    if (isError) return <Notice status="error" isDismissible={false}>Failed to load the push history.</Notice>;
-    if (data.resources.length === 0) return <ConnectCli />;
+    if (isError) return <ErrorNotice message={`Could not load the push history: ${error.message.replace(/\.$/, '')}.`} onRetry={() => void refetch()} />;
 
-    const drifted = data.resources.filter((resource) => resource.drift);
+    const resources = asList(data.resources);
+    const entries = asList(data.entries);
+    if (resources.length === 0) return <ConnectCli />;
+
+    const drifted = resources.filter((resource) => resource.drift);
 
     return (
         <>
@@ -80,7 +83,7 @@ export function Overview() {
 
             <Section title="Pushed from your repository">
                 <Table columns={['What', 'Last push', 'Status']}>
-                    {data.resources.map((resource) => (
+                    {resources.map((resource) => (
                         <Row key={resource.resource}>
                             <td style={CELL}>
                                 <strong>{resource.label}</strong>
@@ -98,7 +101,7 @@ export function Overview() {
 
             <Section title="Recent pushes">
                 <Table columns={['What', 'When', 'By']}>
-                    {data.entries.slice(0, RECENT).map((entry) => (
+                    {entries.slice(0, RECENT).map((entry) => (
                         <Row key={`${entry.at}-${entry.resource}`}>
                             <td style={CELL}><strong>{entry.label}</strong></td>
                             <td style={CELL} title={entry.at}>{timeAgo(entry.at)}</td>

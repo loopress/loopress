@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { CopyButton, SourceDrawer } from './ui';
+import { CopyButton, ResourceSection, SourceDrawer } from './ui';
 
 describe('CopyButton', () => {
     afterEach(() => {
@@ -48,5 +48,32 @@ describe('CopyButton', () => {
         expect(screen.getByRole('dialog', { name: 'hello.php' })).toHaveTextContent('<?php echo 1;');
         await userEvent.click(screen.getByRole('button', { name: 'Close' }));
         expect(screen.queryByRole('dialog')).toBeNull();
+    });
+});
+
+describe('ResourceSection', () => {
+    const failed = { isPending: false, isFetching: false, isError: true };
+
+    test('offers to try again when given onRetry', async () => {
+        const onRetry = vi.fn();
+        render(
+            <ResourceSection title="Hooks" query={failed} isEmpty empty="None." errorText="Failed to load hooks." onRetry={onRetry}>
+                {null}
+            </ResourceSection>,
+        );
+
+        expect(screen.getByText('Failed to load hooks.')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(onRetry).toHaveBeenCalledOnce();
+    });
+
+    test('shows no retry link without onRetry', () => {
+        render(
+            <ResourceSection title="Hooks" query={failed} isEmpty empty="None." errorText="Failed to load hooks.">
+                {null}
+            </ResourceSection>,
+        );
+
+        expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     });
 });
