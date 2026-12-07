@@ -117,7 +117,13 @@ final readonly class AdminPageModule implements Module
             // The URL to give `lps project config`, shown pre-filled before the first push.
             'siteUrl'       => home_url(),
         ]);
-        wp_localize_script('loopress-admin', 'loopressData', Narrow::map($data));
+        // Not wp_localize_script(): it casts every top-level scalar to a string, so `false`
+        // reached the page as "" and every `=== false` check in the frontend missed it.
+        wp_add_inline_script(
+            'loopress-admin',
+            'window.loopressData = ' . (string) wp_json_encode(Narrow::map($data)) . ';',
+            'before'
+        );
     }
 
     public function renderPage(): void

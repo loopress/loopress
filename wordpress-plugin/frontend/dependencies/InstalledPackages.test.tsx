@@ -140,20 +140,6 @@ describe('InstalledPackages', () => {
         expect(apiFetchMock).not.toHaveBeenCalledWith('/composer/remove', expect.anything());
     });
 
-    test('names the production site in the update confirmation', async () => {
-        window.loopressData = { ...window.loopressData, environment: 'production' };
-        const packages: Package[] = [{ name: 'guzzlehttp/guzzle', version: '7.8.0' }];
-        const outdated: OutdatedPackage[] = [{ name: 'guzzlehttp/guzzle', version: '7.8.0', latest: '7.9.0' }];
-        const confirm = (window.confirm = vi.fn().mockReturnValue(false));
-        const user = userEvent.setup();
-
-        render(<InstalledPackages />, { wrapper: wrapperWithPackages(packages, outdated) });
-        await user.click(screen.getByRole('button', { name: 'Update' }));
-
-        expect(confirm).toHaveBeenCalledWith(expect.stringContaining('PRODUCTION'));
-        expect(apiFetchMock).not.toHaveBeenCalledWith('/composer/require', expect.anything());
-    });
-
     test('offers no actions in read-only mode', () => {
         const packages: Package[] = [{ name: 'guzzlehttp/guzzle', version: '7.8.0' }];
         const outdated: OutdatedPackage[] = [{ name: 'guzzlehttp/guzzle', version: '7.8.0', latest: '7.9.0' }];

@@ -107,7 +107,7 @@ class AdminPageModuleTest extends TestCase
 
     public function test_the_app_script_loads_only_on_the_loopress_page_with_the_site_data(): void
     {
-        /** @var array{string, string, array<string, mixed>}|null $data */
+        /** @var array{string, string, string}|null $data */
         $data    = null;
         Functions\when('wp_enqueue_script')->alias(function (string $handle): void {
             $this->scripts[] = $handle;
@@ -115,12 +115,13 @@ class AdminPageModuleTest extends TestCase
         Functions\when('wp_enqueue_style')->justReturn(null);
         Functions\when('wp_add_inline_style')->justReturn(null);
         Functions\when('get_file_data')->justReturn(['Version' => '2026.1.0']);
-        Functions\when('apply_filters')->alias(static fn(string $hook, mixed $value = null): mixed => $value);
         Functions\when('get_rest_url')->alias(static fn(?int $blog = null, string $path = ''): string => 'https://site.test/wp-json/' . $path);
         Functions\when('wp_create_nonce')->justReturn('nonce');
         Functions\when('home_url')->justReturn('https://site.test');
-        Functions\when('wp_localize_script')->alias(static function (string $handle, string $name, array $payload) use (&$data): void {
-            $data = [$handle, $name, $payload];
+        Functions\when('apply_filters')->alias(static fn(string $hook, array $value): array => $value + ['composerWritable' => false]);
+        Functions\when('wp_json_encode')->alias(static fn(mixed $value): string|false => json_encode($value));
+        Functions\when('wp_add_inline_script')->alias(static function (string $handle, string $js, string $position) use (&$data): void {
+            $data = [$handle, $js, $position];
         });
         $module = new AdminPageModule($this->createMock(PushLog::class));
 
@@ -130,10 +131,17 @@ class AdminPageModuleTest extends TestCase
         $module->enqueueScripts('toplevel_page_loopress');
         self::assertSame(['loopress-admin'], $this->scripts);
         self::assertNotNull($data);
-        self::assertSame(['loopress-admin', 'loopressData'], [$data[0], $data[1]]);
-        self::assertSame('https://site.test/wp-json/loopress/v1', self::at($data, 2, 'apiUrl'));
-        self::assertSame('nonce', self::at($data, 2, 'nonce'));
-        self::assertSame('2026.1.0', self::at($data, 2, 'pluginVersion'));
-        self::assertSame('staging', self::at($data, 2, 'environment'));
+        self::assertSame(['loopress-admin', 'before'], [$data[0], $data[2]]);
+        self::assertStringStartsWith('window.loopressData = ', $data[1]);
+        self::assertStringEndsWith(';', $data[1]);
+        $payload = json_decode(substr($data[1], strlen('window.loopressData = '), -1), true);
+        self::assertIsArray($payload);
+        self::assertSame('https://site.test/wp-json/loopress/v1', $payload['apiUrl']);
+        self::assertSame('nonce', $payload['nonce']);
+        self::assertSame('2026.1.0', $payload['pluginVersion']);
+        self::assertSame('staging', $payload['environment']);
+        // wp_localize_script() turned this into "": the frontend's `=== false` never matched.
+        self::assertFalse($payload['composerWritable']);
+        self::assertNull($payload['autoloadError']);
     }
 }

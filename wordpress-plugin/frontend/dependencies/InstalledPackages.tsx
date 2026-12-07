@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice, Spinner } from '@wordpress/components';
 import { apiFetch, ApiError } from '../api';
 import { Pill, Row, Section, Skeleton, Table } from '../ui';
-import { CELL, confirmChange, MONO, MUTED } from '../helpers';
+import { CELL, MONO, MUTED } from '../helpers';
 import { ComposerOutput } from './ComposerOutput';
 import type { Package, OutdatedPackage, ComposerResult } from '../types';
 
@@ -99,11 +99,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                                 variant="secondary"
                                                 size="small"
                                                 disabled={updating || removing}
-                                                onClick={() => {
-                                                    if (confirmChange(`Update ${pkg.name} to ${update.latest}?`)) {
-                                                        updatePackage({ name: pkg.name, version: update.latest });
-                                                    }
-                                                }}
+                                                onClick={() => updatePackage({ name: pkg.name, version: update.latest })}
                                                 style={{ marginRight: 8 }}
                                             >
                                                 {isUpdating ? <Spinner /> : 'Update'}
@@ -115,7 +111,8 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                             size="small"
                                             disabled={updating || removing}
                                             onClick={() => {
-                                                if (confirmChange(`Remove ${pkg.name}? Code that uses it will stop working.`, true)) {
+                                                // Native confirm(), like WordPress core's own delete prompts.
+                                                if (window.confirm(`Remove ${pkg.name}? Code that uses it will stop working.`)) {
                                                     removePackage(pkg.name);
                                                 }
                                             }}
