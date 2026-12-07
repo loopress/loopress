@@ -30,7 +30,7 @@ const ADMIN_CSS = `
 #loopress-admin-root .lp-table-scroll :is(td,td *){overflow-wrap:break-word}
 #loopress-admin-root .components-card__body pre{max-width:100%;overflow-x:auto}
 @media (max-width:600px){
-#loopress-admin-root .components-tab-panel__tabs{overflow-x:auto;max-width:100%;flex-wrap:nowrap;background:linear-gradient(to left,transparent,var(--wpds-color-background-surface-neutral,#fcfcfc) 70%) right/32px 100% no-repeat local,linear-gradient(to left,rgba(0,0,0,.12),transparent) right/16px 100% no-repeat scroll}
+#loopress-admin-root .components-tab-panel__tabs{overflow-x:auto;max-width:100%;flex-wrap:nowrap;background:linear-gradient(to right,transparent,var(--wpds-color-background-surface-neutral,#fcfcfc) calc(100% - 16px)) right/32px 100% no-repeat local,linear-gradient(to left,rgba(0,0,0,.12),transparent) right/16px 100% no-repeat scroll}
 #loopress-admin-root .components-tab-panel__tabs>*{flex:0 0 auto}
 }
 `;
