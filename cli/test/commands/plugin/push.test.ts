@@ -290,7 +290,9 @@ describe('plugin push', () => {
 
       const result = await cmd.run()
 
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Could not delete hello'))
+      expect(warn).toHaveBeenCalledWith(
+        'Could not delete hello: boom. hello-dolly/hello stays inactive until it is deleted: remove hello in wp-admin, then activate hello-dolly.',
+      )
       expect(put).not.toHaveBeenCalledWith('wp/v2/plugins/hello-dolly/hello', {status: 'active'})
       expect(result.status).toBe('success')
     })
@@ -650,7 +652,7 @@ describe('plugin push', () => {
       )
 
       await expect(cmd.run()).rejects.toThrow(
-        /^2 plugin\(s\) are already installed outside Loopress: (woocommerce \(9\.4\.2\), akismet \(5\.0\.0\)|akismet \(5\.0\.0\), woocommerce \(9\.4\.2\))\./u,
+        /^2 plugin\(s\) are already installed outside Loopress: (woocommerce \(9\.4\.2\), akismet \(5\.0\.0\)|akismet \(5\.0\.0\), woocommerce \(9\.4\.2\))\. Re-run with --force to let Loopress manage them \(this replaces their files with the WPackagist build, local modifications are lost\), or remove them from loopress\.json\.$/u,
       )
     })
 
@@ -660,7 +662,20 @@ describe('plugin push', () => {
         path === 'loopress/v1/composer/lock' ? {composerLock: lockOf('woocommerce')} : [native('woocommerce', '9.5.0')],
       )
 
-      await expect(cmd.run()).rejects.toThrow(/^Refusing to downgrade: woocommerce 9\.5\.0 to 9\.4\.2\./u)
+      await expect(cmd.run()).rejects.toThrow(
+        'Refusing to downgrade: woocommerce 9.5.0 to 9.4.2. A downgrade only replaces plugin files, it does not undo database migrations the newer version ran, which can break the site. Re-run with --force, or bump the version in loopress.json.',
+      )
+    })
+
+    it('names every downgrade, comma separated', async () => {
+      const {cmd, get} = make({plugins: {akismet: '5.0.0', woocommerce: '9.4.2'}})
+      get.mockImplementation(async (path: string) =>
+        path === 'loopress/v1/composer/lock'
+          ? {composerLock: lockOf('woocommerce', 'akismet')}
+          : [native('woocommerce', '9.5.0'), native('akismet', '5.3.3')],
+      )
+
+      await expect(cmd.run()).rejects.toThrow(/^Refusing to downgrade: (woocommerce 9\.5\.0 to 9\.4\.2, akismet 5\.3\.3 to 5\.0\.0|akismet 5\.3\.3 to 5\.0\.0, woocommerce 9\.5\.0 to 9\.4\.2)\. /u)
     })
 
     it('lets a downgrade through with --force', async () => {
@@ -716,5 +731,10 @@ describe('plugin push', () => {
       expect(put).not.toHaveBeenCalled()
       expect(result.activated).toEqual([])
     })
+  })
+  it('lists every invalid pin, semicolon separated', async () => {
+    const {cmd} = make({plugins: {akismet: {activate: true, version: '5.3.3'}, woocommerce: {activate: false, version: '9.4.2'}} as unknown as LoopressLocalConfig['plugins']})
+
+    await expect(cmd.run()).rejects.toThrow(/^Invalid loopress\.json: [^;]*akismet[^;]*; [^;]*woocommerce[^;]*\. Fix it, then push again\.$/u)
   })
 })
