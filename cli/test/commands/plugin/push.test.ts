@@ -733,7 +733,7 @@ describe('plugin push', () => {
     })
   })
   it('lists every invalid pin, semicolon separated', async () => {
-    const {cmd} = make({plugins: {akismet: {activate: true, version: '5.3.3'}, woocommerce: {activate: false, version: '9.4.2'}} as unknown as LoopressLocalConfig['plugins']})
+    const {cmd} = make({plugins: {akismet: {activate: true, version: '5.3.3'}, woocommerce: {activate: false, version: '9.4.2'}} as unknown as NonNullable<LoopressLocalConfig['plugins']>})
 
     await expect(cmd.run()).rejects.toThrow(/^Invalid loopress\.json: [^;]*akismet[^;]*; [^;]*woocommerce[^;]*\. Fix it, then push again\.$/u)
   })

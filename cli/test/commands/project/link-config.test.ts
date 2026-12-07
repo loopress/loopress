@@ -125,6 +125,16 @@ describe('project link against a real machine config', () => {
     expect(log.mock.calls).toEqual([['\n✓ Brought down 0 projects, 1 environment from Loopress'], [REMINDER]])
   })
 
+  it('only brings down a whole project, without claiming anything is in sync', async () => {
+    get.mockResolvedValue([apiProject('api-beta', 'beta', [apiEnv('api-beta-prod', 'production')])])
+    const cmd = new Link([], fakeOclifConfig)
+    const {log} = silenceLogs(cmd)
+
+    await cmd.run()
+
+    expect(log.mock.calls).toEqual([['\n✓ Brought down 1 project, 1 environment from Loopress'], [REMINDER]])
+  })
+
   it('never brings down an environment already linked under another name, nor one named like a local one', async () => {
     seed('acme', 'acme', [env('live', 'https://acme.com', 'api-acme-prod'), env('staging', 'https://staging.acme.com')], 'api-acme')
     get.mockResolvedValue([apiProject('api-acme', 'acme', [apiEnv('api-acme-prod', 'production'), apiEnv('api-acme-staging', 'staging')])])
