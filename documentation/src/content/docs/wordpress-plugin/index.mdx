@@ -101,6 +101,8 @@ Everything in Loopress Light, plus:
 
 Loopress Full stores your project's Composer dependencies in `wp-content/loopress/`, separate from the plugin itself, so they survive plugin updates.
 
+Both editions also cache their compiled internal wiring in `wp-content/loopress/container-cache/`, one folder per plugin version and edition, rebuilt on its own after an update. With `WP_DEBUG` on, nothing is cached. The folder holds an `index.php` and a deny-all `.htaccess`. Nginx ignores `.htaccess`: there, deny `wp-content/loopress/` in the server configuration, the same as for `vendor/`. If the folder cannot be written, the plugin works the same, only a little slower.
+
 ## About WordPress.org-hosted plugins
 
 Plugins listed on the [WordPress.org Plugin Directory](https://wordpress.org/plugins/) go through a review by the WordPress.org plugins team before their first release, and every update is scanned afterward. In exchange, a hosted plugin gets:
