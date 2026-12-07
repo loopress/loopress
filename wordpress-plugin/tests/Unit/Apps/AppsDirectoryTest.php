@@ -94,6 +94,31 @@ class AppsDirectoryTest extends TestCase
         $this->assertStringContainsString('php_flag engine off', (string) file_get_contents($root . '.htaccess'));
     }
 
+    public function test_ensureExistsIfMissing_creates_the_folder_then_leaves_the_htaccess_alone(): void
+    {
+        $dir  = new AppsDirectory();
+        $root = WP_CONTENT_DIR . '/loopress/apps/';
+        $dir->ensureExistsIfMissing();
+        $this->assertStringContainsString('php_flag engine off', (string) file_get_contents($root . '.htaccess'));
+
+        file_put_contents($root . '.htaccess', '# Loopress: older version');
+        $dir->ensureExistsIfMissing();
+
+        $this->assertSame('# Loopress: older version', file_get_contents($root . '.htaccess'));
+    }
+
+    public function test_ensureExistsIfMissing_restores_a_missing_index_php_next_to_an_existing_htaccess(): void
+    {
+        $dir  = new AppsDirectory();
+        $root = WP_CONTENT_DIR . '/loopress/apps/';
+        $dir->ensureExists();
+        unlink($root . 'index.php');
+
+        $dir->ensureExistsIfMissing();
+
+        $this->assertFileExists($root . 'index.php');
+    }
+
     // ── write / list / read / remove / delete ──────────────────────────────
 
     public function test_writeAsset_then_listAssets_reports_hash_and_size(): void

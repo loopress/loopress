@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Pages\Module;
 
 use Loopress\Contract\Module;
+use Loopress\Infrastructure\AutoloadedOptions;
 use Loopress\Infrastructure\Narrow;
 use Loopress\Pages\Frontend\ChildThemeStyles;
 use Loopress\Pages\Frontend\PageFilters;
@@ -29,6 +30,7 @@ final class PagesModule implements Module
 
         $patterns = new PatternService();
         add_action('init', [$patterns, 'register'], 20);
+        add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [PatternService::OPTION => []]);
         add_action('rest_api_init', static fn() => (new DeclaredTypesController($patterns, 'patterns', 'Pattern'))->register_routes());
 
         add_action('rest_api_init', fn() => (new PagesController())->register_routes());

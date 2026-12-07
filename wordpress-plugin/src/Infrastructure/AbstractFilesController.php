@@ -587,7 +587,7 @@ abstract class AbstractFilesController
         }
 
         if ($changed) {
-            update_option($this->directory()->loadErrorsOption(), $loadErrors, false);
+            update_option($this->directory()->loadErrorsOption(), $loadErrors, true);
         }
     }
 

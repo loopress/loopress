@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Sentry\Module;
 
 use Loopress\Contract\Module;
+use Loopress\Infrastructure\AutoloadedOptions;
 use Loopress\Sentry\Consent;
 use Loopress\Sentry\RestApi\SentryConsentController;
 use Sentry\Event;
@@ -36,6 +37,8 @@ final class SentryModule implements Module
     public function boot(): void
     {
         add_action('rest_api_init', fn() => (new SentryConsentController())->register_routes());
+        // Read just below, on every request.
+        add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [Consent::OPTION => Consent::UNDECIDED]);
 
         if (!Consent::isEnabled()) {
             return;

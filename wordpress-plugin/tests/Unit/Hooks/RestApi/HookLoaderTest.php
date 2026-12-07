@@ -446,7 +446,7 @@ class HookLoaderTest extends TestCase
 
         Functions\expect('update_option')
             ->once()
-            ->with(HooksDirectory::LOAD_ERRORS_OPTION, ['plain' => 'no public #[Action], #[Filter], or #[Cron] method found, nothing registered'], false)
+            ->with(HooksDirectory::LOAD_ERRORS_OPTION, ['plain' => 'no public #[Action], #[Filter], or #[Cron] method found, nothing registered'], true)
             ->andReturn(true);
 
         $loader = new HookLoader($this->directory, $this->environment);
@@ -465,7 +465,7 @@ class HookLoaderTest extends TestCase
         Functions\expect('add_action')->never();
         Functions\expect('update_option')
             ->once()
-            ->with(HooksDirectory::LOAD_ERRORS_OPTION, $this->arrayHasKey('two-classes'), false)
+            ->with(HooksDirectory::LOAD_ERRORS_OPTION, $this->arrayHasKey('two-classes'), true)
             ->andReturn(true);
 
         $loader = new HookLoader($this->directory, $this->environment);

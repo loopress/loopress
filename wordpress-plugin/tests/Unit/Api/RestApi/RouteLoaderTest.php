@@ -514,7 +514,7 @@ class RouteLoaderTest extends TestCase
                 \Mockery::on(static fn (mixed $errors): bool => is_array($errors)
                     && count($errors) === 1
                     && str_contains(Narrow::string(reset($errors)), 'route already registered')),
-                false,
+                true,
             )
             ->andReturn(true);
 
@@ -641,7 +641,7 @@ class RouteLoaderTest extends TestCase
                     && array_key_exists('test-loader-size-toobig', $errors)
                     && !array_key_exists('test-loader-size-ok', $errors)
                     && str_contains(self::stringAt($errors, 'test-loader-size-toobig'), 'over the 200 byte limit')),
-                false,
+                true,
             )
             ->andReturn(true);
 
@@ -674,7 +674,7 @@ class RouteLoaderTest extends TestCase
                     && count($errors) === 1
                     && in_array(array_key_first($errors), ['test-loader-budget-a', 'test-loader-budget-b'], true)
                     && str_contains(Narrow::string(reset($errors)), 'total budget')),
-                false,
+                true,
             )
             ->andReturn(true);
 
@@ -698,7 +698,7 @@ class RouteLoaderTest extends TestCase
                 \Mockery::on(static fn (mixed $errors): bool => is_array($errors)
                     && array_key_exists('test-loader-empty', $errors)
                     && is_string($errors['test-loader-empty'])),
-                false,
+                true,
             )
             ->andReturn(true);
 
@@ -714,7 +714,7 @@ class RouteLoaderTest extends TestCase
 
         Functions\when('add_filter')->justReturn(true);
         Functions\when('register_rest_route')->justReturn(true);
-        Functions\expect('update_option')->once()->with(ApiDirectory::LOAD_ERRORS_OPTION, [], false)->andReturn(true);
+        Functions\expect('update_option')->once()->with(ApiDirectory::LOAD_ERRORS_OPTION, [], true)->andReturn(true);
 
         $loader = new RouteLoader($this->directory, $this->environment);
         $loader->loadAndRegister();

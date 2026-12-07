@@ -15,9 +15,8 @@ class ApiDirectory extends AbstractFilesDirectory
 {
     public const SUBDIR = 'api';
 
-    // Written by RouteLoader at the end of every loadAndRegister() pass (autoload: false,
-    // it's only ever read from the plugin's own admin UI / the CLI, never on the hot path),
-    // overwritten in full each time so a file that failed last boot and loads clean this time
+    // Written by RouteLoader at the end of every loadAndRegister() pass (autoload on, like the
+    // hooks one AbstractFileLoader writes on every request, see AutoloadedOptions), overwritten in full each time so a file that failed last boot and loads clean this time
     // drops off without any separate "resolved" state to track. Read by ApiFilesController::
     // list_files() to annotate the "API Routes" view with per-file load failures (see US-5 in
     // the plugin's "Extensions proposées (2e vague)" doc).

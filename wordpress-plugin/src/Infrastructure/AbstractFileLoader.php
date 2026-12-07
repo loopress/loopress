@@ -71,7 +71,8 @@ abstract class AbstractFileLoader
             $this->loadFile($slug);
         }
 
-        update_option($this->directory()->loadErrorsOption(), $this->errors, false);
+        // Autoloaded: hooks/ loads on every request, front end included, and reads it back here.
+        update_option($this->directory()->loadErrorsOption(), $this->errors, true);
 
         $this->afterRegister();
     }

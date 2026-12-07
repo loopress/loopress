@@ -30,6 +30,22 @@ class ConsentTest extends TestCase
         $this->assertNull(Consent::status());
     }
 
+    public function test_status_is_null_while_the_option_holds_the_undecided_placeholder(): void
+    {
+        Functions\when('get_option')->justReturn(Consent::UNDECIDED);
+
+        $this->assertNull(Consent::status());
+        $this->assertFalse(Consent::isEnabled());
+    }
+
+    // WordPress stores an explicit false as '': it must not read as undecided.
+    public function test_status_reads_a_stored_false_as_an_explicit_no(): void
+    {
+        Functions\when('get_option')->justReturn('');
+
+        $this->assertFalse(Consent::status());
+    }
+
     public function test_status_reflects_an_explicit_false(): void
     {
         Functions\when('get_option')->justReturn(false);

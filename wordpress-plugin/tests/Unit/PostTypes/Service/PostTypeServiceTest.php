@@ -17,6 +17,9 @@ class PostTypeServiceTest extends TestCase
     /** @var array<string, mixed> In-memory wp_options. */
     private array $options = [];
 
+    /** @var array<string, bool|null> The autoload flag of each update_option() call. */
+    private array $autoload = [];
+
     /** @var array<string, array<string, mixed>> What register_post_type() received. */
     private array $wpRegistered = [];
 
@@ -31,8 +34,9 @@ class PostTypeServiceTest extends TestCase
         Monkey\setUp();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
-        Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
-            $this->options[$name] = $value;
+        Functions\when('update_option')->alias(function (string $name, mixed $value, ?bool $autoload = null): bool {
+            $this->options[$name]  = $value;
+            $this->autoload[$name] = $autoload;
             return true;
         });
         Functions\when('delete_option')->alias(function (string $name): bool {
@@ -73,13 +77,24 @@ class PostTypeServiceTest extends TestCase
     public function test_every_write_schedules_one_rewrite_flush(): void
     {
         $this->service->upsert('book', []);
-        $this->assertArrayHasKey(PostTypeService::FLUSH_OPTION, $this->options);
+        $this->assertSame(1, $this->options[PostTypeService::FLUSH_OPTION]);
 
         Functions\expect('flush_rewrite_rules')->once();
         $this->service->flushIfNeeded();
         $this->service->flushIfNeeded();
 
-        $this->assertArrayNotHasKey(PostTypeService::FLUSH_OPTION, $this->options);
+        // Reset, never deleted: a missing option is a query on every request.
+        $this->assertSame(0, $this->options[PostTypeService::FLUSH_OPTION]);
+    }
+
+    public function test_every_option_read_on_each_request_is_written_autoloaded(): void
+    {
+        Functions\when('flush_rewrite_rules')->justReturn(null);
+        $this->service->upsert('book', []);
+        $this->service->flushIfNeeded();
+
+        $this->assertTrue($this->autoload[PostTypeService::OPTION]);
+        $this->assertTrue($this->autoload[PostTypeService::FLUSH_OPTION]);
     }
 
     public function test_upsert_refuses_a_stale_revision(): void

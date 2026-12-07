@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Loopress\Hooks\Module;
 
 use Loopress\Contract\Module;
+use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Hooks\RestApi\HookFilesController;
 use Loopress\Hooks\RestApi\HookLoader;
+use Loopress\Infrastructure\AutoloadedOptions;
 
 final readonly class HooksModule implements Module
 {
@@ -33,6 +35,12 @@ final readonly class HooksModule implements Module
         add_action('rest_api_init', function (): void {
             $this->controller->register_routes();
         });
+
+        // Written and read back by loadAndRegister() on every request.
+        add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [
+            HooksDirectory::LOAD_ERRORS_OPTION     => [],
+            HooksDirectory::SCHEDULED_CRONS_OPTION => [],
+        ]);
 
         $this->hookLoader->loadAndRegister();
     }
