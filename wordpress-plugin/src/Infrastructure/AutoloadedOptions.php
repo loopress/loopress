@@ -33,21 +33,40 @@ final class AutoloadedOptions
 
         $autoloaded = wp_load_alloptions();
         $missing    = new \stdClass();
+        $done       = true;
         foreach ($defaults as $name => $empty) {
             if (array_key_exists($name, $autoloaded)) {
                 continue;
             }
 
             $value = get_option($name, $missing);
-            if ($value !== $missing) {
+            if ($value === $missing) {
+                self::forgetMissing($name);
+            } else {
                 // update_option() leaves the autoload flag alone when the value is unchanged,
                 // and wp_set_option_autoload_values() needs WordPress 6.4.
                 delete_option($name);
             }
-            add_option($name, $value === $missing ? $empty : $value, '', true);
+            $done = add_option($name, $value === $missing ? $empty : $value, '', true) && $done;
         }
 
-        update_option(self::MARKER_OPTION, $signature, true);
+        // A failed insert (or one another request won) is tried again on the next request.
+        if ($done) {
+            update_option(self::MARKER_OPTION, $signature, true);
+        }
+    }
+
+    // add_option() skips its own existence check for a name cached as missing, and its INSERT ...
+    // ON DUPLICATE KEY UPDATE would then overwrite a value another request saved since the read
+    // above (a declaration, the rewrite flush flag). Without the cached miss it reads the row
+    // again and leaves an existing one alone.
+    private static function forgetMissing(string $name): void
+    {
+        $notoptions = wp_cache_get('notoptions', 'options');
+        if (is_array($notoptions) && array_key_exists($name, $notoptions)) {
+            unset($notoptions[$name]);
+            wp_cache_set('notoptions', $notoptions, 'options');
+        }
     }
 
     /** @return array<string, mixed> */

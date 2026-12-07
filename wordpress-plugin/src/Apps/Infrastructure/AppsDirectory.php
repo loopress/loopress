@@ -93,11 +93,15 @@ class AppsDirectory
     }
 
     // ensureExists() reads and compares the .htaccess: too much for every front-end request.
+    // Two stats once both files exist.
     public function ensureExistsIfMissing(): void
     {
         if (!file_exists($this->path . self::HTACCESS_FILE)) {
             $this->ensureExists();
+            return;
         }
+
+        DirectoryGuard::writeIndexIfMissing($this->path);
     }
 
     // Apache only; nginx ignores .htaccess, so on nginx the extension allowlist stays the real

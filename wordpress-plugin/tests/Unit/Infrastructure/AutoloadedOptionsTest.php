@@ -17,6 +17,11 @@ class AutoloadedOptionsTest extends TestCase
 
     private int $writes = 0;
 
+    /** @var array<array-key, mixed> WordPress's cached misses (`notoptions`). */
+    private array $notoptions = [];
+
+    private bool $failInserts = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -27,8 +32,13 @@ class AutoloadedOptionsTest extends TestCase
             static fn (array $row): mixed => $row['value'],
             array_filter($this->options, static fn (array $row): bool => $row['autoload']),
         ));
+        Functions\when('wp_cache_get')->alias(fn (): array => $this->notoptions);
+        Functions\when('wp_cache_set')->alias(function (string $key, array $value): bool {
+            $this->notoptions = $value;
+            return true;
+        });
         Functions\when('add_option')->alias(function (string $name, mixed $value, string $deprecated, bool $autoload): bool {
-            if (array_key_exists($name, $this->options)) {
+            if ($this->failInserts || array_key_exists($name, $this->options)) {
                 return false;
             }
             $this->options[$name] = ['value' => $value, 'autoload' => $autoload];
@@ -60,6 +70,26 @@ class AutoloadedOptionsTest extends TestCase
 
         $this->assertSame(['value' => [], 'autoload' => true], $this->options['loopress_a']);
         $this->assertSame(['value' => 0, 'autoload' => true], $this->options['loopress_b']);
+    }
+
+    public function test_forgets_the_cached_miss_so_add_option_checks_the_row_again(): void
+    {
+        $this->notoptions = ['loopress_a' => true, 'unrelated' => true];
+        Filters\expectApplied(AutoloadedOptions::FILTER)->andReturn(['loopress_a' => []]);
+
+        AutoloadedOptions::ensure();
+
+        $this->assertSame(['unrelated' => true], $this->notoptions);
+    }
+
+    public function test_a_failed_insert_leaves_the_marker_unwritten_so_the_next_request_retries(): void
+    {
+        $this->failInserts = true;
+        Filters\expectApplied(AutoloadedOptions::FILTER)->andReturn(['loopress_a' => []]);
+
+        AutoloadedOptions::ensure();
+
+        $this->assertArrayNotHasKey(AutoloadedOptions::MARKER_OPTION, $this->options);
     }
 
     public function test_rewrites_a_row_stored_with_autoload_off_and_keeps_its_value(): void
