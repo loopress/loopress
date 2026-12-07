@@ -33,6 +33,8 @@ class AppsDirectory
         'wasm', 'mp3', 'mp4', 'webm', 'ogg', 'pdf', 'csv',
     ];
 
+    private const HTACCESS_FILE = '.htaccess';
+
     private const APP_NAME_PATTERN = '/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/';
 
     private readonly string $path;
@@ -93,7 +95,7 @@ class AppsDirectory
     // ensureExists() reads and compares the .htaccess: too much for every front-end request.
     public function ensureExistsIfMissing(): void
     {
-        if (!file_exists($this->path . '.htaccess')) {
+        if (!file_exists($this->path . self::HTACCESS_FILE)) {
             $this->ensureExists();
         }
     }
@@ -163,7 +165,7 @@ class AppsDirectory
                 continue;
             }
             $rel          = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($appPath)));
-            if ($rel === '.htaccess') {
+            if ($rel === self::HTACCESS_FILE) {
                 continue; // written by writeCrossOriginPolicy(), not a pushed asset
             }
             $assets[$rel] = ['sha256' => $hash, 'size' => $size];
@@ -249,7 +251,7 @@ class AppsDirectory
         if (!self::isValidAppName($name)) {
             return false;
         }
-        $file = $this->appPath($name) . '.htaccess';
+        $file = $this->appPath($name) . self::HTACCESS_FILE;
 
         if (is_file($file) && !DirectoryGuard::isLoopressManaged($file)) {
             return false;

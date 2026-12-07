@@ -13,7 +13,7 @@ namespace Loopress\Infrastructure;
  *
  * Each module adds its own options through the `loopress_autoloaded_options` filter (name =>
  * empty value), so an edition only creates the options of the features it ships. The work runs
- * once per set of names: an autoloaded marker holds the last set done.
+ * once per set of names: an autoloaded marker holds the last set done (its names).
  */
 final class AutoloadedOptions
 {
@@ -26,7 +26,7 @@ final class AutoloadedOptions
         $defaults = self::defaults();
         $names    = array_keys($defaults);
         sort($names);
-        $signature = md5(implode(',', $names));
+        $signature = implode(',', $names);
         if (get_option(self::MARKER_OPTION) === $signature) {
             return;
         }
