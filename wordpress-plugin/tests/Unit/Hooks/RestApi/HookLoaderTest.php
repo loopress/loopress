@@ -252,6 +252,32 @@ class HookLoaderTest extends TestCase
         $this->addToAssertionCount(1); // Mockery verifies the expectation above in tearDown
     }
 
+    public function test_loadAndRegister_restores_the_hooks_left_in_a_backup_by_an_interrupted_push(): void
+    {
+        $this->directory->write(
+            'on-init-restored',
+            "<?php\nnamespace Loopress\\Tests\\Unit\\Hooks\\RestApi;\nuse Loopress\\Hooks\\Attribute\\Action;\nfinal class TestLoaderOnInitRestored\n{\n    #[Action('init')]\n    public function run(): void {}\n}\n",
+        );
+        $live = WP_CONTENT_DIR . '/loopress/hooks';
+        rename($live, $live . '.old-' . uniqid('', true));
+
+        Functions\expect('add_action')->once()->with('init', \Mockery::type(\Closure::class), 10, 1);
+        $errors = null;
+        Functions\when('update_option')->alias(static function (string $option, mixed $value) use (&$errors): bool {
+            $errors = $value;
+            return true;
+        });
+
+        (new HookLoader($this->directory, $this->environment))->loadAndRegister();
+
+        $this->assertDirectoryExists($live);
+        $this->assertIsArray($errors);
+        $this->assertArrayHasKey(HookLoader::RESTORED_KEY, $errors);
+        $reason = $errors[HookLoader::RESTORED_KEY];
+        $this->assertIsString($reason);
+        $this->assertStringContainsString('interrupted push', $reason);
+    }
+
     public function test_loadAndRegister_binds_a_filter(): void
     {
         $this->directory->write(

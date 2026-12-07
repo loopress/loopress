@@ -39,6 +39,8 @@ abstract class AbstractFilesDirectory
 
     private readonly string $path;
     private readonly Filesystem $filesystem;
+    // True while exclusively() runs: ensureExists() then must not take the lock a second time.
+    private bool $lockHeld = false;
 
     // $filesystem is injectable only so a test can substitute a Filesystem double for one
     // specific failure mode that's otherwise impractical to reproduce on a real filesystem (see
@@ -83,24 +85,76 @@ abstract class AbstractFilesDirectory
      */
     public function exclusively(callable $work): mixed
     {
-        $lockPath = rtrim($this->path, '/') . '.lock';
+        $lockPath = $this->lockPath();
         if (!is_dir(dirname($lockPath))) {
             wp_mkdir_p(dirname($lockPath));
         }
 
-        // Local lock file next to our own working directory, not a remote URL; flock() needs a
-        // real stream handle, which WP_Filesystem doesn't provide.
-        $handle = fopen($lockPath, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-        if ($handle === false || !flock($handle, LOCK_EX)) {
+        $handle = $this->acquireLock(true);
+        if ($handle === null) {
             throw new \RuntimeException(esc_html('Failed to lock ' . static::SUBDIR . ' for writing.'));
         }
 
+        $this->lockHeld = true;
         try {
+            // A writer must never start from an empty live directory that a crashed swap left
+            // behind: its write would create a fresh one and strand the backup, and a batch
+            // seeded from it would drop every file it does not touch.
+            $this->restoreLocked();
+            $this->assertNoStrandedBackup();
+
             return $work();
         } finally {
-            flock($handle, LOCK_UN);
-            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            $this->lockHeld = false;
+            $this->releaseLock($handle);
         }
+    }
+
+    // Called under the lock, after the restore: a backup still waiting next to a missing live
+    // directory means the restore failed (a permission, a full disk). Refuse the write rather
+    // than build on an empty directory; the files stay in the backup for a person to move back.
+    private function assertNoStrandedBackup(): void
+    {
+        $backups = $this->backupDirectories();
+        if (is_dir($this->path) || $backups === []) {
+            return;
+        }
+
+        throw new \RuntimeException(esc_html(sprintf(
+            'An earlier push to %1$s/ was interrupted and its backup %2$s could not be moved back. Nothing was written. Rename %2$s to %1$s on the server, then push again.',
+            static::SUBDIR,
+            basename(end($backups)),
+        )));
+    }
+
+    private function lockPath(): string
+    {
+        return rtrim($this->path, '/') . '.lock';
+    }
+
+    /** @return resource|null the locked handle, or null if the lock could not be taken (or, with !$wait, is held elsewhere). */
+    private function acquireLock(bool $wait): mixed
+    {
+        // Local lock file next to our own working directory, not a remote URL; flock() needs a
+        // real stream handle, which WP_Filesystem doesn't provide.
+        $handle = fopen($this->lockPath(), 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        if ($handle === false) {
+            return null;
+        }
+
+        if (!flock($handle, $wait ? LOCK_EX : LOCK_EX | LOCK_NB)) {
+            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            return null;
+        }
+
+        return $handle;
+    }
+
+    /** @param resource $handle */
+    private function releaseLock(mixed $handle): void
+    {
+        flock($handle, LOCK_UN);
+        fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
     }
 
     public function filePath(string $slug): string
@@ -150,12 +204,60 @@ abstract class AbstractFilesDirectory
     public function ensureExists(): void
     {
         if (!is_dir($this->path)) {
-            wp_mkdir_p($this->path);
+            $this->createMissingDirectory();
+        }
+
+        // Still missing when another process holds the lock or a backup awaits its restore:
+        // nothing to guard yet, and writing into it would only raise a PHP warning.
+        if (!is_dir($this->path)) {
+            return;
         }
 
         // Trivial static content, no concurrent-write concern unlike write() below: a plain
         // write is fine here, no need for dumpFile()'s atomic rename.
         DirectoryGuard::writeIndexIfMissing($this->path);
+    }
+
+    // Creates the live directory only under the directory lock, so it cannot slip in between a
+    // recovery's backup check and its rename, or between a push's two renames. A writer already
+    // holds the lock (exclusively()); anyone else must get it without waiting, and skips the
+    // creation when another process owns it: that process restores or installs the directory.
+    private function createMissingDirectory(): void
+    {
+        if ($this->lockHeld) {
+            $this->mkdirUnlessBackup();
+            return;
+        }
+
+        if (!is_dir(dirname($this->lockPath()))) {
+            wp_mkdir_p(dirname($this->lockPath()));
+        }
+
+        $handle = $this->acquireLock(false);
+        if ($handle === null) {
+            return;
+        }
+
+        try {
+            $this->mkdirUnlessBackup();
+        } finally {
+            $this->releaseLock($handle);
+        }
+    }
+
+    // A missing directory with a backup next to it is a crashed or in-progress swap: creating
+    // an empty one would strand the backup, so restore it, and only create one when there is
+    // none. The caller holds the lock.
+    private function mkdirUnlessBackup(): void
+    {
+        if (is_dir($this->path)) {
+            return;
+        }
+
+        $this->restoreLocked();
+        if (!is_dir($this->path) && $this->backupDirectories() === []) {
+            wp_mkdir_p($this->path);
+        }
     }
 
     /**
@@ -306,7 +408,8 @@ abstract class AbstractFilesDirectory
     // sees an empty listSlugs()/read(), the same as a directory that hasn't been created yet,
     // never a partial one. Closing that gap fully needs a different primitive (a symlink swap,
     // or a rename-exchange syscall) than the plain directory rename() this method is built
-    // around; not attempted here. (This also assumes wp-content/loopress/ lives on one
+    // around; not attempted here. If PHP dies inside that instant, the next load puts the
+    // backup back (restoreInterruptedSwap()). (This also assumes wp-content/loopress/ lives on one
     // filesystem, same assumption write()'s own dumpFile() already makes; a network mount
     // spanning filesystems could make an individual rename() fall back to a non-atomic copy,
     // outside what this class can control.)
@@ -341,6 +444,75 @@ abstract class AbstractFilesDirectory
         }
 
         $this->cleanupBackup($backup);
+    }
+
+    /**
+     * Recovers from a commitBatch() that died between its two renames (an OOM, a host killing
+     * the PHP process): the live directory was moved to a `.old-*` backup and never replaced,
+     * so every file in it stays off until the next push, and nothing else would ever move it
+     * back. Called by the loader at the start of each pass. When the live directory is missing
+     * and a backup exists, the newest backup is renamed back into place.
+     *
+     * A missing live directory is also the normal state while a commit is between its renames,
+     * so this only acts once it gets the directory lock without waiting: commitBatch() always
+     * runs under exclusively(), so a lock that is taken means a push is mid-swap and is about
+     * to put the live directory back itself. Per-host only, like the lock and the swap.
+     *
+     * @return string|null the backup directory name that was restored, or null if nothing was.
+     */
+    public function restoreInterruptedSwap(): ?string
+    {
+        if (is_dir($this->path) || $this->backupDirectories() === []) {
+            return null;
+        }
+
+        $handle = $this->acquireLock(false);
+        if ($handle === null) {
+            return null;
+        }
+
+        try {
+            return $this->restoreLocked();
+        } finally {
+            $this->releaseLock($handle);
+        }
+    }
+
+    // restoreInterruptedSwap()'s work, for a caller that already holds the lock.
+    private function restoreLocked(): ?string
+    {
+        // Re-checked under the lock: a push may have finished since the caller's own check.
+        $backups = $this->backupDirectories();
+        if (is_dir($this->path) || $backups === []) {
+            return null;
+        }
+
+        $newest = end($backups);
+        try {
+            $this->filesystem->rename($newest, $this->path);
+        } catch (IOExceptionInterface) {
+            return null;
+        }
+
+        return basename($newest);
+    }
+
+    /**
+     * Leftover commitBatch() backups, oldest first. Their names end in uniqid(), whose fixed-width
+     * hex timestamp prefix makes the name order the creation order.
+     *
+     * @return list<string>
+     */
+    private function backupDirectories(): array
+    {
+        $backups = glob(rtrim($this->path, '/') . '.old-*', GLOB_ONLYDIR);
+        if ($backups === false) {
+            return [];
+        }
+
+        sort($backups, SORT_STRING);
+
+        return $backups;
     }
 
     // Best-effort removal of a commitBatch() backup, once the swap it belongs to has already
