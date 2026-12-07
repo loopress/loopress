@@ -91,11 +91,20 @@ describe('missingIntegration', () => {
     }
   })
 
+  it('names the ACF version loaded when it is too old for Loopress', () => {
+    const old = makeCapabilities({integrations: {acf: false, acfVersion: '6.0.7'}})
+    const missing = missingIntegration('acf', old)
+
+    expect(missing).toEqual({fix: 'Update ACF to 6.1 or later', plugins: ['advanced-custom-fields'], reason: 'ACF 6.1 or later is required, the site runs 6.0.7'})
+    expect(missing && integrationFix(missing, ['advanced-custom-fields'])).toBe('Update ACF to 6.1 or later')
+  })
+
   it('names the plugins that would provide a missing integration', () => {
     const none = makeCapabilities({integrations: {acf: false, form: false, snippets: false}})
 
     expect(missingIntegration('acf', none)).toEqual({plugins: ['advanced-custom-fields'], reason: 'ACF is not active'})
     expect(missingIntegration('form', none)).toEqual({plugins: ['wpforms-lite'], reason: 'no supported form plugin is active'})
+    expect(missingIntegration('acf', makeCapabilities({integrations: {acf: false, acfVersion: null}}))).toEqual({plugins: ['advanced-custom-fields'], reason: 'ACF is not active'})
     expect(missingIntegration('snippets', none)).toEqual({
       plugins: ['code-snippets', 'insert-headers-and-footers'],
       reason: 'no supported snippet plugin is active',

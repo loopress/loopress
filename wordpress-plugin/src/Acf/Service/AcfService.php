@@ -18,6 +18,22 @@ class AcfService
         return function_exists('acf_get_internal_post_type_posts');
     }
 
+    /**
+     * The version of the ACF (or SCF) plugin loaded on the site, null when none is. Reported even
+     * when isActive() is false: ACF 6.0 or older is loaded but lacks the internal post type API
+     * this service needs (6.1 or later), and the CLI says so instead of "ACF is not active".
+     */
+    public function version(): ?string
+    {
+        if (!defined('ACF_VERSION')) {
+            return null;
+        }
+
+        $version = constant('ACF_VERSION');
+
+        return is_string($version) ? $version : null;
+    }
+
     // No requireRegisteredType() guard on the read paths (list/get/delete below): ACF's own
     // acf_get_internal_post_type_posts()/acf_get_internal_post_type()/acf_delete_internal_post_type()
     // already degrade gracefully to []/false/false when a type isn't registered (e.g. an options

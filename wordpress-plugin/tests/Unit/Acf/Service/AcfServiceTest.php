@@ -52,6 +52,22 @@ class AcfServiceTest extends TestCase
         $this->assertFalse($this->service->isActive());
     }
 
+    #[RunInSeparateProcess]
+    public function test_has_no_version_when_acf_is_not_loaded(): void
+    {
+        $this->assertNull($this->service->version());
+    }
+
+    #[RunInSeparateProcess]
+    public function test_reports_the_loaded_acf_version_even_when_too_old(): void
+    {
+        // ACF 6.0 defines ACF_VERSION but not acf_get_internal_post_type_posts().
+        define('ACF_VERSION', '6.0.7');
+
+        $this->assertFalse($this->service->isActive());
+        $this->assertSame('6.0.7', $this->service->version());
+    }
+
     // ── list ──────────────────────────────────────────────────────────────────
 
     public function test_list_attaches_fields_for_field_groups(): void
