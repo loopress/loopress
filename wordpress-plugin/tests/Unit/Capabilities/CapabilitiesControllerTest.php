@@ -32,10 +32,11 @@ class CapabilitiesControllerTest extends TestCase
         parent::tearDown();
     }
 
-    private function controller(bool $acf, bool $form): CapabilitiesController
+    private function controller(bool $acf, bool $form, ?string $acfVersion = null): CapabilitiesController
     {
         $acfService = $this->createStub(AcfService::class);
         $acfService->method('isActive')->willReturn($acf);
+        $acfService->method('version')->willReturn($acfVersion);
         $formService = $this->createStub(FormService::class);
         $formService->method('isActive')->willReturn($form);
 
@@ -44,7 +45,7 @@ class CapabilitiesControllerTest extends TestCase
 
     public function test_reports_the_light_edition_its_integrations_and_the_active_theme(): void
     {
-        $response = $this->controller(true, false)->get_capabilities();
+        $response = $this->controller(true, false, '6.4.2')->get_capabilities();
 
         $this->assertSame(200, $response->status);
         $this->assertSame([
@@ -54,10 +55,26 @@ class CapabilitiesControllerTest extends TestCase
             'environmentType' => 'local',
             'multisite'       => false,
             'runtime'         => ['wordpress' => '6.8.3', 'php' => PHP_VERSION],
-            'integrations'    => ['acf' => true, 'form' => false],
+            'integrations'    => ['acf' => true, 'acfVersion' => '6.4.2', 'form' => false],
             'theme'           => ['active' => 'twentytwentyfive', 'template' => 'twentytwentyfive', 'isBlock' => true],
             'resources'       => ['acf', 'content', 'form', 'menu', 'options', 'post-types', 'themes'],
         ], $response->get_data());
+    }
+
+    public function test_an_acf_too_old_is_inactive_with_its_version(): void
+    {
+        $data = $this->controller(false, false, '6.0.7')->get_capabilities()->get_data();
+
+        $this->assertIsArray($data);
+        $this->assertSame(['acf' => false, 'acfVersion' => '6.0.7', 'form' => false], $data['integrations']);
+    }
+
+    public function test_no_acf_has_no_version(): void
+    {
+        $data = $this->controller(false, false)->get_capabilities()->get_data();
+
+        $this->assertIsArray($data);
+        $this->assertSame(['acf' => false, 'acfVersion' => null, 'form' => false], $data['integrations']);
     }
 
     public function test_full_only_features_extend_it_through_the_filter(): void

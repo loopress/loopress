@@ -6,8 +6,10 @@ import {isNotFoundError, type WpClient} from './wp-client.js'
 export type SiteCapabilities = {
   edition: 'full' | 'light'
   environmentType: string
-  // `snippets` is absent on Loopress Light, which has no snippet sync at all.
-  integrations: {acf: boolean; form: boolean; snippets?: boolean | undefined}
+  // `snippets` is absent on Loopress Light, which has no snippet sync at all. `acfVersion`: the ACF
+  // loaded on the site (null when none is, absent on a plugin from before it). With `acf` false,
+  // an ACF older than the 6.1 Loopress needs.
+  integrations: {acf: boolean; acfVersion?: null | string | undefined; form: boolean; snippets?: boolean | undefined}
   // Same list as `resources`, sent by the plugin until a later release drops it.
   modules?: string[] | undefined
   // A multisite network, where the routes that change code or switch themes need a super admin.
@@ -77,9 +79,16 @@ const needsModule =
   (capabilities) =>
     missingModule(module, what, capabilities)
 
+// `version`: the ACF loaded on the site. One older than 6.1 is loaded but lacks the API the plugin
+// syncs through.
+function missingAcf(version: null | string | undefined): MissingIntegration {
+  if (typeof version === 'string') return {fix: 'Update ACF to 6.1 or later', reason: `ACF 6.1 or later is required, the site runs ${version}`}
+  return {plugins: ['advanced-custom-fields'], reason: 'ACF is not active'}
+}
+
 // The kinds of resource a site may be unable to hold. Every other kind needs nothing from it.
 const INTEGRATION_CHECKS: Partial<Record<ResourceDirKind, IntegrationCheck>> = {
-  acf: ({integrations}) => (integrations.acf ? undefined : {plugins: ['advanced-custom-fields'], reason: 'ACF is not active'}),
+  acf: ({integrations}) => (integrations.acf ? undefined : missingAcf(integrations.acfVersion)),
   route: needsModule('api', 'REST routes'),
   block: needsModule('blocks', 'dynamic blocks'),
   blockCss: needsModule('pages', 'templates and parts'),

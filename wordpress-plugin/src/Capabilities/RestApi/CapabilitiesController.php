@@ -46,7 +46,9 @@ final readonly class CapabilitiesController
             'multisite'       => is_multisite(),
             // The stack the site runs on, so the CLI can record it (`runtime` in loopress.json).
             'runtime'         => ['wordpress' => get_bloginfo('version'), 'php' => PHP_VERSION],
-            'integrations'    => ['acf' => $this->acf->isActive(), 'form' => $this->forms->isActive()],
+            // `acfVersion`: the ACF loaded on the site, null when none is. With `acf` false, an
+            // ACF too old for Loopress (before 6.1), so the CLI can say which version is needed.
+            'integrations'    => ['acf' => $this->acf->isActive(), 'acfVersion' => $this->acf->version(), 'form' => $this->forms->isActive()],
             'theme'           => ['active' => get_stylesheet(), 'template' => get_template(), 'isBlock' => wp_is_block_theme()],
         ]);
 
