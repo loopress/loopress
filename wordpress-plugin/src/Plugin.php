@@ -24,14 +24,26 @@ use function DI\factory;
 
 final class Plugin
 {
-    public function __construct()
+    /**
+     * The definitions both editions share, before Full adds its own through
+     * `loopress_feature_definitions`. Every one must compile (see ContainerFactory): no closure
+     * using $this or self/static/parent.
+     *
+     * @return array<string, mixed>
+     */
+    public static function definitions(): array
     {
-        /** @var array<string, mixed> $definitions */
-        $definitions = apply_filters('loopress_feature_definitions', [
+        return [
             // FormService takes a variadic list of providers, which autowiring can't guess:
             // one per supported form plugin, WPForms only today.
             FormService::class => factory(static fn(WPFormsProvider $wpForms): FormService => new FormService($wpForms)),
-        ]);
+        ];
+    }
+
+    public function __construct()
+    {
+        /** @var array<string, mixed> $definitions */
+        $definitions = apply_filters('loopress_feature_definitions', self::definitions());
         $container   = ContainerFactory::create($definitions);
 
         /** @var array<int, class-string<Module>> $moduleClasses */

@@ -6,6 +6,7 @@ namespace Loopress;
 
 use DI\Container;
 use DI\ContainerBuilder;
+use Loopress\Infrastructure\DirectoryGuard;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -33,7 +34,7 @@ final class ContainerFactory
             try {
                 $builder = new ContainerBuilder();
                 $builder->addDefinitions($definitions);
-                $builder->enableCompilation(self::prepareCacheDir(self::cacheBase(), self::version()), self::COMPILED_CLASS);
+                $builder->enableCompilation(self::prepareCacheDir(self::cacheBase(), self::cacheKey($definitions)), self::COMPILED_CLASS);
 
                 return $builder->build();
             } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
@@ -45,6 +46,35 @@ final class ContainerFactory
         $builder->addDefinitions($definitions);
 
         return $builder->build();
+    }
+
+    /** Written in the cache base: the compiled container is a class file, never meant to be requested. */
+    public const HTACCESS = <<<'HTACCESS'
+        # Loopress: compiled dependency container, not meant to be reached over HTTP.
+        # Updated by Loopress. To manage this file yourself, remove the line above.
+        <IfModule mod_authz_core.c>
+          Require all denied
+        </IfModule>
+        <IfModule !mod_authz_core.c>
+          Order allow,deny
+          Deny from all
+        </IfModule>
+
+        HTACCESS;
+
+    /**
+     * The folder name of one compiled container: the plugin version, plus a hash of the
+     * definition ids. Both editions ship the same version but different definitions (Full adds
+     * its own), so each gets its own folder instead of reusing the other's compiled file.
+     *
+     * @param array<string, mixed> $definitions
+     */
+    public static function cacheKey(array $definitions, ?string $version = null): string
+    {
+        $ids = array_map('strval', array_keys($definitions));
+        sort($ids);
+
+        return ($version ?? self::version()) . '-' . substr(hash('sha256', implode("\n", $ids)), 0, 12);
     }
 
     /**
@@ -68,8 +98,25 @@ final class ContainerFactory
         } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
             // Intentionally empty: a stale folder left behind only costs disk space.
         }
+        self::guard($base);
 
         return $dir;
+    }
+
+    /**
+     * Anti-listing index.php and a deny-all .htaccess in the cache base: a direct request to the
+     * compiled class fatals (its parent class is not loaded) and logs an error on every hit.
+     * Written once per compilation, so it never costs a request that reuses the compiled file.
+     */
+    private static function guard(string $base): void
+    {
+        try {
+            (new Filesystem())->mkdir($base);
+            DirectoryGuard::writeIndexIfMissing($base . '/');
+            DirectoryGuard::writeHtaccess($base . '/', self::HTACCESS);
+        } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
+            // Intentionally empty: same as the compilation itself, an unwritable folder is not fatal.
+        }
     }
 
     private static function cacheBase(): string

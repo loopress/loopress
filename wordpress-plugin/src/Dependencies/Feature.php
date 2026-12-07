@@ -31,9 +31,9 @@ final class Feature implements FeatureProvider
     public static function definitions(): array
     {
         return [
-            self::AUTOLOAD_ERROR => factory(
-                static fn(LoopressEnvironment $env): ?string => self::requireVendorAutoload($env),
-            ),
+            // A callable array, not a closure: php-di cannot compile a closure that uses self::,
+            // and a failed compilation leaves every request on reflection-based autowiring.
+            self::AUTOLOAD_ERROR => factory([self::class, 'requireVendorAutoload']),
             ComposerModule::class => autowire()->constructorParameter('autoloadError', get(self::AUTOLOAD_ERROR)),
 
             // PackagistClient takes a bare ClientInterface, which PHP-DI can't autowire on its
@@ -51,7 +51,8 @@ final class Feature implements FeatureProvider
         return [ComposerModule::class];
     }
 
-    private static function requireVendorAutoload(LoopressEnvironment $env): ?string
+    /** The AUTOLOAD_ERROR factory: public so the compiled container can call it. */
+    public static function requireVendorAutoload(LoopressEnvironment $env): ?string
     {
         $autoload = $env->getAutoloadPath();
         if ($autoload === null || $autoload === '') {

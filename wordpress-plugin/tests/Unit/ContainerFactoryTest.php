@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit;
 
+use DI\ContainerBuilder;
+use Loopress\Contract\FeatureProvider;
 use Loopress\ContainerFactory;
+use Loopress\Plugin;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -37,7 +40,8 @@ class ContainerFactoryTest extends TestCase
 
         ContainerFactory::prepareCacheDir($this->base, '2026.5.0');
 
-        $this->assertSame([], glob($this->base . '/*'));
+        // Only the anti-listing index.php written after the prune is left.
+        $this->assertSame([$this->base . '/index.php'], glob($this->base . '/*'));
     }
 
     public function test_a_version_already_compiled_prunes_nothing(): void
@@ -54,6 +58,62 @@ class ContainerFactoryTest extends TestCase
     public function test_a_missing_base_folder_is_not_an_error(): void
     {
         $this->assertSame($this->base . '/missing/dev', ContainerFactory::prepareCacheDir($this->base . '/missing', 'dev'));
+    }
+
+    public function test_each_edition_compiles_its_definitions_into_its_own_folder(): void
+    {
+        $this->assertContains('Dependencies', $this->fullFeatures());
+        $light = Plugin::definitions();
+        $full  = $light;
+        foreach ($this->fullFeatures() as $feature) {
+            /** @var class-string<FeatureProvider> $class */
+            $class = "\\Loopress\\{$feature}\\Feature";
+            $full  = array_merge($full, $class::definitions());
+        }
+
+        $lightDir = $this->base . '/' . ContainerFactory::cacheKey($light, '2026.9.0');
+        $fullDir  = $this->base . '/' . ContainerFactory::cacheKey($full, '2026.9.0');
+        $this->assertNotSame($lightDir, $fullDir);
+
+        foreach ([$lightDir => $light, $fullDir => $full] as $dir => $definitions) {
+            $builder = new ContainerBuilder();
+            $builder->addDefinitions($definitions);
+            $builder->enableCompilation($dir, ContainerFactory::COMPILED_CLASS . md5($dir));
+            $builder->build();
+
+            $this->assertFileExists($dir . '/' . ContainerFactory::COMPILED_CLASS . md5($dir) . '.php');
+        }
+    }
+
+    public function test_the_cache_key_ignores_the_order_of_the_definitions(): void
+    {
+        $this->assertSame(
+            ContainerFactory::cacheKey(['a' => 1, 'b' => 2], '1.0.0'),
+            ContainerFactory::cacheKey(['b' => 2, 'a' => 1], '1.0.0'),
+        );
+    }
+
+    public function test_the_first_boot_of_a_version_guards_the_cache_folder(): void
+    {
+        ContainerFactory::prepareCacheDir($this->base, '2026.5.0');
+
+        $this->assertFileExists($this->base . '/index.php');
+        $this->assertStringContainsString('Require all denied', (string) file_get_contents($this->base . '/.htaccess')); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+    }
+
+    /**
+     * The Full feature list of loopress.php, read from its foreach like scripts/build-flavor.cjs
+     * does, so a feature added there is compiled here too.
+     *
+     * @return list<string>
+     */
+    private function fullFeatures(): array
+    {
+        $entry = (string) file_get_contents(dirname(__DIR__, 2) . '/loopress.php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        preg_match('/foreach\s*\(\[([^\]]*)\]\s*as \$loopressFullFeature\)/', $entry, $list);
+        preg_match_all("/'([^']+)'/", $list[1] ?? '', $names);
+
+        return $names[1];
     }
 
     private function compiled(string $version): void
