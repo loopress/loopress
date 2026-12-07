@@ -535,10 +535,51 @@ class ApiDirectoryTest extends TestCase
         $directory = new ApiDirectory();
         $this->interruptSwap($directory);
 
-        // A commit in progress holds the lock while the live directory is briefly missing.
-        $restored = $directory->exclusively(static fn (): ?string => (new ApiDirectory())->restoreInterruptedSwap());
+        // A commit between its two renames holds the lock while the live directory is missing.
+        $push = fopen(WP_CONTENT_DIR . '/loopress/api.lock', 'c');
+        $this->assertNotFalse($push);
+        $this->assertTrue(flock($push, LOCK_EX));
 
-        $this->assertNull($restored);
+        try {
+            $this->assertNull($directory->restoreInterruptedSwap());
+            $this->assertDirectoryDoesNotExist($this->apiPath());
+        } finally {
+            fclose($push);
+        }
+    }
+
+    public function test_ensureExists_does_not_recreate_a_live_directory_awaiting_its_backup(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $directory->ensureExists();
+
         $this->assertDirectoryDoesNotExist($this->apiPath());
+        $this->assertNotNull($directory->restoreInterruptedSwap());
+        $this->assertSame('<?php // old', $directory->read('orders'));
+    }
+
+    public function test_exclusively_restores_the_backup_before_a_writer_starts(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $directory->exclusively(static function () use ($directory): void {
+            $directory->write('invoices', '<?php // new');
+        });
+
+        $this->assertSame(['invoices', 'orders'], $this->sorted($directory->listSlugs()));
+        $this->assertSame([], glob(WP_CONTENT_DIR . '/loopress/api.old-*'));
+    }
+
+    /**
+     * @param string[] $values
+     * @return string[]
+     */
+    private function sorted(array $values): array
+    {
+        sort($values);
+        return $values;
     }
 }

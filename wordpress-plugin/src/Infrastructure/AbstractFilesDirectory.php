@@ -94,6 +94,10 @@ abstract class AbstractFilesDirectory
         }
 
         try {
+            // A writer must never start from an empty live directory that a crashed swap left
+            // behind: its write would create a fresh one and strand the backup.
+            $this->restoreLocked();
+
             return $work();
         } finally {
             $this->releaseLock($handle);
@@ -177,6 +181,13 @@ abstract class AbstractFilesDirectory
     public function ensureExists(): void
     {
         if (!is_dir($this->path)) {
+            // A missing directory with a backup next to it is a crashed or in-progress swap:
+            // creating an empty one here would make restoreInterruptedSwap() keep it and strand
+            // the backup. Leave it to the swap or to the restore.
+            if ($this->backupDirectories() !== []) {
+                return;
+            }
+
             wp_mkdir_p($this->path);
         }
 
@@ -397,22 +408,29 @@ abstract class AbstractFilesDirectory
         }
 
         try {
-            // Re-checked under the lock: a push may have finished between the check above and
-            // taking the lock.
-            $backups = $this->backupDirectories();
-            if (is_dir($this->path) || $backups === []) {
-                return null;
-            }
-
-            $newest = end($backups);
-            $this->filesystem->rename($newest, $this->path);
-
-            return basename($newest);
-        } catch (IOExceptionInterface) {
-            return null;
+            return $this->restoreLocked();
         } finally {
             $this->releaseLock($handle);
         }
+    }
+
+    // restoreInterruptedSwap()'s work, for a caller that already holds the lock.
+    private function restoreLocked(): ?string
+    {
+        // Re-checked under the lock: a push may have finished since the caller's own check.
+        $backups = $this->backupDirectories();
+        if (is_dir($this->path) || $backups === []) {
+            return null;
+        }
+
+        $newest = end($backups);
+        try {
+            $this->filesystem->rename($newest, $this->path);
+        } catch (IOExceptionInterface) {
+            return null;
+        }
+
+        return basename($newest);
     }
 
     /**
