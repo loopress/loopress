@@ -75,13 +75,14 @@ class ContainerFactoryTest extends TestCase
         $fullDir  = $this->base . '/' . ContainerFactory::cacheKey($full, '2026.9.0');
         $this->assertNotSame($lightDir, $fullDir);
 
-        foreach ([$lightDir => $light, $fullDir => $full] as $dir => $definitions) {
+        // One class name per edition: both are declared in this same PHP process.
+        foreach (['Light' => [$lightDir, $light], 'Full' => [$fullDir, $full]] as $edition => [$dir, $definitions]) {
             $builder = new ContainerBuilder();
             $builder->addDefinitions($definitions);
-            $builder->enableCompilation($dir, ContainerFactory::COMPILED_CLASS . md5($dir));
+            $builder->enableCompilation($dir, ContainerFactory::COMPILED_CLASS . $edition);
             $builder->build();
 
-            $this->assertFileExists($dir . '/' . ContainerFactory::COMPILED_CLASS . md5($dir) . '.php');
+            $this->assertFileExists($dir . '/' . ContainerFactory::COMPILED_CLASS . $edition . '.php');
         }
     }
 
