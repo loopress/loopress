@@ -554,4 +554,98 @@ describe('diff', () => {
       expect(process.exitCode).toBe(1)
     })
   })
+
+  it.each([
+    ['--only', 'Unknown resource "nope" in --only.'],
+    ['--skip', 'Unknown resource "nope" in --skip.'],
+  ])('rejects an unknown resource in %s, naming the flag', async (flag, message) => {
+    const {cmd} = make([flag, 'nope'], baselineGet())
+
+    await expect(cmd.run()).rejects.toThrow(message)
+  })
+
+  describe('on Light, with a composer.json the project uses', () => {
+    it('reports Composer as unsupported by the site', async () => {
+      const {cmd} = make([], baselineGet(), makeLightCapabilities())
+
+      const result = await cmd.run()
+
+      expect(result.resources.composer?.error).toBe('Not supported by staging: Composer files need Loopress Full. Pass --skip-unsupported to leave it out of the comparison.')
+    })
+
+    it('skips Composer with --skip-unsupported, saying why', async () => {
+      const {cmd} = make(['--skip-unsupported'], baselineGet(), makeLightCapabilities())
+
+      const result = await cmd.run()
+
+      expect(result.resources.composer).toEqual({added: [], changed: [], reason: 'Composer files need Loopress Full on staging', removed: [], status: 'skipped'})
+    })
+  })
+
+  describe('Global Styles on a classic theme', () => {
+    const classic = () =>
+      vi.fn(async (path: string) => (path === 'wp/v2/themes' ? [{status: 'active', stylesheet: 'storefront', theme_supports: {}}] : baselineGet()(path)))
+
+    it('counts as used only with a tracked Global Styles file, not any file in the theme directory', async () => {
+      mkdirSync(join(dir, 'theme'))
+      writeFileSync(join(dir, 'theme', 'notes.txt'), '')
+      const {cmd} = make([], classic(), makeCapabilities({theme: {active: 'storefront', isBlock: false}}))
+
+      const result = await cmd.run()
+
+      expect(result.resources['theme-style']?.status).toBe('skipped')
+    })
+
+    it('reports a tracked Global Styles file the classic theme cannot hold', async () => {
+      mkdirSync(join(dir, 'theme'))
+      writeFileSync(join(dir, 'theme', 'storefront-global-styles.json'), '{}')
+      const {cmd} = make([], classic(), makeCapabilities({theme: {active: 'storefront', isBlock: false}}))
+
+      const result = await cmd.run()
+
+      expect(result.resources['theme-style']?.error).toMatch(/^Not supported by staging: /u)
+    })
+  })
+
+  describe('--against another environment', () => {
+    function against(capabilities: ReturnType<typeof makeCapabilities>) {
+      const get = vi.fn(async (path: string) => (path === 'loopress/v1/capabilities' ? capabilities : baselineGet()(path)))
+      return {get, getAll: get, post: vi.fn(async (_path: string, body: {objects: unknown[]}) => body.objects)}
+    }
+
+    function makeAgainst(argv: string[], other: ReturnType<typeof against>) {
+      vi.spyOn(configManager, 'getEnvironment').mockReturnValue(makeEnv('production', 'https://acme.com'))
+      const made = make(['--against', 'production', ...argv], baselineGet())
+      vi.spyOn(made.cmd as unknown as {wpForEnvironment: () => unknown}, 'wpForEnvironment').mockReturnValue(other)
+      return made
+    }
+
+    it('reports a resource the project uses that the other site cannot hold, naming that site', async () => {
+      mkdirSync(join(dir, 'forms'))
+      writeFileSync(join(dir, 'forms', '.keep'), '')
+      const {cmd} = makeAgainst([], against(makeCapabilities({integrations: {form: false}})))
+
+      const result = await cmd.run()
+
+      expect(result.resources.form?.error).toMatch(/^Not supported by production: no supported form plugin is active\./u)
+    })
+
+    it('skips a resource the project does not use when the other site cannot hold it', async () => {
+      const {cmd} = makeAgainst([], against(makeCapabilities({integrations: {form: false}})))
+
+      const result = await cmd.run()
+
+      expect(result.resources.form?.status).toBe('skipped')
+    })
+
+    it('compares a resource the project does not use when both sites hold it, and sends no drift report', async () => {
+      process.env.LOOPRESS_TOKEN = 'tok'
+      const {cmd} = makeAgainst([], against(makeCapabilities()))
+
+      const result = await cmd.run()
+
+      expect(result.resources.form?.status).not.toBe('skipped')
+      expect(got.post).not.toHaveBeenCalled()
+    })
+  })
 })

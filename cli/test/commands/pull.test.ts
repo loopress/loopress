@@ -389,10 +389,113 @@ describe('pull', () => {
 
     it('does not write on a dry run', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-      const {cmd} = make({capabilities: makeCapabilities({runtime}), dryRun: true, siteConfig: makeEnv('production', 'https://acme.com')})
+      const {cmd, logs} = make({capabilities: makeCapabilities({runtime}), dryRun: true, siteConfig: makeEnv('production', 'https://acme.com')})
       await cmd.run()
 
       expect(writeLocalConfig).not.toHaveBeenCalled()
+      expect(logs.log).toHaveBeenCalledWith('\n→ [dry-run] Would write runtime (WordPress 6.6, PHP 8.1) to loopress.json')
+    })
+
+    it('says what it wrote, and keeps it for the rest of the run', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd, logs} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('production', 'https://acme.com')})
+      await cmd.run()
+
+      expect(logs.log).toHaveBeenCalledWith('\n→ Wrote runtime (WordPress 6.6, PHP 8.1) to loopress.json')
+      expect((cmd as unknown as {localConfig: unknown}).localConfig).toEqual({runtime: {php: '8.1', wordpress: '6.6'}})
+    })
+
+    it.each([
+      ['already matches', {php: '8.1', wordpress: '6.6'}, false],
+      ['has another PHP', {php: '8.0', wordpress: '6.6'}, true],
+      ['has another WordPress', {php: '8.1', wordpress: '6.5'}, true],
+    ])('writes only when loopress.json %s', async (_label, current, writes) => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd, logs} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('production', 'https://acme.com')})
+      ;(cmd as unknown as {localConfig: unknown}).localConfig = {runtime: current}
+      await cmd.run()
+
+      expect(vi.mocked(writeLocalConfig).mock.calls.length > 0).toBe(writes)
+      expect(logs.log.mock.calls.some((call) => String(call[0]).includes('runtime ('))).toBe(writes)
+    })
+  })
+
+  it('checks local changes once, on every tracked resource directory, composer files and loopress.json', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const {cmd} = make()
+    const guard = vi.spyOn(cmd as unknown as {guardLocalChanges: (paths: string[]) => void}, 'guardLocalChanges').mockImplementation(() => {})
+
+    await cmd.run()
+
+    expect(guard).toHaveBeenCalledTimes(1)
+    expect(guard).toHaveBeenCalledWith([
+      'cpt',
+      'taxonomies',
+      'meta',
+      'roles',
+      'acf',
+      'routes',
+      'hooks',
+      'blocks',
+      'forms',
+      'patterns',
+      'menus',
+      'options',
+      'snippets',
+      'composer.json',
+      'composer.lock',
+      'loopress.json',
+    ])
+  })
+
+  it('stops before pulling anything when the local changes check refuses', async () => {
+    const {cmd} = make()
+    vi.spyOn(cmd as unknown as {guardLocalChanges: (paths: string[]) => void}, 'guardLocalChanges').mockImplementation(() => {
+      throw new Error('Local changes')
+    })
+
+    await expect(cmd.run()).rejects.toThrow('Local changes')
+    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+  })
+
+  it('does not suggest --skip-unsupported when only a pull itself failed', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockRejectedValueOnce(new Error('boom')).mockResolvedValue({})
+    const {cmd} = make()
+
+    await expect(cmd.run()).rejects.toThrow(/^1 resource failed to pull\. composer: boom$/u)
+  })
+
+  describe('a resource the project uses on a site that cannot hold it', () => {
+    let dir: string
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'lps-pull-test-'))
+      mkdirSync(join(dir, 'snippets'))
+      writeFileSync(join(dir, 'snippets', '.keep'), '')
+      vi.spyOn(process, 'cwd').mockReturnValue(dir)
+    })
+
+    afterEach(() => {
+      vi.mocked(process.cwd).mockRestore()
+      rmSync(dir, {force: true, recursive: true})
+    })
+
+    it('suggests --skip-unsupported in the thrown message', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd} = make({capabilities: makeCapabilities({integrations: {snippets: false}})})
+
+      await expect(cmd.run()).rejects.toThrow(
+        /^1 resource failed to pull\. snippets: no supported snippet plugin is active on staging\. Pass --skip-unsupported to leave the unsupported ones out\.$/u,
+      )
+    })
+
+    it('still warns about the skipped ones when another pull fails', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockRejectedValueOnce(new Error('boom')).mockResolvedValue({})
+      const {cmd, logs} = make({argv: ['--skip-unsupported'], capabilities: makeCapabilities({integrations: {snippets: false}})})
+
+      await expect(cmd.run()).rejects.toThrow(/^1 resource failed to pull\. composer: boom$/u)
+      expect(logs.warn).toHaveBeenCalledTimes(1)
+      expect(logs.warn).toHaveBeenCalledWith(expect.stringMatching(/^Skipped with --skip-unsupported/u))
     })
   })
 })

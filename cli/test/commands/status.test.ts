@@ -210,4 +210,61 @@ describe('status', () => {
       expect(log).toHaveBeenCalledWith('Runtime:  unknown (ECONNREFUSED)')
     })
   })
+
+  describe('runtime line', () => {
+    it('never asks the site without --env, and ends with the config and data dirs', async () => {
+      useProject({production: makeEnv('production', 'https://acme.com')})
+
+      const cmd = make()
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(capabilitiesLib.getCapabilities).not.toHaveBeenCalled()
+      expect(log.mock.calls.slice(-3).map((call) => call[0])).toEqual(['', `Config dir: ${fakeOclifConfig.configDir}`, `Data dir:   ${fakeOclifConfig.dataDir}`])
+    })
+
+    it('asks the site of the globally active project with --env', async () => {
+      useProject({production: makeEnv('production', 'https://acme.com')})
+      vi.spyOn(capabilitiesLib, 'getCapabilities').mockResolvedValue(makeCapabilities({runtime: {php: '8.2.1', wordpress: '6.7.1'}}))
+
+      const cmd = make(['--env', 'production'])
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(log).toHaveBeenCalledWith('Runtime:  WordPress 6.7, PHP 8.2')
+    })
+
+    it('says it has no credentials for an environment without an application password', async () => {
+      useProject({production: makeEnv('production', 'https://acme.com', '')}, {pinned: true})
+
+      const cmd = make(['--env', 'production'])
+      const {log} = silenceLogs(cmd)
+      const result = await cmd.run()
+
+      expect(log).toHaveBeenCalledWith('Runtime:  unknown (no credentials for this environment)')
+      expect(capabilitiesLib.getCapabilities).not.toHaveBeenCalled()
+      expect(result).not.toHaveProperty('php')
+    })
+
+    it('says the plugin must be updated when it does not report the runtime', async () => {
+      useProject({production: makeEnv('production', 'https://acme.com')}, {pinned: true})
+
+      const cmd = make(['--env', 'production'])
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(log).toHaveBeenCalledWith('Runtime:  unknown (the Loopress plugin on this site does not report it, update it)')
+    })
+  })
+
+  it('leaves a blank line after the environments when there is no default one', async () => {
+    useProject({production: makeEnv('production'), staging: makeEnv('staging')}, {pinned: true})
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    const lines = log.mock.calls.map((call) => call[0])
+    expect(lines[lines.indexOf('Environments: production, staging') + 1]).toBe('')
+  })
 })
