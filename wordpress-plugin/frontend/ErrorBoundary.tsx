@@ -15,8 +15,8 @@ interface ErrorBoundaryState {
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     state: ErrorBoundaryState = { error: null };
 
-    static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-        return { error };
+    static getDerivedStateFromError(error: unknown): ErrorBoundaryState {
+        return { error: error instanceof Error ? error : new Error(String(error)) };
     }
 
     reset = () => this.setState({ error: null });

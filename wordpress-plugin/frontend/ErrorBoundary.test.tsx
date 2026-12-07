@@ -40,6 +40,15 @@ describe('TabErrorBoundary', () => {
         expect(screen.getAllByRole('tab')).toHaveLength(2);
     });
 
+    test('shows the text of a thrown value that is not an Error', () => {
+        function Throws(): never {
+            throw 'Render failed';
+        }
+        render(<QueryClientProvider client={new QueryClient()}><TabErrorBoundary><Throws /></TabErrorBoundary></QueryClientProvider>);
+
+        expect(screen.getByText('This tab could not be displayed: Render failed')).toBeInTheDocument();
+    });
+
     test('reloads the tab: drops the cached answers of the failed panel and renders it again', async () => {
         const client = new QueryClient();
         client.setQueryData(['hook-files'], { unexpected: true });
