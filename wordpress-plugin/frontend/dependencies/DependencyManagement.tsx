@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, Spinner } from '@wordpress/components';
 import { apiFetch, ApiError } from '../api';
-import { confirmChange, MUTED } from '../helpers';
+import { MUTED } from '../helpers';
 import { Section } from '../ui';
 import { AuditBanner } from './AuditBanner';
 import { ComposerOutput } from './ComposerOutput';
@@ -68,7 +68,6 @@ export function DependencyManagement() {
                         <PackageSearch
                             // eslint-disable-next-line @typescript-eslint/require-await -- the prop is typed as returning a Promise
                             onInstall={async (packageName, version) => {
-                                if (!confirmChange(`Install ${packageName} ${version}?`)) return;
                                 resetInstall();
                                 // `mutate`, not `mutateAsync`: errors are reported through the
                                 // mutation's own isError/error state below, so nothing here

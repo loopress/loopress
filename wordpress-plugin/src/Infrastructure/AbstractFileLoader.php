@@ -49,8 +49,19 @@ abstract class AbstractFileLoader
         return "lps {$this->label()} push";
     }
 
+    // Key of the load-errors entry recording a restored backup. Slugs never contain a '.' (the
+    // controllers validate them), so it can't collide with one.
+    public const RESTORED_KEY = '.restored';
+
     public function loadAndRegister(): void
     {
+        $restored = $this->directory()->restoreInterruptedSwap();
+        if ($restored !== null) {
+            $reason = "the {$this->label()}/ directory was missing after an interrupted push, restored the previous files from {$restored}";
+            $this->log($reason);
+            $this->errors[self::RESTORED_KEY] = $reason;
+        }
+
         $this->prepare();
 
         // Cumulative byte budget across the whole directory: a per-file cap alone still lets

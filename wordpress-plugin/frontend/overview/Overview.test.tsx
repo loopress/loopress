@@ -1,6 +1,8 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { apiFetch, ApiError } from '../api';
 import { Overview } from './Overview';
 import { NOT_TRACKED } from '../helpers';
 import type { PushSummary } from '../types';
@@ -81,5 +83,32 @@ describe('Overview', () => {
 
         expect(screen.getByText('lps <resource> rollback')).toBeInTheDocument();
         expect(screen.getByText('lps theme child rollback')).toBeInTheDocument();
+    });
+
+    test('shows the server message when the push history fails, and tries again on demand', async () => {
+        const fetchMock = vi.mocked(apiFetch);
+        fetchMock.mockRejectedValueOnce(new ApiError('Internal Server Error', undefined, 500));
+        fetchMock.mockResolvedValueOnce({ entries: [], resources: [] });
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        render(<QueryClientProvider client={client}><Overview /></QueryClientProvider>);
+
+        expect(await screen.findByText(/Could not load the push history: Internal Server Error\./)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(await screen.findByText('Connect your repository')).toBeInTheDocument();
+    });
+
+    test('names at most three drifted resources in the banner, then how many more', () => {
+        const labels = ['ACF', 'Menus', 'Roles', 'Post types', 'Taxonomies'];
+        render(<Overview />, {
+            wrapper: wrapperWith({
+                entries: [acfPush],
+                resources: labels.map((label) => ({
+                    resource: `${label}:push`, label, command: 'lps push', lastPush: { ...acfPush, label }, drift: true,
+                })),
+            }),
+        });
+
+        expect(screen.getByText(/^ACF, Menus, Roles and 2 more changed on this site since the last push/)).toBeInTheDocument();
+        expect(screen.getAllByText('Changed since')).toHaveLength(5);
     });
 });

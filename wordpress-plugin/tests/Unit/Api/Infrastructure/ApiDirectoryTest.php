@@ -479,4 +479,181 @@ class ApiDirectoryTest extends TestCase
         $this->assertTrue(flock($after, LOCK_EX | LOCK_NB));
         fclose($after);
     }
+
+    // ── restoreInterruptedSwap ───────────────────────────────────────────────
+
+    // The state commitBatch() leaves when PHP dies between its two renames.
+    private function interruptSwap(ApiDirectory $directory): void
+    {
+        $directory->write('orders', '<?php // old');
+        rename(rtrim($this->apiPath(), '/'), rtrim($this->apiPath(), '/') . '.old-' . uniqid('', true));
+    }
+
+    public function test_restoreInterruptedSwap_moves_the_backup_back_when_the_live_directory_is_missing(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $restored = $directory->restoreInterruptedSwap();
+
+        $this->assertStringStartsWith('api.old-', (string) $restored);
+        $this->assertSame('<?php // old', $directory->read('orders'));
+        $this->assertSame([], glob(WP_CONTENT_DIR . '/loopress/api.old-*'));
+    }
+
+    public function test_restoreInterruptedSwap_picks_the_newest_backup(): void
+    {
+        $directory = new ApiDirectory();
+        $base      = rtrim($this->apiPath(), '/');
+        mkdir($base . '.old-00000000000aa.1', 0755, true);
+        file_put_contents($base . '.old-00000000000aa.1/orders.php', 'older');
+        mkdir($base . '.old-00000000000bb.1', 0755, true);
+        file_put_contents($base . '.old-00000000000bb.1/orders.php', 'newer');
+
+        $this->assertSame('api.old-00000000000bb.1', $directory->restoreInterruptedSwap());
+        $this->assertSame('newer', $directory->read('orders'));
+    }
+
+    public function test_restoreInterruptedSwap_leaves_an_existing_live_directory_alone(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+        $directory->write('orders', '<?php // new');
+
+        $this->assertNull($directory->restoreInterruptedSwap());
+        $this->assertSame('<?php // new', $directory->read('orders'));
+    }
+
+    public function test_restoreInterruptedSwap_does_nothing_without_a_backup(): void
+    {
+        $this->assertNull((new ApiDirectory())->restoreInterruptedSwap());
+        $this->assertDirectoryDoesNotExist($this->apiPath());
+    }
+
+    public function test_restoreInterruptedSwap_waits_for_a_push_that_holds_the_lock(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        // A commit between its two renames holds the lock while the live directory is missing.
+        $push = fopen(WP_CONTENT_DIR . '/loopress/api.lock', 'c');
+        $this->assertNotFalse($push);
+        $this->assertTrue(flock($push, LOCK_EX));
+
+        try {
+            $this->assertNull($directory->restoreInterruptedSwap());
+            $this->assertDirectoryDoesNotExist($this->apiPath());
+        } finally {
+            fclose($push);
+        }
+    }
+
+    public function test_ensureExists_restores_the_backup_instead_of_creating_an_empty_directory(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $directory->ensureExists();
+
+        $this->assertSame('<?php // old', $directory->read('orders'));
+        $this->assertSame([], glob(WP_CONTENT_DIR . '/loopress/api.old-*'));
+    }
+
+    public function test_ensureExists_does_not_create_the_directory_while_another_process_holds_the_lock(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $push = fopen(WP_CONTENT_DIR . '/loopress/api.lock', 'c');
+        $this->assertNotFalse($push);
+        $this->assertTrue(flock($push, LOCK_EX));
+
+        try {
+            $directory->ensureExists();
+            $this->assertDirectoryDoesNotExist($this->apiPath());
+        } finally {
+            fclose($push);
+        }
+
+        $this->assertNotNull($directory->restoreInterruptedSwap());
+    }
+
+    public function test_exclusively_restores_the_backup_before_a_writer_starts(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $directory->exclusively(static function () use ($directory): void {
+            $directory->write('invoices', '<?php // new');
+        });
+
+        $this->assertSame(['invoices', 'orders'], $this->sorted($directory->listSlugs()));
+        $this->assertSame([], glob(WP_CONTENT_DIR . '/loopress/api.old-*'));
+    }
+
+    public function test_exclusively_refuses_the_write_when_the_backup_cannot_be_restored(): void
+    {
+        $filesystem = $this->getMockBuilder(Filesystem::class)->onlyMethods(['rename'])->getMock();
+        $filesystem->method('rename')->willThrowException(new IOException('simulated permission error'));
+        $this->interruptSwap(new ApiDirectory());
+        $directory = new ApiDirectory($filesystem);
+        $backups   = glob(WP_CONTENT_DIR . '/loopress/api.old-*');
+        $this->assertIsArray($backups);
+        $this->assertCount(1, $backups);
+
+        $ran    = false;
+        $thrown = null;
+        try {
+            $directory->exclusively(static function () use (&$ran): void {
+                $ran = true;
+            });
+        } catch (\RuntimeException $e) {
+            $thrown = $e;
+        }
+
+        $this->assertFalse($ran, 'the writer must not start');
+        $this->assertNotNull($thrown);
+        $this->assertStringContainsString(basename($backups[0]), $thrown->getMessage());
+        $this->assertSame($backups, glob(WP_CONTENT_DIR . '/loopress/api.old-*'), 'the backup stays');
+        $this->assertDirectoryDoesNotExist($this->apiPath());
+
+        // The lock is released, so the next request can still restore it.
+        $this->assertNotNull((new ApiDirectory())->restoreInterruptedSwap());
+    }
+
+    public function test_ensureExists_raises_no_warning_while_another_process_holds_the_lock(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $push = fopen(WP_CONTENT_DIR . '/loopress/api.lock', 'c');
+        $this->assertNotFalse($push);
+        $this->assertTrue(flock($push, LOCK_EX));
+
+        $warnings = [];
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- catches the warning under test, restored below
+        set_error_handler(static function (int $errno, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+            return true;
+        });
+        try {
+            $directory->ensureExists();
+        } finally {
+            restore_error_handler();
+            fclose($push);
+        }
+
+        $this->assertSame([], $warnings);
+        $this->assertDirectoryDoesNotExist($this->apiPath());
+    }
+
+    /**
+     * @param string[] $values
+     * @return string[]
+     */
+    private function sorted(array $values): array
+    {
+        sort($values);
+        return $values;
+    }
 }

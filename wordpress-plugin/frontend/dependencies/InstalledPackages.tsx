@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice, Spinner } from '@wordpress/components';
 import { apiFetch, ApiError } from '../api';
-import { Pill, Row, Section, Skeleton, Table } from '../ui';
-import { CELL, confirmChange, MONO, MUTED } from '../helpers';
+import { ErrorNotice, Pill, Row, Section, Skeleton, Table } from '../ui';
+import { asList, CELL, MONO, MUTED } from '../helpers';
 import { ComposerOutput } from './ComposerOutput';
 import type { Package, OutdatedPackage, ComposerResult } from '../types';
 
@@ -18,18 +18,20 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
     const queryClient = useQueryClient();
     const [actionResult, setActionResult] = useState<ActionState | null>(null);
 
-    const { data: packages = [], isPending, isFetching, isError } = useQuery<Package[]>({
+    const { data: packagesData, isPending, isFetching, isError, refetch } = useQuery<Package[]>({
         queryKey: ['installed-packages'],
         queryFn: () => apiFetch<Package[]>('/composer/installed'),
         staleTime: 30_000,
     });
 
-    const { data: outdated = [] } = useQuery<OutdatedPackage[]>({
+    const packages = asList(packagesData);
+
+    const { data: outdatedData } = useQuery<OutdatedPackage[]>({
         queryKey: ['outdated-packages'],
         queryFn: () => apiFetch<OutdatedPackage[]>('/composer/outdated'),
         staleTime: 5 * 60_000,
     });
-    const outdatedByName = new Map(outdated.map((pkg) => [pkg.name, pkg]));
+    const outdatedByName = new Map(asList(outdatedData).map((pkg) => [pkg.name, pkg]));
 
     const { mutate: removePackage, isPending: removing, variables: removingPkg } = useMutation<ComposerResult, ApiError, string>({
         mutationFn: (packageName) => apiFetch<ComposerResult>('/composer/remove', {
@@ -65,11 +67,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
     return (
         <Section title="Installed packages" busy={isFetching && !isPending}>
 
-            {isError && (
-                <Notice status="error" isDismissible={false}>
-                    Failed to load installed packages.
-                </Notice>
-            )}
+            {isError && <ErrorNotice message="Failed to load installed packages." onRetry={() => void refetch()} />}
 
             {isPending && <Skeleton />}
 
@@ -99,11 +97,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                                 variant="secondary"
                                                 size="small"
                                                 disabled={updating || removing}
-                                                onClick={() => {
-                                                    if (confirmChange(`Update ${pkg.name} to ${update.latest}?`)) {
-                                                        updatePackage({ name: pkg.name, version: update.latest });
-                                                    }
-                                                }}
+                                                onClick={() => updatePackage({ name: pkg.name, version: update.latest })}
                                                 style={{ marginRight: 8 }}
                                             >
                                                 {isUpdating ? <Spinner /> : 'Update'}
@@ -115,7 +109,8 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                             size="small"
                                             disabled={updating || removing}
                                             onClick={() => {
-                                                if (confirmChange(`Remove ${pkg.name}? Code that uses it will stop working.`, true)) {
+                                                // Native confirm(), like WordPress core's own delete prompts.
+                                                if (window.confirm(`Remove ${pkg.name}? Code that uses it will stop working.`)) {
                                                     removePackage(pkg.name);
                                                 }
                                             }}
