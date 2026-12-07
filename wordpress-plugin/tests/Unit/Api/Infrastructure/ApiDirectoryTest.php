@@ -548,16 +548,34 @@ class ApiDirectoryTest extends TestCase
         }
     }
 
-    public function test_ensureExists_does_not_recreate_a_live_directory_awaiting_its_backup(): void
+    public function test_ensureExists_restores_the_backup_instead_of_creating_an_empty_directory(): void
     {
         $directory = new ApiDirectory();
         $this->interruptSwap($directory);
 
         $directory->ensureExists();
 
-        $this->assertDirectoryDoesNotExist($this->apiPath());
-        $this->assertNotNull($directory->restoreInterruptedSwap());
         $this->assertSame('<?php // old', $directory->read('orders'));
+        $this->assertSame([], glob(WP_CONTENT_DIR . '/loopress/api.old-*'));
+    }
+
+    public function test_ensureExists_does_not_create_the_directory_while_another_process_holds_the_lock(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $push = fopen(WP_CONTENT_DIR . '/loopress/api.lock', 'c');
+        $this->assertNotFalse($push);
+        $this->assertTrue(flock($push, LOCK_EX));
+
+        try {
+            $directory->ensureExists();
+            $this->assertDirectoryDoesNotExist($this->apiPath());
+        } finally {
+            fclose($push);
+        }
+
+        $this->assertNotNull($directory->restoreInterruptedSwap());
     }
 
     public function test_exclusively_restores_the_backup_before_a_writer_starts(): void

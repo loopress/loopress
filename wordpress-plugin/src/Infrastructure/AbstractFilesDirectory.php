@@ -39,6 +39,8 @@ abstract class AbstractFilesDirectory
 
     private readonly string $path;
     private readonly Filesystem $filesystem;
+    // True while exclusively() runs: ensureExists() then must not take the lock a second time.
+    private bool $lockHeld = false;
 
     // $filesystem is injectable only so a test can substitute a Filesystem double for one
     // specific failure mode that's otherwise impractical to reproduce on a real filesystem (see
@@ -93,6 +95,7 @@ abstract class AbstractFilesDirectory
             throw new \RuntimeException(esc_html('Failed to lock ' . static::SUBDIR . ' for writing.'));
         }
 
+        $this->lockHeld = true;
         try {
             // A writer must never start from an empty live directory that a crashed swap left
             // behind: its write would create a fresh one and strand the backup.
@@ -100,6 +103,7 @@ abstract class AbstractFilesDirectory
 
             return $work();
         } finally {
+            $this->lockHeld = false;
             $this->releaseLock($handle);
         }
     }
@@ -181,19 +185,54 @@ abstract class AbstractFilesDirectory
     public function ensureExists(): void
     {
         if (!is_dir($this->path)) {
-            // A missing directory with a backup next to it is a crashed or in-progress swap:
-            // creating an empty one here would make restoreInterruptedSwap() keep it and strand
-            // the backup. Leave it to the swap or to the restore.
-            if ($this->backupDirectories() !== []) {
-                return;
-            }
-
-            wp_mkdir_p($this->path);
+            $this->createMissingDirectory();
         }
 
         // Trivial static content, no concurrent-write concern unlike write() below: a plain
         // write is fine here, no need for dumpFile()'s atomic rename.
         DirectoryGuard::writeIndexIfMissing($this->path);
+    }
+
+    // Creates the live directory only under the directory lock, so it cannot slip in between a
+    // recovery's backup check and its rename, or between a push's two renames. A writer already
+    // holds the lock (exclusively()); anyone else must get it without waiting, and skips the
+    // creation when another process owns it: that process restores or installs the directory.
+    private function createMissingDirectory(): void
+    {
+        if ($this->lockHeld) {
+            $this->mkdirUnlessBackup();
+            return;
+        }
+
+        if (!is_dir(dirname($this->lockPath()))) {
+            wp_mkdir_p(dirname($this->lockPath()));
+        }
+
+        $handle = $this->acquireLock(false);
+        if ($handle === null) {
+            return;
+        }
+
+        try {
+            $this->mkdirUnlessBackup();
+        } finally {
+            $this->releaseLock($handle);
+        }
+    }
+
+    // A missing directory with a backup next to it is a crashed or in-progress swap: creating
+    // an empty one would strand the backup, so restore it, and only create one when there is
+    // none. The caller holds the lock.
+    private function mkdirUnlessBackup(): void
+    {
+        if (is_dir($this->path)) {
+            return;
+        }
+
+        $this->restoreLocked();
+        if (!is_dir($this->path) && $this->backupDirectories() === []) {
+            wp_mkdir_p($this->path);
+        }
     }
 
     /**
