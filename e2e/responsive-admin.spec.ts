@@ -21,3 +21,47 @@ for (const width of [360, 782]) {
     }
   })
 }
+
+test('plugin admin header actions stay inside the viewport at 360px', async ({page, wp}) => {
+  await page.setViewportSize({height: 800, width: 360})
+  await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#overview`)
+  await expect(page.locator('#loopress-admin-root [role="tab"]').first()).toBeVisible({timeout: 15_000})
+
+  // The header actions (Full's "Check for updates") wrap below the title instead of being clipped.
+  const boxes = await page.locator('#loopress-admin-root [class*="__header-actions"] :is(button,a)').evaluateAll((elements) =>
+    elements.map((element) => {
+      const box = element.getBoundingClientRect()
+      return {left: box.left, right: box.right, text: element.textContent ?? ''}
+    }),
+  )
+  for (const box of boxes) {
+    expect(box.left, box.text).toBeGreaterThanOrEqual(0)
+    expect(box.right, box.text).toBeLessThanOrEqual(360)
+  }
+})
+
+test('plugin admin table cells never split a word at 360px', async ({page, wp}) => {
+  await page.setViewportSize({height: 800, width: 360})
+  await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#config`)
+  await expect(page.locator('#loopress-admin-root table td').first()).toBeVisible({timeout: 15_000})
+
+  // A narrow column must grow (its table scrolls) rather than break "Posts" into "Post s":
+  // each cell is at least as wide as its longest word.
+  const narrow = await page.locator('#loopress-admin-root table td').evaluateAll((cells) =>
+    cells.flatMap((cell) => {
+      const word = (cell.textContent ?? '').split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), '')
+      if (!word) return []
+      const probe = document.createElement('span')
+      probe.style.whiteSpace = 'nowrap'
+      probe.style.position = 'absolute'
+      probe.textContent = word
+      cell.append(probe)
+      const wordWidth = probe.getBoundingClientRect().width
+      probe.remove()
+      const style = getComputedStyle(cell)
+      const content = cell.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+      return wordWidth > content + 1 ? [`${word}: ${Math.round(wordWidth)}px in ${Math.round(content)}px`] : []
+    }),
+  )
+  expect(narrow).toEqual([])
+})

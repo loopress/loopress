@@ -54,6 +54,15 @@ function ConnectCli() {
     );
 }
 
+// The banner names a few resources, the table below lists them all: on a phone, a dozen
+// labels would push the whole page below the fold.
+const MAX_DRIFTED_NAMES = 3;
+
+function driftedNames(labels: string[]): string {
+    if (labels.length <= MAX_DRIFTED_NAMES) return labels.join(', ');
+    return `${labels.slice(0, MAX_DRIFTED_NAMES).join(', ')} and ${labels.length - MAX_DRIFTED_NAMES} more`;
+}
+
 export function Overview() {
     const { data, isPending, isError, error, refetch } = useQuery<PushSummary>({
         queryKey: ['pushes'],
@@ -75,7 +84,7 @@ export function Overview() {
             {drifted.length > 0 && (
                 <div style={{ marginBottom: 20 }}>
                     <Notice status="warning" isDismissible={false}>
-                        {drifted.map((resource) => resource.label).join(', ')} changed on this site since the last push,
+                        {driftedNames(drifted.map((resource) => resource.label))} changed on this site since the last push,
                         outside the CLI. Run <code>lps diff</code> to see what, then pull to keep the change or push to undo it.
                     </Notice>
                 </div>
