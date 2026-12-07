@@ -20,6 +20,9 @@ final class ThemeController
 {
     use RequiresCodeCapability;
 
+    // Pages\RestApi\ChildThemeController::SUFFIX, repeated: Pages is Full only, this class ships in Light too.
+    private const CHILD_SUFFIX = '-loopress';
+
     public function register_routes(): void
     {
         register_rest_route('loopress/v1', '/theme/activate', [
@@ -52,6 +55,10 @@ final class ThemeController
         }
 
         $parentTheme = $theme->get_template();
+        if (is_multisite() && !$theme->is_allowed() && !$this->allowLoopressChild($stylesheet, $parentTheme)) {
+            return new WP_REST_Response(['error' => sprintf('The theme "%s" is not enabled on this site of the network. Enable it in Network Admin, Themes, or in the site\'s settings, then try again.', $stylesheet)], 403);
+        }
+
         if ($parentTheme !== $stylesheet) {
             $this->inheritParentState($parentTheme, $stylesheet);
         }
@@ -62,6 +69,26 @@ final class ThemeController
         }
 
         return new WP_REST_Response(['active' => $stylesheet, 'previous' => $previous, 'changed' => true], 200);
+    }
+
+    /**
+     * The Loopress child (`<parent>-loopress`, written by `lps theme child push`) of a theme this
+     * site may use is enabled for this site, the way a network admin would in Edit Site, Themes:
+     * it is the same theme as its parent, with the project's templates on top. Any other theme the
+     * network did not enable stays refused.
+     */
+    private function allowLoopressChild(string $stylesheet, string $parentTheme): bool
+    {
+        if ($stylesheet !== $parentTheme . self::CHILD_SUFFIX || !wp_get_theme($parentTheme)->is_allowed()) {
+            return false;
+        }
+
+        $allowed = get_option('allowedthemes');
+        $allowed = is_array($allowed) ? $allowed : [];
+        $allowed[$stylesheet] = true;
+        update_option('allowedthemes', $allowed);
+
+        return true;
     }
 
     private function inheritParentState(string $parentTheme, string $child): void

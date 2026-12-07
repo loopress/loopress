@@ -23,6 +23,9 @@ class ThemeControllerTest extends TestCase
 
     private string $active = 'twentytwentyfive';
 
+    /** @var list<string> the themes the network did not enable for this site */
+    private array $notAllowed = [];
+
     /** @var array<string, mixed> */
     private array $options = [];
 
@@ -35,6 +38,7 @@ class ThemeControllerTest extends TestCase
         Monkey\setUp();
         UserGlobalStyles::reset();
 
+        Functions\when('is_multisite')->justReturn(false);
         Functions\when('get_stylesheet')->alias(fn(): string => $this->active);
         Functions\when('switch_theme')->alias(function (string $stylesheet): void {
             $this->active = $stylesheet;
@@ -63,9 +67,16 @@ class ThemeControllerTest extends TestCase
     private function theme(string $stylesheet): object
     {
         $template = $this->themes[$stylesheet] ?? null;
+        $allowed  = !in_array($stylesheet, $this->notAllowed, true)
+            || array_key_exists($stylesheet, (array) ($this->options['allowedthemes'] ?? []));
 
-        return new class($stylesheet, $template) {
-            public function __construct(private readonly string $stylesheet, private readonly ?string $template) {}
+        return new class($stylesheet, $template, $allowed) {
+            public function __construct(private readonly string $stylesheet, private readonly ?string $template, private readonly bool $allowed) {}
+
+            public function is_allowed(): bool
+            {
+                return $this->allowed;
+            }
 
             public function exists(): bool
             {
@@ -87,6 +98,12 @@ class ThemeControllerTest extends TestCase
                 return $this->stylesheet;
             }
         };
+    }
+
+    // Read back through a method: phpstan would keep the type the test itself last assigned.
+    private function option(string $name): mixed
+    {
+        return $this->options[$name] ?? null;
     }
 
     private function activate(string $stylesheet): \WP_REST_Response
@@ -164,5 +181,73 @@ class ThemeControllerTest extends TestCase
         $this->activate('astra');
 
         $this->assertArrayNotHasKey('theme_mods_astra', $this->options);
+    }
+
+    public function test_single_site_ignores_the_network_allowed_themes(): void
+    {
+        $this->notAllowed = ['astra'];
+
+        $this->assertSame(200, $this->activate('astra')->status);
+        $this->assertSame('astra', $this->active);
+    }
+
+    public function test_multisite_refuses_a_theme_the_network_did_not_enable(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        $this->notAllowed = ['astra'];
+        Functions\expect('switch_theme')->never();
+
+        $response = $this->activate('astra');
+
+        $this->assertSame(403, $response->status);
+        $this->assertSame(['error' => 'The theme "astra" is not enabled on this site of the network. Enable it in Network Admin, Themes, or in the site\'s settings, then try again.'], $response->get_data());
+        $this->assertArrayNotHasKey('allowedthemes', $this->options);
+    }
+
+    public function test_multisite_switches_to_an_allowed_theme(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+
+        $response = $this->activate('astra');
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame('astra', $this->active);
+        $this->assertArrayNotHasKey('allowedthemes', $this->options);
+    }
+
+    public function test_multisite_enables_the_loopress_child_of_an_allowed_parent_for_the_site(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        $this->notAllowed = ['twentytwentyfive-loopress'];
+        $this->options['allowedthemes'] = ['astra' => true];
+
+        $response = $this->activate('twentytwentyfive-loopress');
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame('twentytwentyfive-loopress', $this->active);
+        $this->assertSame(['astra' => true, 'twentytwentyfive-loopress' => true], $this->option('allowedthemes'));
+    }
+
+    public function test_multisite_refuses_the_loopress_child_of_a_parent_the_network_did_not_enable(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        $this->active     = 'astra';
+        $this->notAllowed = ['twentytwentyfive', 'twentytwentyfive-loopress'];
+
+        $response = $this->activate('twentytwentyfive-loopress');
+
+        $this->assertSame(403, $response->status);
+        $this->assertSame('astra', $this->active);
+        $this->assertArrayNotHasKey('allowedthemes', $this->options);
+    }
+
+    public function test_multisite_refuses_a_theme_named_like_a_child_that_is_not_one(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        $this->themes['astra-loopress'] = 'astra-loopress';
+        $this->notAllowed               = ['astra-loopress'];
+
+        $this->assertSame(403, $this->activate('astra-loopress')->status);
+        $this->assertArrayNotHasKey('allowedthemes', $this->options);
     }
 }
