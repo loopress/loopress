@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Sentry\Module;
 
+use Brain\Monkey;
+use Brain\Monkey\Functions;
 use Loopress\Sentry\Module\SentryModule;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -117,6 +119,8 @@ class SentryModuleTest extends TestCase
 
     public function test_scrub_drops_body_query_string_headers_and_server_name(): void
     {
+        Monkey\setUp();
+        Functions\when('wp_parse_url')->alias('parse_url');
         $event = Event::createEvent();
         $event->setServerName('web-01.client.example');
         $event->setUser(UserDataBag::createFromUserIpAddress('203.0.113.9'));
@@ -135,9 +139,10 @@ class SentryModuleTest extends TestCase
         $this->assertNull($scrubbed->getServerName());
         $this->assertNull($scrubbed->getUser());
         $this->assertSame(
-            ['method' => 'POST', 'url' => 'https://client.example/wp-json/loopress/v1/x'],
+            ['method' => 'POST', 'url' => '/wp-json/loopress/v1/x'],
             $scrubbed->getRequest()
         );
+        Monkey\tearDown();
     }
 
     public function test_scrub_drops_sdk_added_os_runtime_and_modules(): void

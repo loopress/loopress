@@ -76,7 +76,8 @@ final class SentryModule implements Module
             $filtered['method'] = $request['method'];
         }
         if (isset($request['url']) && is_string($request['url'])) {
-            $filtered['url'] = explode('#', explode('?', $request['url'], 2)[0], 2)[0];
+            $urlPath = wp_parse_url($request['url'], PHP_URL_PATH);
+            $filtered['url'] = is_string($urlPath) ? $urlPath : '/';
         }
         $event->setRequest($filtered);
 
@@ -128,7 +129,7 @@ final class SentryModule implements Module
         if ($root !== '' && str_starts_with($path, $root)) {
             return substr($path, strlen($root));
         }
-        if (!str_starts_with($path, '/') && preg_match('/^[A-Za-z]:[\\\\\/]/', $path) !== 1) {
+        if (!str_starts_with($path, '/') && !str_starts_with($path, '\\\\') && preg_match('/^[A-Za-z]:[\\\\\/]/', $path) !== 1) {
             return $path;
         }
 
