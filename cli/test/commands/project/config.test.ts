@@ -31,6 +31,13 @@ vi.mock('../../../src/lib/wp-site-diagnostic.js', () => ({diagnoseWpSite: vi.fn(
 vi.mock('../../../src/lib/plugin-detection.js', () => ({isLoopressFullActive: vi.fn()}))
 vi.mock('../../../src/lib/bootstrap-full-install.js', () => ({bootstrapLoopressFull: vi.fn()}))
 vi.mock('../../../src/lib/temp-admin.js', () => ({sweepTempAdmins: vi.fn()}))
+const {spinnerLabels} = vi.hoisted(() => ({spinnerLabels: [] as string[]}))
+vi.mock('../../../src/lib/spinner.js', () => ({
+  async withSpinner<T>(label: string, work: () => Promise<T>): Promise<T> {
+    spinnerLabels.push(label)
+    return work()
+  },
+}))
 
 // Tests run without a TTY; default to interactive so the prompt-driven flows stay testable,
 // and flip to false in the tests that cover the non-interactive policy.
@@ -757,6 +764,109 @@ describe('project config', () => {
       await cmd.run()
 
       expect(confirm).not.toHaveBeenCalledWith(expect.objectContaining({message: LINK}))
+    })
+  })
+  describe('details', () => {
+    const loggedIn = {email: 'a@b.com', savedAt: '2024-01-01', token: 'jwt'}
+
+    beforeEach(() => {
+      spinnerLabels.length = 0
+    })
+
+    it('trims the environment name and drops every trailing slash of the URL', async () => {
+      vi.spyOn(configManager, 'listProjects').mockReturnValue([])
+      vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
+      vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
+      vi.spyOn(configManager, 'getProject').mockReturnValue(null)
+      const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+      vi.mocked(select).mockResolvedValueOnce('staging').mockResolvedValueOnce('manual')
+      vi.mocked(input)
+        .mockResolvedValueOnce('mon site')
+        .mockResolvedValueOnce('  preprod  ')
+        .mockResolvedValueOnce('https://example.com//')
+        .mockResolvedValueOnce('admin')
+      vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+
+      const cmd = make()
+      silenceLogs(cmd)
+      await cmd.run()
+
+      expect(setProject).toHaveBeenCalledWith('new-id', expect.objectContaining({environments: {preprod: expect.objectContaining({name: 'preprod', url: 'https://example.com'})}}))
+    })
+
+    it('keeps the Loopress link of an environment it overwrites', async () => {
+      const existingProject = makeListedProject('id-acme', 'acme', {production: makeEnv('production')})
+      vi.spyOn(configManager, 'listProjects').mockReturnValue([existingProject])
+      vi.spyOn(configManager, 'getEnvironment').mockReturnValue({...makeEnv('production'), apiEnvironmentId: 'api-env-1'})
+      vi.spyOn(configManager, 'getProject').mockReturnValue(existingProject)
+      const setEnvironment = vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
+      vi.mocked(select).mockResolvedValueOnce('id-acme').mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
+      vi.mocked(confirm).mockResolvedValueOnce(true)
+      vi.mocked(input).mockResolvedValueOnce('production').mockResolvedValueOnce('https://acme.com').mockResolvedValueOnce('admin')
+      vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+
+      const cmd = make()
+      silenceLogs(cmd)
+      await cmd.run()
+
+      expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'production', expect.objectContaining({apiEnvironmentId: 'api-env-1'}))
+    })
+
+    it('offers the Full install by default, under its spinner, logging each step', async () => {
+      setUpNewProject()
+      vi.mocked(isLoopressFullActive).mockResolvedValue(false)
+      vi.mocked(confirm).mockResolvedValueOnce(true)
+      vi.mocked(bootstrapLoopressFull).mockImplementation(async (_wp, _url, log) => {
+        log('Installing the plugin')
+      })
+
+      const cmd = make()
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(confirm).toHaveBeenCalledWith({
+        default: true,
+        message: 'Loopress Full was not detected on this site. Install it now? (creates a temporary admin account, removed automatically afterward)',
+      })
+      expect(spinnerLabels).toEqual(['Installing Loopress Full'])
+      expect(log).toHaveBeenCalledWith('Installing the plugin')
+    })
+
+    it('logs what the browser authorization prints', async () => {
+      vi.spyOn(configManager, 'listProjects').mockReturnValue([])
+      vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
+      vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
+      vi.spyOn(configManager, 'getProject').mockReturnValue(null)
+      vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+      vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('browser')
+      vi.mocked(input).mockResolvedValueOnce('mon site').mockResolvedValueOnce('production').mockResolvedValueOnce('https://example.com')
+      vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true})
+      vi.mocked(authorizeWithBrowser).mockImplementationOnce(async (_url, log) => {
+        log('Open https://example.com/wp-admin/authorize-application.php')
+        return {password: 'p', userLogin: 'admin'}
+      })
+
+      const cmd = make()
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(log).toHaveBeenCalledWith('Open https://example.com/wp-admin/authorize-application.php')
+    })
+
+    it('offers to link an environment whose project alone is linked, and warns when the link fails', async () => {
+      setUpNewProject()
+      vi.spyOn(authManager, 'getAuth').mockReturnValue(loggedIn)
+      vi.spyOn(configManager, 'getProject').mockReturnValue({addedAt: 'x', apiProjectId: 'p1', environments: {}, name: 'mon site'})
+      vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
+      vi.mocked(confirm).mockResolvedValueOnce(true)
+      linkProjects.mockRejectedValue(new Error('API down'))
+
+      const cmd = make()
+      const {warn} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(confirm).toHaveBeenCalledWith({default: true, message: 'Link it on Loopress?'})
+      expect(warn).toHaveBeenCalledWith('API down')
     })
   })
 })

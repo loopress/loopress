@@ -1,12 +1,16 @@
 import type * as FsPromises from 'node:fs/promises'
 
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
+import {confirm} from '@inquirer/prompts'
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {rename} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../../src/commands/snippet/push.js'
+import {activateExclusions} from '../../../src/lib/exclude.js'
+import {isInteractive} from '../../../src/lib/interactive.js'
+import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type Snippet} from '../../../src/types/snippet.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
@@ -14,6 +18,9 @@ import {SNIPPETS_ENDPOINT} from '../../../src/utils/snippet-format.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
+
+vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
+vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
@@ -33,6 +40,10 @@ type PushWithPushSnippet = {
 }
 
 // Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
+function byName(a: string, b: string): number {
+  return a.localeCompare(b)
+}
+
 function notFoundError(): Error {
   return new Error('not found', {cause: {response: {statusCode: 404}}})
 }
@@ -265,7 +276,7 @@ describe('snippet push', () => {
 
       await ensureCanonicalFilename({code: '<?php echo 1;', path: join(dir, 'foo.php'), type: 'php'} as Snippet, 5, 'foo')
 
-      expect(readdirSync(dir).toSorted((a, b) => a.localeCompare(b))).toEqual(['5-foo.json', '5-foo.php'])
+      expect(readdirSync(dir).toSorted(byName)).toEqual(['5-foo.json', '5-foo.php'])
     })
 
     it('leaves an already-canonical file in place', async () => {
@@ -290,7 +301,7 @@ describe('snippet push', () => {
         'hello',
       )
 
-      expect(readdirSync(dir).toSorted((a, b) => a.localeCompare(b))).toEqual(['6-hello.json', '6-hello.txt'])
+      expect(readdirSync(dir).toSorted(byName)).toEqual(['6-hello.json', '6-hello.txt'])
     })
 
     it('slugifies a name with spaces and punctuation for the new filename', async () => {
@@ -302,7 +313,7 @@ describe('snippet push', () => {
         'Weird Name!',
       )
 
-      expect(readdirSync(dir).toSorted((a, b) => a.localeCompare(b))).toEqual(['9-weird-name.json', '9-weird-name.php'])
+      expect(readdirSync(dir).toSorted(byName)).toEqual(['9-weird-name.json', '9-weird-name.php'])
     })
 
     it('persists the id under the current filename before attempting the rename, so a failed rename does not lose it', async () => {
@@ -415,12 +426,17 @@ describe('snippet push', () => {
       const a = {...snippet, id: 9, path: join(dir, '9-disable-admin-bar.php')}
       const b = {...snippet, id: 9, path: join(dir, '9-qa-css.css')}
       const c = {...snippet, id: 10, path: join(dir, '10-other.php')}
+      const d = {...snippet, id: 9, path: join(dir, '9-third.js')}
 
-      const kept = (cmd as unknown as {withoutDuplicateIds(s: Snippet[]): Snippet[]}).withoutDuplicateIds([a, b, c])
+      const kept = (cmd as unknown as {withoutDuplicateIds(s: Snippet[]): Snippet[]}).withoutDuplicateIds([a, b, c, d])
 
       expect(kept).toEqual([c])
-      expect((cmd as unknown as PushWithPushSnippet).failedCount).toBe(2)
-      expect(logs.warn).toHaveBeenCalledTimes(2)
+      expect((cmd as unknown as PushWithPushSnippet).failedCount).toBe(3)
+      expect(logs.warn.mock.calls).toEqual([
+        [`Skipping "${a.path}": id 9 is also used by ${b.path}, ${d.path}.`],
+        [`Skipping "${b.path}": id 9 is also used by ${a.path}, ${d.path}.`],
+        [`Skipping "${d.path}": id 9 is also used by ${a.path}, ${b.path}.`],
+      ])
     })
 
     it('returns the existing id when updating an already-linked snippet', async () => {
@@ -541,6 +557,65 @@ describe('snippet push', () => {
     })
   })
 
+  describe('pushSnippet: sidecar id checks', () => {
+    const mine: Snippet = {
+      active: false,
+      code: '<?php echo 1;',
+      id: 3,
+      insertMethod: 'auto',
+      location: 'everywhere',
+      name: 'Mine',
+      path: '',
+      priority: 10,
+      shortcodeAttributes: [],
+      tags: [],
+      type: 'php',
+    }
+
+    function make(idsUnverified: boolean) {
+      writeFileSync(join(dir, '3-mine.php'), '<?php echo 1;')
+      const cmd = new Push([], fakeOclifConfig)
+      const logs = silenceLogs(cmd)
+      const get = vi.fn().mockResolvedValue({id: 3, name: 'Allow smilies', revision: 'r'})
+      const put = vi.fn().mockResolvedValue({})
+      Object.assign(cmd, {idsUnverified, wpClient: {get, post: vi.fn(), put}})
+      return {cmd: cmd as unknown as PushWithPushSnippet, logs, put}
+    }
+
+    it('names the file, the id and both names when refusing an id that may come from another site', async () => {
+      const {cmd, logs, put} = make(true)
+
+      const message =
+        '3-mine.php has id 3, but snippet 3 on this site is "Allow smilies", not "Mine": the id may come from another site. Pass --overwrite to replace it anyway.'
+      await expect(cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).rejects.toThrow(message)
+
+      expect(put).not.toHaveBeenCalled()
+      expect(logs.warn).toHaveBeenCalledWith(`  Failed to push Mine: ${message}`)
+    })
+
+    it('writes over a differently named snippet when the id is known to come from this site', async () => {
+      const {cmd, put} = make(false)
+
+      expect(await cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).toBe(3)
+      expect(put).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/3`, expect.objectContaining({expectedRevision: 'r', name: 'Mine'}))
+    })
+
+    it('pushes a snippet whose name matches the site one even when the id is unverified', async () => {
+      const {cmd, put} = make(true)
+
+      expect(await cmd.pushSnippet({...mine, name: 'Allow smilies', path: join(dir, '3-mine.php')})).toBe(3)
+      expect(put).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/3`, expect.objectContaining({name: 'Allow smilies'}))
+    })
+
+    it('returns the known id on a dry run without a task to report to', async () => {
+      const {cmd, put} = make(true)
+      cmd.dryRun = true
+
+      expect(await cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).toBe(3)
+      expect(put).not.toHaveBeenCalled()
+    })
+  })
+
   describe('pushSnippet payload', () => {
     it('sends every snippet field, strips the PHP opening tag, and records the source path in the description', async () => {
       writeFileSync(join(dir, '8-demo.php'), '<?php echo 1;')
@@ -610,6 +685,55 @@ describe('snippet push', () => {
   })
 
   describe('ensureCanonicalFilename sidecar read errors', () => {
+    const demo: Snippet = {
+      active: false,
+      code: '',
+      insertMethod: 'auto',
+      location: 'everywhere',
+      name: 'demo',
+      path: '',
+      priority: 10,
+      shortcodeAttributes: [],
+      tags: [],
+      type: 'php',
+    }
+
+    it('keeps the sidecar keys it does not know and ends the file with a newline', async () => {
+      writeFileSync(join(dir, 'demo.php'), '<?php echo 1;')
+      writeFileSync(join(dir, 'demo.json'), JSON.stringify({custom: 'kept', name: 'old'}))
+
+      await ensureCanonicalFilename({...demo, path: join(dir, 'demo.php')}, 9, 'demo')
+
+      expect(readFileSync(join(dir, '9-demo.json'), 'utf8')).toBe(JSON.stringify({custom: 'kept', name: 'demo', id: 9, type: 'php'}, null, 2) + '\n')
+      expect(existsSync(join(dir, 'demo.json'))).toBe(false)
+    })
+
+    it('writes the id to the current sidecar, newline-terminated, when the name is already canonical', async () => {
+      writeFileSync(join(dir, '9-demo.php'), '<?php echo 1;')
+
+      await ensureCanonicalFilename({...demo, path: join(dir, '9-demo.php')}, 9, 'demo')
+
+      expect(readFileSync(join(dir, '9-demo.json'), 'utf8')).toBe(JSON.stringify({id: 9, name: 'demo', type: 'php'}, null, 2) + '\n')
+    })
+
+    it('ignores a sidecar that is valid JSON but not an object', async () => {
+      writeFileSync(join(dir, 'demo.php'), '<?php echo 1;')
+      writeFileSync(join(dir, 'demo.json'), JSON.stringify('ab'))
+
+      await ensureCanonicalFilename({...demo, path: join(dir, 'demo.php')}, 9, 'demo')
+
+      expect(readJson(join(dir, '9-demo.json'))).toEqual({id: 9, name: 'demo', type: 'php'})
+    })
+
+    it('rethrows a malformed sidecar instead of overwriting it', async () => {
+      writeFileSync(join(dir, 'demo.php'), '<?php echo 1;')
+      writeFileSync(join(dir, 'demo.json'), '{broken')
+
+      await expect(ensureCanonicalFilename({...demo, path: join(dir, 'demo.php')}, 9, 'demo')).rejects.toThrow(SyntaxError)
+
+      expect(readdirSync(dir).toSorted(byName)).toEqual(['demo.json', 'demo.php'])
+    })
+
     it('rethrows a sidecar read error other than a missing file', async () => {
       writeFileSync(join(dir, 'demo.php'), '<?php echo 1;')
       // A directory where the sidecar should be makes readFile fail with EISDIR, not ENOENT.
@@ -651,13 +775,17 @@ describe('snippet push', () => {
       }
     }
 
-    function makeRunCmd(options: {argv?: string[]; env?: string; existing?: Record<string, unknown>; remote?: Array<Record<string, unknown>>} = {}) {
+    function makeRunCmd(
+      options: {argv?: string[]; env?: string; existing?: Record<string, unknown>; failListing?: number; remote?: Array<Record<string, unknown>>} = {},
+    ) {
       const argv = options.argv ?? []
       const cmd = new TestPush(argv.filter((a) => a === '--no-prune' || a === '--prune'), fakeOclifConfig)
       cmd.setup({rootDir: dir}, makeEnv(options.env ?? 'production', 'https://acme.com'))
       Object.assign(cmd, {dryRun: argv.includes('--dry-run'), overwrite: argv.includes('--overwrite'), yes: argv.includes('--yes')})
       const logs = silenceLogs(cmd)
+      let listings = 0
       const get = vi.fn().mockImplementation(async (url: string) => {
+        if (url === SNIPPETS_ENDPOINT && ++listings === options.failListing) throw new Error('listing down')
         if (url === SNIPPETS_ENDPOINT) return options.remote ?? []
         const found = options.existing?.[url.split('/').pop() ?? '']
         if (found !== undefined) return found
@@ -693,6 +821,18 @@ describe('snippet push', () => {
       expect(logs.log).toHaveBeenCalledWith(`Snippets path: ${join(dir, 'snippets')}`)
       expect(logs.log).toHaveBeenCalledWith('Found 2 snippets to push')
       expect(logs.log).toHaveBeenCalledWith('All snippets pushed.')
+      expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Left'))
+    })
+
+    it('titles each push task with the snippet name', async () => {
+      writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+      const {cmd} = makeRunCmd()
+      const runPushTasks = vi.spyOn(cmd as unknown as {runPushTasks: (items: Snippet[], label: (s: Snippet) => string) => Promise<void>}, 'runPushTasks')
+
+      await cmd.run()
+
+      const [items, label] = runPushTasks.mock.calls[0] ?? []
+      expect(items?.map((item) => label?.(item))).toEqual(['Existing'])
     })
 
     it('prunes site snippets with no local file', async () => {
@@ -820,6 +960,182 @@ describe('snippet push', () => {
       const {cmd} = makeRunCmd()
 
       await expect(cmd.run()).rejects.toThrow(/Error loading snippets/u)
+    })
+
+    describe('prune and site-only report', () => {
+      beforeEach(() => {
+        vi.mocked(isInteractive).mockReturnValue(false)
+        vi.mocked(confirm).mockReset()
+      })
+
+      afterEach(() => {
+        activateExclusions({config: {}, cwd: dir, envName: 'production', honors: false})
+      })
+
+      it('keeps the id a new snippet was created under, and prunes only the others', async () => {
+        writeSnippet('hello', {name: 'Hello', type: 'php'})
+        const {cmd, del, logs} = makeRunCmd({argv: ['--yes', '--prune'], env: 'staging', remote: [{id: 42, name: 'Hello'}, {id: 9, name: 'Gone'}, {id: 10, name: 'Old'}]})
+
+        const result = await cmd.run()
+
+        expect(del.mock.calls).toEqual([[`${SNIPPETS_ENDPOINT}/9`], [`${SNIPPETS_ENDPOINT}/10`]])
+        expect(result.pruned).toEqual([{id: 9, name: 'Gone'}, {id: 10, name: 'Old'}])
+        expect(confirm).not.toHaveBeenCalled()
+        expect(logs.log).toHaveBeenCalledWith('Pruned 2 snippets on https://acme.com not present locally: 9 "Gone", 10 "Old"')
+        expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Left'))
+      })
+
+      it('prunes nothing and says nothing about it when every site snippet is local', async () => {
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        const {cmd, del, logs} = makeRunCmd({argv: ['--yes', '--prune'], env: 'staging', remote: [{id: 7, name: 'Existing'}]})
+
+        const result = await cmd.run()
+
+        expect(result.pruned).toEqual([])
+        expect(del).not.toHaveBeenCalled()
+        expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Prune'))
+        expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Left'))
+      })
+
+      it('lists every site-only snippet it leaves in place, comma separated', async () => {
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        const {cmd, logs} = makeRunCmd({remote: [{id: 9, name: 'Gone'}, {id: 10, name: 'Old'}]})
+
+        await cmd.run()
+
+        expect(logs.log).toHaveBeenCalledWith(
+          'Left 2 site snippets in place, not present locally: 9 "Gone", 10 "Old". Delete them with --prune, or `lps snippet rm <id>`.',
+        )
+      })
+
+      it('warns and still succeeds when the site snippets cannot be listed for the report', async () => {
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        // The first listing is the before-push state, the second the site-only report.
+        const {cmd, logs} = makeRunCmd({failListing: 2})
+
+        const result = await cmd.run()
+
+        expect(result.status).toBe('success')
+        expect(logs.warn).toHaveBeenCalledWith('Could not list the site snippets to report: listing down')
+      })
+
+      it('neither prunes nor reports site-only snippets when a local file could not be read', async () => {
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        writeFileSync(join(dir, 'snippets', '9-gone.php'), '<?php echo 1;')
+        writeFileSync(join(dir, 'snippets', '9-gone.json'), '{broken')
+
+        const report = makeRunCmd({remote: [{id: 9, name: 'Gone'}]})
+        await expect(report.cmd.run()).rejects.toThrow('1 file left out')
+        expect(report.logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Left'))
+
+        const prune = makeRunCmd({argv: ['--yes', '--prune'], remote: [{id: 9, name: 'Gone'}]})
+        await expect(prune.cmd.run()).rejects.toThrow('1 file left out')
+        expect(prune.logs.warn).toHaveBeenCalledWith("Not pruning: 1 local file could not be read, so the site's snippets cannot be compared safely.")
+      })
+
+      it('does not warn about pruning when an unreadable file leaves nothing to prune anyway', async () => {
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        writeFileSync(join(dir, 'snippets', '9-gone.php'), '<?php echo 1;')
+        writeFileSync(join(dir, 'snippets', '9-gone.json'), '{broken')
+        const {cmd, logs} = makeRunCmd({argv: ['--yes', '--prune'], remote: [{id: 7, name: 'Existing'}]})
+
+        await expect(cmd.run()).rejects.toThrow('1 file left out')
+        expect(logs.warn).not.toHaveBeenCalledWith(expect.stringContaining('Not pruning'))
+      })
+
+      it('names the path and the way out when refusing to prune everything', async () => {
+        mkdirSync(join(dir, 'snippets'), {recursive: true})
+        const {cmd} = makeRunCmd({argv: ['--yes', '--prune'], remote: [{id: 9, name: 'Gone'}]})
+
+        await expect(cmd.run()).rejects.toThrow(
+          `Refusing to prune: ${join(dir, 'snippets')} is missing or holds no snippet, so every snippet on https://acme.com would be deleted. Check the path, or push without --prune.`,
+        )
+      })
+
+      it('never prunes nor reports a site snippet whose local file is excluded for this environment', async () => {
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        writeSnippet('5-excluded', {id: 5, name: 'Excluded', type: 'php'})
+        writeFileSync(join(dir, 'snippets', 'notes.txt'), 'no id prefix')
+        activateExclusions({
+          config: {environments: {production: {exclude: ['snippets/5-*', 'snippets/notes.*']}}, rootDir: dir},
+          cwd: dir,
+          envName: 'production',
+          honors: true,
+        })
+        const {cmd, del, logs} = makeRunCmd({argv: ['--yes', '--prune'], remote: [{id: 5, name: 'Excluded'}, {id: 7, name: 'Existing'}, {id: 9, name: 'Gone'}]})
+
+        const result = await cmd.run()
+
+        expect(result.pushed).toEqual([{id: 7, name: 'Existing'}])
+        expect(del.mock.calls).toEqual([[`${SNIPPETS_ENDPOINT}/9`]])
+        expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Left'))
+      })
+
+      it('refuses to prune production without --yes in a non-interactive shell', async () => {
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        const {cmd, del} = makeRunCmd({argv: ['--prune'], remote: [{id: 9, name: 'Gone'}]})
+
+        await expect(cmd.run()).rejects.toThrow(
+          'Pushing would prune 1 site snippet but stdin is not a TTY. Re-run with --yes to confirm, or without --prune.',
+        )
+        expect(del).not.toHaveBeenCalled()
+      })
+
+      it('asks before pruning production at a terminal, and keeps everything on no', async () => {
+        vi.mocked(isInteractive).mockReturnValue(true)
+        vi.mocked(confirm).mockResolvedValue(false)
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        const {cmd, del, logs} = makeRunCmd({argv: ['--prune'], remote: [{id: 9, name: 'Gone'}]})
+
+        const result = await cmd.run()
+
+        expect(confirm).toHaveBeenCalledWith({default: false, message: 'Prune 1 snippet on https://acme.com not present locally: 9 "Gone"?'})
+        expect(result.pruned).toEqual([])
+        expect(del).not.toHaveBeenCalled()
+        expect(logs.log).toHaveBeenCalledWith('Kept the site snippets, nothing pruned.')
+      })
+
+      it('prunes production once the prompt is accepted', async () => {
+        vi.mocked(isInteractive).mockReturnValue(true)
+        vi.mocked(confirm).mockResolvedValue(true)
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        const {cmd, del} = makeRunCmd({argv: ['--prune'], remote: [{id: 9, name: 'Gone'}]})
+
+        const result = await cmd.run()
+
+        expect(del).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/9`)
+        expect(result.pruned).toEqual([{id: 9, name: 'Gone'}])
+      })
+
+      it('prunes a non-production site without asking', async () => {
+        vi.mocked(isInteractive).mockReturnValue(true)
+        writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+        const {cmd, del} = makeRunCmd({argv: ['--prune'], env: 'staging', remote: [{id: 9, name: 'Gone'}]})
+
+        await cmd.run()
+
+        expect(confirm).not.toHaveBeenCalled()
+        expect(del).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/9`)
+      })
+
+      it('trusts a sidecar id once this environment has a snippet snapshot', async () => {
+        await writeSnapshot({afterState: new Map(), beforeState: new Map(), environment: 'production', resource: 'snippet', rootDir: dir})
+        writeSnippet('3-mine', {id: 3, name: 'Mine', type: 'php'})
+        const {cmd, put} = makeRunCmd({argv: ['--no-prune'], existing: {'3': {id: 3, name: 'Allow smilies', revision: 'r'}}})
+
+        await cmd.run()
+
+        expect(put).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/3`, expect.objectContaining({expectedRevision: 'r', name: 'Mine'}))
+      })
+
+      it('renames an updated snippet to the canonical filename of its id', async () => {
+        writeSnippet('mine', {id: 3, name: 'Mine', type: 'php'})
+        const {cmd} = makeRunCmd({argv: ['--no-prune', '--overwrite'], existing: {'3': {id: 3, name: 'Mine', revision: 'r'}}})
+
+        await cmd.run()
+
+        expect(readdirSync(join(dir, 'snippets')).toSorted(byName)).toEqual(['3-mine.json', '3-mine.php'])
+      })
     })
   })
 })

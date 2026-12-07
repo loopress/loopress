@@ -160,6 +160,72 @@ describe('plugin pull', () => {
     expect(logs.log).toHaveBeenCalledWith('[dry-run] Would write 1 plugins to loopress.json')
   })
 
+  it('logs the pull, the untracked plugins, then what it wrote, added and updated', async () => {
+    const {cmd, get, logs} = make(false, {plugins: {woocommerce: '9.4.2'}}, ['--plugin', 'akismet'])
+    get.mockResolvedValue([
+      nativePlugin({plugin: 'woocommerce/woocommerce.php', version: '9.5.0'}),
+      nativePlugin({plugin: 'akismet/akismet.php', version: '5.3.3'}),
+      nativePlugin({plugin: 'hello/hello.php', version: '1.7.2'}),
+    ])
+
+    await cmd.run()
+
+    expect(logs.log.mock.calls.filter(([line]) => !String(line).startsWith('Not in a Git repository'))).toEqual([
+      ['Pulling plugins from https://acme.com'],
+      ['  - Not tracked: hello (add one with `lps plugin pull --plugin <slug>`)'],
+      ['Wrote 2 plugins to loopress.json'],
+      ['  + Added: akismet'],
+      ['  ~ Updated: woocommerce 9.4.2 → 9.5.0'],
+    ])
+    expect(logs.warn).not.toHaveBeenCalled()
+  })
+
+  it('logs what a dry run would write, added and updated', async () => {
+    const {cmd, get, logs} = make(true, {plugins: {woocommerce: '9.4.2'}}, ['--plugin', 'akismet'])
+    get.mockResolvedValue([
+      nativePlugin({plugin: 'woocommerce/woocommerce.php', version: '9.5.0'}),
+      nativePlugin({plugin: 'akismet/akismet.php', version: '5.3.3'}),
+    ])
+
+    await cmd.run()
+
+    expect(logs.log.mock.calls.filter(([line]) => !String(line).startsWith('Not in a Git repository'))).toEqual([
+      ['Pulling plugins from https://acme.com'],
+      ['[dry-run] Would write 2 plugins to loopress.json'],
+      ['  + akismet'],
+      ['  ~ woocommerce (9.4.2 → 9.5.0)'],
+    ])
+  })
+
+  it.each([false, true])('lists every added plugin, comma separated, and warns about nothing (dry run: %s)', async (dryRun) => {
+    const {cmd, get, logs} = make(dryRun, {})
+    get.mockResolvedValue([nativePlugin({plugin: 'akismet/akismet.php'}), nativePlugin({plugin: 'hello/hello.php'})])
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(false)
+    prompts.interactive = true
+    prompts.checkbox.mockResolvedValue(['akismet', 'hello'])
+
+    const result = await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith(dryRun ? '  + akismet, hello' : '  + Added: akismet, hello')
+    expect(logs.warn).not.toHaveBeenCalled()
+    expect(result).toEqual({
+      added: ['akismet', 'hello'],
+      merged: {akismet: '1.0.0', hello: '1.0.0'},
+      status: dryRun ? 'dry-run' : 'success',
+      untracked: [],
+      updated: [],
+    })
+  })
+
+  it.each([false, true])('logs no added line when nothing was added (dry run: %s)', async (dryRun) => {
+    const {cmd, get, logs} = make(dryRun, {plugins: {woocommerce: '9.4.2'}})
+    get.mockResolvedValue([nativePlugin({plugin: 'woocommerce/woocommerce.php', version: '9.4.2'})])
+
+    await cmd.run()
+
+    expect(logs.log).not.toHaveBeenCalledWith(expect.stringMatching(/^ {2}\+/u))
+  })
+
   describe('choosing which plugins to track', () => {
     const site = [
       nativePlugin({plugin: 'woocommerce/woocommerce.php', version: '9.5.0'}),
@@ -188,12 +254,40 @@ describe('plugin pull', () => {
 
       const result = await cmd.run()
 
+      expect(prompts.checkbox).toHaveBeenCalledWith({
+        choices: [
+          {name: 'wordfence 8.0.0', value: 'wordfence'},
+          {name: 'akismet 5.3.3 (inactive)', value: 'akismet'},
+        ],
+        message: 'Which of these plugins should the project track? Leave the ones that only belong on this environment unticked.',
+      })
       const {choices} = prompts.checkbox.mock.calls[0]?.[0] as {choices: Array<{checked?: boolean; value: string}>}
       expect(choices.map((choice) => choice.value)).toEqual(['wordfence', 'akismet'])
       expect(choices.some((choice) => choice.checked)).toBe(false)
       expect(result.untracked).toEqual(['wordfence'])
       const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
       expect(written.plugins).toEqual({akismet: {active: false, version: '5.3.3'}, woocommerce: '9.5.0'})
+    })
+
+    it('does not ask when every installed plugin is already tracked', async () => {
+      prompts.interactive = true
+      const {cmd, get} = make(false, {plugins: {woocommerce: '9.5.0'}})
+      get.mockResolvedValue([site[0]])
+
+      await cmd.run()
+
+      expect(prompts.checkbox).not.toHaveBeenCalled()
+    })
+
+    it('does not ask under --json, even in a terminal', async () => {
+      prompts.interactive = true
+      const {cmd, get} = make(false, {plugins: {woocommerce: '9.5.0'}})
+      vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+      get.mockResolvedValue(site)
+
+      await cmd.run()
+
+      expect(prompts.checkbox).not.toHaveBeenCalled()
     })
 
     it('does not ask with --yes, even in a terminal', async () => {

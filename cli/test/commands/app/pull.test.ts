@@ -73,6 +73,7 @@ describe('app pull', () => {
 
   beforeEach(() => {
     interactive.value = false
+    vi.mocked(confirm).mockReset()
     dir = mkdtempSync(join(tmpdir(), 'lps-app-pull-test-'))
   })
 
@@ -262,6 +263,70 @@ describe('app pull', () => {
 
       expect(existsSync(join(dir, 'obsolete'))).toBe(false)
       expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('Removed 1 local app'))
+    })
+    it('logs where it pulls from and to, each app, and the total; the config ends with a newline', async () => {
+      const {cmd, internals, logs} = makeCmd([dir])
+      internals.wpClient = {get: remote([{committed: true, name: 'search'}], {search: {'assets/app.js': 'x', 'index.html': 'y'}})}
+
+      await cmd.run()
+
+      expect(logs.log.mock.calls.filter(([line]) => !String(line).startsWith('Not in a Git repository'))).toEqual([
+        ['Pulling apps from https://staging.acme.com'],
+        [`Apps path: ${dir}`],
+        ['  search: 2 files (build abc123)'],
+        [`Pulled 1 app to ${dir}`],
+      ])
+      expect(readFileSync(join(dir, 'search', 'loopress.app.json'), 'utf8')).toMatch(/\}\n$/u)
+    })
+
+    it('returns every committed app with no file count on a dry run', async () => {
+      const {cmd, internals} = makeCmd([dir], true)
+      internals.wpClient = {get: remote([{committed: true, name: 'search'}, {committed: true, name: 'shop'}], {})}
+
+      expect(await cmd.run()).toEqual({
+        orphans: [],
+        pulled: [
+          {files: 0, name: 'search'},
+          {files: 0, name: 'shop'},
+        ],
+        status: 'dry-run',
+      })
+    })
+
+    it('fails on an apps path that cannot be listed for a reason other than its absence', async () => {
+      writeFileSync(join(dir, 'not-a-dir'), '')
+      const {cmd, internals} = makeCmd([join(dir, 'not-a-dir')])
+      internals.wpClient = {get: remote([], {})}
+
+      await expect(cmd.run()).rejects.toThrow(/ENOTDIR/u)
+    })
+
+    it('asks nothing when no local app is left over', async () => {
+      interactive.value = true
+      const {cmd, internals, logs} = makeCmd([dir])
+      internals.wpClient = {get: remote([], {})}
+
+      await cmd.run()
+
+      expect(confirm).not.toHaveBeenCalled()
+      expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Removed'))
+    })
+
+    it('names every leftover app in the prompt, accepted by default', async () => {
+      interactive.value = true
+      vi.mocked(confirm).mockResolvedValueOnce(true)
+      for (const name of ['old-a', 'old-b']) {
+        mkdirSync(join(dir, name), {recursive: true})
+        writeFileSync(join(dir, name, 'loopress.app.json'), '{}')
+      }
+
+      const {cmd, internals, logs} = makeCmd([dir])
+      internals.wpClient = {get: remote([], {})}
+
+      await cmd.run()
+
+      expect(confirm).toHaveBeenCalledWith({default: true, message: 'Remove 2 local apps no longer on WordPress: old-a, old-b?'})
+      expect(logs.log).toHaveBeenCalledWith('Removed 2 local apps no longer on WordPress: old-a, old-b')
     })
   })
 })

@@ -178,3 +178,68 @@ describe('plugin status', () => {
     await expect(cmd.run()).rejects.toThrow('server error')
   })
 })
+
+describe('plugin status report', () => {
+  it('lists every kind of drift on its own line, comma separated, then exits 1', async () => {
+    const get = getWith(
+      [
+        native('owned', '1.0.0'),
+        native('owned2', '1.0.0'),
+        native('old', '1.0.0'),
+        native('sleepy', '1.0.0', 'inactive'),
+        native('sleepy2', '1.0.0', 'inactive'),
+        native('awake', '1.0.0'),
+        native('awake2', '1.0.0'),
+        native('dropped', '1.0.0'),
+        native('dropped2', '1.0.0'),
+        native('stray', '1.0.0'),
+        native('stray2', '1.0.0'),
+      ],
+      lockManaging('old', 'sleepy', 'sleepy2', 'awake', 'awake2', 'dropped', 'dropped2'),
+    )
+    const {cmd, logs} = make(
+      {
+        plugins: {
+          awake: {active: false, version: '1.0.0'},
+          awake2: {active: false, version: '1.0.0'},
+          ghost: '1.0.0',
+          ghost2: '1.0.0',
+          old: '2.0.0',
+          owned: '1.0.0',
+          owned2: '1.0.0',
+          sleepy: '1.0.0',
+          sleepy2: '1.0.0',
+        },
+      },
+      get,
+    )
+    const exit = vi.spyOn(cmd, 'exit').mockImplementation(() => {
+      throw new Error('exit')
+    })
+
+    await expect(cmd.run()).rejects.toThrow('exit')
+
+    expect(get).toHaveBeenCalledWith('wp/v2/plugins')
+    expect(exit).toHaveBeenCalledWith(1)
+    expect(logs.log.mock.calls).toEqual([
+      ['Not installed: ghost, ghost2'],
+      ['Installed outside Loopress (run `plugin push --force`): owned, owned2'],
+      ['Version drift: old is 1.0.0, loopress.json pins 2.0.0'],
+      ['Pinned but inactive: sleepy, sleepy2'],
+      ['Pinned inactive but active: awake, awake2'],
+      ['Managed by Loopress but dropped from loopress.json: dropped, dropped2'],
+      ['Active but untracked: stray, stray2'],
+    ])
+  })
+
+  it('prints only the kind of drift found', async () => {
+    const {cmd, logs} = make({plugins: {ghost: '1.0.0'}}, getWith([]))
+    vi.spyOn(cmd, 'exit').mockImplementation(() => {
+      throw new Error('exit')
+    })
+
+    await expect(cmd.run()).rejects.toThrow('exit')
+
+    expect(logs.log.mock.calls).toEqual([['Not installed: ghost']])
+  })
+})

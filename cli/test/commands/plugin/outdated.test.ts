@@ -5,9 +5,27 @@ import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {versionJump} from '../../../src/utils/version.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 
-const {gotFn} = vi.hoisted(() => ({gotFn: vi.fn()}))
+const {gotFn, spinnerLabels} = vi.hoisted(() => ({gotFn: vi.fn(), spinnerLabels: [] as string[]}))
 
 vi.mock('got', () => ({default: gotFn}))
+vi.mock('../../../src/lib/spinner.js', () => ({
+  async withSpinner<T>(label: string, work: () => Promise<T>): Promise<T> {
+    spinnerLabels.push(label)
+    return work()
+  },
+}))
+
+// slug -> a version, 'closed' (removed from WordPress.org) or 'down' (request fails); missing: not listed.
+function mockAnswers(answers: Record<string, string>) {
+  gotFn.mockImplementation((_url: string, opts: {searchParams: Record<string, string>}) => ({
+    async json() {
+      const answer = answers[opts.searchParams['request[slug]'] ?? '']
+      if (answer === 'down') throw new Error('network down')
+      if (answer === 'closed') return {error: 'closed'}
+      return answer ? {version: answer} : {error: 'Plugin not found.'}
+    },
+  }))
+}
 
 // slug -> WordPress.org answer; a missing slug behaves like an unknown plugin.
 function mockWporg(versions: Record<string, string>) {
@@ -30,6 +48,83 @@ describe('plugin outdated', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     process.exitCode = undefined
+    spinnerLabels.length = 0
+  })
+
+  it('prints an aligned table, both summaries, and exits 1', async () => {
+    mockAnswers({akismet: '5.3.3', closedone: 'closed', down: 'down', woocommerce: '10.1.0'})
+    const {cmd, logs} = make({plugins: {akismet: '5.3.3', closedone: '1.0.0', down: '2.0.0', premium: '1.2.3', woocommerce: '9.4.2'}})
+    vi.spyOn(cmd, 'exit').mockImplementation((() => {
+      throw new Error('exit')
+    }))
+
+    await expect(cmd.run()).rejects.toThrow('exit')
+
+    expect(spinnerLabels).toEqual(['Checking plugins'])
+    expect(logs.log.mock.calls).toEqual([
+      ['PLUGIN       CURRENT  LATEST  JUMP'],
+      ['akismet      5.3.3    5.3.3   -'],
+      ['closedone    1.0.0    -       closed'],
+      ['down         2.0.0    -       error'],
+      ['premium      1.2.3    -       unknown'],
+      ['woocommerce  9.4.2    10.1.0  major'],
+      ['\n1 plugin(s) behind WordPress.org.'],
+      ['\n2 plugin(s) closed on WordPress.org or could not be checked.'],
+    ])
+  })
+
+  it('says everything is up to date only when nothing is behind or failed', async () => {
+    mockAnswers({akismet: '5.3.3'})
+    const {cmd, logs} = make({plugins: {akismet: '5.3.3'}})
+    const exit = vi.spyOn(cmd, 'exit')
+
+    await cmd.run()
+
+    expect(logs.log.mock.calls).toEqual([['PLUGIN   CURRENT  LATEST  JUMP'], ['akismet  5.3.3    5.3.3   -'], ['\nAll plugins are up to date.']])
+    expect(exit).not.toHaveBeenCalled()
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('exits 1 on a closed plugin alone, without the outdated summary', async () => {
+    mockAnswers({gone: 'closed'})
+    const {cmd, logs} = make({plugins: {gone: '1.0.0'}})
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+
+    const result = await cmd.run()
+
+    expect(result).toEqual({outdated: 0, plugins: [{current: '1.0.0', jump: null, latest: null, slug: 'gone', status: 'closed'}]})
+    expect(logs.log).toHaveBeenLastCalledWith('\n1 plugin(s) closed on WordPress.org or could not be checked.')
+    expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('behind'))
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('gives only the outdated summary when nothing failed', async () => {
+    mockAnswers({akismet: '5.3.4'})
+    const {cmd, logs} = make({plugins: {akismet: '5.3.3'}})
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenLastCalledWith('\n1 plugin(s) behind WordPress.org.')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('says so when loopress.json has no plugins', async () => {
+    const {cmd, logs} = make({})
+    await cmd.run()
+    expect(logs.log.mock.calls).toEqual([['No plugins in loopress.json.']])
+  })
+
+  it('reads a pin it cannot order, or a "latest" pin of an unlisted plugin, as unknown', async () => {
+    mockAnswers({odd: '1.0.0'})
+    const {cmd} = make({plugins: {missing: 'latest', odd: 'dev-main'}})
+
+    const result = await cmd.run()
+
+    expect(result.plugins).toEqual([
+      {current: 'latest', jump: null, latest: null, slug: 'missing', status: 'unknown'},
+      {current: 'dev-main', jump: null, latest: '1.0.0', slug: 'odd', status: 'unknown'},
+    ])
   })
 
   it('reports nothing and makes no request without plugins', async () => {
