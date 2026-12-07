@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\Infrastructure;
+
+/**
+ * Options the plugin reads on every request, front end included, kept in WordPress's autoload
+ * cache so reading them costs no query. An option missing from the database misses that cache
+ * too, and without a persistent object cache WordPress queries it again on every request: each
+ * one is created up front with its empty value. A row written earlier with autoload off is
+ * rewritten with autoload on.
+ *
+ * Each module adds its own options through the `loopress_autoloaded_options` filter (name =>
+ * empty value), so an edition only creates the options of the features it ships. The work runs
+ * once per set of names: an autoloaded marker holds the last set done.
+ */
+final class AutoloadedOptions
+{
+    public const FILTER = 'loopress_autoloaded_options';
+
+    public const MARKER_OPTION = 'loopress_autoloaded_options';
+
+    public static function ensure(): void
+    {
+        $defaults = self::defaults();
+        $names    = array_keys($defaults);
+        sort($names);
+        $signature = md5(implode(',', $names));
+        if (get_option(self::MARKER_OPTION) === $signature) {
+            return;
+        }
+
+        $autoloaded = wp_load_alloptions();
+        $missing    = new \stdClass();
+        foreach ($defaults as $name => $empty) {
+            if (array_key_exists($name, $autoloaded)) {
+                continue;
+            }
+
+            $value = get_option($name, $missing);
+            if ($value !== $missing) {
+                // update_option() leaves the autoload flag alone when the value is unchanged,
+                // and wp_set_option_autoload_values() needs WordPress 6.4.
+                delete_option($name);
+            }
+            add_option($name, $value === $missing ? $empty : $value, '', true);
+        }
+
+        update_option(self::MARKER_OPTION, $signature, true);
+    }
+
+    /** @return array<string, mixed> */
+    private static function defaults(): array
+    {
+        $defaults = apply_filters(self::FILTER, []);
+        $result   = [];
+        foreach (is_array($defaults) ? $defaults : [] as $name => $empty) {
+            if (is_string($name) && $name !== '') {
+                $result[$name] = $empty;
+            }
+        }
+
+        return $result;
+    }
+}

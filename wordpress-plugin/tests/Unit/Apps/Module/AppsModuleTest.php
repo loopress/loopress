@@ -75,11 +75,22 @@ class AppsModuleTest extends TestCase
         Functions\when('add_shortcode')->alias(static function (string $tag) use (&$tags): void {
             $tags[] = $tag;
         });
+        Functions\when('is_admin')->justReturn(true);
         $this->directory->expects($this->once())->method('ensureExists');
 
         $this->fireAction('init');
 
         $this->assertSame(['loopress_app'], $tags);
+    }
+
+    public function test_init_on_the_front_end_only_creates_the_apps_folder_when_missing(): void
+    {
+        Functions\when('add_shortcode')->justReturn(null);
+        Functions\when('is_admin')->justReturn(false);
+        $this->directory->expects($this->never())->method('ensureExists');
+        $this->directory->expects($this->once())->method('ensureExistsIfMissing');
+
+        $this->fireAction('init');
     }
 
     public function test_the_push_log_knows_the_apps_resource(): void

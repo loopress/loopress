@@ -620,7 +620,7 @@ class ApiFilesControllerTest extends TestCase
         Functions\when('get_option')->justReturn(['hello' => 'expected exactly one class declaration, found none', 'other' => 'boom']);
         Functions\expect('update_option')
             ->once()
-            ->with('loopress_api_load_errors', ['other' => 'boom'], false)
+            ->with('loopress_api_load_errors', ['other' => 'boom'], true)
             ->andReturn(true);
 
         $response = $this->controller->delete_file(RestRequest::with(['filename' => 'hello']));
@@ -876,7 +876,7 @@ class ApiFilesControllerTest extends TestCase
     public function test_push_batch_clears_stale_load_errors_for_pruned_filenames(): void
     {
         Functions\when('get_option')->justReturn(['other' => 'boom', 'stale' => 'expected exactly one class declaration, found none']);
-        Functions\expect('update_option')->once()->with('loopress_api_load_errors', ['other' => 'boom'], false)->andReturn(true);
+        Functions\expect('update_option')->once()->with('loopress_api_load_errors', ['other' => 'boom'], true)->andReturn(true);
 
         $request  = RestRequest::with(['files' => [$this->validFile()], 'prune' => ['stale']]);
         $response = $this->controller->push_batch($request);

@@ -7,6 +7,7 @@ namespace Loopress\Tests\Unit\Settings\RestApi;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\ApiNamespace;
+use Loopress\Infrastructure\AutoloadedOptions;
 use Loopress\Sentry\Consent;
 use Loopress\Update\UsageStats;
 use Loopress\Settings\RestApi\SettingsController;
@@ -34,6 +35,7 @@ class SettingsControllerTest extends TestCase
         Functions\expect('delete_option')->once()->with(Consent::OPTION)->andReturn(true);
         Functions\expect('delete_option')->once()->with(ApiNamespace::OPTION)->andReturn(true);
         Functions\expect('delete_option')->once()->with(UsageStats::OPTION)->andReturn(true);
+        Functions\expect('delete_option')->once()->with(AutoloadedOptions::MARKER_OPTION)->andReturn(true);
 
         $response = $this->controller->reset();
 

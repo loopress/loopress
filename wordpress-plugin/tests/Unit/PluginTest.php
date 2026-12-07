@@ -55,6 +55,8 @@ class PluginTest extends TestCase
         Functions\when('add_shortcode')->justReturn(null);
         Functions\when('update_option')->justReturn(true);
         Functions\when('delete_option')->justReturn(true);
+        Functions\when('add_option')->justReturn(true);
+        Functions\when('wp_load_alloptions')->justReturn([]);
         Functions\when('register_activation_hook')->justReturn(null);
         Functions\when('register_deactivation_hook')->justReturn(null);
     }

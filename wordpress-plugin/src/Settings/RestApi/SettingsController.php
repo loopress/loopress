@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Settings\RestApi;
 
 use Loopress\Api\ApiNamespace;
+use Loopress\Infrastructure\AutoloadedOptions;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use Loopress\Sentry\Consent;
 use Loopress\SiteReport\SiteToken;
@@ -43,6 +44,8 @@ final class SettingsController
         foreach (self::RESETTABLE_OPTIONS as $option) {
             delete_option($option);
         }
+        // Consent::OPTION is one of them: the next request creates it again, undecided.
+        delete_option(AutoloadedOptions::MARKER_OPTION);
 
         return new WP_REST_Response(['reset' => true], 200);
     }

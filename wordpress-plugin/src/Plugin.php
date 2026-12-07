@@ -12,6 +12,7 @@ use Loopress\Contract\Module;
 use Loopress\Form\Infrastructure\WPFormsProvider;
 use Loopress\Form\Module\FormModule;
 use Loopress\Form\Service\FormService;
+use Loopress\Infrastructure\AutoloadedOptions;
 use Loopress\Menu\Module\MenuModule;
 use Loopress\Options\Module\OptionsModule;
 use Loopress\PostTypes\Module\PostTypesModule;
@@ -55,5 +56,8 @@ final class Plugin
             $module = $container->get($moduleClass);
             $module->boot();
         }
+
+        // After boot(): each module adds its options to the filter there.
+        AutoloadedOptions::ensure();
     }
 }

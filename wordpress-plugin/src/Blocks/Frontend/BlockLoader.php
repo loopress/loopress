@@ -41,7 +41,7 @@ final class BlockLoader
         }
 
         // update_option() skips the query when the value is unchanged.
-        update_option(BlocksDirectory::LOAD_ERRORS_OPTION, $errors, false);
+        update_option(BlocksDirectory::LOAD_ERRORS_OPTION, $errors, true);
     }
 
     private function registerOne(string $slug): ?string

@@ -90,6 +90,14 @@ class AppsDirectory
         DirectoryGuard::writeHtaccess($this->path, self::HTACCESS);
     }
 
+    // ensureExists() reads and compares the .htaccess: too much for every front-end request.
+    public function ensureExistsIfMissing(): void
+    {
+        if (!file_exists($this->path . '.htaccess')) {
+            $this->ensureExists();
+        }
+    }
+
     // Apache only; nginx ignores .htaccess, so on nginx the extension allowlist stays the real
     // control and a Content-Security-Policy, if wanted, must go in the server config. nosniff is
     // safe to force here (it never breaks a correctly-typed asset) and stops a mistyped upload

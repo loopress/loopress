@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\PostTypes\Module;
 
 use Loopress\Contract\Module;
+use Loopress\Infrastructure\AutoloadedOptions;
 use Loopress\PostTypes\RestApi\DeclaredTypesController;
 use Loopress\PostTypes\Service\PostMetaService;
 use Loopress\PostTypes\Service\PostTypeService;
@@ -30,6 +31,15 @@ final readonly class PostTypesModule implements Module
 
     public function boot(): void
     {
+        // Read on every request (register() and flushIfNeeded() below).
+        add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [
+            PostTypeService::OPTION       => [],
+            TaxonomyService::OPTION       => [],
+            PostMetaService::OPTION       => [],
+            RoleService::OPTION           => [],
+            PostTypeService::FLUSH_OPTION => 0,
+        ]);
+
         // Priority 9, before the default 10: plugins that read post types during `init` and cache
         // them (Rank Math's labels) see ours. A slug registered earlier is skipped, one registered
         // again later replaces ours: both are reported as a conflict (AbstractDeclaredTypeService::

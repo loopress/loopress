@@ -162,11 +162,12 @@ abstract class AbstractDeclaredTypeService
 
     public function flushIfNeeded(): void
     {
-        if (get_option(self::FLUSH_OPTION) === false) {
+        if (!in_array(get_option(self::FLUSH_OPTION), [1, '1'], true)) {
             return;
         }
 
-        delete_option(self::FLUSH_OPTION);
+        // Reset to 0, not deleted: a missing option costs a query on every request (AutoloadedOptions).
+        update_option(self::FLUSH_OPTION, 0, true);
         flush_rewrite_rules(false);
     }
 
@@ -268,7 +269,7 @@ abstract class AbstractDeclaredTypeService
         ksort($stored);
         update_option($this->option(), $stored, true);
         if ($this->flushesRewriteRules()) {
-            update_option(self::FLUSH_OPTION, 1, false);
+            update_option(self::FLUSH_OPTION, 1, true);
         }
     }
 

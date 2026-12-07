@@ -35,8 +35,13 @@ final readonly class AppsModule implements Module
         add_action('init', function (): void {
             // ensureExists() also runs on rest_api_init (in the controller); repeated here so
             // a Git-based deploy that never calls `lps app push` still gets the anti-listing
-            // index.php and the PHP-off .htaccess under apps/.
-            $this->directory->ensureExists();
+            // index.php and the PHP-off .htaccess under apps/. In wp-admin it also brings an
+            // outdated .htaccess up to date; on the front end, once it exists, one stat only.
+            if (is_admin()) {
+                $this->directory->ensureExists();
+            } else {
+                $this->directory->ensureExistsIfMissing();
+            }
             add_shortcode(AppShortcode::TAG, [$this->shortcode, 'render']);
         });
 
