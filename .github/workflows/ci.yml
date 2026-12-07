@@ -19,8 +19,59 @@ permissions:
   contents: read
 
 jobs:
+  # A PR only runs the jobs its files can affect: a docs-only PR runs nothing, a CLI-only PR
+  # skips the PHP toolchain. A job skipped by `if:` reports as passed. Pushes to main always
+  # run everything. Filters follow the workspace graph: mcp depends on cli, wordpress-plugin
+  # on assets, and the e2e suite runs the CLI against the plugin.
+  changes:
+    name: Detect changed packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      node: ${{ github.event_name == 'push' || steps.filter.outputs.node == 'true' }}
+      cli: ${{ github.event_name == 'push' || steps.filter.outputs.cli == 'true' }}
+      mcp: ${{ github.event_name == 'push' || steps.filter.outputs.mcp == 'true' }}
+      plugin: ${{ github.event_name == 'push' || steps.filter.outputs.plugin == 'true' }}
+      e2e: ${{ github.event_name == 'push' || steps.filter.outputs.e2e == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          # `node` covers what every JS job depends on, `ci` this workflow itself: either one
+          # alone runs everything.
+          filters: |
+            ci: &ci
+              - .github/workflows/ci.yml
+            node: &node
+              - *ci
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - eslint-config/**
+            cli: &cli
+              - *node
+              - cli/**
+            mcp:
+              - *cli
+              - mcp/**
+            plugin: &plugin
+              - *ci
+              - assets/**
+              - wordpress-plugin/**
+            e2e:
+              - *cli
+              - *plugin
+              - e2e/**
+              - playwright.config.ts
+              - eslint.config.js
+              - tsconfig.json
+
   cli-unit:
     name: CLI:Unit tests (Vitest)
+    needs: changes
+    if: needs.changes.outputs.cli == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
@@ -52,6 +103,8 @@ jobs:
 
   mcp-unit:
     name: MCP:Unit tests (Vitest)
+    needs: changes
+    if: needs.changes.outputs.mcp == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
@@ -72,6 +125,8 @@ jobs:
 
   cli-e2e:
     name: CLI:E2E tests (Playwright ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The suite is serial (workers: 1, tests mutate global WordPress state), so the only way to
@@ -212,6 +267,8 @@ jobs:
 
   plugin-php:
     name: Plugin:PHPStan + PHPUnit
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -268,6 +325,8 @@ jobs:
   # behavior changes show up first.
   plugin-php-versions:
     name: Plugin:PHPUnit on PHP ${{ matrix.php }}
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -296,6 +355,8 @@ jobs:
 
   plugin-deptrac:
     name: Plugin:Light/Full boundary (Deptrac)
+    needs: changes
+    if: needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -321,6 +382,8 @@ jobs:
 
   plugin-frontend:
     name: Plugin:Frontend (Vitest)
+    needs: changes
+    if: needs.changes.outputs.node == 'true' || needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
@@ -356,6 +419,8 @@ jobs:
 
   plugin-light-artifact-guard:
     name: Plugin:Loopress Light artifact contains no Composer or Snippets code
+    needs: changes
+    if: needs.changes.outputs.node == 'true' || needs.changes.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
