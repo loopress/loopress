@@ -58,3 +58,12 @@ export function highlightPhp(code: string): PhpToken[] {
     if (last < code.length) tokens.push({ text: code.slice(last), kind: null });
     return tokens;
 }
+
+// Same reasons as the docs (wordpress-plugin/index.mdx, "Status").
+export const NOT_TRACKED = "Loopress can't fingerprint options and theme styles. Other resources can't be compared with their last push "
+    + 'after a site URL change (a clone or a restored database) or a WordPress, Loopress, ACF or WPForms update. The next push takes a new baseline.';
+
+// Every pushed resource has a rollback next to its push: `lps acf push` -> `lps acf rollback`.
+export function rollbackCommand(command: string): string {
+    return command.replace(/ push$/, ' rollback');
+}

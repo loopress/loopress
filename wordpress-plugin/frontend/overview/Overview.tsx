@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardBody, CardHeader, Notice } from '@wordpress/components';
 import { apiFetch } from '../api';
 import { CopyButton, ErrorNotice, Pill, Row, Section, Skeleton, Table } from '../ui';
-import { asList, CELL, MUTED, timeAgo } from '../helpers';
+import { asList, CELL, MUTED, NOT_TRACKED, rollbackCommand, timeAgo } from '../helpers';
 import type { PushEntry, PushedResource, PushSummary } from '../types';
 
 const RECENT = 10;
@@ -13,7 +13,7 @@ function who(entry: PushEntry): string {
 
 function Status({ resource }: Readonly<{ resource: PushedResource }>) {
     if (resource.drift === null) {
-        return <span style={{ color: MUTED }} title="Loopress can't fingerprint this resource">Not tracked</span>;
+        return <span style={{ color: MUTED }} title={NOT_TRACKED}>Not tracked</span>;
     }
     return resource.drift
         ? <Pill tone="warning" title="Changed outside the CLI since the last push">Changed since</Pill>
@@ -85,7 +85,9 @@ export function Overview() {
                 <div style={{ marginBottom: 20 }}>
                     <Notice status="warning" isDismissible={false}>
                         {driftedNames(drifted.map((resource) => resource.label))} changed on this site since the last push,
-                        outside the CLI. Run <code>lps diff</code> to see what, then pull to keep the change or push to undo it.
+                        outside the CLI. Run <code>lps diff</code> to see what, then pull to keep the change, push to undo it,
+                        or put back the version before the last push with{' '}
+                        <code>{drifted.length === 1 ? rollbackCommand(drifted[0].command) : 'lps <resource> rollback'}</code>.
                     </Notice>
                 </div>
             )}
@@ -97,6 +99,7 @@ export function Overview() {
                             <td style={CELL}>
                                 <strong>{resource.label}</strong>
                                 <div style={{ color: MUTED, fontSize: 12 }}><code>{resource.command}</code></div>
+                                <div style={{ color: MUTED, fontSize: 12 }}>Undo with <code>{rollbackCommand(resource.command)}</code></div>
                             </td>
                             <td style={CELL} title={resource.lastPush.at}>
                                 {timeAgo(resource.lastPush.at)}

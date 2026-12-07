@@ -1,10 +1,11 @@
 import { ApiRoutes } from './api-routes/ApiRoutes';
 import { HooksPanel } from './hooks/HooksPanel';
 import { AppsPanel } from './apps/AppsPanel';
+import { BlockTemplatesSection, BlocksSection, PagesSection, PatternsSection, SnippetsSection } from './pushed/PushedSections';
 import { MUTED } from './helpers';
 
-// REST routes, hooks and apps share one lane: code pushed from the repo with `lps`, listed here
-// read-only. One tab for the three instead of three near-identical tabs.
+// Everything pushed from the repo with `lps` that is not configuration, listed here read-only.
+// One tab for all of them instead of near-identical tabs.
 export function CodePanel() {
     return (
         <>
@@ -14,6 +15,11 @@ export function CodePanel() {
             <ApiRoutes />
             <HooksPanel />
             <AppsPanel />
+            <PagesSection />
+            <PatternsSection />
+            <BlockTemplatesSection />
+            <BlocksSection />
+            <SnippetsSection />
         </>
     );
 }

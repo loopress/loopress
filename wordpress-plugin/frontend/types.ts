@@ -187,3 +187,46 @@ export interface SiteReportState {
     // Only in the answer to a save: the first report reached the console, or the api was down.
     result?: 'connected' | 'unreachable';
 }
+
+// Mirrors PagesController's list in the plugin (`lps page list`), without the page HTML used here.
+export interface PushedPage {
+    slug: string;
+    title: string;
+    status: 'draft' | 'publish';
+    link: string;
+}
+
+// Mirrors DeclaredTypesController::list_registered() for patterns (`lps pattern list`).
+export interface RegisteredPattern {
+    slug: string;
+    label: string;
+    managed: boolean;
+    conflict: boolean;
+}
+
+// Mirrors ChildThemeController's GET in the plugin (`lps theme child list`).
+export interface ChildTheme {
+    exists: boolean;
+    active: boolean;
+    stylesheet: string;
+    templates: Array<{ slug: string }>;
+    parts: Array<{ slug: string }>;
+    // Templates and parts edited in the Site Editor: their database copy wins over the pushed file.
+    customized: string[];
+}
+
+// Mirrors BlockFilesController's list in the plugin (`lps block list`).
+export interface PushedBlock {
+    slug: string;
+    files: Record<string, string>;
+    error?: string;
+    runtimeError?: { at: string; message: string };
+}
+
+// Mirrors SnippetData::toArray() in the plugin (`lps snippet list`).
+export interface PushedSnippet {
+    id: number;
+    name: string;
+    type?: string;
+    active: boolean;
+}

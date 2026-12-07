@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { highlightPhp, timeAgo } from './helpers';
+import { highlightPhp, rollbackCommand, timeAgo } from './helpers';
 
 const NOW = Date.parse('2026-10-09T12:00:00Z');
 
@@ -30,5 +30,12 @@ describe('highlightPhp', () => {
         const code = "echo \"return $y\"; /* new class */ $total = 42;";
         expect(kinds(code)).toEqual(['keyword:echo', 'string:"return $y"', 'comment:/* new class */', 'variable:$total', 'number:42']);
         expect(highlightPhp(code).map((t) => t.text).join('')).toBe(code);
+    });
+});
+
+describe('rollbackCommand', () => {
+    test('turns a push command into its rollback', () => {
+        expect(rollbackCommand('lps acf push')).toBe('lps acf rollback');
+        expect(rollbackCommand('lps theme child push')).toBe('lps theme child rollback');
     });
 });

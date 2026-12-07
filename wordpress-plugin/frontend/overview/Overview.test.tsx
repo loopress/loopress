@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '../api';
 import { Overview } from './Overview';
+import { NOT_TRACKED } from '../helpers';
 import type { PushSummary } from '../types';
 
 vi.mock('../api', async (importOriginal) => {
@@ -50,7 +51,9 @@ describe('Overview', () => {
         expect(screen.getByText('lps acf push')).toBeInTheDocument();
         expect(screen.getAllByText('by Site Admin (CI)').length).toBeGreaterThan(0);
         expect(screen.getByText('In sync')).toBeInTheDocument();
-        expect(screen.getByText('Not tracked')).toBeInTheDocument();
+        expect(screen.getByText('Not tracked')).toHaveAttribute('title', NOT_TRACKED);
+        expect(screen.getByText('lps acf rollback')).toBeInTheDocument();
+        expect(screen.getByText('lps option rollback')).toBeInTheDocument();
         expect(screen.queryByText(/changed on this site since the last push/)).toBeNull();
     });
 
@@ -63,7 +66,23 @@ describe('Overview', () => {
         });
 
         expect(screen.getByText('Changed since')).toBeInTheDocument();
-        expect(screen.getByText(/ACF changed on this site since the last push/)).toBeInTheDocument();
+        const banner = screen.getByText(/ACF changed on this site since the last push/);
+        expect(banner).toHaveTextContent('pull to keep the change, push to undo it, or put back the version before the last push with lps acf rollback.');
+    });
+
+    test('names the generic rollback command when several resources drifted', () => {
+        render(<Overview />, {
+            wrapper: wrapperWith({
+                entries: [acfPush],
+                resources: [
+                    { resource: 'acf:push', label: 'ACF', command: 'lps acf push', lastPush: acfPush, drift: true },
+                    { resource: 'theme:child:push', label: 'Block templates', command: 'lps theme child push', lastPush: acfPush, drift: true },
+                ],
+            }),
+        });
+
+        expect(screen.getByText('lps <resource> rollback')).toBeInTheDocument();
+        expect(screen.getByText('lps theme child rollback')).toBeInTheDocument();
     });
 
     test('shows the server message when the push history fails, and tries again on demand', async () => {
