@@ -149,4 +149,17 @@ describe('InstalledPackages', () => {
         expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
     });
+
+    test('offers to try again when the list fails to load', async () => {
+        apiFetchMock.mockImplementation((path: string) =>
+            path === '/composer/outdated' ? Promise.resolve([]) : Promise.reject(new Error('boom')),
+        );
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        render(<QueryClientProvider client={client}><InstalledPackages /></QueryClientProvider>);
+
+        expect(await screen.findByText('Failed to load installed packages.')).toBeInTheDocument();
+        apiFetchMock.mockResolvedValue([]);
+        await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(await screen.findByText(/No packages installed yet/i)).toBeInTheDocument();
+    });
 });
