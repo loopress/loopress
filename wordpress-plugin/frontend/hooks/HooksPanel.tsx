@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../api';
 import { Pill, ResourceSection, Row, SourceDrawer, Table } from '../ui';
-import { CELL, MONO, MUTED, timeAgo } from '../helpers';
+import { asList, CELL, MONO, MUTED, timeAgo } from '../helpers';
 import type { HookBinding, HookFile } from '../types';
 
 function bindingLabel(binding: HookBinding): string {
@@ -17,12 +17,13 @@ export function HooksPanel() {
         queryFn: () => apiFetch<HookFile[]>('/hook-files'),
         staleTime: 30_000,
     });
-    const files = query.data ?? [];
+    const files = asList(query.data);
 
     return (
         <ResourceSection
             title="Hooks"
             query={query}
+            onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
             errorText="Failed to load hooks."
             empty={<>No hook files uploaded yet. Push some with <code>lps hook push</code>.</>}
@@ -37,8 +38,8 @@ export function HooksPanel() {
                             <div><SourceDrawer title={`${file.filename}.php`} content={file.content} /></div>
                         </td>
                         <td style={MONO}>
-                            {file.hooks.length > 0
-                                ? file.hooks.map((binding, i) => (
+                            {asList(file.hooks).length > 0
+                                ? asList(file.hooks).map((binding, i) => (
                                       <div key={i}>
                                           {bindingLabel(binding)}
                                           {binding.nextRun && (

@@ -4,6 +4,7 @@ import { ConfigPanel } from './config/ConfigPanel';
 import { MUTED } from './helpers';
 import { ConflictsBanner } from './overview/ConflictsBanner';
 import { Overview } from './overview/Overview';
+import { TabErrorBoundary } from './ErrorBoundary';
 import { useHashTab } from './useHashTab';
 
 const TABS = [
@@ -29,7 +30,9 @@ export default function LightApp() {
             <TabPanel key={activeTab} tabs={TABS} initialTabName={activeTab} onSelect={onSelect}>
                 {(tab) => (
                     <div style={{ marginTop: 16 }}>
-                        {tab.name === 'config' ? <ConfigPanel /> : <><ConflictsBanner /><Overview /></>}
+                        <TabErrorBoundary key={tab.name}>
+                            {tab.name === 'config' ? <ConfigPanel /> : <><ConflictsBanner /><Overview /></>}
+                        </TabErrorBoundary>
                     </div>
                 )}
             </TabPanel>

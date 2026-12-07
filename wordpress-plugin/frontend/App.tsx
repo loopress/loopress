@@ -11,6 +11,7 @@ import { Overview } from './overview/Overview';
 import { SettingsPanel } from './settings/SettingsPanel';
 import { SentryConsentAlert } from './settings/SentryConsentAlert';
 import { UpdateCheck } from './update/UpdateCheck';
+import { TabErrorBoundary } from './ErrorBoundary';
 import { useHashTab } from './useHashTab';
 
 // No Diagnostics tab: platform and webserver checks live in WordPress's own Site Health
@@ -93,7 +94,9 @@ export default function App() {
             <TabPanel key={activeTab} tabs={TABS} initialTabName={activeTab} onSelect={onSelect}>
                 {(tab) => (
                     <div style={{ marginTop: 16 }}>
-                        {PANELS[tab.name] ?? <><FullIssues /><Overview /></>}
+                        <TabErrorBoundary key={tab.name}>
+                            {PANELS[tab.name] ?? <><FullIssues /><Overview /></>}
+                        </TabErrorBoundary>
                     </div>
                 )}
             </TabPanel>

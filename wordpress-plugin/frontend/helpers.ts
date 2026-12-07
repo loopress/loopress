@@ -25,6 +25,12 @@ export function timeAgo(iso: string, now = Date.now()): string {
     return seconds < 0 ? 'just now' : 'in less than a minute';
 }
 
+// A list from the network, or an empty one when the answer has another shape: one malformed
+// endpoint must not crash the whole panel.
+export function asList<T>(data: T[] | undefined): T[] {
+    return Array.isArray(data) ? data : [];
+}
+
 export type PhpToken = { text: string; kind: 'comment' | 'attribute' | 'string' | 'variable' | 'keyword' | 'tag' | 'number' | null };
 
 // Order matters: a comment or a string swallows whatever looks like code inside it.

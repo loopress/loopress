@@ -101,4 +101,12 @@ describe('HooksPanel', () => {
 
         expect(screen.getByText('next run in 3 hours')).toBeInTheDocument();
     });
+
+    test('survives a file answered without its hooks list', () => {
+        const file = { filename: 'odd', content: '<?php' } as unknown as HookFile;
+        render(<HooksPanel />, { wrapper: wrapperWithFiles([file]) });
+
+        expect(screen.getByText('odd.php')).toBeInTheDocument();
+        expect(screen.getByText('none detected')).toBeInTheDocument();
+    });
 });
