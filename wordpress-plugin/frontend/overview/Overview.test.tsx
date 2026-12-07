@@ -77,4 +77,19 @@ describe('Overview', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(await screen.findByText('Connect your repository')).toBeInTheDocument();
     });
+
+    test('names at most three drifted resources in the banner, then how many more', () => {
+        const labels = ['ACF', 'Menus', 'Roles', 'Post types', 'Taxonomies'];
+        render(<Overview />, {
+            wrapper: wrapperWith({
+                entries: [acfPush],
+                resources: labels.map((label) => ({
+                    resource: `${label}:push`, label, command: 'lps push', lastPush: { ...acfPush, label }, drift: true,
+                })),
+            }),
+        });
+
+        expect(screen.getByText(/^ACF, Menus, Roles and 2 more changed on this site since the last push/)).toBeInTheDocument();
+        expect(screen.getAllByText('Changed since')).toHaveLength(5);
+    });
 });
