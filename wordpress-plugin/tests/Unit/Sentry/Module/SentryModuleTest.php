@@ -31,6 +31,82 @@ class SentryModuleTest extends TestCase
         $this->assertFalse(SentryModule::isOwnEvent($event));
     }
 
+    public function test_ignores_events_raised_in_the_sites_pushed_files_even_when_called_by_the_plugin(): void
+    {
+        $event = Event::createEvent();
+        $event->setExceptions([
+            new ExceptionDataBag(new RuntimeException('boom'), new Stacktrace([
+                new Frame(null, LOOPRESS_PLUGIN_PATH . 'loopress.php', 10),
+                new Frame('load', LOOPRESS_PLUGIN_PATH . 'src/Infrastructure/AbstractFileLoader.php', 60),
+                new Frame(null, '/var/www/html/wp-content/loopress/hooks/Checkout.php', 12),
+            ])),
+        ]);
+
+        $this->assertFalse(SentryModule::isOwnEvent($event));
+    }
+
+    public function test_reports_events_raised_in_the_plugins_vendor_code(): void
+    {
+        $event = $this->eventWithFrameFile(LOOPRESS_PLUGIN_PATH . 'vendor/php-di/php-di/src/Container.php');
+
+        $this->assertTrue(SentryModule::isOwnEvent($event));
+    }
+
+    public function test_ignores_events_when_any_chained_exception_was_raised_outside_the_plugin(): void
+    {
+        $event = Event::createEvent();
+        $event->setExceptions([
+            new ExceptionDataBag(new RuntimeException('inner'), new Stacktrace([
+                new Frame(null, '/var/www/html/wp-content/loopress/api/v1/orders.php', 3),
+            ])),
+            new ExceptionDataBag(new RuntimeException('outer'), new Stacktrace([
+                new Frame(null, LOOPRESS_PLUGIN_PATH . 'src/Api/Loader.php', 8),
+            ])),
+        ]);
+
+        $this->assertFalse(SentryModule::isOwnEvent($event));
+    }
+
+    public function test_scrub_drops_frame_vars_context_lines_and_absolute_paths(): void
+    {
+        $frame = new Frame(
+            'post',
+            LOOPRESS_PLUGIN_PATH . 'src/SiteReport/ReportSender.php',
+            42,
+            'Loopress\\SiteReport\\ReportSender::post',
+            LOOPRESS_PLUGIN_PATH . 'src/SiteReport/ReportSender.php',
+            ['token' => 'lps_secret_token']
+        );
+        $frame->setPreContext(['$token = get_option("secret");']);
+        $frame->setContextLine('wp_remote_post($url, $token);');
+        $frame->setPostContext(['return;']);
+        $other = new Frame(null, '/home/acme-hosting/public_html/wp-content/loopress/hooks/Foo.php', 7, null, '/home/acme-hosting/public_html/wp-content/loopress/hooks/Foo.php');
+        $event = Event::createEvent();
+        $event->setExceptions([new ExceptionDataBag(new RuntimeException('boom'), new Stacktrace([$other, $frame]))]);
+        $event->setStacktrace(new Stacktrace([$frame]));
+
+        $scrubbed = SentryModule::scrub($event);
+
+        $frames = [
+            ...($scrubbed->getExceptions()[0]->getStacktrace()?->getFrames() ?? []),
+            ...($scrubbed->getStacktrace()?->getFrames() ?? []),
+        ];
+        $this->assertCount(3, $frames);
+        foreach ($frames as $scrubbedFrame) {
+            $this->assertSame([], $scrubbedFrame->getVars());
+            $this->assertSame([], $scrubbedFrame->getPreContext());
+            $this->assertNull($scrubbedFrame->getContextLine());
+            $this->assertSame([], $scrubbedFrame->getPostContext());
+            $this->assertStringStartsNotWith('/', $scrubbedFrame->getFile());
+            $this->assertStringStartsNotWith('/', (string) $scrubbedFrame->getAbsoluteFilePath());
+            $this->assertStringNotContainsString('acme-hosting', $scrubbedFrame->getFile());
+            $this->assertStringNotContainsString('acme-hosting', (string) $scrubbedFrame->getAbsoluteFilePath());
+        }
+        $this->assertStringEndsWith('ReportSender.php', $frames[1]->getFile());
+        $this->assertSame(42, $frames[1]->getLine());
+        $this->assertSame('post', $frames[1]->getFunctionName());
+    }
+
     public function test_ignores_exceptions_with_no_stacktrace(): void
     {
         $event = Event::createEvent();
