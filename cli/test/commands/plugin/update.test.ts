@@ -124,7 +124,7 @@ describe('plugin update', () => {
     mockWporg({akismet: ['5.3.4', '5.3.3']})
     await make({plugins: {akismet: '5.3.3'}}).run()
     expect(gotFn.mock.calls[0]?.[1]).toMatchObject({searchParams: {'request[slug]': 'akismet'}})
-    expect(gotFn.mock.calls[0]?.[1].searchParams).not.toHaveProperty('request[fields][versions]')
+    expect((gotFn.mock.calls[0]?.[1] as {searchParams: Record<string, string>}).searchParams).not.toHaveProperty('request[fields][versions]')
   })
 
   it.each([
@@ -228,7 +228,7 @@ describe('pickUpdate', () => {
   })
 
   it('keeps the first of two equal versions and reads a missing list as empty', () => {
-    expect(pickUpdate('9.4.2', '9.5.0', {'9.4.5': '', '9.4.5.0': ''}, 'patch')).toBe('9.4.5')
+    expect(pickUpdate('9.4.2', '9.5.0', {'9.4.5': '', '9.4.05': ''}, 'patch')).toBe('9.4.5')
     expect(pickUpdate('9.4.2', '9.4.3', null, 'patch')).toBe('9.4.3')
   })
 

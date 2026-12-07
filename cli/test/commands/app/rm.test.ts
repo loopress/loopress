@@ -83,4 +83,38 @@ describe('app remove', () => {
     expect(del).not.toHaveBeenCalled()
     expect(result).toMatchObject({deleted: false, status: 'aborted'})
   })
+  it('names the app and the site in every message', async () => {
+    const dry = makeCmd({dryRun: true})
+    await dry.cmd.run()
+    expect(dry.logs.log.mock.calls).toEqual([['[dry-run] Would delete app "search" from https://staging.acme.com']])
+
+    interactive.value = true
+    vi.mocked(confirm).mockResolvedValueOnce(false)
+    const declined = makeCmd()
+    await declined.cmd.run()
+    expect(confirm).toHaveBeenCalledWith({default: false, message: 'Delete app "search" from https://staging.acme.com?'})
+    expect(declined.logs.log.mock.calls).toEqual([['Aborted.']])
+  })
+
+  it('asks about a removal on production at a terminal, and deletes once both prompts are accepted', async () => {
+    interactive.value = true
+    vi.mocked(confirm).mockResolvedValue(true)
+    const {cmd, del, logs} = makeCmd({env: makeEnv('production', 'https://acme.com')})
+
+    await cmd.run()
+
+    expect(vi.mocked(confirm).mock.calls.map(([options]) => options.message)).toEqual(['Remove from production (https://acme.com)?', 'Delete app "search" from https://acme.com?'])
+    expect(del).toHaveBeenCalledWith('loopress/v1/apps/search')
+    expect(logs.log).toHaveBeenCalledWith('Removed app "search" from https://acme.com')
+  })
+
+  it('does not ask with --yes at a terminal', async () => {
+    interactive.value = true
+    const {cmd, del} = makeCmd({yes: true})
+
+    await cmd.run()
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(del).toHaveBeenCalled()
+  })
 })

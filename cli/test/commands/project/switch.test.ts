@@ -67,4 +67,27 @@ describe('project switch', () => {
     expect(setCurrent).toHaveBeenCalledWith('id-beta')
     expect(log).toHaveBeenCalledWith('✓ Switched to "beta"')
   })
+  it('prompts with no default when no project is current, and names an unknown pick by its id', async () => {
+    vi.spyOn(configManager, 'listProjects').mockReturnValue([
+      makeListedProject('id-acme', 'acme', {}),
+      makeListedProject('id-beta', 'beta', {}),
+    ])
+    vi.spyOn(configManager, 'setCurrent').mockImplementation(() => {})
+    vi.mocked(select).mockResolvedValueOnce('id-gone')
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    const options = vi.mocked(select).mock.calls[0]?.[0]
+    expect(options).toEqual({
+      choices: [
+        {name: 'acme', value: 'id-acme'},
+        {name: 'beta', value: 'id-beta'},
+      ],
+      message: 'Select project',
+    })
+    expect(options).not.toHaveProperty('default')
+    expect(log).toHaveBeenCalledWith('✓ Switched to "id-gone"')
+  })
 })

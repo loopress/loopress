@@ -624,7 +624,7 @@ describe('plugin audit', () => {
       await expect(make({plugins: {x: '1.0.0'}}).cmd.run()).rejects.toMatchObject({cause: down})
     })
 
-    function abandonedAt(lastUpdated: string, now: number) {
+    async function abandonedAt(lastUpdated: string, now: number) {
       vi.spyOn(Date, 'now').mockReturnValue(now)
       mockGot({vuln: () => ({data: {vulnerability: []}}), wporg: {last_updated: lastUpdated, version: '1.0.0'}})
       return make({plugins: {x: '1.0.0'}}).cmd.run().then((r) => r.health.map((h) => h.message))

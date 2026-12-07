@@ -92,7 +92,25 @@ describe('project export', () => {
   })
 
   it('requires --env', async () => {
-    await expect(exported([])).rejects.toThrow(/Pass --env/u)
+    await expect(exported([])).rejects.toThrow('Pass --env to pick the environment to export. Available: local, production, staging')
+  })
+
+  it('warns on stderr about the credential only when stdout is a terminal', async () => {
+    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    const tty = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY')
+    try {
+      Object.defineProperty(process.stdout, 'isTTY', {configurable: true, value: true})
+      await exported(['--env', 'staging'])
+      expect(stderr.mock.calls).toEqual([['Warning: this output contains a credential. Pipe it to your CI secret store, do not paste it anywhere else.\n']])
+
+      stderr.mockClear()
+      Object.defineProperty(process.stdout, 'isTTY', {configurable: true, value: false})
+      await exported(['--env', 'staging'])
+      expect(stderr).not.toHaveBeenCalled()
+    } finally {
+      if (tty) Object.defineProperty(process.stdout, 'isTTY', tty)
+      else Reflect.deleteProperty(process.stdout, 'isTTY')
+    }
   })
 
   it('prints appPassword, and reads a legacy config that only has token', async () => {

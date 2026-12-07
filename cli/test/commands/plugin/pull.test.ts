@@ -197,14 +197,13 @@ describe('plugin pull', () => {
     ])
   })
 
-  it('logs no added line when nothing was added', async () => {
-    for (const dryRun of [false, true]) {
-      const {cmd, get, logs} = make(dryRun, {plugins: {woocommerce: '9.4.2'}})
-      get.mockResolvedValue([nativePlugin({plugin: 'woocommerce/woocommerce.php', version: '9.4.2'})])
-      // eslint-disable-next-line no-await-in-loop
-      await cmd.run()
-      expect(logs.log).not.toHaveBeenCalledWith(expect.stringMatching(/^ {2}\+/u))
-    }
+  it.each([false, true])('logs no added line when nothing was added (dry run: %s)', async (dryRun) => {
+    const {cmd, get, logs} = make(dryRun, {plugins: {woocommerce: '9.4.2'}})
+    get.mockResolvedValue([nativePlugin({plugin: 'woocommerce/woocommerce.php', version: '9.4.2'})])
+
+    await cmd.run()
+
+    expect(logs.log).not.toHaveBeenCalledWith(expect.stringMatching(/^ {2}\+/u))
   })
 
   describe('choosing which plugins to track', () => {

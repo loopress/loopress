@@ -159,4 +159,24 @@ describe('project remove', () => {
       'acme is linked to the console. This project still receives reports from CI and the plugin. Delete it in the console: https://console.loopress.dev/projects/api-1',
     )
   })
+  it('names only the linked projects it touched, an environment removal included', async () => {
+    vi.spyOn(configManager, 'listProjects').mockReturnValue([
+      {...makeListedProject('id-acme', 'acme', {production: makeEnv('production')}), apiProjectId: 'api-1'},
+      {...makeListedProject('id-beta', 'beta', {production: makeEnv('production')}), apiProjectId: 'api-2'},
+    ])
+    vi.spyOn(configManager, 'listEnvironments').mockImplementation((projectId: string) => [
+      makeListedEnv('production', projectId === 'id-acme' ? 'https://acme.com' : 'https://beta.com'),
+    ])
+    vi.spyOn(configManager, 'removeEnvironment').mockImplementation(() => {})
+    vi.mocked(checkbox).mockResolvedValue(['1'])
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    expect(log.mock.calls).toEqual([
+      ['✓ Removed: acme/production'],
+      ['acme is linked to the console. This project still receives reports from CI and the plugin. Delete it in the console: https://console.loopress.dev/projects/api-1'],
+    ])
+  })
 })

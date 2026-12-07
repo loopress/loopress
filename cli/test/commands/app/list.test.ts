@@ -71,4 +71,28 @@ describe('app list', () => {
 
     expect(result).toEqual(apps)
   })
+  it.each([
+    [0, '0 B'],
+    [1023, '1023 B'],
+    [1024, '1.0 KB'],
+    [1024 * 1024 - 1, '1024.0 KB'],
+    [1024 * 1024, '1.00 MB'],
+    [3 * 1024 * 1024 + 512 * 1024, '3.50 MB'],
+  ])('prints %i bytes as %s', async (totalBytes, size) => {
+    const {cmd, logs} = makeCmd([])
+    ;(cmd as unknown as ListWithWpClient).wpClient = {get: vi.fn().mockResolvedValueOnce([{...committedApp, fileCount: 1, totalBytes}])}
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith(`     Files:  1 file, ${size}`)
+  })
+
+  it('prints an unknown build and no deploy line when the site gives neither', async () => {
+    const {cmd, logs} = makeCmd([])
+    ;(cmd as unknown as ListWithWpClient).wpClient = {get: vi.fn().mockResolvedValueOnce([{...committedApp, buildId: null, deployedAt: null}])}
+
+    await cmd.run()
+
+    expect(logs.log.mock.calls).toEqual([['Apps (1):'], ['  search'], ['     Build:  (unknown)'], ['     Files:  3 files, 2.5 KB']])
+  })
 })
