@@ -52,29 +52,40 @@ final readonly class UninstallNoticeModule implements Module
     // Null when wp-content/loopress/ holds nothing uninstall.php would delete that a push wrote.
     public function message(): ?string
     {
+        $api    = count($this->api->listSlugs());
+        $hooks  = count($this->hooks->listSlugs());
+        $blocks = count($this->blocks->listSlugs());
+        $apps   = count($this->apps->listAppNames());
+
         $parts = array_values(array_filter([
-            $this->quantity(count($this->api->listSlugs()), 'API route', 'API routes'),
-            $this->quantity(count($this->hooks->listSlugs()), 'hook', 'hooks'),
-            $this->quantity(count($this->blocks->listSlugs()), 'block', 'blocks'),
-            $this->quantity(count($this->apps->listAppNames()), 'app', 'apps'),
-            is_dir(WP_CONTENT_DIR . '/loopress/vendor') ? 'the Composer vendor folder' : null,
+            /* translators: %d: number of API route files */
+            $api === 0 ? null : sprintf(_n('%d API route', '%d API routes', $api, 'loopress'), $api),
+            /* translators: %d: number of hook files */
+            $hooks === 0 ? null : sprintf(_n('%d hook', '%d hooks', $hooks, 'loopress'), $hooks),
+            /* translators: %d: number of dynamic blocks */
+            $blocks === 0 ? null : sprintf(_n('%d block', '%d blocks', $blocks, 'loopress'), $blocks),
+            /* translators: %d: number of apps */
+            $apps === 0 ? null : sprintf(_n('%d app', '%d apps', $apps, 'loopress'), $apps),
+            is_dir(WP_CONTENT_DIR . '/loopress/vendor') ? __('the Composer vendor folder', 'loopress') : null,
         ], static fn(?string $part): bool => $part !== null));
         if ($parts === []) {
             return null;
         }
 
         $last = array_pop($parts);
-        $list = $parts === [] ? $last : implode(', ', $parts) . ' and ' . $last;
+        $list = $parts === []
+            ? $last
+            : sprintf(
+                /* translators: 1: comma-separated items, 2: the last item */
+                __('%1$s and %2$s', 'loopress'),
+                implode(__(', ', 'loopress'), $parts),
+                $last,
+            );
 
         return sprintf(
             /* translators: %s: what is deleted, e.g. "3 API routes, 2 hooks and the Composer vendor folder" */
             __('Deleting Loopress also deletes %s from wp-content/loopress/. Push again from Git to restore them.', 'loopress'),
             $list,
         );
-    }
-
-    private function quantity(int $count, string $singular, string $plural): ?string
-    {
-        return $count === 0 ? null : $count . ' ' . ($count === 1 ? $singular : $plural);
     }
 }
