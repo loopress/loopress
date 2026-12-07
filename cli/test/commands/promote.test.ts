@@ -341,13 +341,19 @@ describe('promote', () => {
 
     it('removes the scratch directory when the copy fails', async () => {
       cwd = join(project, 'missing')
-      const scratches = () => readdirSync(tmpdir()).filter((name) => name.startsWith('lps-promote-') && !name.startsWith('lps-promote-test-'))
-      const before = scratches()
+      // A temporary root of its own: parallel workers can't add or remove scratch directories in it.
+      const root = join(project, 'tmp')
+      mkdirSync(root)
+      vi.stubEnv('TMPDIR', root)
       const {cmd} = make(['staging', 'production', '--dry-run'])
 
-      await expect(cmd.run()).rejects.toThrow(/ENOENT/u)
-      expect(scratches()).toEqual(before)
-      expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+      try {
+        await expect(cmd.run()).rejects.toThrow(/ENOENT/u)
+        expect(readdirSync(root)).toEqual([])
+        expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+      } finally {
+        vi.unstubAllEnvs()
+      }
     })
   })
 })
