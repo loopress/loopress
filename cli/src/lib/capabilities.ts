@@ -82,7 +82,8 @@ const needsModule =
 // `version`: the ACF loaded on the site. One older than 6.1 is loaded but lacks the API the plugin
 // syncs through.
 function missingAcf(version: null | string | undefined): MissingIntegration {
-  if (typeof version === 'string') return {fix: 'Update ACF to 6.1 or later', reason: `ACF 6.1 or later is required, the site runs ${version}`}
+  // `plugins` too: a push that updates ACF earlier in the run lets the ACF step through.
+  if (typeof version === 'string') return {fix: 'Update ACF to 6.1 or later', plugins: ['advanced-custom-fields'], reason: `ACF 6.1 or later is required, the site runs ${version}`}
   return {plugins: ['advanced-custom-fields'], reason: 'ACF is not active'}
 }
 

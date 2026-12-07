@@ -95,7 +95,7 @@ describe('missingIntegration', () => {
     const old = makeCapabilities({integrations: {acf: false, acfVersion: '6.0.7'}})
     const missing = missingIntegration('acf', old)
 
-    expect(missing).toEqual({fix: 'Update ACF to 6.1 or later', reason: 'ACF 6.1 or later is required, the site runs 6.0.7'})
+    expect(missing).toEqual({fix: 'Update ACF to 6.1 or later', plugins: ['advanced-custom-fields'], reason: 'ACF 6.1 or later is required, the site runs 6.0.7'})
     expect(missing && integrationFix(missing, ['advanced-custom-fields'])).toBe('Update ACF to 6.1 or later')
   })
 
