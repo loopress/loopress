@@ -591,6 +591,62 @@ class ApiDirectoryTest extends TestCase
         $this->assertSame([], glob(WP_CONTENT_DIR . '/loopress/api.old-*'));
     }
 
+    public function test_exclusively_refuses_the_write_when_the_backup_cannot_be_restored(): void
+    {
+        $filesystem = $this->getMockBuilder(Filesystem::class)->onlyMethods(['rename'])->getMock();
+        $filesystem->method('rename')->willThrowException(new IOException('simulated permission error'));
+        $this->interruptSwap(new ApiDirectory());
+        $directory = new ApiDirectory($filesystem);
+        $backups   = glob(WP_CONTENT_DIR . '/loopress/api.old-*');
+        $this->assertIsArray($backups);
+        $this->assertCount(1, $backups);
+
+        $ran    = false;
+        $thrown = null;
+        try {
+            $directory->exclusively(static function () use (&$ran): void {
+                $ran = true;
+            });
+        } catch (\RuntimeException $e) {
+            $thrown = $e;
+        }
+
+        $this->assertFalse($ran, 'the writer must not start');
+        $this->assertNotNull($thrown);
+        $this->assertStringContainsString(basename($backups[0]), $thrown->getMessage());
+        $this->assertSame($backups, glob(WP_CONTENT_DIR . '/loopress/api.old-*'), 'the backup stays');
+        $this->assertDirectoryDoesNotExist($this->apiPath());
+
+        // The lock is released, so the next request can still restore it.
+        $this->assertNotNull((new ApiDirectory())->restoreInterruptedSwap());
+    }
+
+    public function test_ensureExists_raises_no_warning_while_another_process_holds_the_lock(): void
+    {
+        $directory = new ApiDirectory();
+        $this->interruptSwap($directory);
+
+        $push = fopen(WP_CONTENT_DIR . '/loopress/api.lock', 'c');
+        $this->assertNotFalse($push);
+        $this->assertTrue(flock($push, LOCK_EX));
+
+        $warnings = [];
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- catches the warning under test, restored below
+        set_error_handler(static function (int $errno, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+            return true;
+        });
+        try {
+            $directory->ensureExists();
+        } finally {
+            restore_error_handler();
+            fclose($push);
+        }
+
+        $this->assertSame([], $warnings);
+        $this->assertDirectoryDoesNotExist($this->apiPath());
+    }
+
     /**
      * @param string[] $values
      * @return string[]

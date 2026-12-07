@@ -98,14 +98,33 @@ abstract class AbstractFilesDirectory
         $this->lockHeld = true;
         try {
             // A writer must never start from an empty live directory that a crashed swap left
-            // behind: its write would create a fresh one and strand the backup.
+            // behind: its write would create a fresh one and strand the backup, and a batch
+            // seeded from it would drop every file it does not touch.
             $this->restoreLocked();
+            $this->assertNoStrandedBackup();
 
             return $work();
         } finally {
             $this->lockHeld = false;
             $this->releaseLock($handle);
         }
+    }
+
+    // Called under the lock, after the restore: a backup still waiting next to a missing live
+    // directory means the restore failed (a permission, a full disk). Refuse the write rather
+    // than build on an empty directory; the files stay in the backup for a person to move back.
+    private function assertNoStrandedBackup(): void
+    {
+        $backups = $this->backupDirectories();
+        if (is_dir($this->path) || $backups === []) {
+            return;
+        }
+
+        throw new \RuntimeException(esc_html(sprintf(
+            'An earlier push to %1$s/ was interrupted and its backup %2$s could not be moved back. Nothing was written. Rename %2$s to %1$s on the server, then push again.',
+            static::SUBDIR,
+            basename(end($backups)),
+        )));
     }
 
     private function lockPath(): string
@@ -186,6 +205,12 @@ abstract class AbstractFilesDirectory
     {
         if (!is_dir($this->path)) {
             $this->createMissingDirectory();
+        }
+
+        // Still missing when another process holds the lock or a backup awaits its restore:
+        // nothing to guard yet, and writing into it would only raise a PHP warning.
+        if (!is_dir($this->path)) {
+            return;
         }
 
         // Trivial static content, no concurrent-write concern unlike write() below: a plain
