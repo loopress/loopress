@@ -692,4 +692,99 @@ describe('push', () => {
       expect(confirm).not.toHaveBeenCalled()
     })
   })
+
+  describe('mutation gaps', () => {
+    it('rejects an unknown --skip resource, naming the flag', async () => {
+      const {cmd} = make({argv: ['--skip', 'nope']})
+
+      await expect(cmd.run()).rejects.toThrow('Unknown resource "nope" in --skip.')
+    })
+
+    it('refuses a plugin in composer.json when only composer is selected', async () => {
+      writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '5.3.3'}}))
+      const {cmd} = make({argv: ['--only', 'composer']})
+
+      await expect(cmd.run()).rejects.toThrow('"akismet": {"version": "5.3.3", "active": true}')
+    })
+
+    it('says "some steps were" refused when several prunes were refused', async () => {
+      vi.mocked(fakeOclifConfig.runCommand)
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce(new PruneRefusedError('Refusing to prune: x.'))
+        .mockRejectedValueOnce(new PruneRefusedError('Refusing to prune: y.'))
+        .mockResolvedValue({})
+      const {cmd} = make()
+
+      await expect(cmd.run()).rejects.toThrow(/^The rest was pushed, but some steps were refused:\n {2}post types: Refusing to prune: x\.\n {2}taxonomies: Refusing to prune: y\.$/u)
+    })
+
+    it('says "a step was" refused for a single refused prune', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValueOnce({}).mockRejectedValueOnce(new PruneRefusedError('Refusing to prune: x.')).mockResolvedValue({})
+      const {cmd} = make()
+
+      await expect(cmd.run()).rejects.toThrow(/^The rest was pushed, but a step was refused:\n {2}post types: Refusing to prune: x\.$/u)
+    })
+
+    it('still warns about the unsupported steps it skipped when a prune was refused', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValueOnce({}).mockRejectedValueOnce(new PruneRefusedError('Refusing to prune: x.')).mockResolvedValue({})
+      const {cmd, logs} = make({argv: ['--skip-unsupported'], capabilities: makeCapabilities({integrations: {snippets: false}})})
+
+      await expect(cmd.run()).rejects.toThrow(/a step was refused/u)
+      expect(logs.warn).toHaveBeenCalledWith(expect.stringMatching(/snippets: no supported snippet plugin is active on staging/u))
+    })
+
+    it('lets a plugin-backed step through when any one of its plugins is pinned active', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd} = make({capabilities: makeCapabilities({integrations: {snippets: false}}), localConfig: {plugins: {'code-snippets': '3.6.8'}}})
+
+      await cmd.run()
+
+      expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).toContain('snippet:push')
+    })
+
+    it('refuses templates and parts on a site without the pages module', async () => {
+      const {cmd} = make({capabilities: makeCapabilities({resources: makeCapabilities().resources.filter((resource) => resource !== 'pages')})})
+
+      await expect(cmd.run()).rejects.toThrow(/templates and parts: /u)
+    })
+
+    it('skips plugins and composer on Light when the project declares no plugin and has no composer.json', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      for (const dir of ['acf', 'forms', 'snippets', 'hooks', 'blocks', 'routes', 'patterns', 'pages', 'theme']) rmSync(join(projectDir, dir), {force: true, recursive: true})
+      const {cmd, logs} = make({capabilities: makeLightCapabilities(), localConfig: {}})
+
+      const {results} = await cmd.run()
+
+      expect(results.find((r) => r.label === 'composer')).toEqual({label: 'composer', status: 'skipped'})
+      expect(logs.log).toHaveBeenCalledWith('\n→ composer: plugins and Composer need Loopress Full, skipped')
+    })
+
+    it('refuses a plugin in composer.json when only plugins are selected', async () => {
+      writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '5.3.3'}}))
+      const {cmd} = make({argv: ['--only', 'plugin']})
+
+      await expect(cmd.run()).rejects.toThrow('"akismet": {"version": "5.3.3", "active": true}')
+    })
+
+    it('says a resource the project does not use is not configured', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      rmSync(join(projectDir, 'snippets'), {force: true, recursive: true})
+      const {cmd, logs} = make()
+
+      await cmd.run()
+
+      expect(logs.log).toHaveBeenCalledWith('\n→ snippets: not configured, skipped')
+    })
+
+    it('reports Global Styles skipped on a classic theme', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      themes.value = [{status: 'active', stylesheet: 'storefront', theme_supports: {}}]
+      const {cmd} = make()
+
+      const {results} = await cmd.run()
+
+      expect(results.find((r) => r.label === 'Global Styles')?.status).toBe('skipped')
+    })
+  })
+
 })

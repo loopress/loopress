@@ -1,3 +1,4 @@
+import {ux} from '@oclif/core'
 import {afterEach, assert, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import List from '../../../src/commands/option/list.js'
@@ -223,6 +224,10 @@ describe('option list', () => {
       else process.env.COLUMNS = previous
     })
 
+    function stubStdoutColumns(columns: number | undefined): void {
+      Object.defineProperty(process.stdout, 'columns', {configurable: true, value: columns, writable: true})
+    }
+
     async function tableWidth(argv: string[] = []): Promise<number> {
       const {cmd, logs} = makeCmd(argv)
       ;(cmd as unknown as ListWithWpClient).wpClient = {get: vi.fn().mockResolvedValueOnce([option])}
@@ -240,11 +245,106 @@ describe('option list', () => {
       expect(process.env.COLUMNS).toBeUndefined()
     })
 
+    it.each([
+      [[], '120', 114],
+      [['--no-core'], '120', 116],
+      [[], '200', 197],
+      [['--no-core'], '200', 196],
+    ])('fills a COLUMNS set without a terminal exactly (%j, %s columns)', async (argv, columns, expected) => {
+      process.env.COLUMNS = columns
+
+      expect(await tableWidth(argv)).toBe(expected)
+    })
+
+    it('sizes against a real terminal, leaving COLUMNS unset', async () => {
+      delete process.env.COLUMNS
+      stubStdoutColumns(100)
+
+      try {
+        expect(await tableWidth()).toBe(96)
+        expect(process.env.COLUMNS).toBeUndefined()
+      } finally {
+        stubStdoutColumns(undefined)
+      }
+    })
+
+    it('treats a terminal of 0 columns as no terminal', async () => {
+      delete process.env.COLUMNS
+      stubStdoutColumns(0)
+
+      try {
+        expect(await tableWidth()).toBeGreaterThan(250)
+      } finally {
+        stubStdoutColumns(undefined)
+      }
+    })
+
     it.each([[[]], [['--no-core']]])('keeps a COLUMNS set without a terminal (%j)', async (argv) => {
       process.env.COLUMNS = '120'
 
       expect(await tableWidth(argv)).toBeLessThanOrEqual(120)
       expect(process.env.COLUMNS).toBe('120')
     })
+  })
+
+  describe('colors', () => {
+    beforeEach(() => {
+      vi.spyOn(ux, 'colorize').mockImplementation((color, text) => `<${String(color)}>${text}</${String(color)}>`)
+    })
+
+    afterEach(() => {
+      vi.mocked(ux.colorize).mockRestore()
+    })
+
+    async function rows(options: unknown[], argv: string[] = []) {
+      const {cmd, logs} = makeCmd(argv)
+      ;(cmd as unknown as ListWithWpClient).wpClient = {get: vi.fn().mockResolvedValueOnce(options)}
+      await cmd.run()
+      return {logs, rows: tableRows(logs).slice(1).map((line) => rowCells(line))}
+    }
+
+    it('colors the legend swatches green, yellow and cyan, three spaces apart', async () => {
+      const {logs} = await rows([{autoload: 'yes', confirmed: false, core: true, guess: null, name: 'blogname', pluginName: null}])
+
+      expect(logs.log.mock.calls.map((call) => call[0]).slice(1, 3)).toEqual([
+        '<green>■</green> confirmed   <yellow>■</yellow> guessed, unconfirmed (?)   <cyan>■</cyan> WordPress core',
+        '',
+      ])
+    })
+
+    it('colors CORE cyan, a confirmed source green, an unconfirmed one yellow, and a plugin with no guess not at all', async () => {
+      const {rows: cells} = await rows([
+        {autoload: 'yes', confirmed: false, core: true, guess: null, name: 'blogname', pluginName: null},
+        {autoload: 'no', confirmed: true, core: false, guess: 'forms', name: 'b_opt', pluginName: 'Forms'},
+        {autoload: 'no', confirmed: false, core: false, guess: 'seo', name: 'c_opt', pluginName: 'SEO'},
+        {autoload: 'no', confirmed: true, core: false, guess: null, name: 'd_opt', pluginName: 'Label'},
+      ])
+
+      expect(cells).toEqual([
+        ['blogname', 'yes', '<cyan>yes</cyan>', '', ''],
+        ['b_opt', 'no', '', '<green>forms</green>', '<green>Forms</green>'],
+        ['c_opt', 'no', '', '<yellow>seo?</yellow>', '<yellow>SEO</yellow>'],
+        ['d_opt', 'no', '', '', 'Label'],
+      ])
+    })
+  })
+
+  it('left-aligns every header and cell, and separates only the header from the rows', async () => {
+    const {cmd, logs} = makeCmd([])
+    ;(cmd as unknown as ListWithWpClient).wpClient = {
+      get: vi.fn().mockResolvedValueOnce([
+        {autoload: 'yes', confirmed: false, core: true, guess: null, name: 'blogname', pluginName: null},
+        {autoload: 'no', confirmed: false, core: false, guess: 'seo', name: 'a_opt', pluginName: 'SEO'},
+      ]),
+    }
+
+    await cmd.run()
+
+    const table = String(logs.log.mock.calls.map((call) => call[0]).find((line) => String(line).includes('┌')))
+    const lines = table.split('\n')
+    expect(lines.filter((line) => line.includes('├'))).toHaveLength(1)
+    const cells = lines.flatMap((line) => (line.includes('│') ? line.split('│').slice(1, -1) : [])).filter((cell) => cell.trim() !== '')
+    expect(cells.length).toBeGreaterThan(0)
+    expect(cells.filter((cell) => !/^ \S/u.test(cell))).toEqual([])
   })
 })

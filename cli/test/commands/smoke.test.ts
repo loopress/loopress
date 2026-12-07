@@ -149,4 +149,90 @@ describe('smoke report', () => {
     expect(logs.log).toHaveBeenCalledWith('✗ https://acme.test  offline')
     expect(result.checks[1]).toEqual({message: 'hooks/y.php: run() threw while running as an action, last at t: m', ok: false, target: 'hooks'})
   })
+
+  describe('when the site does not answer as expected', () => {
+    const httpError = (statusCode: number) => new Error(`Request failed (${statusCode}).`, {cause: {response: {statusCode}}})
+
+    function failing(cmd: Smoke, errors: {hooks?: Error; pages?: Error}, hooks: unknown = []) {
+      ;(cmd as unknown as {wpClient: unknown}).wpClient = {
+        get: vi.fn(async (path: string) => {
+          if (path.includes('hook')) {
+            if (errors.hooks) throw errors.hooks
+            return hooks
+          }
+
+          if (errors.pages) throw errors.pages
+          return []
+        }),
+      }
+    }
+
+    it('passes the hooks on Loopress Light, which has none', async () => {
+      const {cmd} = make({}, {})
+      failing(cmd, {hooks: httpError(404)})
+
+      const result = await cmd.run()
+
+      expect(result.checks.at(-1)).toEqual({ok: true, target: 'hooks'})
+      expect(result.ok).toBe(true)
+    })
+
+    it('fails the hooks check with the error when they cannot be read', async () => {
+      const {cmd} = make({}, {})
+      failing(cmd, {hooks: httpError(500)})
+
+      const result = await cmd.run()
+
+      expect(result.checks.at(-1)).toEqual({message: 'Request failed (500).', ok: false, target: 'hooks'})
+      expect(process.exitCode).toBe(1)
+    })
+
+    it('passes the hooks when the plugin answers something other than a list', async () => {
+      const {cmd} = make({}, {})
+      failing(cmd, {}, {unexpected: true})
+
+      const result = await cmd.run()
+
+      expect(result.checks.at(-1)).toEqual({ok: true, target: 'hooks'})
+    })
+
+    it.each([404, 403])('checks the home page alone when the pages cannot be listed (%i)', async (statusCode) => {
+      const {cmd} = make({}, {})
+      failing(cmd, {pages: httpError(statusCode)})
+
+      const result = await cmd.run()
+
+      expect(result.checks.map((check) => check.target)).toEqual(['https://acme.test', 'hooks'])
+    })
+
+    it('stops on any other error listing the pages', async () => {
+      const {cmd} = make({}, {})
+      failing(cmd, {pages: httpError(500)})
+
+      await expect(cmd.run()).rejects.toThrow('Request failed (500).')
+    })
+
+    it('reports a request that got no answer without a status, and bounds each request with a timeout', async () => {
+      const {cmd, logs} = make({}, {})
+      const fetchMock = vi.fn(async () => {
+        throw new Error('connect ECONNREFUSED')
+      })
+      vi.stubGlobal('fetch', fetchMock)
+
+      await cmd.run()
+
+      expect(fetchMock).toHaveBeenCalledWith('https://acme.test', {signal: expect.any(AbortSignal)})
+      expect(logs.log.mock.calls.map((call) => call[0])).toEqual(['✗ https://acme.test  connect ECONNREFUSED', '✓ hooks', '', '1 check failed.'])
+    })
+  })
+
+  it('lists every broken hook on its own line, and prints nothing under --json', async () => {
+    const {cmd, logs} = make({}, {hooks: [{error: 'one', filename: 'a'}, {error: 'two', filename: 'b'}]})
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+
+    const result = await cmd.run()
+
+    expect(result.checks.at(-1)).toEqual({message: 'hooks/a.php: one\n  hooks/b.php: two', ok: false, target: 'hooks'})
+    expect(logs.log).not.toHaveBeenCalled()
+  })
 })

@@ -328,4 +328,106 @@ describe('content copy', () => {
       expect(() => seam().sourceWp('production')).toThrow('No credentials configured for https://acme.com. Run `lps project config` to add them.')
     })
   })
+
+  describe('what it says and leaves alone', () => {
+    const activations = (local: ReturnType<typeof make>['local']) =>
+      local.post.mock.calls.filter(([path]) => path === 'loopress/v1/theme/activate').map(([, body]) => body)
+    const lines = (cmd: Copy) => vi.mocked(cmd.log).mock.calls.map((call) => call[0])
+
+    it('logs each step and the summary, and reads no theme list when both sites share the theme', async () => {
+      const {cmd, local} = make(['production'])
+      const warn = vi.spyOn(cmd, 'warn')
+
+      await cmd.run()
+
+      expect(lines(cmd)).toEqual([
+        '\n→ Copying terms from production...',
+        '→ Copying posts from production...',
+        '\n→ Pushing the project to local...',
+        '\nCopied 101 posts and 1 term from production.',
+      ])
+      expect(warn).not.toHaveBeenCalled()
+      expect(local.get).not.toHaveBeenCalledWith('wp/v2/themes')
+    })
+
+    it('on --dry-run, says what it would replace', async () => {
+      const {cmd} = make(['production', '--dry-run'])
+
+      await cmd.run()
+
+      expect(cmd.log).toHaveBeenLastCalledWith('\n[dry-run] Would replace the local content with 101 posts and 1 term from production, then push the project to local.')
+    })
+
+    it('leaves a tracked site_icon to the push', async () => {
+      const {cmd, local} = make(['production'])
+      const dir = mkdtempSync(join(tmpdir(), 'lps-copy-'))
+      writeFileSync(join(dir, 'site_icon.json'), '{}')
+      ;(cmd as unknown as {resolveOptionsPath: () => string}).resolveOptionsPath = () => dir
+
+      await cmd.run()
+
+      expect(local.post).toHaveBeenNthCalledWith(1, 'loopress/v1/content/reset', expect.objectContaining({icon: undefined, logo: 12}))
+    })
+
+    it('names every plugin missing here, comma separated, and says what it activated', async () => {
+      const {cmd} = make(['production'], 'local', {
+        local: site({plugins: [plugin('akismet', 'inactive')]}),
+        source: site({plugins: [plugin('akismet', 'active'), plugin('seo', 'active'), plugin('forms', 'active')]}),
+      })
+      const warn = vi.spyOn(cmd, 'warn')
+
+      await cmd.run()
+
+      expect(warn).toHaveBeenCalledWith('Active on production but not installed locally: seo, forms. Declare them in composer.json.')
+      expect(cmd.log).toHaveBeenCalledWith('Activated akismet, like on production.')
+    })
+
+    it('says which theme it activated, before and after the push', async () => {
+      const {cmd} = make(['production'], 'local', {
+        local: site({
+          capabilities: makeCapabilities({theme: {active: 'astra', isBlock: false, template: 'astra'}}),
+          themes: [{status: 'active', stylesheet: 'astra'}, {status: 'inactive', stylesheet: 'twentytwentyfive'}],
+        }),
+        source: site({capabilities: makeCapabilities({theme: {active: 'twentytwentyfive-loopress'}})}),
+      })
+
+      await cmd.run()
+
+      expect(cmd.log).toHaveBeenCalledWith('Activated twentytwentyfive, like on production.')
+      expect(cmd.log).toHaveBeenCalledWith('Activated twentytwentyfive-loopress, like on production.')
+    })
+
+    it('activates only the child after the push when its parent is already active here', async () => {
+      const {cmd, local} = make(['production'], 'local', {
+        local: site({themes: [{status: 'active', stylesheet: 'twentytwentyfive'}]}),
+        source: site({capabilities: makeCapabilities({theme: {active: 'twentytwentyfive-loopress'}})}),
+      })
+
+      await cmd.run()
+
+      expect(activations(local)).toEqual([{stylesheet: 'twentytwentyfive-loopress'}])
+      expect(cmd.log).not.toHaveBeenCalledWith('Activated twentytwentyfive, like on production.')
+    })
+
+    it('does not fall back to the parent of a theme that is not a Loopress child', async () => {
+      const {cmd, local} = make(['production'], 'local', {
+        local: site({themes: [{status: 'active', stylesheet: 'twentytwentyfive'}, {status: 'inactive', stylesheet: 'astra'}]}),
+        source: site({capabilities: makeCapabilities({theme: {active: 'kadence', isBlock: false, template: 'astra'}})}),
+      })
+      const warn = vi.spyOn(cmd, 'warn')
+
+      await cmd.run()
+
+      expect(warn).toHaveBeenCalledWith('kadence is active on production but not installed locally, the local site keeps twentytwentyfive.')
+      expect(activations(local)).toEqual([])
+    })
+
+    it('names no environment when the project is gone', () => {
+      vi.spyOn(configManager, 'getProject').mockReturnValue(undefined as never)
+      const cmd = new Copy([], fakeOclifConfig) as unknown as {projectId: string; sourceWp(from: string): WpClient}
+      cmd.projectId = 'acme'
+
+      expect(() => cmd.sourceWp('production')).toThrow(/^Environment "production" not found\. Available: $/u)
+    })
+  })
 })

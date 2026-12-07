@@ -1,8 +1,8 @@
 import {confirm} from '@inquirer/prompts'
-import {existsSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
-import {assert, beforeEach, describe, expect, it, vi} from 'vitest'
+import {afterEach, assert, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Promote from '../../src/commands/promote.js'
 import {configManager} from '../../src/config/project-config.manager.js'
@@ -35,6 +35,8 @@ const PROJECT = makeListedProject(
   },
   true,
 )
+
+const byName = (a: string, b: string): number => a.localeCompare(b)
 
 function make(argv: string[]) {
   const cmd = new Promote(argv, fakeOclifConfig)
@@ -254,6 +256,104 @@ describe('promote', () => {
       expect(confirm).toHaveBeenCalledWith(
         expect.objectContaining({default: false, message: expect.stringContaining('production environment')}),
       )
+    })
+  })
+
+  it('logs each phase and the outcome', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const {cmd, logs} = make(['staging', 'production', '--yes'])
+
+    await cmd.run()
+
+    expect(logs.log.mock.calls.map((call) => call[0])).toEqual([
+      '\n=== Pulling from staging (https://staging.acme.com) ===',
+      '\n=== Pushing to production (https://acme.com) ===',
+      '\nstaging promoted to production.',
+    ])
+  })
+
+  it('refuses a non-production target outside a TTY without --yes, with no production warning', async () => {
+    const {cmd} = make(['production', 'staging'])
+
+    await expect(cmd.run()).rejects.toThrow(
+      /^This overwrites local tracked files with production and pushes them to staging \(https:\/\/staging\.acme\.com\)\. Pass --yes to confirm\.$/u,
+    )
+    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+  })
+
+  it('errors when the project has no environments', async () => {
+    vi.spyOn(configManager, 'getCurrentProject').mockReturnValue(makeListedProject('id-empty', 'empty', {}, true))
+    const {cmd} = make(['staging', 'production', '--yes'])
+
+    await expect(cmd.run()).rejects.toThrow('Project "empty" has no environments configured. Run `lps project config` to add one.')
+  })
+
+  describe('--dry-run scratch copy', () => {
+    let project: string
+    let cwd: string
+
+    beforeEach(() => {
+      project = mkdtempSync(join(tmpdir(), 'lps-promote-test-'))
+      writeFileSync(join(project, 'loopress.json'), '{}')
+      cwd = project
+      // Stryker's worker-thread pool disallows process.chdir(), so the cwd is faked instead.
+      vi.spyOn(process, 'cwd').mockImplementation(() => cwd)
+      vi.spyOn(process, 'chdir').mockImplementation((dir) => {
+        cwd = resolve(dir)
+      })
+    })
+
+    afterEach(() => {
+      rmSync(project, {force: true, recursive: true})
+    })
+
+    it('logs the preview outcome, copies everything but .git and node_modules, and restores LOOPRESS_NO_AUTO_ROTATE', async () => {
+      for (const dir of ['.git', 'node_modules', 'hooks']) {
+        mkdirSync(join(project, dir))
+        writeFileSync(join(project, dir, 'file.txt'), '')
+      }
+
+      let copied: string[] = []
+      vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async () => {
+        copied = readdirSync(cwd).toSorted(byName)
+        return {}
+      })
+      process.env.LOOPRESS_NO_AUTO_ROTATE = '0'
+      const {cmd, logs} = make(['staging', 'production', '--dry-run'])
+
+      try {
+        await cmd.run()
+
+        expect(copied).toEqual(['hooks', 'loopress.json'])
+        expect(process.env.LOOPRESS_NO_AUTO_ROTATE).toBe('0')
+        expect(logs.log).toHaveBeenLastCalledWith('\n[dry-run] staging would be promoted to production.')
+      } finally {
+        delete process.env.LOOPRESS_NO_AUTO_ROTATE
+      }
+    })
+
+    it('does not claim local files changed when the preview pull fails', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockRejectedValueOnce(new Error('2 resources failed to pull.'))
+      const {cmd} = make(['staging', 'production', '--dry-run'])
+
+      await expect(cmd.run()).rejects.toThrow(/^Pull from staging failed, nothing was pushed to production\. 2 resources failed to pull\.$/u)
+    })
+
+    it('removes the scratch directory when the copy fails', async () => {
+      cwd = join(project, 'missing')
+      // A temporary root of its own: parallel workers can't add or remove scratch directories in it.
+      const root = join(project, 'tmp')
+      mkdirSync(root)
+      vi.stubEnv('TMPDIR', root)
+      const {cmd} = make(['staging', 'production', '--dry-run'])
+
+      try {
+        await expect(cmd.run()).rejects.toThrow(/ENOENT/u)
+        expect(readdirSync(root)).toEqual([])
+        expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+      } finally {
+        vi.unstubAllEnvs()
+      }
     })
   })
 })

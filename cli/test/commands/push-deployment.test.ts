@@ -7,6 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../src/commands/push.js'
 import {API_URL} from '../../src/lib/api-client.js'
+import {PruneRefusedError} from '../../src/lib/php-files-command.js'
 import {PushCommand} from '../../src/lib/push-command.js'
 import {type LoopressLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities, stubCapabilities} from '../helpers/capabilities.js'
@@ -137,5 +138,46 @@ describe('push deployment record', () => {
     const {json} = (vi.mocked(got.post).mock.calls[0] as unknown as [string, {json: Record<string, unknown>}])[1]
     expect(json).toMatchObject({command: 'option:push', status: 'success'})
     expect(json).not.toHaveProperty('steps')
+  })
+
+  it('adds the plugin inventory a step handed over, and nothing when none did', async () => {
+    class PluginStep extends Step {
+      override id = 'plugin:push'
+    }
+
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async () => {
+      const step = new PluginStep([], fakeOclifConfig)
+      ;(step as unknown as {localConfig: LoopressLocalConfig}).localConfig = {plugins: {akismet: '5.3.3'}}
+      await step.record('success')
+      return {}
+    })
+    await make().run()
+    expect((vi.mocked(got.post).mock.calls[0] as unknown as [string, {json: unknown}])[1].json).toMatchObject({plugins: [{slug: 'akismet', version: '5.3.3'}]})
+    vi.mocked(got.post).mockClear()
+
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    await make().run()
+    expect((vi.mocked(got.post).mock.calls[0] as unknown as [string, {json: Record<string, unknown>}])[1].json).not.toHaveProperty('plugins')
+  })
+
+  it('lets a step run alone afterwards post its own record again', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    await make().run()
+    vi.mocked(got.post).mockClear()
+
+    await new Step([], fakeOclifConfig).record('success')
+
+    expect(got.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('posts a failure record when a prune was refused', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id: string) => {
+      if (id === 'menu:push') throw new PruneRefusedError('Refusing to prune: x.')
+      return {}
+    })
+
+    await expect(make().run()).rejects.toThrow('refused')
+
+    expect((vi.mocked(got.post).mock.calls[0] as unknown as [string, {json: {status: string}}])[1].json.status).toBe('failure')
   })
 })

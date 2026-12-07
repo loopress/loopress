@@ -358,4 +358,151 @@ describe('doctor', () => {
       expect(light.get).not.toHaveBeenCalledWith('loopress/v1/composer/diagnostics')
     })
   })
+
+  describe('full report', () => {
+    const lines = (logs: ReturnType<typeof silenceLogs>) => logs.log.mock.calls.map((call) => call[0])
+
+    it('prints the header, the credentials failure and the summary, and returns the failed check', async () => {
+      const {cmd, logs} = make(withoutToken(makeEnv('production', 'https://acme.com')))
+
+      const result = await cmd.run()
+
+      expect(lines(logs)).toEqual([
+        'Project:      acme',
+        'Environment:  production',
+        'URL:          https://acme.com',
+        '',
+        '✓ WordPress REST API reachable',
+        '✗ Credentials configured',
+        '  No credentials stored for https://acme.com. Run `lps project config` to add them.',
+        '- Remaining checks skipped without credentials.',
+        '',
+        '1 check failed.',
+      ])
+      expect(result).toEqual({
+        capabilities: undefined,
+        checks: [
+          {ok: true, title: 'WordPress REST API reachable'},
+          {message: 'No credentials stored for https://acme.com. Run `lps project config` to add them.', ok: false, title: 'Credentials configured'},
+        ],
+        environment: 'production',
+        ok: false,
+        pluginVersion: undefined,
+        project: 'acme',
+        url: 'https://acme.com',
+      })
+    })
+
+    it('says the remaining checks were skipped while the site is unreachable, for a project it cannot find', async () => {
+      vi.mocked(configManager.getCurrentProject).mockReturnValue(null)
+      vi.mocked(diagnoseWpSite).mockResolvedValue({ok: false, reason: 'Could not reach the WordPress REST API.'})
+      const {cmd, logs} = make()
+
+      const result = await cmd.run()
+
+      expect(lines(logs)).toEqual([
+        'Project:      (unknown)',
+        'Environment:  production',
+        'URL:          https://acme.com',
+        '',
+        '✗ WordPress REST API reachable',
+        '  Could not reach the WordPress REST API.',
+        '- Remaining checks skipped while the site is unreachable.',
+        '',
+        '1 check failed.',
+      ])
+      expect(result.project).toBe('(unknown)')
+      expect(result.checks).toEqual([{message: 'Could not reach the WordPress REST API.', ok: false, title: 'WordPress REST API reachable'}])
+    })
+
+    it('names the project of loopress.json, not the current one', async () => {
+      vi.spyOn(configManager, 'getProject').mockReturnValue(makeListedProject('id-other', 'other', {}, false))
+      const {cmd, logs} = make(withoutToken(makeEnv('production', 'https://acme.com')))
+      ;(cmd as unknown as {localConfig: {projectId: string}}).localConfig = {projectId: 'id-other'}
+
+      await cmd.run()
+
+      expect(configManager.getProject).toHaveBeenCalledWith('id-other')
+      expect(logs.log).toHaveBeenCalledWith('Project:      other')
+    })
+
+    it('prints nothing under --json', async () => {
+      const {cmd, logs} = make(withoutToken(makeEnv('production', 'https://acme.com')))
+      vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+
+      const result = await cmd.run()
+
+      expect(logs.log).not.toHaveBeenCalled()
+      expect(result.ok).toBe(false)
+    })
+
+    it.each([
+      [{active: true, exists: true}, 'active'],
+      [{active: false, exists: true}, 'not active, `lps theme activate`'],
+    ])('reports the child theme state (%j)', async (child, state) => {
+      const {cmd, get, logs} = make()
+      stubCapabilities(cmd, makeCapabilities({theme: {active: 'twentytwentyfive', child: {...child, stylesheet: 'twentytwentyfive-loopress'}, isBlock: true}}))
+      get.mockResolvedValue({})
+
+      await cmd.run()
+
+      expect(logs.log).toHaveBeenCalledWith(`- Loopress child theme: twentytwentyfive-loopress, ${state}`)
+    })
+
+    it('records a passing check with no message, and a failing one with its message', async () => {
+      const {cmd, get} = make()
+      get.mockImplementation(async (path) => {
+        if (path === 'loopress/v1/hook-files') throw new Error('Request failed (500).')
+        return path === 'loopress/v1/composer/diagnostics' ? {collisions: []} : {}
+      })
+
+      const result = await cmd.run()
+
+      expect(result.checks).toEqual([
+        {ok: true, title: 'WordPress REST API reachable'},
+        {ok: true, title: 'Loopress plugin installed (loopress/v1 endpoints)'},
+        {ok: true, title: 'Credentials accepted (authenticated request)'},
+        {ok: true, title: 'Plugin recent enough for this CLI (loopress/v1/capabilities)'},
+        {ok: true, title: 'No leftover temporary admin accounts'},
+        {message: 'Request failed (500).', ok: false, title: 'Hooks load and run without errors'},
+        {ok: true, title: 'Composer libraries served by their own copy'},
+      ])
+    })
+
+    it('passes the hook check when the plugin answers something other than a list', async () => {
+      const {cmd, get, logs} = make()
+      get.mockImplementation(async (path) => (path === 'loopress/v1/hook-files' ? {unexpected: true} : {}))
+
+      await cmd.run()
+
+      expect(logs.log).toHaveBeenCalledWith('✓ Hooks load and run without errors')
+    })
+
+    it('names every leftover temp admin, comma separated', async () => {
+      const {cmd, get, logs, users} = make()
+      get.mockResolvedValue({})
+      users.mockResolvedValue([
+        {email: 'lps-temp-a@lps-temp.invalid', id: 7, username: 'lps-temp-a'},
+        {email: 'lps-temp-b@lps-temp.invalid', id: 8, username: 'lps-temp-b'},
+      ])
+
+      await cmd.run()
+
+      expect(logs.log).toHaveBeenCalledWith(
+        '  Found lps-temp-a, lps-temp-b, left by an interrupted Loopress Full install. Re-run `lps project config` to remove them, or delete them in wp-admin > Users.',
+      )
+    })
+
+    it('lists every shadowed library, then the hint, one per line', async () => {
+      const collision = {class: String.raw`A\B`, file: 'f.php', owner: 'plugin "Other"', ownerVersion: '1.0.0', package: 'a/b', version: '2.0.0'}
+      const {cmd, get} = make()
+      get.mockImplementation(async (path) => (path === 'loopress/v1/composer/diagnostics' ? {collisions: [collision, {...collision, package: 'c/d'}], issues: []} : {}))
+
+      const result = await cmd.run()
+
+      const warning = result.checks.find((check) => check.warning)
+      expect(warning?.message?.split('\n  ')).toHaveLength(3)
+      expect(warning?.message).toMatch(/^a\/b 2\.0\.0: .+\n {2}c\/d 2\.0\.0: .+\n {2}\S/u)
+    })
+  })
 })
