@@ -21,7 +21,7 @@ export const USAGE_STATS_CONTENTS =
 // src/SiteReport/Service/ReportPayload.php.
 export const SITE_REPORT_CONTENTS =
     'Twice a day, this site sends the Loopress console: its URL, the WordPress, PHP and Loopress versions, a pending ' +
-    'WordPress update, the active theme and every plugin with their versions and pending updates, the Site Health ' +
+    'WordPress update, the active theme and every plugin with their versions, active state and pending updates, the Site Health ' +
     'counts (good, recommended, critical), and for each resource the CLI pushed, the date of its last push and ' +
     'whether it changed since. Never your content or user data.';
 

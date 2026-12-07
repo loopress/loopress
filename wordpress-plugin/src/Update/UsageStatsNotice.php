@@ -44,7 +44,7 @@ final class UsageStatsNotice
 
         $question = __('Send anonymous usage statistics to Loopress?', 'loopress');
         // Same list as USAGE_STATS_CONTENTS in frontend/settings/consent.tsx.
-        $message = __('At most twice a day, Loopress sends: a random site identifier, the Loopress, WordPress and PHP versions, the site language, its timezone and its environment type (production, staging...). Never your site URL, email, content or plugin list.', 'loopress');
+        $message = __('At most twice a day, Loopress sends: a random site identifier, the Loopress, WordPress and PHP versions, the site language, its timezone and its environment type (production, staging...). Never your site URL, email, content or plugin list. Nothing is sent until you turn it on.', 'loopress');
 
         // Same question shape, labels and weight as the crash report question in the Loopress page
         // (frontend/settings/consent.tsx): the notice exists to ask, not to nudge.
