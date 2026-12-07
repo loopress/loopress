@@ -197,6 +197,26 @@ describe('plugin pull', () => {
     ])
   })
 
+  it.each([false, true])('lists every added plugin, comma separated, and warns about nothing (dry run: %s)', async (dryRun) => {
+    const {cmd, get, logs} = make(dryRun, {})
+    get.mockResolvedValue([nativePlugin({plugin: 'akismet/akismet.php'}), nativePlugin({plugin: 'hello/hello.php'})])
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(false)
+    prompts.interactive = true
+    prompts.checkbox.mockResolvedValue(['akismet', 'hello'])
+
+    const result = await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith(dryRun ? '  + akismet, hello' : '  + Added: akismet, hello')
+    expect(logs.warn).not.toHaveBeenCalled()
+    expect(result).toEqual({
+      added: ['akismet', 'hello'],
+      merged: {akismet: '1.0.0', hello: '1.0.0'},
+      status: dryRun ? 'dry-run' : 'success',
+      untracked: [],
+      updated: [],
+    })
+  })
+
   it.each([false, true])('logs no added line when nothing was added (dry run: %s)', async (dryRun) => {
     const {cmd, get, logs} = make(dryRun, {plugins: {woocommerce: '9.4.2'}})
     get.mockResolvedValue([nativePlugin({plugin: 'woocommerce/woocommerce.php', version: '9.4.2'})])

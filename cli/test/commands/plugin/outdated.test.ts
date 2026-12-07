@@ -98,6 +98,17 @@ describe('plugin outdated', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it('gives only the outdated summary when nothing failed', async () => {
+    mockAnswers({akismet: '5.3.4'})
+    const {cmd, logs} = make({plugins: {akismet: '5.3.3'}})
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenLastCalledWith('\n1 plugin(s) behind WordPress.org.')
+    expect(process.exitCode).toBe(1)
+  })
+
   it('says so when loopress.json has no plugins', async () => {
     const {cmd, logs} = make({})
     await cmd.run()
