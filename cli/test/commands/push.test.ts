@@ -759,6 +759,23 @@ describe('push', () => {
       expect(logs.log).toHaveBeenCalledWith('\n→ composer: plugins and Composer need Loopress Full, skipped')
     })
 
+    it('refuses a plugin in composer.json when only plugins are selected', async () => {
+      writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({require: {'wpackagist-plugin/akismet': '5.3.3'}}))
+      const {cmd} = make({argv: ['--only', 'plugin']})
+
+      await expect(cmd.run()).rejects.toThrow('"akismet": {"version": "5.3.3", "active": true}')
+    })
+
+    it('says a resource the project does not use is not configured', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      rmSync(join(projectDir, 'snippets'), {force: true, recursive: true})
+      const {cmd, logs} = make()
+
+      await cmd.run()
+
+      expect(logs.log).toHaveBeenCalledWith('\n→ snippets: not configured, skipped')
+    })
+
     it('reports Global Styles skipped on a classic theme', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
       themes.value = [{status: 'active', stylesheet: 'storefront', theme_supports: {}}]

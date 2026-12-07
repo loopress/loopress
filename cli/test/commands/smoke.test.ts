@@ -225,4 +225,14 @@ describe('smoke report', () => {
       expect(logs.log.mock.calls.map((call) => call[0])).toEqual(['✗ https://acme.test  connect ECONNREFUSED', '✓ hooks', '', '1 check failed.'])
     })
   })
+
+  it('lists every broken hook on its own line, and prints nothing under --json', async () => {
+    const {cmd, logs} = make({}, {hooks: [{error: 'one', filename: 'a'}, {error: 'two', filename: 'b'}]})
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+
+    const result = await cmd.run()
+
+    expect(result.checks.at(-1)).toEqual({message: 'hooks/a.php: one\n  hooks/b.php: two', ok: false, target: 'hooks'})
+    expect(logs.log).not.toHaveBeenCalled()
+  })
 })

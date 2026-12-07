@@ -7,6 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../src/commands/push.js'
 import {API_URL} from '../../src/lib/api-client.js'
+import {PruneRefusedError} from '../../src/lib/php-files-command.js'
 import {PushCommand} from '../../src/lib/push-command.js'
 import {type LoopressLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities, stubCapabilities} from '../helpers/capabilities.js'
@@ -167,5 +168,16 @@ describe('push deployment record', () => {
     await new Step([], fakeOclifConfig).record('success')
 
     expect(got.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('posts a failure record when a prune was refused', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id: string) => {
+      if (id === 'menu:push') throw new PruneRefusedError('Refusing to prune: x.')
+      return {}
+    })
+
+    await expect(make().run()).rejects.toThrow('refused')
+
+    expect((vi.mocked(got.post).mock.calls[0] as unknown as [string, {json: {status: string}}])[1].json.status).toBe('failure')
   })
 })
