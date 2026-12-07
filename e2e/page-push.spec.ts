@@ -72,6 +72,11 @@ test("renders the pushed HTML inside the theme, without wpautop, and locks the p
 	await expect(row.locator(".row-actions .edit")).toHaveCount(0);
 	await expect(row.locator(".row-actions .trash")).toHaveCount(1);
 
+	// Listed read-only in the Loopress page's Code tab, linking to the page.
+	await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#code`);
+	const pagesCard = page.locator(".components-card", { has: page.getByRole("heading", { name: "Pages", exact: true }) });
+	await expect(pagesCard.getByRole("row", { name: new RegExp(slug) })).toContainText("Published");
+
 	// The editor itself is refused.
 	await page.goto(`${wp.url}/wp-admin/post.php?post=${created.id}&action=edit`);
 	await expect(page.locator("body")).toContainText("not allowed to edit");
