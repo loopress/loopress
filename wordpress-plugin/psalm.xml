@@ -132,6 +132,7 @@
                 <referencedMethod name="Loopress\Blocks\Module\BlocksModule::__construct" />
                 <referencedMethod name="Loopress\Blocks\Infrastructure\BlocksDirectory::__construct" />
                 <referencedMethod name="Loopress\TempAdmin\Module\TempAdminModule::__construct" />
+                <referencedMethod name="Loopress\Uninstall\Module\UninstallNoticeModule::__construct" />
                 <referencedMethod name="Loopress\Apps\Frontend\AppShortcode::__construct" />
                 <referencedMethod name="Loopress\Apps\Frontend\AppAssetEnqueuer::__construct" />
                 <referencedMethod name="Loopress\Apps\Infrastructure\AppsDirectory::__construct" />
@@ -332,6 +333,7 @@
                 <file name="src/Apps/Feature.php" />
                 <file name="src/Pages/Feature.php" />
                 <file name="src/TempAdmin/Feature.php" />
+                <file name="src/Uninstall/Feature.php" />
             </errorLevel>
         </UnusedClass>
         <!-- AbstractFilesController::checkSyntax() calls token_get_all() for the ParseError
