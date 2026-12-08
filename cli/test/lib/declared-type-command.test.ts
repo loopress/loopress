@@ -315,6 +315,52 @@ describe('declared type commands', () => {
       expect(seams.recordSuccess).not.toHaveBeenCalled()
     })
 
+    describe('URLs that stop answering', () => {
+      const warning = (path: string) => `${path} will return 404 after this push. Add a redirect: https://docs.loopress.dev/cookbook/site-as-code/redirects-after-a-rename/`
+
+      function getRemote(remote: unknown[]) {
+        return vi.fn(async (endpoint: string) => {
+          if (endpoint === 'loopress/v1/post-types') return remote
+          throw notFound()
+        })
+      }
+
+      it('warns once with the old path when a rewrite.slug changes, and returns it', async () => {
+        writeFileSync(join(dir, 'book.json'), '{"rewrite": {"slug": "livres"}}')
+        const get = getRemote([{args: {rewrite: {slug: 'books'}}, revision: 'r', slug: 'book'}])
+        const {cmd, logs, seams} = makePush([dir], {dryRun: true, get})
+        seams.captureBeforePushState = vi.fn().mockResolvedValue(new Map())
+
+        expect(await cmd.run()).toMatchObject({brokenUrls: [{path: '/books/', reason: expect.any(String)}]})
+        expect(logs.warn).toHaveBeenCalledTimes(1)
+        expect(logs.warn).toHaveBeenCalledWith(warning('/books/'))
+      })
+
+      it('warns when the type slug was the prefix and a rewrite.slug now replaces it', async () => {
+        writeFileSync(join(dir, 'book.json'), '{"rewrite": {"slug": "livres"}}')
+        const get = getRemote([{args: {public: true}, revision: 'r', slug: 'book'}])
+        const {cmd, logs} = makePush([dir], {get, post: vi.fn().mockResolvedValue({})})
+
+        await cmd.run()
+        expect(logs.warn).toHaveBeenCalledWith(warning('/book/'))
+      })
+
+      it('says nothing for an unchanged slug, a new type or a type without URLs', async () => {
+        writeFileSync(join(dir, 'book.json'), '{"rewrite": {"slug": "books"}}')
+        writeFileSync(join(dir, 'movie.json'), '{}')
+        writeFileSync(join(dir, 'secret.json'), '{"public": false, "rewrite": {"slug": "x"}}')
+        const get = getRemote([
+          {args: {rewrite: {slug: 'books'}}, revision: 'r', slug: 'book'},
+          {args: {public: false}, revision: 'r', slug: 'secret'},
+        ])
+        const {cmd, logs} = makePush([dir], {get, post: vi.fn().mockResolvedValue({})})
+
+        const result = await cmd.run()
+        expect(logs.warn).not.toHaveBeenCalled()
+        expect(result).not.toHaveProperty('brokenUrls')
+      })
+    })
+
     it('rethrows a revision read failure other than a 404 as the item failure', async () => {
       writeFileSync(join(dir, 'book.json'), '{}')
       const post = vi.fn()
