@@ -26,6 +26,7 @@
         <file name="stubs/code-snippets-stubs.php" />
         <file name="stubs/acf-stubs.php" />
         <file name="stubs/wpforms-stubs.php" />
+        <file name="stubs/wp-cli-stubs.php" />
     </stubs>
 
     <!-- `global $wpdb` is the core wpdb instance; typing it lets Psalm see its SQL sinks
@@ -41,6 +42,8 @@
         <PossiblyUnusedMethod>
             <errorLevel type="suppress">
                 <directory name="src/Acf/RestApi" />
+                <!-- WP-CLI calls the subcommands by reflection (src/Transport, SSH transport POC). -->
+                <directory name="src/Transport/Cli" />
                 <directory name="src/Dependencies/RestApi" />
                 <directory name="src/Update/RestApi" />
                 <directory name="src/Snippets/RestApi" />
@@ -105,6 +108,8 @@
                 <referencedMethod name="Loopress\Contract\FeatureProvider::definitions" />
                 <referencedMethod name="Loopress\Contract\FeatureProvider::moduleClasses" />
                 <referencedMethod name="Loopress\AdminPage\Module\AdminPageModule::__construct" />
+                <referencedMethod name="Loopress\Transport\Module\TransportModule::__construct" />
+                <referencedMethod name="Loopress\Transport\Service\LineServer::__construct" />
                 <referencedMethod name="Loopress\Acf\Module\AcfModule::__construct" />
                 <referencedMethod name="Loopress\Options\Module\OptionsModule::__construct" />
                 <referencedMethod name="Loopress\Menu\Module\MenuModule::__construct" />

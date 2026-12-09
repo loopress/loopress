@@ -4,6 +4,7 @@ import {Buffer} from 'node:buffer'
 import {parseResponseBody} from './json-contract.js'
 import {causeOf, errorCode, isRecord} from './narrow.js'
 import {withSpinner} from './spinner.js'
+import {httpErrorOf, sendOnce, sharedSession, type SshEnvironment, type SshSession} from './ssh-transport.js'
 
 export const REQUEST_TIMEOUT_MS = 30_000
 
@@ -44,14 +45,22 @@ export function assertSecureSiteUrl(siteUrl: string, environment: undefined | {n
 export class WpClient {
   private readonly client: Got
   private readonly siteUrl: string
+  private readonly ssh?: {env: SshEnvironment; session?: SshSession}
 
   constructor(
     siteUrl: string,
     token: string,
-    environment?: {name?: string; type?: string},
+    environment?: {name?: string; ssh?: SshEnvironment; type?: string},
   ) {
-    assertSecureSiteUrl(siteUrl, environment)
     this.siteUrl = siteUrl
+    // SSH (experimental): no Application Password and nothing sent over HTTP, so no HTTPS check.
+    if (environment?.ssh) {
+      const env = environment.ssh
+      this.ssh = {env, ...((env.mode ?? 'serve') !== 'request' && {session: sharedSession(env)})}
+    } else {
+      assertSecureSiteUrl(siteUrl, environment)
+    }
+
     this.client = got.extend({
       headers: {Authorization: `Basic ${Buffer.from(token).toString('base64')}`},
       prefixUrl: `${siteUrl}/wp-json`,
@@ -106,6 +115,7 @@ export class WpClient {
   ): Promise<T> {
     const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS
     try {
+      if (this.ssh) return parseResponseBody<T>(await withSpinner(`Waiting for ${this.ssh.env.host}`, () => this.sendSsh(method, path, json, timeoutMs)))
       const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
         this.client(path, {json, method, timeout: {request: timeoutMs}}),
       )
@@ -113,6 +123,14 @@ export class WpClient {
     } catch (error) {
       throw new Error(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs), {cause: error})
     }
+  }
+
+  // Throws like got does for a 4xx/5xx, so the catch above formats both transports the same way.
+  private async sendSsh(method: HttpMethod, path: string, json: Record<string, unknown> | undefined, timeoutMs: number): Promise<string> {
+    const {env, session} = this.ssh!
+    const answer = session ? await session.send(method, path, json, timeoutMs) : await sendOnce(env, method, path, json, timeoutMs)
+    if (answer.statusCode >= 400) throw httpErrorOf(answer)
+    return answer.body
   }
 }
 

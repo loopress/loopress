@@ -98,6 +98,19 @@
           "type": "string",
           "description": "WordPress Application Password credentials for this environment, as \"user:password\". Not the Loopress account token. Older configs call this field `token`, still read when this one is absent."
         },
+        "ssh": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["host", "user"],
+          "description": "Reach the site over SSH and WP-CLI instead of the REST API (experimental). Replaces appPassword: `url` stays the site's identity and label.",
+          "properties": {
+            "host": {"type": "string", "description": "SSH destination, as `ssh` takes it: an alias of ~/.ssh/config or user@host."},
+            "user": {"type": "string", "description": "WordPress user whose capabilities the requests run with (WP-CLI --user)."},
+            "path": {"type": "string", "description": "WordPress root on the server (WP-CLI --path). Defaults to the SSH user's login directory."},
+            "wp": {"type": "string", "description": "WP-CLI binary on the server. Defaults to `wp`."},
+            "mode": {"enum": ["serve", "request", "php"], "description": "serve: one WP-CLI process per command (default). request: one per request. php: no WP-CLI, PHP boots WordPress itself."}
+          }
+        },
         "url": {
           "type": "string",
           "description": "Base URL of the WordPress site for this environment."

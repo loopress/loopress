@@ -32,6 +32,7 @@ parameters:
         - stubs/code-snippets-stubs.php
         - stubs/acf-stubs.php
         - stubs/wpforms-stubs.php
+        - stubs/wp-cli-stubs.php
         - stubs/phpstan-constants.php
     dynamicConstantNames:
         - LOOPRESS_PLUGIN_URL

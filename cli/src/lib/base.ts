@@ -127,11 +127,11 @@ export abstract class LoopressCommand extends Command {
   protected get wp(): WpClient {
     if (!this.wpClient) {
       const {appPassword, url} = this.siteConfig
-      if (!appPassword) {
+      if (!appPassword && !this.siteConfig.ssh) {
         this.error(`No credentials configured for ${url}. Run \`lps project config\` to add them.`)
       }
 
-      this.wpClient = new WpClient(url, appPassword, this.siteConfig)
+      this.wpClient = new WpClient(url, appPassword ?? '', this.siteConfig)
     }
 
     return this.wpClient

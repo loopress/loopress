@@ -34,6 +34,9 @@ deptrac:
 
     - name: Light
       collectors:
+        # `wp loopress request|serve`, the SSH transport (POC), both editions.
+        - type: classNameRegex
+          value: '#^Loopress\\Transport\\.+$#'
         - type: classNameRegex
           value: '#^Loopress\\Acf\\.+$#'
         - type: classNameRegex

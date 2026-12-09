@@ -20,6 +20,7 @@ use Loopress\Pushes\Module\PushesModule;
 use Loopress\Snapshots\Module\SnapshotsModule;
 use Loopress\RestCache\Module\RestCacheModule;
 use Loopress\Themes\Module\ThemesModule;
+use Loopress\Transport\Module\TransportModule;
 
 use function DI\factory;
 
@@ -61,6 +62,7 @@ final class Plugin
             ContentModule::class,
             CapabilitiesModule::class,
             ThemesModule::class,
+            TransportModule::class,
         ]);
 
         foreach ($moduleClasses as $moduleClass) {

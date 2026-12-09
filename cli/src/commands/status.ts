@@ -56,13 +56,13 @@ export default class Status extends Command {
   private async logRuntime(pinnedProjectId: string | undefined, envName: string): Promise<{php?: string; wordpress?: string}> {
     const projectId = pinnedProjectId ?? configManager.getCurrentProject()?.id
     const env = projectId ? configManager.getProject(projectId)?.environments[envName] : undefined
-    if (!env?.appPassword) {
+    if (!env?.appPassword && !env?.ssh) {
       this.log('Runtime:  unknown (no credentials for this environment)')
       return {}
     }
 
     try {
-      const runtime = siteRuntime(await getCapabilities(new WpClient(env.url, env.appPassword, env), env.name))
+      const runtime = siteRuntime(await getCapabilities(new WpClient(env.url, env.appPassword ?? '', env), env.name))
       if (!runtime) {
         this.log('Runtime:  unknown (the Loopress plugin on this site does not report it, update it)')
         return {}

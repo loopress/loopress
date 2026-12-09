@@ -354,11 +354,11 @@ export abstract class DiffCommand extends LoopressCommand {
       this.error(`Environment "${envName}" not found in this project.`)
     }
 
-    if (!env.appPassword) {
+    if (!env.appPassword && !env.ssh) {
       this.error(`No credentials configured for "${envName}". Run \`lps project config\` to add them.`)
     }
 
-    return new WpClient(env.url, env.appPassword, env)
+    return new WpClient(env.url, env.appPassword ?? '', env)
   }
 }
 

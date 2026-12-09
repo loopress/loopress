@@ -91,7 +91,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           e2e: {
             addedAt,
             environments: {
-              local: {addedAt, appPassword: `${wp.username}:${wp.appPassword}`, name: 'local', type: 'local', url: wp.url},
+              // LPS_E2E_SSH (SSH Transport POC): the same specs over SSH, the JSON of the environment's `ssh`.
+              local: process.env.LPS_E2E_SSH
+                ? {addedAt, name: 'local', ssh: JSON.parse(process.env.LPS_E2E_SSH) as unknown, type: 'local', url: wp.url}
+                : {addedAt, appPassword: `${wp.username}:${wp.appPassword}`, name: 'local', type: 'local', url: wp.url},
             },
             name: 'e2e',
           },
