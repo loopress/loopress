@@ -34,15 +34,6 @@ describe('useHashTab', () => {
         expect(result.current.activeTab).toBe('a');
     });
 
-    test('updates the hash when a tab is selected', () => {
-        const { result } = renderHook(() => useHashTab(['a', 'b'], 'a'));
-
-        act(() => result.current.onSelect('b'));
-
-        expect(result.current.activeTab).toBe('b');
-        expect(window.location.hash).toBe('#b');
-    });
-
     test('reacts to hashchange events, e.g. browser back/forward', () => {
         const { result } = renderHook(() => useHashTab(['a', 'b'], 'a'));
 

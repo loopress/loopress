@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Notice, Spinner, TabPanel } from '@wordpress/components';
+import { Notice, Spinner } from '@wordpress/components';
 import { apiFetch } from './api';
 import { AppShell } from './AppShell';
 import { DependencyManagement } from './dependencies/DependencyManagement';
@@ -56,7 +56,7 @@ function repairNotice(
 
 export default function App() {
     const queryClient = useQueryClient();
-    const { activeTab, onSelect } = useHashTab(TAB_NAMES, 'overview');
+    const { activeTab } = useHashTab(TAB_NAMES, 'overview');
     // Repairing runs composer install: the endpoint answers only on a local or development site.
     const canRepair = composerWritable !== false;
 
@@ -77,7 +77,7 @@ export default function App() {
     const repair = repairNotice(canRepair, autoRepairing, autoRepairDone, autoRepairFailed);
 
     return (
-        <AppShell edition="Full" actions={<UpdateCheck />}>
+        <AppShell edition="Full" actions={<UpdateCheck />} tabs={TABS} activeTab={activeTab}>
             <SentryConsentAlert />
 
             {autoloadError && (
@@ -91,15 +91,11 @@ export default function App() {
                 </div>
             )}
 
-            <TabPanel key={activeTab} tabs={TABS} initialTabName={activeTab} onSelect={onSelect}>
-                {(tab) => (
-                    <div style={{ marginTop: 16 }}>
-                        <TabErrorBoundary key={tab.name}>
-                            {PANELS[tab.name] ?? <><FullIssues /><Overview /></>}
-                        </TabErrorBoundary>
-                    </div>
-                )}
-            </TabPanel>
+            <div style={{ marginTop: 16 }}>
+                <TabErrorBoundary key={activeTab}>
+                    {PANELS[activeTab] ?? <><FullIssues /><Overview /></>}
+                </TabErrorBoundary>
+            </div>
         </AppShell>
     );
 }

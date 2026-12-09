@@ -5,10 +5,9 @@ function currentHash(): string {
 }
 
 /**
- * Keeps a TabPanel's active tab in sync with the URL hash: reflects the active tab in
- * the hash on select, and picks up the hash (including browser back/forward) on load.
- * `@wordpress/components`' TabPanel has no controlled-selection prop, so callers must
- * remount it on tab change via `key={activeTab}` for external hash changes to take effect.
+ * Hash in, hash out: the active tab is the URL hash when it names a known tab, else the
+ * fallback. The page header's navigation links are plain `#tab` anchors, so selecting a tab
+ * (and browser back/forward) changes the hash and this hook follows it, with no remount.
  */
 export function useHashTab(tabNames: string[], fallback: string) {
     const [activeTab, setActiveTab] = useState(() => {
@@ -27,10 +26,5 @@ export function useHashTab(tabNames: string[], fallback: string) {
         return () => window.removeEventListener('hashchange', onHashChange);
     }, [tabNames.join('|')]);
 
-    const onSelect = (tabName: string) => {
-        setActiveTab(tabName);
-        window.location.hash = tabName;
-    };
-
-    return { activeTab, onSelect };
+    return { activeTab };
 }

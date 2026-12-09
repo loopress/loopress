@@ -145,12 +145,23 @@ vi.mock('@wordpress/element', () => ({
 // tests. Stubbed here so tests exercise Loopress's own code, not admin-ui's internals;
 // AppShell.tsx itself is untouched and still renders the real Page component in production.
 vi.mock('@wordpress/admin-ui', () => ({
-    Page: ({ title, visual, badges, children }: any) => (
-        <div className="wrap">
+    Page: ({ title, visual, badges, children, className, navigation }: any) => (
+        <div className={`wrap ${className ?? ''}`}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 {visual}
                 <h1>{title}</h1>
                 {badges}
+                {navigation && (
+                    <nav aria-label={navigation.ariaLabel}>
+                        <ul>
+                            {navigation.items.map((item: any) => (
+                                <li key={item.href}>
+                                    <a href={item.href} aria-current={item.href === navigation.currentHref ? 'page' : undefined}>{item.label}</a>
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                )}
             </div>
             {children}
         </div>

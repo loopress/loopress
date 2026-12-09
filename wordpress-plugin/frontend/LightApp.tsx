@@ -1,4 +1,4 @@
-import { Button, TabPanel } from '@wordpress/components';
+import { Button } from '@wordpress/components';
 import { AppShell } from './AppShell';
 import { ConfigPanel } from './config/ConfigPanel';
 import { MUTED } from './helpers';
@@ -14,10 +14,10 @@ const TABS = [
 const TAB_NAMES = TABS.map((tab) => tab.name);
 
 export default function LightApp() {
-    const { activeTab, onSelect } = useHashTab(TAB_NAMES, 'overview');
+    const { activeTab } = useHashTab(TAB_NAMES, 'overview');
 
     return (
-        <AppShell edition="Light">
+        <AppShell edition="Light" tabs={TABS} activeTab={activeTab}>
             <p style={{ maxWidth: 600, fontSize: 13, marginTop: 0 }}>
                 Loopress Light syncs this site's ACF field groups, menus, WPForms forms, and the post
                 types, taxonomies, post meta keys and roles declared in your project, all listed in the
@@ -27,15 +27,11 @@ export default function LightApp() {
                 code review, rollbacks, and moves between environments.
             </p>
 
-            <TabPanel key={activeTab} tabs={TABS} initialTabName={activeTab} onSelect={onSelect}>
-                {(tab) => (
-                    <div style={{ marginTop: 16 }}>
-                        <TabErrorBoundary key={tab.name}>
-                            {tab.name === 'config' ? <ConfigPanel /> : <><ConflictsBanner /><Overview /></>}
-                        </TabErrorBoundary>
-                    </div>
-                )}
-            </TabPanel>
+            <div style={{ marginTop: 16 }}>
+                <TabErrorBoundary key={activeTab}>
+                    {activeTab === 'config' ? <ConfigPanel /> : <><ConflictsBanner /><Overview /></>}
+                </TabErrorBoundary>
+            </div>
 
             <p style={{ color: MUTED, fontSize: 13, marginTop: 32 }}>
                 Loopress Full adds hooks, REST routes, dynamic blocks, single-page apps, static pages, block templates and patterns, snippets and Composer packages, free, from loopress.dev

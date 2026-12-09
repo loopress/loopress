@@ -1,5 +1,5 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -87,8 +87,8 @@ describe('App', () => {
         expect(screen.getByRole('heading', { name: 'Loopress' })).toBeInTheDocument();
         expect(screen.getByText('Full v2026.7.0')).toBeInTheDocument();
         expect(screen.getByText('Production')).toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeInTheDocument();
-        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Config', 'Code', 'Dependencies', 'Settings']);
+        expect(screen.getByRole('link', { name: 'Overview', current: 'page' })).toBeInTheDocument();
+        expect(within(screen.getByRole('navigation', { name: 'Loopress sections' })).getAllByRole('link').map((tab) => tab.textContent)).toEqual(['Overview', 'Config', 'Code', 'Dependencies', 'Settings']);
         expect(await screen.findByText('Connect your repository')).toBeInTheDocument();
         expect(screen.queryByText(/Repairing dependencies/i)).toBeNull();
         expect(apiFetchMock).not.toHaveBeenCalledWith('/composer/repair', expect.anything());
@@ -151,7 +151,7 @@ describe('App', () => {
         await screen.findByRole('heading', { name: 'Loopress' });
 
         const user = userEvent.setup();
-        await user.click(screen.getByRole('tab', { name: 'Code' }));
+        await user.click(screen.getByRole('link', { name: 'Code' }));
 
         expect(await screen.findByText('hello-world.php')).toBeInTheDocument();
         expect(screen.getByText('loopress-api/v1/hello-world')).toBeInTheDocument();
@@ -190,7 +190,7 @@ describe('App', () => {
         await screen.findByRole('heading', { name: 'Loopress' });
 
         const user = userEvent.setup();
-        await user.click(screen.getByRole('tab', { name: 'Code' }));
+        await user.click(screen.getByRole('link', { name: 'Code' }));
 
         expect(await screen.findByText('search')).toBeInTheDocument();
         expect(screen.getByText('9f2a1c7b4e10')).toBeInTheDocument();
@@ -220,7 +220,7 @@ describe('App', () => {
         await screen.findByRole('heading', { name: 'Loopress' });
 
         const user = userEvent.setup();
-        await user.click(screen.getByRole('tab', { name: 'Code' }));
+        await user.click(screen.getByRole('link', { name: 'Code' }));
 
         expect(await screen.findByText('content-filters.php')).toBeInTheDocument();
         expect(screen.getByText('action: init')).toBeInTheDocument();
@@ -231,9 +231,21 @@ describe('App', () => {
         await screen.findByRole('heading', { name: 'Loopress' });
 
         const user = userEvent.setup();
-        await user.click(screen.getByRole('tab', { name: 'Settings' }));
+        await user.click(screen.getByRole('link', { name: 'Settings' }));
 
         expect(window.location.hash).toBe('#settings');
+    });
+
+    test('selecting a link shows its panel, and the hash follows back and forward', async () => {
+        await renderApp(null);
+        const user = userEvent.setup();
+
+        await user.click(screen.getByRole('link', { name: 'Settings' }));
+        expect(await screen.findByRole('link', { name: 'Settings', current: 'page' })).toBeInTheDocument();
+
+        window.location.hash = '#config';
+        expect(await screen.findByRole('link', { name: 'Config', current: 'page' })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Settings', current: 'page' })).not.toBeInTheDocument();
     });
 
     test('opens directly on the tab named in the URL hash', async () => {
@@ -241,7 +253,7 @@ describe('App', () => {
 
         await renderApp(null);
 
-        expect(await screen.findByRole('tab', { name: 'Code', selected: true })).toBeInTheDocument();
+        expect(await screen.findByRole('link', { name: 'Code', current: 'page' })).toBeInTheDocument();
     });
 
     test('does not auto-repair, and says why, when composer is not writable', async () => {
