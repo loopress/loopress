@@ -22,7 +22,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
     for (const [unit, size] of UNITS) {
         if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
     }
-    return seconds < 0 ? 'just now' : 'in less than a minute';
+    return 'just now';
 }
 
 // A list from the network, or an empty one when the answer has another shape: one malformed

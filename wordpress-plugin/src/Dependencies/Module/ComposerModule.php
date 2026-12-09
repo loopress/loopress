@@ -26,7 +26,7 @@ final readonly class ComposerModule implements Module
         add_filter('loopress_push_resources', static fn(array $resources): array => $resources + [
             'plugin:push'        => ['label' => 'Plugins', 'routes' => self::COMPOSER_JSON_ROUTES],
             'theme:version:push' => ['label' => 'Theme versions', 'routes' => self::COMPOSER_JSON_ROUTES],
-            'composer:push'      => ['label' => 'Composer libraries', 'routes' => self::COMPOSER_JSON_ROUTES],
+            'composer:push'      => ['label' => 'Composer packages', 'routes' => self::COMPOSER_JSON_ROUTES],
         ]);
 
         add_action('rest_api_init', fn() => (new ComposerController($this->service))->register_routes());

@@ -31,7 +31,7 @@ describe('HooksPanel', () => {
 
     test('renders "No hook files uploaded" when the list is empty', () => {
         render(<HooksPanel />, { wrapper: wrapperWithFiles([]) });
-        expect(screen.getByText(/No hook files uploaded yet/i)).toBeInTheDocument();
+        expect(screen.getByText(/No hook files pushed yet/i)).toBeInTheDocument();
     });
 
     test('renders one row per uploaded file with its action/filter bindings', () => {

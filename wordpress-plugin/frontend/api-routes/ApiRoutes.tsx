@@ -41,7 +41,7 @@ export function ApiRoutes() {
             onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
             errorText="Failed to load REST routes."
-            empty={<>No REST route files uploaded yet. Push some with <code>lps route push</code>.</>}
+            empty={<>No REST route files pushed yet. Push some with <code>lps route push</code>.</>}
         >
             <Table columns={['File', 'Route']}>
                 {files.map((file) => (

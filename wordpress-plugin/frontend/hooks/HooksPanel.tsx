@@ -26,7 +26,7 @@ export function HooksPanel() {
             onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
             errorText="Failed to load hooks."
-            empty={<>No hook files uploaded yet. Push some with <code>lps hook push</code>.</>}
+            empty={<>No hook files pushed yet. Push some with <code>lps hook push</code>.</>}
         >
             <Table columns={['File', 'Bound to']}>
                 {files.map((file) => (

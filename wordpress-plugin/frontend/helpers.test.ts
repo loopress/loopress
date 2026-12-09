@@ -9,6 +9,8 @@ describe('timeAgo', () => {
         expect(timeAgo('2026-10-08T12:00:00Z', NOW)).toBe('yesterday');
         expect(timeAgo('2026-10-09T12:20:00Z', NOW)).toBe('in 20 minutes');
         expect(timeAgo('2026-10-09T11:59:50Z', NOW)).toBe('just now');
+        expect(timeAgo('2026-10-09T12:00:00Z', NOW)).toBe('just now');
+        expect(timeAgo('2026-10-09T12:00:10Z', NOW)).toBe('just now');
     });
 
     test('returns an unparseable value untouched', () => {
