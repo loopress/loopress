@@ -1,5 +1,4 @@
-import { useState, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState, type FormEvent } from 'react';
 import { useDebounce } from 'use-debounce';
 import { useQuery } from '@tanstack/react-query';
 import { Button, ComboboxControl, SelectControl, Spinner } from '@wordpress/components';
@@ -20,20 +19,13 @@ function phpNote(v: PackageVersion): string {
     return '';
 }
 
-interface VersionForm {
-    version: string;
-}
-
 export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
     const [query, setQuery]           = useState('');
     const [debouncedQuery]            = useDebounce(query, 500);
     const [selected, setSelected]     = useState<PackagistPackage | null>(null);
 
-    const { handleSubmit, setValue, watch, formState: { isSubmitting } } = useForm<VersionForm>({
-        defaultValues: { version: '' },
-    });
-
-    const version = watch('version');
+    const [picked, setPicked]         = useState('');
+    const [submitting, setSubmitting] = useState(false);
 
     const { data: results = [], isFetching: searching, isError: searchFailed } = useQuery<PackagistPackage[]>({
         queryKey: ['packagist-search', debouncedQuery],
@@ -54,28 +46,32 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
         staleTime: 60_000,
     });
 
-    useEffect(() => {
-        if (versions.length === 0) return;
-        const firstCompatible = versions.find(v => v.php_compatible === true)
-            ?? versions.find(v => v.php_compatible === null)
-            ?? versions[0];
-        setValue('version', firstCompatible.version);
-    }, [versions, setValue]);
+    // The user's pick wins; until then the first PHP-compatible version is the default.
+    const defaultVersion = (versions.find(v => v.php_compatible === true)
+        ?? versions.find(v => v.php_compatible === null)
+        ?? versions[0])?.version ?? '';
+    const version = picked || defaultVersion;
 
     const handleSelect = (pkg: PackagistPackage) => {
         setSelected(pkg);
-        setValue('version', '');
+        setPicked('');
     };
 
     const handleClear = () => {
         setSelected(null);
         setQuery('');
-        setValue('version', '');
+        setPicked('');
     };
 
-    const onSubmit = handleSubmit(async ({ version }) => {
-        await onInstall(selected!.name, version);
-    });
+    const onSubmit = async (e: FormEvent) => {
+        e.preventDefault();
+        setSubmitting(true);
+        try {
+            await onInstall(selected!.name, version);
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
     // ── Step 1 : search results ───────────────────────────────────────────────
 
@@ -137,7 +133,7 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
                             value: v.version,
                             label: `${v.version}${idx === 0 ? ' (latest)' : ''}${phpNote(v)}`,
                         }))}
-                        onChange={(val) => setValue('version', val)}
+                        onChange={(val) => setPicked(val)}
                         __next40pxDefaultSize
                         __nextHasNoMarginBottom
                     />
@@ -166,9 +162,9 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
             <Button
                 variant="primary"
                 type="submit"
-                disabled={disabled || versionsLoading || !version || isSubmitting}
+                disabled={disabled || versionsLoading || !version || submitting}
             >
-                {isSubmitting ? 'Installing…' : installLabel}
+                {submitting ? 'Installing…' : installLabel}
             </Button>
         </form>
     );
