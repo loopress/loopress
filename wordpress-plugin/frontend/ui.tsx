@@ -162,7 +162,6 @@ export function CopyButton({ text, label = 'Copy' }: Readonly<{ text: string; la
     return (
         <>
         {described && <span id={targetId} style={VISUALLY_HIDDEN}>{text}</span>}
-        <span role="status" aria-live="polite" style={VISUALLY_HIDDEN}>{ANNOUNCE[status]}</span>
         <Button
             variant="tertiary"
             size="small"
@@ -180,6 +179,7 @@ export function CopyButton({ text, label = 'Copy' }: Readonly<{ text: string; la
         >
             {label}
         </Button>
+        <span role="status" aria-live="polite" style={{ marginLeft: 6, fontSize: 12 }}>{ANNOUNCE[status]}</span>
         </>
     );
 }

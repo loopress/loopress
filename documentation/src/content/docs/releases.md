@@ -9,7 +9,7 @@ Loopress is in Alpha. This page says what that means today, what is supported, a
 
 | Component | Requirement |
 |-----------|-------------|
-| WordPress | 6.2 or newer (the plugin is tested up to 7.1) |
+| WordPress | 6.2 or newer (the plugin is tested up to 7.2) |
 | PHP | 8.2 or newer, on the server |
 | Node.js | 22 or newer, on your machine, for the CLI |
 | Chrome, Edge or Chromium | Only for the automatic plugin install of `lps project config` |
