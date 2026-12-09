@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { ToggleControl } from '@wordpress/components';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '../api';
 import { Pill, ResourceSection, Row, Table } from '../ui';
@@ -37,7 +39,7 @@ interface RegisteredMeta {
     key: string;
     type: string;
     showInRest: boolean;
-    source: 'loopress' | 'other';
+    source: 'loopress' | 'wordpress' | 'other';
     acf: boolean;
     conflict: boolean;
 }
@@ -77,6 +79,29 @@ function notActive(error: Error | null | undefined): string | null {
 // Loopress-owned rows stand out among the WordPress and third-party ones listed beside them.
 function Source({ label }: Readonly<{ label: string }>) {
     return label === 'Loopress' ? <strong style={{ color: ACCENT }}>{label}</strong> : <>{label}</>;
+}
+
+// The site-wide lists show Loopress rows (and conflicts, which need attention) by default.
+function keepsLoopress(row: Readonly<{ source: string; conflict: boolean }>): boolean {
+    return row.source === 'loopress' || row.conflict;
+}
+
+// Filter shared by the four site-wide tables: a toggle for the section header, the rows to show,
+// and how many are hidden.
+function useLoopressFilter<T extends { source: string; conflict: boolean }>(rows: T[]) {
+    const [loopressOnly, setLoopressOnly] = useState(true);
+    const shown = loopressOnly ? rows.filter(keepsLoopress) : rows;
+    const hidden = rows.length - shown.length;
+    const toggle = rows.length > 0 && (
+        <ToggleControl
+            __nextHasNoMarginBottom
+            label={hidden > 0 ? `Loopress only (${hidden} hidden)` : 'Loopress only'}
+            checked={loopressOnly}
+            onChange={setLoopressOnly}
+        />
+    );
+
+    return { shown, toggle, loopressOnly };
 }
 
 function Pull({ command }: Readonly<{ command: string }>) {
@@ -159,7 +184,8 @@ function PostTypesSection() {
         queryFn: () => apiFetch<RegisteredPostType[]>('/registered-post-types'),
         staleTime: 30_000,
     });
-    const postTypes = asList(query.data);
+    const all = asList(query.data);
+    const { shown: postTypes, toggle, loopressOnly } = useLoopressFilter(all);
 
     return (
         <ResourceSection
@@ -167,9 +193,10 @@ function PostTypesSection() {
             description={<>Loopress post types are declared in <code>cpt/</code> files and pulled with <code>lps cpt pull</code>.</>}
             query={query}
             onRetry={() => void query.refetch()}
+            actions={toggle || undefined}
             isEmpty={postTypes.length === 0}
             errorText={errorText(query.error, 'Failed to load post types.')}
-            empty="No post types."
+            empty={loopressOnly && all.length > 0 ? 'None from Loopress. Turn off "Loopress only" to list the rest.' : "No post types."}
         >
             <Table columns={['Name', 'Slug', 'Source', 'Published']}>
                 {postTypes.map((postType) => (
@@ -199,7 +226,8 @@ function TaxonomiesSection() {
         queryFn: () => apiFetch<RegisteredTaxonomy[]>('/registered-taxonomies'),
         staleTime: 30_000,
     });
-    const taxonomies = asList(query.data);
+    const all = asList(query.data);
+    const { shown: taxonomies, toggle, loopressOnly } = useLoopressFilter(all);
 
     return (
         <ResourceSection
@@ -207,9 +235,10 @@ function TaxonomiesSection() {
             description={<>Loopress taxonomies are declared in <code>taxonomies/</code> files and pulled with <code>lps taxonomy pull</code>. Their terms are never synced.</>}
             query={query}
             onRetry={() => void query.refetch()}
+            actions={toggle || undefined}
             isEmpty={taxonomies.length === 0}
             errorText={errorText(query.error, 'Failed to load taxonomies.')}
-            empty="No taxonomies."
+            empty={loopressOnly && all.length > 0 ? 'None from Loopress. Turn off "Loopress only" to list the rest.' : "No taxonomies."}
         >
             <Table columns={['Name', 'Slug', 'Source', 'Attached to', 'Terms']}>
                 {taxonomies.map((taxonomy) => (
@@ -241,7 +270,8 @@ function MetaSection() {
         queryFn: () => apiFetch<RegisteredMeta[]>('/registered-post-meta'),
         staleTime: 30_000,
     });
-    const keys = asList(query.data);
+    const all = asList(query.data);
+    const { shown: keys, toggle, loopressOnly } = useLoopressFilter(all);
 
     return (
         <ResourceSection
@@ -249,9 +279,10 @@ function MetaSection() {
             description={<>Loopress meta keys are declared in <code>meta/</code> files and pulled with <code>lps meta pull</code>. Their values are never synced.</>}
             query={query}
             onRetry={() => void query.refetch()}
+            actions={toggle || undefined}
             isEmpty={keys.length === 0}
             errorText={errorText(query.error, 'Failed to load meta keys.')}
-            empty="No registered meta keys."
+            empty={loopressOnly && all.length > 0 ? 'None from Loopress. Turn off "Loopress only" to list the rest.' : "No registered meta keys."}
         >
             <Table columns={['Key', 'Post type', 'Type', 'Source', 'REST']}>
                 {keys.map((meta) => (
@@ -283,7 +314,8 @@ function RolesSection() {
         queryFn: () => apiFetch<RegisteredPostType[]>('/registered-roles'),
         staleTime: 30_000,
     });
-    const roles = asList(query.data);
+    const all = asList(query.data);
+    const { shown: roles, toggle, loopressOnly } = useLoopressFilter(all);
 
     return (
         <ResourceSection
@@ -291,9 +323,10 @@ function RolesSection() {
             description={<>Loopress roles are declared in <code>roles/</code> files and pulled with <code>lps role pull</code>. Which users have them is never synced.</>}
             query={query}
             onRetry={() => void query.refetch()}
+            actions={toggle || undefined}
             isEmpty={roles.length === 0}
             errorText={errorText(query.error, 'Failed to load roles.')}
-            empty="No roles."
+            empty={loopressOnly && all.length > 0 ? 'None from Loopress. Turn off "Loopress only" to list the rest.' : "No roles."}
         >
             <Table columns={['Name', 'Slug', 'Source', 'Users']}>
                 {roles.map((role) => (
