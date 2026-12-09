@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button, Card, CardBody, CardHeader, Modal, Notice, Spinner } from '@wordpress/components';
 import { highlightPhp, MUTED, type PhpToken } from './helpers';
 
@@ -142,18 +142,31 @@ export function Row({ children }: Readonly<{ children: React.ReactNode }>) {
     return <tr style={{ borderBottom: '1px solid #f0f0f1' }}>{children}</tr>;
 }
 
+const DESCRIBED_MAX = 80;
+const ANNOUNCE = { idle: '', copied: 'Copied', failed: 'Copy failed' };
+const VISUALLY_HIDDEN: React.CSSProperties = {
+    position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden',
+    clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
+};
+
 export function CopyButton({ text, label = 'Copy' }: Readonly<{ text: string; label?: string }>) {
     const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+    const targetId = useId();
+    // The target is read after the name only when it is short: a whole file is not.
+    const described = text.length <= DESCRIBED_MAX;
     const show = (next: 'copied' | 'failed') => {
         setStatus(next);
         setTimeout(() => setStatus('idle'), 2000);
     };
 
     return (
+        <>
+        {described && <span id={targetId} style={VISUALLY_HIDDEN}>{text}</span>}
+        <span role="status" aria-live="polite" style={VISUALLY_HIDDEN}>{ANNOUNCE[status]}</span>
         <Button
             variant="tertiary"
             size="small"
-            aria-label={`${label}: ${text}`}
+            aria-describedby={described ? targetId : undefined}
             style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', fontWeight: 400 }}
             onClick={() => {
                 // navigator.clipboard only exists in a secure context: a wp-admin served over
@@ -165,8 +178,9 @@ export function CopyButton({ text, label = 'Copy' }: Readonly<{ text: string; la
                 navigator.clipboard.writeText(text).then(() => show('copied'), () => show('failed'));
             }}
         >
-            {{ idle: label, copied: 'Copied', failed: 'Copy failed' }[status]}
+            {label}
         </Button>
+        </>
     );
 }
 

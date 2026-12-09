@@ -50,7 +50,7 @@ describe('AppsPanel', () => {
         expect(screen.getByText('search')).toBeInTheDocument();
         expect(screen.getByText('9f2a1c7b4e10')).toBeInTheDocument();
         expect(screen.getByText('3 (2.5 KB)')).toBeInTheDocument();
-        expect(screen.getByText('[loopress_app name="search"]')).toBeInTheDocument();
+        expect(screen.getAllByText('[loopress_app name="search"]')[0]).toBeInTheDocument();
     });
 
     test('flags an app whose assets were uploaded but never committed', () => {

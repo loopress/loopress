@@ -1,11 +1,9 @@
 // Plain values and functions shared by every panel, see ui.tsx for the components.
 
-// Follows the admin color scheme the user picked in their profile.
-export const ACCENT = 'var(--wp-admin-theme-color, #3858e9)';
 export const MUTED = '#646970';
 
 export const CELL: React.CSSProperties = { padding: 8, verticalAlign: 'top' };
-export const MONO: React.CSSProperties = { ...CELL, fontFamily: 'monospace', color: ACCENT };
+export const MONO: React.CSSProperties = { ...CELL, fontFamily: 'monospace' };
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
     ['day', 86_400],

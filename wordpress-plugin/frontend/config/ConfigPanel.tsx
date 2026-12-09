@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { apiFetch, ApiError } from '../api';
 import { Pill, ResourceSection, Row, Table } from '../ui';
-import { asList, ACCENT, CELL, MONO, MUTED } from '../helpers';
+import { asList, CELL, MONO, MUTED } from '../helpers';
 
 // Mirrors the plugin's list endpoints (AcfService::list(), MenuService::exportMenu(),
 // PostTypeService::registered(), TaxonomyService::registered(), PostMetaService::registered(),
@@ -76,7 +76,7 @@ function notActive(error: Error | null | undefined): string | null {
 
 // Loopress-owned rows stand out among the WordPress and third-party ones listed beside them.
 function Source({ label }: Readonly<{ label: string }>) {
-    return label === 'Loopress' ? <strong style={{ color: ACCENT }}>{label}</strong> : <>{label}</>;
+    return label === 'Loopress' ? <strong>{label}</strong> : <>{label}</>;
 }
 
 function Pull({ command }: Readonly<{ command: string }>) {

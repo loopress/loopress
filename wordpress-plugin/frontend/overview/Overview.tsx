@@ -13,7 +13,7 @@ function who(entry: PushEntry): string {
 
 function Status({ resource }: Readonly<{ resource: PushedResource }>) {
     if (resource.drift === null) {
-        return <span style={{ color: MUTED }} title={NOT_TRACKED}>Not tracked</span>;
+        return <Pill title={NOT_TRACKED}>Not tracked</Pill>;
     }
     return resource.drift
         ? <Pill tone="warning" title="Changed outside the CLI since the last push">Changed since</Pill>

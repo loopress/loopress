@@ -40,6 +40,29 @@ describe('CopyButton', () => {
         expect(writeText).toHaveBeenCalledWith('https://example.test');
     });
 
+    test('names the button by its label and describes it with a short target only', () => {
+        const { rerender } = render(<CopyButton label="Copy URL" text="https://example.test" />);
+        const button = screen.getByRole('button', { name: 'Copy URL' });
+        expect(button).toHaveAccessibleDescription('https://example.test');
+
+        rerender(<CopyButton label="Copy source" text={'<?php echo 1;\n'.repeat(50)} />);
+        const long = screen.getByRole('button', { name: 'Copy source' });
+        expect(long).not.toHaveAttribute('aria-describedby');
+    });
+
+    test('announces the copy in a polite live region and keeps the label', async () => {
+        const user = userEvent.setup();
+        vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+
+        render(<CopyButton label="Copy URL" text="https://example.test" />);
+        await user.click(screen.getByRole('button', { name: 'Copy URL' }));
+
+        const status = await screen.findByRole('status');
+        expect(status).toHaveTextContent('Copied');
+        expect(status).toHaveAttribute('aria-live', 'polite');
+        expect(screen.getByRole('button', { name: 'Copy URL' })).toBeInTheDocument();
+    });
+
     test('SourceDrawer opens the file in a dialog and closes it', async () => {
         render(<SourceDrawer title="hello.php" content="<?php echo 1;" />);
 
