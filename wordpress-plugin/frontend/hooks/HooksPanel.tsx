@@ -44,7 +44,7 @@ export function HooksPanel() {
                                           {bindingLabel(binding)}
                                           {binding.nextRun && (
                                               <span title={binding.nextRun} style={{ color: MUTED, fontFamily: 'inherit', marginLeft: 8 }}>
-                                                  next run {timeAgo(binding.nextRun)}
+                                                  next run {timeAgo(binding.nextRun, Date.now(), true)}
                                               </span>
                                           )}
                                       </div>

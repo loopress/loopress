@@ -41,3 +41,12 @@ describe('rollbackCommand', () => {
         expect(rollbackCommand('lps theme child push')).toBe('lps theme child rollback');
     });
 });
+
+describe('timeAgo scheduled runs', () => {
+    test('keeps future wording under a minute only for scheduled runs', () => {
+        const now = Date.parse('2026-01-01T00:00:00Z');
+        const soon = '2026-01-01T00:00:45Z';
+        expect(timeAgo(soon, now, true)).toBe('in less than a minute');
+        expect(timeAgo(soon, now)).toBe('just now');
+    });
+});
