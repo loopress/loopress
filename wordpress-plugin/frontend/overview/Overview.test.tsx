@@ -34,7 +34,7 @@ describe('Overview', () => {
         expect(screen.getByText(/lps project config/, { selector: 'pre' }).textContent).toBe(
             'npm install -g @loopress/cli\nlps project config\nlps init\nlps pull',
         );
-        expect(screen.getByText('https://example.test')).toBeInTheDocument();
+        expect(screen.getByText('https://example.test', { selector: 'code' })).toBeVisible();
     });
 
     test('lists each pushed resource with who pushed it and its sync status', () => {
