@@ -13,6 +13,7 @@ final class HookLoaderTestFixtureMixed
     #[Action('init')]
     public function onInit(): void
     {
+        // Fixture: only the attribute matters to the loader.
     }
 
     #[Filter('the_content')]
@@ -24,5 +25,6 @@ final class HookLoaderTestFixtureMixed
     #[Cron('hourly')]
     public function cleanup(): void
     {
+        // Fixture: only the attribute matters to the loader.
     }
 }

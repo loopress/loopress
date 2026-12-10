@@ -19,6 +19,10 @@ final class FormController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
+    private const EMPTY_BODY = 'Request body must be a non-empty JSON object.';
+
+    private const NOT_FOUND = 'Form not found';
+
     private const STATUSES = [
         NoActiveFormPluginException::class => 409,
         FormNotificationException::class   => 422,
@@ -86,7 +90,7 @@ final class FormController
             $form = $this->formService->get(Narrow::int($request->get_param('id')));
 
             return $form === null
-                ? new WP_REST_Response(['error' => 'Form not found'], 404)
+                ? new WP_REST_Response(['error' => self::NOT_FOUND], 404)
                 : new WP_REST_Response($form, 200);
         }, self::STATUSES);
     }
@@ -99,7 +103,7 @@ final class FormController
 
         $data = $request->get_json_params();
         if (!is_array($data) || $data === []) {
-            return new WP_REST_Response(['error' => 'Request body must be a non-empty JSON object.'], 400);
+            return new WP_REST_Response(['error' => self::EMPTY_BODY], 400);
         }
 
         return $this->mapServiceExceptions(
@@ -116,7 +120,7 @@ final class FormController
 
         $data = $request->get_json_params();
         if (!is_array($data)) {
-            return new WP_REST_Response(['error' => 'Request body must be a non-empty JSON object.'], 400);
+            return new WP_REST_Response(['error' => self::EMPTY_BODY], 400);
         }
 
         // Unlike allowNotifications (where a wrong type simply falls back to "unspecified"), a
@@ -137,14 +141,14 @@ final class FormController
         $data = Narrow::map($data);
 
         if ($data === []) {
-            return new WP_REST_Response(['error' => 'Request body must be a non-empty JSON object.'], 400);
+            return new WP_REST_Response(['error' => self::EMPTY_BODY], 400);
         }
 
         return $this->mapServiceExceptions(function () use ($request, $data, $expectedRevision): WP_REST_Response {
             $form = $this->formService->update(Narrow::int($request->get_param('id')), $data, $expectedRevision);
 
             return $form === null
-                ? new WP_REST_Response(['error' => 'Form not found'], 404)
+                ? new WP_REST_Response(['error' => self::NOT_FOUND], 404)
                 : new WP_REST_Response($form, 200);
         }, self::STATUSES);
     }
@@ -160,7 +164,7 @@ final class FormController
 
             return $deleted
                 ? new WP_REST_Response(null, 204)
-                : new WP_REST_Response(['error' => 'Form not found'], 404);
+                : new WP_REST_Response(['error' => self::NOT_FOUND], 404);
         }, self::STATUSES);
     }
 

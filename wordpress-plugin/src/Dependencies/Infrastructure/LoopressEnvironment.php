@@ -25,6 +25,7 @@ class LoopressEnvironment
     // The server runs Composer with --working-dir set to wp-content/loopress/, so installer-paths
     // climb one level out of it to land plugins/themes in their usual wp-content/ locations.
     private const WPACKAGIST_URL   = 'https://wpackagist.org';
+    private const LIB_PREFIX       = 'LoopressLib\\';
     private const INSTALLERS       = 'composer/installers';
     private const INSTALLER_PATHS  = [
         '../plugins/{$name}/' => ['type:wordpress-plugin'],
@@ -240,7 +241,7 @@ class LoopressEnvironment
                 'name'        => 'loopress/site-dependencies',
                 'description' => 'Site-wide dependencies managed by Loopress Full',
                 'version'     => '0.0.0',
-                'autoload'    => ['psr-4' => ['LoopressLib\\' => 'lib/']],
+                'autoload'    => ['psr-4' => [self::LIB_PREFIX => 'lib/']],
                 'config'      => [
                     'vendor-dir' => 'vendor',
                     'platform'   => ['php' => PHP_VERSION],
@@ -277,8 +278,8 @@ class LoopressEnvironment
         // create a constructor cycle, ComposerRunner already depends on LoopressEnvironment),
         // so the actual dump-autoload is left to a caller that has one, see
         // needsLibAutoloadDump() and ComposerService::ensureInitialized().
-        if (self::jsonGet($json, 'autoload', 'psr-4', 'LoopressLib\\') !== 'lib/') {
-            $json                       = self::jsonSet($json, 'lib/', 'autoload', 'psr-4', 'LoopressLib\\');
+        if (self::jsonGet($json, 'autoload', 'psr-4', self::LIB_PREFIX) !== 'lib/') {
+            $json                       = self::jsonSet($json, 'lib/', 'autoload', 'psr-4', self::LIB_PREFIX);
             $needsRewrite               = true;
             $this->libAutoloadNeedsDump = true;
         }
@@ -392,7 +393,7 @@ class LoopressEnvironment
         // Unconditional, not ??=: ComposerService::sync() passes this a client-supplied
         // composer.json verbatim (`lps composer push`), and ??= only guards against the key
         // being absent, not against the client setting it to something other than 'lib/'.
-        $json = self::jsonSet($json, 'lib/', 'autoload', 'psr-4', 'LoopressLib\\');
+        $json = self::jsonSet($json, 'lib/', 'autoload', 'psr-4', self::LIB_PREFIX);
 
         // An empty PHP array encodes as `[]`, which Composer's schema refuses for these maps
         // ("require : Array value found, but an object is required"): a sync with no package

@@ -29,12 +29,16 @@ final class AppsController
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
+    private const NAMESPACE = 'loopress/v1';
+
     // 8 MiB of decoded bytes per asset. A single bundle chunk above this is rare for a real
     // SPA (a search page is the common case, ~1-3 MB total); chunked upload is a planned
     // follow-up. Filterable so a host with headroom can raise it.
     private const DEFAULT_MAX_ASSET_BYTES = 8 * 1024 * 1024;
 
     private const NAME_ROUTE_PARAM = '(?P<name>[a-z0-9][a-z0-9-]*)';
+
+    private const APP_ROUTE = '/apps/' . self::NAME_ROUTE_PARAM;
 
     public function __construct(
         private AppsDirectory $directory,
@@ -46,7 +50,7 @@ final class AppsController
     {
         $this->directory->ensureExists();
 
-        register_rest_route('loopress/v1', '/apps', [
+        register_rest_route(self::NAMESPACE, '/apps', [
             'methods'             => 'GET',
             'callback'            => [$this, 'list_apps'],
             'permission_callback' => $this->permissionCallback(),
@@ -54,26 +58,26 @@ final class AppsController
 
         // Registered before the /apps/<name> routes, and only for GET, so it never shadows the
         // DELETE of an app that happens to be named "diagnostics" (that stays on the name route).
-        register_rest_route('loopress/v1', '/apps/diagnostics', [
+        register_rest_route(self::NAMESPACE, '/apps/diagnostics', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_diagnostics'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route('loopress/v1', '/apps/' . self::NAME_ROUTE_PARAM . '/manifest', [
+        register_rest_route(self::NAMESPACE, self::APP_ROUTE . '/manifest', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_manifest'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route('loopress/v1', '/apps/' . self::NAME_ROUTE_PARAM . '/asset', [
+        register_rest_route(self::NAMESPACE, self::APP_ROUTE . '/asset', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_asset'],
             'permission_callback' => $this->permissionCallback(),
             'args'                => ['path' => ['required' => true, 'type' => 'string']],
         ]);
 
-        register_rest_route('loopress/v1', '/apps/' . self::NAME_ROUTE_PARAM . '/assets', [
+        register_rest_route(self::NAMESPACE, self::APP_ROUTE . '/assets', [
             'methods'             => 'PUT',
             'callback'            => [$this, 'put_asset'],
             'permission_callback' => $this->codePermissionCallback(),
@@ -84,13 +88,13 @@ final class AppsController
             ],
         ]);
 
-        register_rest_route('loopress/v1', '/apps/' . self::NAME_ROUTE_PARAM . '/commit', [
+        register_rest_route(self::NAMESPACE, self::APP_ROUTE . '/commit', [
             'methods'             => 'POST',
             'callback'            => [$this, 'commit'],
             'permission_callback' => $this->codePermissionCallback(),
         ]);
 
-        register_rest_route('loopress/v1', '/apps/' . self::NAME_ROUTE_PARAM, [
+        register_rest_route(self::NAMESPACE, self::APP_ROUTE, [
             'methods'             => 'DELETE',
             'callback'            => [$this, 'delete_app'],
             'permission_callback' => $this->codePermissionCallback(),

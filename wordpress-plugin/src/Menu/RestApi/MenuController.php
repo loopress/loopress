@@ -19,6 +19,8 @@ final class MenuController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
+    private const NAMESPACE = 'loopress/v1';
+
     private const STATUSES = [
         StaleMenuRevisionException::class => 412,
         AmbiguousPostSlugException::class => 409,
@@ -29,7 +31,7 @@ final class MenuController
 
     public function register_routes(): void
     {
-        register_rest_route('loopress/v1', '/menus', [
+        register_rest_route(self::NAMESPACE, '/menus', [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'list_menus'],
@@ -42,7 +44,7 @@ final class MenuController
             ],
         ]);
 
-        register_rest_route('loopress/v1', '/menus/(?P<slug>[^/]+)', [
+        register_rest_route(self::NAMESPACE, '/menus/(?P<slug>[^/]+)', [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'get_menu'],
@@ -57,7 +59,7 @@ final class MenuController
 
         // A separate top-level route, not `/menus/locations`: the latter would be ambiguous
         // with the `{slug}` route above (a menu could genuinely be named "locations").
-        register_rest_route('loopress/v1', '/menu-locations', [
+        register_rest_route(self::NAMESPACE, '/menu-locations', [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'get_locations'],
