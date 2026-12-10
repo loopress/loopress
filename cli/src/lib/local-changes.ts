@@ -2,6 +2,8 @@ import {spawnSync} from 'cross-spawn'
 import {existsSync} from 'node:fs'
 import {dirname, resolve} from 'node:path'
 
+import {findExecutable} from './executable.js'
+
 export type LocalChanges = {dirty: string[]; status: 'clean' | 'dirty' | 'no-git'}
 
 // The nearest ancestor of `path` that exists: a resource directory a first pull is about to create
@@ -24,11 +26,14 @@ export function findLocalChanges(paths: string[]): LocalChanges {
   const [first] = paths
   if (first === undefined) return {dirty: [], status: 'clean'}
 
+  const git = findExecutable('git')
+  if (git === undefined) return {dirty: [], status: 'no-git'}
+
   const cwd = existingAncestor(first)
-  const inside = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], {cwd, stdio: 'ignore'})
+  const inside = spawnSync(git, ['rev-parse', '--is-inside-work-tree'], {cwd, stdio: 'ignore'})
   if (inside.status !== 0) return {dirty: [], status: 'no-git'}
 
-  const result = spawnSync('git', ['status', '--porcelain', '-z', '--untracked-files=all', '--', ...paths.map((path) => resolve(path))], {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
+  const result = spawnSync(git, ['status', '--porcelain', '-z', '--untracked-files=all', '--', ...paths.map((path) => resolve(path))], {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
   if (result.error) throw result.error
   if (result.status !== 0) throw new Error(`git status failed (exit code ${result.status})`)
   const {stdout} = result

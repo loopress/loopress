@@ -4,7 +4,9 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {COMPOSER_INSTALL_ARGS, runComposerInstall} from '../../src/lib/composer-install.js'
 
 const spawn = vi.hoisted(() => vi.fn())
+const findExecutable = vi.hoisted(() => vi.fn<(name: string) => string | undefined>())
 vi.mock('cross-spawn', () => ({spawn}))
+vi.mock('../../src/lib/executable.js', () => ({findExecutable}))
 
 // A stream stands in for the ChildProcess: both are EventEmitters, and only events are used.
 function fakeChild(): PassThrough {
@@ -16,6 +18,7 @@ function fakeChild(): PassThrough {
 describe('runComposerInstall', () => {
   beforeEach(() => {
     spawn.mockReset()
+    findExecutable.mockReturnValue('/usr/local/bin/composer')
   })
 
   it('runs composer install --no-dev --optimize-autoloader in the folder and succeeds on exit 0', async () => {
@@ -23,11 +26,24 @@ describe('runComposerInstall', () => {
     const result = runComposerInstall('/out')
     child.emit('close', 0)
     expect(await result).toEqual({ok: true})
-    expect(spawn).toHaveBeenCalledWith('composer', COMPOSER_INSTALL_ARGS, expect.objectContaining({cwd: '/out', stdio: 'inherit'}))
+    expect(spawn).toHaveBeenCalledWith('/usr/local/bin/composer', COMPOSER_INSTALL_ARGS, expect.objectContaining({cwd: '/out', stdio: 'inherit'}))
     expect(COMPOSER_INSTALL_ARGS).toEqual(['install', '--no-dev', '--optimize-autoloader'])
   })
 
-  it('reports Composer as missing when it is not on the PATH', async () => {
+  it('reports a spawn that throws synchronously as a failure', async () => {
+    spawn.mockImplementation(() => {
+      throw new Error('unsafe path')
+    })
+    expect(await runComposerInstall('/out')).toEqual({ok: false, reason: 'unsafe path'})
+  })
+
+  it('reports Composer as missing when it is not on any absolute PATH entry', async () => {
+    findExecutable.mockReturnValue(undefined)
+    expect(await runComposerInstall('/out')).toEqual({ok: false, reason: 'composer is not on the PATH'})
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('reports Composer as missing when the spawn fails with ENOENT', async () => {
     const child = fakeChild()
     const result = runComposerInstall('/out')
     child.emit('error', Object.assign(new Error('spawn composer ENOENT'), {code: 'ENOENT'}))

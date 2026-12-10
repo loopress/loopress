@@ -16,6 +16,7 @@ import {withCloudBudget} from './cloud-budget.js'
 import {type ResourceState} from './diff-state.js'
 import {environmentUrlWarnings, type ScannedItem} from './environment-urls.js'
 import {heldBackPaths} from './exclude.js'
+import {findExecutable} from './executable.js'
 import {guardProductionPush} from './guard-production-push.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
@@ -33,8 +34,10 @@ type PushLogEntry = {drift?: boolean | null; lastPush?: {appPassword?: null | st
 // working tree has uncommitted changes. Empty outside a Git repository (or without git), so nothing is sent then.
 function gitState(): {commit?: string; commitSubject?: string; dirty?: boolean} {
   try {
+    const gitPath = findExecutable('git')
+    if (gitPath === undefined) return {}
     const git = (args: string[]) => {
-      const result = spawnSync('git', args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000})
+      const result = spawnSync(gitPath, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000})
       if (result.error) throw result.error
       if (result.status !== 0) throw new Error(`git ${args[0]} failed`)
       return result.stdout.trim()

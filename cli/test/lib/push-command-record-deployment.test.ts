@@ -8,6 +8,7 @@ import {API_URL} from '../../src/lib/api-client.js'
 import {PushCommand} from '../../src/lib/push-command.js'
 
 vi.mock('cross-spawn', () => ({spawnSync: vi.fn()}))
+vi.mock('../../src/lib/executable.js', () => ({findExecutable: () => '/usr/bin/git'}))
 vi.mock('got', () => ({default: {post: vi.fn()}}))
 
 // The real recordDeployment(), which push-command.test.ts stubs out on its TestPush.
