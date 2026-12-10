@@ -49,6 +49,9 @@ final class HookLoader extends AbstractFileLoader
     /** @var array<array-key, list<string>> */
     private array $scheduledCrons = [];
 
+    /** @var array<string, true>|null hooks already recorded as ours, built once per registration pass */
+    private ?array $recordedHooks = null;
+
     public function __construct(private readonly HooksDirectory $directory, private readonly LoopressEnvironment $environment) {}
 
     protected function directory(): HooksDirectory
@@ -153,11 +156,11 @@ final class HookLoader extends AbstractFileLoader
 
         // Only a hook this plugin scheduled, or already recorded as such, is ours to clear later:
         // an event someone else scheduled under a custom `hook:` name must never be unscheduled.
-        $recorded = $this->allHooks($this->storedScheduledCrons());
+        $recorded = $this->recordedHooks();
         $owned    = [];
         foreach ($bindings['crons'] as $cron) {
             $scheduled = $this->registerCron($slug, $cron['hook'], $cron['recurrence'], $cron['callback']);
-            if ($scheduled || in_array($cron['hook'], $recorded, true)) {
+            if ($scheduled || isset($recorded[$cron['hook']])) {
                 $owned[] = $cron['hook'];
             }
         }
@@ -188,9 +191,23 @@ final class HookLoader extends AbstractFileLoader
             wp_clear_scheduled_hook($hook);
         }
 
-        if ($current !== $stored) {
-            update_option(HooksDirectory::SCHEDULED_CRONS_OPTION, $current, true);
+        $this->recordedHooks = null;
+
+        if ($current !== $stored && !update_option(HooksDirectory::SCHEDULED_CRONS_OPTION, $current, true)) {
+            // Without the record a freshly scheduled event would never be ours to clear: undo
+            // it so the next request schedules and records it again.
+            foreach (array_diff($this->allHooks($current), $this->allHooks($stored)) as $hook) {
+                wp_clear_scheduled_hook($hook);
+            }
         }
+    }
+
+    /** @return array<string, true> */
+    private function recordedHooks(): array
+    {
+        $this->recordedHooks ??= array_fill_keys($this->allHooks($this->storedScheduledCrons()), true);
+
+        return $this->recordedHooks;
     }
 
     /**
