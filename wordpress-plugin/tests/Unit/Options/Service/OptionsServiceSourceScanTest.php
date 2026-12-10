@@ -74,6 +74,120 @@ class OptionsServiceSourceScanTest extends TestCase
         $this->assertNull($result[0]['guess']);
     }
 
+    // The single-pass extraction must see a name even when quotes of the other kind, or adjacent
+    // literals sharing a quote, surround it: "it's" must not shift the pairing of later quotes.
+    public function test_finds_names_next_to_other_quoted_literals(): void
+    {
+        $this->scaffoldPlugin('some-plugin', 'file.php', "<?php\n\$a = \"it's\" . get_option(\"double_quoted\") . 'x'.'single_quoted';\n");
+        Functions\when('get_option')->justReturn(['some-plugin/some-plugin.php']);
+        $this->wpdb->rows = ['double_quoted' => 'yes', 'single_quoted' => 'yes', 's' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), 'guess', 'name');
+
+        $this->assertSame('some-plugin', $result['double_quoted']);
+        $this->assertSame('some-plugin', $result['single_quoted']);
+        // Same as the former str_contains("'s'") test: "it's" . ... 'x' holds no 's' literal.
+        $this->assertNull($result['s']);
+    }
+
+    // ── dynamic names ────────────────────────────────────────────────────────
+
+    public function test_guesses_a_name_built_from_a_sprintf_template(): void
+    {
+        $this->scaffoldPlugin('shop', 'notices.php', "<?php\n\$n = sprintf( 'shop_notice_%1\$s_dismissed', \$id );\n");
+        Functions\when('get_option')->justReturn(['shop/shop.php']);
+        $this->wpdb->rows = ['shop_notice_stripe-core_dismissed' => 'yes', 'shopx_other' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        // Prefix "shop_" would also match: the template must be what wins for a non-prefixed slug.
+        $this->assertSame('shop', $result['shop_notice_stripe-core_dismissed']['guess']);
+        $this->assertNull($result['shopx_other']['guess']);
+    }
+
+    public function test_guesses_a_name_built_by_concatenation_or_interpolation_and_leaves_it_unconfirmed(): void
+    {
+        $this->scaffoldPlugin('stats-tool', 'a.php', "<?php\nreturn 'statistics_acquisition_' . md5( \$x );\n");
+        $this->scaffoldPlugin('other-tool', 'b.php', "<?php\nget_option( \"counter_{\$this->name}_version\" );\n");
+        Functions\when('get_option')->justReturn(['stats-tool/stats-tool.php', 'other-tool/other-tool.php']);
+        $this->wpdb->rows = ['statistics_acquisition_c47eef4f' => 'yes', 'counter_orders_version' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('stats-tool', $result['statistics_acquisition_c47eef4f']['guess']);
+        $this->assertFalse($result['statistics_acquisition_c47eef4f']['confirmed']);
+        $this->assertSame('other-tool', $result['counter_orders_version']['guess']);
+    }
+
+    public function test_ignores_templates_that_are_not_option_names(): void
+    {
+        $this->scaffoldPlugin('some-plugin', 'file.php', "<?php\nprintf( 'Hello %s, welcome', \$n );\n\$k = '%s_version';\n");
+        Functions\when('get_option')->justReturn(['some-plugin/some-plugin.php']);
+        $this->wpdb->rows = ['Hello there, welcome' => 'yes', 'orders_version' => 'yes'];
+
+        foreach ($this->service->listOptionNames() as $option) {
+            $this->assertNull($option['guess'], $option['name']);
+        }
+    }
+
+    // Found live: ACF's 'widget_' . $id claimed every core widget, Loopress' 'theme_mods_' . $theme
+    // both theme_mods_* options. Core writes these families; reading them is not owning them.
+    public function test_a_template_never_claims_a_core_name_family(): void
+    {
+        $this->scaffoldPlugin('some-plugin', 'file.php', "<?php\nget_option( 'widget_' . \$id );\nget_option( 'theme_mods_' . \$t );\n");
+        Functions\when('get_option')->justReturn(['some-plugin/some-plugin.php']);
+        $this->wpdb->rows = ['widget_archives' => 'yes', 'theme_mods_twentytwentyfive' => 'yes'];
+
+        foreach ($this->service->listOptionNames() as $option) {
+            $this->assertNull($option['guess'], $option['name']);
+        }
+    }
+
+    public function test_a_name_found_literally_elsewhere_beats_a_template(): void
+    {
+        $this->scaffoldPlugin('plugin-a', 'file.php', "<?php\nget_option( 'thing_settings_main' );\n");
+        $this->scaffoldPlugin('plugin-b', 'file.php', "<?php\nget_option( 'thing_settings_' . \$x );\n");
+        Functions\when('get_option')->justReturn(['plugin-a/plugin-a.php', 'plugin-b/plugin-b.php']);
+        $this->wpdb->rows = ['thing_settings_main' => 'yes'];
+
+        $result = $this->service->listOptionNames();
+
+        $this->assertSame('plugin-a', $result[0]['guess']);
+        $this->assertTrue($result[0]['confirmed']);
+    }
+
+    public function test_learns_a_plugins_prefix_from_its_attributed_options(): void
+    {
+        Functions\when('get_option')->justReturn(['shop/shop.php']);
+        $this->wpdb->rows = [
+            'shop_a' => 'yes', 'shop_b' => 'yes', 'shop_c' => 'yes',
+            'wpdb_shop_orders_version' => 'yes',
+            'widget_shop_cart' => 'yes', 'widget_archives' => 'yes',
+            'theme_mods_storefront-shop' => 'yes',
+        ];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('shop', $result['wpdb_shop_orders_version']['guess']);
+        $this->assertFalse($result['wpdb_shop_orders_version']['confirmed']);
+        // widget_shop_cart is matched on its "shop" segment, but "widget" is never learned (a
+        // core prefix) even with widget_shop_cart attributed, so widget_archives stays blank.
+        $this->assertSame('shop', $result['widget_shop_cart']['guess']);
+        $this->assertNull($result['widget_archives']['guess']);
+        // A theme's name, never a plugin prefix, even when it holds one.
+        $this->assertNull($result['theme_mods_storefront-shop']['guess']);
+    }
+
+    public function test_does_not_learn_a_prefix_with_too_few_options(): void
+    {
+        Functions\when('get_option')->justReturn(['shop/shop.php']);
+        $this->wpdb->rows = ['shop_a' => 'yes', 'shop_b' => 'yes', 'wpdb_shop_orders_version' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertNull($result['wpdb_shop_orders_version']['guess']);
+    }
+
     public function test_skips_vendor_test_and_language_directories(): void
     {
         $this->scaffoldPlugin('some-plugin', 'vendor/lib/autoload.php', "<?php\nget_option( 'buried_option' );\n");

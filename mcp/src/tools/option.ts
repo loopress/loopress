@@ -40,7 +40,7 @@ export function registerOptionTools(server: McpServer): void {
     {
       description:
         'List WordPress option names and autoload flags currently on the site (names only, never values). ' +
-        'Always scans active plugins\' own PHP source for names the naming guess missed (roughly 1-3s on a real site). ' +
+        'Always scans active plugins\' own PHP source for names the naming guess missed (roughly 0.3-0.5s on a real site). ' +
         'CORE flags a WordPress-native default (certain); SOURCE? is a best-effort guessed plugin slug ' +
         '(uncertain unless confirmed, occasionally wrong or blank, never trust it over CORE); PLUGIN is that slug\'s own ' +
         'declared display name, a label only. Use this to find the name to track with option_add.',

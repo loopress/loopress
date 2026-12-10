@@ -83,7 +83,7 @@ class OptionsService
 
     // Scans active plugins' own PHP source (see scanActivePluginSourceForOptions()/phpFilesIn())
     // for every option the (much cheaper) naming guess left unresolved, to find new guesses:
-    // roughly 1-3s on a real site, every active plugin's tree, once. `confirmed` is set for a
+    // roughly 0.3-0.5s on a real site, every active plugin's tree, once. `confirmed` is set for a
     // scan hit (real code evidence), never for a naming-only match: a naming guess with no code
     // evidence for it stays honestly uncertain rather than being upgraded on weaker grounds (an
     // earlier version tried to also re-scan just the one plugin each naming guess already points
@@ -209,22 +209,128 @@ class OptionsService
             array_filter($options, static fn(array $option): bool => !$option['core'] && $option['guess'] === null),
         ));
 
-        $sourceHits = $this->scanActivePluginSourceForOptions($unresolved);
+        ['exact' => $exactHits, 'dynamic' => $dynamicHits] = $this->scanActivePluginSourceForOptions($unresolved);
 
-        return array_map(static function (array $option) use ($sourceHits): array {
-            $hits = $sourceHits[$option['name']] ?? [];
+        $options = array_map(static function (array $option) use ($exactHits, $dynamicHits): array {
+            $exact = $exactHits[$option['name']] ?? [];
             // Found in more than one active plugin's code (a linter/scanner referencing a name it
             // checks for, without owning it, is the common real cause): honestly "don't know"
             // beats picking one of several candidates or listing all of them as if equally likely.
-            if (count($hits) === 1) {
-                $option['guess']     = $hits[0];
+            if (count($exact) === 1) {
+                $option['guess']     = $exact[0];
                 // A real scan hit, not just a naming pattern: confirmed outright.
                 $option['confirmed'] = true;
+            } elseif ($exact === [] && !self::isCoreDynamicName($option['name'])) {
+                $dynamic = $dynamicHits[$option['name']] ?? [];
+                // Only a template the name fits ('prefix_%s', 'prefix_' . $x): code evidence, but
+                // weaker than the literal name, so it stays a guess.
+                if (count($dynamic) === 1) {
+                    $option['guess'] = $dynamic[0];
+                }
+            }
+
+            return $option;
+        }, $options);
+
+        return $this->applyLearnedPrefixes($options);
+    }
+
+    // Names assembled entirely at run time leave no template in the source either (EDD's
+    // BerlinDB tables store "wpdb_edd_<table>_version", built by implode()). What is left is
+    // the prefix itself: once at least MIN_LEARNED_PREFIX_OPTIONS options starting with
+    // "edd_" are attributed to one plugin and to no other, "edd" is that plugin's, and a name
+    // still unresolved holding "edd" as one of its _/- separated segments is guessed to be its
+    // too. A segment that starts a core option name ("widget", "theme"...) is never learned:
+    // plugins add widget_* options of their own, and core writes widget_* for everyone.
+    /**
+     * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @return array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}>
+     */
+    private function applyLearnedPrefixes(array $options): array
+    {
+        $learned = $this->learnedPrefixes($options);
+
+        return array_map(function (array $option) use ($learned): array {
+            // What follows theme_mods_ is a theme's name, never a plugin's prefix
+            // ("theme_mods_twentytwentyfive-loopress" is not loopress-full's).
+            if ($option['core'] || $option['guess'] !== null || str_starts_with($option['name'], 'theme_mods_')) {
+                return $option;
+            }
+
+            foreach ($this->segmentsOf($option['name']) as $segment) {
+                $owner = $learned[strtolower($segment)] ?? null;
+                if ($owner !== null) {
+                    $option['guess'] = $owner;
+                    break;
+                }
             }
 
             return $option;
         }, $options);
     }
+
+    /**
+     * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @return array<string, string> lowercased first segment => the one plugin slug owning it
+     */
+    private function learnedPrefixes(array $options): array
+    {
+        $coreSegments = [];
+        foreach ([...self::CORE_DEFAULT_OPTION_NAMES, ...self::OTHER_KNOWN_CORE_OPTION_NAMES] as $coreName) {
+            $coreSegments[strtolower($this->segmentsOf($coreName)[0])] = true;
+        }
+
+        /** @var array<string, array<string, int>> $counts segment => plugin slug => options */
+        $counts = [];
+        foreach ($options as $option) {
+            if ($option['guess'] !== null) {
+                $first = strtolower($this->segmentsOf($option['name'])[0]);
+                $counts[$first][$option['guess']] = ($counts[$first][$option['guess']] ?? 0) + 1;
+            }
+        }
+
+        $learned = [];
+        foreach ($counts as $segment => $owners) {
+            if (
+                count($owners) === 1 && current($owners) >= self::MIN_LEARNED_PREFIX_OPTIONS
+                && strlen((string) $segment) >= 3 && !isset($coreSegments[$segment])
+            ) {
+                $learned[(string) $segment] = (string) key($owners);
+            }
+        }
+
+        return $learned;
+    }
+
+    /** @return non-empty-list<string> */
+    private function segmentsOf(string $name): array
+    {
+        $segments = preg_split('/[_-]+/', ltrim($name, '_'), -1, PREG_SPLIT_NO_EMPTY);
+
+        return $segments === false || $segments === [] ? [''] : $segments;
+    }
+
+    // Name families core writes itself, one per widget type or theme: a plugin holding
+    // 'widget_' . $id or 'theme_mods_' . $theme (to read them) fits every one of them without
+    // owning any (found live: ACF claimed all 14 core widgets, Loopress both theme_mods_*).
+    private const CORE_DYNAMIC_PREFIXES = ['widget_', 'theme_mods_'];
+
+    private static function isCoreDynamicName(string $name): bool
+    {
+        foreach (self::CORE_DYNAMIC_PREFIXES as $prefix) {
+            if (str_starts_with($name, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private const MIN_LEARNED_PREFIX_OPTIONS = 3;
+
+    // A template's fixed start must be at least this long ('edds_notice_', 'schema-'): a
+    // template opening on a placeholder, or on a couple of letters, would fit any name.
+    private const MIN_TEMPLATE_PREFIX_LENGTH = 5;
 
     /**
      * One pass per active plugin file (not per option name): each file is read once, then tested
@@ -239,29 +345,28 @@ class OptionsService
      * one arbitrarily.
      *
      * @param array<int, string> $unresolvedNames
-     * @return array<string, list<string>> option name => plugin slugs whose source
-     *         references it
+     * @return array{exact: array<string, list<string>>, dynamic: array<string, list<string>>}
+     *         option name => plugin slugs whose source references it literally (exact) or holds
+     *         a template it fits (dynamic)
      */
     private function scanActivePluginSourceForOptions(array $unresolvedNames): array
     {
+        $hits = ['exact' => [], 'dynamic' => []];
         if ($unresolvedNames === [] || !defined('WP_PLUGIN_DIR')) {
-            return [];
+            return $hits;
         }
 
-        $hits = [];
         foreach (array_keys($this->activePluginEntries()) as $slug) {
             $pluginDir = WP_PLUGIN_DIR . '/' . $slug;
             if (!is_dir($pluginDir)) {
                 continue;
             }
 
-            foreach ($this->namesReferencedIn($pluginDir, $unresolvedNames) as $name) {
-                $hits[$name][] = $slug;
+            foreach ($this->namesReferencedIn($pluginDir, $unresolvedNames) as $kind => $names) {
+                foreach ($names as $name) {
+                    $hits[$kind][$name][] = $slug;
+                }
             }
-        }
-
-        foreach ($hits as $name => $slugs) {
-            $hits[$name] = array_values(array_unique($slugs));
         }
 
         return $hits;
@@ -269,30 +374,165 @@ class OptionsService
 
     /**
      * @param array<int, string> $names
-     * @return array<int, string> the names some PHP file under $pluginDir references
+     * @return array{exact: list<string>, dynamic: list<string>} the names some PHP file under
+     *         $pluginDir references literally, and those (not referenced literally) fitting a
+     *         name template found there
      */
     private function namesReferencedIn(string $pluginDir, array $names): array
     {
-        $found = [];
+        // One pass over each file, not one per name: every quoted run is pulled out once and
+        // looked up in a hash set (measured live: ~1.65s down to a fraction for 129 names over
+        // 37MB of plugin source). A name holding a quote or a line break can't be one of those
+        // runs, so the rare such name keeps the per-name substring search.
+        $wanted = [];
+        $odd    = [];
+        foreach ($names as $name) {
+            if (strpbrk($name, "'\"\r\n") === false) {
+                $wanted[$name] = true;
+            } else {
+                $odd[] = $name;
+            }
+        }
+
+        $found     = [];
+        $templates = [];
         foreach ($this->phpFilesIn($pluginDir) as $file) {
             $content = file_get_contents($file); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-            if ($content === false) {
+            if ($content !== false) {
+                [$fileFound, $fileTemplates] = $this->evidenceIn($content, $wanted, $odd);
+                $found     += $fileFound;
+                $templates += $fileTemplates;
+            }
+        }
+
+        return [
+            'exact'   => array_values($found),
+            'dynamic' => $this->namesFittingTemplates(array_diff($names, $found), array_keys($templates)),
+        ];
+    }
+
+    /**
+     * @param array<string, true> $wanted quote-free names, looked up by key
+     * @param list<string> $odd names holding a quote or a line break
+     * @return array{array<string, string>, array<non-empty-string, true>} names referenced
+     *         literally (name => name), and the name templates found (regex => true)
+     */
+    private function evidenceIn(string $content, array $wanted, array $odd): array
+    {
+        $found     = [];
+        $templates = [];
+        foreach ($this->quotedRunsIn($content) as [$quote, $run]) {
+            if (isset($wanted[$run])) {
+                $found[$run] = $run;
                 continue;
             }
 
-            foreach ($names as $name) {
-                if ($this->containsQuotedName($content, $name)) {
-                    $found[$name] = $name;
+            $regex = $this->templateRegex($run, $quote === '"');
+            if ($regex !== null) {
+                $templates[$regex] = true;
+            }
+        }
+
+        foreach ($this->concatenatedPrefixesIn($content) as $prefix) {
+            $templates['/^' . preg_quote($prefix, '/') . '.+$/'] = true;
+        }
+
+        foreach ($odd as $name) {
+            if (str_contains($content, "'{$name}'") || str_contains($content, "\"{$name}\"")) {
+                $found[$name] = $name;
+            }
+        }
+
+        return [$found, $templates];
+    }
+
+    // 'slimstat_acquisition_' . md5(...): a literal ending on a separator, then a concatenation,
+    // is the start of a name finished at run time.
+    /** @return list<string> */
+    private function concatenatedPrefixesIn(string $content): array
+    {
+        $count = preg_match_all('/([\'"])([\w\-:.]+[_\-])\1\s*\.(?!\d)/', $content, $matches);
+        if ($count === false || $count === 0) {
+            return [];
+        }
+
+        $prefixes = [];
+        foreach ($matches[2] as $prefix) {
+            if (strlen($prefix) >= self::MIN_TEMPLATE_PREFIX_LENGTH) {
+                $prefixes[] = $prefix;
+            }
+        }
+
+        return $prefixes;
+    }
+
+    /**
+     * @param array<int, string> $names
+     * @param list<non-empty-string> $regexes
+     * @return list<string>
+     */
+    private function namesFittingTemplates(array $names, array $regexes): array
+    {
+        $fitting = [];
+        foreach ($names as $name) {
+            foreach ($regexes as $regex) {
+                if (preg_match($regex, $name) === 1) {
+                    $fitting[] = $name;
+                    break;
                 }
             }
         }
 
-        return array_values($found);
+        return $fitting;
     }
 
-    private function containsQuotedName(string $content, string $name): bool
+    // Turns a literal holding sprintf() placeholders ('edds_notice_%1$s_dismissed'), or, for a
+    // double-quoted one, interpolated variables ("{$prefix}_version"), into an anchored regex
+    // with each hole as ".+". Null when it can't be an option name template: no hole, a fixed
+    // part holding anything but name characters (a sentence, markup, SQL), or a fixed start
+    // shorter than MIN_TEMPLATE_PREFIX_LENGTH.
+    /** @return non-empty-string|null */
+    private function templateRegex(string $literal, bool $interpolates): ?string
     {
-        return str_contains($content, "'{$name}'") || str_contains($content, "\"{$name}\"");
+        if (!str_contains($literal, '%') && (!$interpolates || !str_contains($literal, '$'))) {
+            return null;
+        }
+
+        $holes = $interpolates
+            ? '/%(?:\d+\$)?[sd]|\{\$[^}]*\}|\$\w+(?:->\w+|\[[^\]]*\])*/'
+            : '/%(?:\d+\$)?[sd]/';
+        $parts = preg_split($holes, $literal);
+        if ($parts === false || count($parts) < 2 || strlen($parts[0]) < self::MIN_TEMPLATE_PREFIX_LENGTH) {
+            return null;
+        }
+
+        foreach ($parts as $part) {
+            if (preg_match('/^[\w\-:.]*$/', $part) !== 1) {
+                return null;
+            }
+        }
+
+        return '/^' . implode('.+', array_map(static fn(string $part): string => preg_quote($part, '/'), $parts)) . '$/';
+    }
+
+    // Every run between two identical quotes with no quote or line break inside, overlapping ones
+    // included (the lookahead is tried at every quote), so for a quote-free name, "it appears
+    // here" means exactly what the former str_contains("'name'") test meant. 191 is the
+    // option_name column length.
+    /** @return list<array{string, string}> [quote, run] pairs */
+    private function quotedRunsIn(string $content): array
+    {
+        $count = preg_match_all('/(?=([\'"])([^\'"\r\n]{1,191})\1)/', $content, $matches, PREG_SET_ORDER);
+        if ($count === false || $count === 0) {
+            return [];
+        }
+
+        $runs = [];
+        foreach ($matches as $match) {
+            $runs[] = [$match[1], $match[2]];
+        }
+
+        return $runs;
     }
 
     // Pruned before descending (not filtered after), so traversal never opens these directories

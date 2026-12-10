@@ -149,7 +149,7 @@ export default class List extends LoopressCommand {
     const {flags} = await this.parse(List)
 
     // Every call scans active plugins' own PHP source for names the naming guess missed (not
-    // opt-in, roughly 1-3s on a real site once vendor/tests/languages are pruned from the scan;
+    // opt-in, roughly 0.3-0.5s on a real site once vendor/tests/languages are pruned from the scan;
     // see OptionsService::listOptionNames() server-side), hence the spinner unconditionally.
     let options = await withSpinner('Fetching and verifying options', async () =>
       this.wp.get<ListedOption[]>(OPTIONS_ENDPOINT),

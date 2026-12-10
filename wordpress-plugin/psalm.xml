@@ -310,6 +310,7 @@
                 <file name="src/Api/RestApi/RouteLoader.php" />
                 <file name="src/Hooks/Infrastructure/HookAttributeScanner.php" />
                 <file name="src/Infrastructure/FileWriter.php" />
+                <file name="src/Options/Service/OptionsService.php" />
             </errorLevel>
         </PossiblyUndefinedIntArrayOffset>
         <!-- shortcode_atts() always returns every default key, which PHPStan's WordPress
