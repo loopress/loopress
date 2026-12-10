@@ -46,7 +46,35 @@ class TempAdminSweeperTest extends TestCase
 
     public function test_sweep_deletes_only_accounts_past_the_grace_period(): void
     {
+        Functions\when('is_multisite')->justReturn(false);
         Functions\expect('wp_delete_user')->once()->with(7)->andReturn(true);
+
+        (new TempAdminSweeper())->sweep();
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_multisite_sweep_deletes_the_network_account(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        Functions\when('get_current_blog_id')->justReturn(2);
+        Functions\when('get_blogs_of_user')->justReturn([2 => (object) ['userblog_id' => 2]]);
+        Functions\expect('wpmu_delete_user')->once()->with(7)->andReturn(true);
+        Functions\expect('wp_delete_user')->never();
+
+        (new TempAdminSweeper())->sweep();
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_multisite_sweep_keeps_an_account_another_site_uses(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        Functions\when('get_current_blog_id')->justReturn(2);
+        Functions\when('get_blogs_of_user')->justReturn([
+            1 => (object) ['userblog_id' => 1],
+            2 => (object) ['userblog_id' => 2],
+        ]);
+        Functions\expect('wp_delete_user')->once()->with(7)->andReturn(true);
+        Functions\expect('wpmu_delete_user')->never();
 
         (new TempAdminSweeper())->sweep();
         $this->addToAssertionCount(1);
