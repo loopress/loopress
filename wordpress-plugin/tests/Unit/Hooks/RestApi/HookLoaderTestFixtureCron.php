@@ -11,5 +11,6 @@ final class HookLoaderTestFixtureCron
     #[Cron('daily')]
     public function cleanup(): void
     {
+        // Fixture: only the attribute matters to the loader.
     }
 }

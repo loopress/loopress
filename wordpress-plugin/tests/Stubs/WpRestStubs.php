@@ -287,6 +287,9 @@ if (!class_exists('WP_Theme_JSON_Resolver')) {
             return $posts[$stylesheet] ?? [];
         }
 
-        public static function clean_cached_data(): void {}
+        public static function clean_cached_data(): void
+        {
+            // No cache in the stub, nothing to clean.
+        }
     }
 }

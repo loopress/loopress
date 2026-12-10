@@ -23,6 +23,8 @@ final class SnippetController
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
+    private const NOT_FOUND = 'Snippet not found';
+
     /**
      * Canonical snippet locations, shared across every supported snippet plugin.
      * Each SnippetProvider translates these to/from its own backend's vocabulary.
@@ -131,7 +133,7 @@ final class SnippetController
             $snippet = $this->snippetService->getSnippet(Narrow::int($request->get_param('id')));
 
             return $snippet === null
-                ? new WP_REST_Response(['error' => 'Snippet not found'], 404)
+                ? new WP_REST_Response(['error' => self::NOT_FOUND], 404)
                 : new WP_REST_Response($snippet->toArray(), 200);
         }, self::READ_STATUSES);
     }
@@ -197,7 +199,7 @@ final class SnippetController
             );
 
             return $snippet === null
-                ? new WP_REST_Response(['error' => 'Snippet not found'], 404)
+                ? new WP_REST_Response(['error' => self::NOT_FOUND], 404)
                 : new WP_REST_Response($snippet->toArray(), 200);
         }, self::WRITE_STATUSES);
     }
@@ -213,7 +215,7 @@ final class SnippetController
 
             return $deleted
                 ? new WP_REST_Response(null, 204)
-                : new WP_REST_Response(['error' => 'Snippet not found'], 404);
+                : new WP_REST_Response(['error' => self::NOT_FOUND], 404);
         }, self::DELETE_STATUSES);
     }
 

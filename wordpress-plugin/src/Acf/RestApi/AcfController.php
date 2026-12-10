@@ -17,6 +17,10 @@ final class AcfController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
+    private const ACF_INACTIVE = 'ACF is not active';
+
+    private const NAMESPACE = 'loopress/v1';
+
     /** URL-friendly slug (used in the route) => ACF's own internal post type constant. */
     private const TYPE_SLUGS = [
         'field-groups'  => 'acf-field-group',
@@ -34,7 +38,7 @@ final class AcfController
 
     public function register_routes(): void
     {
-        register_rest_route('loopress/v1', '/acf/(?P<type>field-groups|post-types|taxonomies|options-pages)', [
+        register_rest_route(self::NAMESPACE, '/acf/(?P<type>field-groups|post-types|taxonomies|options-pages)', [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'list_objects'],
@@ -50,7 +54,7 @@ final class AcfController
         ]);
 
         // Read-only despite the POST: the objects travel in the body, a GET has none.
-        register_rest_route('loopress/v1', '/acf/normalize/(?P<type>field-groups|post-types|taxonomies|options-pages)', [
+        register_rest_route(self::NAMESPACE, '/acf/normalize/(?P<type>field-groups|post-types|taxonomies|options-pages)', [
             [
                 'methods'             => 'POST',
                 'callback'            => [$this, 'normalize_objects'],
@@ -59,7 +63,7 @@ final class AcfController
             ],
         ]);
 
-        register_rest_route('loopress/v1', '/acf/(?P<type>field-groups|post-types|taxonomies|options-pages)/(?P<key>[A-Za-z0-9_-]+)', [
+        register_rest_route(self::NAMESPACE, '/acf/(?P<type>field-groups|post-types|taxonomies|options-pages)/(?P<key>[A-Za-z0-9_-]+)', [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'get_object'],
@@ -78,7 +82,7 @@ final class AcfController
     public function list_objects(WP_REST_Request $request): WP_REST_Response
     {
         if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => 'ACF is not active'], 400);
+            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
         }
 
         return $this->mapServiceExceptions(
@@ -89,7 +93,7 @@ final class AcfController
     public function get_object(WP_REST_Request $request): WP_REST_Response
     {
         if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => 'ACF is not active'], 400);
+            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
         }
 
         return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
@@ -106,7 +110,7 @@ final class AcfController
     public function upsert_object(WP_REST_Request $request): WP_REST_Response
     {
         if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => 'ACF is not active'], 400);
+            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
         }
 
         $data = $request->get_json_params();
@@ -142,7 +146,7 @@ final class AcfController
     public function normalize_objects(WP_REST_Request $request): WP_REST_Response
     {
         if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => 'ACF is not active'], 400);
+            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
         }
 
         $objects = $request->get_json_params()['objects'] ?? null;
@@ -160,7 +164,7 @@ final class AcfController
     public function delete_object(WP_REST_Request $request): WP_REST_Response
     {
         if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => 'ACF is not active'], 400);
+            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
         }
 
         return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
