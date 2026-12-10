@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "24.x"
+    "node": "26.x"
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
@@ -13,7 +13,7 @@
     "test:e2e:ui": "playwright test --ui",
     "lint:e2e": "eslint e2e playwright.config.ts"
   },
-  "packageManager": "pnpm@12.8.1",
+  "packageManager": "pnpm@12.28.0",
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
     "@loopress/eslint-config": "workspace:*",
