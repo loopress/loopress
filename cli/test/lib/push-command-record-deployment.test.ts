@@ -1,13 +1,13 @@
 import {ux} from '@oclif/core'
+import {spawnSync} from 'cross-spawn'
 import got from 'got'
-import {execFileSync} from 'node:child_process'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {authManager} from '../../src/config/auth.manager.js'
 import {API_URL} from '../../src/lib/api-client.js'
 import {PushCommand} from '../../src/lib/push-command.js'
 
-vi.mock('node:child_process', () => ({execFileSync: vi.fn()}))
+vi.mock('cross-spawn', () => ({spawnSync: vi.fn()}))
 vi.mock('got', () => ({default: {post: vi.fn()}}))
 
 // The real recordDeployment(), which push-command.test.ts stubs out on its TestPush.
@@ -20,12 +20,20 @@ class TestPush extends PushCommand {
   }
 }
 
+function spawnResult(stdout: string | undefined, status = 0): never {
+  const result = {output: [], pid: 0, signal: null, status, stderr: '', stdout: stdout ?? ''}
+  return result as never
+}
+
+// Answers each git call with the stdout the handler returns for its arguments.
+function mockGit(handler: (args: string[]) => string) {
+  vi.mocked(spawnSync).mockImplementation(((_cmd: string, args: string[]) => spawnResult(handler(args))) as never)
+}
+
 describe('PushCommand.recordDeployment()', () => {
   beforeEach(() => {
     vi.mocked(got.post).mockReset().mockResolvedValue({})
-    vi.mocked(execFileSync).mockReset().mockImplementation(() => {
-      throw new Error('not a git repository')
-    })
+    vi.mocked(spawnSync).mockReset().mockImplementation(() => spawnResult(undefined, 128))
     // Stubbing first lets unstubAllEnvs() restore a real LOOPRESS_TOKEN after the delete.
     vi.stubEnv('LOOPRESS_TOKEN', '')
     delete process.env.LOOPRESS_TOKEN
@@ -63,7 +71,7 @@ describe('PushCommand.recordDeployment()', () => {
 
   it('sends the command id, the HEAD commit and a clean tree', async () => {
     vi.stubEnv('LOOPRESS_TOKEN', 'env-token')
-    vi.mocked(execFileSync).mockImplementation(((_cmd: string, args: string[]) => (args[0] === 'rev-parse' ? 'abc123\n' : '')) as never)
+    mockGit((args: string[]) => (args[0] === 'rev-parse' ? 'abc123\n' : ''))
     const command = new TestPush([], {} as never)
     command.id = 'theme:push'
 
@@ -77,11 +85,11 @@ describe('PushCommand.recordDeployment()', () => {
 
   it('sends the subject line of the HEAD commit', async () => {
     vi.stubEnv('LOOPRESS_TOKEN', 'env-token')
-    vi.mocked(execFileSync).mockImplementation(((_cmd: string, args: string[]) => {
+    mockGit((args: string[]) => {
       if (args[0] === 'rev-parse') return 'abc123\n'
       if (args[0] === 'log') return 'feat: add the order form\n'
       return ''
-    }) as never)
+    })
 
     await new TestPush([], {} as never).testRecordDeployment('success')
 
@@ -93,7 +101,7 @@ describe('PushCommand.recordDeployment()', () => {
 
   it('flags a dirty working tree', async () => {
     vi.stubEnv('LOOPRESS_TOKEN', 'env-token')
-    vi.mocked(execFileSync).mockImplementation(((_cmd: string, args: string[]) => (args[0] === 'rev-parse' ? 'abc123\n' : ' M style.css\n')) as never)
+    mockGit((args: string[]) => (args[0] === 'rev-parse' ? 'abc123\n' : ' M style.css\n'))
 
     await new TestPush([], {} as never).testRecordDeployment('success')
 
