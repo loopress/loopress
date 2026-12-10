@@ -14,7 +14,7 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 // "3 hours ago" / "in 20 minutes", the full date stays available as a tooltip at call sites.
-export function timeAgo(iso: string, now = Date.now()): string {
+export function timeAgo(iso: string, now = Date.now(), scheduled = false): string {
     const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
     if (Number.isNaN(seconds)) return iso;
 
@@ -22,7 +22,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
     for (const [unit, size] of UNITS) {
         if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
     }
-    return seconds < 0 ? 'just now' : 'in less than a minute';
+    return scheduled && seconds > 0 ? 'in less than a minute' : 'just now';
 }
 
 // A list from the network, or an empty one when the answer has another shape: one malformed

@@ -43,7 +43,7 @@ describe('DependencyManagement', () => {
 
         expect(screen.getByText('Add a package')).toBeInTheDocument();
         expect(screen.getByLabelText(/search a composer package/i)).toBeInTheDocument();
-        expect(screen.getByText('Installed packages')).toBeInTheDocument();
+        expect(screen.getByText('Composer packages')).toBeInTheDocument();
     });
 
     test('shows no install notice before any install attempt', () => {

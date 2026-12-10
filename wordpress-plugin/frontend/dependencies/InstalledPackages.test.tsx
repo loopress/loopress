@@ -72,7 +72,7 @@ describe('InstalledPackages', () => {
 
     test('renders the installed packages card heading', () => {
         render(<InstalledPackages />, { wrapper: emptyWrapper });
-        expect(screen.getByText('Installed packages')).toBeInTheDocument();
+        expect(screen.getByText('Composer packages')).toBeInTheDocument();
     });
 
     test('shows an update badge and button for outdated packages', () => {

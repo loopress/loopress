@@ -307,6 +307,9 @@ class PushLog
             return null;
         }
 
+        // A label renamed since the push was recorded shows its current name.
+        $label = self::resources()[$resource]['label'] ?? $label;
+
         return ['resource' => $resource, 'label' => $label, 'at' => $at, 'user' => $user, 'appPassword' => $appPassword];
     }
 }

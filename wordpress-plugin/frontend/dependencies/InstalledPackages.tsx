@@ -65,7 +65,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
     });
 
     return (
-        <Section title="Installed packages" busy={isFetching && !isPending}>
+        <Section title="Composer packages" busy={isFetching && !isPending}>
 
             {isError && <ErrorNotice message="Failed to load installed packages." onRetry={() => void refetch()} />}
 

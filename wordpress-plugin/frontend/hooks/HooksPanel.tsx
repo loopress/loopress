@@ -26,7 +26,7 @@ export function HooksPanel() {
             onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
             errorText="Failed to load hooks."
-            empty={<>No hook files uploaded yet. Push some with <code>lps hook push</code>.</>}
+            empty={<>No hook files pushed yet. Push some with <code>lps hook push</code>.</>}
         >
             <Table columns={['File', 'Bound to']}>
                 {files.map((file) => (
@@ -44,7 +44,7 @@ export function HooksPanel() {
                                           {bindingLabel(binding)}
                                           {binding.nextRun && (
                                               <span title={binding.nextRun} style={{ color: MUTED, fontFamily: 'inherit', marginLeft: 8 }}>
-                                                  next run {timeAgo(binding.nextRun)}
+                                                  next run {timeAgo(binding.nextRun, Date.now(), true)}
                                               </span>
                                           )}
                                       </div>

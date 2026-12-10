@@ -9,6 +9,8 @@ describe('timeAgo', () => {
         expect(timeAgo('2026-10-08T12:00:00Z', NOW)).toBe('yesterday');
         expect(timeAgo('2026-10-09T12:20:00Z', NOW)).toBe('in 20 minutes');
         expect(timeAgo('2026-10-09T11:59:50Z', NOW)).toBe('just now');
+        expect(timeAgo('2026-10-09T12:00:00Z', NOW)).toBe('just now');
+        expect(timeAgo('2026-10-09T12:00:10Z', NOW)).toBe('just now');
     });
 
     test('returns an unparseable value untouched', () => {
@@ -37,5 +39,14 @@ describe('rollbackCommand', () => {
     test('turns a push command into its rollback', () => {
         expect(rollbackCommand('lps acf push')).toBe('lps acf rollback');
         expect(rollbackCommand('lps theme child push')).toBe('lps theme child rollback');
+    });
+});
+
+describe('timeAgo scheduled runs', () => {
+    test('keeps future wording under a minute only for scheduled runs', () => {
+        const now = Date.parse('2026-01-01T00:00:00Z');
+        const soon = '2026-01-01T00:00:45Z';
+        expect(timeAgo(soon, now, true)).toBe('in less than a minute');
+        expect(timeAgo(soon, now)).toBe('just now');
     });
 });
