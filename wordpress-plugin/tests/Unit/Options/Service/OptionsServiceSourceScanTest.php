@@ -94,15 +94,16 @@ class OptionsServiceSourceScanTest extends TestCase
 
     public function test_guesses_a_name_built_from_a_sprintf_template(): void
     {
-        $this->scaffoldPlugin('shop', 'notices.php', "<?php\n\$n = sprintf( 'shop_notice_%1\$s_dismissed', \$id );\n");
-        Functions\when('get_option')->justReturn(['shop/shop.php']);
-        $this->wpdb->rows = ['shop_notice_stripe-core_dismissed' => 'yes', 'shopx_other' => 'yes'];
+        // A slug unrelated to the name, so only the template can attribute it.
+        $this->scaffoldPlugin('notice-manager', 'notices.php', "<?php\n\$n = sprintf( 'shop_notice_%1\$s_dismissed', \$id );\n");
+        Functions\when('get_option')->justReturn(['notice-manager/notice-manager.php']);
+        $this->wpdb->rows = ['shop_notice_stripe-core_dismissed' => 'yes', 'shop_other' => 'yes'];
 
         $result = array_column($this->service->listOptionNames(), null, 'name');
 
-        // Prefix "shop_" would also match: the template must be what wins for a non-prefixed slug.
-        $this->assertSame('shop', $result['shop_notice_stripe-core_dismissed']['guess']);
-        $this->assertNull($result['shopx_other']['guess']);
+        $this->assertSame('notice-manager', $result['shop_notice_stripe-core_dismissed']['guess']);
+        $this->assertFalse($result['shop_notice_stripe-core_dismissed']['confirmed']);
+        $this->assertNull($result['shop_other']['guess']);
     }
 
     public function test_guesses_a_name_built_by_concatenation_or_interpolation_and_leaves_it_unconfirmed(): void
@@ -176,6 +177,34 @@ class OptionsServiceSourceScanTest extends TestCase
         $this->assertNull($result['widget_archives']['guess']);
         // A theme's name, never a plugin prefix, even when it holds one.
         $this->assertNull($result['theme_mods_storefront-shop']['guess']);
+    }
+
+    public function test_a_learned_prefix_never_resolves_a_name_found_in_several_plugins(): void
+    {
+        $this->scaffoldPlugin('alpha', 'file.php', "<?php\nget_option( 'acme_a' ); get_option( 'acme_b' ); get_option( 'acme_c' ); get_option( 'acme_shared' );\n");
+        $this->scaffoldPlugin('beta', 'file.php', "<?php\nget_option( 'acme_shared' );\n");
+        Functions\when('get_option')->justReturn(['alpha/alpha.php', 'beta/beta.php']);
+        $this->wpdb->rows = ['acme_a' => 'yes', 'acme_b' => 'yes', 'acme_c' => 'yes', 'acme_shared' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('alpha', $result['acme_a']['guess']);
+        $this->assertNull($result['acme_shared']['guess']);
+    }
+
+    // option_name holds 191 characters, so up to 764 bytes: a multibyte name past the quoted
+    // runs' 191-byte bound must still be found literally.
+    public function test_finds_a_multibyte_name_longer_than_191_bytes(): void
+    {
+        $name = str_repeat('é', 100); // 200 bytes
+        $this->scaffoldPlugin('some-plugin', 'file.php', "<?php\nget_option( '{$name}' );\n");
+        Functions\when('get_option')->justReturn(['some-plugin/some-plugin.php']);
+        $this->wpdb->rows = [$name => 'yes'];
+
+        $result = $this->service->listOptionNames();
+
+        $this->assertSame('some-plugin', $result[0]['guess']);
+        $this->assertTrue($result[0]['confirmed']);
     }
 
     public function test_does_not_learn_a_prefix_with_too_few_options(): void

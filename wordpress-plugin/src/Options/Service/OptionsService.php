@@ -232,7 +232,18 @@ class OptionsService
             return $option;
         }, $options);
 
-        return $this->applyLearnedPrefixes($options);
+        // A name found in several plugins, literally or by template, is known to be ambiguous:
+        // a learned prefix must not then pick one of them anyway.
+        $ambiguous = [];
+        foreach ([$exactHits, $dynamicHits] as $hits) {
+            foreach ($hits as $name => $slugs) {
+                if (count($slugs) > 1) {
+                    $ambiguous[$name] = true;
+                }
+            }
+        }
+
+        return $this->applyLearnedPrefixes($options, $ambiguous);
     }
 
     // Names assembled entirely at run time leave no template in the source either (EDD's
@@ -244,16 +255,20 @@ class OptionsService
     // plugins add widget_* options of their own, and core writes widget_* for everyone.
     /**
      * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @param array<string, true> $ambiguous names left unattributed on purpose
      * @return array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}>
      */
-    private function applyLearnedPrefixes(array $options): array
+    private function applyLearnedPrefixes(array $options, array $ambiguous): array
     {
         $learned = $this->learnedPrefixes($options);
 
-        return array_map(function (array $option) use ($learned): array {
+        return array_map(function (array $option) use ($learned, $ambiguous): array {
             // What follows theme_mods_ is a theme's name, never a plugin's prefix
             // ("theme_mods_twentytwentyfive-loopress" is not loopress-full's).
-            if ($option['core'] || $option['guess'] !== null || str_starts_with($option['name'], 'theme_mods_')) {
+            if (
+                $option['core'] || $option['guess'] !== null || isset($ambiguous[$option['name']])
+                || str_starts_with($option['name'], 'theme_mods_')
+            ) {
                 return $option;
             }
 
@@ -383,11 +398,12 @@ class OptionsService
         // One pass over each file, not one per name: every quoted run is pulled out once and
         // looked up in a hash set (measured live: ~1.65s down to a fraction for 129 names over
         // 37MB of plugin source). A name holding a quote or a line break can't be one of those
-        // runs, so the rare such name keeps the per-name substring search.
+        // runs, nor one over the runs' 191-byte bound (option_name holds 191 characters, up to 4
+        // bytes each), so the rare such name keeps the per-name substring search.
         $wanted = [];
         $odd    = [];
         foreach ($names as $name) {
-            if (strpbrk($name, "'\"\r\n") === false) {
+            if (strlen($name) <= 191 && strpbrk($name, "'\"\r\n") === false) {
                 $wanted[$name] = true;
             } else {
                 $odd[] = $name;
@@ -413,7 +429,7 @@ class OptionsService
 
     /**
      * @param array<string, true> $wanted quote-free names, looked up by key
-     * @param list<string> $odd names holding a quote or a line break
+     * @param list<string> $odd names holding a quote or a line break, or over 191 bytes
      * @return array{array<string, string>, array<non-empty-string, true>} names referenced
      *         literally (name => name), and the name templates found (regex => true)
      */

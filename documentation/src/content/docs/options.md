@@ -139,7 +139,7 @@ lps option push --env staging
 
 List option names and their autoload flag, never their values. `CORE` marks a WordPress default option (certain), `SOURCE?` is a best-effort guess of the plugin that owns it.
 
-`SOURCE?` comes from the active plugins' code. A name written there as is shows the plugin without a `?` (confirmed). A name the code builds at run time, from a template such as `sprintf('shop_notice_%s', $id)` or `'shop_' . $id`, or holding a prefix like `shop` that the plugin's other options already start with, shows it with a `?` (guessed). A name found in several plugins stays blank.
+`SOURCE?` is found in two steps. First, a name starting with an active plugin's folder name (`shop_settings` for `shop/`) gets that plugin as a guess, with a `?`, and is not looked at again. Every other name is then searched in the active plugins' code: written there as is, it shows the plugin without a `?` (confirmed). Built at run time, from a template such as `sprintf('shop_notice_%s', $id)` or `'shop_' . $id`, or holding a prefix like `shop` that the plugin's other options already start with, it shows the plugin with a `?` (guessed). A name found in several plugins stays blank.
 
 ```bash
 lps option list
