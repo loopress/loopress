@@ -1,8 +1,6 @@
-import {execFileSync} from 'node:child_process'
+import {spawnSync} from 'cross-spawn'
 import {existsSync} from 'node:fs'
 import {dirname, resolve} from 'node:path'
-
-import {findExecutable} from './executable.js'
 
 export type LocalChanges = {dirty: string[]; status: 'clean' | 'dirty' | 'no-git'}
 
@@ -27,15 +25,13 @@ export function findLocalChanges(paths: string[]): LocalChanges {
   if (first === undefined) return {dirty: [], status: 'clean'}
 
   const cwd = existingAncestor(first)
-  const git = findExecutable('git')
-  if (git === undefined) return {dirty: [], status: 'no-git'}
-  try {
-    execFileSync(git, ['rev-parse', '--is-inside-work-tree'], {cwd, stdio: 'ignore'})
-  } catch {
-    return {dirty: [], status: 'no-git'}
-  }
+  const inside = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], {cwd, stdio: 'ignore'})
+  if (inside.status !== 0) return {dirty: [], status: 'no-git'}
 
-  const stdout = execFileSync(git, ['status', '--porcelain', '-z', '--untracked-files=all', '--', ...paths.map((path) => resolve(path))], {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
+  const result = spawnSync('git', ['status', '--porcelain', '-z', '--untracked-files=all', '--', ...paths.map((path) => resolve(path))], {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
+  if (result.error) throw result.error
+  if (result.status !== 0) throw new Error(`git status failed (exit code ${result.status})`)
+  const {stdout} = result
   const dirty: string[] = []
   const entries = stdout.split('\0').filter(Boolean)
   for (let index = 0; index < entries.length; index++) {
