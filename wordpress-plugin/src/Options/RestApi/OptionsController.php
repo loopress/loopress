@@ -66,7 +66,7 @@ final class OptionsController
     // separate, deliberate call to GET /options/{name}.
     //
     // Every call scans active plugins' own PHP source for every option name the (much cheaper)
-    // naming guess left unresolved, to find new guesses (roughly 1-3s on a real site once
+    // naming guess left unresolved, to find new guesses (roughly 0.3-0.5s on a real site once
     // vendor/tests/languages are pruned from the scan; see OptionsService::listOptionNames()).
     public function list_options(WP_REST_Request $request): WP_REST_Response
     {
