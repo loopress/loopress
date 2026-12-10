@@ -78,6 +78,7 @@ class MenuService
                 throw new \RuntimeException(esc_html("Could not create menu \"{$slug}\": " . $menuId->get_error_message()));
             }
 
+            /** @psalm-suppress MixedArrayAccess Psalm can't read the stub's array shape; past is_wp_error() it is array{term_id: int, ...} */
             $menuId = (int) $menuId['term_id'];
         } else {
             $menuId = (int) $menu->term_id;

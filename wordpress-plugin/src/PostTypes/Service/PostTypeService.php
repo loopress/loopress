@@ -102,11 +102,16 @@ class PostTypeService extends AbstractDeclaredTypeService
     }
 
     /**
-     * @param lowercase-string&non-falsy-string $slug
+     * @param non-empty-lowercase-string $slug
      * @param array<string, mixed> $args
      */
     protected function registerOne(string $slug, array $args): mixed
     {
+        /** @psalm-suppress TypeDoesNotContainType Psalm wrongly assumes non-empty-lowercase-string excludes '0' */
+        if ($slug === '0') { // Falsy: WordPress refuses it as a name, and register() skips what throws.
+            throw new \InvalidArgumentException('A name cannot be "0".');
+        }
+
         return register_post_type($slug, $args);
     }
 
