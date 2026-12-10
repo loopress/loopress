@@ -111,7 +111,7 @@ final class TaxonomyService extends AbstractDeclaredTypeService
     }
 
     /**
-     * @param non-empty-lowercase-string $slug
+     * @param lowercase-string&non-falsy-string $slug
      * @param array<string, mixed> $args
      */
     protected function registerOne(string $slug, array $args): mixed

@@ -216,8 +216,13 @@ final class AppsController
             return new WP_REST_Response(['error' => 'Invalid app name'], 400);
         }
 
+        $body = $request->get_json_params();
+        if (!is_array($body)) {
+            return new WP_REST_Response(['error' => 'Invalid manifest: request body must be a JSON object'], 400);
+        }
+
         try {
-            $manifest = AppManifest::normalize($request->get_json_params());
+            $manifest = AppManifest::normalize($body);
         } catch (\InvalidArgumentException $e) {
             return new WP_REST_Response(['error' => 'Invalid manifest: ' . $e->getMessage()], 400);
         }

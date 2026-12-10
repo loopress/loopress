@@ -52,7 +52,7 @@ abstract class AbstractDeclaredTypeService
     abstract protected function exists(string $slug): bool;
 
     /**
-     * @param non-empty-lowercase-string $slug
+     * @param lowercase-string&non-falsy-string $slug
      * @param array<string, mixed> $args
      */
     abstract protected function registerOne(string $slug, array $args): mixed;
@@ -140,8 +140,9 @@ abstract class AbstractDeclaredTypeService
                 continue;
             }
 
+            // '0' is falsy: WordPress refuses it as a post type or taxonomy name.
             $slug = strtolower($slug);
-            if ($slug === '' || $this->exists($slug)) {
+            if ($slug === '' || $slug === '0' || $this->exists($slug)) {
                 continue;
             }
 

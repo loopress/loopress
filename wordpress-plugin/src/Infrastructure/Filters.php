@@ -13,7 +13,7 @@ final class Filters
     /** @param non-empty-string $hook */
     public static function int(string $hook, int $fallback, mixed ...$args): int
     {
-        $value = apply_filters($hook, $fallback, ...$args);
+        $value = apply_filters($hook, $fallback, ...array_values($args));
 
         return is_numeric($value) ? (int) $value : $fallback;
     }

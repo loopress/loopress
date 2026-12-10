@@ -516,6 +516,7 @@ final class ChildThemeController
         );
     }
 
+    /** @param int<100, 599> $status */
     private function error(int $status, string $message): WP_REST_Response
     {
         return new WP_REST_Response(['error' => $message], $status);

@@ -307,6 +307,7 @@ final class PagesController
         ];
     }
 
+    /** @param int<100, 599> $status */
     private function error(int $status, string $message, ?string $code = null): WP_REST_Response
     {
         return new WP_REST_Response(['error' => $message] + ($code === null ? [] : ['code' => $code]), $status);
