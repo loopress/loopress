@@ -151,11 +151,18 @@ final class HookLoader extends AbstractFileLoader
             add_filter($filter['hook'], $filter['callback'], $filter['priority'], $filter['acceptedArgs']);
         }
 
+        // Only a hook this plugin scheduled, or already recorded as such, is ours to clear later:
+        // an event someone else scheduled under a custom `hook:` name must never be unscheduled.
+        $recorded = $this->allHooks($this->storedScheduledCrons());
+        $owned    = [];
         foreach ($bindings['crons'] as $cron) {
-            $this->registerCron($slug, $cron['hook'], $cron['recurrence'], $cron['callback']);
+            $scheduled = $this->registerCron($slug, $cron['hook'], $cron['recurrence'], $cron['callback']);
+            if ($scheduled || in_array($cron['hook'], $recorded, true)) {
+                $owned[] = $cron['hook'];
+            }
         }
 
-        $this->scheduledCrons[$slug] = array_column($bindings['crons'], 'hook');
+        $this->scheduledCrons[$slug] = $owned;
     }
 
     protected function afterRegister(): void
@@ -370,17 +377,21 @@ final class HookLoader extends AbstractFileLoader
     // Bound unconditionally: add_action() is cheap and idempotent from WP's own side.
     // wp_schedule_event() is the side that actually persists (the `cron` option), hence the
     // wp_next_scheduled() guard.
+    // Returns true only when this call scheduled the event.
     /** @param callable(): void $callback */
-    private function registerCron(string $slug, string $hook, string $recurrence, callable $callback): void
+    private function registerCron(string $slug, string $hook, string $recurrence, callable $callback): bool
     {
         add_action($hook, $callback);
 
         if (wp_next_scheduled($hook) !== false) {
-            return;
+            return false;
         }
 
         if (wp_schedule_event(time(), $recurrence, $hook) === false) {
             $this->log("hooks/{$slug}.php: failed to schedule cron '{$hook}', unknown recurrence '{$recurrence}'?");
+            return false;
         }
+
+        return true;
     }
 }

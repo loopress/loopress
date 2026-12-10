@@ -342,13 +342,51 @@ class HookLoaderTest extends TestCase
         );
 
         Functions\when('add_action')->justReturn(true);
-        Functions\when('wp_next_scheduled')->justReturn(12345);
+        Functions\when('wp_next_scheduled')->justReturn(false);
+        Functions\when('wp_schedule_event')->justReturn(true);
         $this->captureUpdatedOptions();
 
         $loader = new HookLoader($this->directory, $this->environment);
         $loader->loadAndRegister();
 
         $this->assertSame(['cleanup-recorded' => ['loopress_hooks_cron_cleanup-recorded_run']], $this->updatedOptions[HooksDirectory::SCHEDULED_CRONS_OPTION] ?? null);
+    }
+
+    public function test_loadAndRegister_never_records_nor_clears_an_event_it_did_not_schedule(): void
+    {
+        $this->directory->write(
+            'cleanup-foreign',
+            "<?php\nnamespace Loopress\\Tests\\Unit\\Hooks\\RestApi;\nuse Loopress\\Hooks\\Attribute\\Cron;\nfinal class TestLoaderCleanupForeign\n{\n    #[Cron('daily', hook: 'other_plugin_job')]\n    public function run(): void {}\n}\n",
+        );
+
+        Functions\when('add_action')->justReturn(true);
+        Functions\when('wp_next_scheduled')->justReturn(12345);
+        Functions\expect('wp_clear_scheduled_hook')->never();
+        $this->captureUpdatedOptions();
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->assertArrayNotHasKey(HooksDirectory::SCHEDULED_CRONS_OPTION, $this->updatedOptions);
+    }
+
+    public function test_loadAndRegister_keeps_a_recorded_hook_that_is_still_declared(): void
+    {
+        $this->directory->write(
+            'cleanup-kept',
+            "<?php\nnamespace Loopress\\Tests\\Unit\\Hooks\\RestApi;\nuse Loopress\\Hooks\\Attribute\\Cron;\nfinal class TestLoaderCleanupKept\n{\n    #[Cron('daily')]\n    public function run(): void {}\n}\n",
+        );
+        $this->scheduledCronsOptionReturns(['cleanup-kept' => ['loopress_hooks_cron_cleanup-kept_run']]);
+
+        Functions\when('add_action')->justReturn(true);
+        Functions\when('wp_next_scheduled')->justReturn(12345);
+        Functions\expect('wp_clear_scheduled_hook')->never();
+        $this->captureUpdatedOptions();
+
+        $loader = new HookLoader($this->directory, $this->environment);
+        $loader->loadAndRegister();
+
+        $this->assertArrayNotHasKey(HooksDirectory::SCHEDULED_CRONS_OPTION, $this->updatedOptions);
     }
 
     public function test_loadAndRegister_unschedules_the_cron_jobs_of_a_removed_file(): void
