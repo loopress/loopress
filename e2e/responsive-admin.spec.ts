@@ -11,7 +11,7 @@ for (const width of [360, 782]) {
 
     for (const tab of TABS) {
       await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#${tab}`)
-      await expect(page.locator('#loopress-admin-root [role="tab"]').first()).toBeVisible({timeout: 15_000})
+      await expect(page.locator('#loopress-admin-root nav[aria-label="Loopress sections"] a').first()).toBeVisible({timeout: 15_000})
       // The Light edition has no code, dependencies or settings tab: the hash then falls back to overview.
       const metrics = await page.evaluate(() => ({
         inner: window.innerWidth,
@@ -25,7 +25,7 @@ for (const width of [360, 782]) {
 test('plugin admin header actions stay inside the viewport at 360px', async ({page, wp}) => {
   await page.setViewportSize({height: 800, width: 360})
   await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#overview`)
-  await expect(page.locator('#loopress-admin-root [role="tab"]').first()).toBeVisible({timeout: 15_000})
+  await expect(page.locator('#loopress-admin-root nav[aria-label="Loopress sections"] a').first()).toBeVisible({timeout: 15_000})
 
   // The header actions (Full's "Check for updates") wrap below the title instead of being clipped.
   const boxes = await page.locator('#loopress-admin-root [class*="__header-actions"] :is(button,a)').evaluateAll((elements) =>
@@ -65,4 +65,21 @@ test('plugin admin table cells never split a word at 360px', async ({page, wp}) 
     }),
   )
   expect(narrow).toEqual([])
+})
+
+test('plugin admin header sits below the admin bar once scrolled', async ({page, wp}) => {
+  await page.setViewportSize({height: 800, width: 1280})
+  await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#overview`)
+  await expect(page.locator('#loopress-admin-root nav[aria-label="Loopress sections"] a').first()).toBeVisible({timeout: 15_000})
+
+  // The sticky header's offset follows the admin bar: a header sliding under the bar means the
+  // selector that offsets it no longer matches admin-ui's markup.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  const gap = await page.evaluate(() => {
+    const bar = document.querySelector('#wpadminbar')?.getBoundingClientRect()
+    const header = document.querySelector('#loopress-admin-root .lp-page > :first-child')?.getBoundingClientRect()
+    return bar && header ? header.top - bar.bottom : null
+  })
+  expect(gap).not.toBeNull()
+  expect(gap).toBeGreaterThanOrEqual(0)
 })

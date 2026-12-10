@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('./api', async (importOriginal) => {
@@ -44,8 +44,15 @@ describe('LightApp', () => {
         expect(screen.getByRole('heading', { name: 'Loopress' })).toBeInTheDocument();
         expect(screen.getByText('Light v2026.7.0')).toBeInTheDocument();
         expect(screen.getByText('Staging')).toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeInTheDocument();
-        expect(screen.getByRole('tab', { name: 'Config' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Overview', current: 'page' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Config' })).toBeInTheDocument();
+    });
+
+    test('navigates between two links only', async () => {
+        await renderApp();
+
+        const nav = screen.getByRole('navigation', { name: 'Loopress sections' });
+        expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'Config']);
     });
 
     test('points the user at the CLI pairing flow', async () => {
