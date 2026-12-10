@@ -31,6 +31,8 @@ class WordPressPackageInstallerTest extends TestCase
         $this->previousCwd  = (string) getcwd();
         $this->previousHome = getenv('COMPOSER_HOME');
         mkdir($this->dir, 0777, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+        // Composer builds paths from getcwd(), which resolves symlinks (macOS: /tmp is /private/tmp).
+        $this->dir = (string) realpath($this->dir);
         putenv('COMPOSER_HOME=' . $this->dir . '/.home'); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home from the environment.
         chdir($this->dir);
     }

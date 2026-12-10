@@ -803,7 +803,7 @@ class RouteLoaderTest extends TestCase
         $endpoints = $loader->endpointsFor(new RouteLoaderTestFixtureThrowingHeaders());
 
         $request = RestRequest::with([], '/test');
-        $request->set_attributes($endpoints[0]);
+        $request->set_attributes(['loopress_instance' => $endpoints[0]['loopress_instance'] ?? null]);
 
         $served = $loader->applyHeaders(true, null, $request);
 

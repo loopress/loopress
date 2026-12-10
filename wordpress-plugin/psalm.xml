@@ -253,10 +253,11 @@
         <RedundantCastGivenDocblockType errorLevel="suppress" />
 
         <!-- WP_REST_Request::get_json_params() is stubbed `@return array` but returns null for an
-             empty or malformed body: the is_array() guards are real. Same exception as the
-             is_array() one in phpstan.neon, which spells out the core code path. -->
+             empty or malformed body (core leaves params['JSON'] at null): the is_array() guards
+             are real. PHPStan's WordPress extension already types it that way. -->
         <DocblockTypeContradiction>
             <errorLevel type="suppress">
+                <file name="src/Apps/RestApi/AppsController.php" />
                 <file name="src/Content/RestApi/ContentController.php" />
                 <file name="src/Form/RestApi/FormController.php" />
                 <file name="src/Menu/RestApi/MenuController.php" />

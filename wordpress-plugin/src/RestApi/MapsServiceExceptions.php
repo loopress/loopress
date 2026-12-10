@@ -21,7 +21,7 @@ trait MapsServiceExceptions
      * through to 500; anything else is rethrown.
      *
      * @param callable(): WP_REST_Response $handler
-     * @param array<class-string<\Throwable>, int> $statuses
+     * @param array<class-string<\Throwable>, int<100, 599>> $statuses
      */
     private function mapServiceExceptions(callable $handler, array $statuses = []): WP_REST_Response
     {

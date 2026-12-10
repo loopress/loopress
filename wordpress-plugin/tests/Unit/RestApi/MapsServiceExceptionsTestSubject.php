@@ -17,7 +17,7 @@ final class MapsServiceExceptionsTestSubject
 
     /**
      * @param callable(): WP_REST_Response $handler
-     * @param array<class-string<\Throwable>, int> $statuses
+     * @param array<class-string<\Throwable>, int<100, 599>> $statuses
      */
     public function run(callable $handler, array $statuses = []): WP_REST_Response
     {
