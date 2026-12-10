@@ -23,7 +23,7 @@
     "lps-mcp": "dist/server.js"
   },
   "engines": {
-    "node": ">=22.3.0"
+    "node": ">=22.13.0"
   },
   "files": [
     "dist"

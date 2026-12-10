@@ -1,4 +1,4 @@
-import {spawn} from 'node:child_process'
+import {spawn} from 'cross-spawn'
 
 import {findExecutable} from './executable.js'
 
@@ -12,11 +12,16 @@ export type ComposerInstallResult = {ok: false; reason: string} | {ok: true}
 export async function runComposerInstall(cwd: string): Promise<ComposerInstallResult> {
   const composer = findExecutable('composer')
   if (composer === undefined) return {ok: false, reason: 'composer is not on the PATH'}
-
   return new Promise((resolve) => {
-    // On Windows `composer` is `composer.bat`, which only a shell runs: quoted, for a path with spaces.
-    const windows = process.platform === 'win32'
-    const child = spawn(windows ? `"${composer}"` : composer, COMPOSER_INSTALL_ARGS, {cwd, shell: windows, stdio: 'inherit'})
+    let child: ReturnType<typeof spawn>
+    try {
+      child = spawn(composer, COMPOSER_INSTALL_ARGS, {cwd, stdio: 'inherit'})
+    } catch (error) {
+      // cross-spawn throws synchronously on a path it cannot escape safely (`%` or `^` on Windows).
+      resolve({ok: false, reason: error instanceof Error ? error.message : String(error)})
+      return
+    }
+
     child.on('error', (error: NodeJS.ErrnoException) => {
       resolve({ok: false, reason: error.code === 'ENOENT' ? 'composer is not on the PATH' : error.message})
     })

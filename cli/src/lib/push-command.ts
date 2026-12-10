@@ -1,8 +1,8 @@
 import {confirm} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
+import {spawnSync} from 'cross-spawn'
 import got from 'got'
 import {Listr} from 'listr2'
-import {execFileSync} from 'node:child_process'
 import {resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 
@@ -33,10 +33,16 @@ type PushLogEntry = {drift?: boolean | null; lastPush?: {appPassword?: null | st
 // The Git state the deployment record carries: the HEAD commit, its subject line and whether the
 // working tree has uncommitted changes. Empty outside a Git repository (or without git), so nothing is sent then.
 function gitState(): {commit?: string; commitSubject?: string; dirty?: boolean} {
-  const gitPath = findExecutable('git')
-  if (gitPath === undefined) return {}
   try {
-    const git = (args: string[]) => execFileSync(gitPath, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000}).trim()
+    const gitPath = findExecutable('git')
+    if (gitPath === undefined) return {}
+    const git = (args: string[]) => {
+      const result = spawnSync(gitPath, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000})
+      if (result.error) throw result.error
+      if (result.status !== 0) throw new Error(`git ${args[0]} failed`)
+      return result.stdout.trim()
+    }
+
     const commit = git(['rev-parse', 'HEAD'])
     if (!commit) return {}
     // The api caps the subject at 255 characters and rejects the whole record above it.
