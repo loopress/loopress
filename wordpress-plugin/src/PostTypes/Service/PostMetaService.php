@@ -17,6 +17,9 @@ final class PostMetaService extends AbstractDeclaredTypeService
 
     private const TYPES = ['string', 'boolean', 'integer', 'number', 'array', 'object'];
 
+    // Keys WordPress core registers itself, so they read as WordPress, not "theme or plugin".
+    private const CORE_KEYS = ['footnotes', 'wp_pattern_sync_status'];
+
     /** @var array<string, array<string, array<string, mixed>>> post type => key => what WordPress held right after we registered it. */
     private array $ours = [];
 
@@ -49,7 +52,11 @@ final class PostMetaService extends AbstractDeclaredTypeService
                     'type'       => is_string($type) ? $type : 'string',
                     'single'     => (bool) ($args['single'] ?? false),
                     'showInRest' => (bool) ($args['show_in_rest'] ?? false),
-                    'source'     => $ours ? 'loopress' : 'other',
+                    'source'     => match (true) {
+                        $ours => 'loopress',
+                        in_array($key, self::CORE_KEYS, true) => 'wordpress', // phpcs:ignore WordPress.WP.CapitalPDangit -- a source id, not prose.
+                        default => 'other',
+                    },
                     // Information only: the same key as an ACF or SCF field never changes what Loopress does.
                     'acf'        => $acf && acf_get_field($key) !== false,
                     'managed'    => $managed,

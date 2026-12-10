@@ -1,5 +1,5 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from '../api';
 import { ConfigPanel } from './ConfigPanel';
@@ -61,8 +61,31 @@ describe('ConfigPanel', () => {
 
         expect(await screen.findByText('Books')).toBeInTheDocument();
         expect(screen.getByText('CPT UI')).toBeInTheDocument();
-        expect(screen.getByText('WordPress')).toBeInTheDocument();
         expect(screen.getAllByText('Conflict')).toHaveLength(1);
+    });
+
+    test('shows Loopress rows and conflicts only by default, with the hidden count, until the toggle is turned off', async () => {
+        render(<ConfigPanel />, { wrapper });
+
+        expect(await screen.findByText('Books')).toBeInTheDocument();
+        expect(screen.queryByText('Posts')).toBeNull();
+
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Loopress only (1 hidden)' }));
+
+        expect(screen.getByText('Posts')).toBeInTheDocument();
+        expect(screen.getByText('WordPress')).toBeInTheDocument();
+    });
+
+    test('says so when a site-wide list has nothing from Loopress', async () => {
+        apiFetchMock.mockImplementation(async (path: string) =>
+            path === '/registered-roles'
+                ? [{ slug: 'editor', label: 'Editor', source: 'wordpress', count: 1, managed: false, conflict: false }]
+                : (RESPONSES[path] ?? []),
+        );
+        render(<ConfigPanel />, { wrapper });
+
+        expect(await screen.findByText(/None from Loopress/)).toBeInTheDocument();
+        expect(screen.queryByText('Editor')).toBeNull();
     });
 
     test('lists every taxonomy with its source and the post types it attaches to', async () => {

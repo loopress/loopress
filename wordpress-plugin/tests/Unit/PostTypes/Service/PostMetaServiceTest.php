@@ -91,6 +91,18 @@ class PostMetaServiceTest extends TestCase
         );
     }
 
+    public function test_a_core_meta_key_is_reported_as_wordpress(): void
+    {
+        $this->wpMeta['post']['footnotes'] = ['type' => 'string'];
+        $this->wpMeta['post']['subtitle']  = ['type' => 'string'];
+        Functions\when('get_post_types')->justReturn(['post' => 'post']);
+
+        $sources = array_column($this->service->registered(), 'source', 'key');
+
+        $this->assertSame('wordpress', $sources['footnotes']); // phpcs:ignore WordPress.WP.CapitalPDangit -- a source id, not prose.
+        $this->assertSame('other', $sources['subtitle']);
+    }
+
     /** @return array<string, array{string, array<string, mixed>}> */
     public static function invalidMeta(): array
     {
