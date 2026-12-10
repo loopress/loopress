@@ -10,7 +10,6 @@ use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use Loopress\Update\RestApi\UpdateController;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use WP_REST_Request;
 
 class UpdateControllerTest extends TestCase
 {
@@ -38,7 +37,7 @@ class UpdateControllerTest extends TestCase
     {
         $this->checker->method('getLatestVersion')->willReturn(LOOPRESS_VERSION);
 
-        $response = $this->controller->get_status(new WP_REST_Request());
+        $response = $this->controller->get_status();
         $data     = $response->get_data();
 
         $this->assertFalse(self::at($data, 'update_available'));
@@ -51,7 +50,7 @@ class UpdateControllerTest extends TestCase
     {
         $this->checker->method('getLatestVersion')->willReturn(null);
 
-        $response = $this->controller->get_status(new WP_REST_Request());
+        $response = $this->controller->get_status();
         $data     = $response->get_data();
 
         $this->assertFalse(self::at($data, 'update_available'));
@@ -63,7 +62,7 @@ class UpdateControllerTest extends TestCase
     {
         $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
 
-        $response = $this->controller->get_status(new WP_REST_Request());
+        $response = $this->controller->get_status();
         $data     = $response->get_data();
 
         $this->assertTrue(self::at($data, 'update_available'));
@@ -78,7 +77,7 @@ class UpdateControllerTest extends TestCase
     {
         $this->checker->method('getLatestVersion')->willReturn(null);
 
-        $response = $this->controller->get_status(new WP_REST_Request());
+        $response = $this->controller->get_status();
 
         $this->assertSame(200, $response->status);
     }
@@ -90,7 +89,7 @@ class UpdateControllerTest extends TestCase
         Monkey\Functions\expect('delete_site_transient')->once()->with('update_plugins');
         Monkey\Functions\expect('wp_update_plugins')->once();
 
-        $data = $this->controller->check_now(new WP_REST_Request())->get_data();
+        $data = $this->controller->check_now()->get_data();
 
         $this->assertTrue(self::at($data, 'update_available'));
         $this->assertSame('2999.1.1', self::at($data, 'latest_version'));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Content\Service;
 
+use Loopress\Content\Exception\ContentWriteException;
 use Loopress\Content\Exception\InvalidContentRowException;
 use Loopress\Content\Exception\NotLocalEnvironmentException;
 use Loopress\Infrastructure\Narrow;
@@ -320,7 +321,7 @@ final class ContentService
         $written = $replace ? $wpdb->replace($table, $row) : $wpdb->insert($table, $row);
         if ($written === false) {
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
-            throw new \RuntimeException("Could not write to {$table}: {$wpdb->last_error}");
+            throw new ContentWriteException("Could not write to {$table}: {$wpdb->last_error}");
             // phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped
         }
     }

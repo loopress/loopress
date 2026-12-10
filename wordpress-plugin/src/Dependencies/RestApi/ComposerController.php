@@ -151,7 +151,7 @@ final class ComposerController
         });
     }
 
-    public function get_installed(WP_REST_Request $request): WP_REST_Response
+    public function get_installed(): WP_REST_Response
     {
         return new WP_REST_Response($this->composerService->getInstalled(), 200);
     }
@@ -185,7 +185,7 @@ final class ComposerController
         }
     }
 
-    public function repair(WP_REST_Request $request): WP_REST_Response
+    public function repair(): WP_REST_Response
     {
         try {
             $output = $this->composerService->repair();
@@ -197,12 +197,12 @@ final class ComposerController
         }
     }
 
-    public function get_diagnostics(WP_REST_Request $request): WP_REST_Response
+    public function get_diagnostics(): WP_REST_Response
     {
         return new WP_REST_Response($this->composerService->getDiagnostics(), 200);
     }
 
-    public function get_outdated(WP_REST_Request $request): WP_REST_Response
+    public function get_outdated(): WP_REST_Response
     {
         return $this->mapServiceExceptions(
             fn(): WP_REST_Response => new WP_REST_Response($this->composerService->getOutdated(), 200),
@@ -210,7 +210,7 @@ final class ComposerController
         );
     }
 
-    public function get_audit(WP_REST_Request $request): WP_REST_Response
+    public function get_audit(): WP_REST_Response
     {
         return $this->mapServiceExceptions(
             fn(): WP_REST_Response => new WP_REST_Response($this->composerService->audit(), 200),
@@ -218,7 +218,7 @@ final class ComposerController
         );
     }
 
-    public function fix_platform(WP_REST_Request $request): WP_REST_Response
+    public function fix_platform(): WP_REST_Response
     {
         try {
             $this->composerService->fixPlatform();
@@ -232,7 +232,7 @@ final class ComposerController
         }
     }
 
-    public function get_json(WP_REST_Request $request): WP_REST_Response
+    public function get_json(): WP_REST_Response
     {
         $json = $this->composerService->getJson();
 
@@ -243,7 +243,7 @@ final class ComposerController
         return new WP_REST_Response(['composerJson' => $json], 200);
     }
 
-    public function get_lock(WP_REST_Request $request): WP_REST_Response
+    public function get_lock(): WP_REST_Response
     {
         $lock = $this->composerService->getLock();
 

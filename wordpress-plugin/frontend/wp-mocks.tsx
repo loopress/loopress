@@ -32,10 +32,10 @@ vi.mock('@wordpress/components', () => ({
         );
     },
     Modal: ({ title, children, onRequestClose }: any) => (
-        <div role="dialog" aria-label={title}>
+        <dialog open aria-label={title}>
             {children}
             <button type="button" onClick={onRequestClose}>Close</button>
-        </div>
+        </dialog>
     ),
     Spinner: () => <span aria-label="loading" />,
     ToggleControl: ({ checked, onChange, label, disabled, help }: any) => (

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Dependencies\Infrastructure;
 
 use Composer\Semver\Semver;
+use Loopress\Dependencies\Exception\ComposerException;
 use Loopress\Infrastructure\Narrow;
 use Nyholm\Psr7\Request;
 use Psr\Http\Client\ClientExceptionInterface;
@@ -51,13 +52,13 @@ class PackagistClient
         try {
             $response = $this->httpClient->sendRequest(new Request('GET', "https://packagist.org/packages/{$package}.json"));
         } catch (ClientExceptionInterface $e) {
-            throw new \RuntimeException(esc_html($e->getMessage()));
+            throw new ComposerException(esc_html($e->getMessage()));
         }
 
         $body = json_decode((string) $response->getBody(), true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new \RuntimeException('Invalid response from Packagist: ' . esc_html(json_last_error_msg()));
+            throw new ComposerException('Invalid response from Packagist: ' . esc_html(json_last_error_msg()));
         }
 
         $rawVersions = Narrow::map(Narrow::map($body)['package'] ?? null)['versions'] ?? null;

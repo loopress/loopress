@@ -372,7 +372,8 @@ if (require.main === module) {
     path.join(root, `${flavor.zipName}.zip`),
   )
 
-  console.log(`\n${flavor.zipName}.zip ready at ${path.join(root, `${flavor.zipName}.zip`)}`)
+  const zipPath = path.join(root, `${flavor.zipName}.zip`)
+  console.log(`\n${flavor.zipName}.zip ready at ${zipPath}`)
 }
 
 module.exports = { deriveFullOnlyFeatures, stampRelease }

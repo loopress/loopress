@@ -6,7 +6,6 @@ namespace Loopress\Update\RestApi;
 
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
-use WP_REST_Request;
 use WP_REST_Response;
 
 final class UpdateController
@@ -34,16 +33,16 @@ final class UpdateController
      * cache, then refreshes WordPress's own update_plugins transient so the Plugins page offers
      * the update right away. The usage ping this can trigger keeps its own 12h guard (UsagePing).
      */
-    public function check_now(WP_REST_Request $request): WP_REST_Response
+    public function check_now(): WP_REST_Response
     {
         $this->checker->forget();
         delete_site_transient('update_plugins');
         wp_update_plugins();
 
-        return $this->get_status($request);
+        return $this->get_status();
     }
 
-    public function get_status(WP_REST_Request $request): WP_REST_Response
+    public function get_status(): WP_REST_Response
     {
         $latest    = $this->checker->getLatestVersion();
         $available = $latest !== null && version_compare($latest, LOOPRESS_VERSION, '>');

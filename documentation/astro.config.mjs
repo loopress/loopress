@@ -5,10 +5,10 @@ import starlightBlog from "starlight-blog";
 import starlightSidebarTopics from "starlight-sidebar-topics";
 import sitemap from "@astrojs/sitemap";
 import indexnow from "astro-indexnow";
-import { createRequire } from "module";
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "fs";
-import { join } from "path";
-import { fileURLToPath } from "url";
+import { createRequire } from "node:module";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import starlightLlmsTxt from 'starlight-llms-txt'
 import starlightImageZoom from 'starlight-image-zoom'
 

@@ -4,10 +4,10 @@ import vercel from "@astrojs/vercel";
 import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import sitemap from "@astrojs/sitemap";
-import { createRequire } from "module";
-import { copyFileSync, mkdirSync, readdirSync } from "fs";
-import { resolve, join } from "path";
-import { fileURLToPath } from "url";
+import { createRequire } from "node:module";
+import { copyFileSync, mkdirSync, readdirSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import indexnow from "astro-indexnow";
 

@@ -9,7 +9,7 @@ final class RouteLoaderTestFixtureGet
     /** @return array<string, mixed> */
     public function get(): array
     {
-        return ['ok' => true];
+        return ['ok' => true] + $this->post();
     }
 
     /** @return array<string, mixed> */

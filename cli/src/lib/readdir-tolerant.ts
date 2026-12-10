@@ -35,7 +35,7 @@ export async function readdirTolerant(
 export async function walkFiles(dir: string): Promise<string[]> {
   const entries = await readdirTolerant(dir, {recursive: true, withFileTypes: true})
   const paths = entries.map((entry) => join(entry.parentPath, entry.name))
-  const kept = await Promise.all(entries.map(async (entry, index) => entry.isFile() || (entry.isSymbolicLink() && isFile(paths[index] ?? ''))))
+  const kept = await Promise.all(entries.map((entry, index) => entry.isFile() || (entry.isSymbolicLink() && isFile(paths[index] ?? ''))))
   return paths.filter((_, index) => kept[index]).map((path) => relative(dir, path).split(sep).join('/'))
 }
 

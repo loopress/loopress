@@ -30,8 +30,10 @@ const FormField = <
 >({
   ...props
 }: ControllerProps<TFieldValues, TName>) => {
+  const value = React.useMemo(() => ({ name: props.name }), [props.name]);
+
   return (
-    <FormFieldContext value={{ name: props.name }}>
+    <FormFieldContext value={value}>
       <Controller {...props} />
     </FormFieldContext>
   );
@@ -72,9 +74,10 @@ const FormItemContext = React.createContext<FormItemContextValue | null>(null);
 
 function FormItem({ className, ref, ...props }: React.ComponentProps<"div">) {
   const id = React.useId();
+  const value = React.useMemo(() => ({ id }), [id]);
 
   return (
-    <FormItemContext value={{ id }}>
+    <FormItemContext value={value}>
       <div ref={ref} className={cn("space-y-2", className)} {...props} />
     </FormItemContext>
   );

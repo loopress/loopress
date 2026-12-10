@@ -16,7 +16,6 @@ use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
-use WP_REST_Request;
 
 class OptionsControllerTest extends TestCase
 {
@@ -48,7 +47,7 @@ class OptionsControllerTest extends TestCase
     {
         $this->optionsService->method('listOptionNames')->willReturn([['name' => 'blogname', 'autoload' => 'yes']]);
 
-        $response = $this->controller->list_options(new WP_REST_Request());
+        $response = $this->controller->list_options();
 
         $this->assertSame(200, $response->status);
         $this->assertSame([['name' => 'blogname', 'autoload' => 'yes']], $response->data);

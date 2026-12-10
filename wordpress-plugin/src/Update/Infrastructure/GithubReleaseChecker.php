@@ -81,7 +81,8 @@ class GithubReleaseChecker
             $cached  = is_array($cached) ? $cached : [];
             $version = $cached['version'] ?? null;
             $zipUrl  = $cached['zip_url'] ?? null;
-            $release = is_string($version) ? ['version' => $version, 'zip_url' => is_string($zipUrl) ? $zipUrl : null] : null;
+            $zipUrl  = is_string($zipUrl) ? $zipUrl : null;
+            $release = is_string($version) ? ['version' => $version, 'zip_url' => $zipUrl] : null;
         } else {
             $release = $this->fetchLatestRelease();
             // Piggybacks on this 12h cache miss so the usage ping (Analytics.md) needs no

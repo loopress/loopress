@@ -7,6 +7,7 @@ namespace Loopress\Tests\Unit\Api\Infrastructure;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\Infrastructure\ApiDirectory;
+use Loopress\Tests\Stubs\FixtureException;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
@@ -466,7 +467,7 @@ class ApiDirectoryTest extends TestCase
         $thrown = null;
         try {
             $directory->exclusively(static function (): never {
-                throw new \RuntimeException('staging failed');
+                throw new FixtureException('staging failed');
             });
         } catch (\RuntimeException $e) {
             $thrown = $e;

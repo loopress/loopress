@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Apps\Infrastructure;
 
 use Loopress\Infrastructure\DirectoryGuard;
+use Loopress\Infrastructure\FileWriteException;
 use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -277,7 +278,7 @@ class AppsDirectory
         try {
             $this->filesystem->dumpFile($file, sprintf(self::APP_HTACCESS, $policy));
         } catch (IOExceptionInterface $e) {
-            throw new \RuntimeException(esc_html("Failed to write {$name}/.htaccess: " . $e->getMessage()));
+            throw new FileWriteException(esc_html("Failed to write {$name}/.htaccess: " . $e->getMessage()));
         }
 
         return true;
@@ -325,7 +326,7 @@ class AppsDirectory
             // reading the same asset never sees a half-written file.
             $this->filesystem->dumpFile($absPath, $bytes);
         } catch (IOExceptionInterface $e) {
-            throw new \RuntimeException(esc_html("Failed to write {$name}/{$relPath}: " . $e->getMessage()));
+            throw new FileWriteException(esc_html("Failed to write {$name}/{$relPath}: " . $e->getMessage()));
         }
     }
 

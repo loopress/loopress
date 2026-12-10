@@ -223,7 +223,8 @@ abstract class AbstractDeclaredTypeService
 
         foreach ($this->arrayArgs() as $key => $alsoAllowed) {
             if (array_key_exists($key, $args) && !is_array($args[$key]) && !in_array($args[$key], $alsoAllowed, true)) {
-                $or = $alsoAllowed === [] ? '' : ' (or ' . implode(', ', array_map(static fn(bool $value): string => $value ? 'true' : 'false', $alsoAllowed)) . ')';
+                $allowed = implode(', ', array_map(static fn(bool $value): string => $value ? 'true' : 'false', $alsoAllowed));
+                $or      = $alsoAllowed === [] ? '' : " (or {$allowed})";
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML (see phpcs.xml.dist).
                 throw new InvalidDeclarationException("{$this->noun()} \"{$slug}\": \"{$key}\" must be a JSON object or array{$or}.");
             }

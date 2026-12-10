@@ -6,6 +6,7 @@ namespace Loopress\Menu\Service;
 
 use Loopress\Infrastructure\Narrow;
 use Loopress\Infrastructure\PostByPath;
+use Loopress\Menu\Exception\MenuException;
 use Loopress\Menu\Exception\MenuTargetNotFoundException;
 use Loopress\Menu\Exception\StaleMenuRevisionException;
 
@@ -75,7 +76,7 @@ class MenuService
         if (!$menu instanceof \WP_Term) {
             $menuId = wp_insert_term($name, 'nav_menu', ['slug' => $slug]);
             if (is_wp_error($menuId)) {
-                throw new \RuntimeException(esc_html("Could not create menu \"{$slug}\": " . $menuId->get_error_message()));
+                throw new MenuException(esc_html("Could not create menu \"{$slug}\": " . $menuId->get_error_message()));
             }
 
             /** @psalm-suppress MixedArrayAccess Psalm can't read the stub's array shape; past is_wp_error() it is array{term_id: int, ...} */
@@ -85,7 +86,7 @@ class MenuService
             if ($menu->name !== $name) {
                 $updated = wp_update_term($menuId, 'nav_menu', ['name' => $name]);
                 if (is_wp_error($updated)) {
-                    throw new \RuntimeException(esc_html("Could not rename menu \"{$slug}\": " . $updated->get_error_message()));
+                    throw new MenuException(esc_html("Could not rename menu \"{$slug}\": " . $updated->get_error_message()));
                 }
             }
         }
@@ -94,7 +95,7 @@ class MenuService
 
         $export = $this->getMenu($slug);
         if ($export === null) {
-            throw new \RuntimeException(esc_html("Failed to read back menu \"{$slug}\" after writing it."));
+            throw new MenuException(esc_html("Failed to read back menu \"{$slug}\" after writing it."));
         }
 
         if ($warnings !== []) {
@@ -145,7 +146,7 @@ class MenuService
 
         foreach ($mapping as $location => $slug) {
             if (!array_key_exists($location, $registered)) {
-                throw new \RuntimeException(esc_html(
+                throw new MenuException(esc_html(
                     "\"{$location}\" is not a registered nav menu location for the active theme.",
                 ));
             }
@@ -156,12 +157,12 @@ class MenuService
             }
 
             if (!is_string($slug) || $slug === '') {
-                throw new \RuntimeException(esc_html("Location \"{$location}\" must map to a menu slug string or null."));
+                throw new MenuException(esc_html("Location \"{$location}\" must map to a menu slug string or null."));
             }
 
             $menu = wp_get_nav_menu_object($slug);
             if (!$menu instanceof \WP_Term) {
-                throw new \RuntimeException(esc_html(
+                throw new MenuException(esc_html(
                     "No menu with slug \"{$slug}\" was found. Push the menu itself before assigning it to a location.",
                 ));
             }
@@ -408,12 +409,12 @@ class MenuService
         $resolved = [];
         foreach ($items as $position => $item) {
             if (!is_array($item)) {
-                throw new \RuntimeException(esc_html('Every menu item must be an object.'));
+                throw new MenuException(esc_html('Every menu item must be an object.'));
             }
 
             $type = Narrow::string($item['type'] ?? '');
             if (!in_array($type, self::SUPPORTED_ITEM_TYPES, true)) {
-                throw new \RuntimeException(esc_html(
+                throw new MenuException(esc_html(
                     "Menu item type \"{$type}\" is not supported. Use one of: " . implode(', ', self::SUPPORTED_ITEM_TYPES) . '.',
                 ));
             }
@@ -452,7 +453,7 @@ class MenuService
         if ($type === 'custom') {
             $url = Narrow::string($item['url'] ?? '');
             if ($url === '') {
-                throw new \RuntimeException(esc_html('A "custom" menu item must include a non-empty "url".'));
+                throw new MenuException(esc_html('A "custom" menu item must include a non-empty "url".'));
             }
 
             foreach ($this->customUrlWarnings($url) as $warning) {
@@ -465,7 +466,7 @@ class MenuService
         $object     = Narrow::string($item['object'] ?? '');
         $objectSlug = Narrow::string($item['objectSlug'] ?? '');
         if ($object === '' || $objectSlug === '') {
-            throw new \RuntimeException(esc_html(
+            throw new MenuException(esc_html(
                 "A \"{$type}\" menu item must include a non-empty \"object\" and \"objectSlug\".",
             ));
         }
@@ -556,7 +557,7 @@ class MenuService
         foreach ($existing as $item) {
             $deleted = wp_delete_post($item->ID, true);
             if ($deleted === false || $deleted === null) {
-                throw new \RuntimeException(esc_html('Failed to delete the original menu item.'));
+                throw new MenuException(esc_html('Failed to delete the original menu item.'));
             }
         }
     }
@@ -574,11 +575,11 @@ class MenuService
         foreach ($resolved as $item) {
             $itemId = wp_update_nav_menu_item($menuId, 0, [...$item['args'], 'menu-item-parent-id' => $parentId]);
             if (is_wp_error($itemId)) {
-                throw new \RuntimeException(esc_html('Failed to create menu item: ' . $itemId->get_error_message()));
+                throw new MenuException(esc_html('Failed to create menu item: ' . $itemId->get_error_message()));
             }
 
             if ($itemId === 0) {
-                throw new \RuntimeException(esc_html('Failed to create menu item: WordPress returned no item ID.'));
+                throw new MenuException(esc_html('Failed to create menu item: WordPress returned no item ID.'));
             }
 
             $createdIds[] = (int) $itemId;

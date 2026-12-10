@@ -9,10 +9,11 @@ use Brain\Monkey\Functions;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Hooks\RestApi\HookLoader;
+use Loopress\Tests\Stubs\FixtureException;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 // A global-namespace class (see TestHookLoaderCollisionFixtureClass.php), can't be PSR-4
 // autoloaded: required explicitly so it already exists by the time
@@ -179,7 +180,7 @@ class HookLoaderTest extends TestCase
         $this->directory->write('throwing', "<?php\ndeclare(strict_types=1);\nfinal class Throwing {}\n");
         Functions\when('get_option')->justReturn([]);
         Functions\when('update_option')->alias(static function (): never {
-            throw new \RuntimeException('database gone');
+            throw new FixtureException('database gone');
         });
 
         $loader  = new HookLoader($this->directory, $this->environment);

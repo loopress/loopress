@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Dependencies\Infrastructure;
 
+use Loopress\Dependencies\Exception\ComposerException;
 use Loopress\Dependencies\Exception\ConcurrentOperationException;
 use Loopress\Infrastructure\DirectoryGuard;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -131,7 +132,7 @@ class ComposerRunner
         $lockHandle = fopen($lockPath, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 
         if ($lockHandle === false) {
-            throw new \RuntimeException(esc_html("Failed to open lock file {$lockPath}"));
+            throw new ComposerException(esc_html("Failed to open lock file {$lockPath}"));
         }
 
         if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {

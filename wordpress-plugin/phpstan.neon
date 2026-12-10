@@ -65,10 +65,6 @@ parameters:
         - message: '#^Access to an undefined property WP_Admin_Bar::\$nodes\.$#'
           path: tests/*
 
-        # Route fixtures are read through reflection (verb methods, attributes), never called.
-        - identifier: method.unused
-          path: tests/Unit/*/RestApi/*Fixture*.php
-
         # The stub types wpdb::prepare()'s query as literal-string, but a table name is always
         # interpolated from $wpdb (`{$wpdb->posts}`), and an IN list is a generated run of %s
         # placeholders. Every value still goes through prepare()'s placeholders.

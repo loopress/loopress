@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Dependencies\Infrastructure;
 
+use Loopress\Dependencies\Exception\ComposerException;
 use Loopress\Infrastructure\DirectoryGuard;
 use Loopress\Infrastructure\Narrow;
 use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
@@ -369,12 +370,12 @@ class LoopressEnvironment
         // Local file under our own working directory, not a remote URL: wp_remote_get() doesn't apply here.
         $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
         if ($contents === false) {
-            throw new \RuntimeException(esc_html("Failed to read composer.json from {$path}"));
+            throw new ComposerException(esc_html("Failed to read composer.json from {$path}"));
         }
 
         $data = json_decode($contents, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new \RuntimeException('composer.json contains invalid JSON: ' . esc_html(json_last_error_msg()));
+            throw new ComposerException('composer.json contains invalid JSON: ' . esc_html(json_last_error_msg()));
         }
 
         return Narrow::map($data);
@@ -406,7 +407,7 @@ class LoopressEnvironment
 
         $encoded = wp_json_encode($json, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($encoded === false) {
-            throw new \RuntimeException('Failed to encode composer.json: ' . esc_html(json_last_error_msg()));
+            throw new ComposerException('Failed to encode composer.json: ' . esc_html(json_last_error_msg()));
         }
 
         // dumpFile() writes to a temp file then renames, so a reader (or a crash mid-write)
@@ -414,7 +415,7 @@ class LoopressEnvironment
         try {
             $this->filesystem->dumpFile($this->loopressDir . 'composer.json', $encoded);
         } catch (IOExceptionInterface $e) {
-            throw new \RuntimeException(esc_html("Failed to write composer.json to {$this->loopressDir}: " . $e->getMessage()));
+            throw new ComposerException(esc_html("Failed to write composer.json to {$this->loopressDir}: " . $e->getMessage()));
         }
     }
 
@@ -447,7 +448,7 @@ class LoopressEnvironment
         try {
             $this->filesystem->dumpFile($this->loopressDir . 'composer.lock', $contents);
         } catch (IOExceptionInterface $e) {
-            throw new \RuntimeException(esc_html("Failed to write composer.lock to {$this->loopressDir}: " . $e->getMessage()));
+            throw new ComposerException(esc_html("Failed to write composer.lock to {$this->loopressDir}: " . $e->getMessage()));
         }
     }
 

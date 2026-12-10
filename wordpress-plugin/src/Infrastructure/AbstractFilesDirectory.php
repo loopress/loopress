@@ -92,7 +92,7 @@ abstract class AbstractFilesDirectory
 
         $handle = $this->acquireLock(true);
         if ($handle === null) {
-            throw new \RuntimeException(esc_html('Failed to lock ' . static::SUBDIR . ' for writing.'));
+            throw new FileWriteException(esc_html('Failed to lock ' . static::SUBDIR . ' for writing.'));
         }
 
         $this->lockHeld = true;
@@ -120,7 +120,7 @@ abstract class AbstractFilesDirectory
             return;
         }
 
-        throw new \RuntimeException(esc_html(sprintf(
+        throw new FileWriteException(esc_html(sprintf(
             'An earlier push to %1$s/ was interrupted and its backup %2$s could not be moved back. Nothing was written. Rename %2$s to %1$s on the server, then push again.',
             static::SUBDIR,
             basename(end($backups)),
@@ -292,7 +292,7 @@ abstract class AbstractFilesDirectory
         try {
             $this->filesystem->dumpFile($this->filePath($slug), $content);
         } catch (IOExceptionInterface $e) {
-            throw new \RuntimeException(esc_html("Failed to write {$slug}.php: " . $e->getMessage()));
+            throw new FileWriteException(esc_html("Failed to write {$slug}.php: " . $e->getMessage()));
         }
     }
 
@@ -352,7 +352,7 @@ abstract class AbstractFilesDirectory
                 $this->filesystem->mirror($this->path, $staging);
             }
         } catch (IOExceptionInterface $e) {
-            throw new \RuntimeException(esc_html('Failed to prepare the staged batch: ' . $e->getMessage()));
+            throw new FileWriteException(esc_html('Failed to prepare the staged batch: ' . $e->getMessage()));
         }
     }
 
@@ -363,7 +363,7 @@ abstract class AbstractFilesDirectory
         try {
             $this->filesystem->dumpFile($this->stagedFilePath($slug), $content);
         } catch (IOExceptionInterface $e) {
-            throw new \RuntimeException(esc_html("Failed to stage {$slug}.php: " . $e->getMessage()));
+            throw new FileWriteException(esc_html("Failed to stage {$slug}.php: " . $e->getMessage()));
         }
     }
 
@@ -424,7 +424,7 @@ abstract class AbstractFilesDirectory
     {
         $staging = $this->stagingPath();
         if (!is_dir($staging)) {
-            throw new \RuntimeException('commitBatch() called without a staged batch; call beginBatch() first.');
+            throw new FileWriteException('commitBatch() called without a staged batch; call beginBatch() first.');
         }
 
         $backup = rtrim($this->path, '/') . '.old-' . uniqid('', true) . '/';
@@ -440,7 +440,7 @@ abstract class AbstractFilesDirectory
                 $this->filesystem->rename($backup, $this->path);
             }
 
-            throw new \RuntimeException(esc_html('Failed to swap in the new file set: ' . $e->getMessage()));
+            throw new FileWriteException(esc_html('Failed to swap in the new file set: ' . $e->getMessage()));
         }
 
         $this->cleanupBackup($backup);
