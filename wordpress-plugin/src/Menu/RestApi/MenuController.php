@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace Loopress\Menu\RestApi;
 
 use Loopress\Infrastructure\AmbiguousPostSlugException;
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\NotFoundException;
+use Loopress\Infrastructure\Revision;
 use Loopress\Menu\Exception\MenuTargetNotFoundException;
-use Loopress\Menu\Exception\StaleMenuRevisionException;
 use Loopress\Menu\Service\MenuService;
 use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
+/** @psalm-api */
 final class MenuController
 {
     use MapsServiceExceptions;
@@ -22,7 +25,6 @@ final class MenuController
     private const NAMESPACE = 'loopress/v1';
 
     private const STATUSES = [
-        StaleMenuRevisionException::class => 412,
         AmbiguousPostSlugException::class => 409,
         MenuTargetNotFoundException::class => 422,
     ];
@@ -84,49 +86,34 @@ final class MenuController
 
     public function get_menu(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
-            $menu = $this->menuService->getMenu(Narrow::string($request->get_param('slug')));
-
-            return $menu === null
-                ? new WP_REST_Response(['error' => 'Menu not found'], 404)
-                : new WP_REST_Response($menu, 200);
-        });
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => new WP_REST_Response(
+            $this->menuService->getMenu(Narrow::string($request->get_param('slug'))) ?? throw new NotFoundException('Menu not found'),
+            200,
+        ));
     }
 
     // POST alone covers create-or-update (the service resolves that server-side via the menu's
     // own `slug`), the same shape as ACF's push endpoint: no separate id, no rename-on-push.
     public function upsert_menu(WP_REST_Request $request): WP_REST_Response
     {
-        $body = $request->get_json_params();
-        if (!is_array($body)) {
-            return new WP_REST_Response(['error' => 'Request body must include a non-empty "slug" and "name".'], 400);
-        }
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            $body  = $request->get_json_params();
+            $slug  = Narrow::string($body['slug'] ?? '');
+            $name  = Narrow::string($body['name'] ?? '');
+            $items = $body['items'] ?? [];
 
-        $slug  = Narrow::string($body['slug'] ?? '');
-        $name  = Narrow::string($body['name'] ?? '');
-        $items = $body['items'] ?? [];
+            if ($slug === '' || $name === '') {
+                throw new InvalidRequestException('Request body must include a non-empty "slug" and "name".');
+            }
 
-        if ($slug === '' || $name === '') {
-            return new WP_REST_Response(['error' => 'Request body must include a non-empty "slug" and "name".'], 400);
-        }
+            if (!is_array($items)) {
+                throw new InvalidRequestException('Request body\'s "items" must be an array.');
+            }
 
-        if (!is_array($items)) {
-            return new WP_REST_Response(['error' => 'Request body\'s "items" must be an array.'], 400);
-        }
+            $expectedRevision = Revision::expected($body['expectedRevision'] ?? null);
 
-        // Unlike "items" or "name" above (both required), a malformed expectedRevision must
-        // never be silently treated as absent: that would drop the conditional-write precondition
-        // entirely, letting a client whose value happened to be sent as e.g. a number bypass
-        // #234's protection outright instead of getting a clear error.
-        $expectedRevision = $body['expectedRevision'] ?? null;
-        if ($expectedRevision !== null && !is_string($expectedRevision)) {
-            return new WP_REST_Response(['error' => 'If present, "expectedRevision" must be a string.'], 400);
-        }
-
-        return $this->mapServiceExceptions(
-            fn(): WP_REST_Response => new WP_REST_Response($this->menuService->upsertMenu($slug, $name, array_values($items), $expectedRevision), 200),
-            self::STATUSES,
-        );
+            return new WP_REST_Response($this->menuService->upsertMenu($slug, $name, array_values($items), $expectedRevision), 200);
+        }, self::STATUSES);
     }
 
     public function delete_menu(WP_REST_Request $request): WP_REST_Response
@@ -134,11 +121,11 @@ final class MenuController
         $slug = Narrow::string($request->get_param('slug'));
 
         return $this->mapServiceExceptions(function () use ($slug): WP_REST_Response {
-            $deleted = $this->menuService->deleteMenu($slug);
+            if (!$this->menuService->deleteMenu($slug)) {
+                throw new NotFoundException('Menu not found');
+            }
 
-            return $deleted
-                ? new WP_REST_Response(['deleted' => true, 'slug' => $slug], 200)
-                : new WP_REST_Response(['error' => 'Menu not found'], 404);
+            return new WP_REST_Response(['deleted' => true, 'slug' => $slug], 200);
         });
     }
 
@@ -153,14 +140,14 @@ final class MenuController
 
     public function update_locations(WP_REST_Request $request): WP_REST_Response
     {
-        $body = $request->get_json_params();
-        if (!is_array($body)) {
-            return new WP_REST_Response(['error' => 'Request body must be a JSON object of location => menu slug (or null).'], 400);
-        }
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            $body = $request->get_json_params();
+            if (!is_array($body)) {
+                throw new InvalidRequestException('Request body must be a JSON object of location => menu slug (or null).');
+            }
 
-        return $this->mapServiceExceptions(
-            fn(): WP_REST_Response => new WP_REST_Response($this->asJsonObject($this->menuService->setLocations(Narrow::map($body))), 200),
-        );
+            return new WP_REST_Response($this->asJsonObject($this->menuService->setLocations(Narrow::map($body))), 200);
+        });
     }
 
     // A theme can register zero nav menu locations (or every location can end up unassigned in

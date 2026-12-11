@@ -10,6 +10,7 @@ use Loopress\Contract\Module;
 
 final readonly class AcfModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(private AcfService $service) {}
 
     public function boot(): void

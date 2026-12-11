@@ -7,18 +7,21 @@ namespace Loopress\Tests\Unit\Acf\Service;
 use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
-use Loopress\Acf\Exception\StaleAcfRevisionException;
 use Loopress\Acf\Service\AcfService;
+use Loopress\Infrastructure\StaleRevisionException;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 class AcfServiceTest extends TestCase
 {
     use DigsIntoArrays;
 
     private AcfService $service;
+
+    /** @var array<string, bool> */
+    private array $filters = [];
 
     protected function setUp(): void
     {
@@ -28,7 +31,28 @@ class AcfServiceTest extends TestCase
         // WordPress load; a plain json_encode() delegate is exactly what it does for the
         // exported arrays reaching it here (see OptionsServiceTest for the same stub).
         Functions\when('wp_json_encode')->alias(static fn (mixed $value): string|false => json_encode($value));
+        // WordPress's own wp_slash(): addslashes() on every string leaf.
+        Functions\when('wp_slash')->alias(static fn(mixed $value): mixed => self::mapStrings($value, addslashes(...)));
+        // ACF's filter switches, a real store so a test can see when the clone filter is off.
+        $this->filters = ['clone' => true];
+        Functions\when('acf_is_filter_enabled')->alias(fn(string $name): mixed => $this->filters[$name] ?? null);
+        Functions\when('acf_disable_filter')->alias(function (string $name): void {
+            $this->filters[$name] = false;
+        });
+        Functions\when('acf_enable_filter')->alias(function (string $name): void {
+            $this->filters[$name] = true;
+        });
         $this->service = new AcfService();
+    }
+
+    /** @param callable(string): string $map */
+    private static function mapStrings(mixed $value, callable $map): mixed
+    {
+        if (is_array($value)) {
+            return array_map(static fn(mixed $leaf): mixed => self::mapStrings($leaf, $map), $value);
+        }
+
+        return is_string($value) ? $map($value) : $value;
     }
 
     protected function tearDown(): void
@@ -120,6 +144,36 @@ class AcfServiceTest extends TestCase
     }
 
     // ── get: revision (#234) ─────────────────────────────────────────────────
+
+    // With the clone filter on, ACF replaces a seamless clone with copies of the fields it
+    // clones: the export must hold the clone as stored, and leave the filter as it found it.
+    public function test_get_returns_a_seamless_clone_as_stored(): void
+    {
+        $clone = ['key' => 'field_clone', 'type' => 'clone', 'display' => 'seamless', 'clone' => ['group_src']];
+        Functions\when('acf_get_internal_post_type')->justReturn(['key' => 'group_1']);
+        Functions\when('acf_get_fields')->alias(fn(): array => $this->filters['clone']
+            ? [['key' => 'field_clone_field_src', 'type' => 'text', '_clone' => 'field_clone']]
+            : [$clone]);
+        Functions\when('acf_prepare_internal_post_type_for_export')->returnArg(1);
+
+        $result = $this->service->get('acf-field-group', 'group_1');
+
+        $this->assertSame([$clone], self::at($result, 'fields'));
+        $this->assertTrue($this->filters['clone']);
+    }
+
+    // A site without the clone field type (ACF free) has no such filter: it stays off.
+    public function test_get_leaves_a_missing_clone_filter_off(): void
+    {
+        $this->filters = [];
+        Functions\when('acf_get_internal_post_type')->justReturn(['key' => 'group_1']);
+        Functions\when('acf_get_fields')->justReturn([]);
+        Functions\when('acf_prepare_internal_post_type_for_export')->returnArg(1);
+
+        $this->service->get('acf-field-group', 'group_1');
+
+        $this->assertSame(['clone' => false], $this->filters);
+    }
 
     public function test_get_attaches_a_revision_field(): void
     {
@@ -301,6 +355,39 @@ class AcfServiceTest extends TestCase
 
     // ── upsert: conditional write (#234) ────────────────────────────────────
 
+    // ACF unslashes the object and each field it saves: the payload goes in slashed, so a
+    // backslash survives the push instead of losing a level each time.
+    public function test_upsert_slashes_the_payload_so_backslashes_survive_acf_unslash(): void
+    {
+        $stored = null;
+
+        Functions\when('acf_get_internal_post_type_instance')->justReturn(true);
+        Functions\when('acf_get_internal_post_type_post')->justReturn(false);
+        Functions\when('acf_import_internal_post_type')->alias(
+            function (array $data) use (&$stored): array {
+                $stored = self::mapStrings($data, stripslashes(...)); // what ACF's wp_unslash() stores
+                return ['key' => 'group_x'];
+            }
+        );
+        Functions\when('acf_get_internal_post_type')->alias(static function () use (&$stored): array {
+            return ['key' => 'group_x', 'title' => self::at($stored, 'title')];
+        });
+        Functions\when('acf_get_fields')->alias(static function () use (&$stored): mixed {
+            return self::at($stored, 'fields');
+        });
+        Functions\when('acf_prepare_internal_post_type_for_export')->returnArg(1);
+
+        $result = $this->service->upsert('acf-field-group', [
+            'key'    => 'group_x',
+            'title'  => 'a\\b',
+            'fields' => [['key' => 'field_1', 'instructions' => 'a\\b', 'pattern' => '^\\d+$']],
+        ]);
+
+        $this->assertSame('a\\b', $result['title']);
+        $this->assertSame('a\\b', self::at($result, 'fields', 0, 'instructions'));
+        $this->assertSame('^\\d+$', self::at($result, 'fields', 0, 'pattern'));
+    }
+
     public function test_upsert_succeeds_when_the_expected_revision_still_matches(): void
     {
         Functions\when('acf_get_internal_post_type_instance')->justReturn(true);
@@ -328,7 +415,7 @@ class AcfServiceTest extends TestCase
         Functions\when('acf_get_internal_post_type')->justReturn(['key' => 'post_type_1', 'title' => 'Someone else already changed this']);
         Functions\when('acf_prepare_internal_post_type_for_export')->returnArg(1);
 
-        $this->expectException(StaleAcfRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->upsert('acf-post-type', ['key' => 'post_type_1', 'title' => 'New'], 'a-revision-that-no-longer-matches');
     }
 
@@ -343,8 +430,8 @@ class AcfServiceTest extends TestCase
 
         try {
             $this->service->upsert('acf-post-type', ['key' => 'post_type_1', 'title' => 'New'], 'a-revision-that-no-longer-matches');
-            $this->fail('Expected a StaleAcfRevisionException.');
-        } catch (StaleAcfRevisionException $e) {
+            $this->fail('Expected a StaleRevisionException.');
+        } catch (StaleRevisionException $e) {
             $this->assertStringContainsString('"post_type_1"', $e->getMessage());
             $this->assertStringNotContainsString('&quot;', $e->getMessage());
         }
@@ -360,7 +447,7 @@ class AcfServiceTest extends TestCase
 
         try {
             $this->service->upsert('acf-post-type', ['key' => 'post_type_1', 'title' => 'New'], 'a-revision-that-no-longer-matches');
-        } catch (StaleAcfRevisionException) {
+        } catch (StaleRevisionException) {
             $this->addToAssertionCount(1);
         }
     }
@@ -374,7 +461,7 @@ class AcfServiceTest extends TestCase
         Functions\when('acf_get_internal_post_type_post')->justReturn(false);
         Functions\when('acf_get_internal_post_type')->justReturn(false);
 
-        $this->expectException(StaleAcfRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->upsert('acf-post-type', ['key' => 'post_type_new', 'title' => 'New'], 'a-revision-from-when-it-existed');
     }
 
@@ -410,7 +497,6 @@ class AcfServiceTest extends TestCase
             }
         });
         Functions\when('acf_validate_field')->alias(fn(array $field): array => $field + ['wrapper' => ['width' => '']]);
-        Functions\when('wp_unslash')->returnArg(1);
         Functions\when('acf_parse_types')->returnArg(1);
         Functions\when('acf_prepare_internal_post_type_for_export')->returnArg(1);
     }
@@ -435,6 +521,27 @@ class AcfServiceTest extends TestCase
         $this->assertSame(['width' => ''], self::at($rows, 'wrapper'));
         $this->assertSame(['width' => ''], self::at($rows, 'sub_fields', 0, 'wrapper'));
         $this->assertSame(['width' => ''], self::at($flex, 'layouts', 'layout_a', 'sub_fields', 0, 'wrapper'));
+    }
+
+    // ACF stores `parent_repeater` on a repeater's sub fields and get() returns it, so normalize()
+    // must too, or a hand-written repeater never diffs clean.
+    public function test_normalize_adds_parent_repeater_to_a_repeaters_sub_fields(): void
+    {
+        $this->stubAcfRoundTrip();
+
+        $group = [
+            'key'    => 'group_x',
+            'fields' => [
+                ['key' => 'field_rows', 'type' => 'repeater', 'sub_fields' => [['key' => 'field_row', 'type' => 'text']]],
+                ['key' => 'field_grp', 'type' => 'group', 'sub_fields' => [['key' => 'field_in', 'type' => 'text']]],
+            ],
+        ];
+
+        $result = $this->service->normalize('acf-field-group', [$group]);
+
+        [$rows, $grp] = self::arrayAt($result, 0, 'fields');
+        $this->assertSame('field_rows', self::at($rows, 'sub_fields', 0, 'parent_repeater'));
+        $this->assertNull(self::at($grp, 'sub_fields', 0, 'parent_repeater'));
     }
 
     // A checkbox's update filter stores `default_value: ''` as `[]` (CI, 2026-10-23): the save
@@ -477,6 +584,32 @@ class AcfServiceTest extends TestCase
         $result = $this->service->normalize('acf-post-type', [['key' => 'post_type_x', 'title' => 'Books <script>evil()</script>']]);
 
         $this->assertSame('Books ', $result[0]['title']);
+    }
+
+    // ACF stores a backslash as sent once upsert() slashed it: normalize() must not drop it,
+    // or diff would compare a damaged value with a damaged value.
+    public function test_normalize_keeps_backslashes(): void
+    {
+        $this->stubAcfRoundTrip();
+
+        $result = $this->service->normalize('acf-field-group', [['key' => 'group_x', 'fields' => [['key' => 'field_x', 'instructions' => 'a\\b']]]]);
+
+        $this->assertSame('a\\b', self::at($result, 0, 'fields', 0, 'instructions'));
+    }
+
+    // The clone field's load filter gives a clone `sub_fields` the site does not store.
+    public function test_normalize_reads_fields_with_the_clone_filter_off(): void
+    {
+        $this->stubAcfRoundTrip();
+        Filters\expectApplied('acf/load_field')->once()->andReturnUsing(function (array $field): array {
+            $this->assertFalse($this->filters['clone']);
+
+            return $field;
+        });
+
+        $this->service->normalize('acf-field-group', [['key' => 'group_x', 'fields' => [['key' => 'field_c', 'type' => 'clone']]]]);
+
+        $this->assertTrue($this->filters['clone']);
     }
 
     public function test_normalize_throws_when_the_target_type_is_not_registered(): void

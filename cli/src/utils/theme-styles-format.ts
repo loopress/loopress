@@ -83,6 +83,13 @@ export async function globalStylesSkipNote(wp: WpClient, dir: string, action: 'p
   const files = await globalStylesFiles(dir)
   if (files.length === 0) return 'not configured, skipped'
 
+  return activeThemeStylesNote(wp, files, action)
+}
+
+// The part of globalStylesSkipNote that needs the site: a classic theme has no Global Styles, and a
+// push needs the active theme's own file. `lps theme pull` / `lps theme push` use it directly,
+// where a first pull has no file yet.
+export async function activeThemeStylesNote(wp: WpClient, files: string[], action: 'pull' | 'push'): Promise<string | undefined> {
   const active = await getActiveTheme(wp)
   if (!isBlockTheme(active)) return `the active theme "${active.stylesheet}" is a classic theme, skipped`
   if (action === 'push' && !files.includes(themeStylesFileName(projectStylesheet(active)))) {
@@ -152,4 +159,15 @@ function expandVarReferences(value: unknown): unknown {
   if (typeof value !== 'object' || value === null) return value
   if (Array.isArray(value)) return value.map((item) => expandVarReferences(item))
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, expandVarReferences(item)]))
+}
+
+const STYLES_FILE_KEYS = new Set(['$schema', 'settings', 'styles', 'version'])
+
+// A misspelled key ("stlyes") must never push as empty styles, which would wipe the site's
+// customizations: an unknown top-level key is refused.
+export function globalStylesFileProblem(data: Record<string, unknown>): null | string {
+  const unknown = Object.keys(data).filter((key) => !STYLES_FILE_KEYS.has(key))
+  if (unknown.length === 0) return null
+  const quoted = unknown.map((key) => `"${key}"`).join(', ')
+  return `unknown ${unknown.length === 1 ? 'key' : 'keys'}: ${quoted} (a Global Styles file holds "settings" and "styles")`
 }

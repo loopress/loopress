@@ -30,17 +30,17 @@ class WordPressPackageInstallerTest extends TestCase
         $this->dir          = sys_get_temp_dir() . '/loopress-wp-installer-' . uniqid();
         $this->previousCwd  = (string) getcwd();
         $this->previousHome = getenv('COMPOSER_HOME');
-        mkdir($this->dir, 0777, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+        mkdir($this->dir, 0777, true);
         // Composer builds paths from getcwd(), which resolves symlinks (macOS: /tmp is /private/tmp).
         $this->dir = (string) realpath($this->dir);
-        putenv('COMPOSER_HOME=' . $this->dir . '/.home'); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home from the environment.
+        putenv('COMPOSER_HOME=' . $this->dir . '/.home');
         chdir($this->dir);
     }
 
     protected function tearDown(): void
     {
         chdir($this->previousCwd);
-        putenv($this->previousHome === false ? 'COMPOSER_HOME' : 'COMPOSER_HOME=' . $this->previousHome); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home from the environment.
+        putenv($this->previousHome === false ? 'COMPOSER_HOME' : 'COMPOSER_HOME=' . $this->previousHome);
         (new Filesystem())->remove($this->dir);
         parent::tearDown();
     }
@@ -176,7 +176,7 @@ class WordPressPackageInstallerTest extends TestCase
         if ($installerPaths !== []) {
             $json['extra'] = ['installer-paths' => $installerPaths];
         }
-        file_put_contents($this->dir . '/composer.json', (string) json_encode($json)); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        file_put_contents($this->dir . '/composer.json', (string) json_encode($json));
 
         return Factory::create(new NullIO(), $this->dir . '/composer.json', true);
     }

@@ -21,6 +21,7 @@ final readonly class PostTypesModule implements Module
     private PostMetaService $postMeta;
     private RoleService $roles;
 
+    /** @psalm-api built by the DI container */
     public function __construct()
     {
         $this->postTypes  = new PostTypeService();

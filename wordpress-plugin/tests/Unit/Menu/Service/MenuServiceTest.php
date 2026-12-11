@@ -6,12 +6,12 @@ namespace Loopress\Tests\Unit\Menu\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Loopress\Menu\Exception\StaleMenuRevisionException;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Menu\Service\MenuService;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
 use WP_Term;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 class MenuServiceTest extends TestCase
 {
@@ -550,7 +550,7 @@ class MenuServiceTest extends TestCase
         Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Renamed Elsewhere'));
         Functions\when('wp_get_nav_menu_items')->justReturn([]);
 
-        $this->expectException(StaleMenuRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->upsertMenu('main', 'Main', [], 'a-revision-that-no-longer-matches');
     }
 
@@ -563,8 +563,8 @@ class MenuServiceTest extends TestCase
 
         try {
             $this->service->upsertMenu('main', 'Main', [], 'a-revision-that-no-longer-matches');
-            $this->fail('Expected a StaleMenuRevisionException.');
-        } catch (StaleMenuRevisionException $e) {
+            $this->fail('Expected a StaleRevisionException.');
+        } catch (StaleRevisionException $e) {
             $this->assertStringContainsString('"main"', $e->getMessage());
             $this->assertStringNotContainsString('&quot;', $e->getMessage());
         }
@@ -579,7 +579,7 @@ class MenuServiceTest extends TestCase
 
         try {
             $this->service->upsertMenu('main', 'Main', [['type' => 'custom', 'url' => '/x']], 'a-revision-that-no-longer-matches');
-        } catch (StaleMenuRevisionException) {
+        } catch (StaleRevisionException) {
             $this->addToAssertionCount(1);
         }
     }
@@ -591,7 +591,7 @@ class MenuServiceTest extends TestCase
     {
         Functions\when('wp_get_nav_menu_object')->justReturn(false);
 
-        $this->expectException(StaleMenuRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->upsertMenu('main', 'Main', [], 'a-revision-from-when-it-existed');
     }
 

@@ -15,6 +15,7 @@ namespace Loopress\Hooks\Attribute;
 #[\Attribute(\Attribute::TARGET_METHOD)]
 final readonly class Cron
 {
+    /** @psalm-api instantiated by reflection, from the attribute */
     public function __construct(
         public string $recurrence,
         public ?string $hook = null,

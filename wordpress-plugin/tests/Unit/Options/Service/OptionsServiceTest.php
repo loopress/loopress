@@ -6,9 +6,9 @@ namespace Loopress\Tests\Unit\Options\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
-use Loopress\Options\Exception\StaleOptionRevisionException;
 use Loopress\Options\Exception\UnsupportedOptionValueException;
 use Loopress\Options\Service\OptionsService;
 use Loopress\Tests\Stubs\FakeOptionsWpdb;
@@ -421,6 +421,33 @@ class OptionsServiceTest extends TestCase
         }
     }
 
+    public function test_update_option_leaves_autoload_to_wordpress_for_the_auto_spellings(): void
+    {
+        Functions\when('get_option')->justReturn(['a' => 1]);
+        $this->wpdb->rows = ['my_option' => 'auto-off'];
+
+        foreach (['auto', 'auto-on', 'auto-off'] as $autoload) {
+            $captured = 'unset';
+            Functions\when('update_option')->alias(function (string $name, mixed $value, mixed $sentAutoload) use (&$captured): bool {
+                $captured = $sentAutoload;
+                return true;
+            });
+
+            $this->service->updateOption('my_option', ['a' => 1], $autoload);
+
+            $this->assertNull($captured, "autoload \"{$autoload}\" should be left to WordPress");
+        }
+    }
+
+    public function test_update_option_refuses_an_unknown_autoload(): void
+    {
+        Functions\when('get_option')->justReturn(['a' => 1]);
+        Functions\expect('update_option')->never();
+
+        $this->expectException(\Loopress\Options\Exception\UnsupportedOptionValueException::class);
+        $this->service->updateOption('my_option', ['a' => 1], 'sometimes');
+    }
+
     // ── revision / conditional writes (#234) ────────────────────────────────
 
     public function test_get_option_revision_is_stable_for_the_same_value(): void
@@ -493,7 +520,7 @@ class OptionsServiceTest extends TestCase
         Functions\when('get_option')->justReturn('someone else already changed this');
         $this->wpdb->rows = ['my_option' => 'yes'];
 
-        $this->expectException(StaleOptionRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->updateOption('my_option', 'new value', null, 'a-revision-that-no-longer-matches');
     }
 
@@ -507,8 +534,8 @@ class OptionsServiceTest extends TestCase
 
         try {
             $this->service->updateOption('my_option', 'new value', null, 'a-revision-that-no-longer-matches');
-            $this->fail('Expected a StaleOptionRevisionException.');
-        } catch (StaleOptionRevisionException $e) {
+            $this->fail('Expected a StaleRevisionException.');
+        } catch (StaleRevisionException $e) {
             $this->assertStringContainsString('"my_option"', $e->getMessage());
             $this->assertStringNotContainsString('&quot;', $e->getMessage());
         }
@@ -522,7 +549,7 @@ class OptionsServiceTest extends TestCase
 
         try {
             $this->service->updateOption('my_option', 'new value', null, 'a-revision-that-no-longer-matches');
-        } catch (StaleOptionRevisionException) {
+        } catch (StaleRevisionException) {
             $this->addToAssertionCount(1);
         }
     }
@@ -535,7 +562,7 @@ class OptionsServiceTest extends TestCase
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $fallback);
         $this->wpdb->rows = [];
 
-        $this->expectException(StaleOptionRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->updateOption('my_option', 'new value', null, 'a-revision-from-when-it-existed');
     }
 

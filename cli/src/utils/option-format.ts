@@ -87,6 +87,14 @@ export function defaultReadonlyFor(name: string): boolean {
   return (READONLY_BY_DEFAULT_OPTION_NAMES as readonly string[]).includes(name)
 }
 
+// Core options whose whole value is a page ID: tracked as a page path, so they point at the right
+// page on every environment instead of carrying one site's raw ID.
+const PAGE_POINTER_OPTION_NAMES = ['page_on_front', 'page_for_posts', 'wp_page_for_privacy_policy'] as const
+
+export function defaultRefsFor(name: string): OptionRefs | undefined {
+  return (PAGE_POINTER_OPTION_NAMES as readonly string[]).includes(name) ? {'.': 'page'} : undefined
+}
+
 // Windows refuses these device names as a file name, with or without an extension (`NUL.json`).
 const WINDOWS_RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])$/iu
 

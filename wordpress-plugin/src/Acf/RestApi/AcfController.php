@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Loopress\Acf\RestApi;
 
-use Loopress\Acf\Exception\StaleAcfRevisionException;
 use Loopress\Acf\Service\AcfService;
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\NotFoundException;
+use Loopress\Infrastructure\Revision;
 use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+
+/** @psalm-api */
 final class AcfController
 {
     use MapsServiceExceptions;
@@ -27,11 +32,6 @@ final class AcfController
         'options-pages' => 'acf-ui-options-page',
         'post-types'    => 'acf-post-type',
         'taxonomies'    => 'acf-taxonomy',
-    ];
-
-    /** @var array<class-string<\Throwable>, int> */
-    private const STATUSES = [
-        StaleAcfRevisionException::class => 412,
     ];
 
     public function __construct(private AcfService $acfService) {}
@@ -81,100 +81,70 @@ final class AcfController
 
     public function list_objects(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
-        }
-
-        return $this->mapServiceExceptions(
-            fn(): WP_REST_Response => new WP_REST_Response($this->acfService->list($this->postType($request)), 200)
-        );
+        return $this->whenActive(fn(): WP_REST_Response => new WP_REST_Response($this->acfService->list($this->postType($request)), 200));
     }
 
     public function get_object(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
-        }
-
-        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
-            $object = $this->acfService->get($this->postType($request), Narrow::string($request->get_param('key')));
-
-            if ($object === null) {
-                return new WP_REST_Response(['error' => 'ACF object not found'], 404);
-            }
-
-            return new WP_REST_Response($object, 200);
-        });
+        return $this->whenActive(fn(): WP_REST_Response => new WP_REST_Response(
+            $this->acfService->get($this->postType($request), Narrow::string($request->get_param('key')))
+                ?? throw new NotFoundException('ACF object not found'),
+            200,
+        ));
     }
 
     public function upsert_object(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
-        }
+        return $this->whenActive(function () use ($request): WP_REST_Response {
+            $data = $request->get_json_params();
+            if ($data === []) {
+                throw new InvalidRequestException('Request body must be a non-empty JSON object.');
+            }
 
-        $data = $request->get_json_params();
-        if ($data === []) {
-            return new WP_REST_Response(['error' => 'Request body must be a non-empty JSON object.'], 400);
-        }
+            // Protocol metadata sent next to the ACF object, never forwarded to upsert(): it must
+            // not leak into what acf_import_internal_post_type() persists.
+            $expectedRevision = Revision::expected($data['expectedRevision'] ?? null);
+            unset($data['expectedRevision']);
 
-        // `expectedRevision` isn't part of ACF's own object schema, it's protocol metadata for
-        // the conditional-write precondition (#234), sent as a sibling field in the same body as
-        // the ACF object itself. It's pulled out here and never forwarded to AcfService::upsert()'s
-        // $data payload, so it can't leak into what acf_import_internal_post_type() persists.
-        // Unlike a field the ACF payload actually owns, a malformed expectedRevision must never
-        // be silently treated as absent: that would drop the precondition entirely instead of
-        // surfacing the malformed input, letting a stray non-string value bypass #234's
-        // protection outright.
-        $expectedRevision = $data['expectedRevision'] ?? null;
-        unset($data['expectedRevision']);
-        // A JSON object's members: a numeric key (decoded as an int) is never one of them.
-        $data = Narrow::map($data);
-        if ($expectedRevision !== null && !is_string($expectedRevision)) {
-            return new WP_REST_Response(['error' => 'If present, "expectedRevision" must be a string.'], 400);
-        }
-
-        return $this->mapServiceExceptions(
-            fn(): WP_REST_Response => new WP_REST_Response(
-                $this->acfService->upsert($this->postType($request), $data, $expectedRevision),
-                200,
-            ),
-            self::STATUSES,
-        );
+            // A JSON object's members: a numeric key (decoded as an int) is never one of them.
+            return new WP_REST_Response($this->acfService->upsert($this->postType($request), Narrow::map($data), $expectedRevision), 200);
+        });
     }
 
     public function normalize_objects(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
-        }
+        return $this->whenActive(function () use ($request): WP_REST_Response {
+            $objects = $request->get_json_params()['objects'] ?? null;
+            // Not array_is_list(): Plugin Check reads it as WP 6.5+, Light supports 6.2.
+            if (!is_array($objects) || array_values($objects) !== $objects || array_filter($objects, 'is_array') !== $objects) {
+                throw new InvalidRequestException('Request body must be {"objects": [...]}, a list of ACF objects.');
+            }
+            /** @var list<array<mixed>> $objects proven just above, Psalm doesn't narrow that check */
 
-        $objects = $request->get_json_params()['objects'] ?? null;
-        // Not array_is_list(): Plugin Check reads it as WP 6.5+, Light supports 6.2.
-        if (!is_array($objects) || array_values($objects) !== $objects || array_filter($objects, 'is_array') !== $objects) {
-            return new WP_REST_Response(['error' => 'Request body must be {"objects": [...]}, a list of ACF objects.'], 400);
-        }
-        /** @var list<array<mixed>> $objects proven just above, Psalm doesn't narrow that check */
-
-        return $this->mapServiceExceptions(
-            fn(): WP_REST_Response => new WP_REST_Response($this->acfService->normalize($this->postType($request), array_map(Narrow::map(...), $objects)), 200),
-        );
+            return new WP_REST_Response($this->acfService->normalize($this->postType($request), array_map(Narrow::map(...), $objects)), 200);
+        });
     }
 
     public function delete_object(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->acfService->isActive()) {
-            return new WP_REST_Response(['error' => self::ACF_INACTIVE], 400);
-        }
-
-        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
-            $deleted = $this->acfService->delete($this->postType($request), Narrow::string($request->get_param('key')));
-
-            if (!$deleted) {
-                return new WP_REST_Response(['error' => 'ACF object not found'], 404);
+        return $this->whenActive(function () use ($request): WP_REST_Response {
+            if (!$this->acfService->delete($this->postType($request), Narrow::string($request->get_param('key')))) {
+                throw new NotFoundException('ACF object not found');
             }
 
             return new WP_REST_Response(null, 204);
+        });
+    }
+
+    /** @param callable(): WP_REST_Response $handler */
+    private function whenActive(callable $handler): WP_REST_Response
+    {
+        return $this->mapServiceExceptions(function () use ($handler): WP_REST_Response {
+            if (!$this->acfService->isActive()) {
+                throw new InvalidRequestException(self::ACF_INACTIVE);
+            }
+
+            return $handler();
         });
     }
 

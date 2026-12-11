@@ -41,6 +41,7 @@ class AppsDirectory
     private readonly string $path;
     private readonly Filesystem $filesystem;
 
+    /** @psalm-api built by the DI container */
     public function __construct()
     {
         $this->path       = WP_CONTENT_DIR . '/loopress/apps/';
@@ -309,7 +310,7 @@ class AppsDirectory
         // Local file confirmed inside wp-content/loopress/apps/, not a remote URL.
         // $absPath is built from a name and path AppsController already checked against
         // isValidAppName()/isValidAssetPath() (no '..'), which taint analysis can't see.
-        $contents = file_get_contents($absPath); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $contents = file_get_contents($absPath); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
 
         return $contents !== false ? $contents : null;
     }

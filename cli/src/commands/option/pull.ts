@@ -4,8 +4,8 @@ import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {loadFiles} from '../../lib/load-files.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
-import {type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption} from '../../utils/option-format.js'
+import {isNotFoundError, unprocessableReason} from '../../lib/wp-client.js'
+import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption} from '../../utils/option-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class Pull extends LoopressCommand {
@@ -59,7 +59,7 @@ export default class Pull extends LoopressCommand {
     for (const {option, result} of pulled) {
       if (result === null) {
         orphans.push(optionFileName(option.name))
-      } else {
+      } else if (result !== 'skipped') {
         refreshed.push(result)
         this.log(`Pulled: ${option.name}`)
       }
@@ -74,17 +74,22 @@ export default class Pull extends LoopressCommand {
   // Returns the refreshed option (and writes it to disk), or null when the tracked name is a
   // 404 on this environment: absent, not a failure (see the orphan reconciliation in run()).
   // readonly and refs are local declarations with no WordPress counterpart, always preserved
-  // from the existing file rather than overwritten by the pulled value.
-  private async pullOption(dir: string, option: LocalOption): Promise<LocalOption | null> {
+  // from the existing file rather than overwritten by the pulled value. 'skipped' when a page
+  // reference can't be resolved (422): never written as a raw ID, and the other options still refresh.
+  private async pullOption(dir: string, option: LocalOption): Promise<'skipped' | LocalOption | null> {
+    const refs = option.refs ?? defaultRefsFor(option.name)
     let remote: RemoteOption
     try {
-      remote = await this.wp.get<RemoteOption>(optionEndpoint(option.name, option.refs))
+      remote = await this.wp.get<RemoteOption>(optionEndpoint(option.name, refs))
     } catch (error) {
       if (isNotFoundError(error)) return null
-      throw error
+      const reason = unprocessableReason(error)
+      if (reason === undefined) throw error
+      this.warn(`${option.name}: ${reason} Not pulled, the local file is left as is.`)
+      return 'skipped'
     }
 
-    const local: LocalOption = {...remote, readonly: option.readonly, refs: option.refs}
+    const local: LocalOption = {...remote, readonly: option.readonly, refs}
     await writeFile(join(dir, optionFileName(option.name)), JSON.stringify(local, null, 2) + '\n')
     return local
   }

@@ -12,6 +12,7 @@ use Loopress\Sentry\Module\SentryModule;
  * Entry point of the error-monitoring feature. Everything under src/Sentry/ ships only in
  * the Loopress Full edition (see scripts/build-flavor.cjs); the plugin entry file calls this
  * inside its build markers, so the Loopress Light artifact never references this namespace.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

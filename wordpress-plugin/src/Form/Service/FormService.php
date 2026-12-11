@@ -6,8 +6,9 @@ namespace Loopress\Form\Service;
 
 use Loopress\Form\Contract\FormProvider;
 use Loopress\Form\Exception\NoActiveFormPluginException;
-use Loopress\Form\Exception\StaleFormRevisionException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\Revision;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Service\AbstractSingleProviderService;
 
 class FormService extends AbstractSingleProviderService
@@ -109,7 +110,7 @@ class FormService extends AbstractSingleProviderService
             unset($form[$key]);
         }
 
-        return hash('sha256', (string) wp_json_encode($form));
+        return Revision::of($form);
     }
 
     /**
@@ -131,7 +132,7 @@ class FormService extends AbstractSingleProviderService
         if ($currentRevision !== $expectedRevision) {
             $found = $currentRevision === null ? 'it no longer exists' : 'its revision is now "' . Narrow::string($currentRevision) . '"';
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
-            throw new StaleFormRevisionException(
+            throw new StaleRevisionException(
                 "Form #{$id} changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). " .
                     'Re-read the form and try again.',
             );

@@ -1,8 +1,10 @@
+import type {APIRequestContext} from '@playwright/test'
+
 import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-import {expect, output, test, unwrap} from './helpers/environment.js'
-import {restPost} from './helpers/rest.js'
+import {expect, output, test, unwrap, type WpCredentials} from './helpers/environment.js'
+import {restGet, restPost} from './helpers/rest.js'
 import {findAcfFieldGroupRow, setPluginActive, trashAcfFieldGroup} from './helpers/wp-admin.js'
 
 function writeFieldGroup(dir: string, key: string, title: string): void {
@@ -294,4 +296,105 @@ test('pushes from a fresh checkout to a site never pushed to', async ({projectDi
 
   const result = await runCli(['acf', 'push'])
   expect(result.exitCode, output(result)).toBe(0)
+})
+
+type AcfField = {display?: string; instructions?: string; key: string; sub_fields?: AcfField[]; type: string}
+
+// What the site stores, read through the plugin's export (the one `lps acf pull` writes).
+async function readFieldGroup(request: APIRequestContext, wp: WpCredentials, key: string): Promise<AcfField[]> {
+  const response = await restGet(request, wp, `loopress/v1/acf/field-groups/${key}`)
+  expect(response.ok()).toBe(true)
+  return ((await response.json()) as {fields: AcfField[]}).fields
+}
+
+function fieldsIn(file: string): AcfField[] {
+  return (JSON.parse(readFileSync(file, 'utf8')) as {fields: AcfField[]}).fields
+}
+
+// ACF unslashes what it saves: a push must not cost a level of backslashes, and a pull then a
+// push must leave a validation pattern as it was.
+test('keeps backslashes through a push, a pull and a push', async ({projectDir, request, runCli, wp}) => {
+  const dir = join(projectDir, 'acf', 'field-groups')
+  const key = `group_e2e_slash_${Date.now()}`
+  const instructions = String.raw`C:\Users\x ^\d+$`
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(
+    join(dir, `${key}.json`),
+    JSON.stringify({
+      fields: [{instructions, key: `field_${key}_code`, label: 'Code', name: 'code', type: 'text'}],
+      key,
+      location: [[{operator: '==', param: 'post_type', value: 'post'}]],
+      title: `E2E slash ${Date.now()}`,
+    }),
+  )
+
+  expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
+  expect((await readFieldGroup(request, wp, key))[0].instructions).toBe(instructions)
+
+  expect((await runCli(['acf', 'pull'])).exitCode).toBe(0)
+  expect(fieldsIn(join(dir, `${key}.json`))[0].instructions).toBe(instructions)
+  const pushed = await runCli(['acf', 'push'])
+  expect(pushed.exitCode, output(pushed)).toBe(0)
+  expect((await readFieldGroup(request, wp, key))[0].instructions).toBe(instructions)
+})
+
+// With ACF Pro or SCF, ACF's clone filter replaces a seamless clone with copies of the fields it
+// clones, and gives a `group` clone their `sub_fields`: the pull must hold the clones as stored,
+// or the push of that pull deletes them. ACF free has neither the clone nor the repeater type.
+test('a pulled clone field survives the push of that pull', async ({projectDir, request, runCli, wp}) => {
+  const plugins = await restGet(request, wp, 'wp/v2/plugins?status=active')
+  const active = ((await plugins.json()) as Array<{plugin: string}>).map(({plugin}) => plugin.split('/')[0])
+  test.skip(
+    !active.some((slug) => ['advanced-custom-fields-pro', 'secure-custom-fields'].includes(slug)),
+    'needs ACF Pro or SCF for the clone and repeater field types',
+  )
+
+  const dir = join(projectDir, 'acf', 'field-groups')
+  const stamp = Date.now()
+  const source = `group_e2e_clone_src_${stamp}`
+  const key = `group_e2e_clone_${stamp}`
+  const location = [[{operator: '==', param: 'post_type', value: 'post'}]]
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(
+    join(dir, `${source}.json`),
+    JSON.stringify({
+      fields: [{key: `field_${source}_name`, label: 'Name', name: 'name', type: 'text'}],
+      key: source,
+      location,
+      title: `E2E clone source ${stamp}`,
+    }),
+  )
+  writeFileSync(
+    join(dir, `${key}.json`),
+    JSON.stringify({
+      fields: [
+        {clone: [source], display: 'seamless', key: `field_${key}_seamless`, label: 'Seamless', name: 'seamless', type: 'clone'},
+        {
+          key: `field_${key}_rows`,
+          label: 'Rows',
+          name: 'rows',
+          sub_fields: [
+            {clone: [`field_${source}_name`], display: 'group', key: `field_${key}_grouped`, label: 'Grouped', name: 'grouped', type: 'clone'},
+          ],
+          type: 'repeater',
+        },
+      ],
+      key,
+      location,
+      title: `E2E clone ${stamp}`,
+    }),
+  )
+
+  expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
+  const before = await readFieldGroup(request, wp, key)
+
+  expect((await runCli(['acf', 'pull'])).exitCode).toBe(0)
+  const [seamless, rows] = fieldsIn(join(dir, `${key}.json`))
+  expect(seamless).toMatchObject({key: `field_${key}_seamless`, type: 'clone'})
+  expect(rows.sub_fields).toEqual([expect.objectContaining({key: `field_${key}_grouped`, type: 'clone'})])
+  expect(rows.sub_fields?.[0].sub_fields).toBeUndefined()
+
+  const pushed = await runCli(['acf', 'push'])
+  expect(pushed.exitCode, output(pushed)).toBe(0)
+  expect(await readFieldGroup(request, wp, key)).toEqual(before)
 })

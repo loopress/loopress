@@ -19,7 +19,7 @@ class ContainerFactoryTest extends TestCase
     {
         parent::setUp();
         $this->base = sys_get_temp_dir() . '/loopress-container-cache-' . uniqid();
-        mkdir($this->base, 0777, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+        mkdir($this->base, 0777, true);
     }
 
     protected function tearDown(): void
@@ -36,7 +36,7 @@ class ContainerFactoryTest extends TestCase
     public function test_the_first_boot_of_a_version_prunes_older_versions_and_the_unversioned_file(): void
     {
         $this->compiled('2026.4.0');
-        file_put_contents($this->base . '/CompiledContainer.php', '<?php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        file_put_contents($this->base . '/CompiledContainer.php', '<?php');
 
         ContainerFactory::prepareCacheDir($this->base, '2026.5.0');
 
@@ -99,7 +99,7 @@ class ContainerFactoryTest extends TestCase
         ContainerFactory::prepareCacheDir($this->base, '2026.5.0');
 
         $this->assertFileExists($this->base . '/index.php');
-        $this->assertStringContainsString('Require all denied', (string) file_get_contents($this->base . '/.htaccess')); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $this->assertStringContainsString('Require all denied', (string) file_get_contents($this->base . '/.htaccess'));
     }
 
     /**
@@ -110,7 +110,7 @@ class ContainerFactoryTest extends TestCase
      */
     private function fullFeatures(): array
     {
-        $entry = (string) file_get_contents(dirname(__DIR__, 2) . '/loopress.php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $entry = (string) file_get_contents(dirname(__DIR__, 2) . '/loopress.php');
         preg_match('/foreach\s*\(\[([^\]]*)\]\s*as \$loopressFullFeature\)/', $entry, $list);
         preg_match_all("/'([^']+)'/", $list[1] ?? '', $names);
 
@@ -119,7 +119,7 @@ class ContainerFactoryTest extends TestCase
 
     private function compiled(string $version): void
     {
-        mkdir($this->base . '/' . $version); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
-        file_put_contents($this->base . '/' . $version . '/' . ContainerFactory::COMPILED_CLASS . '.php', '<?php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        mkdir($this->base . '/' . $version);
+        file_put_contents($this->base . '/' . $version . '/' . ContainerFactory::COMPILED_CLASS . '.php', '<?php');
     }
 }

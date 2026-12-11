@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Form\RestApi;
 
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
 use Loopress\Form\Exception\FormNotificationException;
 use Loopress\Form\Exception\NoActiveFormPluginException;
-use Loopress\Form\Exception\StaleFormRevisionException;
 use Loopress\Form\RestApi\FormController;
 use Loopress\Form\Service\FormService;
+use Loopress\Infrastructure\StaleRevisionException;
+use Loopress\Tests\Stubs\RestRequest;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use WP_REST_Request;
@@ -239,7 +239,7 @@ class FormControllerTest extends TestCase
     public function test_update_form_returns_412_when_the_expected_revision_is_stale(): void
     {
         $this->formService->method('update')->willThrowException(
-            new StaleFormRevisionException('Form #2 changed on WordPress since it was last read.'),
+            new StaleRevisionException('Form #2 changed on WordPress since it was last read.'),
         );
 
         $response = $this->controller->update_form($this->request(

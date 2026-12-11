@@ -10,6 +10,7 @@ use Loopress\Form\Service\FormService;
 
 final readonly class FormModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(private FormService $service) {}
 
     public function boot(): void

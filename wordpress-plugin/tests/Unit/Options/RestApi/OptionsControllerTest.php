@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Options\RestApi;
 
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
-use Loopress\Options\Exception\StaleOptionRevisionException;
 use Loopress\Options\RestApi\OptionsController;
 use Loopress\Options\Service\OptionsService;
+use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -254,7 +254,7 @@ class OptionsControllerTest extends TestCase
     public function test_update_option_returns_412_when_the_expected_revision_is_stale(): void
     {
         $this->optionsService->method('updateOption')->willThrowException(
-            new StaleOptionRevisionException('"blogname" changed on WordPress since it was last read.'),
+            new StaleRevisionException('"blogname" changed on WordPress since it was last read.'),
         );
 
         $response = $this->controller->update_option(RestRequest::with([

@@ -12,6 +12,7 @@ use WP_REST_Response;
 
 /**
  * POST: the CLI reports a finished `lps <resource> push`. GET: the admin's Overview tab.
+ * @psalm-api
  */
 final readonly class PushesController
 {

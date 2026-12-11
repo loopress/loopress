@@ -76,7 +76,7 @@ test('menu rollback restores the menu name from before the last push', async ({p
     url: 'https://example.com/',
     xfn: '',
   }
-  const write = (name: string) => writeFileSync(join(dir, `${slug}.json`), JSON.stringify({items: [item], name, slug, warnings: []}))
+  const write = (name: string) => writeFileSync(join(dir, `${slug}.json`), JSON.stringify({items: [item], name, slug}))
 
   write('E2E menu one')
   expect((await runCli(['menu', 'push'])).exitCode).toBe(0)

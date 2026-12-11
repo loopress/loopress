@@ -9,6 +9,7 @@ use Loopress\Contract\Module;
 
 final readonly class CapabilitiesModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(private CapabilitiesController $capabilities) {}
 
     public function boot(): void

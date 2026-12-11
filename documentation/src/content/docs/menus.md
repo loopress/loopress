@@ -87,8 +87,8 @@ Out of scope: legacy menu widgets, multisite, and guessing at an orphaned item w
 
 ## Behavior
 
-- **Pull mirrors the site.** Local menu files no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). `menu-locations.json` is a single file, so it is always overwritten in place.
-- **A menu is one atomic unit, matched by its `slug`.** Pushing a menu replaces every one of its items on the target with a tree built from the file, since a menu item has no stable identity to diff against.
+- **Pull mirrors the site.** Local menu files no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). `menu-locations.json` is a single file, so it is always overwritten in place. A theme that registers no locations gets no file, and `lps diff` reads a missing file like `{}`: locations are additive. On push, a location the active theme does not register (for example after a theme switch) is skipped with a warning and stays in the file.
+- **A menu is one atomic unit, matched by its `slug`.** A menu file needs `items` (an intentionally empty menu is `"items": []`) and refuses any top-level key other than `slug`, `name`, `items` and `$schema`, so a typo like `itmes` fails the push (a dry run too, and `lps validate`) instead of emptying the menu. Pushing a menu replaces every one of its items on the target with a tree built from the file, since a menu item has no stable identity to diff against.
 - **Items are resolved by identity, not by id**: a `post_type` or `taxonomy` target by its slug, so the same file works on every environment.
 - **Off-site `custom` links warn, they don't fail.** A `custom` item whose absolute URL points at another domain than the target environment is a nudge to double check.
 - **Every push saves a snapshot**, so `lps menu rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.

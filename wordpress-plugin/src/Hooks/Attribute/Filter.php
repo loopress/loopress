@@ -14,6 +14,7 @@ namespace Loopress\Hooks\Attribute;
 #[\Attribute(\Attribute::TARGET_METHOD)]
 final readonly class Filter
 {
+    /** @psalm-api instantiated by reflection, from the attribute */
     public function __construct(
         public string $hook,
         public int $priority = 10,

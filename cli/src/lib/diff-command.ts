@@ -56,7 +56,8 @@ export type DiffTarget = {
   // classic theme for Global Styles): reported as skipped instead of making the run inconclusive.
   skip?: boolean
   title: string
-  // With --skip-unsupported, the resource is used by the project and skipped for the site's sake.
+  // The resource is used by the project and skipped for the site's sake: with --skip-unsupported,
+  // or always for Global Styles on a classic theme.
   unsupported?: {fix?: string | undefined; missing: MissingIntegration; reason: string}
   // Without --skip-unsupported: the site can't hold a resource the project uses. Reported as the
   // failure, instead of the raw error the site answers when asked for it.
@@ -191,7 +192,7 @@ export abstract class DiffCommand extends LoopressCommand {
     if (failed) this.out(c('red', 'Some resources could not be compared; this run is inconclusive.'))
     else this.out(drift ? c('yellow', 'Drift detected.') : c('green', 'Everything is in sync.'))
 
-    if (unsupported.length > 0) this.warn(`Skipped with --skip-unsupported, not compared:\n  ${unsupported.join('\n  ')}`)
+    if (unsupported.length > 0) this.warn(`Skipped, the site can't hold them, not compared:\n  ${unsupported.join('\n  ')}`)
 
     if (failed) process.exitCode = 2
     else if (drift) process.exitCode = 1
@@ -339,7 +340,7 @@ export abstract class DiffCommand extends LoopressCommand {
 
       const {fix, reason} = unsupported
       resources[resource] = {added: [], changed: [], reason, removed: [], status: 'skipped'}
-      const note = `${reason}, skipped (--skip-unsupported)`
+      const note = `${reason}, skipped`
       this.out(`${c('bold', title)}  ${c('dim', note)}`)
       const fixSentence = fix ? ` ${fix}.` : ''
       warnings.push(`${title}: ${reason}.${fixSentence}`)

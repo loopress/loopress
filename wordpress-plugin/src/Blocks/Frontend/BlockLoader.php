@@ -27,6 +27,7 @@ final class BlockLoader
 
     private ?string $root = null;
 
+    /** @psalm-api built by the DI container */
     public function __construct(private readonly BlocksDirectory $directory) {}
 
     public function registerAll(): void
@@ -47,7 +48,7 @@ final class BlockLoader
     private function registerOne(string $slug): ?string
     {
         $name = "loopress/{$slug}";
-        $json = file_get_contents($this->directory->blockPath($slug) . 'block.json'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $json = file_get_contents($this->directory->blockPath($slug) . 'block.json'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
         $metadata = is_string($json) ? json_decode($json, true) : null;
         if (!is_array($metadata)) {
             return 'block.json is not a valid JSON object';
@@ -69,7 +70,11 @@ final class BlockLoader
         return $registered === false ? 'WordPress refused to register the block' : null;
     }
 
-    /** @param array<array-key, mixed> $attributes */
+    /**
+     * @param array<array-key, mixed> $attributes
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
+     */
     public function render(string $slug, array $attributes, string $content, ?\WP_Block $block): string
     {
         $file  = $this->directory->blockPath($slug) . 'render.php';
@@ -101,6 +106,8 @@ final class BlockLoader
      *
      * @param array<array-key, mixed> $metadata
      * @return array<array-key, mixed>
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function filterMetadata(array $metadata): array
     {
@@ -121,6 +128,7 @@ final class BlockLoader
 
     // 'plugins_url': get_block_asset_url() falls back to plugins_url(basename($path), $path) for
     // anything outside wp-includes/ and the active theme, which only works under wp-content/plugins/.
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function filterAssetUrl(string $url, string $path, string $plugin): string // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- plugins_url filter signature
     {
         $root = $this->root();
@@ -182,6 +190,6 @@ final class BlockLoader
 
     private function log(string $message): void
     {
-        error_log('Loopress blocks/: ' . $message); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+        error_log('Loopress blocks/: ' . $message); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- a background failure with no request to report it to, logged where the site owner looks
     }
 }

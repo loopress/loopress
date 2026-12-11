@@ -305,7 +305,7 @@ describe('diff', () => {
     expect(get).not.toHaveBeenCalledWith('loopress/v1/forms')
     expect(result.resources.form).toEqual({added: [], changed: [], reason: 'no supported form plugin is active on staging', removed: [], status: 'skipped'})
     expect(process.exitCode).toBe(0)
-    expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Forms.*no supported form plugin is active on staging, skipped \(--skip-unsupported\)/u))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Forms.*no supported form plugin is active on staging, skipped$/u))
     expect(logs.warn).toHaveBeenCalledWith(expect.stringMatching(/Forms: no supported form plugin is active on staging\. Declare wpforms-lite/u))
   })
 
@@ -596,14 +596,15 @@ describe('diff', () => {
       expect(result.resources['theme-style']?.status).toBe('skipped')
     })
 
-    it('reports a tracked Global Styles file the classic theme cannot hold', async () => {
+    it('skips a tracked Global Styles file the classic theme cannot hold, as push does', async () => {
       mkdirSync(join(dir, 'theme'))
       writeFileSync(join(dir, 'theme', 'storefront-global-styles.json'), '{}')
       const {cmd} = make([], classic(), makeCapabilities({theme: {active: 'storefront', isBlock: false}}))
 
       const result = await cmd.run()
 
-      expect(result.resources['theme-style']?.error).toMatch(/^Not supported by staging: /u)
+      expect(result.resources['theme-style']?.status).toBe('skipped')
+      expect(result.resources['theme-style']?.reason).not.toBe('not configured')
     })
   })
 

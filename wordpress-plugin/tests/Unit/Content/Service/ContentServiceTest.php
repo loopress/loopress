@@ -22,7 +22,7 @@ class ContentServiceTest extends TestCase
         parent::setUp();
         Monkey\setUp();
         $this->wpdb         = new FakeContentWpdb();
-        $GLOBALS['wpdb']    = $this->wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+        $GLOBALS['wpdb']    = $this->wpdb;
         $this->service      = new ContentService();
 
         Functions\when('get_post_types')->justReturn(['post' => 'post', 'page' => 'page']);

@@ -9,7 +9,7 @@ import {expect, test} from './helpers/environment.js'
 // instead of writing composer.json alone. Must run before any other test in this file pushes a
 // package: `composer push` has the server resolve and write a real composer.lock, which would
 // make this fresh-site precondition false on a second run within the same suite.
-test('pulls composer.json alone from a site that has never received a composer push', async ({projectDir, request, runCli, wp}) => {
+test('writes nothing from a site that has never received a composer push and has no dependencies', async ({projectDir, request, runCli, wp}) => {
   // CI runs this against a fresh WordPress; a reused local instance keeps the composer.lock
   // the next test pushes, and this "nothing pushed yet" precondition can't be restored without
   // a full DB/files reset. Skip rather than fail there, the fresh-site path is still exercised
@@ -22,8 +22,8 @@ test('pulls composer.json alone from a site that has never received a composer p
   const result = await runCli(['composer', 'pull'])
 
   expect(result.exitCode, result.stderr).toBe(0)
-  expect(result.stdout).toContain('no composer.lock on this site yet')
-  expect(existsSync(join(projectDir, 'composer.json'))).toBe(true)
+  expect(result.stdout).toContain('This site has no Composer dependencies, nothing written')
+  expect(existsSync(join(projectDir, 'composer.json'))).toBe(false)
   expect(existsSync(join(projectDir, 'composer.lock'))).toBe(false)
 })
 

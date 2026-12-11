@@ -466,7 +466,8 @@ const menuProvider: ResourceStateProvider = {
     })
     for (const {file, value} of entries) {
       if (file === MENU_LOCATIONS_FILE) {
-        state.set(MENU_LOCATIONS_FILE, value)
+        // An absent file reads like `{}`: locations are additive, and a pull writes none for a theme without any.
+        if (Object.keys(value).length > 0) state.set(MENU_LOCATIONS_FILE, value)
         continue
       }
 
@@ -485,7 +486,8 @@ const menuProvider: ResourceStateProvider = {
       if (slug !== null) state.set(`menu/${slug}`, canonicalMenu(menu))
     }
 
-    state.set(MENU_LOCATIONS_FILE, await wp.get<Record<string, unknown>>(MENU_LOCATIONS_ENDPOINT))
+    const locations = await wp.get<Record<string, unknown>>(MENU_LOCATIONS_ENDPOINT)
+    if (Object.keys(locations).length > 0) state.set(MENU_LOCATIONS_FILE, locations)
 
     return state
   },
@@ -532,6 +534,8 @@ const patternProvider = declaredTypeProvider(PATTERN_SPEC, 'Patterns')
 // the locally tracked set, read from `dir` on the remote side too (see ResourceStateProvider's
 // docstring). `readonly` is a local policy flag with no WordPress counterpart, left out of both
 // sides so it can never itself show up as drift.
+const WORDPRESS_DECIDED_AUTOLOAD = new Set(['auto', 'auto-off', 'auto-on'])
+
 const optionsProvider: ResourceStateProvider = {
   dirKind: 'options',
   fileExtension: '.json',
@@ -557,11 +561,13 @@ const optionsProvider: ResourceStateProvider = {
     })
 
     const options = await Promise.all(
-      tracked.map(async ({name, refs}) => {
+      tracked.map(async ({autoload: trackedAutoload, name, refs}) => {
         try {
           // With the file's refs, so post references compare as paths on both sides.
           const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
-          return [name, {autoload: option.autoload, value: option.value}] as const
+          // "auto" spellings mean WordPress decides, and reports what it decided: equal by design.
+          const autoload = WORDPRESS_DECIDED_AUTOLOAD.has(trackedAutoload) ? trackedAutoload : option.autoload
+          return [name, {autoload, value: option.value}] as const
         } catch (error) {
           if (!isNotFoundError(error)) throw error
           // Absent on this environment (never pushed here, or deleted there): left out of the

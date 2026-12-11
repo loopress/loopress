@@ -6,6 +6,7 @@ import {LoopressCommand} from '../../lib/base.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {
   defaultReadonlyFor,
+  defaultRefsFor,
   isReservedOptionName,
   type LocalOption,
   optionEndpoint,
@@ -46,9 +47,10 @@ export default class Add extends LoopressCommand {
       this.error(error instanceof Error ? error.message : String(error))
     }
 
+    const refs = defaultRefsFor(name)
     let remote: RemoteOption
     try {
-      remote = await this.wp.get<RemoteOption>(optionEndpoint(name))
+      remote = await this.wp.get<RemoteOption>(optionEndpoint(name, refs))
     } catch (error) {
       if (isNotFoundError(error)) {
         this.error(`Option "${name}" was not found on ${this.siteConfig.url}. Run \`lps option list\` to see available names.`)
@@ -58,6 +60,7 @@ export default class Add extends LoopressCommand {
     }
 
     const local: LocalOption = {autoload: remote.autoload, name: remote.name, readonly: defaultReadonlyFor(name), value: remote.value}
+    if (refs) local.refs = refs
 
     if (this.dryRun) {
       this.log(`[dry-run] Would track "${name}" at ${file}`)

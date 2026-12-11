@@ -17,7 +17,7 @@ final class DirectoryGuard
     {
         $file = $dir . 'index.php';
         if (!file_exists($file)) {
-            file_put_contents($file, "<?php\n// Silence is golden.\n"); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+            file_put_contents($file, "<?php\n// Silence is golden.\n"); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a local file under wp-content/, written outside wp-admin where WP_Filesystem is not set up
         }
     }
 
@@ -33,7 +33,7 @@ final class DirectoryGuard
     public static function writeHtaccess(string $dir, string $contents): void
     {
         $file    = $dir . '.htaccess';
-        $current = file_exists($file) ? file_get_contents($file) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $current = file_exists($file) ? file_get_contents($file) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
 
         if ($current === $contents) {
             return;
@@ -45,11 +45,11 @@ final class DirectoryGuard
         // Temp file + rename, atomic on the same filesystem: a concurrent request sees either the
         // old rules or the new ones, never a half-written deny-all. Apache refuses to serve .ht*.
         $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (file_put_contents($tmp, $contents) === false) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        if (file_put_contents($tmp, $contents) === false) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a local file under wp-content/, written outside wp-admin where WP_Filesystem is not set up
             return;
         }
-        if (!rename($tmp, $file)) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
-            unlink($tmp); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+        if (!rename($tmp, $file)) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- an atomic swap of a local file, which WP_Filesystem::move() does not guarantee
+            unlink($tmp); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- a local file this code created, removed outside wp-admin where WP_Filesystem is not set up
         }
     }
 
@@ -57,6 +57,6 @@ final class DirectoryGuard
     {
         // $htaccess sits in a directory named after an app AppsController already checked against
         // isValidAppName() (no '..'), which taint analysis can't see.
-        return str_starts_with((string) file_get_contents($htaccess), self::HTACCESS_MARKER); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        return str_starts_with((string) file_get_contents($htaccess), self::HTACCESS_MARKER); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
     }
 }

@@ -4,26 +4,33 @@ declare(strict_types=1);
 
 namespace Loopress\Infrastructure;
 
+use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+
 /**
  * Management endpoint behind `lps <resource> push`/`pull`/`list`: GET lists every file under
- * an AbstractFilesDirectory with its guard stripped, PUT validates and writes one file
- * (declare(strict_types=1) enforced by FileWriter, `php -l` syntax check, exactly one class,
- * no name collision). Distinct from whatever the pushed file itself exposes at boot (see the
- * matching loader). Concrete subclasses pick only the route path and the filename pattern;
- * the 'api'/'hooks' label and the load-errors option come from the injected directory.
+ * an AbstractFilesDirectory with its guard stripped, PUT validates and writes one file,
+ * POST /batch stages a whole push and swaps it in at once, DELETE removes one file.
+ * Concrete subclasses pick only the route path and the filename pattern; the 'api'/'hooks'
+ * label and the load-errors option come from the injected directory.
+ *
+ * Every check throws InvalidRequestException (400), StaleRevisionException (412) or
+ * TooLargeException (413), turned into a JSON error by mapServiceExceptions(); any other
+ * \RuntimeException (a failed write, the lock) is a 500.
+ * @psalm-api
  */
 abstract class AbstractFilesController
 {
+    use MapsServiceExceptions;
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
-    // The files directory, typed to its concrete subclass by each controller so PHP-DI
-    // autowires the right one.
+    // Typed to its concrete subclass by each controller so PHP-DI autowires the right one.
     abstract protected function directory(): AbstractFilesDirectory;
 
     /**
@@ -33,15 +40,12 @@ abstract class AbstractFilesController
      */
     abstract protected function routePath(): string;
 
-    // A slash-separated path of segments, no path traversal (no '.' anywhere), extension
-    // never taken from the client. Returned rather than a const so a subclass can't ship an
-    // empty pattern by omission, and so the static analysers don't lint a placeholder regex
-    // on the base.
+    // A slash-separated path of segments, no '.' anywhere (no traversal), extension never taken
+    // from the client. A method rather than a const so a subclass can't omit it.
     /** @return non-empty-string a PCRE pattern for preg_match() */
     abstract protected static function filenamePattern(): string;
 
-    // The path prefix in every "…already declared by <label>/<slug>.php" message and the
-    // tempnam() prefix in checkSyntax(): 'api', 'hooks', … , from the injected directory.
+    // 'api', 'hooks', ...: the prefix in "already declared by <label>/<slug>.php" messages.
     private function label(): string
     {
         return $this->directory()->subdir();
@@ -49,12 +53,9 @@ abstract class AbstractFilesController
 
     public function register_routes(): void
     {
-        // filename is a body arg, not a URL path param: a nested slug can contain '/' and
-        // '[]', and embedding those in a URL path segment would depend on the target server
-        // correctly handling percent-encoded slashes (Apache rejects %2F by default unless
-        // AllowEncodedSlashes is set; nginx has its own equivalent quirks), exactly the kind
-        // of hosting-environment variance Loopress can't assume away. A body param sidesteps
-        // it entirely, same as 'content' already does.
+        // filename is a body (or query) arg, never a URL path segment: a nested slug contains
+        // '/' and '[]', and percent-encoded slashes in a path depend on the server (Apache
+        // rejects %2F by default).
         register_rest_route('loopress/v1', $this->routePath(), [
             [
                 'methods'             => 'GET',
@@ -70,15 +71,13 @@ abstract class AbstractFilesController
                         'required'          => true,
                         'validate_callback' => static::isValidFilename(...),
                     ],
+                    // 'type' is documentation only: no validate_callback, push_file() checks it.
                     'content' => [
                         'required' => true,
                         'type'     => 'string',
                     ],
-                    // Optimistic-concurrency precondition (#234): when present, push_file()
-                    // refuses the write with a 412 unless it still matches the file's current
-                    // revision. Declaring 'type' here is documentation only, same as 'content'
-                    // above; neither is auto-validated by this bare register_rest_route() call
-                    // (no validate_callback), so push_file() checks its type itself.
+                    // Optimistic concurrency: the write is refused with a 412 unless it still
+                    // matches the file's current revision.
                     'expectedRevision' => [
                         'required' => false,
                         'type'     => 'string',
@@ -90,9 +89,7 @@ abstract class AbstractFilesController
                 'callback'            => [$this, 'delete_file'],
                 'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
-                    // Sent in the query string, not the body: a DELETE has no body in every
-                    // HTTP stack, and a nested slug's '/' and '[]' are safe there (unlike a
-                    // URL path segment, the reason push_file() takes 'filename' in the body).
+                    // In the query string: a DELETE has no body in every HTTP stack.
                     'filename' => [
                         'required'          => true,
                         'validate_callback' => static::isValidFilename(...),
@@ -101,21 +98,13 @@ abstract class AbstractFilesController
             ],
         ]);
 
-        // Atomic multi-file push (#236): stages every file of a `lps <resource> push` run and
-        // swaps them all into place with a single directory rename(), so a mid-batch failure
-        // (network error, a bad file further down the list) never leaves the live directory
-        // with some files updated and others not. 'files'/'prune' are documented, not
-        // auto-validated the same way as push_file()'s own 'content' above; push_batch()
-        // checks their shape itself.
         register_rest_route('loopress/v1', $this->routePath() . '/batch', [
             [
                 'methods'             => 'POST',
                 'callback'            => [$this, 'push_batch'],
                 'permission_callback' => $this->codePermissionCallback(),
                 'args'                => [
-                    // Neither is individually required: a prune-only batch (no local files,
-                    // `--prune` removing server-side orphans) sends an empty 'files' array.
-                    // push_batch() itself rejects the request only when both are empty.
+                    // Neither is required on its own: a prune-only batch sends an empty 'files'.
                     'files' => [
                         'required' => false,
                         'type'     => 'array',
@@ -129,9 +118,8 @@ abstract class AbstractFilesController
         ]);
     }
 
-    // Public and static, so it's directly unit-testable rather than only reachable through a
-    // real WP REST dispatch. static:: throughout so a subclass overriding either this or
-    // filenamePattern() (see HookFilesController) is honoured from register_routes() too.
+    // static:: so a subclass overriding this or filenamePattern() (see HookFilesController) is
+    // honoured from register_routes() too.
     public static function isValidFilename(mixed $value): bool
     {
         return is_string($value) && preg_match(static::filenamePattern(), $value) === 1;
@@ -139,10 +127,7 @@ abstract class AbstractFilesController
 
     public function list_files(): WP_REST_Response
     {
-        // Written by the loader at the end of its own boot-time pass, overwritten in full
-        // every pass: a file present here failed to load at the *last* boot, not necessarily
-        // still today, which is exactly why no separate "resolved" flag is needed, a clean
-        // reload next boot just drops it.
+        // Rewritten in full by the loader at every boot: an entry is the last boot's failure.
         $loadErrors = get_option($this->directory()->loadErrorsOption(), []);
         $loadErrors = is_array($loadErrors) ? $loadErrors : [];
 
@@ -173,9 +158,8 @@ abstract class AbstractFilesController
         return new WP_REST_Response($files, 200);
     }
 
-    // Hook for a subclass to add resource-specific fields to a list entry or a push response,
-    // derived from the file's own source (never by executing it). Base adds nothing; see
-    // ApiFilesController, which flags a route whose permission is open (F1).
+    // Hook for a subclass to add fields to a list entry or a push response, read from the
+    // file's source (never by executing it). See ApiFilesController, which flags an open route.
     /**
      * @param array<string, mixed> $entry
      * @return array<string, mixed>
@@ -190,76 +174,64 @@ abstract class AbstractFilesController
         $filename = Narrow::string($request->get_param('filename'));
         $content  = Narrow::string($request->get_param('content'));
 
-        // register_routes()'s validate_callback already rejects the request before WP ever
-        // calls this method, but that enforcement is invisible to static analysis: nothing in
-        // this function's own body ties $filename back to the pattern, and $filename reaches a
-        // filesystem path a few lines down (directory->filePath()/write()). A direct check
-        // on the raw value here, not just the indirect validate_callback registration, is what
-        // actually clears that path-injection finding.
+        // Also enforced by the validate_callback, but checked here on the raw value so the path
+        // that reaches the filesystem is visibly tied to the pattern (static analysis).
         if (!static::isValidFilename($filename)) {
             return new WP_REST_Response(['error' => 'Invalid filename'], 400);
         }
 
-        // Unlike 'content' above ((string) cast, a wrong type is silently coerced), a malformed
-        // expectedRevision must never be silently treated as absent: that would drop the
-        // conditional-write precondition entirely, letting a client whose value happened to be
-        // sent as e.g. a number bypass #234's protection outright instead of getting a clear
-        // error. Only a genuinely absent or explicit null one means "no precondition requested."
-        $expectedRevision = $request->get_param('expectedRevision');
-        if ($expectedRevision !== null && !is_string($expectedRevision)) {
-            return new WP_REST_Response(['error' => 'If present, "expectedRevision" must be a string.'], 400);
-        }
+        return $this->mapServiceExceptions(function () use ($request, $filename, $content): WP_REST_Response {
+            // A malformed expectedRevision must fail, never count as absent: that would
+            // silently drop the precondition.
+            $expectedRevision = $request->get_param('expectedRevision');
+            if ($expectedRevision !== null && !is_string($expectedRevision)) {
+                throw new InvalidRequestException('If present, "expectedRevision" must be a string.');
+            }
 
-        // Under the directory lock: the revision check and the write must not interleave with a
-        // concurrent batch (see AbstractFilesDirectory::exclusively()).
-        $result = $this->locked(fn (): array|WP_REST_Response => $this->validateAndWrite(
-            $filename,
-            $content,
-            $expectedRevision,
-            fn (string $slug): ?string => $this->directory()->read($slug),
-            fn (): array => $this->directory()->listSlugs(),
-            fn (string $slug): ?int => $this->directory()->fileSize($slug),
-            function (string $slug, string $guarded): void {
-                $this->directory()->write($slug, $guarded);
-            },
-        ));
+            // Under the lock: the revision check and the write must not interleave with a batch.
+            $entry = $this->directory()->exclusively(
+                fn (): array => $this->validateAndWrite($filename, $content, $expectedRevision, staged: false),
+            );
 
-        if ($result instanceof WP_REST_Response) {
-            return $result;
-        }
-
-        return new WP_REST_Response($this->annotateEntry($result, $content), 200);
+            return new WP_REST_Response($this->annotateEntry($entry, $content), 200);
+        });
     }
 
-    // One request stages and atomically swaps every file of a `lps <resource> push` run (#236):
-    // beginBatch() seeds a staging directory with a copy of everything currently live, each
-    // file is validated and staged the same way push_file() validates and writes one, any
-    // pruned filename is staged for removal too, and only once every single one of those steps
-    // succeeds does commitBatch() swap the whole set in with one directory rename(). Any
-    // failure along the way aborts the batch and leaves the live directory completely
-    // untouched, so the site is never left mixing old and new files.
+    // Stages every file of a `lps <resource> push` run, then swaps the whole set in with one
+    // directory rename(). Any failure aborts the batch and leaves the live directory untouched,
+    // so a site never mixes old and new files.
     public function push_batch(WP_REST_Request $request): WP_REST_Response
     {
-        // Neither is required on its own: a prune-only batch (no local files, --prune removing
-        // server-side orphans) sends an empty 'files' array with a non-empty 'prune' one.
-        $files = $request->get_param('files') ?? [];
-        if (!is_array($files)) {
-            return new WP_REST_Response(['error' => 'If present, "files" must be an array.'], 400);
-        }
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            $files = $request->get_param('files') ?? [];
+            if (!is_array($files)) {
+                throw new InvalidRequestException('If present, "files" must be an array.');
+            }
 
-        $prune = $request->get_param('prune') ?? [];
-        if (!is_array($prune)) {
-            return new WP_REST_Response(['error' => 'If present, "prune" must be an array of filenames.'], 400);
-        }
+            $prune = $request->get_param('prune') ?? [];
+            if (!is_array($prune)) {
+                throw new InvalidRequestException('If present, "prune" must be an array of filenames.');
+            }
 
-        if ($files === [] && $prune === []) {
-            return new WP_REST_Response(['error' => 'At least one file to push or a filename to prune is required.'], 400);
-        }
+            if ($files === [] && $prune === []) {
+                throw new InvalidRequestException('At least one file to push or a filename to prune is required.');
+            }
 
-        // A filename staged for both push and prune in the same batch would end up neither
-        // reliably pushed nor cleanly pruned (whichever step runs second wins on disk, but the
-        // response would still report it under both 'files' and 'pruned'): reject it outright
-        // rather than resolve the ambiguity one way silently.
+            $this->assertNoOverlap($files, $prune);
+
+            // The whole begin/stage/commit sequence holds the lock (see exclusively()).
+            return new WP_REST_Response($this->directory()->exclusively(fn (): array => $this->runBatch($files, $prune)), 200);
+        });
+    }
+
+    /**
+     * A filename both pushed and pruned would be reported under both: refuse the ambiguity.
+     *
+     * @param array<mixed> $files
+     * @param array<mixed> $prune
+     */
+    private function assertNoOverlap(array $files, array $prune): void
+    {
         $pushedFilenames = [];
         foreach ($files as $file) {
             $filename = is_array($file) ? ($file['filename'] ?? null) : null;
@@ -270,57 +242,53 @@ abstract class AbstractFilesController
 
         $overlap = array_values(array_intersect($pushedFilenames, array_filter($prune, 'is_string')));
         if ($overlap !== []) {
-            return new WP_REST_Response([
-                'error' => 'Cannot push and prune the same filename in one batch: ' . implode(', ', $overlap),
-            ], 400);
+            throw new InvalidRequestException('Cannot push and prune the same filename in one batch: ' . implode(', ', $overlap));
         }
-
-        // The whole begin/stage/commit sequence holds the directory lock: see
-        // AbstractFilesDirectory::exclusively() for what two interleaved batches would do.
-        return $this->locked(fn (): WP_REST_Response => $this->runBatch($files, $prune));
     }
 
     /**
      * @param array<mixed> $files
      * @param array<mixed> $prune
+     * @return array{files: list<array<string, mixed>>, pruned: list<string>}
      */
-    private function runBatch(array $files, array $prune): WP_REST_Response
+    private function runBatch(array $files, array $prune): array
     {
+        $this->directory()->beginBatch();
+
         try {
-            $this->directory()->beginBatch();
-        } catch (\RuntimeException $e) {
-            return new WP_REST_Response(['error' => $e->getMessage()], 500);
-        }
+            // Prunes first, so collision checks run against the batch's final file set:
+            // replacing orders.php with orders/index.php must not collide with what it removes.
+            $pruned = [];
+            foreach ($prune as $filename) {
+                if (!is_string($filename) || !static::isValidFilename($filename)) {
+                    $shown = is_string($filename) ? $filename : get_debug_type($filename);
+                    throw new InvalidRequestException("Invalid filename to prune: {$shown}");
+                }
 
-        // Prunes are staged first, so every pushed file's collision checks (class name, same
-        // route) run against the batch's final file set: replacing orders.php with
-        // orders/index.php in one batch must not collide with the orders.php it removes.
-        // push_batch() already refuses a filename that is both pushed and pruned.
-        $pruned = [];
-        foreach ($prune as $filename) {
-            if (!is_string($filename) || !static::isValidFilename($filename)) {
-                $this->directory()->abortBatch();
-                $shown = is_string($filename) ? $filename : get_debug_type($filename);
-                return new WP_REST_Response(['error' => "Invalid filename to prune: {$shown}"], 400);
+                $this->directory()->stageDelete($filename);
+                $pruned[] = $filename;
             }
 
-            $this->directory()->stageDelete($filename);
-            $pruned[] = $filename;
-        }
-
-        $pushed = [];
-        foreach ($files as $file) {
-            $outcome = $this->stageBatchFile($file);
-            if ($outcome instanceof WP_REST_Response) {
-                $this->directory()->abortBatch();
-                return $outcome;
+            $pushed = [];
+            foreach ($files as $file) {
+                $pushed[] = $this->stageBatchFile($file);
             }
 
-            $pushed[] = $outcome;
+            $this->assertWithinTotalBudget();
+            $this->directory()->commitBatch();
+        } catch (\Throwable $e) {
+            $this->directory()->abortBatch();
+            throw $e;
         }
 
-        // The loader skips files past the total budget on boot, so a batch that would end over
-        // it is refused here, with the live directory untouched, rather than reported as pushed.
+        $this->clearLoadErrorsFor($pruned);
+
+        return ['files' => $pushed, 'pruned' => $pruned];
+    }
+
+    // The loader skips files past the total budget at boot, so a batch ending over it is refused.
+    private function assertWithinTotalBudget(): void
+    {
         $total = 0;
         foreach ($this->directory()->listStagedSlugs() as $slug) {
             $total += $this->directory()->stagedFileSize($slug) ?? 0;
@@ -328,131 +296,76 @@ abstract class AbstractFilesController
 
         $budget = $this->directory()->maxTotalBytes();
         if ($total > $budget) {
-            $this->directory()->abortBatch();
-            return new WP_REST_Response([
-                'error' => sprintf(
-                    'The resulting %s directory would be %d bytes, over the %d byte total budget. Prune or shrink files, or raise the loopress_max_files_total_bytes filter.',
-                    $this->label(),
-                    $total,
-                    $budget,
-                ),
-            ], 413);
+            throw new TooLargeException(sprintf(
+                'The resulting %s directory would be %d bytes, over the %d byte total budget. Prune or shrink files, or raise the loopress_max_files_total_bytes filter.',
+                $this->label(),
+                $total,
+                $budget,
+            ));
         }
-
-        try {
-            $this->directory()->commitBatch();
-        } catch (\RuntimeException $e) {
-            $this->directory()->abortBatch();
-            return new WP_REST_Response(['error' => $e->getMessage()], 500);
-        }
-
-        $this->clearLoadErrorsFor($pruned);
-
-        return new WP_REST_Response(['files' => $pushed, 'pruned' => $pruned], 200);
     }
 
-    // One entry of push_batch()'s 'files' array, validated and staged the same way push_file()
-    // validates and writes one, only reading/writing/listing the staged batch instead of the
-    // live directory: an already-staged sibling from earlier in this same batch is visible to
-    // the collision check with its new content, a sibling this batch hasn't reached yet is
-    // still seen with today's live content, same characteristic push_file() itself already has
-    // for the file it hasn't been pushed yet in a sequential multi-file run.
-    /** @return array<string, mixed>|WP_REST_Response */
-    private function stageBatchFile(mixed $file): array|WP_REST_Response
+    // One entry of push_batch()'s 'files', validated like push_file() but against the staged
+    // batch: a sibling staged earlier in this batch is seen with its new content.
+    /** @return array<string, mixed> */
+    private function stageBatchFile(mixed $file): array
     {
         $file     = is_array($file) ? $file : [];
         $filename = $file['filename'] ?? null;
         $content  = $file['content'] ?? null;
         if (!is_string($filename) || !is_string($content)) {
-            return new WP_REST_Response(['error' => 'Each file needs a string "filename" and "content".'], 400);
+            throw new InvalidRequestException('Each file needs a string "filename" and "content".');
         }
 
         if (!static::isValidFilename($filename)) {
-            return new WP_REST_Response(['error' => "Invalid filename: {$filename}"], 400);
+            throw new InvalidRequestException("Invalid filename: {$filename}");
         }
 
         $expectedRevision = $file['expectedRevision'] ?? null;
         if ($expectedRevision !== null && !is_string($expectedRevision)) {
-            return new WP_REST_Response(['error' => "\"{$filename}\": if present, \"expectedRevision\" must be a string."], 400);
+            throw new InvalidRequestException("\"{$filename}\": if present, \"expectedRevision\" must be a string.");
         }
 
-        $result = $this->validateAndWrite(
-            $filename,
-            $content,
-            $expectedRevision,
-            fn (string $slug): ?string => $this->directory()->readStaged($slug),
-            fn (): array => $this->directory()->listStagedSlugs(),
-            fn (string $slug): ?int => $this->directory()->stagedFileSize($slug),
-            function (string $slug, string $guarded): void {
-                $this->directory()->stageWrite($slug, $guarded);
-            },
-        );
-
-        return $result instanceof WP_REST_Response ? $result : $this->annotateEntry($result, $content);
+        return $this->annotateEntry($this->validateAndWrite($filename, $content, $expectedRevision, staged: true), $content);
     }
 
-    // Shared validation + write pipeline behind push_file() (against the live directory) and
-    // push_batch()'s stageBatchFile() (against the staged batch): identical checks either way,
-    // only where content is read from/listed/written differs, passed in so this stays the one
-    // place that size cap, guard, syntax, class-count, collision, and #234's expectedRevision
-    // precondition are enforced instead of two near-duplicate copies drifting apart.
-    /**
-     * @param callable(string): ?string $read
-     * @param callable(): string[] $listSlugs
-     * @param callable(string): ?int $fileSize
-     * @param callable(string, string): void $write
-     * @return array<string, mixed>|WP_REST_Response
-     */
-    private function validateAndWrite(
-        string $filename,
-        string $content,
-        mixed $expectedRevision,
-        callable $read,
-        callable $listSlugs,
-        callable $fileSize,
-        callable $write,
-    ): array|WP_REST_Response {
-        // Before anything reads $content into a tokeniser (ClassScanner) or `php -l`: an
-        // oversized blob would otherwise exhaust memory, an uncatchable E_ERROR that 500s
-        // the request instead of failing it cleanly (LP-SEC-02 / F19 / F20).
+    // The one place every push check runs, for push_file() (live directory) and push_batch()
+    // (staged batch): size cap, guard, syntax, one class, no top-level code, collisions, revision.
+    /** @return array<string, mixed> */
+    private function validateAndWrite(string $filename, string $content, ?string $expectedRevision, bool $staged): array
+    {
+        // Before anything tokenises $content: an oversized blob would exhaust memory, an
+        // uncatchable fatal instead of a clean refusal.
         $maxBytes = $this->directory()->maxFileBytes();
         if (strlen($content) > $maxBytes) {
-            return new WP_REST_Response([
-                'error' => sprintf(
-                    'File is %d bytes, over the %d byte limit. Split it, or raise the loopress_max_file_bytes filter.',
-                    strlen($content),
-                    $maxBytes,
-                ),
-            ], 413);
+            throw new TooLargeException(sprintf(
+                'File is %d bytes, over the %d byte limit. Split it, or raise the loopress_max_file_bytes filter.',
+                strlen($content),
+                $maxBytes,
+            ));
         }
 
         try {
             $guarded = FileWriter::withGuard($content);
         } catch (\InvalidArgumentException $e) {
-            return new WP_REST_Response(['error' => $e->getMessage()], 400);
+            throw new InvalidRequestException($e->getMessage(), 0, $e);
         }
 
         $syntax = $this->checkSyntax($guarded);
         if ($syntax['status'] === 'error') {
-            return new WP_REST_Response(['error' => "File has invalid PHP syntax: {$syntax['message']}"], 400);
+            throw new InvalidRequestException("File has invalid PHP syntax: {$syntax['message']}");
         }
 
-        // Same tokenizer the loader itself uses at boot (ClassScanner::declaredClasses()),
-        // run here instead so a wrong number of classes fails the push immediately with a
-        // clear message, rather than surfacing later as a silent failure only visible in the
-        // PHP error log. Unlike checkSyntax() above, this needs no `exec`/`php` binary, so it
-        // still runs even on hosts where the syntax check itself is unavailable.
+        // The loader's own tokenizer, so a wrong class count fails the push instead of the next
+        // boot. Needs no `php` binary: still runs where checkSyntax() can't.
         $classes = ClassScanner::declaredClasses($content);
         if (count($classes) !== 1) {
             $found = $classes === [] ? 'none' : implode(', ', $classes);
-            return new WP_REST_Response(['error' => "File must declare exactly one class, found {$found}"], 400);
+            throw new InvalidRequestException("File must declare exactly one class, found {$found}");
         }
 
-        // A file with exactly one class can still carry executable code at the top level, which
-        // runs on every request the loader require()s it for (RouteLoader/HookLoader boot on
-        // rest_api_init), not only when the class is used, and stray output there corrupts every
-        // REST response site-wide. Reject it here so the "one class" promise is real: only the
-        // class declaration plus namespace/use/const/attributes are allowed outside it.
+        // Top-level code runs on every request the loader requires the file for, and stray
+        // output there corrupts every REST response site-wide.
         $sideEffect = ClassScanner::firstTopLevelSideEffect($content);
         if ($sideEffect === 'T_FUNCTION') {
             return new WP_REST_Response([
@@ -460,117 +373,72 @@ abstract class AbstractFilesController
             ], 400);
         }
         if ($sideEffect !== null) {
-            return new WP_REST_Response([
-                'error' => 'File must contain only the class declaration (with its namespace, use imports, and attributes). ' .
-                    "Found code that would run at load time ({$sideEffect}) outside the class. Move it into the class.",
-            ], 400);
+            throw new InvalidRequestException(
+                'File must contain only the class declaration (with its namespace, use imports, and attributes). ' .
+                "Found code that would run at load time ({$sideEffect}) outside the class. Move it into the class.",
+            );
         }
 
-        $className = $classes[0];
-        $collision = $this->findCollision($filename, $className, $read, $listSlugs, $fileSize);
+        $collision = $this->findCollision($filename, $classes[0], $staged);
         if ($collision !== null) {
-            return new WP_REST_Response(['error' => $collision], 400);
+            throw new InvalidRequestException($collision);
         }
 
-        $stale = $this->staleRevisionResponse($filename, $expectedRevision, $read);
-        if ($stale !== null) {
-            return $stale;
-        }
-
-        try {
-            $write($filename, $guarded);
-        } catch (\RuntimeException $e) {
-            return new WP_REST_Response(['error' => $e->getMessage()], 500);
-        }
+        $this->assertRevision($filename, $expectedRevision, $staged);
+        $this->writeFile($filename, $guarded, $staged);
 
         $response = ['filename' => $filename, 'revision' => $this->revisionOf($content)];
         if ($syntax['status'] === 'unavailable') {
-            // Distinguishes "verified, no error" from "couldn't verify here" for the CLI:
-            // the write still succeeded, this is a heads-up, not a failure.
+            // "Couldn't verify here", not a failure: the write succeeded.
             $response['syntax_check'] = 'skipped';
         }
 
         return $response;
     }
 
-    // #234's expectedRevision precondition: a 412 when the file changed (or vanished) since the
-    // CLI last read it, null when there's nothing to condition on or it still matches.
-    /** @param callable(string): ?string $read */
-    private function staleRevisionResponse(string $filename, mixed $expectedRevision, callable $read): ?WP_REST_Response
+    // A 412 when the file changed (or vanished) since the CLI last read it.
+    private function assertRevision(string $filename, ?string $expectedRevision, bool $staged): void
     {
         if ($expectedRevision === null) {
-            return null;
+            return;
         }
 
-        $current         = $read($filename);
+        $current         = $this->readFile($filename, $staged);
         $currentRevision = $current === null ? null : $this->revisionOf(FileWriter::stripGuard($current));
-
-        if ($currentRevision !== $expectedRevision) {
-            // No current content (the file doesn't exist yet) means there was nothing to
-            // condition on: an expectedRevision sent for it anyway is a real mismatch, not
-            // a false positive, same "it no longer exists" framing as options' equivalent.
-            $found = $currentRevision === null ? 'it no longer exists' : "its revision is now \"{$currentRevision}\"";
-
-            return new WP_REST_Response([
-                'error' => "\"{$filename}.php\" changed on WordPress since it was last read " .
-                    '(expected revision "' . Narrow::string($expectedRevision) . "\", but {$found}). Re-read the file and try again.",
-            ], 412);
+        if ($currentRevision === $expectedRevision) {
+            return;
         }
 
-        return null;
+        $found = $currentRevision === null ? 'it no longer exists' : "its revision is now \"{$currentRevision}\"";
+        throw new StaleRevisionException(
+            "\"{$filename}.php\" changed on WordPress since it was last read " .
+            "(expected revision \"{$expectedRevision}\", but {$found}). Re-read the file and try again.",
+        );
     }
 
-    // Removes one deployed file. This is the only way to take a route or hook off the server
-    // through the product: the files live under wp-content/, outside the plugin directory, so
-    // deactivating the plugin does not remove them, and before this endpoint a file pushed by
-    // a leaked token could only be cleared over SSH/SFTP (F3).
+    // The only way to take a route or hook off the server through the product: the files live
+    // under wp-content/, so deactivating the plugin does not remove them.
     public function delete_file(WP_REST_Request $request): WP_REST_Response
     {
         $filename = Narrow::string($request->get_param('filename'));
 
-        // Defense in depth, same as push_file(): re-check the raw value here, not only via the
-        // register_routes() validate_callback, so the path that reaches the filesystem a line
-        // down is tied to the pattern in this method's own body.
+        // Same raw-value check as push_file().
         if (!static::isValidFilename($filename)) {
             return new WP_REST_Response(['error' => 'Invalid filename'], 400);
         }
 
-        $deleted = $this->locked(fn (): bool => $this->directory()->delete($filename));
-        if ($deleted instanceof WP_REST_Response) {
-            return $deleted;
-        }
+        return $this->mapServiceExceptions(function () use ($filename): WP_REST_Response {
+            if (!$this->directory()->exclusively(fn (): bool => $this->directory()->delete($filename))) {
+                return new WP_REST_Response(['error' => 'File not found'], 404);
+            }
 
-        if (!$deleted) {
-            return new WP_REST_Response(['error' => 'File not found'], 404);
-        }
+            $this->clearLoadErrorsFor([$filename]);
 
-        $this->clearLoadErrorsFor([$filename]);
-
-        return new WP_REST_Response(['filename' => $filename, 'deleted' => true], 200);
+            return new WP_REST_Response(['filename' => $filename, 'deleted' => true], 200);
+        });
     }
 
-    /**
-     * exclusively() throws when the lock itself can't be taken (e.g. wp-content/loopress/ not
-     * writable). WordPress REST doesn't catch callback exceptions, so without this the CLI gets
-     * a bare PHP fatal instead of the same JSON 500 as every other filesystem failure here.
-     *
-     * @template T
-     * @param callable(): T $work
-     * @return T|WP_REST_Response
-     */
-    private function locked(callable $work): mixed
-    {
-        try {
-            return $this->directory()->exclusively($work);
-        } catch (\RuntimeException $e) {
-            return new WP_REST_Response(['error' => $e->getMessage()], 500);
-        }
-    }
-
-    // Drops any stale boot-time load error for the given slugs so list_files() stops reporting
-    // a file that no longer exists, whether it was removed one at a time (delete_file()) or as
-    // part of push_batch()'s prune list. The loader rewrites this option in full on its next
-    // pass regardless; this just keeps `lps <resource> list` consistent right after a removal.
+    // So `lps <resource> list` stops reporting a removed file before the loader's next pass.
     /** @param string[] $filenames */
     private function clearLoadErrorsFor(array $filenames): void
     {
@@ -583,58 +451,30 @@ abstract class AbstractFilesController
             return;
         }
 
-        $changed = false;
-        foreach ($filenames as $filename) {
-            if (array_key_exists($filename, $loadErrors)) {
-                unset($loadErrors[$filename]);
-                $changed = true;
-            }
-        }
-
-        if ($changed) {
-            update_option($this->directory()->loadErrorsOption(), $loadErrors, true);
+        $remaining = array_diff_key($loadErrors, array_flip($filenames));
+        if (count($remaining) !== count($loadErrors)) {
+            update_option($this->directory()->loadErrorsOption(), $remaining, true);
         }
     }
 
-    // Two different slugs that the loader would still treat as the same thing (see
-    // ApiFilesController: 'orders' and 'orders/index' are one route). Default: none, a hook
-    // slug is only ever itself.
+    // Two different slugs the loader would treat as one (see ApiFilesController: 'orders' and
+    // 'orders/index' are one route). Default: none, a hook slug is only ever itself.
     protected function pathCollision(string $filename, string $otherSlug): ?string // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- the seam ApiFilesController reads
     {
         return null;
     }
 
-    // Catches at push time what the loader would otherwise only discover, silently, at the
-    // next boot. Two sources checked, in order:
-    // 1. Another file in the same batch (or, for push_file(), already live) declaring the same
-    //    class: found by the same static tokenizer scan, never by require()ing anything.
-    // 2. WP core or another active plugin, both already loaded in this very request (push_file/
-    //    push_batch are themselves WP REST requests, dispatched after the loader already ran):
-    //    class_exists() is safe to use directly here, unlike at the loader's own class_exists()
-    //    check which only rules out *other* files.
-    //
-    // $read/$listSlugs/$fileSize are validateAndWrite()'s own: push_file() passes the live
-    // directory's, push_batch() the staged batch's, so this same check runs against whichever
-    // one is being written to.
-    /**
-     * @param callable(string): ?string $read
-     * @param callable(): string[] $listSlugs
-     * @param callable(string): ?int $fileSize
-     */
-    private function findCollision(string $filename, string $className, callable $read, callable $listSlugs, callable $fileSize): ?string
+    // What the loader would otherwise only discover, silently, at the next boot: the same
+    // class in another file (by tokenizer, never by require()), or in WP core / another plugin.
+    private function findCollision(string $filename, string $className, bool $staged): ?string
     {
-        // PHP resolves class names case-insensitively (class_exists(), `new $x()`, and the
-        // "Cannot redeclare class" fatal itself all ignore case), so comparing scanned names
-        // with a strict, case-sensitive in_array() would miss a real collision that only
-        // differs by case, and would also miss the inverse: wrongly flagging a file that only
-        // recased its own class (e.g. `Hello` -> `HELLO`) as a collision with WP core/another
-        // plugin, since its lowercased form no longer strictly matches $previousClasses below.
+        // PHP class names are case-insensitive, so is the comparison.
         $normalizedClassName = strtolower($className);
         $maxBytes            = $this->directory()->maxFileBytes();
 
-        foreach ($listSlugs() as $slug) {
+        foreach ($this->listFiles($staged) as $slug) {
             if ($slug === $filename) {
-                continue; // re-pushing the same file is an update, never a collision with itself
+                continue; // re-pushing the same file is an update
             }
 
             $pathCollision = $this->pathCollision($filename, $slug);
@@ -642,14 +482,9 @@ abstract class AbstractFilesController
                 return $pathCollision;
             }
 
-            $size = $fileSize($slug);
-            if ($size !== null && $size > $maxBytes) {
-                // The loader skips this file, so it declares nothing at runtime: don't
-                // tokenise it here just to check for a collision that can't happen.
-                continue;
-            }
-
-            $existingContent = $read($slug);
+            $size = $this->fileSizeOf($slug, $staged);
+            // The loader skips an oversized file, so it declares nothing at runtime.
+            $existingContent = $size !== null && $size > $maxBytes ? null : $this->readFile($slug, $staged);
             if ($existingContent === null) {
                 continue;
             }
@@ -660,11 +495,9 @@ abstract class AbstractFilesController
             }
         }
 
-        // The loader already ran for this same request and required every existing file,
-        // including $filename's own previous content if it existed: class_exists() would
-        // therefore already be true for a class name this exact file declared before this
-        // push, which isn't a collision, just an unchanged (or renamed-away-from) class.
-        $previousContent = $read($filename);
+        // The loader already required this file's previous version in this very request, so
+        // class_exists() is true for a class it declared before: that is not a collision.
+        $previousContent = $this->readFile($filename, $staged);
         $previousClasses = $previousContent !== null
             ? array_map('strtolower', ClassScanner::declaredClasses($previousContent))
             : [];
@@ -675,28 +508,41 @@ abstract class AbstractFilesController
         return null;
     }
 
-    // A file that fails to write was never going to work anyway, but one that writes fine and
-    // only fails later, inside the loader's own try/catch, gives the user zero signal: `push`
-    // reports success and `list` shows the file as present. Catching real syntax errors here,
-    // at push time, is what lets the CLI actually tell the user something's wrong instead of
-    // only the PHP error log.
-    //
-    // Deliberately shells out to the bare `php` on PATH rather than PHP_BINARY/PHP_BINDIR:
-    // under php-fpm (how WordPress actually runs almost everywhere), PHP_BINARY is the fpm
-    // master binary, not a CLI-capable one, and its directory layout isn't reliably a sibling
-    // of the real `php` CLI binary either (confirmed against a real Local by Flywheel install,
-    // where fpm lives in .../sbin/ and the CLI binary in a sibling .../bin/), and calling it
-    // with `-l` doesn't lint, it just prints php-fpm's own usage text and a non-zero exit code
-    // that looks like a syntax error but isn't one. `exec()` (and thus a `php` binary at all)
-    // is routinely unavailable on managed hosts, so this degrades to "can't verify" rather
-    // than blocking a push that might be perfectly valid. Same reasoning either way: never
-    // trust a syntax error message before confirming it actually looks like one.
+    private function readFile(string $slug, bool $staged): ?string
+    {
+        return $staged ? $this->directory()->readStaged($slug) : $this->directory()->read($slug);
+    }
+
+    /** @return string[] */
+    private function listFiles(bool $staged): array
+    {
+        return $staged ? $this->directory()->listStagedSlugs() : $this->directory()->listSlugs();
+    }
+
+    private function fileSizeOf(string $slug, bool $staged): ?int
+    {
+        return $staged ? $this->directory()->stagedFileSize($slug) : $this->directory()->fileSize($slug);
+    }
+
+    private function writeFile(string $slug, string $content, bool $staged): void
+    {
+        if ($staged) {
+            $this->directory()->stageWrite($slug, $content);
+            return;
+        }
+
+        $this->directory()->write($slug, $content);
+    }
+
+    // Catches a syntax error at push time, not silently at the next boot. Shells out to the bare
+    // `php` on PATH, not PHP_BINARY: under php-fpm that is the fpm binary, whose `-l` prints its
+    // usage and a non-zero exit that looks like a syntax error. `exec` is often unavailable on
+    // managed hosts, so this degrades to "can't verify" and never refuses on an unclear result.
     /** @return array{status: 'ok'|'error'|'unavailable', message: ?string} */
     private function checkSyntax(string $code): array
     {
-        // PHP's own parser, in-process: no `exec` and no CLI binary, so a parse error is refused
-        // under php-fpm on Local and on managed hosts too. It only parses, it doesn't compile (a
-        // method declared twice passes), so `php -l` below still runs wherever it can.
+        // PHP's own parser, in-process, so a parse error is refused even without `exec`. It only
+        // parses (a method declared twice passes), so `php -l` still runs where it can.
         if (function_exists('token_get_all')) {
             try {
                 token_get_all($code, TOKEN_PARSE);
@@ -705,64 +551,67 @@ abstract class AbstractFilesController
             }
         }
 
-        if (!function_exists('exec') || $this->execDisabled()) {
+        $output = $this->lint($code);
+        if ($output === null) {
             return ['status' => 'unavailable', 'message' => null];
         }
 
-        $tmpFile = tempnam(sys_get_temp_dir(), 'loopress-' . $this->label() . '-');
-        if ($tmpFile === false) {
-            return ['status' => 'unavailable', 'message' => null];
-        }
-
-        // A failed write leaves $tmpFile at 0 bytes, and `php -l` on an empty file reports
-        // "No syntax errors detected", a false "ok" for content that was never actually
-        // linted: exactly the false-positive this whole method exists to avoid.
-        if (file_put_contents($tmpFile, $code) === false) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-            unlink($tmpFile); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-            return ['status' => 'unavailable', 'message' => null];
-        }
-
-        $output   = [];
-        $exitCode = 0;
-        exec('php -l ' . escapeshellarg($tmpFile) . ' 2>&1', $output, $exitCode); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec
-
-        unlink($tmpFile); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-
-        /** @var list<string> $output exec() fills it with one string per output line */
-        $joined = implode("\n", $output);
+        [$lines, $exitCode] = $output;
+        $joined             = implode("\n", $lines);
 
         if ($exitCode === 0 && str_contains($joined, 'No syntax errors detected')) {
             return ['status' => 'ok', 'message' => null];
         }
 
-        // Genuine `php -l` failures always say "Parse error" or "Fatal error"; anything else
-        // (missing binary, a php-fpm/php-cgi binary that doesn't understand `-l` the same way,
-        // an unexpected output shape) means the check itself is unreliable here, not that the
-        // file is broken, don't turn an inconclusive check into a false rejection.
+        // A real `php -l` failure always says "Parse error" or "Fatal error"; anything else means
+        // the check itself is unreliable here, not that the file is broken.
         if (!str_contains($joined, 'Parse error') && !str_contains($joined, 'Fatal error')) {
             return ['status' => 'unavailable', 'message' => null];
         }
 
-        // First line is always "PHP Parse error: ..." or "PHP Fatal error: ...", the rest is
-        // an "Errors parsing ..." footer that repeats the filename back, not useful to the user.
-        return ['status' => 'error', 'message' => $output[0] ?? 'Unknown syntax error.'];
+        // The first line is the error; the rest is a footer repeating the temp filename.
+        return ['status' => 'error', 'message' => $lines[0] ?? 'Unknown syntax error.'];
     }
 
-    // A content hash of a file's own unguarded bytes (the same string list_files() returns as
-    // 'content', and push_file()'s own $content parameter), opaque to callers, only ever
-    // compared for equality (see push_file()'s $expectedRevision precondition, #234). No JSON
-    // envelope needed, unlike OptionsService::revisionOf(): the input here is already a single
-    // raw string to hash directly, not a value/autoload pair that needs combining first. sha256,
-    // not md5, matching the option resource's own choice (see #235): this is a plain
-    // change-detection tag, never a security control, but sha256 costs nothing extra here.
+    /**
+     * `php -l` on $code, or null when it can't run here.
+     *
+     * @return array{list<string>, int}|null
+     */
+    private function lint(string $code): ?array
+    {
+        if (!function_exists('exec') || $this->execDisabled()) {
+            return null;
+        }
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'loopress-' . $this->label() . '-');
+        if ($tmpFile === false) {
+            return null;
+        }
+
+        // A failed write leaves an empty file, which `php -l` would report as "No syntax errors".
+        if (file_put_contents($tmpFile, $code) === false) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a local file under wp-content/, written outside wp-admin where WP_Filesystem is not set up
+            unlink($tmpFile); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- a local file this code created, removed outside wp-admin where WP_Filesystem is not set up
+            return null;
+        }
+
+        $output   = [];
+        $exitCode = 0;
+        exec('php -l ' . escapeshellarg($tmpFile) . ' 2>&1', $output, $exitCode); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- `php -l` on a temp file, the argument passed through escapeshellarg()
+        unlink($tmpFile); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- a local file this code created, removed outside wp-admin where WP_Filesystem is not set up
+
+        /** @var list<string> $output exec() fills it with one string per output line */
+        return [$output, $exitCode];
+    }
+
+    // An opaque change-detection tag of the unguarded content, only ever compared for equality.
     private function revisionOf(string $content): string
     {
         return hash('sha256', $content);
     }
 
-    // disable_functions is a comma-separated list of exact function names: a substring check
-    // for 'exec' would also match 'shell_exec' being disabled while exec() itself is still
-    // callable, wrongly reporting the check as unavailable.
+    // disable_functions lists exact names: a substring check for 'exec' would also match
+    // 'shell_exec' while exec() itself is still callable.
     private function execDisabled(): bool
     {
         $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));

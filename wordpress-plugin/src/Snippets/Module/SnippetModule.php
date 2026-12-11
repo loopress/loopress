@@ -11,6 +11,7 @@ use Loopress\Snippets\Service\SnippetService;
 
 final readonly class SnippetModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(private SnippetService $service) {}
 
     public function boot(): void

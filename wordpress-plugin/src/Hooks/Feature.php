@@ -18,6 +18,7 @@ use function DI\autowire;
  * Snippets: wordpress.org rejects any mechanism that facilitates remote deployment of
  * arbitrary executable code, and binding into WP core's own action/filter hooks is, if
  * anything, a more direct case of that than a REST route ever was.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

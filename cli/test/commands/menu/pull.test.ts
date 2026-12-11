@@ -106,7 +106,16 @@ describe('menu pull', () => {
       await cmd.run()
 
       expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('reserved'))
-      expect(readJson(dir, 'menus', 'menu-locations.json')).toEqual({})
+      expect(existsSync(join(dir, 'menus', 'menu-locations.json'))).toBe(false)
+    })
+
+    it('writes no locations file for a theme that registers none', async () => {
+      const {cmd, get} = makeRunCmd()
+      get.mockImplementation(async (path: string) => (path === 'loopress/v1/menus' ? [menu] : {}))
+
+      await cmd.run()
+
+      expect(existsSync(join(dir, 'menus', 'menu-locations.json'))).toBe(false)
     })
 
     it('does not write anything on a dry run', async () => {
@@ -140,7 +149,7 @@ describe('menu pull', () => {
 
     it('says what it would pull on a dry run, without the server warnings', async () => {
       const {cmd, get, logs} = makeRunCmd()
-      get.mockImplementation(async (path: string) => (path === 'loopress/v1/menus' ? [{...menu, warnings: ['broken link']}] : {}))
+      get.mockImplementation(async (path: string) => (path === 'loopress/v1/menus' ? [{...menu, warnings: ['broken link']}] : {primary: null}))
       ;(cmd as unknown as {dryRun: boolean}).dryRun = true
       const path = join(dir, 'menus')
 

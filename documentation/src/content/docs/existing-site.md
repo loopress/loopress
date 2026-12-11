@@ -79,7 +79,7 @@ A push is additive: it creates and updates, and it does not delete by default. S
 
 ### The first push refuses the plugins you ticked
 
-The plugins pulled from the site were installed by hand, outside Loopress. The first `lps push` after the import refuses them: "plugin(s) are already installed outside Loopress ... Re-run with --force". `--force` lets Loopress take them over: it replaces each plugin's files with the WPackagist build, on the site you push to, which is production for an inherited site. Only run it once you have checked the versions, and keep premium plugins out of `loopress.json`. See [Plugins](/plugins/).
+The plugins pulled from the site were installed by hand, outside Loopress. The first `lps push` after the import refuses them: "plugin(s) are already installed outside Loopress ... Re-run `lps plugin push --force`". `lps push` has no `--force`: taking a plugin over stays an explicit step, `lps plugin push --force`. It lets Loopress take them over: it replaces each plugin's files with the WPackagist build, on the site you push to, which is production for an inherited site. Only run it once you have checked the versions, and keep premium plugins out of `loopress.json`. See [Plugins](/plugins/).
 
 ## WooCommerce
 

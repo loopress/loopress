@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Loopress\Blocks\RestApi;
 
 use Loopress\Blocks\Infrastructure\BlocksDirectory;
+use Loopress\Infrastructure\FileWriteException;
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\NotFoundException;
+use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
@@ -14,9 +18,11 @@ use WP_REST_Response;
 /**
  * Management endpoint behind `lps block list`/`pull`/`push`/`rm`. One request carries one
  * whole block (every file of its folder), written atomically by BlocksDirectory::write().
+ * @psalm-api
  */
 final readonly class BlockFilesController
 {
+    use MapsServiceExceptions;
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
@@ -84,18 +90,20 @@ final readonly class BlockFilesController
         }
         $slug = Narrow::string($slug);
 
-        $files = self::problems($slug, $request->get_param('files'));
-        if (is_string($files)) {
-            return new WP_REST_Response(['error' => "{$slug}: {$files}"], 400);
-        }
+        return $this->mapServiceExceptions(function () use ($slug, $request): WP_REST_Response {
+            $files = self::problems($slug, $request->get_param('files'));
+            if (is_string($files)) {
+                throw new InvalidRequestException("{$slug}: {$files}");
+            }
 
-        try {
-            $this->directory->write($slug, $files);
-        } catch (\RuntimeException | \InvalidArgumentException $e) {
-            return new WP_REST_Response(['error' => $e->getMessage()], 500);
-        }
+            try {
+                $this->directory->write($slug, $files);
+            } catch (\InvalidArgumentException $e) {
+                throw new FileWriteException($e->getMessage(), 0, $e); // a 500, like a failed write
+            }
 
-        return new WP_REST_Response(['slug' => $slug, 'files' => array_keys($files)], 200);
+            return new WP_REST_Response(['slug' => $slug, 'files' => array_keys($files)], 200);
+        });
     }
 
     public function delete_block(WP_REST_Request $request): WP_REST_Response
@@ -106,11 +114,13 @@ final readonly class BlockFilesController
         }
         $slug = Narrow::string($slug);
 
-        if (!$this->directory->delete($slug)) {
-            return new WP_REST_Response(['error' => "Unknown block \"{$slug}\""], 404);
-        }
+        return $this->mapServiceExceptions(function () use ($slug): WP_REST_Response {
+            if (!$this->directory->delete($slug)) {
+                throw new NotFoundException("Unknown block \"{$slug}\"");
+            }
 
-        return new WP_REST_Response(['slug' => $slug, 'deleted' => true], 200);
+            return new WP_REST_Response(['slug' => $slug, 'deleted' => true], 200);
+        });
     }
 
     /**

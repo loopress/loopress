@@ -12,8 +12,10 @@ The `mcp/` package wraps CLI commands as tool calls. When you add, remove, or ch
 
 CI fails on things a quick local check misses, so a `wordpress-plugin` change runs the whole set, on the whole plugin, not only the touched directory: `composer check` (phpunit, phpstan, psalm, psalm taint analysis, phpcs, rector dry run, deptrac).
 - phpcs *warnings* fail CI too, and `tests/` is checked like `src/`.
-- A new REST controller or module goes into the existing suppression lists: `phpstan.neon` (the `get_json_params()` list) and `psalm.xml` (the `RestApi` directories, among others). Copy what the neighbouring modules do.
-- An exception message with interpolation needs the `phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped` pattern already used in `src/`.
+- Code WordPress calls and Psalm can't trace carries `@psalm-api`, never a `psalm.xml` entry: on the class when every public method is a WordPress callback (REST controller, `Feature`), on the constructor when only the DI container builds it, on the method for a single filter callback. Copy the neighbouring class.
+- A REST handler throws instead of building an error response: `InvalidRequestException` (400), `NotFoundException` (404), `StaleRevisionException` (412), `TooLargeException` (413) from `src/Infrastructure/`, turned into `{"error": ...}` by `MapsServiceExceptions`. `Revision::expected()` reads an `expectedRevision`, `Revision::of()` computes one.
+- Plugin Check runs on the Light build with its own rules and ignores `phpcs.xml.dist`: Light code keeps its suppressions inline. An exception message with interpolation needs the file's `phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped` line already used in `src/`.
+- Every `phpcs:ignore`/`phpcs:disable` names its sniff and gives a reason after ` -- ` (`composer cs` checks it). A sniff with no real target in a whole category of files (`tests/`) is excluded in `phpcs.xml.dist`, not line by line.
 - CI runs PHP 8.2 and WordPress Plugin Check: no function newer than the plugin's minimum WordPress version (e.g. `array_is_list` needs WP 6.5).
 
 ## Changesets

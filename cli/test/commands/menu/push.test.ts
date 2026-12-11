@@ -47,7 +47,7 @@ describe('menu push', () => {
       const post = vi.fn().mockResolvedValueOnce({items: [], name: 'Main', revision: 'rev-2', slug: 'main', warnings: []})
       cmd.wpClient = {get, post, put: vi.fn()}
       const file = join(dir, 'main.json')
-      writeFileSync(file, JSON.stringify({items: [{type: 'custom', url: '/x'}], name: 'Main', slug: 'main', warnings: []}))
+      writeFileSync(file, JSON.stringify({items: [{type: 'custom', url: '/x'}], name: 'Main', slug: 'main'}))
       const task = {output: ''}
 
       await cmd.pushMenuFile(file, task)
@@ -89,7 +89,7 @@ describe('menu push', () => {
       })
       cmd.wpClient = {get, post, put: vi.fn()}
       const file = join(dir, 'main.json')
-      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main', warnings: []}))
+      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main'}))
       const task = {output: ''}
 
       await cmd.pushMenuFile(file, task)
@@ -127,16 +127,30 @@ describe('menu push', () => {
       expect(cmd.failedCount).toBe(0)
     })
 
-    it('defaults a missing "items" to an empty array', async () => {
+    it('leaves out a menu whose "items" is misspelled instead of emptying it', async () => {
+      const {cmd, logs} = makeCmd()
+      const post = vi.fn()
+      const get = vi.fn()
+      cmd.wpClient = {get, post, put: vi.fn()}
+      const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({itmes: [{title: 'Home'}], name: 'Main', slug: 'main'}))
+
+      await cmd.pushMenuFile(file, {output: ''})
+
+      expect(get).not.toHaveBeenCalled()
+      expect(post).not.toHaveBeenCalled()
+      expect(logs.warn).toHaveBeenCalledWith(`Skipping "${file}": unknown key: "itmes" (a menu file holds "slug", "name" and "items")`)
+    })
+
+    it('still pushes an intentionally empty menu', async () => {
       const {cmd} = makeCmd()
       const get = vi.fn().mockRejectedValueOnce(notFoundError())
       const post = vi.fn().mockResolvedValueOnce({items: [], name: 'Main', revision: 'rev-1', slug: 'main', warnings: []})
       cmd.wpClient = {get, post, put: vi.fn()}
       const file = join(dir, 'main.json')
-      writeFileSync(file, JSON.stringify({name: 'Main', slug: 'main'}))
-      const task = {output: ''}
+      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main'}))
 
-      await cmd.pushMenuFile(file, task)
+      await cmd.pushMenuFile(file, {output: ''})
 
       expect(post).toHaveBeenCalledWith('loopress/v1/menus', {items: [], name: 'Main', slug: 'main'})
     })
@@ -196,7 +210,7 @@ describe('menu push', () => {
     it('does nothing when there is no local menu-locations.json', async () => {
       const {cmd} = makeCmd()
       const put = vi.fn()
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
 
       await cmd.pushLocations(dir)
 
@@ -206,7 +220,7 @@ describe('menu push', () => {
     it('PUTs the parsed locations file', async () => {
       const {cmd, logs} = makeCmd()
       const put = vi.fn().mockResolvedValueOnce({})
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
       writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({primary: 'main'}))
 
       await cmd.pushLocations(dir)
@@ -215,10 +229,23 @@ describe('menu push', () => {
       expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Pushed:'))
     })
 
+    it('leaves out the locations the active theme does not register, and warns', async () => {
+      const {cmd, logs} = makeCmd()
+      const put = vi.fn().mockResolvedValueOnce({})
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
+      writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({'menu-1': 'main', primary: 'main'}))
+
+      await cmd.pushLocations(dir)
+
+      expect(put).toHaveBeenCalledWith('loopress/v1/menu-locations', {primary: 'main'})
+      expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('menu-1'))
+      expect(cmd.failedCount).toBe(0)
+    })
+
     it('warns and records the failure without throwing', async () => {
       const {cmd, logs} = makeCmd()
       const put = vi.fn().mockRejectedValueOnce(new Error('boom'))
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
       writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({primary: 'main'}))
 
       await cmd.pushLocations(dir)
@@ -233,7 +260,7 @@ describe('menu push', () => {
       const {cmd, logs} = makeCmd()
       cmd.dryRun = true
       const put = vi.fn()
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
       writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({primary: 'main'}))
 
       await cmd.pushLocations(dir)
@@ -244,7 +271,7 @@ describe('menu push', () => {
 
     it('rethrows a read error other than a missing file', async () => {
       const {cmd} = makeCmd()
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn()}
       mkdirSync(join(dir, 'menu-locations.json'))
 
       await expect(cmd.pushLocations(dir)).rejects.toThrow(/EISDIR/u)
@@ -254,9 +281,9 @@ describe('menu push', () => {
       const file = join(dir, 'menu-locations.json')
       writeFileSync(file, JSON.stringify({primary: 'main'}))
       const ok = makeCmd()
-      ok.cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn().mockResolvedValueOnce({})}
+      ok.cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn().mockResolvedValueOnce({})}
       const ko = makeCmd()
-      ko.cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn().mockRejectedValueOnce(new Error('boom'))}
+      ko.cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn().mockRejectedValueOnce(new Error('boom'))}
 
       await ok.cmd.pushLocations(dir)
       await ko.cmd.pushLocations(dir)
@@ -272,7 +299,7 @@ describe('menu push', () => {
       ['a bare number', '42'],
     ])('leaves out a file that is %s', async (_label, raw) => {
       const {cmd, logs} = makeCmd()
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn()}
       const file = join(dir, 'main.json')
       writeFileSync(file, raw)
       const task = {output: ''}
@@ -299,11 +326,25 @@ describe('menu push', () => {
       cmd.dryRun = true
       cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
       const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main'}))
       const task = {output: ''}
 
       await cmd.pushMenuFile(file, task)
 
       expect(task.output).toBe(`[dry-run] Would push: ${file}`)
+    })
+
+    it('refuses a typo key in a dry run too', async () => {
+      const {cmd} = makeCmd()
+      cmd.dryRun = true
+      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
+      const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({itmes: [], name: 'Main', slug: 'main'}))
+      const task = {output: ''}
+
+      await cmd.pushMenuFile(file, task)
+
+      expect(task.output).toBe('')
     })
   })
 
@@ -328,7 +369,7 @@ describe('menu push', () => {
       // read 404s, so every push here falls back to an unconditional create (see push.ts).
       const get = vi.fn(async (path: string): Promise<unknown> => {
         if (/\/menus\/?$/u.test(path)) return []
-        if (/\/menu-locations\/?$/u.test(path)) return {}
+        if (/\/menu-locations\/?$/u.test(path)) return {primary: null}
         throw notFoundError()
       })
       const post = vi.fn().mockResolvedValue({items: [], name: 'Main', revision: 'rev-1', slug: 'main', warnings: []})

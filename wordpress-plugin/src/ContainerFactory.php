@@ -37,8 +37,7 @@ final class ContainerFactory
                 $builder->enableCompilation(self::prepareCacheDir(self::cacheBase(), self::cacheKey($definitions)), self::COMPILED_CLASS);
 
                 return $builder->build();
-            } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-                // Intentionally empty: falls through to the uncompiled build below.
+            } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- falls through to the uncompiled build below
             }
         }
 
@@ -95,8 +94,7 @@ final class ContainerFactory
         $stale   = array_values(array_filter($entries === false ? [] : $entries, static fn(string $entry): bool => $entry !== $dir));
         try {
             (new Filesystem())->remove($stale);
-        } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-            // Intentionally empty: a stale folder left behind only costs disk space.
+        } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- a stale folder left behind only costs disk space
         }
         self::guard($base);
 
@@ -114,8 +112,7 @@ final class ContainerFactory
             (new Filesystem())->mkdir($base);
             DirectoryGuard::writeIndexIfMissing($base . '/');
             DirectoryGuard::writeHtaccess($base . '/', self::HTACCESS);
-        } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-            // Intentionally empty: same as the compilation itself, an unwritable folder is not fatal.
+        } catch (\Throwable) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- same as the compilation itself, an unwritable folder is not fatal
         }
     }
 

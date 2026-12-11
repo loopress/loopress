@@ -1,5 +1,5 @@
 import {spawnSync} from 'cross-spawn'
-import {existsSync} from 'node:fs'
+import {existsSync, statSync} from 'node:fs'
 import {dirname, resolve} from 'node:path'
 
 import {findExecutable} from './executable.js'
@@ -16,7 +16,8 @@ function existingAncestor(path: string): string {
     current = parent
   }
 
-  return current
+  // A file (`loopress.json`) cannot be a working directory: use the directory that holds it.
+  return statSync(current).isDirectory() ? current : dirname(current)
 }
 
 // Uncommitted files (modified, staged or untracked) under `paths`, from `git status --porcelain`,

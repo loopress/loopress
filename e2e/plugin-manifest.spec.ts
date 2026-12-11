@@ -102,7 +102,7 @@ test.describe('lps plugin push guards', () => {
 
     expect(push.exitCode).not.toBe(0)
     expect(output(push)).toContain('installed outside Loopress: advanced-custom-fields')
-    expect(output(push)).toContain('Re-run with --force')
+    expect(output(push)).toContain('Re-run with `--force`')
     // ACF must still be there and active: the refusal happens before any file swap.
     const plugins = await request.get(`${wp.url}/wp-json/wp/v2/plugins`, {
       headers: {Authorization: `Basic ${Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')}`},

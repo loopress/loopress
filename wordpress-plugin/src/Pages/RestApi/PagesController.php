@@ -18,6 +18,7 @@ use WP_REST_Response;
  * `lps page push`/`list`/`diff`. A page's identity is its post_name (= the local file's slug),
  * never a copy of the slug in a meta. Every refusal in put_page() happens before any write, so
  * a rejected push leaves the site exactly as it was.
+ * @psalm-api
  */
 final class PagesController
 {
@@ -194,7 +195,7 @@ final class PagesController
             : wp_update_post(wp_slash($postarr + ['ID' => $existingId]), true);
 
         if (is_wp_error($result)) {
-            return $this->error(500, $result->get_error_message());
+            return $this->writeFailure($result, $template);
         }
 
         // Reading settings synced before toArray(): get_permalink() answers the site root only
@@ -242,8 +243,8 @@ final class PagesController
             'fields'      => 'ids',
             'orderby'     => 'name',
             'order'       => 'ASC',
-            'meta_key'    => ManagedPage::MARKER_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-            'meta_value'  => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+            'meta_key'    => ManagedPage::MARKER_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one marker meta key on pages only, the managed-page lookup
+            'meta_value'  => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one marker meta key on pages only, the managed-page lookup
         ]));
     }
 
@@ -267,7 +268,7 @@ final class PagesController
             'post_status' => 'trash',
             'numberposts' => 1,
             'fields'      => 'ids',
-            'meta_query'  => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+            'meta_query'  => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one marker meta key on pages only, the managed-page lookup
                 ['key' => '_wp_desired_post_slug', 'value' => $slug],
                 ['key' => ManagedPage::MARKER_META, 'value' => '1'],
             ],
@@ -306,6 +307,44 @@ final class PagesController
             'hideTitle' => get_post_meta($id, ManagedPage::HIDE_TITLE_META, true) === '1',
             'template'  => (string) get_page_template_slug($post),
         ];
+    }
+
+    // An unknown page template is the caller's mistake (422); anything else is the site's (500).
+    private function writeFailure(\WP_Error $error, string $template): WP_REST_Response
+    {
+        if ($error->get_error_code() === 'invalid_page_template') {
+            return $this->error(422, $this->invalidTemplateMessage($template), 'invalid_page_template');
+        }
+
+        return $this->error(500, $error->get_error_message());
+    }
+
+    // The templates the active theme offers, and the Loopress child when the template lives in it
+    // but it is not the active theme (a child is only used once activated).
+    private function invalidTemplateMessage(string $template): string
+    {
+        $offered = array_keys(wp_get_theme()->get_page_templates(null, 'page'));
+        $message = sprintf(
+            'Page template "%s" is not offered by the active theme. Available templates: %s.',
+            $template,
+            $offered === [] ? 'none' : implode(', ', array_map('strval', $offered))
+        );
+
+        $child = wp_get_theme(get_stylesheet() . '-loopress');
+        // get_page_templates() lists only the active theme's block templates: the inactive child's
+        // `templates/<slug>.html` files (how Loopress writes them) are read from disk.
+        $inChild = $child->exists() && (
+            array_key_exists($template, $child->get_page_templates(null, 'page'))
+            || (preg_match('/^[a-z0-9_-]+$/i', $template) === 1 && is_file($child->get_stylesheet_directory() . "/templates/{$template}.html"))
+        );
+        if ($inChild) {
+            $message .= sprintf(
+                ' It exists in the inactive Loopress child theme "%s": set "activateChildTheme": true in loopress.json, or run `lps theme child activate`.',
+                $child->get_stylesheet()
+            );
+        }
+
+        return $message;
     }
 
     /** @param int<100, 599> $status */

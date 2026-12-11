@@ -9,6 +9,7 @@ use Loopress\Snapshots\RestApi\SnapshotsController;
 
 final readonly class SnapshotsModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(
         private SnapshotsController $controller,
     ) {}

@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Loopress\Acf\Service;
 
 use Loopress\Acf\Exception\AcfException;
-use Loopress\Acf\Exception\StaleAcfRevisionException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\Revision;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\RestApi\SyncSanitizer;
 
 // ACF has exactly one backend (itself, or nothing), unlike snippets where two interchangeable
@@ -101,7 +102,10 @@ class AcfService
         // group: strip active content from every string in the import payload so a pushed
         // `<script>`/`onerror=` there can't execute in an admin session (F12). `key`/`ID` and
         // other identifiers carry no active content, so they pass through unchanged.
-        $imported = acf_import_internal_post_type(SyncSanitizer::deepArray($data), $postType);
+        // wp_slash(): ACF saves the object and each field through functions that wp_unslash()
+        // their input, so an unslashed payload loses a level of backslashes on every push
+        // (`^\d+$` stored as `^d+$`).
+        $imported = acf_import_internal_post_type(wp_slash(SyncSanitizer::deepArray($data)), $postType);
 
         // get() re-reads the just-imported object so the response reflects ACF's own
         // server-computed fields (e.g. `modified`), same as before this existed; the fallback
@@ -138,7 +142,9 @@ class AcfService
         /** @var \ACF_Internal_Post_Type $instance not false, requireRegisteredType() refused that */
         $instance = acf_get_internal_post_type_instance($postType);
 
-        return array_map(function (array $post) use ($instance, $postType): array {
+        // The clone field's load filter would give a clone the `sub_fields` it copies, which the
+        // site does not store and get() does not export.
+        return $this->withoutCloneFilter(fn(): array => array_map(function (array $post) use ($instance, $postType): array {
             $post = SyncSanitizer::deepArray($post);
             // ACF imports a group's fields one by one, apart from the group itself.
             $fields = $post['fields'] ?? [];
@@ -153,12 +159,13 @@ class AcfService
             }
 
             return acf_prepare_internal_post_type_for_export($post, $postType);
-        }, $objects);
+        }, $objects));
     }
 
     // What ACF's update_post()/acf_update_field() store, read back the way get_post()/
-    // acf_get_field() read it: validate, unslash, parse types, the save filter (a checkbox's
-    // `default_value: ''` becomes `[]` there), then validate again and the load filter.
+    // acf_get_field() read it: validate, parse types, the save filter (a checkbox's
+    // `default_value: ''` becomes `[]` there), then validate again and the load filter. No
+    // unslash: upsert() slashes the payload first, so ACF's own unslash gives it back as sent.
     /**
      * @param array<string, mixed> $acfObject
      * @param callable(array<string, mixed>): array<string, mixed> $validate
@@ -169,7 +176,7 @@ class AcfService
     private function roundTrip(array $acfObject, callable $validate, string $saveFilter, string $loadFilter): array
     {
         /** @var array<string, mixed> $saved */
-        $saved = apply_filters($saveFilter, acf_parse_types(wp_unslash($validate($acfObject))));
+        $saved = apply_filters($saveFilter, acf_parse_types($validate($acfObject)));
         unset($saved['_valid']);
 
         /** @var array<string, mixed> */
@@ -177,7 +184,7 @@ class AcfService
     }
 
     // Sub fields (repeater, group, flexible content layouts) round-trip on their own, like ACF
-    // imports them, so nothing is unslashed twice.
+    // imports them.
     // ponytail: they keep their nesting while ACF stores them flat and rebuilds them on load; a
     // field type whose filters reshape its sub fields may still read as drift, simulate the flat
     // import if one does.
@@ -214,6 +221,14 @@ class AcfService
         $field     = $this->roundTrip($field, 'acf_validate_field', 'acf/update_field', 'acf/load_field');
         if ($subFields !== null) {
             $field['sub_fields'] = $this->roundTripFields($subFields);
+            // ACF's repeater load filter tags each sub field with the repeater's key.
+            if (($field['type'] ?? null) === 'repeater' && isset($field['key']) && is_string($field['key'])) {
+                $key                 = $field['key'];
+                $field['sub_fields'] = array_map(
+                    static fn(mixed $sub): mixed => is_array($sub) ? ['parent_repeater' => $key] + $sub : $sub,
+                    $field['sub_fields'],
+                );
+            }
         }
 
         if (is_array($layouts)) {
@@ -254,10 +269,34 @@ class AcfService
     private function prepareForExport(array $post, string $postType): array
     {
         if ($postType === 'acf-field-group') {
-            $post['fields'] = acf_get_fields($post);
+            $post['fields'] = $this->withoutCloneFilter(static fn(): mixed => acf_get_fields($post));
         }
 
         return acf_prepare_internal_post_type_for_export($post, $postType);
+    }
+
+    // The fields as stored, like ACF's own exports read them (they disable its filters first):
+    // with the clone filter on, a `seamless` clone is replaced by copies of the fields it clones
+    // (a push of that pull deletes the clone) and a `group` clone gains their `sub_fields`. Only
+    // this filter: turning off `local` too would hide the fields of a group registered in PHP or
+    // local JSON.
+    /**
+     * @template T
+     * @param callable(): T $read
+     * @return T
+     */
+    private function withoutCloneFilter(callable $read): mixed
+    {
+        $enabled = (bool) acf_is_filter_enabled('clone');
+        acf_disable_filter('clone');
+
+        try {
+            return $read();
+        } finally {
+            if ($enabled) {
+                acf_enable_filter('clone');
+            }
+        }
     }
 
     // A content hash of the exported object, excluding fields ACF itself computes/stamps rather
@@ -275,7 +314,7 @@ class AcfService
     {
         unset($exported['modified']);
 
-        return hash('sha256', (string) wp_json_encode($exported));
+        return Revision::of($exported);
     }
 
     // Mirrors OptionsService::assertRevisionMatches(): re-reads the object's current state
@@ -291,7 +330,7 @@ class AcfService
         if ($currentRevision !== $expectedRevision) {
             $found = $currentRevision === null ? 'it no longer exists' : 'its revision is now "' . Narrow::string($currentRevision) . '"';
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
-            throw new StaleAcfRevisionException(
+            throw new StaleRevisionException(
                 "\"{$key}\" changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). " .
                     'Re-read the object and try again.',
             );

@@ -188,9 +188,9 @@ class PushLog
 
         // Local lock file, not a remote URL; flock() needs a real stream handle, like
         // AbstractFilesDirectory::exclusively().
-        $handle = fopen($path, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        $handle = fopen($path, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a lock file: flock() needs a real handle, WP_Filesystem has none
         if ($handle !== false && !$this->acquire($handle)) {
-            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
             $handle = false;
         }
 
@@ -206,7 +206,7 @@ class PushLog
             $work();
         } finally {
             flock($handle, LOCK_UN);
-            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
         }
     }
 

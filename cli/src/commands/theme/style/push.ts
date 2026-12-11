@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {errorCode, isRecord} from '../../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../../lib/push-command.js'
 import {getResourceStateProvider, type ResourceStateProvider} from '../../../lib/resource-state.js'
-import {canonicalGlobalStyles, getActiveThemeGlobalStyles, globalStylesEndpoint, themeStylesFileName} from '../../../utils/theme-styles-format.js'
+import {canonicalGlobalStyles, getActiveThemeGlobalStyles, globalStylesEndpoint, globalStylesFileProblem, themeStylesFileName} from '../../../utils/theme-styles-format.js'
 
 type ThemeStylePushResult = {changes?: PushChange[]; file: string; status: 'dry-run' | 'success'}
 
@@ -48,6 +48,8 @@ export default class Push extends PushCommand {
     const local: unknown = JSON.parse(raw)
     // Never fall back to empty settings/styles: that push would wipe the site's customizations.
     if (!isRecord(local)) throw new Error(`${file} is not a JSON object`)
+    const problem = globalStylesFileProblem(local)
+    if (problem !== null) this.error(`${file}: ${problem}. Nothing was pushed.`)
     const {settings, styles} = local
 
     // Only the active theme's file is pushed, whatever else the directory holds.

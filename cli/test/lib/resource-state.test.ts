@@ -411,7 +411,14 @@ describe('resource-state providers', () => {
 
       const state = await menuProvider.remote(remote, noWarn, dir)
 
-      expect(state.keys().toArray()).toEqual(['menu-locations'])
+      expect(state.keys().toArray()).toEqual([])
+    })
+
+    it('reads no locations like an empty map, on both sides', async () => {
+      writeFileSync(join(dir, 'menu-locations.json'), '{}')
+
+      expect((await menuProvider.local(dir, noWarn, fakeWp({}))).size).toBe(0)
+      expect((await menuProvider.remote(fakeWp({'loopress/v1/menu-locations': {}, 'loopress/v1/menus': []}), noWarn, dir)).size).toBe(0)
     })
 
     it('falls back to a "local:" key for a local menu file with no, or an empty, slug', async () => {
@@ -537,6 +544,15 @@ describe('resource-state providers', () => {
     it('ignores the local-only readonly flag, it never shows up as drift', async () => {
       const remote = fakeWp({'loopress/v1/options/siteurl': {autoload: 'yes', name: 'siteurl', value: 'https://example.com'}})
       writeFileSync(join(dir, 'siteurl.json'), JSON.stringify({autoload: 'yes', name: 'siteurl', readonly: true, value: 'https://example.com'}))
+
+      const diff = compareStates(await optionsProvider.remote(remote, noWarn, dir), await optionsProvider.local(dir, noWarn), labels)
+
+      expect(isEmptyDiff(diff)).toBe(true)
+    })
+
+    it('treats an "auto" autoload as equal to what WordPress reports', async () => {
+      const remote = fakeWp({'loopress/v1/options/big_option': {autoload: 'on', name: 'big_option', value: 'x'}})
+      writeFileSync(join(dir, 'big_option.json'), JSON.stringify({autoload: 'auto', name: 'big_option', value: 'x'}))
 
       const diff = compareStates(await optionsProvider.remote(remote, noWarn, dir), await optionsProvider.local(dir, noWarn), labels)
 

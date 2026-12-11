@@ -22,6 +22,7 @@ final class AppAssetEnqueuer
      */
     private array $moduleHandles = [];
 
+    /** @psalm-api built by the DI container */
     public function __construct(private readonly AppStore $store) {}
 
     public function enqueue(string $name): void
@@ -67,6 +68,8 @@ final class AppAssetEnqueuer
     /**
      * Filter for `script_loader_tag`: adds type="module" to the entry scripts this enqueuer
      * registered, leaving every other script on the page untouched.
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function filterModuleType(string $tag, string $handle): string
     {

@@ -50,6 +50,15 @@ class PostByPathTest extends TestCase
         $this->assertSame($profile, PostByPath::find('profile', 'page'));
     }
 
+    // An option reference to the root `home` must not land on `other/home`.
+    public function test_find_exact_does_not_fall_back_to_a_bare_slug(): void
+    {
+        Functions\when('get_page_by_path')->justReturn(null);
+        Functions\expect('get_posts')->never();
+
+        $this->assertNull(PostByPath::find('home', 'page', exact: true));
+    }
+
     public function test_find_refuses_to_pick_between_several_posts_with_that_slug(): void
     {
         Functions\when('get_page_by_path')->justReturn(null);

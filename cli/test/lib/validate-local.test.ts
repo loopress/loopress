@@ -101,6 +101,20 @@ describe('validateLocal', () => {
     ])
   })
 
+  it('flags a misspelled key in a menu or a Global Styles file', async () => {
+    write('menus/main.json', JSON.stringify({itmes: [], name: 'Main', slug: 'main'}))
+    write('menus/empty.json', JSON.stringify({items: [], name: 'Empty', slug: 'empty'}))
+    write('menus/menu-locations.json', JSON.stringify({primary: 'main'}))
+    write('theme/tt4-global-styles.json', JSON.stringify({settings: {}, stlyes: {}}))
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toEqual([
+      {file: join(dir, 'menus', 'main.json'), message: expect.stringContaining('unknown key: "itmes"')},
+      {file: join(dir, 'theme', 'tt4-global-styles.json'), message: expect.stringContaining('unknown key: "stlyes"')},
+    ])
+  })
+
   it('checks tracked option files have a name, an autoload and a value', async () => {
     write('options/blogname.json', JSON.stringify({autoload: 'on', name: 'blogname', value: 'Acme'}))
     write('options/broken.json', JSON.stringify({autoload: 'on', name: 'broken'}))

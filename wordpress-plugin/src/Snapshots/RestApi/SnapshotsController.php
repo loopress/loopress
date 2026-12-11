@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace Loopress\Snapshots\RestApi;
 
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\NotFoundException;
+use Loopress\Infrastructure\TooLargeException;
+use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use Loopress\Snapshots\SnapshotStore;
 use Loopress\Snapshots\SnapshotTooLargeException;
 use WP_REST_Request;
 use WP_REST_Response;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+
 /**
  * The CLI stores the snapshot it builds around a push here, lists the last ones of a resource and
  * reads one back (rollback, outside-edit guard). Admin capability only: an option snapshot can
  * hold a key that was replaced.
+ * @psalm-api
  */
 final readonly class SnapshotsController
 {
+    use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
     // A write is one insert and one prune; a lock held longer than this means something is stuck.
@@ -68,39 +76,33 @@ final readonly class SnapshotsController
 
     public function show(WP_REST_Request $request): WP_REST_Response
     {
-        $snapshot = $this->store->find(Narrow::int($request->get_param('id')));
-
-        return $snapshot === null
-            ? new WP_REST_Response(['error' => 'Snapshot not found'], 404)
-            : new WP_REST_Response($snapshot, 200);
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => new WP_REST_Response(
+            $this->store->find(Narrow::int($request->get_param('id'))) ?? throw new NotFoundException('Snapshot not found'),
+            200,
+        ));
     }
 
     public function store(WP_REST_Request $request): WP_REST_Response
     {
-        $body = $request->get_json_params();
-        $body = is_array($body) ? $body : [];
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            $body = $request->get_json_params();
+            $body = is_array($body) ? $body : [];
 
-        // The before and after states are objects (maps), never lists or scalars.
-        $before  = $body['before'] ?? null;
-        $after   = $body['after'] ?? null;
-        $payload = $body['payload'] ?? null;
-        if (!is_array($before) || !is_array($after) || ($payload !== null && !is_array($payload))) {
-            return new WP_REST_Response(['error' => 'before and after (objects) are required, payload must be an object'], 400);
-        }
-
-        return $this->locked(function () use ($request, $before, $after, $payload): WP_REST_Response {
-            try {
-                return new WP_REST_Response($this->store->add(
-                    Narrow::string($request->get_param('resource')),
-                    $before,
-                    $after,
-                    $payload,
-                ), 201);
-            } catch (SnapshotTooLargeException $e) {
-                return new WP_REST_Response(['error' => sprintf('Snapshot too large (%d bytes, limit %d)', $e->size, SnapshotStore::MAX_BYTES)], 413);
-            } catch (\RuntimeException $e) {
-                return new WP_REST_Response(['error' => $e->getMessage()], 500);
+            // The before and after states are objects (maps), never lists or scalars.
+            $before  = $body['before'] ?? null;
+            $after   = $body['after'] ?? null;
+            $payload = $body['payload'] ?? null;
+            if (!is_array($before) || !is_array($after) || ($payload !== null && !is_array($payload))) {
+                throw new InvalidRequestException('before and after (objects) are required, payload must be an object');
             }
+
+            return $this->locked(function () use ($request, $before, $after, $payload): WP_REST_Response {
+                try {
+                    return new WP_REST_Response($this->store->add(Narrow::string($request->get_param('resource')), $before, $after, $payload), 201);
+                } catch (SnapshotTooLargeException $e) {
+                    throw new TooLargeException(sprintf('Snapshot too large (%d bytes, limit %d)', $e->size, SnapshotStore::MAX_BYTES), 0, $e);
+                }
+            });
         });
     }
 
@@ -108,13 +110,9 @@ final readonly class SnapshotsController
     {
         $resource = $request->get_param('resource');
 
-        return $this->locked(function () use ($resource): WP_REST_Response {
-            try {
-                return new WP_REST_Response(['deleted' => $this->store->clear(is_string($resource) ? $resource : null)], 200);
-            } catch (\RuntimeException $e) {
-                return new WP_REST_Response(['error' => $e->getMessage()], 500);
-            }
-        });
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => $this->locked(
+            fn(): WP_REST_Response => new WP_REST_Response(['deleted' => $this->store->clear(is_string($resource) ? $resource : null)], 200),
+        ));
     }
 
     /**

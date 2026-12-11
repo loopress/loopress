@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace Loopress\PostTypes\RestApi;
 
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\NotFoundException;
+use Loopress\Infrastructure\Revision;
 use Loopress\PostTypes\Exception\InvalidDeclarationException;
-use Loopress\PostTypes\Exception\StaleDeclarationRevisionException;
 use Loopress\PostTypes\Service\AbstractDeclaredTypeService;
 use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+
 // The same five routes for each declared type, under its own base: `post-types`, `taxonomies`,
 // `post-meta` and `roles` (PostTypes module), `patterns` (Pages module), plus a `registered-<base>`
 // listing of what the site has.
+/** @psalm-api */
 final class DeclaredTypesController
 {
     use MapsServiceExceptions;
@@ -25,7 +30,6 @@ final class DeclaredTypesController
 
     private const STATUSES = [
         InvalidDeclarationException::class       => 422,
-        StaleDeclarationRevisionException::class => 412,
     ];
 
     /**
@@ -86,49 +90,43 @@ final class DeclaredTypesController
 
     public function get_item(WP_REST_Request $request): WP_REST_Response
     {
-        $item = $this->service->get(Narrow::string($request->get_param('slug')));
-
-        return $item === null
-            ? new WP_REST_Response(['error' => "{$this->noun} not found"], 404)
-            : new WP_REST_Response($item, 200);
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => new WP_REST_Response(
+            $this->service->get(Narrow::string($request->get_param('slug'))) ?? throw new NotFoundException("{$this->noun} not found"),
+            200,
+        ));
     }
 
     // POST alone covers create-or-update, keyed by the body's `slug`, same shape as menus.
     public function upsert_item(WP_REST_Request $request): WP_REST_Response
     {
-        $body = $request->get_json_params();
-        if (!is_array($body)) {
-            return new WP_REST_Response(['error' => 'Request body must include a string "slug" and an "args" object.'], 400);
-        }
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            $body = $request->get_json_params();
+            $slug = $body['slug'] ?? null;
+            $args = $body['args'] ?? null;
 
-        $slug = $body['slug'] ?? null;
-        $args = $body['args'] ?? null;
+            // A JSON array (`[1, 2]`) decodes to a PHP array too, but register_*() wants named keys.
+            // Not array_is_list(): Plugin Check reads it as WP 6.5+, Light supports 6.2.
+            if (!is_string($slug) || !is_array($args) || ($args !== [] && !is_string(array_key_first($args)))) {
+                throw new InvalidRequestException('Request body must include a string "slug" and an "args" object.');
+            }
 
-        // A JSON array (`[1, 2]`) decodes to a PHP array too, but register_*() wants named keys.
-        // Not array_is_list(): Plugin Check reads it as WP 6.5+, Light supports 6.2.
-        if (!is_string($slug) || !is_array($args) || ($args !== [] && !is_string(array_key_first($args)))) {
-            return new WP_REST_Response(['error' => 'Request body must include a string "slug" and an "args" object.'], 400);
-        }
+            $expectedRevision = Revision::expected($body['expectedRevision'] ?? null);
 
-        // Same reasoning as MenuController: a malformed expectedRevision must never be read as absent.
-        $expectedRevision = $body['expectedRevision'] ?? null;
-        if ($expectedRevision !== null && !is_string($expectedRevision)) {
-            return new WP_REST_Response(['error' => 'If present, "expectedRevision" must be a string.'], 400);
-        }
-
-        /** @var array<string, mixed> $args */
-        return $this->mapServiceExceptions(
-            fn(): WP_REST_Response => new WP_REST_Response($this->service->upsert($slug, $args, $expectedRevision), 200),
-            self::STATUSES,
-        );
+            /** @var array<string, mixed> $args */
+            return new WP_REST_Response($this->service->upsert($slug, $args, $expectedRevision), 200);
+        }, self::STATUSES);
     }
 
     public function delete_item(WP_REST_Request $request): WP_REST_Response
     {
         $slug = Narrow::string($request->get_param('slug'));
 
-        return $this->service->delete($slug)
-            ? new WP_REST_Response(['deleted' => true, 'slug' => $slug], 200)
-            : new WP_REST_Response(['error' => "{$this->noun} not found"], 404);
+        return $this->mapServiceExceptions(function () use ($slug): WP_REST_Response {
+            if (!$this->service->delete($slug)) {
+                throw new NotFoundException("{$this->noun} not found");
+            }
+
+            return new WP_REST_Response(['deleted' => true, 'slug' => $slug], 200);
+        });
     }
 }

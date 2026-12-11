@@ -23,8 +23,8 @@ class ComposerRunnerRunTest extends TestCase
     {
         parent::setUp();
         $this->dir = sys_get_temp_dir() . '/loopress-composer-run-' . uniqid() . '/';
-        mkdir($this->dir, 0777, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
-        file_put_contents($this->dir . 'composer.json', '{"name":"loopress/test","require":{}}'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        mkdir($this->dir, 0777, true);
+        file_put_contents($this->dir . 'composer.json', '{"name":"loopress/test","require":{}}');
 
         $this->environment = $this->createMock(LoopressEnvironment::class);
         $this->environment->method('getLoopressDir')->willReturn($this->dir);
@@ -49,7 +49,7 @@ class ComposerRunnerRunTest extends TestCase
 
     public function test_a_failing_command_reports_its_exit_code(): void
     {
-        file_put_contents($this->dir . 'composer.json', '{not json'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        file_put_contents($this->dir . 'composer.json', '{not json');
 
         $result = $this->runner->run(['validate']);
 
@@ -59,14 +59,14 @@ class ComposerRunnerRunTest extends TestCase
     public function test_the_process_environment_is_restored_and_the_lock_released_afterwards(): void
     {
         $original = getenv('COMPOSER_HOME');
-        putenv('COMPOSER_HOME=/before/composer'); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+        putenv('COMPOSER_HOME=/before/composer');
         $home = getenv('HOME');
 
         $this->runner->run(['validate'], ['--no-check-publish' => true]);
 
         $this->assertSame('/before/composer', getenv('COMPOSER_HOME'));
         $this->assertSame($home, getenv('HOME'));
-        putenv($original === false ? 'COMPOSER_HOME' : "COMPOSER_HOME={$original}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+        putenv($original === false ? 'COMPOSER_HOME' : "COMPOSER_HOME={$original}");
 
         // A second operation can take the lock again.
         $this->assertSame(0, $this->runner->run(['validate'], ['--no-check-publish' => true])['exit_code']);
@@ -92,7 +92,7 @@ class ComposerRunnerRunTest extends TestCase
 
     public function test_a_second_operation_while_one_runs_is_refused(): void
     {
-        $held = fopen($this->dir . '.loopress.lock', 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        $held = fopen($this->dir . '.loopress.lock', 'c');
         $this->assertNotFalse($held);
         flock($held, LOCK_EX);
 
@@ -102,7 +102,7 @@ class ComposerRunnerRunTest extends TestCase
         } catch (ConcurrentOperationException $e) {
             $this->assertStringContainsString('Another Composer operation', $e->getMessage());
         } finally {
-            fclose($held); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            fclose($held);
         }
     }
 }

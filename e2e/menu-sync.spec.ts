@@ -47,7 +47,7 @@ async function fetchMenuItems(request: APIRequestContext, wp: WpCredentials, men
 }
 
 function menuFile(slug: string, name: string, items: unknown[]): string {
-  return JSON.stringify({items, name, slug, warnings: []})
+  return JSON.stringify({items, name, slug})
 }
 
 // These tests share one site: what an earlier test removed or edited there leaves the resource

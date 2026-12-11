@@ -17,7 +17,7 @@ class HooksDirectoryTest extends TestCase
         parent::setUp();
 
         $this->tmpDir = sys_get_temp_dir() . '/loopress-hooks-test-' . uniqid();
-        mkdir($this->tmpDir, 0755, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+        mkdir($this->tmpDir, 0755, true);
 
         if (!defined('WP_CONTENT_DIR')) {
             define('WP_CONTENT_DIR', $this->tmpDir);
@@ -64,11 +64,11 @@ class HooksDirectoryTest extends TestCase
     {
         $dir = new HooksDirectory();
         $dir->ensureExists();
-        file_put_contents($this->hooksPath() . 'index.php', 'custom'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        file_put_contents($this->hooksPath() . 'index.php', 'custom');
 
         $dir->ensureExists();
 
-        $this->assertSame('custom', file_get_contents($this->hooksPath() . 'index.php')); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $this->assertSame('custom', file_get_contents($this->hooksPath() . 'index.php'));
     }
 
     // ── write / read ─────────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ class HooksDirectoryTest extends TestCase
     {
         $dir = new HooksDirectory();
         $dir->write('content/filters', '<?php');
-        file_put_contents($dir->filePath('content/index'), '<?php // not a hook file'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+        file_put_contents($dir->filePath('content/index'), '<?php // not a hook file');
 
         $this->assertSame(['content/filters'], $dir->listSlugs());
     }
