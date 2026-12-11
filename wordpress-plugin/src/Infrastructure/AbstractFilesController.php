@@ -368,9 +368,7 @@ abstract class AbstractFilesController
         // output there corrupts every REST response site-wide.
         $sideEffect = ClassScanner::firstTopLevelSideEffect($content);
         if ($sideEffect === 'T_FUNCTION') {
-            return new WP_REST_Response([
-                'error' => 'A function outside the class: make it a method (static if needed).',
-            ], 400);
+            throw new InvalidRequestException('A function outside the class: make it a method (static if needed).');
         }
         if ($sideEffect !== null) {
             throw new InvalidRequestException(
