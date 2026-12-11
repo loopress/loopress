@@ -12,7 +12,9 @@ import {restGet, uniqueSlug} from './helpers/rest.js'
 
 type Config = {projects: {e2e: {environments: Record<string, Record<string, string>>}}}
 
-const OUTSIDE_CI = {CI: '', GITHUB_ACTIONS: ''}
+// ci-info, behind the CLI's CI detection, skips every provider check when CI is "false": no
+// GITHUB_ACTIONS, GITLAB_CI or other variable inherited from the runner can authorize --yes.
+const OUTSIDE_CI = {CI: 'false'}
 
 function writeCpt(projectDir: string, slug: string, label: string): void {
   mkdirSync(join(projectDir, 'cpt'), {recursive: true})
