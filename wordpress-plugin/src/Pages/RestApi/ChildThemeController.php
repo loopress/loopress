@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Pages\RestApi;
 
 use Loopress\Infrastructure\AbstractFilesDirectory;
+use Loopress\Infrastructure\FileWriteException;
 use Loopress\Infrastructure\Filters;
 use Loopress\Infrastructure\Narrow;
 use Loopress\Pages\Frontend\ChildThemeStyles;
@@ -258,7 +259,7 @@ final class ChildThemeController
         // Local lock file next to the themes, not a remote URL; flock() needs a real stream handle.
         $lock = fopen("{$this->themeRoot}/.{$child}.lock", 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
         if ($lock === false || !flock($lock, LOCK_EX)) {
-            throw new \RuntimeException(esc_html("Failed to lock the child theme {$child} for writing."));
+            throw new FileWriteException(esc_html("Failed to lock the child theme {$child} for writing."));
         }
 
         try {
@@ -272,7 +273,7 @@ final class ChildThemeController
 
             $this->swap($staging, $live, $old);
         } catch (\Throwable $e) {
-            throw new \RuntimeException(esc_html("Failed to write the child theme {$child}: " . $e->getMessage()));
+            throw new FileWriteException(esc_html("Failed to write the child theme {$child}: " . $e->getMessage()));
         } finally {
             flock($lock, LOCK_UN);
             fclose($lock); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose

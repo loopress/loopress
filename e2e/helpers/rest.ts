@@ -7,7 +7,8 @@ import type {WpCredentials} from './environment.js'
 // Basic auth with the app password: the same auth path the CLI's WpClient uses, so a REST
 // assertion here sees exactly what the CLI would (see the requestUtils fixture's comment).
 export function authHeader(wp: WpCredentials): string {
-  return `Basic ${Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')}`
+  const credentials = Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')
+  return `Basic ${credentials}`
 }
 
 export function restGet(request: APIRequestContext, wp: WpCredentials, path: string): Promise<APIResponse> {

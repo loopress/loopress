@@ -12,6 +12,13 @@ export default [
         },
     },
     {
+        // Local and CI build scripts run git and composer from the developer's own PATH.
+        files: ['scripts/**'],
+        rules: {
+            'sonarjs/no-os-command-from-path': 'off',
+        },
+    },
+    {
         // Test doubles stand in for loosely typed WordPress globals and components.
         files: ['frontend/**/*.test.{ts,tsx}', 'frontend/wp-mocks.tsx', 'frontend/test-setup.ts'],
         rules: {

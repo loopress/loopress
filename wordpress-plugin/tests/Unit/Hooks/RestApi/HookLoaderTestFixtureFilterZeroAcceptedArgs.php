@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Hooks\RestApi;
 
 use Loopress\Hooks\Attribute\Filter;
+use Loopress\Tests\Stubs\FixtureException;
 
 final class HookLoaderTestFixtureFilterZeroAcceptedArgs
 {
@@ -14,6 +15,6 @@ final class HookLoaderTestFixtureFilterZeroAcceptedArgs
     #[Filter('some_filter', acceptedArgs: 0)]
     public function tweak(): string
     {
-        throw new \RuntimeException('boom');
+        throw new FixtureException('boom');
     }
 }

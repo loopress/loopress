@@ -14,6 +14,8 @@ export default [
       // scripts/check-cli-commands.mjs, Head.astro). Turning them into `(?:...)` is safe only
       // after checking each caller does not index the match by position.
       "regexp/no-unused-capturing-group": "warn",
+      // Destructuring a key out to drop it from `...rest` is intentional (astro.config.mjs).
+      "no-unused-vars": ["error", { ignoreRestSiblings: true }],
     },
   },
   {

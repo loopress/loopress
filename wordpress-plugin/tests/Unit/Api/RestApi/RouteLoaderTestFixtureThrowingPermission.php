@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Api\RestApi;
 
+use Loopress\Tests\Stubs\FixtureException;
 use WP_REST_Request;
 
 final class RouteLoaderTestFixtureThrowingPermission
@@ -16,6 +17,6 @@ final class RouteLoaderTestFixtureThrowingPermission
 
     public function permission(WP_REST_Request $request): bool
     {
-        throw new \RuntimeException('boom');
+        throw new FixtureException('boom');
     }
 }

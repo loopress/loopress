@@ -88,28 +88,16 @@ describe('ConfigPanel', () => {
         expect(screen.queryByText('Editor')).toBeNull();
     });
 
-    test('lists every taxonomy with its source and the post types it attaches to', async () => {
+    test.each([
+        ['every taxonomy with the post types it attaches to', 'Genres', 'book, post', 'lps taxonomy pull'],
+        ['the registered meta keys, an ACF field of the same name flagged', 'isbn', 'ACF field', 'lps meta pull'],
+        ['every role with its user count', 'Client editor', '5', 'lps role pull'],
+    ])('lists %s', async (_label, name, detail, command) => {
         render(<ConfigPanel />, { wrapper });
 
-        expect(await screen.findByText('Genres')).toBeInTheDocument();
-        expect(screen.getByText('book, post')).toBeInTheDocument();
-        expect(screen.getByText('lps taxonomy pull')).toBeInTheDocument();
-    });
-
-    test('lists the registered meta keys, an ACF field of the same name flagged for information', async () => {
-        render(<ConfigPanel />, { wrapper });
-
-        expect(await screen.findByText('isbn')).toBeInTheDocument();
-        expect(screen.getByText('ACF field')).toBeInTheDocument();
-        expect(screen.getByText('lps meta pull')).toBeInTheDocument();
-    });
-
-    test('lists every role with its source and user count', async () => {
-        render(<ConfigPanel />, { wrapper });
-
-        expect(await screen.findByText('Client editor')).toBeInTheDocument();
-        expect(screen.getByText('5')).toBeInTheDocument();
-        expect(screen.getByText('lps role pull')).toBeInTheDocument();
+        expect(await screen.findByText(name)).toBeInTheDocument();
+        expect(screen.getByText(detail)).toBeInTheDocument();
+        expect(screen.getByText(command)).toBeInTheDocument();
     });
 
     test("shows the endpoint's own reason as a note, not an error, when a plugin isn't active", async () => {

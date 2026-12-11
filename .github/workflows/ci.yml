@@ -70,6 +70,35 @@ jobs:
         working-directory: mcp
         run: pnpm test
 
+  # The packages no other job lints. Sonar reads them too: a rule ESLint shares with Sonar
+  # fails here, on the PR, instead of piling up as Sonar issues.
+  lint:
+    name: Lint (website, documentation, e2e)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm and Node.js
+        uses: pnpm/setup@v2
+        with:
+          runtime: node@24
+          cache: true
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @loopress/website... --filter @loopress/documentation... --filter loopress...
+
+      - name: Lint website
+        working-directory: website
+        run: pnpm lint
+
+      - name: Lint documentation
+        working-directory: documentation
+        run: pnpm lint
+
+      - name: Lint e2e
+        run: pnpm lint:e2e
+
   cli-e2e:
     name: CLI:E2E tests (Playwright ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest

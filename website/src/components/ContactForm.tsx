@@ -118,7 +118,11 @@ export default function ContactForm({
             <FormItem>
               <FormLabel>Message</FormLabel>
               <FormControl>
-                <Textarea placeholder="How many sites, which host, what you use today..." rows={6} {...field} />
+                <Textarea
+                  placeholder="How many sites, which host, what you use today..."
+                  rows={6}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

@@ -9,7 +9,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Loopress\\Tests\\": "tests/"
+            "Loopress\\Tests\\": "tests/",
+            "Loopress\\PHPStan\\": "phpstan/"
         }
     },
     "authors": [

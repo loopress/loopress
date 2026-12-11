@@ -6,6 +6,7 @@ namespace Loopress\Blocks\Infrastructure;
 
 use Loopress\Infrastructure\AbstractFilesDirectory;
 use Loopress\Infrastructure\DirectoryGuard;
+use Loopress\Infrastructure\FileWriteException;
 use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -147,7 +148,7 @@ final readonly class BlocksDirectory
             }
             $this->filesystem->remove($staging);
 
-            throw new \RuntimeException(esc_html("Failed to write block {$slug}: " . $e->getMessage()));
+            throw new FileWriteException(esc_html("Failed to write block {$slug}: " . $e->getMessage()));
         }
 
         $this->filesystem->remove($backup);

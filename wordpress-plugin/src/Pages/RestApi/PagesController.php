@@ -7,6 +7,7 @@ namespace Loopress\Pages\RestApi;
 use Loopress\Infrastructure\AbstractFilesDirectory;
 use Loopress\Infrastructure\Filters;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Pages\Exception\PageNotFoundException;
 use Loopress\Pages\ManagedPage;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_Post;
@@ -292,7 +293,7 @@ final class PagesController
     {
         $post = get_post($id);
         if (!$post instanceof WP_Post) {
-            throw new \RuntimeException(esc_html("Page {$id} not found"));
+            throw new PageNotFoundException(esc_html("Page {$id} not found"));
         }
 
         return [

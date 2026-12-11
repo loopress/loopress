@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\RestApi;
 
+use Loopress\Tests\Stubs\FixtureException;
 use PHPUnit\Framework\TestCase;
 use WP_REST_Response;
 
@@ -64,7 +65,7 @@ class MapsServiceExceptionsTest extends TestCase
     {
         $response = $this->subject()->run(
             function (): WP_REST_Response {
-                throw new \RuntimeException('boom');
+                throw new FixtureException('boom');
             },
             [\DomainException::class => 409],
         );
@@ -76,7 +77,7 @@ class MapsServiceExceptionsTest extends TestCase
     public function test_a_runtime_exception_falls_through_to_500_even_with_no_status_map(): void
     {
         $response = $this->subject()->run(function (): WP_REST_Response {
-            throw new \RuntimeException('bare');
+            throw new FixtureException('bare');
         });
 
         $this->assertSame(500, $response->status);

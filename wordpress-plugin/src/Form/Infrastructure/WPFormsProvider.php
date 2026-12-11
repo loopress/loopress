@@ -6,6 +6,7 @@ namespace Loopress\Form\Infrastructure;
 
 use Loopress\Form\Contract\FormProvider;
 use Loopress\Form\Exception\FormNotificationException;
+use Loopress\Form\Exception\FormProviderException;
 use Loopress\Infrastructure\Narrow;
 use Loopress\RestApi\SyncSanitizer;
 
@@ -55,12 +56,12 @@ final class WPFormsProvider implements FormProvider
         // performs internally for its "outside builder" case.
         $formId = wpforms()->form->add($this->extractTitle($data), [], []);
         if ($formId === false || $formId === 0) {
-            throw new \RuntimeException('Failed to create the WPForms form.');
+            throw new FormProviderException('Failed to create the WPForms form.');
         }
 
         $data['id'] = $formId;
         if (wpforms()->form->update($formId, $data) === false) {
-            throw new \RuntimeException('Failed to save the new WPForms form\'s content.');
+            throw new FormProviderException('Failed to save the new WPForms form\'s content.');
         }
 
         return $this->get($formId) ?? array_merge($data, ['id' => $formId]);
@@ -80,7 +81,7 @@ final class WPFormsProvider implements FormProvider
         $data = $this->sanitizeFormData($data, $existing);
         $data['id'] = $id;
         if (wpforms()->form->update($id, $data) === false) {
-            throw new \RuntimeException('Failed to update the WPForms form.');
+            throw new FormProviderException('Failed to update the WPForms form.');
         }
 
         return $this->get($id);
@@ -93,7 +94,7 @@ final class WPFormsProvider implements FormProvider
         }
 
         if (wpforms()->form->delete([$id]) === false) {
-            throw new \RuntimeException('Failed to delete the WPForms form.');
+            throw new FormProviderException('Failed to delete the WPForms form.');
         }
 
         return true;

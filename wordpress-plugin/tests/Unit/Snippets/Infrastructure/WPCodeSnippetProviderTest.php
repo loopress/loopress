@@ -42,7 +42,7 @@ class WPCodeSnippetProviderTest extends TestCase
     // follow the same principle: they must land in the same storage WPCode's own
     // admin UI reads from.
 
-    public function test_update_snippet_does_not_touch_type_taxonomy_when_type_is_omitted(): void
+    public function test_update_snippet_does_not_touch_type_or_tags_when_both_are_omitted(): void
     {
         $this->stubExistingSnippet(6);
 
@@ -332,16 +332,6 @@ class WPCodeSnippetProviderTest extends TestCase
             ->with(6, ['php', 'utility'], 'wpcode_tags');
 
         $this->service->updateSnippet(6, new SnippetData(tags: ['php', 'utility']));
-        $this->addToAssertionCount(1);
-    }
-
-    public function test_update_snippet_does_not_touch_tags_when_omitted(): void
-    {
-        $this->stubExistingSnippet(6);
-
-        Functions\expect('wp_set_post_terms')->never();
-
-        $this->service->updateSnippet(6, new SnippetData(name: 'New title'));
         $this->addToAssertionCount(1);
     }
 

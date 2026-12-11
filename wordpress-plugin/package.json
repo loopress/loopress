@@ -8,7 +8,7 @@
     "dev:light": "wp-scripts start frontend/light/index.tsx",
     "dev:full": "wp-scripts start frontend/full/index.tsx",
     "type-check": "tsc --noEmit",
-    "lint": "eslint frontend",
+    "lint": "eslint frontend scripts",
     "test": "vitest run",
     "pack:light": "pnpm run prebuild && node scripts/build-flavor.cjs light",
     "pack:full": "pnpm run prebuild && node scripts/build-flavor.cjs full",

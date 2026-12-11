@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Acf\Service;
 
+use Loopress\Acf\Exception\AcfException;
 use Loopress\Acf\Exception\StaleAcfRevisionException;
 use Loopress\Infrastructure\Narrow;
 use Loopress\RestApi\SyncSanitizer;
@@ -83,7 +84,7 @@ class AcfService
 
         $key = $data['key'] ?? null;
         if (!is_string($key) || $key === '') {
-            throw new \RuntimeException('Missing or invalid "key" in the ACF object payload.');
+            throw new AcfException('Missing or invalid "key" in the ACF object payload.');
         }
 
         if ($expectedRevision !== null) {
@@ -310,7 +311,7 @@ class AcfService
     private function requireRegisteredType(string $postType): void
     {
         if (acf_get_internal_post_type_instance($postType) === false) {
-            throw new \RuntimeException(esc_html(
+            throw new AcfException(esc_html(
                 "The \"{$postType}\" ACF object type is not registered on this site. If this is an options page, make sure it was added with acf_add_options_page()."
             ));
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Options\Service;
 
+use Loopress\Options\Exception\OptionWriteException;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
 use Loopress\Options\Exception\StaleOptionRevisionException;
@@ -728,7 +729,7 @@ class OptionsService
 
         $result = $this->getOption($name);
         if ($result === null) {
-            throw new \RuntimeException(esc_html("Failed to write option \"{$name}\"."));
+            throw new OptionWriteException(esc_html("Failed to write option \"{$name}\"."));
         }
 
         return $result;

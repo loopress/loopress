@@ -110,7 +110,7 @@ class SnapshotStore
             'payload'      => $encoded['payload'],
         ]);
         if ($inserted === false) {
-            throw new \RuntimeException('The snapshot could not be stored'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
+            throw new SnapshotStoreException('The snapshot could not be stored'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
         }
         $id = (int) $wpdb->insert_id;
 
@@ -184,7 +184,7 @@ class SnapshotStore
             ? $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE site_url = %s', $table, home_url()) ?? '') // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepare() answers null only on a bad placeholder count, query() wants a string
             : $wpdb->query($wpdb->prepare('DELETE FROM %i WHERE site_url = %s AND resource = %s', $table, home_url(), $kind) ?? ''); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- see above
         if ($deleted === false) {
-            throw new \RuntimeException('The snapshots could not be deleted'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
+            throw new SnapshotStoreException('The snapshots could not be deleted'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
         }
 
         return Narrow::int($deleted);

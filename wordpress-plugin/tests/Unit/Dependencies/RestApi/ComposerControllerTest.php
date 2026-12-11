@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Dependencies\RestApi;
 
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\Exception\ConcurrentOperationException;
+use Loopress\Dependencies\Exception\UnmanagedPackageException;
 use Loopress\Dependencies\RestApi\ComposerController;
 use Loopress\Dependencies\Service\ComposerService;
+use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use WP_REST_Request;
 
 class ComposerControllerTest extends TestCase
 {
@@ -288,7 +288,7 @@ class ComposerControllerTest extends TestCase
     {
         $collisions = [['slug' => 'woocommerce', 'type' => 'plugin', 'path' => '/x', 'installedVersion' => '']];
         $this->composerService->method('sync')
-            ->willThrowException(new \Loopress\Dependencies\Exception\UnmanagedPackageException($collisions));
+            ->willThrowException(new UnmanagedPackageException($collisions));
         $response = $this->controller->sync(RestRequest::with(['intent' => ['plugins' => ['woocommerce' => '9.4.2']]]));
         $this->assertSame(422, $response->status);
         $this->assertSame('unmanaged_plugins_present', self::at($response->data, 'error'));
@@ -309,14 +309,14 @@ class ComposerControllerTest extends TestCase
     public function test_get_json_returns_404_when_missing(): void
     {
         $this->composerService->method('getJson')->willReturn(null);
-        $response = $this->controller->get_json(new WP_REST_Request());
+        $response = $this->controller->get_json();
         $this->assertSame(404, $response->status);
     }
 
     public function test_get_json_returns_200_with_composer_json(): void
     {
         $this->composerService->method('getJson')->willReturn('{"name":"demo/site"}');
-        $response = $this->controller->get_json(new WP_REST_Request());
+        $response = $this->controller->get_json();
         $this->assertSame(200, $response->status);
         $this->assertSame('{"name":"demo/site"}', self::at($response->data, 'composerJson'));
     }
@@ -336,7 +336,7 @@ class ComposerControllerTest extends TestCase
     public function test_repair_returns_200_on_success(): void
     {
         $this->composerService->method('repair')->willReturn('Done.');
-        $response = $this->controller->repair(new WP_REST_Request());
+        $response = $this->controller->repair();
         $this->assertSame(200, $response->status);
     }
 
@@ -346,7 +346,7 @@ class ComposerControllerTest extends TestCase
     {
         $data = ['php_version' => '8.2.0', 'platform_php' => '8.2.0', 'issues' => []];
         $this->composerService->method('getDiagnostics')->willReturn($data);
-        $response = $this->controller->get_diagnostics(new WP_REST_Request());
+        $response = $this->controller->get_diagnostics();
         $this->assertSame(200, $response->status);
         $this->assertSame($data, $response->data);
     }
@@ -357,7 +357,7 @@ class ComposerControllerTest extends TestCase
     {
         $data = [['name' => 'vendor/pkg', 'version' => '1.0.0', 'latest' => '1.1.0']];
         $this->composerService->method('getOutdated')->willReturn($data);
-        $response = $this->controller->get_outdated(new WP_REST_Request());
+        $response = $this->controller->get_outdated();
         $this->assertSame(200, $response->status);
         $this->assertSame($data, $response->data);
     }
@@ -366,7 +366,7 @@ class ComposerControllerTest extends TestCase
     {
         $this->composerService->method('getOutdated')
             ->willThrowException(new \RuntimeException('Outdated check failed.'));
-        $response = $this->controller->get_outdated(new WP_REST_Request());
+        $response = $this->controller->get_outdated();
         $this->assertSame(500, $response->status);
     }
 
@@ -374,7 +374,7 @@ class ComposerControllerTest extends TestCase
     {
         $this->composerService->method('getOutdated')
             ->willThrowException(new ConcurrentOperationException('Another Composer operation is already running.'));
-        $response = $this->controller->get_outdated(new WP_REST_Request());
+        $response = $this->controller->get_outdated();
         $this->assertSame(409, $response->status);
     }
 
@@ -384,7 +384,7 @@ class ComposerControllerTest extends TestCase
     {
         $data = ['advisories' => [], 'abandoned' => []];
         $this->composerService->method('audit')->willReturn($data);
-        $response = $this->controller->get_audit(new WP_REST_Request());
+        $response = $this->controller->get_audit();
         $this->assertSame(200, $response->status);
     }
 
@@ -392,7 +392,7 @@ class ComposerControllerTest extends TestCase
     {
         $this->composerService->method('audit')
             ->willThrowException(new \RuntimeException('Audit failed.'));
-        $response = $this->controller->get_audit(new WP_REST_Request());
+        $response = $this->controller->get_audit();
         $this->assertSame(500, $response->status);
     }
 
@@ -401,7 +401,7 @@ class ComposerControllerTest extends TestCase
     public function test_fix_platform_returns_200_on_success(): void
     {
         $this->composerService->method('fixPlatform');
-        $response = $this->controller->fix_platform(new WP_REST_Request());
+        $response = $this->controller->fix_platform();
         $this->assertSame(200, $response->status);
         $this->assertArrayHasKey('php_version', self::arrayAt($response->data));
     }

@@ -6,6 +6,11 @@ includes:
     - vendor/phpstan/phpstan-phpunit/extension.neon
     - vendor/phpstan/phpstan-phpunit/rules.neon
 
+# Sonar rules PHPStan has no built-in check for, so they fail locally and in CI first.
+rules:
+    - Loopress\PHPStan\NoGenericExceptionRule
+    - Loopress\PHPStan\NoNestedTernaryRule
+
 parameters:
     level: 10
     strictRules:
@@ -64,10 +69,6 @@ parameters:
           path: tests/*
         - message: '#^Access to an undefined property WP_Admin_Bar::\$nodes\.$#'
           path: tests/*
-
-        # Route fixtures are read through reflection (verb methods, attributes), never called.
-        - identifier: method.unused
-          path: tests/Unit/*/RestApi/*Fixture*.php
 
         # The stub types wpdb::prepare()'s query as literal-string, but a table name is always
         # interpolated from $wpdb (`{$wpdb->posts}`), and an IN list is a generated run of %s
