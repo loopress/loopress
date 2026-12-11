@@ -36,9 +36,12 @@ lps composer push
 
 | Flag | Description |
 |------|-------------|
-| `--dry-run` / `-d` | Show what would be sent without making any changes |
+| `--dry-run` / `-d` | Show what would be sent, and the libraries it would remove, without making any changes |
+| `--yes` / `-y` | Confirm the removal of libraries without asking |
 
-Only `require` is sent to a remote site. `require-dev` is added for the `local` environment only, like `composer install --no-dev` on a production server. Only the libraries are sent: the plugins and themes already on the site, declared in `loopress.json`, are left as they are.
+Only `require` is sent to a remote site. `require-dev` is sent for the `local` environment only, like `composer install --no-dev` on a production server, and the site keeps it as `require-dev`: a pull gives it back there, never merged into `require`.
+
+The push reads the site's `composer.json` first and lists the libraries it will remove (the ones the site has and your file no longer declares), in a dry run too. It asks for confirmation before removing any, in a terminal; without one, it stops unless you pass `--yes`. A `composer.json` with no `require` key while the site has libraries is refused, naming the key: a misspelled `require` would otherwise remove them all. To remove every library on purpose, write `"require": {}`. Only the libraries are sent: the plugins and themes already on the site, declared in `loopress.json`, are left as they are.
 
 The server always resolves `composer.json` itself, against its own Packagist and WPackagist repositories. It never installs from an uploaded `composer.lock`: a hand-crafted lock could point package downloads at arbitrary hosts, so the plugin stays the sole authority on where dependencies come from. Pin exact versions in `composer.json` if you need a specific build.
 

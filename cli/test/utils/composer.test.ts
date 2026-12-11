@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {
   assertNoWpackagist,
+  droppedLibraries,
   librariesIntent,
   readComposerJson,
   readComposerLock,
@@ -101,8 +102,22 @@ describe('composer utils', () => {
     }
 
     it('installs require-dev only when asked', () => {
-      expect(requireToInstall(composerJson, false)).toEqual(composerJson.require)
-      expect(requireToInstall(composerJson, true)).toEqual({...composerJson.require, ...composerJson['require-dev']})
+      expect(requireToInstall(composerJson, false)).toEqual({dev: {}, require: composerJson.require})
+      expect(requireToInstall(composerJson, true)).toEqual({dev: composerJson['require-dev'], require: composerJson.require})
+    })
+  })
+
+  describe('droppedLibraries', () => {
+    const site = JSON.stringify({require: {'a/a': '1', 'composer/installers': '2', 'wpackagist-plugin/p': '*'}, 'require-dev': {'b/b': '1'}})
+
+    it('lists the site libraries the local file no longer declares', () => {
+      expect(droppedLibraries(site, {require: {}}, false)).toEqual(['a/a'])
+      expect(droppedLibraries(site, {require: {}}, true)).toEqual(['a/a', 'b/b'])
+      expect(droppedLibraries(site, {require: {'a/a': '1'}}, false)).toEqual([])
+    })
+
+    it('is empty when the site file cannot be read', () => {
+      expect(droppedLibraries('not json', {require: {}}, false)).toEqual([])
     })
   })
 

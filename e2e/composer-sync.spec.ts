@@ -45,7 +45,7 @@ test('pushes composer.json with no lock file, and the package is actually instal
   )
   rmSync(join(projectDir, 'composer.lock'), {force: true})
 
-  const result = await runCli(['composer', 'push'])
+  const result = await runCli(['composer', 'push', '--yes'])
 
   expect(result.exitCode).toBe(0)
   expect(result.stdout).toContain('completed on the server')
@@ -87,7 +87,7 @@ test('a fresh `composer init` scaffold pushes', async ({runCli}) => {
   const initResult = await runCli(['composer', 'init'])
   expect(initResult.exitCode, initResult.stderr).toBe(0)
 
-  const pushResult = await runCli(['composer', 'push'])
+  const pushResult = await runCli(['composer', 'push', '--yes'])
   expect(pushResult.exitCode, pushResult.stderr || pushResult.stdout).toBe(0)
 })
 
@@ -109,7 +109,7 @@ test(String.raw`a real composer push preserves the LoopressLib\ autoload entry t
   )
   rmSync(join(projectDir, 'composer.lock'), {force: true})
 
-  const pushResult = await runCli(['composer', 'push'])
+  const pushResult = await runCli(['composer', 'push', '--yes'])
   expect(pushResult.exitCode, pushResult.stderr).toBe(0)
 
   const jsonResponse = await request.get(`${wp.url}/wp-json/loopress/v1/composer/json`, {
@@ -200,4 +200,38 @@ test('a push of a Composer plugin other than composer/installers is refused and 
     const cleanup = await push({'psr/log': '^3.0'})
     expect(cleanup.exitCode, cleanup.stderr).toBe(0)
   }
+})
+
+// On a local environment `require-dev` goes to the site as its own section: a pull gives it back
+// under `require-dev`, never merged into `require` (which a push to production would install).
+test('require-dev pushed to a local site comes back under require-dev on a pull', async ({projectDir, runCli}) => {
+  const original = {name: 'loopress/e2e-dev', require: {'psr/log': '^3.0'}, 'require-dev': {'psr/container': '^2.0'}}
+  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify(original))
+  rmSync(join(projectDir, 'composer.lock'), {force: true})
+
+  const push = await runCli(['composer', 'push', '--yes'])
+  expect(push.exitCode, push.stderr).toBe(0)
+
+  const pull = await runCli(['composer', 'pull', '--overwrite'])
+  expect(pull.exitCode, pull.stderr).toBe(0)
+  const pulled = JSON.parse(readFileSync(join(projectDir, 'composer.json'), 'utf8')) as {require: Record<string, string>; 'require-dev': Record<string, string>}
+  expect(Object.keys(pulled['require-dev'])).toEqual(['psr/container'])
+  expect(Object.keys(pulled.require)).not.toContain('psr/container')
+})
+
+// A misspelled `require` used to remove every library without a word.
+test('a composer.json with a misspelled require is refused while the site has libraries, and a removal is listed', async ({projectDir, runCli}) => {
+  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({name: 'loopress/e2e-typo', require: {'psr/log': '^3.0', 'psr/container': '^2.0'}}))
+  rmSync(join(projectDir, 'composer.lock'), {force: true})
+  expect((await runCli(['composer', 'push', '--yes'])).exitCode).toBe(0)
+
+  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({name: 'loopress/e2e-typo', requre: {'psr/log': '^3.0'}}))
+  const typo = await runCli(['composer', 'push', '--yes'])
+  expect(typo.exitCode).not.toBe(0)
+  expect(typo.stderr).toContain('no "require" key')
+
+  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({name: 'loopress/e2e-typo', require: {'psr/log': '^3.0'}}))
+  const preview = await runCli(['composer', 'push', '--dry-run'])
+  expect(preview.exitCode, preview.stderr).toBe(0)
+  expect(preview.stdout).toContain('Would remove from the site: psr/container')
 })

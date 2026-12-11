@@ -61,28 +61,30 @@ class ComposerService
         }
     }
 
-    /** @return list<array{name: string, constraint: mixed, version: mixed}> */
+    // `require` then `require-dev` (a local push keeps it apart), each entry saying which.
+    /** @return list<array{name: string, constraint: mixed, version: mixed, dev: bool}> */
     public function getInstalled(): array
     {
         $this->ensureInitialized();
 
-        $json    = $this->environment->readComposerJson();
-        $require = $json['require'] ?? [];
-
-        if (!is_array($require) || $require === []) {
-            return [];
-        }
-
+        $json      = $this->environment->readComposerJson();
         $locked    = $this->getLockedVersions();
         $installed = [];
 
-        foreach ($require as $name => $constraint) {
-            $name        = (string) $name;
-            $installed[] = [
-                'name'       => $name,
-                'constraint' => $constraint,
-                'version'    => $locked[$name] ?? $constraint,
-            ];
+        foreach (['require' => false, 'require-dev' => true] as $section => $dev) {
+            $packages = $json[$section] ?? [];
+            if (!is_array($packages)) {
+                continue;
+            }
+            foreach ($packages as $name => $constraint) {
+                $name        = (string) $name;
+                $installed[] = [
+                    'name'       => $name,
+                    'constraint' => $constraint,
+                    'version'    => $locked[$name] ?? $constraint,
+                    'dev'        => $dev,
+                ];
+            }
         }
 
         return $installed;
@@ -343,7 +345,7 @@ class ComposerService
      * plugin-rendered composer.json against its own repositories instead. $clientLock is only
      * parsed, after the fact, to report which locked versions the server resolution moved.
      *
-     * @param array{libraries?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
+     * @param array{libraries?: array<string, string>, librariesDev?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
      * @return array{message: string, output: string, composerJson: string, composerLock: ?string, removed: list<string>, lockDrift: list<array{name: string, from: ?string, to: ?string}>}
      */
     public function sync(array $intent, ?string $clientLock, bool $force): array
@@ -354,7 +356,9 @@ class ComposerService
         $previousLock = $this->environment->readComposerLock();
 
         $rendered = $this->renderComposerJson($previousJson, $intent);
-        $staged   = $this->handleCollisions(Narrow::stringMap($rendered['require'] ?? []), $previousLock, $force);
+        // `require-dev` installs into the same directories as `require`: check both maps.
+        $newRequire = Narrow::stringMap($rendered['require'] ?? []) + Narrow::stringMap($rendered['require-dev'] ?? []);
+        $staged     = $this->handleCollisions($newRequire, $previousLock, $force);
 
         $previousLockedNames = $this->lockedPackageNames($previousLock);
 
@@ -445,11 +449,11 @@ class ComposerService
     /**
      * Rebuild composer.json from the plugin-owned scaffold plus the intent. Each intent section
      * is authoritative for its namespace: a present `plugins` replaces every wpackagist-plugin/*
-     * require, a present `libraries` replaces every non-wpackagist require, an omitted section
+     * require, a present `libraries` replaces every non-wpackagist require, a present `librariesDev` replaces `require-dev`, an omitted section
      * leaves that namespace as it was. `latest` is a friendly alias for the `*` constraint.
      *
      * @param array<string, mixed> $current
-     * @param array{libraries?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
+     * @param array{libraries?: array<string, string>, librariesDev?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
      * @return array<string, mixed>
      */
     private function renderComposerJson(array $current, array $intent): array
@@ -470,6 +474,14 @@ class ComposerService
 
         $require = $this->applyWpackagistSection($require, $intent['plugins'] ?? null, 'wpackagist-plugin/');
         $require = $this->applyWpackagistSection($require, $intent['themes'] ?? null, 'wpackagist-theme/');
+
+        // `librariesDev` is the whole `require-dev` map: sent by a local environment only, so a
+        // development library stays out of `require` and a pull gives it back where it was. The
+        // other sections carry it too (for a plugin from before `librariesDev`): take it out.
+        if (isset($intent['librariesDev'])) {
+            $require                = array_diff_key($require, $intent['librariesDev']);
+            $current['require-dev'] = $intent['librariesDev'];
+        }
 
         ksort($require);
 

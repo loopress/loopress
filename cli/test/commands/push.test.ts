@@ -194,7 +194,7 @@ describe('push', () => {
     await expect(cmd.run()).rejects.toThrow('Unknown resource "nope" in --only')
   })
 
-  it('delegates to every resource push, in dependency order, with the resolved env and --yes', async () => {
+  it('delegates to every resource push, in dependency order, with the resolved env and --production-confirmed', async () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
     const {cmd} = make({siteConfig: makeEnv('staging', 'https://staging.acme.com')})
 
@@ -202,7 +202,7 @@ describe('push', () => {
 
     expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(DELEGATED_IDS.length)
     for (const [index, commandId] of DELEGATED_IDS.entries()) {
-      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(index + 1, commandId, ['--env', 'staging', '--yes'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(index + 1, commandId, ['--env', 'staging', '--production-confirmed'])
     }
   })
 
@@ -212,17 +212,27 @@ describe('push', () => {
 
     await cmd.run()
 
-    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'staging', '--yes', '--dry-run'])
+    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'staging', '--production-confirmed', '--dry-run'])
   })
 
-  // --yes is always forwarded, so it must never stand in for --overwrite.
+  // --yes must never stand in for --overwrite.
   it('forwards --overwrite only when given', async () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
     await make().cmd.run()
-    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'staging', '--yes'])
+    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'staging', '--production-confirmed'])
 
-    await make({overwrite: true}).cmd.run()
-    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'staging', '--yes', '--overwrite'])
+    await make({overwrite: true, yes: true}).cmd.run()
+    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'staging', '--production-confirmed', '--yes', '--overwrite'])
+  })
+
+  // Confirming the target is not confirming what a step uninstalls or prunes.
+  it('forwards --yes only when given', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    await make().cmd.run()
+    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.some(([, argv]) => argv?.includes('--yes'))).toBe(false)
+
+    await make({yes: true}).cmd.run()
+    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'staging', '--production-confirmed', '--yes'])
   })
 
   it('reports success once every resource pushed', async () => {
@@ -654,7 +664,7 @@ describe('push', () => {
 
       expect(confirm).toHaveBeenCalledTimes(1)
       expect(confirm).toHaveBeenCalledWith({default: true, message: 'Push to production (https://acme.com)?'})
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'production', '--yes'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('plugin:push', ['--env', 'production', '--production-confirmed'])
     })
 
     it('aborts without delegating when declined', async () => {
