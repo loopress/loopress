@@ -7,7 +7,7 @@ import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {readdirTolerant} from '../../lib/readdir-tolerant.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, type MenuLocations} from '../../utils/menu-format.js'
+import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, menuFileProblem, type MenuLocations} from '../../utils/menu-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 // A menu literally slugged "menu-locations" would still collide, but that's far less likely
@@ -124,7 +124,9 @@ export default class Push extends PushCommand {
       const recordSlug = getMenuSlug(record)
       if (recordSlug === null) throw new Error('missing or invalid "slug"')
 
-      const recordItems = record.items ?? []
+      const problem = menuFileProblem(record)
+      if (problem !== null) throw new Error(problem)
+      const recordItems = record.items
       if (!Array.isArray(recordItems)) throw new Error('"items" must be an array')
 
       slug = recordSlug

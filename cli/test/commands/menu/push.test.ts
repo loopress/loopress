@@ -47,7 +47,7 @@ describe('menu push', () => {
       const post = vi.fn().mockResolvedValueOnce({items: [], name: 'Main', revision: 'rev-2', slug: 'main', warnings: []})
       cmd.wpClient = {get, post, put: vi.fn()}
       const file = join(dir, 'main.json')
-      writeFileSync(file, JSON.stringify({items: [{type: 'custom', url: '/x'}], name: 'Main', slug: 'main', warnings: []}))
+      writeFileSync(file, JSON.stringify({items: [{type: 'custom', url: '/x'}], name: 'Main', slug: 'main'}))
       const task = {output: ''}
 
       await cmd.pushMenuFile(file, task)
@@ -89,7 +89,7 @@ describe('menu push', () => {
       })
       cmd.wpClient = {get, post, put: vi.fn()}
       const file = join(dir, 'main.json')
-      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main', warnings: []}))
+      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main'}))
       const task = {output: ''}
 
       await cmd.pushMenuFile(file, task)
@@ -127,16 +127,30 @@ describe('menu push', () => {
       expect(cmd.failedCount).toBe(0)
     })
 
-    it('defaults a missing "items" to an empty array', async () => {
+    it('leaves out a menu whose "items" is misspelled instead of emptying it', async () => {
+      const {cmd, logs} = makeCmd()
+      const post = vi.fn()
+      const get = vi.fn()
+      cmd.wpClient = {get, post, put: vi.fn()}
+      const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({itmes: [{title: 'Home'}], name: 'Main', slug: 'main'}))
+
+      await cmd.pushMenuFile(file, {output: ''})
+
+      expect(get).not.toHaveBeenCalled()
+      expect(post).not.toHaveBeenCalled()
+      expect(logs.warn).toHaveBeenCalledWith(`Skipping "${file}": unknown key: "itmes" (a menu file holds "slug", "name" and "items")`)
+    })
+
+    it('still pushes an intentionally empty menu', async () => {
       const {cmd} = makeCmd()
       const get = vi.fn().mockRejectedValueOnce(notFoundError())
       const post = vi.fn().mockResolvedValueOnce({items: [], name: 'Main', revision: 'rev-1', slug: 'main', warnings: []})
       cmd.wpClient = {get, post, put: vi.fn()}
       const file = join(dir, 'main.json')
-      writeFileSync(file, JSON.stringify({name: 'Main', slug: 'main'}))
-      const task = {output: ''}
+      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main'}))
 
-      await cmd.pushMenuFile(file, task)
+      await cmd.pushMenuFile(file, {output: ''})
 
       expect(post).toHaveBeenCalledWith('loopress/v1/menus', {items: [], name: 'Main', slug: 'main'})
     })
