@@ -3,6 +3,7 @@ import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
+import {activeThemeStylesNote} from '../../utils/theme-styles-format.js'
 
 type PullTargetResult = {error?: string; label: string; status: 'failed' | 'pulled'}
 
@@ -30,6 +31,12 @@ export default class Pull extends LoopressCommand {
 
     const results: PullTargetResult[] = []
     await inSequence(PULL_TARGETS, async (target) => {
+      const note = target.commandId === 'theme:style:pull' ? await this.stylesNote() : undefined
+      if (note) {
+        this.log(`\n→ ${target.label}: ${note}`)
+        return
+      }
+
       this.log(`\n→ Pulling ${target.label}...`)
       try {
         await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, argv))
@@ -49,5 +56,14 @@ export default class Pull extends LoopressCommand {
     }
 
     return {results}
+  }
+
+  // A classic theme has no Global Styles to pull. The site unreachable: let the step report it.
+  private async stylesNote(): Promise<string | undefined> {
+    try {
+      return await activeThemeStylesNote(this.wp, [], 'pull')
+    } catch {
+      return undefined
+    }
   }
 }

@@ -45,6 +45,8 @@ export default class Pull extends LoopressCommand {
   private async pullLocations(basePath: string): Promise<void> {
     const file = join(basePath, `${LOCATIONS_FILE_BASENAME}.json`)
     const locations = await this.wp.get<MenuLocations>(MENU_LOCATIONS_ENDPOINT)
+    // A theme without nav menu locations has nothing to track: no file of `{}`.
+    if (Object.keys(locations).length === 0) return
 
     if (this.dryRun) {
       this.log(`[dry-run] Would pull locations to ${file}`)

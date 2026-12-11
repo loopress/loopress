@@ -6,7 +6,8 @@ import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {projectHasChildThemeFiles} from '../../utils/resource-dirs.js'
+import {projectHasChildThemeFiles, resolveResourceDir} from '../../utils/resource-dirs.js'
+import {globalStylesSkipNote} from '../../utils/theme-styles-format.js'
 
 // `result`: the step's own JSON result, e.g. a dry run's per-item `changes`.
 type PushTargetResult = {error?: string; label: string; result?: unknown; status: 'failed' | 'pushed'}
@@ -59,6 +60,12 @@ export default class Push extends LoopressCommand {
       if (this.dryRun) argv.push('--dry-run')
       if (flags.force && target.commandId === 'theme:version:push') argv.push('--force')
 
+      const note = target.commandId === 'theme:style:push' ? await this.stylesNote() : undefined
+      if (note) {
+        this.log(`\n→ ${target.label}: ${note}`)
+        return
+      }
+
       this.log(`\n→ Pushing ${target.label}...`)
       try {
         const result = await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, argv))
@@ -78,5 +85,14 @@ export default class Push extends LoopressCommand {
     }
 
     return {results}
+  }
+
+  // No tracked Global Styles file for the active theme (or a classic theme): skipped, as `lps push` does.
+  private async stylesNote(): Promise<string | undefined> {
+    try {
+      return await globalStylesSkipNote(this.wp, resolveResourceDir('themeStyles', this.localConfig), 'push')
+    } catch {
+      return undefined
+    }
   }
 }

@@ -8,6 +8,14 @@ import Push from '../../../src/commands/theme/push.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
+// Whether Global Styles are tracked for the active theme is decided against the site: stubbed.
+const stylesNote = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>())
+vi.mock('../../../src/utils/theme-styles-format.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  globalStylesSkipNote: stylesNote,
+  activeThemeStylesNote: stylesNote,
+}))
+
 // A project with templates: the templates and parts step only runs when it has some.
 const projectWithTemplates = mkdtempSync(join(tmpdir(), 'lps-theme-push-templates-'))
 mkdirSync(join(projectWithTemplates, 'theme', 'templates'), {recursive: true})
@@ -40,6 +48,7 @@ describe('theme push', () => {
   beforeEach(() => {
     resetFakeOclifConfig()
     vi.clearAllMocks()
+    stylesNote.mockResolvedValue(undefined)
   })
 
   it('pushes versions, then templates and parts, then Global Styles, --force only to versions', async () => {
@@ -53,6 +62,18 @@ describe('theme push', () => {
       ['theme:child:push', ['--env', 'staging', '--production-confirmed', '--dry-run']],
       ['theme:style:push', ['--env', 'staging', '--production-confirmed', '--dry-run']],
     ])
+  })
+
+  it('skips Global Styles with a note when none is tracked for the active theme', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    stylesNote.mockResolvedValue('no file for the active theme "astra", skipped')
+    const {cmd, logs} = makePush({dryRun: true})
+
+    const {results} = await cmd.run()
+
+    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).not.toContain('theme:style:push')
+    expect(results.map((entry) => entry.label)).not.toContain('Global Styles')
+    expect(logs.log).toHaveBeenCalledWith('\n→ Global Styles: no file for the active theme "astra", skipped')
   })
 
   // What the MCP server shows as the preview: each step's per-item changes, not just its label.
@@ -116,6 +137,7 @@ describe('theme pull', () => {
   beforeEach(() => {
     resetFakeOclifConfig()
     vi.clearAllMocks()
+    stylesNote.mockResolvedValue(undefined)
   })
 
   it('pulls versions then Global Styles', async () => {
@@ -131,6 +153,18 @@ describe('theme pull', () => {
       ['theme:style:pull', ['--env', 'staging']],
     ])
     expect(result.results.every((entry) => entry.status === 'pulled')).toBe(true)
+  })
+
+  it('skips Global Styles on a classic theme instead of writing an empty file', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    stylesNote.mockResolvedValue('the active theme "hello-elementor" is a classic theme, skipped')
+    const cmd = new TestPull([], fakeOclifConfig)
+    cmd.setup()
+    silenceLogs(cmd)
+
+    await cmd.run()
+
+    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).toEqual(['theme:version:pull'])
   })
 
   it('forwards --dry-run and logs each step', async () => {

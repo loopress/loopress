@@ -3,7 +3,7 @@ import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isApplicative404} from '../../lib/wp-client.js'
-import {withoutWpackagist} from '../../utils/composer.js'
+import {parseComposerJson, withoutWpackagist} from '../../utils/composer.js'
 
 type ComposerJsonResponse = {
   composerJson: string
@@ -54,6 +54,15 @@ export default class ComposerPull extends LoopressCommand {
       ;({composerLock} = await this.wp.get<ComposerLockResponse>('loopress/v1/composer/lock'))
     } catch (error) {
       if (!isMissingComposerLock(error)) throw error
+    }
+
+    // A site with no Composer dependencies and no lock has nothing to track: no scaffold, which would
+    // only turn into drift once plugins are pushed.
+    const parsed = parseComposerJson(withoutWpackagist(composerJson))
+    const unused = composerLock === undefined && Object.keys(parsed.require ?? {}).length === 0 && Object.keys(parsed['require-dev'] ?? {}).length === 0
+    if (unused) {
+      this.log('This site has no Composer dependencies, nothing written')
+      return {status: this.dryRun ? 'dry-run' : 'success', wroteLock: false}
     }
 
     const composerFiles = [join(process.cwd(), this.rootDir, 'composer.json'), join(process.cwd(), this.rootDir, 'composer.lock')]

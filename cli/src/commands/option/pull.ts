@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {LoopressCommand} from '../../lib/base.js'
 import {loadFiles} from '../../lib/load-files.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption} from '../../utils/option-format.js'
+import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption} from '../../utils/option-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class Pull extends LoopressCommand {
@@ -76,15 +76,16 @@ export default class Pull extends LoopressCommand {
   // readonly and refs are local declarations with no WordPress counterpart, always preserved
   // from the existing file rather than overwritten by the pulled value.
   private async pullOption(dir: string, option: LocalOption): Promise<LocalOption | null> {
+    const refs = option.refs ?? defaultRefsFor(option.name)
     let remote: RemoteOption
     try {
-      remote = await this.wp.get<RemoteOption>(optionEndpoint(option.name, option.refs))
+      remote = await this.wp.get<RemoteOption>(optionEndpoint(option.name, refs))
     } catch (error) {
       if (isNotFoundError(error)) return null
       throw error
     }
 
-    const local: LocalOption = {...remote, readonly: option.readonly, refs: option.refs}
+    const local: LocalOption = {...remote, readonly: option.readonly, refs}
     await writeFile(join(dir, optionFileName(option.name)), JSON.stringify(local, null, 2) + '\n')
     return local
   }

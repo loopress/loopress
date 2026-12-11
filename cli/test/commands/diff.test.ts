@@ -596,14 +596,14 @@ describe('diff', () => {
       expect(result.resources['theme-style']?.status).toBe('skipped')
     })
 
-    it('reports a tracked Global Styles file the classic theme cannot hold', async () => {
+    it('skips a tracked Global Styles file the classic theme cannot hold, as push does', async () => {
       mkdirSync(join(dir, 'theme'))
       writeFileSync(join(dir, 'theme', 'storefront-global-styles.json'), '{}')
       const {cmd} = make([], classic(), makeCapabilities({theme: {active: 'storefront', isBlock: false}}))
 
       const result = await cmd.run()
 
-      expect(result.resources['theme-style']?.error).toMatch(/^Not supported by staging: /u)
+      expect(result.resources['theme-style']?.status).toBe('skipped')
     })
   })
 

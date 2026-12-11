@@ -42,7 +42,7 @@ Themes live in `loopress.json`, even when your repo has a `composer.json`: that 
 
 ## Global Styles
 
-Global Styles are the colors, typography and spacing you customize in the Site Editor's **Styles** screen. WordPress stores them in a `wp_global_styles` post, one per theme, separate from the theme's own `theme.json` (which lives in the theme's repository and is not what this syncs). Only the active theme's Global Styles are synced: switching the active theme and pulling again writes a new file, it never deletes the previous one. The commands fail with a clear error when the active theme is a classic theme.
+Global Styles are the colors, typography and spacing you customize in the Site Editor's **Styles** screen. WordPress stores them in a `wp_global_styles` post, one per theme, separate from the theme's own `theme.json` (which lives in the theme's repository and is not what this syncs). Only the active theme's Global Styles are synced: switching the active theme and pulling again writes a new file, it never deletes the previous one. `lps theme style pull` and `lps theme style push` fail with a clear error when the active theme is a classic theme. `lps theme pull`, `lps theme push` and `lps diff` skip Global Styles with a note instead, as does `lps theme push` when no file is tracked for the active theme.
 
 ```
 theme/

@@ -248,7 +248,7 @@ export default class Push extends PushCommand {
       const list = diff.collisions.map((c) => `${c.slug} (${c.installedVersion})`).join(', ')
       this.error(
         `${diff.collisions.length} plugin(s) are already installed outside Loopress: ${list}. ` +
-          'Re-run with --force to let Loopress manage them (this replaces their files with the WPackagist build, ' +
+          'Re-run `lps plugin push --force` to let Loopress manage them (this replaces their files with the WPackagist build, ' +
           `local modifications are lost), or remove them from loopress.json.`,
       )
     }
@@ -258,7 +258,7 @@ export default class Push extends PushCommand {
       const list = downgrades.map((p) => `${p.slug} ${p.from} to ${p.to}`).join(', ')
       this.error(
         `Refusing to downgrade: ${list}. A downgrade only replaces plugin files, it does not undo database ` +
-          `migrations the newer version ran, which can break the site. Re-run with --force, or bump the version in loopress.json.`,
+          `migrations the newer version ran, which can break the site. Re-run \`lps plugin push --force\`, or bump the version in loopress.json.`,
       )
     }
   }
@@ -410,7 +410,7 @@ export default class Push extends PushCommand {
       const collisions = parseCollisions(error)
       if (collisions) {
         this.error(
-          `The site rejected the push: ${collisions.map((c) => c.slug).join(', ')} installed outside Loopress. Re-run with --force.`,
+          `The site rejected the push: ${collisions.map((c) => c.slug).join(', ')} installed outside Loopress. Re-run \`lps plugin push --force\`.`,
         )
       }
 

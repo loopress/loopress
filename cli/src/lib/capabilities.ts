@@ -83,8 +83,8 @@ const needsModule =
 // syncs through.
 function missingAcf(version: null | string | undefined): MissingIntegration {
   // `plugins` too: a push that updates ACF earlier in the run lets the ACF step through.
-  if (typeof version === 'string') return {fix: 'Update ACF to 6.1 or later', plugins: ['advanced-custom-fields'], reason: `ACF 6.1 or later is required, the site runs ${version}`}
-  return {plugins: ['advanced-custom-fields'], reason: 'ACF is not active'}
+  if (typeof version === 'string') return {fix: 'Update ACF to 6.1 or later', plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: `ACF 6.1 or later is required, the site runs ${version}`}
+  return {plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF is not active'}
 }
 
 // The kinds of resource a site may be unable to hold. Every other kind needs nothing from it.

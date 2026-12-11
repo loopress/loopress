@@ -132,5 +132,11 @@ describe('local changes guard', () => {
 
     expect(findLocalChanges([dir]).dirty).toHaveLength(700)
   })
-})
 
+  it('checks from the directory of a path that is a file', () => {
+    const file = join(root, 'loopress.json')
+    writeFileSync(file, '{}\n')
+
+    expect(findLocalChanges([file])).toEqual({dirty: ['loopress.json'], status: 'dirty'})
+  })
+})

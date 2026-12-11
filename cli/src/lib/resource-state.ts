@@ -466,7 +466,8 @@ const menuProvider: ResourceStateProvider = {
     })
     for (const {file, value} of entries) {
       if (file === MENU_LOCATIONS_FILE) {
-        state.set(MENU_LOCATIONS_FILE, value)
+        // An absent file reads like `{}`: locations are additive, and a pull writes none for a theme without any.
+        if (Object.keys(value).length > 0) state.set(MENU_LOCATIONS_FILE, value)
         continue
       }
 
@@ -485,7 +486,8 @@ const menuProvider: ResourceStateProvider = {
       if (slug !== null) state.set(`menu/${slug}`, canonicalMenu(menu))
     }
 
-    state.set(MENU_LOCATIONS_FILE, await wp.get<Record<string, unknown>>(MENU_LOCATIONS_ENDPOINT))
+    const locations = await wp.get<Record<string, unknown>>(MENU_LOCATIONS_ENDPOINT)
+    if (Object.keys(locations).length > 0) state.set(MENU_LOCATIONS_FILE, locations)
 
     return state
   },

@@ -129,6 +129,8 @@ export default class Diff extends DiffCommand {
     if (!used && !againstWp) return {...target, skip: true}
     if (!lacking) return target
     if (!used) return {...target, skip: true}
+    // A classic theme has no Global Styles: `lps push` skips them, so the comparison does too.
+    if (target.resource === 'theme-style') return {...target, skip: true}
     if (!skipUnsupported) {
       return {...target, unsupportedError: `Not supported by ${lacking.site}: ${lacking.missing.reason}. Pass --skip-unsupported to leave it out of the comparison.`}
     }

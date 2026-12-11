@@ -50,6 +50,17 @@ describe('option add', () => {
     expect(written).toMatchObject({autoload: 'no', name: 'wpseo_titles', readonly: false, value: {titleSep: '-'}})
   })
 
+  it('tracks a core page pointer as a page path, not a raw ID', async () => {
+    const {cmd, internals} = makeCmd(['page_on_front', '--path', dir])
+    const get = vi.fn().mockResolvedValueOnce({autoload: 'yes', name: 'page_on_front', value: 'home'})
+    internals.wpClient = {get}
+
+    await cmd.run()
+
+    expect(get).toHaveBeenCalledWith(expect.stringContaining('refs='))
+    expect(readJson(dir, 'page_on_front.json')).toMatchObject({refs: {'.': 'page'}, value: 'home'})
+  })
+
   it('refuses a reserved Windows name before any request to the site', async () => {
     const {cmd, internals} = makeCmd(['con', '--path', dir])
     const get = vi.fn()

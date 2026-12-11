@@ -67,6 +67,12 @@ export default class Pull extends LoopressCommand {
       return {added, merged, status: 'dry-run', untracked, updated}
     }
 
+    // Nothing installed and nothing tracked: no empty `"plugins": {}` in loopress.json.
+    if (Object.keys(merged).length === 0 && this.localConfig.plugins === undefined) {
+      this.log('No plugins to track, loopress.json left as is')
+      return {added, merged, status: 'success', untracked, updated}
+    }
+
     await writeLocalConfig({...this.localConfig, plugins: merged})
 
     this.log(`Wrote ${Object.keys(merged).length} plugins to loopress.json`)

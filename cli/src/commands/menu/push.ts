@@ -7,7 +7,7 @@ import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {readdirTolerant} from '../../lib/readdir-tolerant.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint} from '../../utils/menu-format.js'
+import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, type MenuLocations} from '../../utils/menu-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 // A menu literally slugged "menu-locations" would still collide, but that's far less likely
@@ -87,7 +87,19 @@ export default class Push extends PushCommand {
     }
 
     try {
-      await this.wp.put(MENU_LOCATIONS_ENDPOINT, MENU_LOCATIONS.parse(JSON.parse(raw)))
+      const wanted = MENU_LOCATIONS.parse(JSON.parse(raw))
+      // After a theme switch the file may name locations the active theme does not register: the
+      // site refuses the whole map for one, so they are left out (the file is kept) and warned about.
+      const registered = await this.wp.get<Record<string, unknown>>(MENU_LOCATIONS_ENDPOINT)
+      const known: MenuLocations = {}
+      const unknown: string[] = []
+      for (const [location, slug] of Object.entries(wanted)) {
+        if (Object.hasOwn(registered, location)) known[location] = slug
+        else unknown.push(location)
+      }
+
+      if (unknown.length > 0) this.warn(`Skipping menu locations the active theme does not register: ${unknown.join(', ')}. They stay in ${file}.`)
+      await this.wp.put(MENU_LOCATIONS_ENDPOINT, known)
       this.log(`Pushed: ${file}`)
     } catch (error) {
       this.failedCount++

@@ -280,6 +280,53 @@ class PagesControllerTest extends TestCase
         $this->assertStringContainsString('loopress_max_files_total_bytes', self::stringAt($response->get_data(), 'error'));
     }
 
+    /** @param array<string, string> $templates */
+    private static function theme(array $templates): object
+    {
+        return new class($templates) {
+            /** @param array<string, string> $templates */
+            public function __construct(private readonly array $templates) {}
+
+            public function exists(): bool
+            {
+                return true;
+            }
+
+            /** @return array<string, string> */
+            public function get_page_templates(mixed $post = null, string $type = 'page'): array
+            {
+                return $this->templates;
+            }
+
+            public function get_stylesheet(): string
+            {
+                return 'twentytwentyfive-loopress';
+            }
+        };
+    }
+
+    public function test_answers_422_with_the_offered_templates_when_the_theme_does_not_have_the_template(): void
+    {
+        Functions\when('is_wp_error')->alias(static fn(mixed $value): bool => $value instanceof \WP_Error);
+        Functions\when('wp_insert_post')->justReturn(new \WP_Error('invalid_page_template', 'Invalid page template.'));
+        Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
+        Functions\when('wp_get_theme')->alias(static function (string $stylesheet = ''): object {
+            if ($stylesheet === '') {
+                return self::theme(['templates/blank.php' => 'Blank']);
+            }
+
+            return self::theme(['templates/landing.php' => 'Landing']);
+        });
+
+        $response = $this->put('about', 'x', template: 'templates/landing.php');
+
+        $this->assertSame(422, $response->status);
+        $error = self::stringAt($response->get_data(), 'error');
+        $this->assertStringContainsString('templates/blank.php', $error);
+        $this->assertStringContainsString('lps theme child activate', $error);
+        $this->assertSame('invalid_page_template', self::stringAt($response->get_data(), 'code'));
+    }
+
     public function test_holds_a_named_lock_around_the_push_and_releases_it(): void
     {
         $this->put('about');

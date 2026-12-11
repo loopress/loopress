@@ -84,6 +84,7 @@ Then run `lps option pull`: the IDs in `value` are rewritten as page paths. From
 - An unset setting (`0`, an empty string, or a missing key) is left as is.
 - The push fails for that option, with a message naming the setting, when the page doesn't exist on the target, or when the file still holds an ID instead of a path.
 - Like `readonly`, `refs` is a local declaration: `option pull` keeps it.
+- The core page pointers `page_on_front`, `page_for_posts` and `wp_page_for_privacy_policy` get `"refs": {".": "page"}` from `lps option add`, and `option pull` adds it to a file that has none.
 
 Images are not covered: a reference to an image only resolves if that image already exists on the target environment. Loopress only copies content down, with [`lps content copy`](/workflow/#lps-content-copy), which also brings the site logo and icon.
 
