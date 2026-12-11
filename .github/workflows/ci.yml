@@ -169,10 +169,7 @@ jobs:
         run: pnpm run pack
 
       - name: Start WordPress
-        uses: loopress/setup-ci@3d882215657d71604a6b044ddbecab2740e35bcf # main
-        with:
-          # `pretest:e2e` builds this branch's CLI, the published one would only cost time.
-          install-cli: false
+        uses: loopress/setup-ci@a1d4b6bcd02978ffc0c32bb2b0e9bf958dbf6958 # main before #7 (stops preinstalling the plugins the e2e specs use)
 
       - name: Install this branch's Loopress Full build over the released one
         run: |
@@ -193,24 +190,11 @@ jobs:
           docker exec "$CONTAINER" wp plugin delete loopress loopress-full loopress-light --allow-root || true
           docker cp wordpress-plugin/loopress-full.zip "$CONTAINER":/tmp/loopress-full.zip
           docker exec "$CONTAINER" wp plugin install /tmp/loopress-full.zip --activate --allow-root
-          # The third-party plugins the specs drive. setup-ci only installs Loopress Full since #7:
-          # a real project declares its plugins in loopress.json.
-          # form-sync.spec.ts and project-rotate.spec.ts need a form plugin.
+          # form-sync.spec.ts and project-rotate.spec.ts need a form plugin; setup-ci never installed one.
           docker exec "$CONTAINER" wp plugin install wpforms-lite --activate --allow-root
-          # WPCode backs the snippet endpoints. Code Snippets stays inactive: the single-provider
-          # baseline, snippet-provider-conflict.spec.ts activates it itself.
-          docker exec "$CONTAINER" wp plugin install insert-headers-and-footers --activate --allow-root
-          docker exec "$CONTAINER" wp plugin install code-snippets --allow-root
-          docker exec "$CONTAINER" wp plugin install advanced-custom-fields --activate --allow-root
-          # seo-sync.spec.ts exercises both, deactivating one to test the other.
-          docker exec "$CONTAINER" wp plugin install seo-by-rank-math --activate --allow-root
-          docker exec "$CONTAINER" wp plugin install wordpress-seo --activate --allow-root
-          # RankMath creates its redirections table only from its admin module toggle, as its own
-          # "Database Tools > Recreate tables" does (see RankMathService::requireRedirectionsModuleEnabled()).
-          docker exec "$CONTAINER" wp eval '
-            update_option("rank_math_modules", array_unique(array_merge(get_option("rank_math_modules", []), ["redirections"])));
-            \RankMath\Installer::create_tables(["redirections"]);
-          ' --allow-root
+          # A packaged zip pings api.loopress.dev, and each shard's fresh database would count as
+          # a new active site. Also needed once setup-ci does it: this pins an older setup-ci.
+          docker exec "$CONTAINER" wp option update loopress_usage_stats_enabled 0 --allow-root
           # ApiModule and AppsModule both hook wp-content/loopress directory creation to a
           # plain 'init' action (deliberately, e.g. AppsModule.php's ensureExists() also runs
           # here so a Git-based deploy that never calls `lps app push` still gets its guard
@@ -225,7 +209,7 @@ jobs:
       - name: Extract app password
         id: wp-creds
         run: |
-          TOKEN=$(jq -r '.projects[.currentProject.id].environments.local.appPassword' "${XDG_CONFIG_HOME:-$HOME/.config}/loopress/config.json")
+          TOKEN=$(jq -r '.projects[.currentProject.id].environments.local.token' "${XDG_CONFIG_HOME:-$HOME/.config}/loopress/config.json")
           echo "app-password=${TOKEN#*:}" >> $GITHUB_OUTPUT
 
       - name: Run CLI e2e tests
