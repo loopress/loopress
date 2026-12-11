@@ -11,14 +11,15 @@ type Token = {text: string; type: 'attribute' | 'html' | 'punct' | 'string' | 'w
 
 // `depth`: open class/function bodies (the code in them runs only when called). A bracketed
 // namespace's braces don't count, the statements in `namespace App { ... }` are top level too,
-// so `braces` remembers which kind each open brace is (true: a namespace's).
-type State = {atStart: boolean; attribute: number; braces: boolean[]; depth: number; namespaceHeader: boolean}
+// so `braces` remembers which kind each open brace is (true: a namespace's). `declareHeader`:
+// inside `declare(...)`, which may only end with ';': a declare block's body runs at load time.
+type State = {atStart: boolean; attribute: number; braces: boolean[]; declareHeader: boolean; depth: number; namespaceHeader: boolean}
 
 // Returns a short description of the offending token, for the error message.
 export function firstTopLevelSideEffect(content: string): null | string {
   if (content.search(OPEN_TAG) !== 0) return 'inline HTML before <?php'
 
-  const state: State = {atStart: true, attribute: 0, braces: [], depth: 0, namespaceHeader: false}
+  const state: State = {atStart: true, attribute: 0, braces: [], declareHeader: false, depth: 0, namespaceHeader: false}
   for (const token of lex(content.slice(5))) {
     const found = step(state, token)
     if (found !== null) return found
@@ -45,12 +46,14 @@ export function startsWithStrictTypes(content: string): boolean {
 function step(state: State, token: Token): null | string {
   if (token.type === 'html') return inlineHtml(state, token)
   if (state.attribute > 0 || token.type === 'attribute') return skipAttribute(state, token)
+  if (opensDeclareBlock(state, token)) return 'declare block'
 
   const statementStart = state.depth === 0 && state.atStart
   switch (token.text) {
     case ';': {
       if (state.depth === 0) {
         state.atStart = true
+        state.declareHeader = false
         state.namespaceHeader = false
       }
 
@@ -71,9 +74,15 @@ function step(state: State, token: Token): null | string {
       if (!statementStart) return null
       state.atStart = false
       state.namespaceHeader = token.text.toLowerCase() === 'namespace'
+      state.declareHeader = token.text.toLowerCase() === 'declare'
       return isDeclaration(token) ? null : token.text
     }
   }
+}
+
+// `declare(ticks=1) { ... }` and `declare(ticks=1): ... enddeclare;` run their body at load time.
+function opensDeclareBlock(state: State, token: Token): boolean {
+  return state.declareHeader && (token.text === '{' || token.text === ':')
 }
 
 // An attribute (`#[Attr(...)]`) only decorates what follows it, so the statement still starts

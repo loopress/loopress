@@ -74,6 +74,9 @@ final class Card
     ['class A { function f() { ?><p>ok</p><?php } }\n?>\n<p>leak</p>\n<?php\nclass B {}', 'inline HTML after ?>'],
     ["class A { function f() { ?><p>ok</p><?php } }\nadd_action('init', 'x');", 'add_action'],
     ['namespace App {\n    class A {}\n    ?>\n<p>leak</p>\n<?php\n}', 'inline HTML after ?>'],
+    // A declare block's body runs at load time, its functions are declared globally.
+    ['declare(ticks=1) { function wp_insert_post() {} }\nclass A {}', 'declare block'],
+    ["declare(ticks=1): system('x'); enddeclare;\nclass A {}", 'declare block'],
   ])('flags %j as %s', (body, found) => {
     expect(firstTopLevelSideEffect(file(body))).toBe(found)
   })

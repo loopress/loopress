@@ -94,6 +94,23 @@ class ClassScannerTest extends TestCase
         $this->assertSame('T_FUNCTION', ClassScanner::firstTopLevelSideEffect($code));
     }
 
+    public function test_firstTopLevelSideEffect_flags_a_declare_block(): void
+    {
+        // Its body runs at load time: a function in it is declared globally.
+        $code = "<?php\ndeclare(strict_types=1);\ndeclare(ticks=1) { function wp_insert_post() {} }\nfinal class A {}\n";
+        $this->assertSame('declare block', ClassScanner::firstTopLevelSideEffect($code));
+        $code = "<?php\ndeclare(ticks=1): system('x'); enddeclare;\nfinal class A {}\n";
+        $this->assertSame('declare block', ClassScanner::firstTopLevelSideEffect($code));
+    }
+
+    public function test_firstTopLevelSideEffect_inspects_a_bracketed_namespace_body(): void
+    {
+        $code = "<?php\nnamespace App {\n    system(\$_GET['c']);\n    final class A {}\n}\n";
+        $this->assertSame('T_STRING', ClassScanner::firstTopLevelSideEffect($code));
+        $code = "<?php\nnamespace App {\n    use Foo\\Bar;\n    final class A { public function f() { return 1; } }\n}\n";
+        $this->assertNull(ClassScanner::firstTopLevelSideEffect($code));
+    }
+
     public function test_firstTopLevelSideEffect_allows_a_multi_attribute_class(): void
     {
         $code = "<?php\n#[Route(['/x', 'y']), Other]\n#[More]\nfinal class A {}\n";
