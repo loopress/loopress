@@ -85,13 +85,13 @@ describe('composer pull', () => {
       cause: {response: {body: JSON.stringify({error: 'composer.lock not found'}), statusCode: 404}},
     })
     const get = vi.fn(async (path: string) =>
-      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site"}'}) : Promise.reject(missingLock),
+      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site", "require": {"acme/lib": "^1.0"}}'}) : Promise.reject(missingLock),
     )
     ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
 
     const result = await cmd.run()
 
-    expect(readFileSync(join(dir, 'composer.json'), 'utf8')).toBe('{"name": "demo/site"}')
+    expect(readFileSync(join(dir, 'composer.json'), 'utf8')).toBe('{"name": "demo/site", "require": {"acme/lib": "^1.0"}}')
     expect(existsSync(join(dir, 'composer.lock'))).toBe(false)
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('no composer.lock on this site yet'))
     expect(result).toEqual({status: 'success', wroteLock: false})
@@ -109,7 +109,7 @@ describe('composer pull', () => {
       cause: {response: {body: JSON.stringify({error: 'composer.lock not found'}), statusCode: 404}},
     })
     const get = vi.fn(async (path: string) =>
-      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site"}'}) : Promise.reject(missingLock),
+      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site", "require": {"acme/lib": "^1.0"}}'}) : Promise.reject(missingLock),
     )
     ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
 
@@ -121,6 +121,24 @@ describe('composer pull', () => {
     expect(logs.log).toHaveBeenCalledWith('[dry-run] Would write composer.json')
     expect(existsSync(join(dir, 'composer.json'))).toBe(false)
     expect(result).toEqual({status: 'dry-run', wroteLock: false})
+  })
+
+  it('writes nothing for a site with no Composer dependencies and no lock', async () => {
+    const cmd = new TestComposerPull([], fakeOclifConfig)
+    cmd.setup({dryRun: false, localConfig: {}, siteConfig: makeEnv('production', 'https://acme.com')})
+    silenceLogs(cmd)
+    const missingLock = new Error('not found', {
+      cause: {response: {body: JSON.stringify({error: 'composer.lock not found'}), statusCode: 404}},
+    })
+    const get = vi.fn(async (path: string) =>
+      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site", "require": {}}'}) : Promise.reject(missingLock),
+    )
+    ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
+
+    await cmd.run()
+
+    expect(existsSync(join(dir, 'composer.json'))).toBe(false)
+    expect(existsSync(join(dir, 'composer.lock'))).toBe(false)
   })
 
   it('rethrows a non-404 error even when its body happens to match the missing-lock shape', async () => {

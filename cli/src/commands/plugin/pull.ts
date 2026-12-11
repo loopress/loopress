@@ -57,6 +57,12 @@ export default class Pull extends LoopressCommand {
 
     const {added, merged, updated} = mergePluginManifest(this.localConfig.plugins ?? {}, pins)
 
+    // Nothing installed and nothing tracked: no empty `"plugins": {}` in loopress.json.
+    if (Object.keys(merged).length === 0 && this.localConfig.plugins === undefined) {
+      this.log('No plugins to track, loopress.json left as is')
+      return {added, merged, status: 'success', untracked, updated}
+    }
+
     this.guardLocalChanges(['loopress.json'])
 
     if (this.dryRun) {

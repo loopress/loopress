@@ -62,7 +62,7 @@ final class OptionReferences
 
                 // An ID in the file would point at another environment's post: the exact bug
                 // refs exist to avoid, so it is refused rather than written as is.
-                if (!is_string($postPath) || is_numeric($postPath)) {
+                if (!is_string($postPath) || ctype_digit($postPath)) {
                     // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
                     throw new UnresolvedOptionReferenceException(
                         "\"{$path}\" must hold a \"{$postType}\" path, not an ID. Run `lps option pull` to rewrite the file with paths.",
@@ -70,7 +70,7 @@ final class OptionReferences
                     // phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped
                 }
 
-                $post = PostByPath::find($postPath, $postType);
+                $post = PostByPath::find($postPath, $postType, exact: true);
                 if ($post === null) {
                     // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
                     throw new UnresolvedOptionReferenceException(

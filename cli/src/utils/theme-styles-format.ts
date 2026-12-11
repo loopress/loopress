@@ -83,6 +83,13 @@ export async function globalStylesSkipNote(wp: WpClient, dir: string, action: 'p
   const files = await globalStylesFiles(dir)
   if (files.length === 0) return 'not configured, skipped'
 
+  return activeThemeStylesNote(wp, files, action)
+}
+
+// The part of globalStylesSkipNote that needs the site: a classic theme has no Global Styles, and a
+// push needs the active theme's own file. `lps theme pull` / `lps theme push` use it directly,
+// where a first pull has no file yet.
+export async function activeThemeStylesNote(wp: WpClient, files: string[], action: 'pull' | 'push'): Promise<string | undefined> {
   const active = await getActiveTheme(wp)
   if (!isBlockTheme(active)) return `the active theme "${active.stylesheet}" is a classic theme, skipped`
   if (action === 'push' && !files.includes(themeStylesFileName(projectStylesheet(active)))) {

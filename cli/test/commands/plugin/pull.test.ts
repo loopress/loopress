@@ -66,6 +66,15 @@ describe('plugin pull', () => {
     expect(logs.log).toHaveBeenCalledWith('Wrote 1 plugins to loopress.json')
   })
 
+  it('writes no empty "plugins" entry for a site with nothing to track', async () => {
+    const {cmd, get} = make(false)
+    get.mockResolvedValue([])
+
+    await cmd.run()
+
+    expect(existsSync(join(dir, 'loopress.json'))).toBe(false)
+  })
+
   it('records inactive plugins as such, so a later push does not switch them on', async () => {
     const {cmd, get, logs} = make(false, {plugins: {'hello-dolly': '1.7.2'}}, ['--plugin', 'akismet'])
     get.mockResolvedValue([

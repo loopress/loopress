@@ -12,7 +12,7 @@ import {readJson} from '../../helpers/read-json.js'
 
 type PullInternals = {
   dryRun: boolean
-  pullOption(dir: string, option: LocalOption): Promise<LocalOption | null>
+  pullOption(dir: string, option: LocalOption): Promise<'skipped' | LocalOption | null>
   siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>}
 }
@@ -108,6 +108,23 @@ describe('option pull', () => {
       await cmd.run()
 
       expect(existsSync(join(dir, 'ghost.json'))).toBe(false)
+    })
+
+    it('skips an option whose page reference is gone, warns with its name, and still pulls the others', async () => {
+      const front = {autoload: 'yes', name: 'page_on_front', refs: {'.': 'page'}, value: 'home'}
+      writeFileSync(join(dir, 'page_on_front.json'), JSON.stringify(front))
+      writeFileSync(join(dir, 'blogname.json'), JSON.stringify({autoload: 'yes', name: 'blogname', value: 'Old'}))
+      const {cmd, internals, logs} = makeCmd([dir, '--yes'])
+      const gone = new Error('Unprocessable', {cause: {response: {body: JSON.stringify({error: '"." holds "page" ID 42, which does not exist on this environment.'}), statusCode: 422}}})
+      internals.wpClient = {
+        get: vi.fn(async (url: string) => (url.startsWith('loopress/v1/options/page_on_front') ? Promise.reject(gone) : Promise.resolve({autoload: 'yes', name: 'blogname', value: 'New'}))),
+      }
+
+      await cmd.run()
+
+      expect(logs.warn).toHaveBeenCalledWith(expect.stringMatching(/^page_on_front: ".*ID 42.*Not pulled, the local file is left as is\.$/u))
+      expect(readJson(dir, 'page_on_front.json')).toEqual(front)
+      expect(readJson(dir, 'blogname.json')).toMatchObject({value: 'New'})
     })
 
     it('does not call the API on a dry run', async () => {

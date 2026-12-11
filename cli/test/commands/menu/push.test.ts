@@ -196,7 +196,7 @@ describe('menu push', () => {
     it('does nothing when there is no local menu-locations.json', async () => {
       const {cmd} = makeCmd()
       const put = vi.fn()
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
 
       await cmd.pushLocations(dir)
 
@@ -206,7 +206,7 @@ describe('menu push', () => {
     it('PUTs the parsed locations file', async () => {
       const {cmd, logs} = makeCmd()
       const put = vi.fn().mockResolvedValueOnce({})
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
       writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({primary: 'main'}))
 
       await cmd.pushLocations(dir)
@@ -215,10 +215,23 @@ describe('menu push', () => {
       expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Pushed:'))
     })
 
+    it('leaves out the locations the active theme does not register, and warns', async () => {
+      const {cmd, logs} = makeCmd()
+      const put = vi.fn().mockResolvedValueOnce({})
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
+      writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({'menu-1': 'main', primary: 'main'}))
+
+      await cmd.pushLocations(dir)
+
+      expect(put).toHaveBeenCalledWith('loopress/v1/menu-locations', {primary: 'main'})
+      expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('menu-1'))
+      expect(cmd.failedCount).toBe(0)
+    })
+
     it('warns and records the failure without throwing', async () => {
       const {cmd, logs} = makeCmd()
       const put = vi.fn().mockRejectedValueOnce(new Error('boom'))
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
       writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({primary: 'main'}))
 
       await cmd.pushLocations(dir)
@@ -233,7 +246,7 @@ describe('menu push', () => {
       const {cmd, logs} = makeCmd()
       cmd.dryRun = true
       const put = vi.fn()
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
       writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({primary: 'main'}))
 
       await cmd.pushLocations(dir)
@@ -244,7 +257,7 @@ describe('menu push', () => {
 
     it('rethrows a read error other than a missing file', async () => {
       const {cmd} = makeCmd()
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn()}
       mkdirSync(join(dir, 'menu-locations.json'))
 
       await expect(cmd.pushLocations(dir)).rejects.toThrow(/EISDIR/u)
@@ -254,9 +267,9 @@ describe('menu push', () => {
       const file = join(dir, 'menu-locations.json')
       writeFileSync(file, JSON.stringify({primary: 'main'}))
       const ok = makeCmd()
-      ok.cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn().mockResolvedValueOnce({})}
+      ok.cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn().mockResolvedValueOnce({})}
       const ko = makeCmd()
-      ko.cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn().mockRejectedValueOnce(new Error('boom'))}
+      ko.cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn().mockRejectedValueOnce(new Error('boom'))}
 
       await ok.cmd.pushLocations(dir)
       await ko.cmd.pushLocations(dir)
@@ -272,7 +285,7 @@ describe('menu push', () => {
       ['a bare number', '42'],
     ])('leaves out a file that is %s', async (_label, raw) => {
       const {cmd, logs} = makeCmd()
-      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn()}
       const file = join(dir, 'main.json')
       writeFileSync(file, raw)
       const task = {output: ''}
@@ -328,7 +341,7 @@ describe('menu push', () => {
       // read 404s, so every push here falls back to an unconditional create (see push.ts).
       const get = vi.fn(async (path: string): Promise<unknown> => {
         if (/\/menus\/?$/u.test(path)) return []
-        if (/\/menu-locations\/?$/u.test(path)) return {}
+        if (/\/menu-locations\/?$/u.test(path)) return {primary: null}
         throw notFoundError()
       })
       const post = vi.fn().mockResolvedValue({items: [], name: 'Main', revision: 'rev-1', slug: 'main', warnings: []})

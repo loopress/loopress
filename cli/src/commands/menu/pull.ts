@@ -1,5 +1,5 @@
 import {Args} from '@oclif/core'
-import {mkdir, writeFile} from 'node:fs/promises'
+import {mkdir, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
@@ -45,6 +45,12 @@ export default class Pull extends LoopressCommand {
   private async pullLocations(basePath: string): Promise<void> {
     const file = join(basePath, `${LOCATIONS_FILE_BASENAME}.json`)
     const locations = await this.wp.get<MenuLocations>(MENU_LOCATIONS_ENDPOINT)
+    // A theme without nav menu locations has nothing to track: no file of `{}`.
+    if (Object.keys(locations).length === 0) {
+      // An earlier pull from another theme may have left assignments behind: they would read as drift.
+      if (!this.dryRun) await rm(file, {force: true})
+      return
+    }
 
     if (this.dryRun) {
       this.log(`[dry-run] Would pull locations to ${file}`)

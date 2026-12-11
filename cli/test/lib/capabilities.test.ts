@@ -95,16 +95,23 @@ describe('missingIntegration', () => {
     const old = makeCapabilities({integrations: {acf: false, acfVersion: '6.0.7'}})
     const missing = missingIntegration('acf', old)
 
-    expect(missing).toEqual({fix: 'Update ACF to 6.1 or later', plugins: ['advanced-custom-fields'], reason: 'ACF 6.1 or later is required, the site runs 6.0.7'})
+    expect(missing).toEqual({fix: 'Update ACF to 6.1 or later', plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF 6.1 or later is required, the site runs 6.0.7'})
     expect(missing && integrationFix(missing, ['advanced-custom-fields'])).toBe('Update ACF to 6.1 or later')
+  })
+
+  it('counts a declared Secure Custom Fields as an ACF provider', () => {
+    const missing = missingIntegration('acf', makeCapabilities({integrations: {acf: false, acfVersion: null}}))
+
+    expect(missing?.plugins).toContain('secure-custom-fields')
+    expect(missing && integrationFix(missing, ['secure-custom-fields'])).toContain('The project declares secure-custom-fields')
   })
 
   it('names the plugins that would provide a missing integration', () => {
     const none = makeCapabilities({integrations: {acf: false, form: false, snippets: false}})
 
-    expect(missingIntegration('acf', none)).toEqual({plugins: ['advanced-custom-fields'], reason: 'ACF is not active'})
+    expect(missingIntegration('acf', none)).toEqual({plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF is not active'})
     expect(missingIntegration('form', none)).toEqual({plugins: ['wpforms-lite'], reason: 'no supported form plugin is active'})
-    expect(missingIntegration('acf', makeCapabilities({integrations: {acf: false, acfVersion: null}}))).toEqual({plugins: ['advanced-custom-fields'], reason: 'ACF is not active'})
+    expect(missingIntegration('acf', makeCapabilities({integrations: {acf: false, acfVersion: null}}))).toEqual({plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF is not active'})
     expect(missingIntegration('snippets', none)).toEqual({
       plugins: ['code-snippets', 'insert-headers-and-footers'],
       reason: 'no supported snippet plugin is active',
@@ -189,7 +196,7 @@ describe('capabilities, exact outputs', () => {
   it('says what each kind needs, kind by kind', () => {
     const kinds = ['acf', 'route', 'block', 'blockCss', 'css', 'form', 'hooks', 'page', 'part', 'pattern', 'snippets', 'template', 'themeStyles', 'cpt', 'options'] as const
     expect(Object.fromEntries(kinds.map((kind) => [kind, missingIntegration(kind, light)]))).toEqual({
-      acf: {plugins: ['advanced-custom-fields'], reason: 'ACF is not active'},
+      acf: {plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF is not active'},
       blockCss: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
       block: {fix: 'Install Loopress Full', needsFull: true, reason: 'dynamic blocks need Loopress Full'},
       cpt: undefined,

@@ -652,7 +652,7 @@ describe('plugin push', () => {
       )
 
       await expect(cmd.run()).rejects.toThrow(
-        /^2 plugin\(s\) are already installed outside Loopress: (woocommerce \(9\.4\.2\), akismet \(5\.0\.0\)|akismet \(5\.0\.0\), woocommerce \(9\.4\.2\))\. Re-run with --force to let Loopress manage them \(this replaces their files with the WPackagist build, local modifications are lost\), or remove them from loopress\.json\.$/u,
+        /^2 plugin\(s\) are already installed outside Loopress: (woocommerce \(9\.4\.2\), akismet \(5\.0\.0\)|akismet \(5\.0\.0\), woocommerce \(9\.4\.2\))\. Re-run with `--force`, keeping the other flags you passed \(such as `--env` and `--dry-run`\), to let Loopress manage them \(this replaces their files with the WPackagist build, local modifications are lost\), or remove them from loopress\.json\.$/u,
       )
     })
 
@@ -663,7 +663,7 @@ describe('plugin push', () => {
       )
 
       await expect(cmd.run()).rejects.toThrow(
-        'Refusing to downgrade: woocommerce 9.5.0 to 9.4.2. A downgrade only replaces plugin files, it does not undo database migrations the newer version ran, which can break the site. Re-run with --force, or bump the version in loopress.json.',
+        'Refusing to downgrade: woocommerce 9.5.0 to 9.4.2. A downgrade only replaces plugin files, it does not undo database migrations the newer version ran, which can break the site. Re-run with `--force`, keeping the other flags you passed, or bump the version in loopress.json.',
       )
     })
 
@@ -708,7 +708,7 @@ describe('plugin push', () => {
       )
 
       await expect(cmd.run()).rejects.toThrow(
-        'The site rejected the push: akismet, hello installed outside Loopress. Re-run with --force.',
+        'The site rejected the push: akismet, hello installed outside Loopress. Re-run with `--force`, keeping the other flags you passed.',
       )
     })
 
