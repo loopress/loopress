@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Loopress Light
  * Description: Sync ACF field groups, forms, menus, post types, taxonomies, roles and options with the Loopress CLI and keep them in Git.
- * Version: 2026.9.0
+ * Version: 2026.23.0
  * Author: jean-smaug
  * Text Domain: loopress
  * License: GPL-2.0-or-later

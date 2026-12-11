@@ -53,6 +53,10 @@ jobs:
         id: changesets
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
+          # Not a separate job reacting to the Version Packages PR: that PR is opened with
+          # GITHUB_TOKEN, whose events never trigger workflows, so such a job never ran and
+          # the plugin's Version header stayed behind package.json (2026.9.0 for 2026.23.0).
+          version-script: pnpm run version-packages
           publish-script: pnpm run release
           pr-title: 'chore: version packages'
           commit-message: 'chore: version packages'
@@ -122,13 +126,8 @@ jobs:
         run: pnpm install --frozen-lockfile --filter @loopress/wordpress-plugin...
 
       # Re-derives loopress.php's Version header and both readme.txt's Stable tag from
-      # package.json right before packaging, instead of trusting they're already in sync.
-      # `changeset version` bumps package.json directly and never runs its "version" script;
-      # the only thing that normally does is the separate wordpress-plugin-version job in
-      # release-preview.yml, which reacts asynchronously to the Version Packages PR. If that
-      # PR gets merged before that job's follow-up commit lands, main carries a bumped
-      # package.json with stale version headers, and the zip would silently ship the old
-      # version inside a release tagged with the new one.
+      # package.json right before packaging, instead of trusting they're already in sync
+      # (the Version Packages PR syncs them, through `version-packages`).
       - name: Sync plugin version header
         if: steps.check.outputs.exists == 'false'
         working-directory: wordpress-plugin
