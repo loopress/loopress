@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Notice } from '@wordpress/components';
+import { __ } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import type { AppsDiagnostics } from '../types';
 
@@ -19,7 +20,7 @@ export function AppsDiagnosticsBanner() {
         <div style={{ marginBottom: 20 }}>
             {diagnostics.issues.map((issue) => (
                 <Notice key={issue.code} status="warning" isDismissible={false}>
-                    <strong>Server configuration issue</strong>
+                    <strong>{__('Server configuration issue', 'loopress')}</strong>
                     <p style={{ margin: '4px 0 0', fontSize: 13 }}>{issue.message}</p>
                 </Notice>
             ))}

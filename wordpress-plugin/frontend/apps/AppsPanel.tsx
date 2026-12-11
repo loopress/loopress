@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
+import { createInterpolateElement } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { CopyButton, Pill, ResourceSection, Row, Table } from '../ui';
 import { asList, CELL, MONO, MUTED, timeAgo } from '../helpers';
 import type { RemoteApp } from '../types';
 import { AppsDiagnosticsBanner } from './AppsDiagnosticsBanner';
 
-// Mirrors the CLI's own formatter in cli/src/commands/app/list.ts.
+// Mirrors the CLI's own formatter in cli/src/commands/app/list.ts. Units stay as they are, like the CLI's.
 function humanBytes(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -24,30 +26,30 @@ export function AppsPanel() {
 
     return (
         <ResourceSection
-            title="Single-page apps"
+            title={__('Single-page apps', 'loopress')}
             alert={<AppsDiagnosticsBanner />}
             query={query}
             onRetry={() => void query.refetch()}
             isEmpty={apps.length === 0}
-            errorText="Failed to load apps."
-            empty={<>No apps deployed yet. Push a built bundle with <code>lps app push</code>.</>}
+            errorText={__('Failed to load apps.', 'loopress')}
+            empty={createInterpolateElement(__('No apps deployed yet. Push a built bundle with <code>lps app push</code>.', 'loopress'), { code: <code /> })}
         >
-            <Table columns={['App', 'Build', 'Files', 'Deployed']}>
+            <Table columns={[__('App', 'loopress'), __('Build', 'loopress'), __('Files', 'loopress'), __('Deployed', 'loopress')]}>
                 {apps.map((app) => {
                     const shortcode = `[loopress_app name="${app.name}"]`;
                     return (
                         <Row key={app.name}>
                             <td style={CELL}>
                                 <strong>{app.name}</strong>
-                                {!app.committed && <Pill tone="error">Uploaded, not committed</Pill>}
+                                {!app.committed && <Pill tone="error">{__('Uploaded, not committed', 'loopress')}</Pill>}
                                 <div style={{ ...MONO, padding: 0, marginTop: 4, fontSize: 12 }}>
                                     <span>{shortcode}</span>
-                                    <CopyButton label="Copy shortcode" text={shortcode} />
+                                    <CopyButton label={__('Copy shortcode', 'loopress')} text={shortcode} />
                                 </div>
                             </td>
-                            <td style={{ ...CELL, fontFamily: 'monospace' }}>{app.buildId ?? '(pending)'}</td>
+                            <td style={{ ...CELL, fontFamily: 'monospace' }}>{app.buildId ?? __('(pending)', 'loopress')}</td>
                             <td style={CELL}>
-                                {app.committed ? `${app.fileCount} (${humanBytes(app.totalBytes)})` : '(pending)'}
+                                {app.committed ? /* translators: 1: the number of files, 2: their total size, e.g. "12 KB". */ sprintf(__('%1$s (%2$s)', 'loopress'), String(app.fileCount), humanBytes(app.totalBytes)) : __('(pending)', 'loopress')}
                             </td>
                             <td style={{ ...CELL, color: MUTED }} title={app.deployedAt ?? undefined}>
                                 {app.deployedAt ? timeAgo(app.deployedAt) : ''}

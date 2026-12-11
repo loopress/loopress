@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { ApiRoutes } from './api-routes/ApiRoutes';
 import { HooksPanel } from './hooks/HooksPanel';
 import { AppsPanel } from './apps/AppsPanel';
@@ -10,7 +11,7 @@ export function CodePanel() {
     return (
         <>
             <p style={{ color: MUTED, fontSize: 13, marginTop: 0 }}>
-                Code pushed from your repository with the Loopress CLI. Read-only here: change it in Git, then push.
+                {__('Code pushed from your repository with the Loopress CLI. Read-only here: change it in Git, then push.', 'loopress')}
             </p>
             <ApiRoutes />
             <HooksPanel />

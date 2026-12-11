@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice, Spinner } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import type { Diagnostics } from '../types';
 
@@ -35,12 +36,12 @@ export function DiagnosticsBanner() {
                     <Notice key={issue.code} status="warning" isDismissible={false}>
                         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                             <div>
-                                <strong>{isPlatformIssue ? 'Platform issue detected' : 'Diagnostics issue detected'}</strong>
+                                <strong>{isPlatformIssue ? __('Platform issue detected', 'loopress') : __('Diagnostics issue detected', 'loopress')}</strong>
                                 <p style={{ margin: '4px 0 0', fontSize: 13 }}>{issue.message}</p>
                                 {isPlatformIssue && (
                                     <p style={{ margin: '4px 0 0', fontSize: 12, color: '#666' }}>
-                                        Running PHP {diagnostics.php_version}
-                                        {diagnostics.platform_php ? ` (composer.json declares ${diagnostics.platform_php})` : ''}
+                                        {/* translators: %s: a PHP version. */ sprintf(__('Running PHP %s', 'loopress'), diagnostics.php_version)}
+                                        {/* translators: %s: a PHP version. */ diagnostics.platform_php ? sprintf(__(' (composer.json declares %s)', 'loopress'), diagnostics.platform_php) : ''}
                                     </p>
                                 )}
                             </div>
@@ -52,7 +53,7 @@ export function DiagnosticsBanner() {
                                     onClick={() => fixPlatform()}
                                     style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                                 >
-                                    {fixing ? <><Spinner /> Fixing…</> : `Set to PHP ${diagnostics.php_version}`}
+                                    {fixing ? <><Spinner /> {__('Fixing…', 'loopress')}</> : /* translators: %s: a PHP version. */ sprintf(__('Set to PHP %s', 'loopress'), diagnostics.php_version)}
                                 </Button>
                             )}
                         </div>

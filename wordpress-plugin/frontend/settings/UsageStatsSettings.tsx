@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, ToggleControl } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import type { UsageStatsConsent } from '../types';
 import { USAGE_STATS_CONTENTS } from './consent';
@@ -28,11 +29,12 @@ export function UsageStatsSettings() {
                 </Notice>
             )}
             <ToggleControl
-                label="Send anonymous usage statistics"
+                label={__('Send anonymous usage statistics', 'loopress')}
                 checked={data?.enabled ?? false}
                 disabled={!data || isPending}
                 onChange={(enabled: boolean) => setEnabled(enabled)}
-                help={`Off until you turn it on. ${USAGE_STATS_CONTENTS}`}
+                /* translators: %s: what the usage statistics contain. */
+                help={sprintf(__('Off until you turn it on. %s', 'loopress'), USAGE_STATS_CONTENTS)}
             />
         </div>
     );
