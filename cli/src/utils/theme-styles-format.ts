@@ -160,3 +160,14 @@ function expandVarReferences(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => expandVarReferences(item))
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, expandVarReferences(item)]))
 }
+
+const STYLES_FILE_KEYS = new Set(['$schema', 'settings', 'styles', 'version'])
+
+// A misspelled key ("stlyes") must never push as empty styles, which would wipe the site's
+// customizations: an unknown top-level key is refused.
+export function globalStylesFileProblem(data: Record<string, unknown>): null | string {
+  const unknown = Object.keys(data).filter((key) => !STYLES_FILE_KEYS.has(key))
+  if (unknown.length === 0) return null
+  const quoted = unknown.map((key) => `"${key}"`).join(', ')
+  return `unknown ${unknown.length === 1 ? 'key' : 'keys'}: ${quoted} (a Global Styles file holds "settings" and "styles")`
+}

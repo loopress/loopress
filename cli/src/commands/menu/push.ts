@@ -7,7 +7,7 @@ import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {readdirTolerant} from '../../lib/readdir-tolerant.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, type MenuLocations} from '../../utils/menu-format.js'
+import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, menuFileProblem, type MenuLocations} from '../../utils/menu-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 // A menu literally slugged "menu-locations" would still collide, but that's far less likely
@@ -108,12 +108,6 @@ export default class Push extends PushCommand {
   }
 
   private async pushMenuFile(filePath: string, task?: {output: string}): Promise<void> {
-    if (this.dryRun) {
-      if (task) task.output = `[dry-run] Would push: ${filePath}`
-
-      return
-    }
-
     let slug: string
     let name: string
     let items: unknown[]
@@ -124,7 +118,9 @@ export default class Push extends PushCommand {
       const recordSlug = getMenuSlug(record)
       if (recordSlug === null) throw new Error('missing or invalid "slug"')
 
-      const recordItems = record.items ?? []
+      const problem = menuFileProblem(record)
+      if (problem !== null) throw new Error(problem)
+      const recordItems = record.items
       if (!Array.isArray(recordItems)) throw new Error('"items" must be an array')
 
       slug = recordSlug
@@ -133,6 +129,12 @@ export default class Push extends PushCommand {
     } catch (error) {
       // A file that cannot be read is left out like in every other resource, not a failed push.
       this.skipFile(`Skipping "${filePath}": ${errorMessage(error)}`)
+      return
+    }
+
+    if (this.dryRun) {
+      if (task) task.output = `[dry-run] Would push: ${filePath}`
+
       return
     }
 

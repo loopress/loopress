@@ -48,3 +48,17 @@ export type MenuLocations = z.infer<typeof MENU_LOCATIONS>
 export function getMenuSlug(data: Record<string, unknown>): null | string {
   return typeof data.slug === 'string' && data.slug.trim() !== '' ? data.slug : null
 }
+
+const quoted = (keys: string[]): string => keys.map((key) => `"${key}"`).join(', ')
+
+const MENU_FILE_KEYS = new Set(['$schema', 'items', 'name', 'slug'])
+
+// A misspelled key ("itmes") must never push as an empty menu: `items` is required (an
+// intentionally empty menu is `"items": []`) and an unknown top-level key is refused.
+export function menuFileProblem(data: Record<string, unknown>): null | string {
+  const unknown = Object.keys(data).filter((key) => !MENU_FILE_KEYS.has(key))
+  if (unknown.length > 0) return `unknown ${unknown.length === 1 ? 'key' : 'keys'}: ${quoted(unknown)} (a menu file holds "slug", "name" and "items")`
+  if (!('items' in data)) return 'missing "items" (an empty menu is "items": [])'
+  if (!Array.isArray(data.items)) return '"items" must be an array'
+  return null
+}

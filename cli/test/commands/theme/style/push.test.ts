@@ -115,6 +115,17 @@ describe('theme style push', () => {
     expect(logs.log).toHaveBeenCalledWith(`Pushed: ${file}`)
   })
 
+  it('refuses a misspelled top-level key before any request', async () => {
+    mkdirSync(join(dir, 'theme'), {recursive: true})
+    writeFileSync(join(dir, 'theme', 'tt4-global-styles.json'), JSON.stringify({settings: {}, stlyes: {color: {}}}))
+    const {cmd, get, post} = make({rootDir: dir})
+    get.mockResolvedValue([activeTheme('tt4')])
+
+    await expect(cmd.run()).rejects.toThrow('unknown key: "stlyes"')
+
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('rethrows a read error other than a missing file', async () => {
     mkdirSync(join(dir, 'theme', 'tt4-global-styles.json'), {recursive: true})
     const {cmd, get, post} = make({rootDir: dir})
