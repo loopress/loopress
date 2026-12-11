@@ -72,7 +72,7 @@ describe('theme push', () => {
     const {results} = await cmd.run()
 
     expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).not.toContain('theme:style:push')
-    expect(results.map((entry) => entry.label)).not.toContain('Global Styles')
+    expect(results.find((entry) => entry.label === 'Global Styles')?.status).toBe('skipped')
     expect(logs.log).toHaveBeenCalledWith('\n→ Global Styles: no file for the active theme "astra", skipped')
   })
 

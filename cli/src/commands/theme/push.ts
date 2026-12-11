@@ -10,7 +10,7 @@ import {projectHasChildThemeFiles, resolveResourceDir} from '../../utils/resourc
 import {globalStylesSkipNote} from '../../utils/theme-styles-format.js'
 
 // `result`: the step's own JSON result, e.g. a dry run's per-item `changes`.
-type PushTargetResult = {error?: string; label: string; result?: unknown; status: 'failed' | 'pushed'}
+type PushTargetResult = {error?: string; label: string; note?: string; result?: unknown; status: 'failed' | 'pushed' | 'skipped'}
 
 type PushResult = {results: PushTargetResult[]}
 
@@ -63,6 +63,7 @@ export default class Push extends LoopressCommand {
       const note = target.commandId === 'theme:style:push' ? await this.stylesNote() : undefined
       if (note) {
         this.log(`\n→ ${target.label}: ${note}`)
+        results.push({label: target.label, note, status: 'skipped'})
         return
       }
 

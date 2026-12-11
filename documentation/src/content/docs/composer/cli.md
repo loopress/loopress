@@ -90,7 +90,7 @@ lps composer pull
 |------|-------------|
 | `--dry-run` / `-d` | Show what would be written without touching the filesystem |
 
-The files are written to the path resolved from `rootDir` in `loopress.json` (defaults to the current directory). A site that has never had dependencies pushed has no `composer.lock` yet, so only `composer.json` is written in that case.
+The files are written to the path resolved from `rootDir` in `loopress.json` (defaults to the current directory). A site that has never had dependencies pushed has no `composer.lock` yet, so only `composer.json` is written in that case. A site with no dependencies at all and no `composer.lock` has nothing to track: nothing is written and your local files are left as they are.
 
 :::note[Plugins and themes stay out of `composer.json`]
 `lps composer pull` overwrites your local `composer.json` with the copy stored on the server, minus the `wpackagist-plugin/*` and `wpackagist-theme/*` entries: those belong in `loopress.json`, written by `lps plugin pull` and `lps theme version pull`.

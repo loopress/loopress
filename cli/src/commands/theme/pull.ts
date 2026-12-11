@@ -5,7 +5,7 @@ import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {activeThemeStylesNote} from '../../utils/theme-styles-format.js'
 
-type PullTargetResult = {error?: string; label: string; status: 'failed' | 'pulled'}
+type PullTargetResult = {error?: string; label: string; note?: string; status: 'failed' | 'pulled' | 'skipped'}
 
 type PullResult = {results: PullTargetResult[]}
 
@@ -34,6 +34,7 @@ export default class Pull extends LoopressCommand {
       const note = target.commandId === 'theme:style:pull' ? await this.stylesNote() : undefined
       if (note) {
         this.log(`\n→ ${target.label}: ${note}`)
+        results.push({label: target.label, note, status: 'skipped'})
         return
       }
 
