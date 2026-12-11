@@ -2,6 +2,7 @@ export interface Package {
     name: string;
     version: string;
     constraint?: string;
+    dev?: boolean;
 }
 
 export interface PackagistPackage {

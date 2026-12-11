@@ -60,28 +60,30 @@ class ComposerService
         }
     }
 
-    /** @return list<array{name: string, constraint: mixed, version: mixed}> */
+    // `require` then `require-dev` (a local push keeps it apart), each entry saying which.
+    /** @return list<array{name: string, constraint: mixed, version: mixed, dev: bool}> */
     public function getInstalled(): array
     {
         $this->ensureInitialized();
 
-        $json    = $this->environment->readComposerJson();
-        $require = $json['require'] ?? [];
-
-        if (!is_array($require) || $require === []) {
-            return [];
-        }
-
+        $json      = $this->environment->readComposerJson();
         $locked    = $this->getLockedVersions();
         $installed = [];
 
-        foreach ($require as $name => $constraint) {
-            $name        = (string) $name;
-            $installed[] = [
-                'name'       => $name,
-                'constraint' => $constraint,
-                'version'    => $locked[$name] ?? $constraint,
-            ];
+        foreach (['require' => false, 'require-dev' => true] as $section => $dev) {
+            $packages = $json[$section] ?? [];
+            if (!is_array($packages)) {
+                continue;
+            }
+            foreach ($packages as $name => $constraint) {
+                $name        = (string) $name;
+                $installed[] = [
+                    'name'       => $name,
+                    'constraint' => $constraint,
+                    'version'    => $locked[$name] ?? $constraint,
+                    'dev'        => $dev,
+                ];
+            }
         }
 
         return $installed;
@@ -473,15 +475,17 @@ class ComposerService
         $require = $this->applyWpackagistSection($require, $intent['plugins'] ?? null, 'wpackagist-plugin/');
         $require = $this->applyWpackagistSection($require, $intent['themes'] ?? null, 'wpackagist-theme/');
 
+        // `librariesDev` is the whole `require-dev` map: sent by a local environment only, so a
+        // development library stays out of `require` and a pull gives it back where it was. The
+        // other sections carry it too (for a plugin from before `librariesDev`): take it out.
+        if (isset($intent['librariesDev'])) {
+            $require                = array_diff_key($require, $intent['librariesDev']);
+            $current['require-dev'] = $intent['librariesDev'];
+        }
+
         ksort($require);
 
         $current['require'] = $require;
-
-        // `librariesDev` is the whole `require-dev` map: sent by a local environment only, so a
-        // development library stays out of `require` and a pull gives it back where it was.
-        if (isset($intent['librariesDev'])) {
-            $current['require-dev'] = $intent['librariesDev'];
-        }
 
         return $this->environment->applyScaffold($current);
     }

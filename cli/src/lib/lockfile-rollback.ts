@@ -351,7 +351,9 @@ export const restoreComposer: RollbackRestore = async ({environment, force, log,
   const lock = snapshot.beforeState['composer.lock']
   const includeDev = isLocalEnvironment(environment)
   const parsed = parseComposerJson(composerJson)
-  const intent = {...toIntent(parsed.require ?? {}), ...(includeDev && {librariesDev: {...parsed['require-dev']}})}
+  // `require-dev` in both, like composerIntent(): an older plugin ignores `librariesDev`.
+  const dev = includeDev ? {...parsed['require-dev']} : {}
+  const intent = {...toIntent({...parsed.require, ...dev}), ...(includeDev && {librariesDev: dev})}
 
   log('Running Composer on the server, this can take a few minutes...')
   const response = await sync(wp, intent, force, typeof lock === 'string' ? lock : null)

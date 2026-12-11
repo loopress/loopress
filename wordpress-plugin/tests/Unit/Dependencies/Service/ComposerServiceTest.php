@@ -144,6 +144,20 @@ class ComposerServiceTest extends TestCase
         $this->assertSame('^7.0', $result[0]['constraint']);
     }
 
+    public function test_getInstalled_lists_require_dev_after_require_flagged_dev(): void
+    {
+        $this->environment->method('readComposerJson')->willReturn([
+            'require'     => ['guzzlehttp/guzzle' => '^7.0'],
+            'require-dev' => ['psr/log' => '^3.0'],
+        ]);
+        $this->environment->method('readComposerLock')->willReturn(null);
+
+        $result = $this->service->getInstalled();
+
+        $this->assertSame(['guzzlehttp/guzzle', 'psr/log'], array_column($result, 'name'));
+        $this->assertSame([false, true], array_column($result, 'dev'));
+    }
+
     // ── getJson ──────────────────────────────────────────────────────────────
 
     public function test_getJson_returns_raw_composer_json(): void
@@ -429,12 +443,14 @@ class ComposerServiceTest extends TestCase
 
         $this->runner->method('run')->with(['update'])->willReturn(['exit_code' => 0, 'output' => 'ok']);
 
-        $this->service->sync(['libraries' => ['monolog/monolog' => '^3.0'], 'librariesDev' => ['phpunit/phpunit' => '^11.0']], null, false);
+        // The CLI sends require-dev in `libraries` too, for a plugin from before `librariesDev`.
+        $this->service->sync(['libraries' => ['monolog/monolog' => '^3.0', 'phpunit/phpunit' => '^11.0'], 'librariesDev' => ['phpunit/phpunit' => '^11.0']], null, false);
 
         $this->assertNotNull($written);
         $this->assertSame('^11.0', self::at($written, 'require-dev', 'phpunit/phpunit'));
         $this->assertArrayNotHasKey('old/dev', self::arrayAt($written, 'require-dev'));
         $this->assertArrayNotHasKey('phpunit/phpunit', self::arrayAt($written, 'require'));
+        $this->assertSame('^3.0', self::at($written, 'require', 'monolog/monolog'));
     }
 
     public function test_sync_always_runs_update_never_install_and_never_writes_the_client_lock(): void

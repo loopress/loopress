@@ -71,10 +71,12 @@ export function requireToInstall(composerJson: ComposerJson, includeDev: boolean
 }
 
 // The libraries a push sends: `librariesDev` only when the environment installs `require-dev`,
-// so a remote site's own `require-dev` is never touched.
+// so a remote site's own `require-dev` is never touched. `libraries` still carries `require-dev`
+// too: a plugin from before `librariesDev` ignores it and installs everything under `require`,
+// as it always did, rather than removing what moved to `require-dev`.
 export function composerIntent(composerJson: ComposerJson, includeDev: boolean): SyncIntent {
   const {dev, require} = requireToInstall(composerJson, includeDev)
-  return {...librariesIntent(require), ...(includeDev && {librariesDev: dev})}
+  return {...librariesIntent({...require, ...dev}), ...(includeDev && {librariesDev: dev})}
 }
 
 function sitePackages(siteComposerJson: string): undefined | {dev: string[]; require: string[]} {

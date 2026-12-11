@@ -90,7 +90,8 @@ describe('composer push', () => {
 
   it.each([
     ['production', {libraries: {'monolog/monolog': '^3.0'}}],
-    ['local', {libraries: {'monolog/monolog': '^3.0'}, librariesDev: {'phpunit/phpunit': '^11.0'}}],
+    // `libraries` carries require-dev too, for a plugin that ignores `librariesDev`.
+    ['local', {libraries: {'monolog/monolog': '^3.0', 'phpunit/phpunit': '^11.0'}, librariesDev: {'phpunit/phpunit': '^11.0'}}],
   ])('sends require-dev as its own section to the local environment only (%s)', async (envName, intent) => {
     writeFileSync(
       join(dir, 'composer.json'),
@@ -100,7 +101,7 @@ describe('composer push', () => {
 
     await cmd.run()
 
-    expect(post.mock.calls[0]?.[1]).toMatchObject({intent})
+    expect((post.mock.calls[0]?.[1] as {intent: unknown}).intent).toEqual(intent)
   })
 
   it('sends lock: null when composer.lock is missing', async () => {

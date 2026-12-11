@@ -183,11 +183,12 @@ export default class Push extends LoopressCommand {
     if (blockers.length > 0) this.error(`Nothing was pushed, the project uses what this site can't hold:\n  ${blockers.join('\n  ')}\nPass --skip-unsupported to push everything else and leave these out.`)
   }
 
-  // Every delegated push always gets --yes: either this command's own guard already confirmed
-  // production once above, or the target isn't production and there's nothing to confirm.
-  // Without this, each delegated command would re-run its own production guard.
+  // This command's own guard already confirmed production once above: steps get
+  // --production-confirmed so they skip that prompt, but still ask before uninstalling or pruning
+  // anything unless the user passed --yes (like `lps theme push`).
   private buildArgv(): string[] {
-    const argv = ['--env', this.siteConfig.name, '--yes']
+    const argv = ['--env', this.siteConfig.name, '--production-confirmed']
+    if (this.yes) argv.push('--yes')
     if (this.dryRun) argv.push('--dry-run')
     // Not implied by --yes: overwriting changes made outside Loopress is its own decision.
     if (this.overwrite) argv.push('--overwrite')

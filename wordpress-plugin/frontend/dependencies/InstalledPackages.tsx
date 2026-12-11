@@ -88,11 +88,13 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                 <td style={CELL}><strong>{pkg.name}</strong></td>
                                 <td style={{ ...MONO, whiteSpace: 'nowrap' }}>
                                     <span>{pkg.version}</span>
+                                    {pkg.dev && <Pill>dev</Pill>}
                                     {update && <Pill tone="warning">update: {update.latest}</Pill>}
                                 </td>
                                 {!readOnly && (
                                     <td style={{ ...CELL, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                        {update && (
+                                        {/* Update runs `composer require`, which would move a dev package into `require`. */}
+                                        {update && !pkg.dev && (
                                             <Button
                                                 variant="secondary"
                                                 size="small"
