@@ -1,13 +1,14 @@
 import { useQueries } from '@tanstack/react-query';
 import { Notice } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 
 // Same endpoints and query keys as the Config tab, so both share one cache.
 const SOURCES = [
-    { key: 'registered-post-types', kind: 'Post type' },
-    { key: 'registered-taxonomies', kind: 'Taxonomy' },
-    { key: 'registered-roles', kind: 'Role' },
-    { key: 'registered-post-meta', kind: 'Meta key' },
+    { key: 'registered-post-types', kind: __('Post type', 'loopress') },
+    { key: 'registered-taxonomies', kind: __('Taxonomy', 'loopress') },
+    { key: 'registered-roles', kind: __('Role', 'loopress') },
+    { key: 'registered-post-meta', kind: __('Meta key', 'loopress') },
 ];
 
 interface Declared {
@@ -35,10 +36,13 @@ export function ConflictsBanner() {
     return (
         <div style={{ marginBottom: 20 }}>
             <Notice status="warning" isDismissible={false}>
-                <strong>Loopress declarations skipped</strong>
+                <strong>{__('Loopress declarations skipped', 'loopress')}</strong>
                 <p style={{ margin: '4px 0 0', fontSize: 13 }}>
-                    {skipped.join(', ')}: already registered by a theme or plugin first, so the Loopress version
-                    is not used. Details in the Config tab.
+                    {sprintf(
+                        /* translators: %s: the skipped declarations, e.g. "Post type book, Role editor". */
+                        __('%s: already registered by a theme or plugin first, so the Loopress version is not used. Details in the Config tab.', 'loopress'),
+                        skipped.join(', '),
+                    )}
                 </p>
             </Notice>
         </div>

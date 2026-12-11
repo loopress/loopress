@@ -32,6 +32,7 @@ class AppsModuleTest extends TestCase
     {
         parent::setUp();
         Monkey\setUp();
+        Functions\stubTranslationFunctions();
         $this->directory   = $this->createMock(AppsDirectory::class);
         $this->diagnostics = $this->createMock(AppsDiagnostics::class);
 

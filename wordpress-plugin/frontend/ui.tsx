@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Button, Card, CardBody, CardHeader, Modal, Notice, Spinner } from '@wordpress/components';
+import { __ } from '@wordpress/i18n';
 import { highlightPhp, MUTED, type PhpToken } from './helpers';
 
 // Shared building blocks for every panel, kept outside frontend/dependencies/ so the Light
@@ -86,7 +87,7 @@ export function ErrorNotice({ message, onRetry }: Readonly<{ message: string; on
             {onRetry && (
                 <>
                     {' '}
-                    <Button variant="link" onClick={onRetry}>Try again</Button>
+                    <Button variant="link" onClick={onRetry}>{__('Try again', 'loopress')}</Button>
                 </>
             )}
         </Notice>
@@ -143,13 +144,13 @@ export function Row({ children }: Readonly<{ children: React.ReactNode }>) {
 }
 
 const DESCRIBED_MAX = 80;
-const ANNOUNCE = { idle: '', copied: 'Copied', failed: 'Copy failed' };
+const ANNOUNCE = { idle: '', copied: __('Copied', 'loopress'), failed: __('Copy failed', 'loopress') };
 const VISUALLY_HIDDEN: React.CSSProperties = {
     position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden',
     clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
 };
 
-export function CopyButton({ text, label = 'Copy' }: Readonly<{ text: string; label?: string }>) {
+export function CopyButton({ text, label = __('Copy', 'loopress') }: Readonly<{ text: string; label?: string }>) {
     const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
     const targetId = useId();
     // The target is read after the name only when it is short: a whole file is not.
@@ -212,13 +213,13 @@ export function SourceDrawer({ title, content }: Readonly<{ title: string; conte
     return (
         <>
             <Button variant="link" onClick={() => setOpen(true)} style={{ fontSize: 12, marginTop: 4 }}>
-                View source
+                {__('View source', 'loopress')}
             </Button>
             {open && (
                 <Modal title={title} className="lp-drawer" onRequestClose={() => setOpen(false)}>
                     <style>{DRAWER}</style>
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-                        <CopyButton label="Copy source" text={content} />
+                        <CopyButton label={__('Copy source', 'loopress')} text={content} />
                     </div>
                     <pre style={{
                         flex: 1, background: '#1e1e1e', color: '#d4d4d4', padding: '10px 14px', borderRadius: 4,

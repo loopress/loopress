@@ -45,7 +45,8 @@ final class SiteHealth
     public static function result(string $id, string $label, string $tab, array $issues): array
     {
         $result = [
-            'label'       => $label . ': no issues found',
+            /* translators: %s: the Loopress feature, e.g. "Loopress apps". */
+            'label'       => sprintf(__('%s: no issues found', 'loopress'), $label),
             'status'      => 'good',
             'badge'       => ['label' => 'Loopress', 'color' => 'blue'],
             'description' => '',
@@ -57,15 +58,17 @@ final class SiteHealth
             return $result;
         }
 
-        $result['label']       = $label . ' needs attention';
+        /* translators: %s: the Loopress feature, e.g. "Loopress apps". */
+        $result['label']       = sprintf(__('%s needs attention', 'loopress'), $label);
         $result['status']      = 'recommended';
         $result['description'] = implode('', array_map(
             static fn(array $issue): string => '<p>' . esc_html($issue['message']) . '</p>',
             $issues,
         ));
         $result['actions'] = sprintf(
-            '<p><a href="%s">Open Loopress</a></p>',
+            '<p><a href="%s">%s</a></p>',
             esc_url(admin_url('admin.php?page=loopress#' . $tab)),
+            esc_html__('Open Loopress', 'loopress'),
         );
 
         return $result;

@@ -36,9 +36,11 @@ final readonly class PushesModule implements Module
 
         $at = strtotime((string) $push['at']);
         printf(
-            '<div class="notice notice-warning"><p><strong>Managed by Loopress.</strong> %s</p></div>',
+            '<div class="notice notice-warning"><p><strong>%s</strong> %s</p></div>',
+            esc_html__('Managed by Loopress.', 'loopress'),
             esc_html(sprintf(
-                'Last pushed %s ago with "lps %s". Changes made here are overwritten by the next push: make them in your repository instead.',
+                /* translators: 1: how long ago, e.g. "2 hours", 2: the CLI command without "lps", e.g. "menu push". */
+                __('Last pushed %1$s ago with "lps %2$s". Changes made here are overwritten by the next push: make them in your repository instead.', 'loopress'),
                 human_time_diff($at === false ? time() : $at),
                 str_replace(':', ' ', $resource),
             )),

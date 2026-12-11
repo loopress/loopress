@@ -24,6 +24,7 @@ class AdminPageModuleTest extends TestCase
     {
         parent::setUp();
         Monkey\setUp();
+        Functions\stubTranslationFunctions();
 
         Functions\when('current_user_can')->justReturn(true);
         Functions\when('admin_url')->alias(static fn (string $path): string => "https://site.test/wp-admin/{$path}");
@@ -145,6 +146,12 @@ class AdminPageModuleTest extends TestCase
         });
         Functions\when('wp_enqueue_style')->justReturn(null);
         Functions\when('wp_add_inline_style')->justReturn(null);
+        $translations = [];
+        Functions\when('wp_set_script_translations')->alias(static function (string $handle, string $domain) use (&$translations): bool {
+            $translations[] = [$handle, $domain];
+
+            return true;
+        });
         Functions\when('get_file_data')->justReturn(['Version' => '2026.1.0']);
         Functions\when('get_rest_url')->alias(static fn(?int $blog = null, string $path = ''): string => 'https://site.test/wp-json/' . $path);
         Functions\when('wp_create_nonce')->justReturn('nonce');
@@ -161,6 +168,7 @@ class AdminPageModuleTest extends TestCase
 
         $module->enqueueScripts('toplevel_page_loopress');
         self::assertSame(['loopress-admin'], $this->scripts);
+        self::assertSame([['loopress-admin', 'loopress']], $translations);
         self::assertNotNull($data);
         self::assertSame(['loopress-admin', 'before'], [$data[0], $data[2]]);
         self::assertStringStartsWith('window.loopressData = ', $data[1]);

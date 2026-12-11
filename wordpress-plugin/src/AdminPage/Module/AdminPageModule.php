@@ -55,7 +55,7 @@ final readonly class AdminPageModule implements Module
             return $links;
         }
 
-        return ['settings' => '<a href="' . esc_url(admin_url('admin.php?page=loopress')) . '">Settings</a>'] + $links;
+        return ['settings' => '<a href="' . esc_url(admin_url('admin.php?page=loopress')) . '">' . esc_html__('Settings', 'loopress') . '</a>'] + $links;
     }
 
     // The Loopress link in the top bar, with the site's Loopress state in its hover dropdown.
@@ -81,11 +81,14 @@ final readonly class AdminPageModule implements Module
         $at   = $push === null ? false : strtotime((string) $push['at']);
         $at   = $at === false ? time() : $at;
         $info = [
-            'version'     => 'Version: ' . (LOOPRESS_SOURCE_CHECKOUT ? 'dev' : LOOPRESS_VERSION),
-            'environment' => 'Environment: ' . wp_get_environment_type(),
-            'last-push'   => 'Last push: ' . ($push === null
-                ? 'never'
-                : sprintf('%s, %s ago', (string) $push['label'], human_time_diff($at))),
+            /* translators: %s: the plugin version, or "dev" in a source checkout. */
+            'version'     => sprintf(__('Version: %s', 'loopress'), LOOPRESS_SOURCE_CHECKOUT ? 'dev' : LOOPRESS_VERSION),
+            /* translators: %s: the WordPress environment type (production, staging...). */
+            'environment' => sprintf(__('Environment: %s', 'loopress'), wp_get_environment_type()),
+            'last-push'   => $push === null
+                ? __('Last push: never', 'loopress')
+                /* translators: 1: what was pushed (Menus, ACF...), 2: how long ago, e.g. "2 hours". */
+                : sprintf(__('Last push: %1$s, %2$s ago', 'loopress'), (string) $push['label'], human_time_diff($at)),
         ];
 
         foreach ($info as $id => $text) {
@@ -122,6 +125,9 @@ final readonly class AdminPageModule implements Module
             $asset['version'],
             true
         );
+        // 'loopress' is the build's placeholder for the edition's own text domain, see
+        // scripts/build-flavor.cjs: the bundle's __() calls use the same one.
+        wp_set_script_translations('loopress-admin', 'loopress');
 
         wp_enqueue_style('wp-components');
         // #wpcontent's left padding is wp-admin core chrome, not ours to edit directly;
