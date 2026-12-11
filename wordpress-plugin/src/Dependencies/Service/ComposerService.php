@@ -18,6 +18,7 @@ class ComposerService
 {
     private const VENDOR_EXPOSURE_CACHE_KEY = 'loopress_vendor_publicly_accessible';
 
+    /** @psalm-api built by the DI container */
     public function __construct(
         private readonly LoopressEnvironment $environment,
         private readonly ComposerRunner $composerRunner,
@@ -55,7 +56,7 @@ class ComposerService
                 $this->composerRunner->run(['dump-autoload']);
             } catch (\Throwable $e) {
                 $this->environment->retryLibAutoloadDump();
-                error_log('Loopress composer: failed to dump the autoloader after adding lib/: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+                error_log('Loopress composer: failed to dump the autoloader after adding lib/: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- a background failure with no request to report it to, logged where the site owner looks
             }
         }
     }
@@ -207,7 +208,7 @@ class ComposerService
             );
         } catch (\Throwable $e) {
             // A report only: a library that fails to load here must not break the diagnostics.
-            error_log('Loopress composer: library collision check failed: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+            error_log('Loopress composer: library collision check failed: ' . $e->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- a background failure with no request to report it to, logged where the site owner looks
 
             return [];
         }
@@ -239,8 +240,7 @@ class ComposerService
             $url      = content_url('loopress/vendor/composer/installed.json');
             $response = $this->httpClient->sendRequest(new Request('GET', $url));
             $exposed  = $response->getStatusCode() === 200;
-        } catch (ClientExceptionInterface) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-            // Network failure: don't report a false positive, just retry at the next cache expiry.
+        } catch (ClientExceptionInterface) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- // Network failure: don't report a false positive, just retry at the next cache expiry
         }
 
         set_transient(self::VENDOR_EXPOSURE_CACHE_KEY, ['exposed' => $exposed], DAY_IN_SECONDS);

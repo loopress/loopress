@@ -47,6 +47,7 @@ abstract class AbstractFilesDirectory
     // ApiDirectoryTest's commitBatch() backup-cleanup-failure test); every real caller, PHP-DI
     // autowiring included, gets the same plain Filesystem() a bare `new ApiDirectory()` always
     // constructed before this parameter existed.
+    /** @psalm-api built by the DI container */
     public function __construct(?Filesystem $filesystem = null)
     {
         $this->path       = WP_CONTENT_DIR . '/loopress/' . static::SUBDIR . '/';
@@ -137,13 +138,13 @@ abstract class AbstractFilesDirectory
     {
         // Local lock file next to our own working directory, not a remote URL; flock() needs a
         // real stream handle, which WP_Filesystem doesn't provide.
-        $handle = fopen($this->lockPath(), 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        $handle = fopen($this->lockPath(), 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a lock file: flock() needs a real handle, WP_Filesystem has none
         if ($handle === false) {
             return null;
         }
 
         if (!flock($handle, $wait ? LOCK_EX : LOCK_EX | LOCK_NB)) {
-            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
             return null;
         }
 
@@ -154,7 +155,7 @@ abstract class AbstractFilesDirectory
     private function releaseLock(mixed $handle): void
     {
         flock($handle, LOCK_UN);
-        fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+        fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
     }
 
     public function filePath(string $slug): string
@@ -279,7 +280,7 @@ abstract class AbstractFilesDirectory
         // Local file under our own working directory, not a remote URL.
         // Every REST caller checks $slug against isValidFilename() (no '.' at all) before it
         // reaches here, which taint analysis can't see.
-        $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
         return $contents !== false ? $contents : null;
     }
 
@@ -390,7 +391,7 @@ abstract class AbstractFilesDirectory
 
         // Every REST caller checks $slug against isValidFilename() (no '.' at all) before it
         // reaches here, which taint analysis can't see.
-        $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
         return $contents !== false ? $contents : null;
     }
 
@@ -529,8 +530,7 @@ abstract class AbstractFilesDirectory
 
         try {
             $this->filesystem->remove($backup);
-        } catch (IOExceptionInterface) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-            // Deliberately swallowed: see the method comment above.
+        } catch (IOExceptionInterface) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- see the method comment above
         }
     }
 

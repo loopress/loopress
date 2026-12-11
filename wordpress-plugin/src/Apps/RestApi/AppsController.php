@@ -8,8 +8,13 @@ use Loopress\Apps\Infrastructure\AppManifest;
 use Loopress\Apps\Infrastructure\AppsDirectory;
 use Loopress\Apps\Infrastructure\AppStore;
 use Loopress\Apps\Service\AppsDiagnostics;
+use Loopress\Infrastructure\FileWriteException;
 use Loopress\Infrastructure\Filters;
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\NotFoundException;
+use Loopress\Infrastructure\TooLargeException;
+use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
@@ -23,9 +28,11 @@ use WP_REST_Response;
  * `loopress_apps` option so the front end starts serving the new build atomically. Assets
  * uploaded but never committed are inert (nothing reads them) and get cleaned up by the next
  * commit.
+ * @psalm-api
  */
 final class AppsController
 {
+    use MapsServiceExceptions;
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
@@ -131,21 +138,21 @@ final class AppsController
 
     public function get_manifest(WP_REST_Request $request): WP_REST_Response
     {
-        $name   = Narrow::string($request->get_param('name'));
-        $record = $this->store->get($name);
-        if ($record === null) {
-            return new WP_REST_Response(['error' => "No committed build for app \"{$name}\""], 404);
-        }
+        $name = Narrow::string($request->get_param('name'));
 
-        return new WP_REST_Response([
-            'name'          => $name,
-            'buildId'       => $record['buildId'] ?? null,
-            'routing'       => $record['routing'] ?? 'hash',
-            'mountSelector' => $record['mountSelector'] ?? null,
-            'crossOrigin'   => $record['crossOrigin'] ?? null,
-            'entry'         => $record['entry'] ?? ['scripts' => [], 'styles' => []],
-            'files'         => $record['files'] ?? [],
-        ], 200);
+        return $this->mapServiceExceptions(function () use ($name): WP_REST_Response {
+            $record = $this->store->get($name) ?? throw new NotFoundException("No committed build for app \"{$name}\"");
+
+            return new WP_REST_Response([
+                'name'          => $name,
+                'buildId'       => $record['buildId'] ?? null,
+                'routing'       => $record['routing'] ?? 'hash',
+                'mountSelector' => $record['mountSelector'] ?? null,
+                'crossOrigin'   => $record['crossOrigin'] ?? null,
+                'entry'         => $record['entry'] ?? ['scripts' => [], 'styles' => []],
+                'files'         => $record['files'] ?? [],
+            ], 200);
+        });
     }
 
     public function get_asset(WP_REST_Request $request): WP_REST_Response
@@ -157,17 +164,16 @@ final class AppsController
             return new WP_REST_Response(['error' => "Unsafe or unsupported asset path: {$name}/{$path}"], 400);
         }
 
-        $contents = $this->directory->readAsset($name, $path);
-        if ($contents === null) {
-            return new WP_REST_Response(['error' => "Asset not found: {$name}/{$path}"], 404);
-        }
+        return $this->mapServiceExceptions(function () use ($name, $path): WP_REST_Response {
+            $contents = $this->directory->readAsset($name, $path) ?? throw new NotFoundException("Asset not found: {$name}/{$path}");
 
-        return new WP_REST_Response([
-            'path'     => $path,
-            'encoding' => 'base64',
-            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- transport encoding for a binary asset over JSON, not obfuscation.
-            'content'  => base64_encode($contents),
-        ], 200);
+            return new WP_REST_Response([
+                'path'     => $path,
+                'encoding' => 'base64',
+                // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- transport encoding for a binary asset over JSON, not obfuscation.
+                'content'  => base64_encode($contents),
+            ], 200);
+        });
     }
 
     public function put_asset(WP_REST_Request $request): WP_REST_Response
@@ -182,35 +188,35 @@ final class AppsController
             return new WP_REST_Response(['error' => "Unsafe or unsupported asset path: {$path}"], 400);
         }
 
-        if (strtolower(Narrow::string($request->get_param('encoding'))) !== 'base64') {
-            return new WP_REST_Response(['error' => 'Only base64 encoding is supported'], 400);
-        }
+        return $this->mapServiceExceptions(function () use ($request, $name, $path): WP_REST_Response {
+            if (strtolower(Narrow::string($request->get_param('encoding'))) !== 'base64') {
+                throw new InvalidRequestException('Only base64 encoding is supported');
+            }
 
-        // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- transport decoding for a binary asset sent over JSON, not obfuscation.
-        $decoded = base64_decode(Narrow::string($request->get_param('content')), true);
-        if ($decoded === false) {
-            return new WP_REST_Response(['error' => 'content is not valid base64'], 400);
-        }
+            // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- transport decoding for a binary asset sent over JSON, not obfuscation.
+            $decoded = base64_decode(Narrow::string($request->get_param('content')), true);
+            if ($decoded === false) {
+                throw new InvalidRequestException('content is not valid base64');
+            }
 
-        $max = Filters::int('loopress_app_max_asset_bytes', self::DEFAULT_MAX_ASSET_BYTES);
-        if (strlen($decoded) > $max) {
-            return new WP_REST_Response([
-                'error' => sprintf(
+            $max = Filters::int('loopress_app_max_asset_bytes', self::DEFAULT_MAX_ASSET_BYTES);
+            if (strlen($decoded) > $max) {
+                throw new TooLargeException(sprintf(
                     'Asset %s is %d bytes, over the %d byte per-file limit. Split the bundle or raise loopress_app_max_asset_bytes.',
                     $path,
                     strlen($decoded),
-                    $max
-                ),
-            ], 413);
-        }
+                    $max,
+                ));
+            }
 
-        try {
-            $this->directory->writeAsset($name, $path, $decoded);
-        } catch (\RuntimeException | \InvalidArgumentException $e) {
-            return new WP_REST_Response(['error' => $e->getMessage()], 400);
-        }
+            try {
+                $this->directory->writeAsset($name, $path, $decoded);
+            } catch (\RuntimeException | \InvalidArgumentException $e) {
+                throw new InvalidRequestException($e->getMessage(), 0, $e);
+            }
 
-        return new WP_REST_Response(['path' => $path, 'size' => strlen($decoded)], 200);
+            return new WP_REST_Response(['path' => $path, 'size' => strlen($decoded)], 200);
+        });
     }
 
     public function commit(WP_REST_Request $request): WP_REST_Response
@@ -220,15 +226,19 @@ final class AppsController
             return new WP_REST_Response(['error' => 'Invalid app name'], 400);
         }
 
-        $body = $request->get_json_params();
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => $this->commitManifest($name, $request->get_json_params()));
+    }
+
+    private function commitManifest(string $name, mixed $body): WP_REST_Response
+    {
         if (!is_array($body)) {
-            return new WP_REST_Response(['error' => 'Invalid manifest: request body must be a JSON object'], 400);
+            throw new InvalidRequestException('Invalid manifest: request body must be a JSON object');
         }
 
         try {
             $manifest = AppManifest::normalize($body);
         } catch (\InvalidArgumentException $e) {
-            return new WP_REST_Response(['error' => 'Invalid manifest: ' . $e->getMessage()], 400);
+            throw new InvalidRequestException('Invalid manifest: ' . $e->getMessage(), 0, $e);
         }
 
         // Every declared file must already be on disk with the exact hash the manifest claims.
@@ -252,8 +262,8 @@ final class AppsController
         $previousFiles = $previous['files'] ?? null;
         try {
             $crossOriginApplied = $this->directory->writeCrossOriginPolicy($name, $manifest['crossOrigin']);
-        } catch (\RuntimeException | \InvalidArgumentException $e) {
-            return new WP_REST_Response(['error' => $e->getMessage()], 500);
+        } catch (\InvalidArgumentException $e) {
+            throw new FileWriteException($e->getMessage(), 0, $e); // a 500, like a failed write
         }
 
         $this->store->put($name, [
@@ -310,14 +320,16 @@ final class AppsController
     {
         $name = Narrow::string($request->get_param('name'));
 
-        if (!$this->directory->hasApp($name) && $this->store->get($name) === null) {
-            return new WP_REST_Response(['error' => "Unknown app \"{$name}\""], 404);
-        }
+        return $this->mapServiceExceptions(function () use ($name): WP_REST_Response {
+            if (!$this->directory->hasApp($name) && $this->store->get($name) === null) {
+                throw new NotFoundException("Unknown app \"{$name}\"");
+            }
 
-        $this->directory->deleteApp($name);
-        $this->store->forget($name);
+            $this->directory->deleteApp($name);
+            $this->store->forget($name);
 
-        return new WP_REST_Response(['name' => $name, 'deleted' => true], 200);
+            return new WP_REST_Response(['name' => $name, 'deleted' => true], 200);
+        });
     }
 
     /**

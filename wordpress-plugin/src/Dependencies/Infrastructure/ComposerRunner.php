@@ -14,6 +14,7 @@ class ComposerRunner
 {
     private const LOCK_FILE = '.loopress.lock';
 
+    /** @psalm-api built by the DI container */
     public function __construct(private readonly LoopressEnvironment $environment) {}
 
     /**
@@ -40,15 +41,15 @@ class ComposerRunner
         $previousCacheDir     = getenv('COMPOSER_CACHE_DIR');
         // Composer's Application reads these via getenv() internally; there's no WP-native way
         // to configure a third-party library's environment, and the previous values are restored below.
-        putenv('HOME=' . $composerHome); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
-        putenv('COMPOSER_HOME=' . $composerHome); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+        putenv('HOME=' . $composerHome); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
+        putenv('COMPOSER_HOME=' . $composerHome); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
         // On Linux Composer may resolve its cache outside COMPOSER_HOME (XDG), so pin it.
-        putenv('COMPOSER_CACHE_DIR=' . $composerHome . 'cache'); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+        putenv('COMPOSER_CACHE_DIR=' . $composerHome . 'cache'); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
 
         // Composer installs can take well over the default 30 s execution limit.
         // set_time_limit may be disabled on some hosts; skip silently in that case.
         if (!str_contains((string) ini_get('disable_functions'), 'set_time_limit')) {
-            set_time_limit(300); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged
+            set_time_limit(300); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- Composer installs take well over the default 30 s limit
         }
 
         try {
@@ -62,11 +63,11 @@ class ComposerRunner
 
             return ['exit_code' => $exitCode, 'output' => trim($output->fetch())];
         } finally {
-            putenv($previousHome === false ? 'HOME' : "HOME={$previousHome}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
-            putenv($previousComposerHome === false ? 'COMPOSER_HOME' : "COMPOSER_HOME={$previousComposerHome}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
-            putenv($previousCacheDir === false ? 'COMPOSER_CACHE_DIR' : "COMPOSER_CACHE_DIR={$previousCacheDir}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv
+            putenv($previousHome === false ? 'HOME' : "HOME={$previousHome}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
+            putenv($previousComposerHome === false ? 'COMPOSER_HOME' : "COMPOSER_HOME={$previousComposerHome}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
+            putenv($previousCacheDir === false ? 'COMPOSER_CACHE_DIR' : "COMPOSER_CACHE_DIR={$previousCacheDir}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
             flock($lockHandle, LOCK_UN);
-            fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
         }
     }
 
@@ -78,7 +79,7 @@ class ComposerRunner
     {
         $dir = rtrim($this->environment->getLoopressDir(), '/') . '/.composer/';
         if (!is_dir($dir)) {
-            mkdir($dir, 0755, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+            mkdir($dir, 0755, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- a local directory under wp-content/, created outside wp-admin where WP_Filesystem is not set up
         }
 
         DirectoryGuard::writeIndexIfMissing($dir);
@@ -129,14 +130,14 @@ class ComposerRunner
     private function acquireLock()
     {
         $lockPath   = $this->environment->getLoopressDir() . self::LOCK_FILE;
-        $lockHandle = fopen($lockPath, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        $lockHandle = fopen($lockPath, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a lock file: flock() needs a real handle, WP_Filesystem has none
 
         if ($lockHandle === false) {
             throw new ComposerException(esc_html("Failed to open lock file {$lockPath}"));
         }
 
         if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
-            fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
             throw new ConcurrentOperationException(
                 'Another Composer operation is already running on this site. Retry in a moment.'
             );

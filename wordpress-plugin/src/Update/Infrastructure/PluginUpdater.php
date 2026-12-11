@@ -24,6 +24,7 @@ final readonly class PluginUpdater
     private const PLUGIN_URI = 'https://github.com/loopress/loopress';
     private const HOMEPAGE = 'https://loopress.dev';
 
+    /** @psalm-api built by the DI container */
     public function __construct(private GithubReleaseChecker $checker)
     {
     }
@@ -49,6 +50,7 @@ final readonly class PluginUpdater
         }
     }
 
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function injectUpdate(mixed $transient): mixed
     {
         // WordPress core always builds this transient as `new stdClass()` (see
@@ -92,6 +94,7 @@ final readonly class PluginUpdater
         return $transient;
     }
 
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function pluginInformation(mixed $result, string $action, mixed $args): mixed
     {
         if ($action !== 'plugin_information' || !is_object($args) || ($args->slug ?? null) !== $this->pluginSlug()) {

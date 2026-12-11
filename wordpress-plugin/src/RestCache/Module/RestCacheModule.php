@@ -15,6 +15,7 @@ final class RestCacheModule implements Module
         add_action('litespeed_init', [$this, 'litespeedNoCache']);
     }
 
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function addNoCacheHeaders(\WP_REST_Response $response, \WP_REST_Server $_server, \WP_REST_Request $request): \WP_REST_Response
     {
         if (str_starts_with($request->get_route(), '/loopress/v1')) {

@@ -34,6 +34,7 @@ use WP_REST_Response;
  * @psalm-type Asset = array{path: string, content: string}
  * @phpstan-type BlockStyle array{name: string, css: string}
  * @phpstan-type Asset array{path: string, content: string}
+ * @psalm-api
  */
 final class ChildThemeController
 {
@@ -158,7 +159,7 @@ final class ChildThemeController
         }
         foreach ($assets as $asset) {
             // Fonts and images are binary, JSON carries them as base64. Written as files, never run.
-            $content = base64_decode($asset['content'], true); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+            $content = base64_decode($asset['content'], true); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- transport decoding of a binary asset sent over JSON, not obfuscation
             if ($content === false) {
                 return $this->error(400, sprintf('"%s" is not valid base64.', $asset['path']));
             }
@@ -257,7 +258,7 @@ final class ChildThemeController
         // Two overlapping pushes would share the staging and backup directories. flock() is
         // released by the OS if PHP dies mid-write, so a crash never leaves a stale lock.
         // Local lock file next to the themes, not a remote URL; flock() needs a real stream handle.
-        $lock = fopen("{$this->themeRoot}/.{$child}.lock", 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+        $lock = fopen("{$this->themeRoot}/.{$child}.lock", 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a lock file: flock() needs a real handle, WP_Filesystem has none
         if ($lock === false || !flock($lock, LOCK_EX)) {
             throw new FileWriteException(esc_html("Failed to lock the child theme {$child} for writing."));
         }
@@ -276,7 +277,7 @@ final class ChildThemeController
             throw new FileWriteException(esc_html("Failed to write the child theme {$child}: " . $e->getMessage()));
         } finally {
             flock($lock, LOCK_UN);
-            fclose($lock); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+            fclose($lock); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
         }
 
         // WordPress caches each theme's file list and its resolved theme.json.
@@ -417,7 +418,7 @@ final class ChildThemeController
     {
         $hashes = [];
         // Local file of the child theme Loopress itself wrote, not a remote URL.
-        $style = is_file("{$dir}/style.css") ? (string) file_get_contents("{$dir}/style.css") : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $style = is_file("{$dir}/style.css") ? (string) file_get_contents("{$dir}/style.css") : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
         $headerEnd = strpos($style, "*/\n");
         $style = $headerEnd === false ? $style : substr($style, $headerEnd + 3);
         if ($style !== '') {
@@ -460,7 +461,7 @@ final class ChildThemeController
         return array_map(function (string $path) use ($meta): array {
             $slug = basename($path, '.html');
             // Local file of the child theme Loopress itself wrote, not a remote URL.
-            $html = (string) file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+            $html = (string) file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
 
             $extra = $meta[$slug] ?? null;
 
@@ -493,7 +494,7 @@ final class ChildThemeController
     private function readJson(string $path): array
     {
         // Local theme file, not a remote URL.
-        $raw  = is_file($path) ? file_get_contents($path) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $raw  = is_file($path) ? file_get_contents($path) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
         $data = $raw === false ? null : json_decode($raw, true);
 
         return Narrow::map($data);

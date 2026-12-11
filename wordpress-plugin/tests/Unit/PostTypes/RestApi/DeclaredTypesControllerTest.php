@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\PostTypes\RestApi;
 
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\PostTypes\Exception\InvalidDeclarationException;
-use Loopress\PostTypes\Exception\StaleDeclarationRevisionException;
 use Loopress\PostTypes\RestApi\DeclaredTypesController;
 use Loopress\PostTypes\Service\PostTypeService;
+use Loopress\Tests\Stubs\RestRequest;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -87,7 +87,7 @@ class DeclaredTypesControllerTest extends TestCase
 
     public function test_upsert_maps_a_stale_revision_to_412(): void
     {
-        $this->service->method('upsert')->willThrowException(new StaleDeclarationRevisionException('stale'));
+        $this->service->method('upsert')->willThrowException(new StaleRevisionException('stale'));
         $this->assertSame(412, $this->controller->upsert_item($this->jsonRequest(['slug' => 'book', 'args' => [], 'expectedRevision' => 'x']))->status);
     }
 

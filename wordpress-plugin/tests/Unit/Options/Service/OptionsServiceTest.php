@@ -6,9 +6,9 @@ namespace Loopress\Tests\Unit\Options\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
-use Loopress\Options\Exception\StaleOptionRevisionException;
 use Loopress\Options\Exception\UnsupportedOptionValueException;
 use Loopress\Options\Service\OptionsService;
 use Loopress\Tests\Stubs\FakeOptionsWpdb;
@@ -493,7 +493,7 @@ class OptionsServiceTest extends TestCase
         Functions\when('get_option')->justReturn('someone else already changed this');
         $this->wpdb->rows = ['my_option' => 'yes'];
 
-        $this->expectException(StaleOptionRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->updateOption('my_option', 'new value', null, 'a-revision-that-no-longer-matches');
     }
 
@@ -507,8 +507,8 @@ class OptionsServiceTest extends TestCase
 
         try {
             $this->service->updateOption('my_option', 'new value', null, 'a-revision-that-no-longer-matches');
-            $this->fail('Expected a StaleOptionRevisionException.');
-        } catch (StaleOptionRevisionException $e) {
+            $this->fail('Expected a StaleRevisionException.');
+        } catch (StaleRevisionException $e) {
             $this->assertStringContainsString('"my_option"', $e->getMessage());
             $this->assertStringNotContainsString('&quot;', $e->getMessage());
         }
@@ -522,7 +522,7 @@ class OptionsServiceTest extends TestCase
 
         try {
             $this->service->updateOption('my_option', 'new value', null, 'a-revision-that-no-longer-matches');
-        } catch (StaleOptionRevisionException) {
+        } catch (StaleRevisionException) {
             $this->addToAssertionCount(1);
         }
     }
@@ -535,7 +535,7 @@ class OptionsServiceTest extends TestCase
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $fallback);
         $this->wpdb->rows = [];
 
-        $this->expectException(StaleOptionRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->updateOption('my_option', 'new value', null, 'a-revision-from-when-it-existed');
     }
 

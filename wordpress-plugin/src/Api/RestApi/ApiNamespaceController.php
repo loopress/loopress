@@ -11,6 +11,7 @@ use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
+/** @psalm-api */
 final class ApiNamespaceController
 {
     use RequiresCodeCapability;

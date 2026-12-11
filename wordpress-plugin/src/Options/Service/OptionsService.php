@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Loopress\Options\Service;
 
+use Loopress\Infrastructure\Revision;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Options\Exception\OptionWriteException;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
-use Loopress\Options\Exception\StaleOptionRevisionException;
 use Loopress\Options\Exception\UnsupportedOptionValueException;
 
 // Direct, agnostic access to the wp_options table: no adapter, no per-plugin knowledge. Every
@@ -414,7 +415,7 @@ class OptionsService
         $found     = [];
         $templates = [];
         foreach ($this->phpFilesIn($pluginDir) as $file) {
-            $content = file_get_contents($file); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+            $content = file_get_contents($file); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
             if ($content !== false) {
                 [$fileFound, $fileTemplates] = $this->evidenceIn($content, $wanted, $odd);
                 $found     += $fileFound;
@@ -740,15 +741,8 @@ class OptionsService
     // stale autoload silently overwrite that intervening change once the value changes too.
     private function revisionOf(mixed $value, string $autoload): string
     {
-        // wp_json_encode() over WP's own maybe_serialize(): assertJsonSafe() already guarantees
-        // every value reaching here round-trips through JSON losslessly (scalars, null, and
-        // arrays of the same), and it normalizes key order the same way on every read, unlike a
-        // serialized-bytes comparison, which would treat two calls that produced the same array
-        // in a different insertion order as different revisions.
-        // sha256, not md5: this is a plain change-detection tag, never a security control, but
-        // sha256 is exactly as cheap here and doesn't trip a "weak hashing algorithm" scanner
-        // finding on a codebase that otherwise has none.
-        return hash('sha256', (string) wp_json_encode(['autoload' => $autoload, 'value' => $value]));
+        // assertJsonSafe() already guarantees the value round-trips through JSON losslessly.
+        return Revision::of(['autoload' => $autoload, 'value' => $value]);
     }
 
     private function assertRevisionMatches(string $name, string $expectedRevision): void
@@ -759,7 +753,7 @@ class OptionsService
         if ($currentRevision !== $expectedRevision) {
             $found = $currentRevision === null ? 'it no longer exists' : "its revision is now \"{$currentRevision}\"";
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
-            throw new StaleOptionRevisionException(
+            throw new StaleRevisionException(
                 "\"{$name}\" changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). " .
                     'Re-read the option and try again.',
             );

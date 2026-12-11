@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Menu\RestApi;
 
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Menu\Exception\MenuTargetNotFoundException;
-use Loopress\Menu\Exception\StaleMenuRevisionException;
 use Loopress\Menu\RestApi\MenuController;
 use Loopress\Menu\Service\MenuService;
+use Loopress\Tests\Stubs\RestRequest;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -212,7 +212,7 @@ class MenuControllerTest extends TestCase
     public function test_upsert_menu_returns_412_when_the_expected_revision_is_stale(): void
     {
         $this->menuService->method('upsertMenu')->willThrowException(
-            new StaleMenuRevisionException('"main" changed on WordPress since it was last read.'),
+            new StaleRevisionException('"main" changed on WordPress since it was last read.'),
         );
 
         $response = $this->controller->upsert_menu(RestRequest::with([

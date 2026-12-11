@@ -9,7 +9,11 @@ use Loopress\Update\UsageStats;
 use WP_REST_Request;
 use WP_REST_Response;
 
-/** Same shape as SentryConsentController, minus the "never decided" null state (absent counts as off). */
+/**
+ * Same shape as SentryConsentController, minus the "never decided" null state (absent counts as off).
+ *
+ * @psalm-api
+ */
 final class UsageStatsController
 {
     use RequiresManageOptionsCapability;

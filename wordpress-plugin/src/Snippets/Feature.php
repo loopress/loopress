@@ -20,6 +20,7 @@ use function DI\factory;
  * never references this namespace. wordpress.org rejected Loopress Light over this exact
  * capability (remote deployment of arbitrary PHP/JS/CSS into Code Snippets or WPCode), so
  * Light must never carry it, even inactive.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

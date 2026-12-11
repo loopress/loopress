@@ -11,6 +11,7 @@ use Loopress\Content\Service\RemoteUploads;
 
 final readonly class ContentModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(private ContentService $service, private RemoteUploads $uploads) {}
 
     public function boot(): void

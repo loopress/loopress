@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Acf\RestApi;
 
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
-use Loopress\Acf\Exception\StaleAcfRevisionException;
 use Loopress\Acf\RestApi\AcfController;
 use Loopress\Acf\Service\AcfService;
+use Loopress\Infrastructure\StaleRevisionException;
+use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -225,7 +225,7 @@ class AcfControllerTest extends TestCase
     {
         $this->acfService->method('isActive')->willReturn(true);
         $this->acfService->method('upsert')->willThrowException(
-            new StaleAcfRevisionException('"post_type_1" changed on WordPress since it was last read.'),
+            new StaleRevisionException('"post_type_1" changed on WordPress since it was last read.'),
         );
 
         $response = $this->controller->upsert_object(RestRequest::with([

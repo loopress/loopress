@@ -11,6 +11,7 @@ use Loopress\Contract\Module;
 
 final readonly class ApiModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(
         private ApiFilesController $controller,
         private ApiNamespaceController $namespaceController,

@@ -99,7 +99,7 @@ class PostMetaServiceTest extends TestCase
 
         $sources = array_column($this->service->registered(), 'source', 'key');
 
-        $this->assertSame('wordpress', $sources['footnotes']); // phpcs:ignore WordPress.WP.CapitalPDangit -- a source id, not prose.
+        $this->assertSame('wordpress', $sources['footnotes']);
         $this->assertSame('other', $sources['subtitle']);
     }
 

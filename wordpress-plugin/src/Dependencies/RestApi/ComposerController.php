@@ -9,6 +9,7 @@ use Loopress\Dependencies\Exception\ConcurrentOperationException;
 use Loopress\Dependencies\Exception\UnmanagedPackageException;
 use Loopress\Dependencies\Service\ComposerService;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\NotFoundException;
 use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
@@ -16,6 +17,7 @@ use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
+/** @psalm-api */
 final class ComposerController
 {
     use MapsServiceExceptions;
@@ -140,15 +142,9 @@ final class ComposerController
 
     public function get_versions(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
-            $versions = $this->composerService->getVersions(Narrow::string($request->get_param('package')));
-
-            if ($versions === null) {
-                return new WP_REST_Response(['error' => 'Package not found'], 404);
-            }
-
-            return new WP_REST_Response($versions);
-        });
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => new WP_REST_Response(
+            $this->composerService->getVersions(Narrow::string($request->get_param('package'))) ?? throw new NotFoundException('Package not found'),
+        ));
     }
 
     public function get_installed(): WP_REST_Response
@@ -220,38 +216,31 @@ final class ComposerController
 
     public function fix_platform(): WP_REST_Response
     {
-        try {
+        return $this->mapServiceExceptions(function (): WP_REST_Response {
             $this->composerService->fixPlatform();
+
             return new WP_REST_Response([
                 'message'      => 'config.platform.php updated to ' . PHP_VERSION,
                 'php_version'  => PHP_VERSION,
                 'platform_php' => PHP_VERSION,
             ], 200);
-        } catch (\RuntimeException $e) {
-            return new WP_REST_Response(['error' => $e->getMessage()], 500);
-        }
+        });
     }
 
     public function get_json(): WP_REST_Response
     {
-        $json = $this->composerService->getJson();
-
-        if ($json === null) {
-            return new WP_REST_Response(['error' => 'composer.json not found'], 404);
-        }
-
-        return new WP_REST_Response(['composerJson' => $json], 200);
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => new WP_REST_Response(
+            ['composerJson' => $this->composerService->getJson() ?? throw new NotFoundException('composer.json not found')],
+            200,
+        ));
     }
 
     public function get_lock(): WP_REST_Response
     {
-        $lock = $this->composerService->getLock();
-
-        if ($lock === null) {
-            return new WP_REST_Response(['error' => 'composer.lock not found'], 404);
-        }
-
-        return new WP_REST_Response(['composerLock' => $lock], 200);
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => new WP_REST_Response(
+            ['composerLock' => $this->composerService->getLock() ?? throw new NotFoundException('composer.lock not found')],
+            200,
+        ));
     }
 
     public function sync(WP_REST_Request $request): WP_REST_Response

@@ -26,6 +26,7 @@ final class PageFilters
     /** @var array<int, int> */
     private array $renderingAt = [];
 
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function register(): void
     {
         // Priority 0: ahead of do_blocks (9), wpautop (10) and do_shortcode (11), so the HTML
@@ -46,6 +47,7 @@ final class PageFilters
     // whole page back, shortcode included, and recurse until PHP runs out of stack. This also
     // keeps a password set outside Loopress (WP-CLI, SQL) effective: WordPress then passes the
     // non-empty password form as $content, which is left as is.
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function renderContent(mixed $content): mixed
     {
         $postId = (int) get_the_ID();
@@ -70,6 +72,7 @@ final class PageFilters
         return Narrow::string(get_post_meta($postId, ManagedPage::HTML_META, true));
     }
 
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function restoreAutop(mixed $content): mixed
     {
         $depth             = $this->contentDepth();
@@ -99,6 +102,8 @@ final class PageFilters
      * @param string[] $caps
      * @param array<int, mixed> $args
      * @return string[]
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function blockEditing(array $caps, string $cap, int $userId, array $args): array
     {
@@ -120,6 +125,8 @@ final class PageFilters
     /**
      * @param array<string, string> $states
      * @return array<string, string>
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function addPostState(array $states, WP_Post $post): array
     {
@@ -137,6 +144,8 @@ final class PageFilters
     /**
      * @param array<string, string> $actions
      * @return array<string, string>
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function addPreviewRowAction(array $actions, WP_Post $post): array
     {
@@ -210,6 +219,6 @@ final class PageFilters
             $rules[] = "{$selector} .wp-block-post-title:not(.wp-block-post-template *) { display: none; }";
         }
 
-        echo '<style id="loopress-page-styles">' . implode(' ', $rules) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        echo '<style id="loopress-page-styles">' . implode(' ', $rules) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS built from literals and an integer post id (%d), nothing user-supplied
     }
 }

@@ -206,7 +206,7 @@ final class LibraryCollisionDetector
         }
 
         // Local file, not a remote URL: wp_remote_get() doesn't apply here.
-        $data = json_decode((string) file_get_contents($path), true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $data = json_decode((string) file_get_contents($path), true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
         if (!is_array($data)) {
             return [];
         }

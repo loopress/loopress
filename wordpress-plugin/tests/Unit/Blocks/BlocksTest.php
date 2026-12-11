@@ -25,7 +25,7 @@ class BlocksTest extends TestCase
         Monkey\setUp();
 
         $this->tmpDir = sys_get_temp_dir() . '/loopress-blocks-test-' . uniqid();
-        mkdir($this->tmpDir, 0755, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+        mkdir($this->tmpDir, 0755, true);
         if (!defined('WP_CONTENT_DIR')) {
             define('WP_CONTENT_DIR', $this->tmpDir);
         }
@@ -48,7 +48,7 @@ class BlocksTest extends TestCase
     {
         $this->directory->write('hero', ['block.json' => self::BLOCK_JSON, 'render.php' => '<p>hi</p>']);
 
-        $onDisk = (string) file_get_contents($this->directory->blockPath('hero') . 'render.php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $onDisk = (string) file_get_contents($this->directory->blockPath('hero') . 'render.php');
         $this->assertStringStartsWith(BlocksDirectory::GUARD, $onDisk);
         $this->assertSame(['block.json' => self::BLOCK_JSON, 'render.php' => '<p>hi</p>'], $this->directory->read('hero'));
         $this->assertSame(['hero'], $this->directory->listSlugs());

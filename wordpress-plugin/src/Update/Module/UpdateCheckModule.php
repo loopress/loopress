@@ -19,6 +19,7 @@ use Loopress\Update\UsageStatsNotice;
  */
 final readonly class UpdateCheckModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(
         private GithubReleaseChecker $checker,
         private PluginUpdater $updater,

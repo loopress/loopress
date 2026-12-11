@@ -9,6 +9,7 @@ namespace Loopress\Content\Service;
 // image uploaded on this site since) keep their local URL.
 final class RemoteUploads
 {
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function attachmentUrl(string $url): string
     {
         return $this->remote($url);
@@ -17,6 +18,8 @@ final class RemoteUploads
     /**
      * @param array<array-key, mixed> $sources
      * @return array<array-key, mixed>
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function srcset(array $sources): array
     {

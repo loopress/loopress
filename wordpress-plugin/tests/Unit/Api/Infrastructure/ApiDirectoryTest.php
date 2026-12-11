@@ -632,7 +632,7 @@ class ApiDirectoryTest extends TestCase
         $this->assertTrue(flock($push, LOCK_EX));
 
         $warnings = [];
-        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- catches the warning under test, restored below
+        // Catches the warning under test, restored below.
         set_error_handler(static function (int $errno, string $message) use (&$warnings): bool {
             $warnings[] = $message;
             return true;

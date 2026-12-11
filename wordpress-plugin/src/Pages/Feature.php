@@ -14,6 +14,7 @@ use Loopress\Pages\Module\PagesModule;
  * the_content (see PageFilters). Full-only (see scripts/build-flavor.cjs): pushed HTML can
  * carry <script>, close enough to the "remote deployment of arbitrary content" wordpress.org
  * rejected Snippets and Api over to keep it out of Loopress Light.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

@@ -15,6 +15,7 @@ use Loopress\Infrastructure\AbstractFilesController;
  */
 final class ApiFilesController extends AbstractFilesController
 {
+    /** @psalm-api built by the DI container */
     public function __construct(private readonly ApiDirectory $directory) {}
 
     protected function directory(): ApiDirectory

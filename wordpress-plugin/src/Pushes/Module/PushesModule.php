@@ -10,6 +10,7 @@ use Loopress\Pushes\RestApi\PushesController;
 
 final readonly class PushesModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(
         private PushesController $controller,
         private PushLog $log,

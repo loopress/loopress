@@ -13,8 +13,8 @@ use PHPUnit\Framework\TestCase;
 
 class AppAssetEnqueuerTest extends TestCase
 {
-    private const TAG        = '<script src="a.js"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript
-    private const MODULE_TAG = '<script type="module" src="a.js"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript
+    private const TAG        = '<script src="a.js"></script>';
+    private const MODULE_TAG = '<script type="module" src="a.js"></script>';
 
     private AppStore&MockObject $store;
     private AppAssetEnqueuer $enqueuer;

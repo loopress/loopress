@@ -260,7 +260,7 @@ class LoopressEnvironmentTest extends TestCase
         $env = new LoopressEnvironment();
         $env->writeComposerJson(['name' => 'loopress/site-dependencies', 'require' => []]);
 
-        $raw = (string) file_get_contents(WP_CONTENT_DIR . '/loopress/composer.json'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $raw = (string) file_get_contents(WP_CONTENT_DIR . '/loopress/composer.json');
         $this->assertStringContainsString('"require": {}', $raw);
     }
 

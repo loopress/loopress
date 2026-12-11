@@ -14,6 +14,7 @@ use Loopress\TempAdmin\Module\TempAdminModule;
  * network drop during that delete leaves a live administrator nobody holds the password for.
  * Full-only like every other Full feature (see scripts/build-flavor.cjs): only Full is ever
  * installed that way, and Light has no business deleting users.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

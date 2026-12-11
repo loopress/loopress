@@ -12,6 +12,7 @@ use Loopress\Uninstall\Module\UninstallNoticeModule;
  * What uninstall.php deletes, listed on the Plugins screen before anyone deletes the plugin.
  * Full-only like every other Full feature (see scripts/build-flavor.cjs): Light ships no
  * uninstall.php and writes nothing under wp-content/loopress/.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

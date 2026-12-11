@@ -14,6 +14,7 @@ use Loopress\Settings\Module\SettingsModule;
  * namespace rather than under whichever feature happens to own a resettable option today
  * (currently just Sentry\Consent). Full-only like every other Full feature (see
  * scripts/build-flavor.cjs), because the Settings tab itself only exists in Loopress Full.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

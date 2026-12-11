@@ -5,18 +5,20 @@ declare(strict_types=1);
 namespace Loopress\Snippets\RestApi;
 
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\NotFoundException;
+use Loopress\Infrastructure\Revision;
 use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Exception\NoActiveSnippetPluginException;
 use Loopress\Snippets\Exception\SnippetProviderRequestException;
-use Loopress\Snippets\Exception\StaleSnippetRevisionException;
 use Loopress\Snippets\Exception\UnsupportedLocationException;
 use Loopress\Snippets\Service\SnippetService;
 use WP_REST_Request;
 use WP_REST_Response;
 
+/** @psalm-api */
 final class SnippetController
 {
     use MapsServiceExceptions;
@@ -44,7 +46,6 @@ final class SnippetController
         UnsupportedLocationException::class    => 400,
         NoActiveSnippetPluginException::class  => 409,
         SnippetProviderRequestException::class => 502,
-        StaleSnippetRevisionException::class   => 412,
     ];
     private const DELETE_STATUSES = [NoActiveSnippetPluginException::class => 409];
 
@@ -112,39 +113,23 @@ final class SnippetController
 
     public function get_snippets(): WP_REST_Response
     {
-        if (!$this->snippetService->isActive()) {
-            return $this->inactiveResponse();
-        }
-
-        return $this->mapServiceExceptions(function (): WP_REST_Response {
-            $snippets = array_map(static fn(SnippetData $s): array => $s->toArray(), $this->snippetService->getSnippets());
-
-            return new WP_REST_Response($snippets, 200);
-        }, self::READ_STATUSES);
+        return $this->whenActive(self::READ_STATUSES, fn(): WP_REST_Response => new WP_REST_Response(
+            array_map(static fn(SnippetData $s): array => $s->toArray(), $this->snippetService->getSnippets()),
+            200,
+        ));
     }
 
     public function get_snippet(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->snippetService->isActive()) {
-            return $this->inactiveResponse();
-        }
-
-        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
-            $snippet = $this->snippetService->getSnippet(Narrow::int($request->get_param('id')));
-
-            return $snippet === null
-                ? new WP_REST_Response(['error' => self::NOT_FOUND], 404)
-                : new WP_REST_Response($snippet->toArray(), 200);
-        }, self::READ_STATUSES);
+        return $this->whenActive(self::READ_STATUSES, fn(): WP_REST_Response => new WP_REST_Response(
+            ($this->snippetService->getSnippet(Narrow::int($request->get_param('id'))) ?? throw new NotFoundException(self::NOT_FOUND))->toArray(),
+            200,
+        ));
     }
 
     public function create_snippet(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->snippetService->isActive()) {
-            return $this->inactiveResponse();
-        }
-
-        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+        return $this->whenActive(self::WRITE_STATUSES, function () use ($request): WP_REST_Response {
             $snippet = $this->snippetService->createSnippet(SnippetData::fromArray([
                 'name'                => $request->get_param('name'),
                 'code'                => $request->get_param('code'),
@@ -159,69 +144,59 @@ final class SnippetController
             ]));
 
             return new WP_REST_Response($snippet->toArray(), 201);
-        }, self::WRITE_STATUSES);
+        });
     }
 
     public function update_snippet(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->snippetService->isActive()) {
-            return $this->inactiveResponse();
-        }
+        return $this->whenActive(self::WRITE_STATUSES, function () use ($request): WP_REST_Response {
+            $data = array_filter([
+                'name'                => $request->get_param('name'),
+                'code'                => $request->get_param('code'),
+                'type'                => $request->get_param('type'),
+                'active'              => $request->get_param('active'),
+                'description'         => $request->get_param('description'),
+                'tags'                => $request->get_param('tags'),
+                'location'            => $request->get_param('location'),
+                'insertMethod'        => $request->get_param('insertMethod'),
+                'priority'            => $request->get_param('priority'),
+                'shortcodeAttributes' => $request->get_param('shortcodeAttributes'),
+            ], fn($v): bool => $v !== null);
 
-        $data = array_filter([
-            'name'                => $request->get_param('name'),
-            'code'                => $request->get_param('code'),
-            'type'                => $request->get_param('type'),
-            'active'              => $request->get_param('active'),
-            'description'         => $request->get_param('description'),
-            'tags'                => $request->get_param('tags'),
-            'location'            => $request->get_param('location'),
-            'insertMethod'        => $request->get_param('insertMethod'),
-            'priority'            => $request->get_param('priority'),
-            'shortcodeAttributes' => $request->get_param('shortcodeAttributes'),
-        ], fn($v): bool => $v !== null);
-
-        // Unlike the fields above (where a wrong type is simply dropped by array_filter), a
-        // malformed expectedRevision must never be silently treated as absent: that would drop
-        // the conditional-write precondition entirely, letting a client whose value happened to
-        // be sent as e.g. a number bypass #234's protection outright instead of getting a clear
-        // error. Mirrors OptionsController::update_option()'s equivalent check.
-        $expectedRevision = $request->get_param('expectedRevision');
-        if ($expectedRevision !== null && !is_string($expectedRevision)) {
-            return new WP_REST_Response(['error' => 'If present, "expectedRevision" must be a string.'], 400);
-        }
-
-        return $this->mapServiceExceptions(function () use ($request, $data, $expectedRevision): WP_REST_Response {
             $snippet = $this->snippetService->updateSnippet(
                 Narrow::int($request->get_param('id')),
                 SnippetData::fromArray($data),
-                $expectedRevision,
+                Revision::expected($request->get_param('expectedRevision')),
             );
 
-            return $snippet === null
-                ? new WP_REST_Response(['error' => self::NOT_FOUND], 404)
-                : new WP_REST_Response($snippet->toArray(), 200);
-        }, self::WRITE_STATUSES);
+            return new WP_REST_Response(($snippet ?? throw new NotFoundException(self::NOT_FOUND))->toArray(), 200);
+        });
     }
 
     public function delete_snippet(WP_REST_Request $request): WP_REST_Response
     {
-        if (!$this->snippetService->isActive()) {
-            return $this->inactiveResponse();
-        }
+        return $this->whenActive(self::DELETE_STATUSES, function () use ($request): WP_REST_Response {
+            if (!$this->snippetService->deleteSnippet(Narrow::int($request->get_param('id')))) {
+                throw new NotFoundException(self::NOT_FOUND);
+            }
 
-        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
-            $deleted = $this->snippetService->deleteSnippet(Narrow::int($request->get_param('id')));
-
-            return $deleted
-                ? new WP_REST_Response(null, 204)
-                : new WP_REST_Response(['error' => self::NOT_FOUND], 404);
-        }, self::DELETE_STATUSES);
+            return new WP_REST_Response(null, 204);
+        });
     }
 
-    private function inactiveResponse(): WP_REST_Response
+    /**
+     * @param array<class-string<\Throwable>, int<100, 599>> $statuses
+     * @param callable(): WP_REST_Response $handler
+     */
+    private function whenActive(array $statuses, callable $handler): WP_REST_Response
     {
-        return new WP_REST_Response(['error' => 'No supported snippet plugin is active'], 409);
+        return $this->mapServiceExceptions(function () use ($handler): WP_REST_Response {
+            if (!$this->snippetService->isActive()) {
+                throw new NoActiveSnippetPluginException('No supported snippet plugin is active');
+            }
+
+            return $handler();
+        }, $statuses);
     }
 
     /** @return array<string, mixed> */

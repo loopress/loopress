@@ -19,6 +19,7 @@ final class HookFilesController extends AbstractFilesController
 {
     private mixed $runtimeErrors = null;
 
+    /** @psalm-api built by the DI container */
     public function __construct(private readonly HooksDirectory $directory) {}
 
     protected function directory(): HooksDirectory

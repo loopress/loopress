@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Loopress\RestApi;
 
+use Loopress\Infrastructure\InvalidRequestException;
+use Loopress\Infrastructure\NotFoundException;
+use Loopress\Infrastructure\StaleRevisionException;
+use Loopress\Infrastructure\TooLargeException;
 use WP_REST_Response;
 
 // Every resource controller (forms, snippets, menus...) turns the same handful of service-layer
@@ -17,8 +21,9 @@ trait MapsServiceExceptions
     /**
      * Runs $handler and converts known exceptions to error responses. $statuses maps an
      * exception class to its HTTP status and is checked in order, so list the most specific
-     * classes first (they all extend \RuntimeException). Any \RuntimeException not listed falls
-     * through to 500; anything else is rethrown.
+     * classes first (they all extend \RuntimeException). The shared InvalidRequestException (400),
+     * NotFoundException (404), StaleRevisionException (412) and TooLargeException (413) are
+     * always mapped. Any other \RuntimeException falls through to 500; anything else is rethrown.
      *
      * @param callable(): WP_REST_Response $handler
      * @param array<class-string<\Throwable>, int<100, 599>> $statuses
@@ -28,6 +33,12 @@ trait MapsServiceExceptions
         try {
             return $handler();
         } catch (\Throwable $e) {
+            $statuses += [
+                InvalidRequestException::class => 400,
+                NotFoundException::class       => 404,
+                StaleRevisionException::class  => 412,
+                TooLargeException::class       => 413,
+            ];
             foreach ($statuses as $class => $status) {
                 if ($e instanceof $class) {
                     return new WP_REST_Response(['error' => $e->getMessage()], $status);

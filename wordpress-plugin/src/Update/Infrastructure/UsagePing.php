@@ -22,6 +22,7 @@ class UsagePing
     private const MIN_INTERVAL     = 12 * HOUR_IN_SECONDS;
     private const ENDPOINT = 'https://api.loopress.dev/ping';
 
+    /** @psalm-api built by the DI container */
     public function __construct(private readonly bool $sourceCheckout = LOOPRESS_SOURCE_CHECKOUT)
     {
     }

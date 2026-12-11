@@ -20,6 +20,7 @@ use Loopress\Hooks\Infrastructure\HooksDirectory;
  */
 final readonly class UninstallNoticeModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(
         private ApiDirectory $api,
         private HooksDirectory $hooks,

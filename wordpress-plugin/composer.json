@@ -60,7 +60,11 @@
         "analyse": "phpstan analyse --memory-limit=1G",
         "psalm": "./vendor/bin/psalm --no-cache",
         "psalm:taint": "./vendor/bin/psalm --no-cache --taint-analysis --use-baseline=psalm-taint-baseline.xml",
-        "cs": "phpcs",
+        "cs": [
+            "phpcs",
+            "@cs:reasons"
+        ],
+        "cs:reasons": "php scripts/check-phpcs-reasons.php",
         "cs:fix": "phpcbf",
         "rector:check": "rector process --dry-run",
         "mutation": "infection --threads=4",

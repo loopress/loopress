@@ -16,6 +16,7 @@ final readonly class AppShortcode
 {
     public const TAG = 'loopress_app';
 
+    /** @psalm-api built by the DI container */
     public function __construct(
         private AppStore $store,
         private AppAssetEnqueuer $enqueuer,
@@ -27,6 +28,8 @@ final readonly class AppShortcode
      * is self-closing and single-purpose, so neither is read.
      *
      * @param array<array-key, string>|string $atts
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function render(array|string $atts, ?string $content = null, string $tag = self::TAG): string
     {
