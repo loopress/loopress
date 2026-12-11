@@ -67,6 +67,11 @@ export default class ComposerPush extends PushCommand {
     if (lock) this.log('  + composer.lock sent for drift comparison (the server resolves versions from composer.json)')
 
     const beforeState = this.dryRun ? await this.previewRemote(composerProvider, '') : await this.readStateForSnapshot(composerProvider)
+    // A real push needs the site's manifest to know what it removes: no read, no push.
+    if (!this.dryRun && typeof beforeState?.get('composer.json') !== 'string') {
+      this.error("Could not read the site's composer.json, so what this push removes is unknown. Nothing was changed.")
+    }
+
     const removed = this.planRemovals(beforeState?.get('composer.json'), parsed, includeDev)
     if (this.dryRun) return {collisions: [], hasLock, lockDrift: [], packageCount, removed, status: 'dry-run'}
 
@@ -113,7 +118,7 @@ export default class ComposerPush extends PushCommand {
   // likely than a wish: refused, naming the key.
   private planRemovals(siteJson: unknown, parsed: ComposerJson, includeDev: boolean): string[] {
     if (typeof siteJson !== 'string') return []
-    const libraries = siteLibraryCount(siteJson)
+    const libraries = siteLibraryCount(siteJson, includeDev)
     if (!('require' in parsed) && libraries > 0) {
       this.error(
         `composer.json has no "require" key but the site has ${pluralize(libraries, 'library', 'libraries')}: pushing it would remove them all. ` +

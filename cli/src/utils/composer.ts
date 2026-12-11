@@ -102,8 +102,10 @@ export function droppedLibraries(siteComposerJson: string, composerJson: Compose
 }
 
 // How many libraries the site has, for the refusal of a composer.json with no `require`.
-export function siteLibraryCount(siteComposerJson: string): number {
-  return sitePackages(siteComposerJson)?.require.length ?? 0
+export function siteLibraryCount(siteComposerJson: string, includeDev = false): number {
+  const site = sitePackages(siteComposerJson)
+  if (!site) return 0
+  return includeDev ? site.require.length + site.dev.length : site.require.length
 }
 
 // A snapshot restored by `lps composer rollback` mirrors the whole file the site had: all three

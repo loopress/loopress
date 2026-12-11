@@ -263,6 +263,24 @@ describe('composer push', () => {
       expect(post).not.toHaveBeenCalled()
     })
 
+    it('stops when the site composer.json cannot be read', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {}}))
+      const {cmd, get, post} = withSite(false, ['--yes'])
+      get.mockRejectedValue(new Error('boom'))
+
+      await expect(cmd.run()).rejects.toThrow(/removes is unknown/u)
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('counts require-dev libraries for the missing "require" refusal on a local site', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({requre: {}}))
+      const {cmd, get, post} = withSite(false, ['--yes'], 'local')
+      get.mockResolvedValue({composerJson: JSON.stringify({require: {}, 'require-dev': {'psr/log': '^3'}})})
+
+      await expect(cmd.run()).rejects.toThrow(/no "require" key.*1 library/u)
+      expect(post).not.toHaveBeenCalled()
+    })
+
     it('accepts an explicit empty require, after the confirmation', async () => {
       writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {}}))
       const {cmd, post} = withSite(false, ['--yes'])

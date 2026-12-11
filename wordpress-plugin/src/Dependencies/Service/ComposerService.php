@@ -354,7 +354,9 @@ class ComposerService
         $previousLock = $this->environment->readComposerLock();
 
         $rendered = $this->renderComposerJson($previousJson, $intent);
-        $staged   = $this->handleCollisions(Narrow::stringMap($rendered['require'] ?? []), $previousLock, $force);
+        // `require-dev` installs into the same directories as `require`: check both maps.
+        $newRequire = Narrow::stringMap($rendered['require'] ?? []) + Narrow::stringMap($rendered['require-dev'] ?? []);
+        $staged     = $this->handleCollisions($newRequire, $previousLock, $force);
 
         $previousLockedNames = $this->lockedPackageNames($previousLock);
 
