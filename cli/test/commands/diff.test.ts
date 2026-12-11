@@ -305,7 +305,7 @@ describe('diff', () => {
     expect(get).not.toHaveBeenCalledWith('loopress/v1/forms')
     expect(result.resources.form).toEqual({added: [], changed: [], reason: 'no supported form plugin is active on staging', removed: [], status: 'skipped'})
     expect(process.exitCode).toBe(0)
-    expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Forms.*no supported form plugin is active on staging, skipped \(--skip-unsupported\)/u))
+    expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Forms.*no supported form plugin is active on staging, skipped$/u))
     expect(logs.warn).toHaveBeenCalledWith(expect.stringMatching(/Forms: no supported form plugin is active on staging\. Declare wpforms-lite/u))
   })
 
@@ -604,6 +604,7 @@ describe('diff', () => {
       const result = await cmd.run()
 
       expect(result.resources['theme-style']?.status).toBe('skipped')
+      expect(result.resources['theme-style']?.reason).not.toBe('not configured')
     })
   })
 

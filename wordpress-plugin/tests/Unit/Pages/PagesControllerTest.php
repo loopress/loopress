@@ -281,11 +281,11 @@ class PagesControllerTest extends TestCase
     }
 
     /** @param array<string, string> $templates */
-    private static function theme(array $templates): object
+    private static function theme(array $templates, string $directory = '/nonexistent'): object
     {
-        return new class($templates) {
+        return new class($templates, $directory) {
             /** @param array<string, string> $templates */
-            public function __construct(private readonly array $templates) {}
+            public function __construct(private readonly array $templates, private readonly string $directory) {}
 
             public function exists(): bool
             {
@@ -301,6 +301,11 @@ class PagesControllerTest extends TestCase
             public function get_stylesheet(): string
             {
                 return 'twentytwentyfive-loopress';
+            }
+
+            public function get_stylesheet_directory(): string
+            {
+                return $this->directory;
             }
         };
     }
@@ -325,6 +330,26 @@ class PagesControllerTest extends TestCase
         $this->assertStringContainsString('templates/blank.php', $error);
         $this->assertStringContainsString('lps theme child activate', $error);
         $this->assertSame('invalid_page_template', self::stringAt($response->get_data(), 'code'));
+    }
+
+    public function test_names_the_inactive_child_when_it_holds_the_block_template_as_an_html_file(): void
+    {
+        $directory = sys_get_temp_dir() . '/lps-child-' . uniqid();
+        mkdir($directory . '/templates', 0777, true);
+        file_put_contents($directory . '/templates/landing.html', '<!-- wp:post-content /-->');
+        Functions\when('is_wp_error')->alias(static fn(mixed $value): bool => $value instanceof \WP_Error);
+        Functions\when('wp_insert_post')->justReturn(new \WP_Error('invalid_page_template', 'Invalid page template.'));
+        Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
+        // The child's get_page_templates() is empty: WordPress builds block entries from the active theme.
+        Functions\when('wp_get_theme')->alias(static fn(): object => self::theme([], $directory));
+
+        $response = $this->put('about', 'x', template: 'landing');
+
+        unlink($directory . '/templates/landing.html');
+        rmdir($directory . '/templates');
+        rmdir($directory);
+        $this->assertSame(422, $response->status);
+        $this->assertStringContainsString('lps theme child activate', self::stringAt($response->get_data(), 'error'));
     }
 
     public function test_holds_a_named_lock_around_the_push_and_releases_it(): void

@@ -163,6 +163,14 @@ export function isConflictCode(error: unknown, code: string): boolean {
   return statusCode === 409 && parseBody(body).code === code
 }
 
+// A 422 a Loopress controller raises with an `error` message (e.g. an option reference that
+// points at a post missing on this environment): the message, or undefined for any other error.
+export function unprocessableReason(error: unknown): string | undefined {
+  const {body, statusCode} = responseOf(causeOf(error))
+  const reason = parseBody(body).error
+  return statusCode === 422 && typeof reason === 'string' ? reason : undefined
+}
+
 export function isTimeoutError(error: unknown): boolean {
   const cause = causeOf(error)
   return isRecord(cause) && cause.name === 'TimeoutError'

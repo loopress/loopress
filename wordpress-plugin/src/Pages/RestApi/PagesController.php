@@ -330,7 +330,13 @@ final class PagesController
         );
 
         $child = wp_get_theme(get_stylesheet() . '-loopress');
-        if ($child->exists() && array_key_exists($template, $child->get_page_templates(null, 'page'))) {
+        // get_page_templates() lists only the active theme's block templates: the inactive child's
+        // `templates/<slug>.html` files (how Loopress writes them) are read from disk.
+        $inChild = $child->exists() && (
+            array_key_exists($template, $child->get_page_templates(null, 'page'))
+            || (preg_match('/^[a-z0-9_-]+$/i', $template) === 1 && is_file($child->get_stylesheet_directory() . "/templates/{$template}.html"))
+        );
+        if ($inChild) {
             $message .= sprintf(
                 ' It exists in the inactive Loopress child theme "%s": set "activateChildTheme": true in loopress.json, or run `lps theme child activate`.',
                 $child->get_stylesheet()

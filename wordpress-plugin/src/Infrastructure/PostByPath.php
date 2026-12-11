@@ -14,11 +14,13 @@ namespace Loopress\Infrastructure;
  * written) then falls back to a post_name match, but only when
  * exactly one post has it: post_name is unique per parent, not per site, so `account/profile`
  * and `team/profile` can both exist, and picking one would point at the wrong page.
+ * With $exact (option references, always pulled as full paths), there is no fallback: a root `home`
+ * must never resolve to `other/home`.
  */
 final class PostByPath
 {
     /** @throws AmbiguousPostSlugException */
-    public static function find(string $path, string $postType): ?\WP_Post
+    public static function find(string $path, string $postType, bool $exact = false): ?\WP_Post
     {
         // get_page_by_path() also searches attachments, so a page missing here could resolve to an
         // image with the same slug: only a post of the requested type counts.
@@ -27,7 +29,7 @@ final class PostByPath
             return $post;
         }
 
-        if (str_contains($path, '/')) {
+        if ($exact || str_contains($path, '/')) {
             return null;
         }
 

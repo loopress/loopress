@@ -65,7 +65,9 @@ export default class ComposerPull extends LoopressCommand {
       return {status: this.dryRun ? 'dry-run' : 'success', wroteLock: false}
     }
 
-    const composerFiles = [join(process.cwd(), this.rootDir, 'composer.json'), join(process.cwd(), this.rootDir, 'composer.lock')]
+    // Only the files this pull writes: with no lock on the site, the local one is left as is.
+    const composerFiles = [join(process.cwd(), this.rootDir, 'composer.json')]
+    if (composerLock !== undefined) composerFiles.push(join(process.cwd(), this.rootDir, 'composer.lock'))
     this.guardLocalChanges(composerFiles)
 
     if (this.dryRun) {

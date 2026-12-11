@@ -82,7 +82,9 @@ Then run `lps option pull`: the IDs in `value` are rewritten as page paths. From
 
 - A key is a dot path into the value (`checkout.success_page` for a nested setting), or `.` when the whole value is the ID (`woocommerce_shop_page_id`).
 - An unset setting (`0`, an empty string, or a missing key) is left as is.
+- A path must match exactly on the target: `home` never resolves to a child page `other/home`.
 - The push fails for that option, with a message naming the setting, when the page doesn't exist on the target, or when the file still holds an ID instead of a path.
+- On `option pull`, a reference to a page deleted on the site skips that option with a warning naming it: its local file is left as is, the other options are still pulled.
 - Like `readonly`, `refs` is a local declaration: `option pull` keeps it.
 - The core page pointers `page_on_front`, `page_for_posts` and `wp_page_for_privacy_policy` get `"refs": {".": "page"}` from `lps option add`, and `option pull` adds it to a file that has none.
 
