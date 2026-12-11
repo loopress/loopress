@@ -110,3 +110,19 @@ function acf_validate_field(array $field = []): array
 {
     return [];
 }
+
+/**
+ * @return mixed
+ */
+function acf_is_filter_enabled(string $name = '')
+{
+    return null;
+}
+
+function acf_disable_filter(string $name = ''): void
+{
+}
+
+function acf_enable_filter(string $name = ''): void
+{
+}
