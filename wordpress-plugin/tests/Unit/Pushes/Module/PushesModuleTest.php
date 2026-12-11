@@ -21,6 +21,7 @@ class PushesModuleTest extends TestCase
     {
         parent::setUp();
         Monkey\setUp();
+        Functions\stubTranslationFunctions();
         Functions\when('apply_filters')->alias(static fn(string $hook, mixed $value = null): mixed => $value);
         Functions\when('human_time_diff')->justReturn('2 hours');
         $this->log    = $this->createMock(PushLog::class);

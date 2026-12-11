@@ -647,6 +647,9 @@ importers:
       '@wordpress/element':
         specifier: ^10.3.0
         version: 10.3.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@wordpress/i18n':
+        specifier: ^7.3.0
+        version: 7.3.0
       '@wordpress/scripts':
         specifier: 37.3.0
         version: 37.3.0(5b9d8d5a1b476fbb1e7e831cd21aa274)

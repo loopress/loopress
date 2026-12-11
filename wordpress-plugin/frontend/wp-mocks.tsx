@@ -128,8 +128,21 @@ vi.mock('@wordpress/components', () => ({
     },
 }));
 
-vi.mock('@wordpress/element', () => ({
+// Identity translations, as on a site in English: the real sprintf, since it only formats.
+vi.mock('@wordpress/i18n', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@wordpress/i18n')>();
+    return {
+        ...actual,
+        __: (text: string) => text,
+        _x: (text: string) => text,
+        _n: (single: string, plural: string, count: number) => (count === 1 ? single : plural),
+    };
+});
+
+vi.mock('@wordpress/element', async (importOriginal) => ({
     ...React,
+    // Builds its elements with the given ones' own React (cloneElement), so the real one fits.
+    createInterpolateElement: (await importOriginal<typeof import('@wordpress/element')>()).createInterpolateElement,
     createElement: React.createElement,
     Fragment: React.Fragment,
     render: (element: React.ReactElement, container: Element) => {

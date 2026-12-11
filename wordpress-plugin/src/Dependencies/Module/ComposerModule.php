@@ -44,7 +44,7 @@ final readonly class ComposerModule implements Module
 
         SiteHealth::register(
             'loopress_composer',
-            'Loopress Composer dependencies',
+            __('Loopress Composer dependencies', 'loopress'),
             'dependencies',
             fn(): array => $this->service->getDiagnostics()['issues'],
         );

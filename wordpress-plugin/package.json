@@ -34,6 +34,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "@wordpress/components": "^45.1.0",
     "@wordpress/element": "^10.3.0",
+    "@wordpress/i18n": "^7.3.0",
     "@wordpress/scripts": "37.3.0",
     "eslint": "^10.16.0",
     "happy-dom": "^21.0.4",

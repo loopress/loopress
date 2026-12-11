@@ -50,7 +50,7 @@ final readonly class AppsModule implements Module
 
         SiteHealth::register(
             'loopress_apps',
-            'Loopress single-page apps',
+            __('Loopress single-page apps', 'loopress'),
             'code',
             fn(): array => $this->diagnostics->getDiagnostics()['issues'],
         );

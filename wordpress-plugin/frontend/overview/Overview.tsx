@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardBody, CardHeader, Notice } from '@wordpress/components';
+import { createInterpolateElement } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { CopyButton, ErrorNotice, Pill, Row, Section, Skeleton, Table } from '../ui';
 import { asList, CELL, MUTED, NOT_TRACKED, rollbackCommand, timeAgo } from '../helpers';
@@ -8,16 +10,17 @@ import type { PushEntry, PushedResource, PushSummary } from '../types';
 const RECENT = 10;
 
 function who(entry: PushEntry): string {
-    return entry.appPassword ? `${entry.user} (${entry.appPassword})` : entry.user;
+    /* translators: 1: the WordPress user, 2: the name of the application password used. */
+    return entry.appPassword ? sprintf(__('%1$s (%2$s)', 'loopress'), entry.user, entry.appPassword) : entry.user;
 }
 
 function Status({ resource }: Readonly<{ resource: PushedResource }>) {
     if (resource.drift === null) {
-        return <Pill title={NOT_TRACKED}>Not tracked</Pill>;
+        return <Pill title={NOT_TRACKED}>{__('Not tracked', 'loopress')}</Pill>;
     }
     return resource.drift
-        ? <Pill tone="warning" title="Changed outside the CLI since the last push">Changed since</Pill>
-        : <Pill>In sync</Pill>;
+        ? <Pill tone="warning" title={__('Changed outside the CLI since the last push', 'loopress')}>{__('Changed since', 'loopress')}</Pill>
+        : <Pill>{__('In sync', 'loopress')}</Pill>;
 }
 
 // Shown until the first push: the commands to get there, with this site's URL ready to paste.
@@ -27,10 +30,10 @@ function ConnectCli() {
 
     return (
         <Card>
-            <CardHeader><h2 style={{ margin: 0, fontSize: 14 }}>Connect your repository</h2></CardHeader>
+            <CardHeader><h2 style={{ margin: 0, fontSize: 14 }}>{__('Connect your repository', 'loopress')}</h2></CardHeader>
             <CardBody>
                 <p style={{ marginTop: 0, fontSize: 13 }}>
-                    Nothing has been pushed to this site yet. Install the Loopress CLI, then point it at this site:
+                    {__('Nothing has been pushed to this site yet. Install the Loopress CLI, then point it at this site:', 'loopress')}
                 </p>
                 <pre style={{
                     background: '#1e1e1e', color: '#d4d4d4', padding: '10px 14px', borderRadius: 4,
@@ -39,14 +42,18 @@ function ConnectCli() {
                     {commands}
                 </pre>
                 <p style={{ fontSize: 13, marginBottom: 0 }}>
-                    <code>lps pull</code> also lists the installed plugins, so the user it connects as needs the
-                    permission to view them (<code>activate_plugins</code>, which administrators have). Without it,
-                    the pull is refused with a 403 even when the credentials are right.
+                    {createInterpolateElement(
+                        __('<code>lps pull</code> also lists the installed plugins, so the user it connects as needs the permission to view them (<code>activate_plugins</code>, which administrators have). Without it, the pull is refused with a 403 even when the credentials are right.', 'loopress'),
+                        { code: <code /> },
+                    )}
                 </p>
                 {siteUrl && (
                     <p style={{ fontSize: 13, marginBottom: 0 }}>
-                        When <code>lps project config</code> asks for the WordPress URL, enter <code>{siteUrl}</code>
-                        <CopyButton label="Copy URL" text={siteUrl} />
+                        {createInterpolateElement(
+                            __('When <code>lps project config</code> asks for the WordPress URL, enter <url/>', 'loopress'),
+                            { code: <code />, url: <code>{siteUrl}</code> },
+                        )}
+                        <CopyButton label={__('Copy URL', 'loopress')} text={siteUrl} />
                     </p>
                 )}
             </CardBody>
@@ -60,7 +67,9 @@ const MAX_DRIFTED_NAMES = 3;
 
 function driftedNames(labels: string[]): string {
     if (labels.length <= MAX_DRIFTED_NAMES) return labels.join(', ');
-    return `${labels.slice(0, MAX_DRIFTED_NAMES).join(', ')} and ${labels.length - MAX_DRIFTED_NAMES} more`;
+    const more = labels.length - MAX_DRIFTED_NAMES;
+    /* translators: 1: the first resource names, e.g. "Menus, ACF, Forms", 2: how many more. */
+    return sprintf(_n('%1$s and %2$d more', '%1$s and %2$d more', more, 'loopress'), labels.slice(0, MAX_DRIFTED_NAMES).join(', '), more);
 }
 
 export function Overview() {
@@ -71,7 +80,8 @@ export function Overview() {
     });
 
     if (isPending) return <Skeleton />;
-    if (isError) return <ErrorNotice message={`Could not load the push history: ${error.message.replace(/\.$/, '')}.`} onRetry={() => void refetch()} />;
+    /* translators: %s: the error message, without its final period. */
+    if (isError) return <ErrorNotice message={sprintf(__('Could not load the push history: %s.', 'loopress'), error.message.replace(/\.$/, ''))} onRetry={() => void refetch()} />;
 
     const resources = asList(data.resources);
     const entries = asList(data.entries);
@@ -84,26 +94,30 @@ export function Overview() {
             {drifted.length > 0 && (
                 <div style={{ marginBottom: 20 }}>
                     <Notice status="warning" isDismissible={false}>
-                        {driftedNames(drifted.map((resource) => resource.label))} changed on this site since the last push,
-                        outside the CLI. Run <code>lps diff</code> to see what, then pull to keep the change, push to undo it,
-                        or put back the version before the last push with{' '}
-                        <code>{drifted.length === 1 ? rollbackCommand(drifted[0].command) : 'lps <resource> rollback'}</code>.
+                        {createInterpolateElement(
+                            sprintf(
+                                /* translators: %s: the changed resources, e.g. "Menus and ACF". */
+                                __('%s changed on this site since the last push, outside the CLI. Run <code>lps diff</code> to see what, then pull to keep the change, push to undo it, or put back the version before the last push with <rollback/>.', 'loopress'),
+                                driftedNames(drifted.map((resource) => resource.label)),
+                            ),
+                            { code: <code />, rollback: <code>{drifted.length === 1 ? rollbackCommand(drifted[0].command) : 'lps <resource> rollback'}</code> },
+                        )}
                     </Notice>
                 </div>
             )}
 
-            <Section title="Pushed from your repository">
-                <Table columns={['What', 'Last push', 'Status']}>
+            <Section title={__('Pushed from your repository', 'loopress')}>
+                <Table columns={[__('What', 'loopress'), __('Last push', 'loopress'), __('Status', 'loopress')]}>
                     {resources.map((resource) => (
                         <Row key={resource.resource}>
                             <td style={CELL}>
                                 <strong>{resource.label}</strong>
                                 <div style={{ color: MUTED, fontSize: 12 }}><code>{resource.command}</code></div>
-                                <div style={{ color: MUTED, fontSize: 12 }}>Undo with <code>{rollbackCommand(resource.command)}</code></div>
+                                <div style={{ color: MUTED, fontSize: 12 }}>{createInterpolateElement(__('Undo with <rollback/>', 'loopress'), { rollback: <code>{rollbackCommand(resource.command)}</code> })}</div>
                             </td>
                             <td style={CELL} title={resource.lastPush.at}>
                                 {timeAgo(resource.lastPush.at)}
-                                <div style={{ color: MUTED, fontSize: 12 }}>by {who(resource.lastPush)}</div>
+                                <div style={{ color: MUTED, fontSize: 12 }}>{/* translators: %s: who pushed. */ sprintf(__('by %s', 'loopress'), who(resource.lastPush))}</div>
                             </td>
                             <td style={CELL}><Status resource={resource} /></td>
                         </Row>
@@ -111,8 +125,8 @@ export function Overview() {
                 </Table>
             </Section>
 
-            <Section title="Recent pushes">
-                <Table columns={['What', 'When', 'By']}>
+            <Section title={__('Recent pushes', 'loopress')}>
+                <Table columns={[__('What', 'loopress'), __('When', 'loopress'), __('By', 'loopress')]}>
                     {entries.slice(0, RECENT).map((entry) => (
                         <Row key={`${entry.at}-${entry.resource}`}>
                             <td style={CELL}><strong>{entry.label}</strong></td>

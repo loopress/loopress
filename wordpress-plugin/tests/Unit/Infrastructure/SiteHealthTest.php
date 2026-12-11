@@ -18,6 +18,7 @@ class SiteHealthTest extends TestCase
     {
         parent::setUp();
         Monkey\setUp();
+        Functions\stubTranslationFunctions();
         Functions\when('esc_url')->returnArg();
         Functions\when('admin_url')->alias(static fn (string $path): string => 'https://example.test/wp-admin/' . $path);
     }

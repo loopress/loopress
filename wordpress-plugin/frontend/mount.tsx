@@ -1,4 +1,5 @@
 import { createRoot } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from './api';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -8,7 +9,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 function pageError(error: Error) {
     return (
         <div style={{ padding: '16px', color: '#d63638' }}>
-            <strong>Something went wrong.</strong>
+            <strong>{__('Something went wrong.', 'loopress')}</strong>
             <pre style={{ marginTop: '8px', fontSize: '12px', whiteSpace: 'pre-wrap' }}>
                 {error.message}
             </pre>

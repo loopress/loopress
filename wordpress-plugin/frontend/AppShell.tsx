@@ -1,4 +1,5 @@
 import { Page } from '@wordpress/admin-ui';
+import { __, sprintf } from '@wordpress/i18n';
 import LogoBlack from '@loopress/assets/loopress-logo-black.svg';
 import { EnvironmentBadge } from './EnvironmentBadge';
 import { Pill } from './ui';
@@ -39,7 +40,10 @@ const ADMIN_CSS = `
 }
 `;
 
-const pluginVersion = window.loopressData?.sourceCheckout ? 'dev' : `v${window.loopressData?.pluginVersion ?? ''}`;
+const pluginVersion = window.loopressData?.sourceCheckout
+    ? __('dev', 'loopress')
+    /* translators: %s: the plugin version number, e.g. 2026.23.0. */
+    : sprintf(__('v%s', 'loopress'), window.loopressData?.pluginVersion ?? '');
 const environment = window.loopressData?.environment;
 
 export function AppShell({ edition, actions, tabs, activeTab, children }: Readonly<{
@@ -64,7 +68,7 @@ export function AppShell({ edition, actions, tabs, activeTab, children }: Readon
             navigation={{
                 items: tabs.map((tab) => ({ label: tab.title, href: `#${tab.name}` })),
                 currentHref: `#${activeTab}`,
-                ariaLabel: 'Loopress sections',
+                ariaLabel: __('Loopress sections', 'loopress'),
             }}
             showSidebarToggle={false}
             hasPadding

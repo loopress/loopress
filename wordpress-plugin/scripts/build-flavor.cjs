@@ -130,6 +130,29 @@ function wordpressStubs() {
   return stubs
 }
 
+// The source passes 'loopress' as the text domain of every translation call, PHP and JS alike,
+// a placeholder for whichever edition is built: each zip must use its own slug as its domain, or
+// WordPress never loads its language pack and Plugin Check flags a mismatch. Only a 'loopress'
+// literal closing a call's argument list is a domain: the same word as a menu slug, an array key
+// or a compared value never sits there. Works on minified output too, `,"loopress")`.
+const TEXT_DOMAIN_ARGUMENT = /(,\s*)(['"])loopress\2(,?\s*\))/g
+function rewriteTextDomain(source, textDomain) {
+  return source.replace(TEXT_DOMAIN_ARGUMENT, (_, before, quote, after) => `${before}${quote}${textDomain}${quote}${after}`)
+}
+
+function rewriteTextDomainInDir(dir, textDomain) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const entryPath = path.join(dir, entry.name)
+    if (entry.isDirectory()) {
+      rewriteTextDomainInDir(entryPath, textDomain)
+    } else if (entry.name.endsWith('.php')) {
+      const source = fs.readFileSync(entryPath, 'utf8')
+      const rewritten = rewriteTextDomain(source, textDomain)
+      if (rewritten !== source) fs.writeFileSync(entryPath, rewritten)
+    }
+  }
+}
+
 function run(cmd, args, cwd, options = {}) {
   return execFileSync(cmd, args, { cwd, stdio: 'inherit', ...options })
 }
@@ -176,6 +199,7 @@ if (require.main === module) {
     recursive: true,
     filter: (src) => !excludedSrcDirs.some((dir) => src === dir || src.startsWith(dir + path.sep)),
   })
+  rewriteTextDomainInDir(path.join(stageDir, 'src'), flavor.textDomain)
 
   // 2. Entry file: strip or keep the marked Full block, patch the header for the full edition.
   const START = '/* LOOPRESS_FULL_START */'
@@ -197,12 +221,9 @@ if (require.main === module) {
     )
   }
 
-  // The source carries 'loopress', a placeholder left over from before the light/full split.
-  // Neither edition's real slug is 'loopress' anymore (see FLAVORS above), so every build must
-  // rewrite it to its own text domain, in the header and in translation calls alike, or the
-  // WordPress Plugin Check tool flags a text domain mismatch against the packaged zip.
+  // Same text domain placeholder as src/ (rewriteTextDomain), plus the header naming it.
   entry = entry.replace('Text Domain: loopress', `Text Domain: ${flavor.textDomain}`)
-  entry = entry.replace("'loopress'", `'${flavor.textDomain}'`)
+  entry = rewriteTextDomain(entry, flavor.textDomain)
 
   fs.writeFileSync(path.join(stageDir, 'loopress.php'), stampRelease(entry))
 
@@ -327,9 +348,11 @@ if (require.main === module) {
   const wpScripts = path.join(root, 'node_modules', '.bin', 'wp-scripts')
   run(wpScripts, ['build', flavor.frontendEntry], root)
   fs.mkdirSync(path.join(stageDir, 'build'), { recursive: true })
-  fs.copyFileSync(
-    path.join(root, 'build', 'index.js'),
+  // The bundle's __() calls carry the same 'loopress' placeholder: wp_set_script_translations()
+  // and translate.wordpress.org read the edition's own domain from them.
+  fs.writeFileSync(
     path.join(stageDir, 'build', 'index.js'),
+    rewriteTextDomain(fs.readFileSync(path.join(root, 'build', 'index.js'), 'utf8'), flavor.textDomain),
   )
   fs.copyFileSync(
     path.join(root, 'build', 'index.asset.php'),
@@ -376,4 +399,4 @@ if (require.main === module) {
   console.log(`\n${flavor.zipName}.zip ready at ${zipPath}`)
 }
 
-module.exports = { deriveFullOnlyFeatures, stampRelease }
+module.exports = { deriveFullOnlyFeatures, stampRelease, rewriteTextDomain }
