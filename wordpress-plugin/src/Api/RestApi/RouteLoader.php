@@ -46,6 +46,7 @@ final class RouteLoader extends AbstractFileLoader
     /** @var array<string, string> */
     private array $registeredRoutes = [];
 
+    /** @psalm-api built by the DI container */
     public function __construct(private ApiDirectory $directory, private LoopressEnvironment $environment) {}
 
     protected function directory(): ApiDirectory
@@ -276,6 +277,8 @@ final class RouteLoader extends AbstractFileLoader
      * Single dispatch-level hook applying each file's headers() declaration.
      *
      * @param mixed $result
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function applyHeaders(bool $served, $result, WP_REST_Request $request): bool
     {

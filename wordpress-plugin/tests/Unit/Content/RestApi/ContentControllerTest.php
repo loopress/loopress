@@ -27,7 +27,7 @@ class ContentControllerTest extends TestCase
         parent::setUp();
         Monkey\setUp();
         $this->wpdb      = new FakeContentWpdb();
-        $GLOBALS['wpdb'] = $this->wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+        $GLOBALS['wpdb'] = $this->wpdb;
 
         Functions\when('get_post_types')->justReturn(['post' => 'post']);
         Functions\when('get_taxonomies')->justReturn(['category' => 'category']);

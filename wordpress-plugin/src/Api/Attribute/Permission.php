@@ -16,6 +16,8 @@ final readonly class Permission
      * @param string|array{0: class-string, 1: string}|null $callback A local method name on
      *   the route's own class, or [SomeClass::class, 'staticMethod'] for a shared, stateless
      *   check. Either way the referenced method must accept a WP_REST_Request and return bool.
+     *
+     * @psalm-api instantiated by reflection, from the attribute
      */
     public function __construct(
         public bool $public = false, // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.publicFound -- #[Permission(public: true)] is the intended, decided call-site syntax

@@ -20,6 +20,7 @@ use function DI\get;
  * this inside its build markers, so the Loopress Light artifact never references this
  * namespace. Loopress Light must never carry an update-checking mechanism of its own, even
  * inactive: wordpress.org guidelines reserve that role for their own SVN-based update flow.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

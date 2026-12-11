@@ -16,6 +16,7 @@ use WP_REST_Response;
  * The "Console" setting: GET the connection state (token masked, never in clear), PUT a token
  * (sends one report right away and keeps the token unless the api rejected it), DELETE to
  * disconnect.
+ * @psalm-api
  */
 final readonly class SiteTokenController
 {

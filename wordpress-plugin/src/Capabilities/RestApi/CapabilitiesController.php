@@ -15,6 +15,7 @@ use WP_REST_Response;
  * Shipped in both editions. Full-only features extend it through the `loopress_capabilities`
  * filter (the edition, the snippet plugin, the Loopress child theme), so this shared code never
  * references them, same as `loopress_admin_data`.
+ * @psalm-api
  */
 final readonly class CapabilitiesController
 {

@@ -36,7 +36,7 @@ class PageFiltersTest extends TestCase
     // WordPress's stack of the filters running right now, which PageFilters reads.
     private function inContentRuns(int $count): void
     {
-        $GLOBALS['wp_current_filter'] = array_fill(0, $count, 'the_content'); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- simulates nested the_content runs
+        $GLOBALS['wp_current_filter'] = array_fill(0, $count, 'the_content');
     }
 
     protected function tearDown(): void

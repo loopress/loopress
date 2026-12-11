@@ -24,7 +24,7 @@ final class PermissionScanner
     {
         // Malformed input is expected here (an unverified push, or a file mid-edit), the same
         // way ClassScanner silences token_get_all(): a lex failure just means "can't tell".
-        $tokens = @token_get_all($content); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+        $tokens = @token_get_all($content); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- malformed input is expected (a file mid-edit), a lex failure just means "can't tell"
         $count  = count($tokens);
 
         for ($i = 0; $i < $count; $i++) {

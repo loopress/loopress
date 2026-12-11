@@ -16,6 +16,7 @@ use WP_REST_Response;
  * One reset button for every Loopress setting, not one per feature: add a new feature's
  * option constant to RESETTABLE_OPTIONS below when it grows one, rather than giving each
  * feature its own reset endpoint.
+ * @psalm-api
  */
 final class SettingsController
 {

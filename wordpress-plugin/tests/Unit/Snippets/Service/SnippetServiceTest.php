@@ -6,10 +6,10 @@ namespace Loopress\Tests\Unit\Snippets\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Contract\SnippetProvider;
 use Loopress\Snippets\Exception\NoActiveSnippetPluginException;
-use Loopress\Snippets\Exception\StaleSnippetRevisionException;
 use Loopress\Snippets\Service\SnippetService;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -322,7 +322,7 @@ class SnippetServiceTest extends TestCase
 
         $service = new SnippetService($active);
 
-        $this->expectException(StaleSnippetRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $service->updateSnippet(1, new SnippetData(name: 'New'), 'a-revision-that-no-longer-matches');
     }
 
@@ -337,8 +337,8 @@ class SnippetServiceTest extends TestCase
 
         try {
             $service->updateSnippet(1, new SnippetData(name: 'New'), 'a-revision-that-no-longer-matches');
-            $this->fail('Expected a StaleSnippetRevisionException.');
-        } catch (StaleSnippetRevisionException $e) {
+            $this->fail('Expected a StaleRevisionException.');
+        } catch (StaleRevisionException $e) {
             $this->assertStringContainsString('Snippet 1', $e->getMessage());
             $this->assertStringNotContainsString('&quot;', $e->getMessage());
         }
@@ -354,7 +354,7 @@ class SnippetServiceTest extends TestCase
 
         try {
             $service->updateSnippet(1, new SnippetData(name: 'New'), 'a-revision-that-no-longer-matches');
-        } catch (StaleSnippetRevisionException) {
+        } catch (StaleRevisionException) {
             $this->addToAssertionCount(1);
         }
     }
@@ -369,7 +369,7 @@ class SnippetServiceTest extends TestCase
 
         $service = new SnippetService($active);
 
-        $this->expectException(StaleSnippetRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $service->updateSnippet(1, new SnippetData(name: 'New'), 'a-revision-from-when-it-existed');
     }
 

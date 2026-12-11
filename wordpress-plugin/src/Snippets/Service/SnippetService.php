@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Snippets\Service;
 
+use Loopress\Infrastructure\Revision;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Service\AbstractSingleProviderService;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Contract\SnippetProvider;
 use Loopress\Snippets\Exception\NoActiveSnippetPluginException;
-use Loopress\Snippets\Exception\StaleSnippetRevisionException;
 
 class SnippetService extends AbstractSingleProviderService
 {
@@ -115,13 +116,7 @@ class SnippetService extends AbstractSingleProviderService
     // on data that can never legitimately drift.
     private function revisionOf(SnippetData $data): string
     {
-        // wp_json_encode() over PHP's serialize(): normalizes key order the same way on every
-        // call, unlike a serialized-bytes comparison, which would treat two calls that produced
-        // the same array in a different insertion order as different revisions. sha256, not md5:
-        // a plain change-detection tag, never a security control, but sha256 is exactly as cheap
-        // here and doesn't trip a "weak hashing algorithm" scanner finding on an otherwise-clean
-        // codebase.
-        return hash('sha256', (string) wp_json_encode([
+        return Revision::of([
             'name'                => $data->name,
             'code'                => $data->code,
             'type'                => $data->type?->value,
@@ -132,7 +127,7 @@ class SnippetService extends AbstractSingleProviderService
             'insertMethod'        => $data->insertMethod,
             'priority'            => $data->priority,
             'shortcodeAttributes' => $data->shortcodeAttributes,
-        ]));
+        ]);
     }
 
     private function assertRevisionMatches(int $id, string $expectedRevision): void
@@ -142,7 +137,7 @@ class SnippetService extends AbstractSingleProviderService
 
         if ($currentRevision !== $expectedRevision) {
             $found = $currentRevision === null ? 'it no longer exists' : "its revision is now \"{$currentRevision}\"";
-            throw new StaleSnippetRevisionException(
+            throw new StaleRevisionException(
                 "Snippet {$id} changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). " .
                     'Re-read the snippet and try again.',
             );

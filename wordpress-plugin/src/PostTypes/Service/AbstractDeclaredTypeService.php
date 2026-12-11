@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Loopress\PostTypes\Service;
 
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\Revision;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\PostTypes\Exception\InvalidDeclarationException;
-use Loopress\PostTypes\Exception\StaleDeclarationRevisionException;
 
 // A WordPress object type declared in the project's files (`cpt/<slug>.json`,
 // `taxonomies/<slug>.json`): the plain arguments of its `register_*()` call, stored as data in one
@@ -101,7 +102,7 @@ abstract class AbstractDeclaredTypeService
             if ($current !== $expectedRevision) {
                 $found = $current === null ? 'it no longer exists' : "its revision is now \"{$current}\"";
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML (see phpcs.xml.dist).
-                throw new StaleDeclarationRevisionException("{$this->noun()} \"{$slug}\" changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). Re-read it and try again.");
+                throw new StaleRevisionException("{$this->noun()} \"{$slug}\" changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). Re-read it and try again.");
             }
         }
 
@@ -287,6 +288,6 @@ abstract class AbstractDeclaredTypeService
     /** @param array<string, mixed> $args */
     private function revisionOf(array $args): string
     {
-        return hash('sha256', (string) wp_json_encode($args));
+        return Revision::of($args);
     }
 }

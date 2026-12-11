@@ -17,6 +17,7 @@ class LoopressEnvironment
     private bool $libAutoloadNeedsDump = false;
     private readonly Filesystem $filesystem;
 
+    /** @psalm-api built by the DI container */
     public function __construct()
     {
         $this->loopressDir = WP_CONTENT_DIR . '/loopress/';
@@ -368,7 +369,7 @@ class LoopressEnvironment
         }
 
         // Local file under our own working directory, not a remote URL: wp_remote_get() doesn't apply here.
-        $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
         if ($contents === false) {
             throw new ComposerException(esc_html("Failed to read composer.json from {$path}"));
         }
@@ -437,7 +438,7 @@ class LoopressEnvironment
         }
 
         // Local file under our own working directory, not a remote URL: wp_remote_get() doesn't apply here.
-        $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
         return $contents !== false ? $contents : null;
     }
 
@@ -456,7 +457,7 @@ class LoopressEnvironment
     {
         $path = $this->loopressDir . 'composer.lock';
         if (file_exists($path)) {
-            unlink($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+            unlink($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- a local file this code created, removed outside wp-admin where WP_Filesystem is not set up
         }
     }
 }

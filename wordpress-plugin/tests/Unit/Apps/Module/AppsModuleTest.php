@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
 
 class AppsModuleTest extends TestCase
 {
-    private const SCRIPT_TAG = '<script src="x"></script>'; // phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript
+    private const SCRIPT_TAG = '<script src="x"></script>';
 
     use DigsIntoArrays;
     use RecordsHooks;

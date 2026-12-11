@@ -7,12 +7,12 @@ namespace Loopress\Tests\Unit\Acf\Service;
 use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
-use Loopress\Acf\Exception\StaleAcfRevisionException;
 use Loopress\Acf\Service\AcfService;
+use Loopress\Infrastructure\StaleRevisionException;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 class AcfServiceTest extends TestCase
 {
@@ -328,7 +328,7 @@ class AcfServiceTest extends TestCase
         Functions\when('acf_get_internal_post_type')->justReturn(['key' => 'post_type_1', 'title' => 'Someone else already changed this']);
         Functions\when('acf_prepare_internal_post_type_for_export')->returnArg(1);
 
-        $this->expectException(StaleAcfRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->upsert('acf-post-type', ['key' => 'post_type_1', 'title' => 'New'], 'a-revision-that-no-longer-matches');
     }
 
@@ -343,8 +343,8 @@ class AcfServiceTest extends TestCase
 
         try {
             $this->service->upsert('acf-post-type', ['key' => 'post_type_1', 'title' => 'New'], 'a-revision-that-no-longer-matches');
-            $this->fail('Expected a StaleAcfRevisionException.');
-        } catch (StaleAcfRevisionException $e) {
+            $this->fail('Expected a StaleRevisionException.');
+        } catch (StaleRevisionException $e) {
             $this->assertStringContainsString('"post_type_1"', $e->getMessage());
             $this->assertStringNotContainsString('&quot;', $e->getMessage());
         }
@@ -360,7 +360,7 @@ class AcfServiceTest extends TestCase
 
         try {
             $this->service->upsert('acf-post-type', ['key' => 'post_type_1', 'title' => 'New'], 'a-revision-that-no-longer-matches');
-        } catch (StaleAcfRevisionException) {
+        } catch (StaleRevisionException) {
             $this->addToAssertionCount(1);
         }
     }
@@ -374,7 +374,7 @@ class AcfServiceTest extends TestCase
         Functions\when('acf_get_internal_post_type_post')->justReturn(false);
         Functions\when('acf_get_internal_post_type')->justReturn(false);
 
-        $this->expectException(StaleAcfRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->upsert('acf-post-type', ['key' => 'post_type_new', 'title' => 'New'], 'a-revision-from-when-it-existed');
     }
 

@@ -35,6 +35,8 @@ final class RoleService extends AbstractDeclaredTypeService
     /**
      * Any code saving the roles (WP_Roles::add_cap() on another role, a role editor plugin) writes
      * the whole in-memory list, ours included: strip them so they never land in the database.
+     *
+     * @psalm-api the pre_update_option filter reads the return value
      */
     public function keepOutOfDatabase(mixed $value, string $option): mixed
     {

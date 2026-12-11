@@ -12,6 +12,7 @@ final readonly class MenuModule implements Module
 {
     private MenuService $service;
 
+    /** @psalm-api built by the DI container */
     public function __construct()
     {
         $this->service = new MenuService();

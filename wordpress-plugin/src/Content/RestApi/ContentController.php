@@ -7,6 +7,7 @@ namespace Loopress\Content\RestApi;
 use Loopress\Content\Exception\InvalidContentRowException;
 use Loopress\Content\Exception\NotLocalEnvironmentException;
 use Loopress\Content\Service\ContentService;
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
 use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresManageOptionsCapability;
@@ -15,6 +16,7 @@ use WP_REST_Response;
 
 // GET reads this site's content page by page (any site), POST replaces this site's content
 // (a "local" site only, enforced by ContentService).
+/** @psalm-api */
 final class ContentController
 {
     use MapsServiceExceptions;
@@ -80,31 +82,24 @@ final class ContentController
 
     public function reset(WP_REST_Request $request): WP_REST_Response
     {
-        $body    = $request->get_json_params();
-        $home    = null;
-        $uploads = null;
-        $logo    = null;
-        $icon    = null;
-        if (is_array($body)) {
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            $body    = $request->get_json_params();
+            $body    = is_array($body) ? $body : [];
             $home    = $body['home'] ?? null;
             $uploads = $body['uploadsUrl'] ?? null;
             $logo    = $body['logo'] ?? null;
             $icon    = $body['icon'] ?? null;
-        }
+            if (!is_string($home) || !is_string($uploads) || $home === '') {
+                throw new InvalidRequestException('Request body must include the source site\'s "home" and "uploadsUrl".');
+            }
 
-        if (!is_string($home) || !is_string($uploads) || $home === '') {
-            return new WP_REST_Response(['error' => 'Request body must include the source site\'s "home" and "uploadsUrl".'], 400);
-        }
-
-        // logo and icon are optional: a CLI older than the logo copy sends neither, and the local
-        // ones are kept.
-        return $this->mapServiceExceptions(
-            fn(): WP_REST_Response => new WP_REST_Response(
+            // logo and icon are optional: a CLI older than the logo copy sends neither, and the
+            // local ones are kept.
+            return new WP_REST_Response(
                 $this->service->reset($home, $uploads, is_int($logo) ? $logo : null, is_int($icon) ? $icon : null),
                 200,
-            ),
-            self::STATUSES,
-        );
+            );
+        }, self::STATUSES);
     }
 
     /** @param callable(int, int): array<string, mixed> $export */
@@ -119,12 +114,14 @@ final class ContentController
     /** @param callable(array<array-key, mixed>): array<string, int> $import */
     private function import(callable $import, WP_REST_Request $request): WP_REST_Response
     {
-        $body = $request->get_json_params();
-        if (!is_array($body)) {
-            return new WP_REST_Response(['error' => 'Request body must be a JSON object.'], 400);
-        }
+        return $this->mapServiceExceptions(function () use ($import, $request): WP_REST_Response {
+            $body = $request->get_json_params();
+            if (!is_array($body)) {
+                throw new InvalidRequestException('Request body must be a JSON object.');
+            }
 
-        return $this->mapServiceExceptions(fn(): WP_REST_Response => new WP_REST_Response($import($body), 200), self::STATUSES);
+            return new WP_REST_Response($import($body), 200);
+        }, self::STATUSES);
     }
 
     /**

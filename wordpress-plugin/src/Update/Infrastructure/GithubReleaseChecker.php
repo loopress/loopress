@@ -24,6 +24,7 @@ class GithubReleaseChecker
     private ?array $releaseCache = null;
     private bool $releaseCacheLoaded = false;
 
+    /** @psalm-api built by the DI container */
     public function __construct(
         private readonly ClientInterface $httpClient,
         private readonly UsagePing $usagePing,

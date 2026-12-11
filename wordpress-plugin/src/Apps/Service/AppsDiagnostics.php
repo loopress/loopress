@@ -21,6 +21,7 @@ class AppsDiagnostics
 {
     private const NOSNIFF_CACHE_KEY = 'loopress_apps_assets_missing_nosniff';
 
+    /** @psalm-api built by the DI container */
     public function __construct(
         private readonly ClientInterface $httpClient,
         private readonly AppsDirectory $directory,
@@ -66,8 +67,7 @@ class AppsDiagnostics
             if ($response->getStatusCode() === 200) {
                 $missing = strtolower(trim($response->getHeaderLine('X-Content-Type-Options'))) !== 'nosniff';
             }
-        } catch (ClientExceptionInterface) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-            // Network failure: don't report a false positive, just retry at the next cache expiry.
+        } catch (ClientExceptionInterface) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- // Network failure: don't report a false positive, just retry at the next cache expiry
         }
 
         set_transient(self::NOSNIFF_CACHE_KEY, ['missing' => $missing], DAY_IN_SECONDS);

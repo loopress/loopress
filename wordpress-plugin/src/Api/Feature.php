@@ -18,6 +18,7 @@ use function DI\autowire;
  * so the Loopress Light artifact never references this namespace. Same rejection precedent
  * as Snippets: wordpress.org rejects any mechanism that facilitates remote deployment of
  * arbitrary executable code, regardless of the manage_options gate in front of it.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

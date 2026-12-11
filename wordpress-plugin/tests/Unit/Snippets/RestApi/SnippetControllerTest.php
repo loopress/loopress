@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Snippets\RestApi;
 
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Exception\NoActiveSnippetPluginException;
 use Loopress\Snippets\Exception\SnippetProviderRequestException;
-use Loopress\Snippets\Exception\StaleSnippetRevisionException;
 use Loopress\Snippets\Exception\UnsupportedLocationException;
 use Loopress\Snippets\RestApi\SnippetController;
 use Loopress\Snippets\Service\SnippetService;
+use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 class SnippetControllerTest extends TestCase
 {
@@ -441,7 +441,7 @@ class SnippetControllerTest extends TestCase
     {
         $this->snippetService->method('isActive')->willReturn(true);
         $this->snippetService->method('updateSnippet')->willThrowException(
-            new StaleSnippetRevisionException('Snippet 1 changed on WordPress since it was last read.'),
+            new StaleRevisionException('Snippet 1 changed on WordPress since it was last read.'),
         );
 
         $response = $this->controller->update_snippet(RestRequest::with([

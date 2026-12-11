@@ -8,6 +8,7 @@ use Loopress\RestApi\RequiresManageOptionsCapability;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use WP_REST_Response;
 
+/** @psalm-api */
 final class UpdateController
 {
     use RequiresManageOptionsCapability;

@@ -14,6 +14,7 @@ final readonly class ComposerModule implements Module
     // plugin, theme version and library pushes all land in this one file, through /composer/sync.
     private const COMPOSER_JSON_ROUTES = ['/composer/json'];
 
+    /** @psalm-api built by the DI container */
     public function __construct(
         private ComposerService $service,
         private ?string $autoloadError,

@@ -39,6 +39,7 @@ final readonly class BlocksDirectory
     private string $path;
     private Filesystem $filesystem;
 
+    /** @psalm-api built by the DI container */
     public function __construct()
     {
         $this->path       = WP_CONTENT_DIR . '/loopress/blocks/';
@@ -91,7 +92,7 @@ final readonly class BlocksDirectory
         foreach (self::FILES as $name) {
             $path = $this->blockPath($slug) . $name;
             // Local file under our own directory: a validated slug and a fixed name.
-            $content = is_file($path) ? file_get_contents($path) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+            $content = is_file($path) ? file_get_contents($path) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
             if ($content !== false) {
                 $files[$name] = $name === 'render.php' ? $this->unguarded($content) : $content;
             }

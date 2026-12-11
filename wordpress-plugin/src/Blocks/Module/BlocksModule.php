@@ -12,6 +12,7 @@ use Loopress\Infrastructure\AutoloadedOptions;
 
 final readonly class BlocksModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(
         private BlockFilesController $controller,
         private BlockLoader $loader,

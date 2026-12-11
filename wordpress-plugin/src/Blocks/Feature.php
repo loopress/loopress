@@ -15,6 +15,7 @@ use function DI\autowire;
  * deploys block.json + render.php folders to wp-content/loopress/blocks/, each registered as
  * the server-rendered block loopress/<slug>. Full only, like Hooks: render.php is PHP run on
  * the site, the same remote-code-deployment reason wordpress.org rejected Snippets and Api for.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

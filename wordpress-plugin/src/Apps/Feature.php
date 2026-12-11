@@ -28,6 +28,7 @@ use function DI\get;
  * Snippets and Api: wordpress.org rejects any mechanism that facilitates remote deployment
  * of code that runs on the site (a bundled SPA executes in every visitor's browser on the
  * site's own origin), regardless of the manage_options gate in front of it.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

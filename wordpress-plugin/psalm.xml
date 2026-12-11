@@ -8,6 +8,7 @@
     xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
     findUnusedBaselineEntry="true"
     findUnusedCode="true"
+    findUnusedPsalmSuppress="true"
     ensureArrayStringOffsetsExist="true"
     ensureArrayIntOffsetsExist="true"
 >
@@ -35,127 +36,6 @@
     </globals>
 
     <issueHandlers>
-        <!-- REST callback methods are invoked indirectly by WordPress via register_rest_route(),
-             so Psalm can't trace calls to them, and their required WP_REST_Request $request
-             is part of the callback contract even when a given endpoint doesn't read any params. -->
-        <PossiblyUnusedMethod>
-            <errorLevel type="suppress">
-                <directory name="src/Acf/RestApi" />
-                <directory name="src/Dependencies/RestApi" />
-                <directory name="src/Update/RestApi" />
-                <directory name="src/Snippets/RestApi" />
-                <directory name="src/Form/RestApi" />
-                <directory name="src/Sentry/RestApi" />
-                <directory name="src/Settings/RestApi" />
-                <directory name="src/SiteReport/RestApi" />
-                <!-- PagesController's endpoints are invoked by register_rest_route(), and
-                     PageFilters' public methods by add_filter(), same untraceable shape. -->
-                <directory name="src/Pages/RestApi" />
-                <directory name="src/Pages/Frontend" />
-                <!-- ApiFilesController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above; RouteLoader::loadFile()/registerRoutesFor()
-                     don't call this directly, but RouteLoader::applyHeaders() is invoked by WP core
-                     via add_filter('rest_pre_serve_request', ...), same untraceable-by-Psalm shape. -->
-                <directory name="src/Api/RestApi" />
-                <!-- AppsController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above. -->
-                <directory name="src/Apps/RestApi" />
-                <!-- HookFilesController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above; HookLoader's own constructor is built
-                     exclusively through the PHP-DI container, same untraceable-by-Psalm shape as
-                     RouteLoader's below. -->
-                <directory name="src/Hooks/RestApi" />
-                <!-- BlockFilesController's endpoints are invoked by register_rest_route(), and
-                     BlockLoader's public methods by add_action()/add_filter(), same shape. -->
-                <directory name="src/Blocks/RestApi" />
-                <directory name="src/Blocks/Frontend" />
-                <!-- OptionsController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above. -->
-                <directory name="src/Options/RestApi" />
-                <!-- MenuController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above. -->
-                <directory name="src/Menu/RestApi" />
-                <!-- DeclaredTypesController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above. -->
-                <directory name="src/PostTypes/RestApi" />
-                <!-- PushesController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above. -->
-                <directory name="src/Pushes/RestApi" />
-                <!-- SnapshotsController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above. -->
-                <directory name="src/Snapshots/RestApi" />
-                <!-- ContentController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above. -->
-                <directory name="src/Content/RestApi" />
-                <!-- CapabilitiesController's endpoints are invoked by register_rest_route() like
-                     the other RestApi/ directories above, and it is built by the PHP-DI container. -->
-                <directory name="src/Capabilities/RestApi" />
-                <!-- ThemeController's endpoints are invoked by register_rest_route() like the
-                     other RestApi/ directories above. -->
-                <directory name="src/Themes/RestApi" />
-                <!-- AbstractFilesController::list_files()/push_file() are the shared base of
-                     ApiFilesController and HookFilesController above: invoked by
-                     register_rest_route() (through each subclass's register_routes()), never a
-                     traceable call. -->
-                <file name="src/Infrastructure/AbstractFilesController.php" />
-                <!-- Built exclusively through the PHP-DI container (ContainerFactory, wired up
-                     by Plugin.php and each Feature::definitions()): autowiring and
-                     $container->make() call these reflectively, which Psalm can't trace back
-                     to any literal `new`. -->
-                <referencedMethod name="Loopress\Contract\FeatureProvider::definitions" />
-                <referencedMethod name="Loopress\Contract\FeatureProvider::moduleClasses" />
-                <referencedMethod name="Loopress\AdminPage\Module\AdminPageModule::__construct" />
-                <referencedMethod name="Loopress\Acf\Module\AcfModule::__construct" />
-                <referencedMethod name="Loopress\Options\Module\OptionsModule::__construct" />
-                <referencedMethod name="Loopress\Menu\Module\MenuModule::__construct" />
-                <referencedMethod name="Loopress\PostTypes\Module\PostTypesModule::__construct" />
-                <referencedMethod name="Loopress\Pushes\Module\PushesModule::__construct" />
-                <referencedMethod name="Loopress\Snapshots\Module\SnapshotsModule::__construct" />
-                <referencedMethod name="Loopress\Content\Module\ContentModule::__construct" />
-                <referencedMethod name="Loopress\Capabilities\Module\CapabilitiesModule::__construct" />
-                <referencedMethod name="Loopress\Update\Infrastructure\UsagePing::__construct" />
-                <referencedMethod name="Loopress\Dependencies\Infrastructure\LoopressEnvironment::__construct" />
-                <referencedMethod name="Loopress\Dependencies\Infrastructure\ComposerRunner::__construct" />
-                <referencedMethod name="Loopress\Dependencies\Service\ComposerService::__construct" />
-                <referencedMethod name="Loopress\Dependencies\Module\ComposerModule::__construct" />
-                <referencedMethod name="Loopress\Update\Module\UpdateCheckModule::__construct" />
-                <referencedMethod name="Loopress\Snippets\Module\SnippetModule::__construct" />
-                <referencedMethod name="Loopress\Update\Infrastructure\GithubReleaseChecker::__construct" />
-                <referencedMethod name="Loopress\Update\Infrastructure\PluginUpdater::__construct" />
-                <referencedMethod name="Loopress\Dependencies\Infrastructure\PackagistClient::__construct" />
-                <referencedMethod name="Loopress\Form\Module\FormModule::__construct" />
-                <referencedMethod name="Loopress\Api\Module\ApiModule::__construct" />
-                <!-- ApiDirectory/HooksDirectory no longer declare their own constructor; the
-                     PHP-DI container instantiates them through this inherited base one. -->
-                <referencedMethod name="Loopress\Infrastructure\AbstractFilesDirectory::__construct" />
-                <referencedMethod name="Loopress\Apps\Module\AppsModule::__construct" />
-                <referencedMethod name="Loopress\Blocks\Module\BlocksModule::__construct" />
-                <referencedMethod name="Loopress\Blocks\Infrastructure\BlocksDirectory::__construct" />
-                <referencedMethod name="Loopress\TempAdmin\Module\TempAdminModule::__construct" />
-                <referencedMethod name="Loopress\Uninstall\Module\UninstallNoticeModule::__construct" />
-                <referencedMethod name="Loopress\Apps\Frontend\AppShortcode::__construct" />
-                <referencedMethod name="Loopress\Apps\Frontend\AppAssetEnqueuer::__construct" />
-                <referencedMethod name="Loopress\Apps\Infrastructure\AppsDirectory::__construct" />
-                <!-- AppsDiagnostics is built through the PHP-DI container (Apps\Feature wires its
-                     ClientInterface), same untraceable-by-Psalm shape as the constructors above. -->
-                <referencedMethod name="Loopress\Apps\Service\AppsDiagnostics::__construct" />
-                <!-- Same untraceable-by-Psalm shape as the DI-container constructors above, but a
-                     different reflective caller: RouteLoader::permissionAttributeFor() reads this
-                     via ReflectionAttribute::newInstance(), never a literal `new Permission(...)`. -->
-                <referencedMethod name="Loopress\Api\Attribute\Permission::__construct" />
-                <!-- Same reflective-attribute shape as Permission::__construct above:
-                     RouteLoader::cronMethodsFor() reads this via ReflectionAttribute::newInstance(). -->
-                <referencedMethod name="Loopress\Hooks\Module\HooksModule::__construct" />
-                <!-- Same reflective-attribute shape as Permission::__construct above:
-                     HookLoader::actionMethodsFor()/filterMethodsFor()/cronMethodsFor() read these
-                     via ReflectionAttribute::newInstance(). -->
-                <referencedMethod name="Loopress\Hooks\Attribute\Action::__construct" />
-                <referencedMethod name="Loopress\Hooks\Attribute\Filter::__construct" />
-                <referencedMethod name="Loopress\Hooks\Attribute\Cron::__construct" />
-                <!-- Built by the container, whose autowiring Psalm can't trace; the tests pass a lock path. -->
-                <referencedMethod name="Loopress\Pushes\PushLog::__construct" />
-            </errorLevel>
-        </PossiblyUnusedMethod>
         <!-- src/PostTypes: register_post_type()/register_taxonomy() get a cpt/ or taxonomies/
              file's arguments as-is (their shape is the user's file, checked by WordPress itself,
              not narrowed key by key to the stub's array shape), slugs already proven lowercase by
@@ -203,33 +83,6 @@
             </errorLevel>
         </UnusedClosureParam>
 
-        <!-- Registered as a `rest_post_dispatch`/`rest_pre_serve_request` filter; the return
-             value is consumed by WordPress's filter chain, not by any caller Psalm can see. -->
-        <PossiblyUnusedReturnValue>
-            <errorLevel type="suppress">
-                <file name="src/RestCache/Module/RestCacheModule.php" />
-                <file name="src/Api/RestApi/RouteLoader.php" />
-                <!-- render() is the [loopress_app] shortcode callback and filterModuleType() a
-                     script_loader_tag filter; WordPress consumes both return values through a
-                     hook chain Psalm can't trace to a caller. -->
-                <file name="src/Apps/Frontend/AppShortcode.php" />
-                <file name="src/Apps/Frontend/AppAssetEnqueuer.php" />
-                <!-- block_type_metadata / plugins_url filter callbacks. -->
-                <file name="src/Blocks/Frontend/BlockLoader.php" />
-                <!-- injectUpdate() is a pre_set_site_transient_update_plugins filter callback and
-                     pluginInformation() a plugins_api one; same untraceable-by-Psalm hook-chain
-                     shape as the other filter callbacks above. -->
-                <file name="src/Update/Infrastructure/PluginUpdater.php" />
-                <!-- the_content / map_meta_cap / display_post_states filter callbacks. -->
-                <file name="src/Pages/Frontend/PageFilters.php" />
-                <!-- wp_get_attachment_url / wp_calculate_image_srcset filter callbacks. -->
-                <file name="src/Content/Service/RemoteUploads.php" />
-                <!-- keepOutOfDatabase() is a pre_update_option filter callback. -->
-                <file name="src/PostTypes/Service/RoleService.php" />
-                <!-- addSettingsLink() is a plugin_action_links_{basename} filter callback. -->
-                <file name="src/AdminPage/Module/AdminPageModule.php" />
-            </errorLevel>
-        </PossiblyUnusedReturnValue>
 
         <!-- Assigning a mixed value is how every boundary read starts ($x = $data['key'] ?? null,
              then an is_string()/is_array() guard). Using one unnarrowed is still an error
@@ -321,25 +174,6 @@
             </errorLevel>
         </PossiblyUndefinedStringArrayOffset>
 
-        <!-- Invoked via a dynamic class-string ("\Loopress\{$feature}\Feature"::bootstrap())
-             in loopress.php's Full-feature loop, which Psalm can't trace back to this call site. -->
-        <UnusedClass>
-            <errorLevel type="suppress">
-                <file name="src/Dependencies/Feature.php" />
-                <file name="src/Update/Feature.php" />
-                <file name="src/Snippets/Feature.php" />
-                <file name="src/Sentry/Feature.php" />
-                <file name="src/Settings/Feature.php" />
-                <file name="src/SiteReport/Feature.php" />
-                <file name="src/Api/Feature.php" />
-                <file name="src/Hooks/Feature.php" />
-                <file name="src/Blocks/Feature.php" />
-                <file name="src/Apps/Feature.php" />
-                <file name="src/Pages/Feature.php" />
-                <file name="src/TempAdmin/Feature.php" />
-                <file name="src/Uninstall/Feature.php" />
-            </errorLevel>
-        </UnusedClass>
         <!-- AbstractFilesController::checkSyntax() calls token_get_all() for the ParseError
              it throws, not its tokens. -->
         <UnusedFunctionCall>

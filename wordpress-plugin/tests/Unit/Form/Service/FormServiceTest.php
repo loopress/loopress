@@ -8,8 +8,8 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Form\Contract\FormProvider;
 use Loopress\Form\Exception\NoActiveFormPluginException;
-use Loopress\Form\Exception\StaleFormRevisionException;
 use Loopress\Form\Service\FormService;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -312,7 +312,7 @@ class FormServiceTest extends TestCase
 
         $service = new FormService($active);
 
-        $this->expectException(StaleFormRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $service->update(2, ['settings' => ['form_title' => 'Updated']], 'a-revision-that-no-longer-matches');
     }
 
@@ -327,8 +327,8 @@ class FormServiceTest extends TestCase
 
         try {
             $service->update(2, ['settings' => ['form_title' => 'Updated']], 'a-revision-that-no-longer-matches');
-            $this->fail('Expected a StaleFormRevisionException.');
-        } catch (StaleFormRevisionException $e) {
+            $this->fail('Expected a StaleRevisionException.');
+        } catch (StaleRevisionException $e) {
             $this->assertStringContainsString('Form #2', $e->getMessage());
             $this->assertStringNotContainsString('&quot;', $e->getMessage());
         }
@@ -344,7 +344,7 @@ class FormServiceTest extends TestCase
 
         try {
             $service->update(2, ['settings' => ['form_title' => 'Updated']], 'a-revision-that-no-longer-matches');
-        } catch (StaleFormRevisionException) {
+        } catch (StaleRevisionException) {
             $this->addToAssertionCount(1);
         }
     }
@@ -359,7 +359,7 @@ class FormServiceTest extends TestCase
 
         $service = new FormService($active);
 
-        $this->expectException(StaleFormRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $service->update(2, ['settings' => ['form_title' => 'Updated']], 'a-revision-from-when-it-existed');
     }
 

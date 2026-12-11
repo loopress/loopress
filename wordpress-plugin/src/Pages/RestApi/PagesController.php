@@ -18,6 +18,7 @@ use WP_REST_Response;
  * `lps page push`/`list`/`diff`. A page's identity is its post_name (= the local file's slug),
  * never a copy of the slug in a meta. Every refusal in put_page() happens before any write, so
  * a rejected push leaves the site exactly as it was.
+ * @psalm-api
  */
 final class PagesController
 {
@@ -242,8 +243,8 @@ final class PagesController
             'fields'      => 'ids',
             'orderby'     => 'name',
             'order'       => 'ASC',
-            'meta_key'    => ManagedPage::MARKER_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-            'meta_value'  => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+            'meta_key'    => ManagedPage::MARKER_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one marker meta key on pages only, the managed-page lookup
+            'meta_value'  => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one marker meta key on pages only, the managed-page lookup
         ]));
     }
 
@@ -267,7 +268,7 @@ final class PagesController
             'post_status' => 'trash',
             'numberposts' => 1,
             'fields'      => 'ids',
-            'meta_query'  => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+            'meta_query'  => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one marker meta key on pages only, the managed-page lookup
                 ['key' => '_wp_desired_post_slug', 'value' => $slug],
                 ['key' => ManagedPage::MARKER_META, 'value' => '1'],
             ],

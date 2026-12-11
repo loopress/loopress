@@ -11,6 +11,7 @@ use WP_Admin_Bar;
 
 final readonly class AdminPageModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(private PushLog $pushLog) {}
 
     public function boot(): void
@@ -26,6 +27,7 @@ final readonly class AdminPageModule implements Module
         add_action('admin_enqueue_scripts', [$this, 'enqueueScripts']);
     }
 
+    /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function addMenuPage(): void
     {
         add_menu_page(
@@ -44,6 +46,8 @@ final readonly class AdminPageModule implements Module
      *
      * @param array<array-key, string> $links
      * @return array<array-key, string>
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
      */
     public function addSettingsLink(array $links): array
     {

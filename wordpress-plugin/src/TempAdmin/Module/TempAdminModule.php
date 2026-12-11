@@ -13,6 +13,7 @@ use Loopress\TempAdmin\Infrastructure\TempAdminSweeper;
  */
 final readonly class TempAdminModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(private TempAdminSweeper $sweeper)
     {
     }

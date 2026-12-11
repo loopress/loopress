@@ -91,47 +91,41 @@
         <exclude-pattern>tests/Stubs/*</exclude-pattern>
     </rule>
 
-    <!-- The unit tests run with no WordPress loaded, so WP_Filesystem does not exist and
-         wp_json_encode() is unavailable: test fixtures set up and tear down temp directories
-         with plain mkdir()/file_put_contents()/unlink() and build payloads with json_encode(),
-         and base64 in a test is a transport encoding for a fixture, never obfuscation. None of
-         these sniffs has a real target under tests/, so they're scoped off the whole directory
-         rather than suppressed line by line (this also covers tests/InfectionPatchworkBridge.php,
-         a file:// stream wrapper that has to call the raw filesystem primitives directly). -->
+    <!-- tests/ is never shipped and runs with no WordPress loaded. Fixtures set up temp
+         directories with plain mkdir()/file_put_contents(), build payloads with serialize(),
+         json_encode() or base64, set COMPOSER_HOME with putenv(), swap the global $wpdb for a
+         double (as WordPress core's own suite does), catch a warning with set_error_handler(),
+         and compare against literal <script> tags or the "wordpress" source id. None of these
+         sniffs has a real target under tests/, so they are scoped off the whole directory here,
+         never suppressed line by line in a test. -->
     <rule ref="WordPress.WP.AlternativeFunctions">
         <exclude-pattern>tests/*</exclude-pattern>
     </rule>
-    <rule ref="WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode">
+    <rule ref="WordPress.PHP.DiscouragedPHPFunctions">
         <exclude-pattern>tests/*</exclude-pattern>
     </rule>
-    <rule ref="WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode">
+    <rule ref="WordPress.WP.GlobalVariablesOverride.Prohibited">
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler">
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.EnqueuedResources.NonEnqueuedScript">
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.CapitalPDangit">
         <exclude-pattern>tests/*</exclude-pattern>
     </rule>
 
     <!-- tests/InfectionPatchworkBridge.php is a file:// stream wrapper (keeps Infection's mutant
          substitution working under brain/monkey's Patchwork). It has to carry the exact PHP
-         stream-wrapper method signatures even where a parameter is unused, silence stat() on a
-         missing path, and swap PHP's error handler around a delegated call. -->
+         stream-wrapper method signatures even where a parameter is unused, and silence stat() on
+         a missing path. -->
     <rule ref="WordPress.PHP.NoSilencedErrors">
-        <exclude-pattern>tests/InfectionPatchworkBridge.php</exclude-pattern>
-    </rule>
-    <rule ref="WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler">
         <exclude-pattern>tests/InfectionPatchworkBridge.php</exclude-pattern>
     </rule>
     <rule ref="Generic.CodeAnalysis.UnusedFunctionParameter">
         <exclude-pattern>tests/InfectionPatchworkBridge.php</exclude-pattern>
-    </rule>
-
-    <!-- OptionsServiceTest and PagesControllerTest substitute the global
-         $wpdb with a fake double, the same swap-the-global approach WordPress core's own test
-         suite uses, to unit-test raw SQL without a real database. -->
-    <rule ref="WordPress.WP.GlobalVariablesOverride.Prohibited">
-        <exclude-pattern>tests/Unit/Options/Service/OptionsServiceTest.php</exclude-pattern>
-        <exclude-pattern>tests/Unit/Options/Service/OptionsServiceSourceScanTest.php</exclude-pattern>
-        <exclude-pattern>tests/Unit/Pages/PagesControllerTest.php</exclude-pattern>
-        <exclude-pattern>tests/Unit/Pushes/RestApi/PushesControllerTest.php</exclude-pattern>
-        <exclude-pattern>tests/Unit/Snapshots/SnapshotStoreTest.php</exclude-pattern>
-        <exclude-pattern>tests/Unit/Snapshots/RestApi/SnapshotsControllerTest.php</exclude-pattern>
     </rule>
 
     <rule ref="PHPCompatibilityWP"/>

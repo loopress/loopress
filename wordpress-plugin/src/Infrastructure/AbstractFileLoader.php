@@ -217,6 +217,6 @@ abstract class AbstractFileLoader
 
     protected function log(string $message): void
     {
-        error_log("Loopress {$this->label()}/: " . $message); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+        error_log("Loopress {$this->label()}/: " . $message); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- a background failure with no request to report it to, logged where the site owner looks
     }
 }

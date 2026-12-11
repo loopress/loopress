@@ -6,8 +6,8 @@ namespace Loopress\Tests\Unit\PostTypes\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\PostTypes\Exception\InvalidDeclarationException;
-use Loopress\PostTypes\Exception\StaleDeclarationRevisionException;
 use Loopress\PostTypes\Service\PostTypeService;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -101,7 +101,7 @@ class PostTypeServiceTest extends TestCase
     {
         $this->service->upsert('book', ['public' => true]);
 
-        $this->expectException(StaleDeclarationRevisionException::class);
+        $this->expectException(StaleRevisionException::class);
         $this->service->upsert('book', ['public' => false], 'not-the-current-one');
     }
 

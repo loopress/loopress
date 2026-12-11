@@ -12,6 +12,7 @@ final readonly class OptionsModule implements Module
 {
     private OptionsService $service;
 
+    /** @psalm-api built by the DI container */
     public function __construct()
     {
         $this->service = new OptionsService();

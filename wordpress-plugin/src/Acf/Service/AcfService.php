@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Loopress\Acf\Service;
 
 use Loopress\Acf\Exception\AcfException;
-use Loopress\Acf\Exception\StaleAcfRevisionException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\Revision;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\RestApi\SyncSanitizer;
 
 // ACF has exactly one backend (itself, or nothing), unlike snippets where two interchangeable
@@ -275,7 +276,7 @@ class AcfService
     {
         unset($exported['modified']);
 
-        return hash('sha256', (string) wp_json_encode($exported));
+        return Revision::of($exported);
     }
 
     // Mirrors OptionsService::assertRevisionMatches(): re-reads the object's current state
@@ -291,7 +292,7 @@ class AcfService
         if ($currentRevision !== $expectedRevision) {
             $found = $currentRevision === null ? 'it no longer exists' : 'its revision is now "' . Narrow::string($currentRevision) . '"';
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
-            throw new StaleAcfRevisionException(
+            throw new StaleRevisionException(
                 "\"{$key}\" changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). " .
                     'Re-read the object and try again.',
             );

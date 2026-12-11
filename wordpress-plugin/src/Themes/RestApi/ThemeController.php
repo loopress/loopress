@@ -15,6 +15,7 @@ use WP_REST_Response;
  * WordPress keeps theme mods and the Site Editor's Global Styles per stylesheet, so switching to
  * a child theme would drop the parent's. A child that has none of its own yet starts from a copy
  * of its parent's, the Loopress child (`<parent>-loopress`) being the case this is for.
+ * @psalm-api
  */
 final class ThemeController
 {

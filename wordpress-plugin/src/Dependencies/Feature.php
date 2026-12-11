@@ -21,6 +21,7 @@ use function DI\get;
  * src/Dependencies/ ships only in the Loopress Full edition (see scripts/build-flavor.cjs);
  * the plugin entry file calls this inside its build markers, so the Loopress Light
  * artifact never references this namespace.
+ * @psalm-api
  */
 final class Feature implements FeatureProvider
 {

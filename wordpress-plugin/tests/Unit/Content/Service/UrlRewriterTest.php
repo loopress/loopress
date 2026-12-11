@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Content\Service;
 
-// phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- building and reading serialized fixtures is what this test is about.
-
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Content\Exception\NotLocalEnvironmentException;

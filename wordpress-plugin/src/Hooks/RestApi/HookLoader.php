@@ -52,6 +52,7 @@ final class HookLoader extends AbstractFileLoader
     /** @var array<string, true>|null hooks already recorded as ours, built once per registration pass */
     private ?array $recordedHooks = null;
 
+    /** @psalm-api built by the DI container */
     public function __construct(private readonly HooksDirectory $directory, private readonly LoopressEnvironment $environment) {}
 
     protected function directory(): HooksDirectory

@@ -37,7 +37,7 @@ class HookLoaderTest extends TestCase
         Monkey\setUp();
 
         $this->tmpDir = sys_get_temp_dir() . '/loopress-hook-loader-test-' . uniqid();
-        mkdir($this->tmpDir, 0755, true); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir
+        mkdir($this->tmpDir, 0755, true);
         if (!defined('WP_CONTENT_DIR')) {
             define('WP_CONTENT_DIR', $this->tmpDir);
         }

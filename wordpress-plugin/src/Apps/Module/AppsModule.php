@@ -14,6 +14,7 @@ use Loopress\Infrastructure\SiteHealth;
 
 final readonly class AppsModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(
         private AppsController $controller,
         private AppShortcode $shortcode,

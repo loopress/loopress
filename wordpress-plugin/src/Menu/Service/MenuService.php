@@ -6,9 +6,10 @@ namespace Loopress\Menu\Service;
 
 use Loopress\Infrastructure\Narrow;
 use Loopress\Infrastructure\PostByPath;
+use Loopress\Infrastructure\Revision;
+use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Menu\Exception\MenuException;
 use Loopress\Menu\Exception\MenuTargetNotFoundException;
-use Loopress\Menu\Exception\StaleMenuRevisionException;
 
 // Syncs WordPress nav menus (a `nav_menu` term plus its `nav_menu_item` posts) as a portable
 // tree, and the active theme's menu locations (a `nav_menu_locations` theme_mod).
@@ -250,7 +251,7 @@ class MenuService
      */
     private function revisionOf(string $name, array $items): string
     {
-        return hash('sha256', (string) wp_json_encode(['items' => $items, 'name' => $name]));
+        return Revision::of(['items' => $items, 'name' => $name]);
     }
 
     /**
@@ -378,7 +379,7 @@ class MenuService
         if ($currentRevision !== $expectedRevision) {
             $found = $currentRevision === null ? 'it no longer exists' : "its revision is now \"{$currentRevision}\"";
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
-            throw new StaleMenuRevisionException(
+            throw new StaleRevisionException(
                 "\"{$slug}\" changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). " .
                     'Re-read the menu and try again.',
             );

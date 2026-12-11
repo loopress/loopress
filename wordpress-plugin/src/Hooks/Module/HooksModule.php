@@ -12,6 +12,7 @@ use Loopress\Infrastructure\AutoloadedOptions;
 
 final readonly class HooksModule implements Module
 {
+    /** @psalm-api built by the DI container */
     public function __construct(
         private HookFilesController $controller,
         private HookLoader $hookLoader,
