@@ -421,6 +421,33 @@ class OptionsServiceTest extends TestCase
         }
     }
 
+    public function test_update_option_leaves_autoload_to_wordpress_for_the_auto_spellings(): void
+    {
+        Functions\when('get_option')->justReturn(['a' => 1]);
+        $this->wpdb->rows = ['my_option' => 'auto-off'];
+
+        foreach (['auto', 'auto-on', 'auto-off'] as $autoload) {
+            $captured = 'unset';
+            Functions\when('update_option')->alias(function (string $name, mixed $value, mixed $sentAutoload) use (&$captured): bool {
+                $captured = $sentAutoload;
+                return true;
+            });
+
+            $this->service->updateOption('my_option', ['a' => 1], $autoload);
+
+            $this->assertNull($captured, "autoload \"{$autoload}\" should be left to WordPress");
+        }
+    }
+
+    public function test_update_option_refuses_an_unknown_autoload(): void
+    {
+        Functions\when('get_option')->justReturn(['a' => 1]);
+        Functions\expect('update_option')->never();
+
+        $this->expectException(\Loopress\Options\Exception\UnsupportedOptionValueException::class);
+        $this->service->updateOption('my_option', ['a' => 1], 'sometimes');
+    }
+
     // ── revision / conditional writes (#234) ────────────────────────────────
 
     public function test_get_option_revision_is_stable_for_the_same_value(): void

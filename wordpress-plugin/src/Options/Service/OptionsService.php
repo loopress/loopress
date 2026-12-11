@@ -726,7 +726,7 @@ class OptionsService
         // version (confirmed live: a WordPress 6.6+ site reports 'on'/'off', not 'yes'/'no'),
         // and this service round-trips whatever it read, so both must be recognized on write or
         // an option pulled as "off" would silently flip back to autoloaded on the next push.
-        update_option($name, $value, $autoload === null ? null : !in_array($autoload, ['no', 'off'], true));
+        update_option($name, $value, $this->autoloadFlag($autoload));
 
         $result = $this->getOption($name);
         if ($result === null) {
@@ -734,6 +734,26 @@ class OptionsService
         }
 
         return $result;
+    }
+
+    // 'auto', 'auto-on' and 'auto-off' are what WordPress itself reports when it chose the
+    // autoload (a large value it does not autoload): null leaves that decision to WordPress, so
+    // writing such an option never flips it to autoloaded on every request.
+    private function autoloadFlag(?string $autoload): ?bool
+    {
+        if ($autoload === null || in_array($autoload, ['auto', 'auto-on', 'auto-off'], true)) {
+            return null;
+        }
+        if (in_array($autoload, ['no', 'off'], true)) {
+            return false;
+        }
+        if (in_array($autoload, ['yes', 'on'], true)) {
+            return true;
+        }
+
+        throw new UnsupportedOptionValueException(esc_html(
+            "Unknown autoload \"{$autoload}\", expected yes, no, on, off, auto, auto-on or auto-off.",
+        ));
     }
 
     // Covers both fields a write actually changes (see updateOption()): a revision read before

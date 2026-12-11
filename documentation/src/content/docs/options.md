@@ -57,6 +57,10 @@ lps option add wpseo_titles               # Yoast SEO
 
 Per-post SEO meta and redirects are content, edited in wp-admin, and are not versioned. Projects that used the former `lps seo` commands can delete their `seo/` folder (and any `seoDir` key in `loopress.json`) once the option above is tracked.
 
+### Autoload
+
+`autoload` accepts `on`/`yes`, `off`/`no`, and `auto`, `auto-on`, `auto-off`. The three `auto` spellings are what `lps option add` writes when WordPress chose the autoload itself: on push they leave the decision to WordPress, which may reevaluate it when the value changes, and `lps diff` does not report the site's own choice as drift. Any other string is refused with a 422.
+
 ### Options that point to a page
 
 Some plugins store a page's ID in their settings: Easy Digital Downloads keeps its checkout and confirmation pages in `edd_settings`, WooCommerce its shop page in `woocommerce_shop_page_id`. IDs differ between environments, so copying them would point at the wrong page, or at nothing.

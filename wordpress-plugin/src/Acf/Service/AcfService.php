@@ -221,6 +221,14 @@ class AcfService
         $field     = $this->roundTrip($field, 'acf_validate_field', 'acf/update_field', 'acf/load_field');
         if ($subFields !== null) {
             $field['sub_fields'] = $this->roundTripFields($subFields);
+            // ACF's repeater load filter tags each sub field with the repeater's key.
+            if (($field['type'] ?? null) === 'repeater' && isset($field['key']) && is_string($field['key'])) {
+                $key                 = $field['key'];
+                $field['sub_fields'] = array_map(
+                    static fn(mixed $sub): mixed => is_array($sub) ? ['parent_repeater' => $key] + $sub : $sub,
+                    $field['sub_fields'],
+                );
+            }
         }
 
         if (is_array($layouts)) {

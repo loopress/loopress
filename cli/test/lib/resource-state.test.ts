@@ -550,6 +550,15 @@ describe('resource-state providers', () => {
       expect(isEmptyDiff(diff)).toBe(true)
     })
 
+    it('treats an "auto" autoload as equal to what WordPress reports', async () => {
+      const remote = fakeWp({'loopress/v1/options/big_option': {autoload: 'on', name: 'big_option', value: 'x'}})
+      writeFileSync(join(dir, 'big_option.json'), JSON.stringify({autoload: 'auto', name: 'big_option', value: 'x'}))
+
+      const diff = compareStates(await optionsProvider.remote(remote, noWarn, dir), await optionsProvider.local(dir, noWarn), labels)
+
+      expect(isEmptyDiff(diff)).toBe(true)
+    })
+
     it('reads an option with its declared refs, so post references compare as paths', async () => {
       const refs = {purchase_page: 'page'}
       const remote = fakeWp({
