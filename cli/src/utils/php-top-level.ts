@@ -4,7 +4,7 @@
 // it here lets `lps validate` catch it first, a hand-written ABSPATH guard included (the plugin
 // adds its own). PHP has no tokenizer in Node, so this is a minimal lexer: it only needs to skip
 // comments, strings and heredocs correctly, and to see keywords, braces and ';'.
-const ALLOWED = new Set(['abstract', 'class', 'const', 'declare', 'enum', 'final', 'function', 'interface', 'namespace', 'readonly', 'trait', 'use'])
+const ALLOWED = new Set(['abstract', 'class', 'const', 'declare', 'enum', 'final', 'interface', 'namespace', 'readonly', 'trait', 'use'])
 const OPEN_TAG = /<\?php\b/iu
 
 type Token = {text: string; type: 'attribute' | 'html' | 'punct' | 'string' | 'word'}

@@ -63,7 +63,7 @@ Two things tie everything together:
 
 | Element | Rule |
 |---------|------|
-| Class | Exactly one class per file, and nothing outside it but its namespace, `use` imports and attributes. The class name itself doesn't matter, discovered from the file's own tokens, not from its filename. Don't write an `ABSPATH` guard: the plugin adds one on push, and a guard you write yourself is rejected as code outside the class. |
+| Class | Exactly one class per file, and nothing outside it but its namespace, `use` imports and attributes (a function outside the class is refused: make it a method, static if needed). The class name itself doesn't matter, discovered from the file's own tokens, not from its filename. Don't write an `ABSPATH` guard: the plugin adds one on push, and a guard you write yourself is rejected as code outside the class. |
 | Method | Any public method attributed with `#[Action]`, `#[Filter]`, or `#[Cron]`. A file needs at least one, but a single class can carry as many as it wants, mixed freely. |
 
 ### `#[Action]` and `#[Filter]`

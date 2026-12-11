@@ -454,6 +454,11 @@ abstract class AbstractFilesController
         // REST response site-wide. Reject it here so the "one class" promise is real: only the
         // class declaration plus namespace/use/const/attributes are allowed outside it.
         $sideEffect = ClassScanner::firstTopLevelSideEffect($content);
+        if ($sideEffect === 'T_FUNCTION') {
+            return new WP_REST_Response([
+                'error' => 'A function outside the class: make it a method (static if needed).',
+            ], 400);
+        }
         if ($sideEffect !== null) {
             return new WP_REST_Response([
                 'error' => 'File must contain only the class declaration (with its namespace, use imports, and attributes). ' .

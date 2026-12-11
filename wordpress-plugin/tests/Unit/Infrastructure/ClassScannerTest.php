@@ -82,6 +82,18 @@ class ClassScannerTest extends TestCase
         $this->assertNull(ClassScanner::firstTopLevelSideEffect($code));
     }
 
+    public function test_firstTopLevelSideEffect_flags_a_top_level_function_declaration(): void
+    {
+        $code = "<?php\nnamespace Loopress\\Hooks;\nfunction wp_insert_post() {}\nfinal class A {}\n";
+        $this->assertSame('T_FUNCTION', ClassScanner::firstTopLevelSideEffect($code));
+    }
+
+    public function test_firstTopLevelSideEffect_allows_a_use_function_import(): void
+    {
+        $code = "<?php\nnamespace Loopress\\Hooks;\nuse function Foo\\bar;\nfinal class A {}\n";
+        $this->assertNull(ClassScanner::firstTopLevelSideEffect($code));
+    }
+
     public function test_firstTopLevelSideEffect_flags_a_top_level_function_call(): void
     {
         // The exact case from the live QA: one class, but a call that runs at require() time.

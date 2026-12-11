@@ -102,6 +102,8 @@ class BlockFilesControllerTest extends TestCase
             ['hero', ['block.json' => self::BLOCK_JSON, 'render.php' => '<?php $a = ;'], 'PHP Parse error'],
             ['hero', ['block.json' => self::BLOCK_JSON, 'render.php' => '<?php namespace Foo; echo 1;'], 'remove its namespace statement'],
             ['hero', ['block.json' => self::BLOCK_JSON, 'render.php' => '<?php declare(strict_types=1); echo 1;'], 'remove its declare statement'],
+            ['hero', ['block.json' => self::BLOCK_JSON, 'render.php' => '<?php function helper() { return 1; } echo helper();'], 'a named function'],
+            ['hero', ['block.json' => self::BLOCK_JSON, 'render.php' => '<?php if (!function_exists("x")) { function &x() { return $a; } }'], 'a named function'],
         ];
 
         foreach ($cases as [$slug, $files, $message]) {
@@ -111,6 +113,14 @@ class BlockFilesControllerTest extends TestCase
             $this->assertStringContainsString($message, self::stringAt($response->data, 'error'));
         }
         $this->assertSame([], $this->directory->listSlugs());
+    }
+
+    public function test_a_closure_in_render_php_is_accepted(): void
+    {
+        $render = '<?php echo implode(",", array_map(function ($x) { return $x; }, [1])), (fn($y) => $y)(2);';
+        $response = $this->push(['slug' => 'hero', 'files' => ['block.json' => self::BLOCK_JSON, 'render.php' => $render]]);
+
+        $this->assertSame(200, $response->status);
     }
 
     public function test_deleting_removes_the_block_and_an_unknown_one_is_a_404(): void

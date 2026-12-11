@@ -158,7 +158,9 @@ export function phpFileProblems(spec: Pick<PhpFilesResource, 'filenamePattern' |
   }
 
   const sideEffect = firstTopLevelSideEffect(content)
-  if (sideEffect !== null) {
+  if (sideEffect?.toLowerCase() === 'function') {
+    problems.push(`${filename}.php: a function outside the class: make it a method (static if needed)`)
+  } else if (sideEffect !== null) {
     problems.push(
       `${filename}.php: code outside the class (${sideEffect}) would run at load time, move it into the class. ` +
         "Don't add an ABSPATH guard: the plugin adds one on push.",

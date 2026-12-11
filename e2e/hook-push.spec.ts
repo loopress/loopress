@@ -74,6 +74,42 @@ test("rejects a hook file with a call right after an attribute", async ({
 	);
 });
 
+// A function next to the class is a global declaration: a name WordPress or a plugin already
+// declares is a "Cannot redeclare" fatal on every request, which the CLI could not undo. The
+// push must be refused and the site must keep answering.
+test("rejects a hook file declaring a function outside its class and the front page stays up", async ({
+	projectDir,
+	runCli,
+	wp,
+}) => {
+	const hooksDir = join(projectDir, "hooks");
+	mkdirSync(hooksDir, { recursive: true });
+	writeFileSync(
+		join(hooksDir, "redeclare.php"),
+		[
+			"<?php",
+			"",
+			"declare(strict_types=1);",
+			"",
+			"function wp_insert_post() {}",
+			"",
+			"final class Redeclare",
+			"{",
+			"}",
+			"",
+		].join("\n"),
+	);
+
+	const pushResult = await runCli(["hook", "push"]);
+	expect(pushResult.exitCode).not.toBe(0);
+	expect(unwrap(pushResult.stderr)).toContain(
+		"redeclare.php: a function outside the class: make it a method",
+	);
+
+	const front = await fetch(wp.url);
+	expect(front.status).toBe(200);
+});
+
 // #236: `hook push` stages and atomically swaps the whole batch in one directory rename(), so a
 // sibling file rejected for one reason (bad syntax) now blocks the entire push, including an
 // otherwise-valid file, rather than the old per-file-PUT isolation where only the bad file was

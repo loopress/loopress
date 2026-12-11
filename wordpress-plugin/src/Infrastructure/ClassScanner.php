@@ -67,13 +67,13 @@ final class ClassScanner
     // class, yet that call runs on every REST request the loader boots for (LP-SEC, verified
     // live: stray top-level output corrupts every /wp-json/ response). Only declarations and
     // imports are allowed at the top level (namespace, use, const, attributes, and the
-    // class/interface/trait/enum/function declaration itself); anything else is a side effect.
+    // class/interface/trait/enum declaration itself (a function would be declared globally: a redeclare fatal no try/catch sees)); anything else is a side effect.
     // Returns a short description of the first offending token (for the error message), or null
     // when the file is inert until its class is used. Tokeniser-only, same as declaredClasses():
     // never require()s or eval()s the content.
     public static function firstTopLevelSideEffect(string $content): ?string
     {
-        $allowed = [T_DECLARE, T_NAMESPACE, T_USE, T_CONST, T_CLASS, T_ABSTRACT, T_FINAL, T_INTERFACE, T_TRAIT, T_FUNCTION];
+        $allowed = [T_DECLARE, T_NAMESPACE, T_USE, T_CONST, T_CLASS, T_ABSTRACT, T_FINAL, T_INTERFACE, T_TRAIT];
         foreach (['T_READONLY', 'T_ENUM', 'T_ATTRIBUTE'] as $optional) {
             if (defined($optional)) {
                 $allowed[] = Narrow::int(constant($optional));
