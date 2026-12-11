@@ -652,7 +652,7 @@ describe('plugin push', () => {
       )
 
       await expect(cmd.run()).rejects.toThrow(
-        /^2 plugin\(s\) are already installed outside Loopress: (woocommerce \(9\.4\.2\), akismet \(5\.0\.0\)|akismet \(5\.0\.0\), woocommerce \(9\.4\.2\))\. Re-run with `--force`, keeping the other flags you passed (such as `--env` and `--dry-run`), to let Loopress manage them \(this replaces their files with the WPackagist build, local modifications are lost\), or remove them from loopress\.json\.$/u,
+        /^2 plugin\(s\) are already installed outside Loopress: (woocommerce \(9\.4\.2\), akismet \(5\.0\.0\)|akismet \(5\.0\.0\), woocommerce \(9\.4\.2\))\. Re-run with `--force`, keeping the other flags you passed \(such as `--env` and `--dry-run`\), to let Loopress manage them \(this replaces their files with the WPackagist build, local modifications are lost\), or remove them from loopress\.json\.$/u,
       )
     })
 
