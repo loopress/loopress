@@ -3,6 +3,7 @@ import {Args} from '@oclif/core'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
+import {type BrokenUrl, brokenUrlWarning, changedRewriteUrls, permalinkFront} from '../utils/broken-urls.js'
 import {
   type DeclaredArgs,
   type DeclaredTypeSpec,
@@ -13,6 +14,7 @@ import {
   type RegisteredItem,
   type RemoteDeclaredType,
 } from '../utils/declared-type-format.js'
+import {optionEndpoint} from '../utils/option-format.js'
 import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {LoopressCommand} from './base.js'
@@ -32,7 +34,7 @@ import {isApplicative404, isNotFoundError} from './wp-client.js'
 
 type LocalItem = {args: DeclaredArgs; slug: string}
 
-type PushResult = {changes?: PushChange[]; path: string; pushed: string[]; status: 'dry-run' | 'success'}
+type PushResult = {brokenUrls?: BrokenUrl[]; changes?: PushChange[]; path: string; pushed: string[]; status: 'dry-run' | 'success'}
 type PullResult = {path: string; status: 'dry-run' | 'success'}
 type RmResult = {removed: boolean; slug: string; status: 'aborted' | 'dry-run' | 'success'}
 
@@ -46,6 +48,11 @@ const SOURCE_LABELS: Record<RegisteredItem['source'], string> = {
 
 function pathArg(spec: DeclaredTypeSpec) {
   return Args.string({description: `Path to the ${spec.dir} directory (overrides project config)`})
+}
+
+// `brokenUrls` is left out of the JSON when nothing breaks, like `changes` on a real push.
+function withBrokenUrls(brokenUrls: BrokenUrl[]): {brokenUrls?: BrokenUrl[]} {
+  return brokenUrls.length > 0 ? {brokenUrls} : {}
 }
 
 export type DeclaredPushCommand = Omit<PushCommand, 'run'> & {run(): Promise<PushResult>}
@@ -79,6 +86,9 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       // Patterns carry block markup, the other declared types only registration arguments.
       if (spec.cliName === 'pattern') this.warnEnvironmentUrls(items.map((item) => ({id: `${spec.plural}/${item.slug}`, value: item.args})))
 
+      const brokenUrls = await this.findBrokenUrls(items)
+      for (const broken of brokenUrls) this.warn(brokenUrlWarning(broken))
+
       const pushed: string[] = []
       await this.runPushTasks(
         items,
@@ -97,11 +107,11 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
 
       this.failOnLeftOutFiles()
 
-      if (this.dryRun) return {changes: this.previewChanges, path, pushed, status: 'dry-run'}
+      if (this.dryRun) return {...withBrokenUrls(brokenUrls), changes: this.previewChanges, path, pushed, status: 'dry-run'}
 
       await this.recordSuccess()
       this.log(`All ${spec.plural} pushed.`)
-      return {path, pushed, status: 'success'}
+      return {...withBrokenUrls(brokenUrls), path, pushed, status: 'success'}
     }
 
     private async currentRevision(slug: string): Promise<string | undefined> {
@@ -110,6 +120,23 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       } catch (error) {
         if (isNotFoundError(error)) return undefined
         throw error
+      }
+    }
+
+    // Only post types and taxonomies have URLs of their own, and only with pretty permalinks. The
+    // reads are advisory: when one fails, the push goes on without the warning.
+    private async findBrokenUrls(items: LocalItem[]): Promise<BrokenUrl[]> {
+      if (spec.cliName !== 'cpt' && spec.cliName !== 'taxonomy') return []
+
+      try {
+        const {value} = await this.wp.get<{value: unknown}>(optionEndpoint('permalink_structure'))
+        const front = permalinkFront(typeof value === 'string' ? value : '')
+        if (front === undefined) return []
+
+        const remote = await this.wp.get<RemoteDeclaredType[]>(spec.endpoint)
+        return changedRewriteUrls(items, remote, spec.noun, {defaultPublic: spec.cliName === 'taxonomy', front})
+      } catch {
+        return []
       }
     }
 
