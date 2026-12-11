@@ -1,10 +1,10 @@
 ---
-title: Deploying to a CMS Your Editors Are Editing at the Same Time
-description: A WordPress deploy races against every admin screen on the site. How Loopress refuses to overwrite a change it hasn't seen, and why a push of ten route files now lands all at once or not at all.
-date: 2026-11-26
-draft: true
-cliVersion: 0.26.0
-wordpressPluginVersion: 2026.11.0
+title: Deploying WordPress While Your Editors Are Editing
+description: A WordPress deploy races every admin screen. How Loopress refuses to overwrite a change it hasn't seen, and lands ten route files all at once or not at all.
+date: 2026-12-11
+draft: false
+cliVersion: 0.39.0
+wordpressPluginVersion: 2026.23.0
 authors:
   - maxime
 tags:
@@ -14,8 +14,6 @@ tags:
   - wordpress
 excerpt: Deploying code to a server nobody else writes to is a solved problem. Deploying configuration to a WordPress site whose editors are saving settings at the same moment is not. Two failure modes, and what we built for each.
 ---
-
-> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
 
 Deploying a Node app is, conceptually, simple: nobody else is writing to the server. What's in Git is what runs, and the deploy replaces one with the other.
 
@@ -33,13 +31,13 @@ This is the classic *lost update*, and the classic fix is optimistic concurrency
 
 ### What a push does now
 
-For snippets, forms, ACF objects, API routes, hooks, menus, and tracked options, every item the Loopress plugin returns carries a `revision`: a content hash of the fields a write can change. A push:
+For snippets, forms, ACF objects, custom post types and taxonomies, REST routes, hooks, menus, and tracked options, every item the Loopress plugin returns carries a `revision`: a content hash of the fields a write can change. A push:
 
 1. reads the item's current `revision` right before writing it,
 2. sends its write along with that value as `expectedRevision`,
 3. and the plugin recomputes the hash and refuses the write with `412 Precondition Failed` if it no longer matches.
 
-A 412 means someone changed the item between your read and your write. The push reports it for that item instead of overwriting, and the fix is the boring, correct one: pull, look at what they changed, decide, push again.
+A 412 means someone changed the item between your read and your write. The push reports it for that item instead of overwriting (for routes and hooks, the whole batch below is refused), and the fix is the boring, correct one: pull, look at what they changed, decide, push again.
 
 A few details that took more thought than the idea itself:
 
@@ -53,7 +51,7 @@ This is not a database-level compare-and-swap. The plugin checks the revision an
 
 ## Failure 2: the half-applied push
 
-API routes and hooks are PHP files in a directory on the server. A push of ten route files used to be ten HTTP requests, one file each.
+REST routes and hooks are PHP files in a directory on the server. A push of ten route files used to be ten HTTP requests, one file each.
 
 Now imagine file 7 fails: a syntax error the server-side check catches, a class name that collides with another plugin, a network blip. Files 1 to 6 are already live. Files 7 to 10 aren't. If file 3 calls a helper that file 8 was supposed to update, the site now runs a combination of code that never existed in any commit.
 
@@ -61,13 +59,13 @@ The only way to find out was `lps diff` after the fact.
 
 ### One request, one swap
 
-`lps api push` and `lps hook push` now send the whole set in a single batch request, and the plugin applies it in three steps:
+`lps route push` and `lps hook push` now send the whole set in a single batch request, and the plugin applies it in three steps:
 
 1. **Stage.** Create a sibling directory next to the live one and seed it with a copy of every file currently live.
 2. **Validate and write into the staging copy.** Every file in the push goes through the same checks as before, syntax, one class per file, `declare(strict_types=1)`, no class collision, and is written into the staging directory, never the live one. Files removed with `--prune` are deleted there too.
-3. **Swap.** Only if every single file passed, replace the live directory with the staging one using a directory `rename()`.
+3. **Swap.** Only if every single file passed, move the live directory aside and the staging one into its place, two directory `rename()` calls.
 
-A rename within the same filesystem is atomic on the filesystems WordPress actually runs on: a request loading routes sees either the complete old set or the complete new set, never a mix. If anything fails at step 2, the staging directory is thrown away and the live directory was never touched.
+Each rename within the same filesystem is atomic on the filesystems WordPress actually runs on, so a request loading routes sees either the complete old set or the complete new set, never a mix. Between the two renames there is a brief instant with no directory at all: a request landing exactly then sees no routes, as on a site that never had any. If PHP dies in that instant, the next request puts the old directory back. If anything fails at step 2, the staging directory is thrown away and the live directory was never touched. Two pushes to the same site don't share a staging directory either: the second waits for the first.
 
 Seeding the staging directory with the live files is what makes this work for a partial push. Pushing one route file still results in a full, consistent directory, the new file plus every other route exactly as it was.
 
@@ -81,4 +79,4 @@ Neither failure is dramatic. Nobody's site goes down. What happens instead is wo
 npm install -g @loopress/cli
 ```
 
-API routes and hooks are [Loopress Full](/wordpress-plugin/) features. Conditional writes apply wherever the resource is available, in Light or Full.
+[REST routes](/routes/) and [hooks](/hooks/) are [Loopress Full](/wordpress-plugin/) features. Conditional writes apply wherever the resource is available, in Light or Full.
