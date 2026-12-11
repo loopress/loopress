@@ -367,6 +367,9 @@ abstract class AbstractFilesController
         // Top-level code runs on every request the loader requires the file for, and stray
         // output there corrupts every REST response site-wide.
         $sideEffect = ClassScanner::firstTopLevelSideEffect($content);
+        if ($sideEffect === 'T_FUNCTION') {
+            throw new InvalidRequestException('A function outside the class: make it a method (static if needed).');
+        }
         if ($sideEffect !== null) {
             throw new InvalidRequestException(
                 'File must contain only the class declaration (with its namespace, use imports, and attributes). ' .

@@ -184,6 +184,38 @@ final readonly class BlockFilesController
             }
         }
 
+        return self::namedFunctionProblem($tokens);
+    }
+
+    /** @param array<int, array{0: int, 1: string, 2: int}|string> $tokens */
+    private static function namedFunctionProblem(array $tokens): ?string
+    {
+        // A named function is declared once per include, so a page using the block twice (or a
+        // core function name) is a "Cannot redeclare" fatal. Closures and `fn` have no name.
+        foreach ($tokens as $i => $token) {
+            if (is_array($token) && $token[0] === T_FUNCTION && self::declaresName($tokens, $i)) {
+                return 'render.php: a named function is declared again each time the block renders, move it to a method of a hook class (a closure is fine).';
+            }
+        }
+
         return null;
+    }
+
+    /** @param array<int, array{0: int, 1: string, 2: int}|string> $tokens */
+    private static function declaresName(array $tokens, int $i): bool
+    {
+        for ($j = $i + 1, $n = count($tokens); $j < $n; $j++) {
+            $t = $tokens[$j];
+            if (is_array($t) && in_array($t[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                continue;
+            }
+            if ($t === '&' || (is_array($t) && str_starts_with(token_name($t[0]), 'T_AMPERSAND'))) {
+                continue; // The reference marker of a by-reference function.
+            }
+
+            return is_array($t) && $t[0] === T_STRING;
+        }
+
+        return false;
     }
 }

@@ -10,6 +10,12 @@ import {
 } from '../../src/lib/php-files-command.js'
 
 describe('phpFileProblems', () => {
+  it('asks for a method when a function is declared outside the class', () => {
+    expect(phpFileProblems(API_FILES_RESOURCE, 'hello', '<?php\ndeclare(strict_types=1);\nfunction foo() {}\nfinal class Hello {}\n')).toEqual([
+      'hello.php: a function outside the class: make it a method (static if needed)',
+    ])
+  })
+
   it('accepts a declaration-only file', () => {
     expect(phpFileProblems(API_FILES_RESOURCE, 'hello', '<?php\ndeclare(strict_types=1);\nfinal class Hello {}\n')).toEqual([])
   })

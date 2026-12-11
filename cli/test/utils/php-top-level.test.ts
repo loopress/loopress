@@ -29,7 +29,7 @@ final class ReadingTime
     }
 }`,
     ],
-    ['top-level functions, constants and a trailing closing tag', 'const RATE = 200;\nfunction helper(): int { return 1; }\nclass A {}\n?>\n'],
+    ['a top-level constant, a function import and a trailing closing tag', 'use function Foo\\bar;\nconst RATE = 200;\nclass A {}\n?>\n'],
     ['a class in a bracketed namespace', 'namespace App {\n    use Foo\\Bar;\n    final class A { public function f() { return 1; } }\n}'],
     // Templates inside a class or function body only run when called.
     ['a method that outputs a template', 'class A {\n    public function f(): string {\n        ob_start();\n        ?>\n<p>hi</p>\n        <?php\n        return ob_get_clean();\n    }\n}'],
@@ -55,7 +55,6 @@ final class Card
     ['a template with braces and semicolons in its HTML', 'class A { function f() { ?>\n<style>a { color: red; }</style><script>if (x) { y(); }</script>\n<?php } }'],
     ['templates in two methods', 'class A {\n    function f() { ?><p>1</p><?php }\n    function g() { ?><p>2</p><?php }\n}'],
     ['a template in a closure inside a method', 'class A { function f() { return function () { ?><p>hi</p><?php }; } }'],
-    ['a template in a top-level function', 'function tpl(): void { ?>\n<p>hi</p>\n<?php }\nclass A {}'],
     ['a template method in a bracketed namespace', 'namespace App {\n    class A { function f() { ?><p>hi</p><?php } }\n}'],
   ])('accepts %s', (_, body) => {
     expect(firstTopLevelSideEffect(file(body))).toBeNull()
@@ -75,6 +74,9 @@ final class Card
     ['class A { function f() { ?><p>ok</p><?php } }\n?>\n<p>leak</p>\n<?php\nclass B {}', 'inline HTML after ?>'],
     ["class A { function f() { ?><p>ok</p><?php } }\nadd_action('init', 'x');", 'add_action'],
     ['namespace App {\n    class A {}\n    ?>\n<p>leak</p>\n<?php\n}', 'inline HTML after ?>'],
+    // A declare block's body runs at load time, its functions are declared globally.
+    ['declare(ticks=1) { function wp_insert_post() {} }\nclass A {}', 'declare block'],
+    ["declare(ticks=1): system('x'); enddeclare;\nclass A {}", 'declare block'],
   ])('flags %j as %s', (body, found) => {
     expect(firstTopLevelSideEffect(file(body))).toBe(found)
   })
@@ -104,7 +106,7 @@ final class Card
     ['a call after a block comment', '/* a } comment */ foo();', 'foo'],
     ['a call hidden behind a fake block comment end', '/*/ foo(); */\nbar();', 'bar'],
     ['a call after a comment opening an array', 'class A { const X = [# {\n]; }\nfoo();', 'foo'],
-    ['a call after an attributed function on the same line', '#[Attr] function f() {} bar();', 'bar'],
+    ['a call after an attributed function on the same line', '#[Attr] class F {} bar();', 'bar'],
     ['a call after an attribute', '#[Attr] foo();', 'foo'],
     ['a call after an attribute holding brackets', "#[Attr(['a' => [1]], ']')] foo();", 'foo'],
     ['a call after a closing tag that opens again', 'class A {}\n?><?php\nfoo();', 'foo'],
@@ -148,13 +150,23 @@ final class Card
   })
 })
 
+describe('firstTopLevelSideEffect, functions', () => {
+  it('flags a function declared outside the class', () => {
+    expect(firstTopLevelSideEffect('<?php\nnamespace App;\nfunction wp_insert_post() {}\nclass A {}')).toBe('function')
+  })
+
+  it('allows a function import and a method', () => {
+    expect(firstTopLevelSideEffect('<?php\nuse function Foo\\bar;\nclass A { public static function f() {} }')).toBeNull()
+  })
+})
+
 describe('firstTopLevelSideEffect, lexer edges', () => {
   it.each([
-    ['HTML after a closing tag at the end of the file', '<?php\nfunction f() {}\n?>hello', 'inline HTML after ?>'],
-    ['a closing tag followed by one newline only', '<?php\nfunction f() {}\n?>\n', null],
+    ['HTML after a closing tag at the end of the file', '<?php\nclass F {}\n?>hello', 'inline HTML after ?>'],
+    ['a closing tag followed by one newline only', '<?php\nclass F {}\n?>\n', null],
     ['a backtick shell command', '<?php\n`ls`;\n', '`'],
     ['a quoted string statement', "<?php\n'x';\n", 'a string'],
-    ['a heredoc whose body looks like code', '<?php\nconst A = <<<EOT\n  foo();\n  EOT;\nfunction f() {}\n', null],
+    ['a heredoc whose body looks like code', '<?php\nconst A = <<<EOT\n  foo();\n  EOT;\nclass F {}\n', null],
     ['code after a heredoc', '<?php\nconst A = <<<EOT\n}\nEOT;\nfoo();\n', 'foo'],
     ['code after a quoted nowdoc', "<?php\nconst A = <<<'EOT'\n{\nEOT;\nbar();\n", 'bar'],
   ])('%s', (_name, source, expected) => {

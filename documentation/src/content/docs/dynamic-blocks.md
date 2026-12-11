@@ -83,7 +83,7 @@ A block with no editor script isn't known to the editor at all. To pick it from 
 
 ### render.php
 
-The WordPress template contract: `$attributes`, `$content` and `$block` are in scope, and whatever it prints is the block's HTML. No class, no attributes: it's a template, not a hook.
+The WordPress template contract: `$attributes`, `$content` and `$block` are in scope, and whatever it prints is the block's HTML. No class, no attributes: it's a template, not a hook. Don't declare a named function in it: the template is included once per block instance, so a page using the block twice would be a fatal "Cannot redeclare", and the push is refused. Put a helper in a [hook](/hooks/) class as a method (static if needed), or use a closure.
 
 ```php
 <?php

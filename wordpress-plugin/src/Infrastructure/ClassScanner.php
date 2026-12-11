@@ -67,14 +67,14 @@ final class ClassScanner
     // class, yet that call runs on every REST request the loader boots for (LP-SEC, verified
     // live: stray top-level output corrupts every /wp-json/ response). Only declarations and
     // imports are allowed at the top level (namespace, use, const, attributes, and the
-    // class/interface/trait/enum/function declaration itself); anything else is a side effect.
+    // class/interface/trait/enum declaration itself (a function would be declared globally: a redeclare fatal no try/catch sees)); anything else is a side effect.
     // Returns a short description of the first offending token (for the error message), or null
     // when the file is inert until its class is used. Tokeniser-only, same as declaredClasses():
     // never require()s or eval()s the content.
     public static function firstTopLevelSideEffect(string $content): ?string
     {
-        $allowed = [T_DECLARE, T_NAMESPACE, T_USE, T_CONST, T_CLASS, T_ABSTRACT, T_FINAL, T_INTERFACE, T_TRAIT, T_FUNCTION];
-        foreach (['T_READONLY', 'T_ENUM', 'T_ATTRIBUTE'] as $optional) {
+        $allowed = [T_DECLARE, T_NAMESPACE, T_USE, T_CONST, T_CLASS, T_ABSTRACT, T_FINAL, T_INTERFACE, T_TRAIT];
+        foreach (['T_READONLY', 'T_ENUM'] as $optional) {
             if (defined($optional)) {
                 $allowed[] = Narrow::int(constant($optional));
             }
@@ -83,11 +83,23 @@ final class ClassScanner
         $tokens  = @token_get_all($content); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- unverified push content, malformed input expected
         $depth   = 0;
         $atStart = true; // at the beginning of a statement (right after <?php, ';' or a closing '}')
+        // The statement's leading keyword when it is `namespace` or `declare`: a bracketed
+        // namespace's body is still top level, and a declare block's body runs at load time.
+        $header = 0;
+        $braces = []; // one per open brace, true when it opens a bracketed namespace
 
-        foreach ($tokens as $token) {
+        $count = count($tokens);
+        for ($i = 0; $i < $count; ++$i) {
+            $token = $tokens[$i];
+            // An attribute ahead of a declaration leaves the statement start in place, so the
+            // keyword after it (`#[A] function f() {}`) is still checked: skip its `#[ ... ]`.
+            if (is_array($token) && $depth === 0 && $atStart && defined('T_ATTRIBUTE') && $token[0] === constant('T_ATTRIBUTE')) {
+                $i = self::skipAttribute($tokens, $i);
+                continue;
+            }
             $offender = is_array($token)
-                ? self::scanSideEffectToken($token[0], $allowed, $depth, $atStart)
-                : self::scanSideEffectPunctuation($token, $depth, $atStart);
+                ? self::scanSideEffectToken($token[0], $allowed, $depth, $atStart, $header, $braces)
+                : self::scanSideEffectPunctuation($token, $depth, $atStart, $header, $braces);
             if ($offender !== null) {
                 return $offender;
             }
@@ -96,10 +108,35 @@ final class ClassScanner
         return null;
     }
 
+    // Index of the `]` closing the attribute that opens at $i (the last token if unterminated).
+    /** @param array<int, array{0: int, 1: string, 2: int}|string> $tokens */
+    private static function skipAttribute(array $tokens, int $i): int
+    {
+        $count = count($tokens);
+        $level = 0;
+        for (; $i < $count; ++$i) {
+            $token = $tokens[$i];
+            if (is_array($token)) {
+                if (defined('T_ATTRIBUTE') && $token[0] === constant('T_ATTRIBUTE')) {
+                    ++$level;
+                }
+            } elseif ($token === '[') {
+                ++$level;
+            } elseif ($token === ']' && --$level === 0) {
+                return $i;
+            }
+        }
+
+        return $count - 1;
+    }
+
     // One multi-character token of firstTopLevelSideEffect()'s scan: returns its name when it
     // starts a top-level statement that isn't a declaration, null otherwise.
-    /** @param list<int> $allowed */
-    private static function scanSideEffectToken(int $id, array $allowed, int &$depth, bool &$atStart): ?string
+    /**
+     * @param list<int>  $allowed
+     * @param list<bool> $braces
+     */
+    private static function scanSideEffectToken(int $id, array $allowed, int &$depth, bool &$atStart, int &$header, array &$braces): ?string
     {
         if (in_array($id, [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
             return null;
@@ -113,6 +150,7 @@ final class ClassScanner
             return null;
         }
         if (self::opensInterpolation($id)) {
+            $braces[] = false;
             ++$depth;
             return null;
         }
@@ -124,6 +162,7 @@ final class ClassScanner
             return token_name($id);
         }
         $atStart = false; // consumed this statement's leading keyword
+        $header  = $id === T_NAMESPACE || $id === T_DECLARE ? $id : 0;
 
         return null;
     }
@@ -135,9 +174,15 @@ final class ClassScanner
     }
 
     // Single-character tokens: braces track nesting, ';' ends a top-level statement.
-    private static function scanSideEffectPunctuation(string $token, int &$depth, bool &$atStart): ?string
+    /** @param list<bool> $braces */
+    private static function scanSideEffectPunctuation(string $token, int &$depth, bool &$atStart, int &$header, array &$braces): ?string
     {
         $atTopLevelStart = $depth === 0 && $atStart;
+
+        $headerBlock = self::headerBlock($token, $header, $braces, $atStart);
+        if ($headerBlock !== null) {
+            return $headerBlock === '' ? null : $headerBlock;
+        }
 
         if ($token === '{') {
             // A '{' at a top-level statement boundary is a bare block ("{ system(...); }"),
@@ -146,16 +191,18 @@ final class ClassScanner
             if ($atTopLevelStart) {
                 return '{';
             }
+            $braces[] = false;
             ++$depth;
             return null;
         }
 
-        if ($token === '}') {
+        if ($token === '}' && array_pop($braces) !== true) {
             $depth = max(0, $depth - 1);
         }
         if ($token === '}' || $token === ';') {
             if ($depth === 0) {
                 $atStart = true;
+                $header  = 0;
             }
             return null;
         }
@@ -163,6 +210,25 @@ final class ClassScanner
         // A statement that starts with punctuation at the top level (grouping '(',
         // a backtick shell-exec, ...) is not a declaration: it executes.
         return $atTopLevelStart ? $token : null;
+    }
+
+    // The block opened by a `declare` or `namespace` statement: 'declare block' when it is a
+    // declare's (`declare(ticks=1) { ... }` or `declare(ticks=1): ... enddeclare;` run their
+    // body), '' when it opens a bracketed namespace (its body stays top level), null otherwise.
+    /** @param list<bool> $braces */
+    private static function headerBlock(string $token, int &$header, array &$braces, bool &$atStart): ?string
+    {
+        if ($header === T_DECLARE && ($token === '{' || $token === ':')) {
+            return 'declare block';
+        }
+        if ($header !== T_NAMESPACE || $token !== '{') {
+            return null;
+        }
+        $header   = 0;
+        $braces[] = true;
+        $atStart  = true;
+
+        return '';
     }
 
     /** @param array<int, array{0: int, 1: string, 2: int}|string> $tokens */
