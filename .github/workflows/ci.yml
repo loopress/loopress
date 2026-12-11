@@ -193,8 +193,24 @@ jobs:
           docker exec "$CONTAINER" wp plugin delete loopress loopress-full loopress-light --allow-root || true
           docker cp wordpress-plugin/loopress-full.zip "$CONTAINER":/tmp/loopress-full.zip
           docker exec "$CONTAINER" wp plugin install /tmp/loopress-full.zip --activate --allow-root
-          # form-sync.spec.ts and project-rotate.spec.ts need a form plugin; setup-ci never installed one.
+          # The third-party plugins the specs drive. setup-ci only installs Loopress Full since #7:
+          # a real project declares its plugins in loopress.json.
+          # form-sync.spec.ts and project-rotate.spec.ts need a form plugin.
           docker exec "$CONTAINER" wp plugin install wpforms-lite --activate --allow-root
+          # WPCode backs the snippet endpoints. Code Snippets stays inactive: the single-provider
+          # baseline, snippet-provider-conflict.spec.ts activates it itself.
+          docker exec "$CONTAINER" wp plugin install insert-headers-and-footers --activate --allow-root
+          docker exec "$CONTAINER" wp plugin install code-snippets --allow-root
+          docker exec "$CONTAINER" wp plugin install advanced-custom-fields --activate --allow-root
+          # seo-sync.spec.ts exercises both, deactivating one to test the other.
+          docker exec "$CONTAINER" wp plugin install seo-by-rank-math --activate --allow-root
+          docker exec "$CONTAINER" wp plugin install wordpress-seo --activate --allow-root
+          # RankMath creates its redirections table only from its admin module toggle, as its own
+          # "Database Tools > Recreate tables" does (see RankMathService::requireRedirectionsModuleEnabled()).
+          docker exec "$CONTAINER" wp eval '
+            update_option("rank_math_modules", array_unique(array_merge(get_option("rank_math_modules", []), ["redirections"])));
+            \RankMath\Installer::create_tables(["redirections"]);
+          ' --allow-root
           # ApiModule and AppsModule both hook wp-content/loopress directory creation to a
           # plain 'init' action (deliberately, e.g. AppsModule.php's ensureExists() also runs
           # here so a Git-based deploy that never calls `lps app push` still gets its guard
