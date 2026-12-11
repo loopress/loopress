@@ -20,5 +20,7 @@ export default tseslint.config(...base, {
   rules: {
     ...reactHooks.configs.recommended.rules,
     "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+    // Sonar's typescript:S6481: a context value object rebuilt on every render.
+    "@eslint-react/no-unstable-context-value": "error",
   },
 });

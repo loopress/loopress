@@ -141,7 +141,7 @@ if (require.main === module) {
   // static analysis can see, right here, that flavorArg can only ever be "light" or "full"
   // before it is used to build any path below.
   const flavorArg = process.argv[2]
-  if (typeof flavorArg !== 'string' || !/^(light|full)$/.test(flavorArg)) {
+  if (typeof flavorArg !== 'string' || !/^(?:light|full)$/.test(flavorArg)) {
     console.error('Usage: node scripts/build-flavor.cjs <light|full>')
     process.exit(1)
   }

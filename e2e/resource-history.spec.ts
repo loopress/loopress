@@ -8,15 +8,18 @@ import {restGet} from './helpers/rest.js'
 // Global Styles. Each one is the same scenario: push v1, push v2, roll back,
 // and check WordPress itself holds v1 again. Forms are left out: the CI site has no form plugin.
 
+function writeFieldGroup(dir: string, key: string, title: string): void {
+  writeFileSync(
+    join(dir, `${key}.json`),
+    JSON.stringify({active: true, fields: [], key, location: [[{operator: '==', param: 'post_type', value: 'post'}]], title}),
+  )
+}
+
 test('acf rollback restores a field group title from before the last push', async ({projectDir, runCli}) => {
   const key = `group_e2e_rb_${Date.now()}`
   const dir = join(projectDir, 'acf', 'field-groups')
   mkdirSync(dir, {recursive: true})
-  const write = (title: string) =>
-    writeFileSync(
-      join(dir, `${key}.json`),
-      JSON.stringify({active: true, fields: [], key, location: [[{operator: '==', param: 'post_type', value: 'post'}]], title}),
-    )
+  const write = (title: string) => writeFieldGroup(dir, key, title)
 
   write(`E2E acf rollback one ${key}`)
   expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
@@ -37,11 +40,7 @@ test('acf rollback keeps a field group the push created, and names it', async ({
   const stamp = Date.now()
   const dir = join(projectDir, 'acf', 'field-groups')
   mkdirSync(dir, {recursive: true})
-  const group = (key: string, title: string) =>
-    writeFileSync(
-      join(dir, `${key}.json`),
-      JSON.stringify({active: true, fields: [], key, location: [[{operator: '==', param: 'post_type', value: 'post'}]], title}),
-    )
+  const group = (key: string, title: string) => writeFieldGroup(dir, key, title)
   const existing = `group_e2e_keep_a_${stamp}`
   const created = `group_e2e_keep_b_${stamp}`
 

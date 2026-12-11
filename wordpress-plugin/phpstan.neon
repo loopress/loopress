@@ -6,6 +6,11 @@ includes:
     - vendor/phpstan/phpstan-phpunit/extension.neon
     - vendor/phpstan/phpstan-phpunit/rules.neon
 
+# Sonar rules PHPStan has no built-in check for, so they fail locally and in CI first.
+rules:
+    - Loopress\PHPStan\NoGenericExceptionRule
+    - Loopress\PHPStan\NoNestedTernaryRule
+
 parameters:
     level: 10
     strictRules:

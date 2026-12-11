@@ -32,13 +32,17 @@ const quality = tseslint.config(
   }
 );
 
-// Only this one unicorn rule: the whole preset is far too opinionated for the packages that
+// Only these unicorn rules: the whole preset is far too opinionated for the packages that
 // do not already ship it. Kept apart because a config that already registers the `unicorn`
 // plugin (eslint-config-oclif, through xo) cannot register it a second time.
 export const unicornReplaceAll = tseslint.config({
   files: ["**/*.{js,mjs,ts,tsx}"],
   plugins: { unicorn },
-  rules: { "unicorn/prefer-string-replace-all": "error" },
+  rules: {
+    "unicorn/prefer-string-replace-all": "error",
+    // Sonar's javascript:S7772: `node:fs`, not `fs`.
+    "unicorn/prefer-node-protocol": "error",
+  },
 });
 
 export default quality;
