@@ -3,7 +3,7 @@ import {Args} from '@oclif/core'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import {type BrokenUrl, brokenUrlWarning, changedRewriteUrls} from '../utils/broken-urls.js'
+import {type BrokenUrl, brokenUrlWarning, changedRewriteUrls, permalinkFront} from '../utils/broken-urls.js'
 import {
   type DeclaredArgs,
   type DeclaredTypeSpec,
@@ -14,6 +14,7 @@ import {
   type RegisteredItem,
   type RemoteDeclaredType,
 } from '../utils/declared-type-format.js'
+import {optionEndpoint} from '../utils/option-format.js'
 import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {LoopressCommand} from './base.js'
@@ -122,13 +123,18 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       }
     }
 
-    // Only post types and taxonomies have URLs of their own. The read is advisory: when it fails,
-    // the push goes on without the warning.
+    // Only post types and taxonomies have URLs of their own, and only with pretty permalinks. The
+    // reads are advisory: when one fails, the push goes on without the warning.
     private async findBrokenUrls(items: LocalItem[]): Promise<BrokenUrl[]> {
       if (spec.cliName !== 'cpt' && spec.cliName !== 'taxonomy') return []
 
       try {
-        return changedRewriteUrls(items, await this.wp.get<RemoteDeclaredType[]>(spec.endpoint), spec.noun)
+        const {value} = await this.wp.get<{value: unknown}>(optionEndpoint('permalink_structure'))
+        const front = permalinkFront(typeof value === 'string' ? value : '')
+        if (front === undefined) return []
+
+        const remote = await this.wp.get<RemoteDeclaredType[]>(spec.endpoint)
+        return changedRewriteUrls(items, remote, spec.noun, {defaultPublic: spec.cliName === 'taxonomy', front})
       } catch {
         return []
       }

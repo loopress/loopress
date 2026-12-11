@@ -48,6 +48,11 @@ class Redirects
     #[Action('template_redirect')]
     public function redirectOldPaths(): void
     {
+        // Only a path that no longer answers: the old URL keeps working until the rename lands.
+        if (!is_404()) {
+            return;
+        }
+
         $path = (string) wp_parse_url(esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'] ?? '/')), PHP_URL_PATH);
         $path = trailingslashit($path);
 
@@ -68,12 +73,12 @@ On a site in a subdirectory, WordPress's `REQUEST_URI` includes that directory: 
 ## Push and check
 
 ```bash
-lps cpt push
 lps hook push
+lps cpt push
 curl -sI https://example.com/books/dune/ | grep -i '^location'
 ```
 
-The old path answers `301` with a `Location` of `/livres/dune/`. Push the hook in the same deploy as the rename, so the old URL is never without an answer.
+The old path answers `301` with a `Location` of `/livres/dune/`. Push the hook first: it only acts on a 404, so until the rename lands the old path answers as before, and from then on it redirects.
 
 ## With an SEO plugin
 

@@ -318,16 +318,17 @@ describe('declared type commands', () => {
     describe('URLs that stop answering', () => {
       const warning = (path: string) => `${path} will return 404 after this push. Add a redirect: https://docs.loopress.dev/cookbook/site-as-code/redirects-after-a-rename/`
 
-      function getRemote(remote: unknown[]) {
+      function getRemote(remote: unknown[], permalinkStructure = '/%postname%/') {
         return vi.fn(async (endpoint: string) => {
           if (endpoint === 'loopress/v1/post-types') return remote
+          if (endpoint === 'loopress/v1/options/permalink_structure') return {value: permalinkStructure}
           throw notFound()
         })
       }
 
       it('warns once with the old path when a rewrite.slug changes, and returns it', async () => {
         writeFileSync(join(dir, 'book.json'), '{"rewrite": {"slug": "livres"}}')
-        const get = getRemote([{args: {rewrite: {slug: 'books'}}, revision: 'r', slug: 'book'}])
+        const get = getRemote([{args: {public: true, rewrite: {slug: 'books'}}, revision: 'r', slug: 'book'}])
         const {cmd, logs, seams} = makePush([dir], {dryRun: true, get})
         seams.captureBeforePushState = vi.fn().mockResolvedValue(new Map())
 
@@ -345,13 +346,42 @@ describe('declared type commands', () => {
         expect(logs.warn).toHaveBeenCalledWith(warning('/book/'))
       })
 
+      it('includes the permalink front unless with_front is false', async () => {
+        writeFileSync(join(dir, 'book.json'), '{"public": true, "rewrite": {"slug": "livres"}}')
+        writeFileSync(join(dir, 'film.json'), '{"public": true, "rewrite": {"slug": "films", "with_front": false}}')
+        const get = getRemote(
+          [
+            {args: {public: true, rewrite: {slug: 'books'}}, revision: 'r', slug: 'book'},
+            {args: {public: true, rewrite: {slug: 'movies', with_front: false}}, revision: 'r', slug: 'film'},
+          ],
+          '/blog/%postname%/',
+        )
+        const {cmd, logs} = makePush([dir], {get, post: vi.fn().mockResolvedValue({})})
+
+        await cmd.run()
+        expect(logs.warn).toHaveBeenCalledWith(warning('/blog/books/'))
+        expect(logs.warn).toHaveBeenCalledWith(warning('/movies/'))
+      })
+
+      it('says nothing with plain permalinks', async () => {
+        writeFileSync(join(dir, 'book.json'), '{"public": true, "rewrite": {"slug": "livres"}}')
+        const get = getRemote([{args: {public: true, rewrite: {slug: 'books'}}, revision: 'r', slug: 'book'}], '')
+        const {cmd, logs} = makePush([dir], {get, post: vi.fn().mockResolvedValue({})})
+
+        await cmd.run()
+        expect(logs.warn).not.toHaveBeenCalled()
+      })
+
       it('says nothing for an unchanged slug, a new type or a type without URLs', async () => {
-        writeFileSync(join(dir, 'book.json'), '{"rewrite": {"slug": "books"}}')
+        writeFileSync(join(dir, 'book.json'), '{"public": true, "rewrite": {"slug": "books"}}')
         writeFileSync(join(dir, 'movie.json'), '{}')
         writeFileSync(join(dir, 'secret.json'), '{"public": false, "rewrite": {"slug": "x"}}')
+        // No `public`: a post type defaults to non-public, so it has no URLs to lose.
+        writeFileSync(join(dir, 'draft.json'), '{"rewrite": {"slug": "y"}}')
         const get = getRemote([
-          {args: {rewrite: {slug: 'books'}}, revision: 'r', slug: 'book'},
+          {args: {public: true, rewrite: {slug: 'books'}}, revision: 'r', slug: 'book'},
           {args: {public: false}, revision: 'r', slug: 'secret'},
+          {args: {rewrite: {slug: 'drafts'}}, revision: 'r', slug: 'draft'},
         ])
         const {cmd, logs} = makePush([dir], {get, post: vi.fn().mockResolvedValue({})})
 
