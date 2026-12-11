@@ -64,9 +64,46 @@ function stringifyLike(original: string, value: unknown): string {
 
 // What a push installs: `require`, plus `require-dev` on the local environment only (Query
 // Monitor, or a premium plugin's free edition to develop against). A remote site never gets
-// `require-dev`, the same split as `composer install --no-dev` on a production server.
-export function requireToInstall(composerJson: ComposerJson, includeDev: boolean): Record<string, string> {
-  return includeDev ? {...composerJson.require, ...composerJson['require-dev']} : {...composerJson.require}
+// `require-dev`, the same split as `composer install --no-dev` on a production server. The two
+// stay apart so the site's composer.json keeps `require-dev` where it was (a pull gives it back).
+export function requireToInstall(composerJson: ComposerJson, includeDev: boolean): {dev: Record<string, string>; require: Record<string, string>} {
+  return {dev: includeDev ? {...composerJson['require-dev']} : {}, require: {...composerJson.require}}
+}
+
+// The libraries a push sends: `librariesDev` only when the environment installs `require-dev`,
+// so a remote site's own `require-dev` is never touched.
+export function composerIntent(composerJson: ComposerJson, includeDev: boolean): SyncIntent {
+  const {dev, require} = requireToInstall(composerJson, includeDev)
+  return {...librariesIntent(require), ...(includeDev && {librariesDev: dev})}
+}
+
+function sitePackages(siteComposerJson: string): undefined | {dev: string[]; require: string[]} {
+  try {
+    const site = parseComposerJson(siteComposerJson)
+    const libraries = (map: Record<string, string> | undefined) =>
+      Object.keys(map ?? {}).filter((name) => name !== 'composer/installers' && !isWpackagist(name))
+    return {dev: libraries(site['require-dev']), require: libraries(site.require)}
+  } catch {
+    return undefined
+  }
+}
+
+// The PHP libraries the site has that this push removes: the ones in the site's composer.json
+// that the local file no longer declares. A library moved between `require` and `require-dev`
+// is not removed. Empty when the site's file cannot be read.
+export function droppedLibraries(siteComposerJson: string, composerJson: ComposerJson, includeDev: boolean): string[] {
+  const site = sitePackages(siteComposerJson)
+  if (!site) return []
+  const {dev, require} = requireToInstall(composerJson, includeDev)
+  const kept = new Set([...Object.keys(require), ...Object.keys(dev)])
+  // A remote push leaves the site's `require-dev` alone.
+  const candidates = includeDev ? [...site.require, ...site.dev] : site.require
+  return [...new Set(candidates)].filter((name) => !kept.has(name)).toSorted((a, b) => a.localeCompare(b))
+}
+
+// How many libraries the site has, for the refusal of a composer.json with no `require`.
+export function siteLibraryCount(siteComposerJson: string): number {
+  return sitePackages(siteComposerJson)?.require.length ?? 0
 }
 
 // A snapshot restored by `lps composer rollback` mirrors the whole file the site had: all three

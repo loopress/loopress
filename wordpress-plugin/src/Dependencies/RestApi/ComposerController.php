@@ -270,7 +270,7 @@ final class ComposerController
         // scalar reaches ComposerService::applyWpackagistSection(?array $section) and fatals
         // instead of returning a clean 400.
         $sections = [];
-        foreach (['libraries', 'plugins', 'themes'] as $section) {
+        foreach (['libraries', 'librariesDev', 'plugins', 'themes'] as $section) {
             if (!isset($intent[$section])) {
                 continue;
             }

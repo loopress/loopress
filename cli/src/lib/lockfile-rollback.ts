@@ -6,7 +6,7 @@
 // uninstalled: these rollbacks mirror the snapshot.
 
 import {type InstalledPlugin, type WpNativePlugin} from '../types/plugin.js'
-import {parseComposerJson, requireToInstall, toIntent} from '../utils/composer.js'
+import {parseComposerJson, toIntent} from '../utils/composer.js'
 import {inSequence} from '../utils/in-sequence.js'
 import {isDowngrade, parseCollisions, SYNC_TIMEOUT_MS, type SyncIntent, type SyncResponse} from '../utils/plugin-sync.js'
 import {parseInstalledPlugins, preferredCopy} from '../utils/plugins.js'
@@ -349,10 +349,12 @@ export const restoreComposer: RollbackRestore = async ({environment, force, log,
   const composerJson = snapshot.beforeState['composer.json']
   if (typeof composerJson !== 'string') throw new Error('The snapshot has no composer.json.')
   const lock = snapshot.beforeState['composer.lock']
-  const require = requireToInstall(parseComposerJson(composerJson), isLocalEnvironment(environment))
+  const includeDev = isLocalEnvironment(environment)
+  const parsed = parseComposerJson(composerJson)
+  const intent = {...toIntent(parsed.require ?? {}), ...(includeDev && {librariesDev: {...parsed['require-dev']}})}
 
   log('Running Composer on the server, this can take a few minutes...')
-  const response = await sync(wp, toIntent(require), force, typeof lock === 'string' ? lock : null)
+  const response = await sync(wp, intent, force, typeof lock === 'string' ? lock : null)
   if (response.output.trim()) log(response.output.trim())
 
   const drift = (response.lockDrift ?? []).map(({from, name, to}) => `${name} ${from ?? '(absent)'} -> ${to ?? '(removed)'}`)

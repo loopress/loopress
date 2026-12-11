@@ -414,6 +414,29 @@ class ComposerServiceTest extends TestCase
         $this->assertSame('^3.0', self::at($written, 'require', 'monolog/monolog'));
     }
 
+    public function test_sync_writes_libraries_dev_as_require_dev_and_keeps_it_out_of_require(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn(['require' => ['monolog/monolog' => '^3.0'], 'require-dev' => ['old/dev' => '^1.0']]);
+        $this->environment->method('managedDirExists')->willReturn(false);
+        $this->environment->method('readComposerJsonRaw')->willReturn('{}');
+
+        $written = null;
+        $this->environment->method('writeComposerJson')
+            ->willReturnCallback(function (array $json) use (&$written): void {
+                $written = $json;
+            });
+
+        $this->runner->method('run')->with(['update'])->willReturn(['exit_code' => 0, 'output' => 'ok']);
+
+        $this->service->sync(['libraries' => ['monolog/monolog' => '^3.0'], 'librariesDev' => ['phpunit/phpunit' => '^11.0']], null, false);
+
+        $this->assertNotNull($written);
+        $this->assertSame('^11.0', self::at($written, 'require-dev', 'phpunit/phpunit'));
+        $this->assertArrayNotHasKey('old/dev', self::arrayAt($written, 'require-dev'));
+        $this->assertArrayNotHasKey('phpunit/phpunit', self::arrayAt($written, 'require'));
+    }
+
     public function test_sync_always_runs_update_never_install_and_never_writes_the_client_lock(): void
     {
         $this->stubScaffoldIdentity();

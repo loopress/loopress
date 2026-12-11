@@ -343,7 +343,7 @@ class ComposerService
      * plugin-rendered composer.json against its own repositories instead. $clientLock is only
      * parsed, after the fact, to report which locked versions the server resolution moved.
      *
-     * @param array{libraries?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
+     * @param array{libraries?: array<string, string>, librariesDev?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
      * @return array{message: string, output: string, composerJson: string, composerLock: ?string, removed: list<string>, lockDrift: list<array{name: string, from: ?string, to: ?string}>}
      */
     public function sync(array $intent, ?string $clientLock, bool $force): array
@@ -445,11 +445,11 @@ class ComposerService
     /**
      * Rebuild composer.json from the plugin-owned scaffold plus the intent. Each intent section
      * is authoritative for its namespace: a present `plugins` replaces every wpackagist-plugin/*
-     * require, a present `libraries` replaces every non-wpackagist require, an omitted section
+     * require, a present `libraries` replaces every non-wpackagist require, a present `librariesDev` replaces `require-dev`, an omitted section
      * leaves that namespace as it was. `latest` is a friendly alias for the `*` constraint.
      *
      * @param array<string, mixed> $current
-     * @param array{libraries?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
+     * @param array{libraries?: array<string, string>, librariesDev?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
      * @return array<string, mixed>
      */
     private function renderComposerJson(array $current, array $intent): array
@@ -474,6 +474,12 @@ class ComposerService
         ksort($require);
 
         $current['require'] = $require;
+
+        // `librariesDev` is the whole `require-dev` map: sent by a local environment only, so a
+        // development library stays out of `require` and a pull gives it back where it was.
+        if (isset($intent['librariesDev'])) {
+            $current['require-dev'] = $intent['librariesDev'];
+        }
 
         return $this->environment->applyScaffold($current);
     }

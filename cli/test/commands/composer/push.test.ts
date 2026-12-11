@@ -89,9 +89,9 @@ describe('composer push', () => {
   })
 
   it.each([
-    ['production', {'monolog/monolog': '^3.0'}],
-    ['local', {'monolog/monolog': '^3.0', 'phpunit/phpunit': '^11.0'}],
-  ])('sends require-dev to the local environment only (%s)', async (envName, libraries) => {
+    ['production', {libraries: {'monolog/monolog': '^3.0'}}],
+    ['local', {libraries: {'monolog/monolog': '^3.0'}, librariesDev: {'phpunit/phpunit': '^11.0'}}],
+  ])('sends require-dev as its own section to the local environment only (%s)', async (envName, intent) => {
     writeFileSync(
       join(dir, 'composer.json'),
       JSON.stringify({require: {'monolog/monolog': '^3.0'}, 'require-dev': {'phpunit/phpunit': '^11.0'}}),
@@ -100,7 +100,7 @@ describe('composer push', () => {
 
     await cmd.run()
 
-    expect(post.mock.calls[0]?.[1]).toMatchObject({intent: {libraries}})
+    expect(post.mock.calls[0]?.[1]).toMatchObject({intent})
   })
 
   it('sends lock: null when composer.lock is missing', async () => {
@@ -194,7 +194,7 @@ describe('composer push', () => {
       'Run `lps composer pull` to update your local composer.json and composer.lock.',
     ])
     expect(post).toHaveBeenCalledWith('loopress/v1/composer/sync', expect.objectContaining({force: true, lock: '{"packages":[]}'}), {timeoutMs: 600_000})
-    expect(result).toEqual({collisions: [], hasLock: true, lockDrift: [{from: null, name: 'psr/log', to: '3.0.0'}], packageCount: 2, status: 'success'})
+    expect(result).toEqual({collisions: [], hasLock: true, lockDrift: [{from: null, name: 'psr/log', to: '3.0.0'}], packageCount: 2, removed: [], status: 'success'})
     expect(cmd.deployments).toEqual(['success'])
   })
 
@@ -205,7 +205,7 @@ describe('composer push', () => {
 
     const result = await cmd.run()
 
-    expect(result).toEqual({collisions: [], hasLock: false, lockDrift: [], packageCount: 0, status: 'success'})
+    expect(result).toEqual({collisions: [], hasLock: false, lockDrift: [], packageCount: 0, removed: [], status: 'success'})
     expect(logs.log).toHaveBeenCalledWith('Pushing composer.json (0 packages) to https://acme.com')
     expect(logs.log).not.toHaveBeenCalledWith('')
     expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('composer.lock sent'))
@@ -216,7 +216,68 @@ describe('composer push', () => {
     writeFileSync(join(dir, 'composer.lock'), '{}')
     const {cmd} = make(true)
 
-    await expect(cmd.run()).resolves.toEqual({collisions: [], hasLock: true, lockDrift: [], packageCount: 0, status: 'dry-run'})
+    await expect(cmd.run()).resolves.toEqual({collisions: [], hasLock: true, lockDrift: [], packageCount: 0, removed: [], status: 'dry-run'})
+  })
+
+  describe('libraries the push removes', () => {
+    const SITE = JSON.stringify({require: {'composer/installers': '^2', 'monolog/monolog': '^3', 'wpackagist-plugin/x': '*', 'guzzlehttp/guzzle': '^7'}})
+
+    function withSite(dryRun: boolean, argv: string[] = [], envName = 'production') {
+      const made = make(dryRun, [], envName)
+      ;(made.cmd as unknown as {yes: boolean}).yes = argv.includes('--yes')
+      made.get.mockResolvedValue({composerJson: SITE})
+      return made
+    }
+
+    it('lists them in the dry run, with no write', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3'}}))
+      const {cmd, logs, post} = withSite(true)
+
+      await expect(cmd.run()).resolves.toMatchObject({removed: ['guzzlehttp/guzzle'], status: 'dry-run'})
+      expect(logs.log).toHaveBeenCalledWith('[dry-run] Would remove from the site: guzzlehttp/guzzle')
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('stops without --yes when there is no terminal to confirm', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3'}}))
+      const {cmd, post} = withSite(false)
+
+      await expect(cmd.run()).rejects.toThrow(/uninstall guzzlehttp\/guzzle.*--yes/u)
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('goes on with --yes and lists them', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3'}}))
+      const {cmd, logs, post} = withSite(false, ['--yes'])
+
+      await expect(cmd.run()).resolves.toMatchObject({removed: ['guzzlehttp/guzzle']})
+      expect(logs.log).toHaveBeenCalledWith('Removing from the site: guzzlehttp/guzzle')
+      expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('refuses a composer.json with no "require" while the site has libraries', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({requre: {'monolog/monolog': '^3'}}))
+      const {cmd, post} = withSite(false, ['--yes'])
+
+      await expect(cmd.run()).rejects.toThrow(/no "require" key.*2 libraries/u)
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('accepts an explicit empty require, after the confirmation', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {}}))
+      const {cmd, post} = withSite(false, ['--yes'])
+
+      await expect(cmd.run()).resolves.toMatchObject({removed: ['guzzlehttp/guzzle', 'monolog/monolog']})
+      expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('does not count a library moved to require-dev on a local site', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3'}, 'require-dev': {'guzzlehttp/guzzle': '^7'}}))
+      const {cmd, post} = withSite(false, [], 'local')
+
+      await expect(cmd.run()).resolves.toMatchObject({removed: []})
+      expect(post.mock.calls[0]?.[1]).toMatchObject({intent: {libraries: {'monolog/monolog': '^3'}, librariesDev: {'guzzlehttp/guzzle': '^7'}}})
+    })
   })
 
   it('uses the exact collision and timeout messages', async () => {

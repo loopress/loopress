@@ -15,6 +15,8 @@ export const SYNC_TIMEOUT_MS = 600_000
 export type SyncIntent = {
   // require entries that are not wpackagist-plugin/* or wpackagist-theme/*
   libraries?: Record<string, string>
+  // the whole `require-dev`, sent by a local environment only
+  librariesDev?: Record<string, string>
   // slug -> exact version or "latest"
   plugins?: Record<string, string>
   themes?: Record<string, string>

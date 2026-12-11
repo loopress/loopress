@@ -3,24 +3,27 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
+import {confirmUninstall} from '../../lib/interactive.js'
 import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT, type LibraryCollision} from '../../lib/library-collisions.js'
 import {composerProvider} from '../../lib/lockfile-rollback.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {PushCommand} from '../../lib/push-command.js'
 import {isLocalEnvironment, isTimeoutError} from '../../lib/wp-client.js'
-import {assertNoWpackagist, librariesIntent, parseComposerJson, requireToInstall} from '../../utils/composer.js'
+import {assertNoWpackagist, composerIntent, type ComposerJson, droppedLibraries, parseComposerJson, requireToInstall, siteLibraryCount} from '../../utils/composer.js'
 import {
   type LockDriftEntry,
   parseCollisions,
   SYNC_TIMEOUT_MS,
   type SyncResponse,
 } from '../../utils/plugin-sync.js'
+import {pluralize} from '../../utils/pluralize.js'
 
 type PushResult = {
   collisions: LibraryCollision[]
   hasLock: boolean
   lockDrift: LockDriftEntry[]
   packageCount: number
+  removed: string[]
   status: 'dry-run' | 'success'
 }
 
@@ -48,9 +51,10 @@ export default class ComposerPush extends PushCommand {
 
     await assertNoWpackagist(composerJsonPath).catch((error: unknown) => this.error(errorMessage(error)))
     const parsed = parseComposerJson(await readFile(composerJsonPath, 'utf8'))
-    const require = requireToInstall(parsed, isLocalEnvironment(this.siteConfig))
-    const packageCount = Object.keys(require).length
-    const intent = librariesIntent(require)
+    const includeDev = isLocalEnvironment(this.siteConfig)
+    const {dev, require} = requireToInstall(parsed, includeDev)
+    const packageCount = Object.keys({...require, ...dev}).length
+    const intent = composerIntent(parsed, includeDev)
 
     const hasLock = existsSync(composerLockPath)
     // The server resolves composer.json itself; it never installs from this lock (a crafted
@@ -62,9 +66,11 @@ export default class ComposerPush extends PushCommand {
     this.log(`Pushing composer.json (${packageCount} ${packageCount === 1 ? 'package' : 'packages'}) to ${url}`)
     if (lock) this.log('  + composer.lock sent for drift comparison (the server resolves versions from composer.json)')
 
-    if (this.dryRun) return {collisions: [], hasLock, lockDrift: [], packageCount, status: 'dry-run'}
+    const beforeState = this.dryRun ? await this.previewRemote(composerProvider, '') : await this.readStateForSnapshot(composerProvider)
+    const removed = this.planRemovals(beforeState?.get('composer.json'), parsed, includeDev)
+    if (this.dryRun) return {collisions: [], hasLock, lockDrift: [], packageCount, removed, status: 'dry-run'}
 
-    const beforeState = await this.readStateForSnapshot(composerProvider)
+    if (!(await confirmUninstall(removed, this.yes))) this.error('Aborted.')
     this.log('Running Composer on the server, this can take a few minutes...')
 
     let response: SyncResponse
@@ -99,7 +105,25 @@ export default class ComposerPush extends PushCommand {
     await this.writeAfterPushSnapshot(composerProvider, '', beforeState)
     await this.recordSuccess()
 
-    return {collisions, hasLock, lockDrift, packageCount, status: 'success'}
+    return {collisions, hasLock, lockDrift, packageCount, removed, status: 'success'}
+  }
+
+  // What this push removes from the site, read from its composer.json (a read, so the dry run
+  // lists it too). A local file with no `require` while the site has libraries is a typo more
+  // likely than a wish: refused, naming the key.
+  private planRemovals(siteJson: unknown, parsed: ComposerJson, includeDev: boolean): string[] {
+    if (typeof siteJson !== 'string') return []
+    const libraries = siteLibraryCount(siteJson)
+    if (!('require' in parsed) && libraries > 0) {
+      this.error(
+        `composer.json has no "require" key but the site has ${pluralize(libraries, 'library', 'libraries')}: pushing it would remove them all. ` +
+          'Check the spelling of "require", or write "require": {} to remove every library on purpose.',
+      )
+    }
+
+    const removed = droppedLibraries(siteJson, parsed, includeDev)
+    if (removed.length > 0) this.log(`${this.dryRun ? '[dry-run] Would remove' : 'Removing'} from the site: ${removed.join(', ')}`)
+    return removed
   }
 
   // Another plugin's copy of a library answers first, so the version just installed is not the
