@@ -108,12 +108,6 @@ export default class Push extends PushCommand {
   }
 
   private async pushMenuFile(filePath: string, task?: {output: string}): Promise<void> {
-    if (this.dryRun) {
-      if (task) task.output = `[dry-run] Would push: ${filePath}`
-
-      return
-    }
-
     let slug: string
     let name: string
     let items: unknown[]
@@ -135,6 +129,12 @@ export default class Push extends PushCommand {
     } catch (error) {
       // A file that cannot be read is left out like in every other resource, not a failed push.
       this.skipFile(`Skipping "${filePath}": ${errorMessage(error)}`)
+      return
+    }
+
+    if (this.dryRun) {
+      if (task) task.output = `[dry-run] Would push: ${filePath}`
+
       return
     }
 

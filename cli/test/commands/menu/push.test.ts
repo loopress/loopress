@@ -326,11 +326,25 @@ describe('menu push', () => {
       cmd.dryRun = true
       cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
       const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main'}))
       const task = {output: ''}
 
       await cmd.pushMenuFile(file, task)
 
       expect(task.output).toBe(`[dry-run] Would push: ${file}`)
+    })
+
+    it('refuses a typo key in a dry run too', async () => {
+      const {cmd} = makeCmd()
+      cmd.dryRun = true
+      cmd.wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
+      const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({itmes: [], name: 'Main', slug: 'main'}))
+      const task = {output: ''}
+
+      await cmd.pushMenuFile(file, task)
+
+      expect(task.output).toBe('')
     })
   })
 
