@@ -74,7 +74,7 @@ final class ClassScanner
     public static function firstTopLevelSideEffect(string $content): ?string
     {
         $allowed = [T_DECLARE, T_NAMESPACE, T_USE, T_CONST, T_CLASS, T_ABSTRACT, T_FINAL, T_INTERFACE, T_TRAIT];
-        foreach (['T_READONLY', 'T_ENUM', 'T_ATTRIBUTE'] as $optional) {
+        foreach (['T_READONLY', 'T_ENUM'] as $optional) {
             if (defined($optional)) {
                 $allowed[] = Narrow::int(constant($optional));
             }
@@ -84,7 +84,15 @@ final class ClassScanner
         $depth   = 0;
         $atStart = true; // at the beginning of a statement (right after <?php, ';' or a closing '}')
 
-        foreach ($tokens as $token) {
+        $count = count($tokens);
+        for ($i = 0; $i < $count; ++$i) {
+            $token = $tokens[$i];
+            // An attribute ahead of a declaration leaves the statement start in place, so the
+            // keyword after it (`#[A] function f() {}`) is still checked: skip its `#[ ... ]`.
+            if (is_array($token) && $depth === 0 && $atStart && defined('T_ATTRIBUTE') && $token[0] === constant('T_ATTRIBUTE')) {
+                $i = self::skipAttribute($tokens, $i);
+                continue;
+            }
             $offender = is_array($token)
                 ? self::scanSideEffectToken($token[0], $allowed, $depth, $atStart)
                 : self::scanSideEffectPunctuation($token, $depth, $atStart);
@@ -94,6 +102,28 @@ final class ClassScanner
         }
 
         return null;
+    }
+
+    // Index of the `]` closing the attribute that opens at $i (the last token if unterminated).
+    /** @param array<int, array{0: int, 1: string, 2: int}|string> $tokens */
+    private static function skipAttribute(array $tokens, int $i): int
+    {
+        $count = count($tokens);
+        $level = 0;
+        for (; $i < $count; ++$i) {
+            $token = $tokens[$i];
+            if (is_array($token)) {
+                if (defined('T_ATTRIBUTE') && $token[0] === constant('T_ATTRIBUTE')) {
+                    ++$level;
+                }
+            } elseif ($token === '[') {
+                ++$level;
+            } elseif ($token === ']' && --$level === 0) {
+                return $i;
+            }
+        }
+
+        return $count - 1;
     }
 
     // One multi-character token of firstTopLevelSideEffect()'s scan: returns its name when it

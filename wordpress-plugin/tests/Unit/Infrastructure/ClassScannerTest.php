@@ -88,6 +88,18 @@ class ClassScannerTest extends TestCase
         $this->assertSame('T_FUNCTION', ClassScanner::firstTopLevelSideEffect($code));
     }
 
+    public function test_firstTopLevelSideEffect_flags_an_attributed_top_level_function(): void
+    {
+        $code = "<?php\ndeclare(strict_types=1);\n#[Deprecated]\nfunction wp_insert_post() {}\nfinal class A {}\n";
+        $this->assertSame('T_FUNCTION', ClassScanner::firstTopLevelSideEffect($code));
+    }
+
+    public function test_firstTopLevelSideEffect_allows_a_multi_attribute_class(): void
+    {
+        $code = "<?php\n#[Route(['/x', 'y']), Other]\n#[More]\nfinal class A {}\n";
+        $this->assertNull(ClassScanner::firstTopLevelSideEffect($code));
+    }
+
     public function test_firstTopLevelSideEffect_allows_a_use_function_import(): void
     {
         $code = "<?php\nnamespace Loopress\\Hooks;\nuse function Foo\\bar;\nfinal class A {}\n";
