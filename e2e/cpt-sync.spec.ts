@@ -253,3 +253,32 @@ test('rollback restores the post type arguments from before the last push', asyn
   const after = await restGet(request, wp, `wp/v2/types/${slug}`)
   expect(((await after.json()) as {name: string}).name).toBe('E2E Version One')
 })
+
+test('push refuses to overwrite a post type changed on the site since the last push, until --overwrite', async ({
+  projectDir,
+  request,
+  runCli,
+  wp,
+}) => {
+  const slug = uniqueSlug('e2e')
+  declared.push(slug)
+  writeCpt(projectDir, slug, cptArgs('E2E Pushed'))
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+
+  // Someone changes it on the site, not through this project.
+  const outside = await restPost(request, wp, 'loopress/v1/post-types', {args: cptArgs('E2E Changed On Site'), slug})
+  expect(outside.ok(), await outside.text()).toBe(true)
+
+  writeCpt(projectDir, slug, cptArgs('E2E Local Edit'))
+  const refused = await runCli(['cpt', 'push'])
+  expect(refused.exitCode).not.toBe(0)
+  expect(output(refused)).toContain(`outside Loopress since this machine last pulled or pushed`)
+  expect(output(refused)).toContain(`this push would overwrite: ${slug}.`)
+  const kept = await restGet(request, wp, `wp/v2/types/${slug}`)
+  expect(((await kept.json()) as {name: string}).name).toBe('E2E Changed On Site')
+
+  const forced = await runCli(['cpt', 'push', '--overwrite'])
+  expect(forced.exitCode, output(forced)).toBe(0)
+  const replaced = await restGet(request, wp, `wp/v2/types/${slug}`)
+  expect(((await replaced.json()) as {name: string}).name).toBe('E2E Local Edit')
+})
