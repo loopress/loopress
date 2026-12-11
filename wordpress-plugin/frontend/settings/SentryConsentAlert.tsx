@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice } from '@wordpress/components';
+import { __ } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import type { SentryConsent } from '../types';
 import { ConsentButtons, CRASH_REPORT_CONTENTS } from './consent';
@@ -30,7 +31,7 @@ export function SentryConsentAlert() {
         <div style={{ maxWidth: 600, marginBottom: 20 }}>
             <Notice status="info" isDismissible={false}>
                 <p style={{ marginTop: 0 }}>
-                    <strong>Send crash reports to Loopress?</strong> {CRASH_REPORT_CONTENTS}
+                    <strong>{__('Send crash reports to Loopress?', 'loopress')}</strong> {CRASH_REPORT_CONTENTS}
                 </p>
                 <ConsentButtons disabled={isPending} onAnswer={setEnabled} />
             </Notice>

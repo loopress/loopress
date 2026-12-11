@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, Spinner } from '@wordpress/components';
+import { createInterpolateElement } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import { MUTED } from '../helpers';
 import { Section } from '../ui';
@@ -28,7 +30,8 @@ export function DependencyManagement() {
         reset: resetInstall,
     } = useMutation<ComposerResult, ApiError, { packageName: string; version: string }>({
         mutationFn: ({ packageName, version }) => {
-            setInstalledName(`${packageName} v${version}`);
+            /* translators: 1: a Composer package name, 2: its version. */
+            setInstalledName(sprintf(__('%1$s v%2$s', 'loopress'), packageName, version));
             return apiFetch<ComposerResult>('/composer/require', {
                 method: 'POST',
                 body: JSON.stringify({ package: packageName, version }),
@@ -50,19 +53,26 @@ export function DependencyManagement() {
             {readOnly && (
                 <div style={{ marginBottom: 20 }}>
                     <Notice status="info" isDismissible={false}>
-                        {window.loopressData?.fileModsAllowed === false ? (
-                            <>File modifications are disabled on this site (<code>DISALLOW_FILE_MODS</code>), so dependencies are read-only here. Change them in your repository and deploy.</>
-                        ) : (
-                            <>Dependencies are read-only here: change them in your repository and run <code>lps composer push</code>. wp-admin can only change them on a local or development site.</>
-                        )}
+                        {window.loopressData?.fileModsAllowed === false
+                            ? createInterpolateElement(
+                                __('File modifications are disabled on this site (<code>DISALLOW_FILE_MODS</code>), so dependencies are read-only here. Change them in your repository and deploy.', 'loopress'),
+                                { code: <code /> },
+                            )
+                            : createInterpolateElement(
+                                __('Dependencies are read-only here: change them in your repository and run <code>lps composer push</code>. wp-admin can only change them on a local or development site.', 'loopress'),
+                                { code: <code /> },
+                            )}
                     </Notice>
                 </div>
             )}
 
             {!readOnly && (
                 <Section
-                    title="Add a package"
-                    description={<>Changes made here edit this site&apos;s composer.json. Run <code>lps composer pull</code> afterwards to bring them back into your repository.</>}
+                    title={__('Add a package', 'loopress')}
+                    description={createInterpolateElement(
+                        __("Changes made here edit this site's composer.json. Run <code>lps composer pull</code> afterwards to bring them back into your repository.", 'loopress'),
+                        { code: <code /> },
+                    )}
                 >
                     <div style={{ maxWidth: 560 }}>
                         <PackageSearch
@@ -79,7 +89,12 @@ export function DependencyManagement() {
 
                         {installing && (
                             <div style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 8, color: MUTED }}>
-                                <Spinner /> Installing <strong>{installedName}</strong>…
+                                <Spinner />
+                                {createInterpolateElement(
+                                    /* translators: %s: a package name and its version, shown in bold. */
+                                    sprintf(__('Installing <strong>%s</strong>…', 'loopress'), installedName),
+                                    { strong: <strong /> },
+                                )}
                             </div>
                         )}
 
@@ -87,8 +102,10 @@ export function DependencyManagement() {
                             <div style={{ marginTop: 16 }}>
                                 <Notice status={installSuccess ? 'success' : 'error'} isDismissible={false}>
                                     {installSuccess
-                                        ? `${installedName} installed successfully.`
-                                        : `Failed to install ${installedName}: ${installErrorData?.message}`
+                                        /* translators: %s: a package name and its version. */
+                                        ? sprintf(__('%s installed successfully.', 'loopress'), installedName)
+                                        /* translators: 1: a package name and its version, 2: the error message. */
+                                        : sprintf(__('Failed to install %1$s: %2$s', 'loopress'), installedName, installErrorData?.message ?? '')
                                     }
                                 </Notice>
                                 <ComposerOutput output={installData?.output ?? installErrorData?.output} />

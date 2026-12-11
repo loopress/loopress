@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, Spinner } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from './api';
 import { AppShell } from './AppShell';
 import { DependencyManagement } from './dependencies/DependencyManagement';
@@ -19,11 +20,11 @@ import { useHashTab } from './useHashTab';
 // wrong. No update banner either: Loopress Full updates natively from the Plugins page, the header's
 // "Check for updates" only forces that check now (UpdateCheck).
 const TABS = [
-    { name: 'overview', title: 'Overview' },
-    { name: 'config', title: 'Config' },
-    { name: 'code', title: 'Code' },
-    { name: 'dependencies', title: 'Dependencies' },
-    { name: 'settings', title: 'Settings' },
+    { name: 'overview', title: __('Overview', 'loopress') },
+    { name: 'config', title: __('Config', 'loopress') },
+    { name: 'code', title: __('Code', 'loopress') },
+    { name: 'dependencies', title: __('Dependencies', 'loopress') },
+    { name: 'settings', title: __('Settings', 'loopress') },
 ];
 const TAB_NAMES = TABS.map((tab) => tab.name);
 
@@ -45,13 +46,14 @@ function repairNotice(
     if (!canRepair) {
         return {
             status: 'error',
-            message: `${autoloadError}. Dependencies cannot be repaired from wp-admin on this site, run composer install from your deployment instead.`,
+            /* translators: %s: the error that stopped the dependencies from loading. */
+            message: sprintf(__('%s. Dependencies cannot be repaired from wp-admin on this site, run composer install from your deployment instead.', 'loopress'), autoloadError ?? ''),
         };
     }
-    if (repairing) return { status: 'warning', message: 'Repairing dependencies...' };
-    if (done) return { status: 'success', message: 'Dependencies repaired successfully.' };
-    if (failed) return { status: 'error', message: `Auto-repair failed: ${autoloadError}` };
-    return { status: 'warning', message: `${autoloadError}, repairing...` };
+    if (repairing) return { status: 'warning', message: __('Repairing dependencies...', 'loopress') };
+    if (done) return { status: 'success', message: __('Dependencies repaired successfully.', 'loopress') };
+    if (failed) return { status: 'error', /* translators: %s: the error that stopped the dependencies from loading. */ message: sprintf(__('Auto-repair failed: %s', 'loopress'), autoloadError ?? '') };
+    return { status: 'warning', /* translators: %s: the error that stopped the dependencies from loading. */ message: sprintf(__('%s, repairing...', 'loopress'), autoloadError ?? '') };
 }
 
 export default function App() {

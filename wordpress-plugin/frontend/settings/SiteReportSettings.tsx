@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice, TextControl } from '@wordpress/components';
+import { createInterpolateElement } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import type { SiteReportState } from '../types';
 import { SITE_REPORT_CONTENTS } from './consent';
@@ -43,17 +45,20 @@ export function SiteReportSettings() {
             {data?.connected ? (
                 <>
                     <p style={{ marginTop: 0 }}>
-                        Connected with <code>{data.token}</code>. {SITE_REPORT_CONTENTS}
+                        {createInterpolateElement(
+                            /* translators: 1: the connected token, shown as code, 2: what a site report contains. */
+                            sprintf(__('Connected with <code>%1$s</code>. %2$s', 'loopress'), data.token ?? '', SITE_REPORT_CONTENTS),
+                            { code: <code /> },
+                        )}
                     </p>
                     {connect.data?.result === 'unreachable' && (
                         <Notice status="warning" isDismissible={false}>
-                            Token saved, but the Loopress console could not be reached. The next report will retry.
+                            {__('Token saved, but the Loopress console could not be reached. The next report will retry.', 'loopress')}
                         </Notice>
                     )}
                     {cloned && (
                         <Notice status="warning" isDismissible={false}>
-                            This token was connected from {data.connectedUrl}. The console rejects reports from this
-                            site: generate a token for this environment and paste it here.
+                            {/* translators: %s: the URL the token was connected from. */ sprintf(__('This token was connected from %s. The console rejects reports from this site: generate a token for this environment and paste it here.', 'loopress'), data.connectedUrl ?? '')}
                         </Notice>
                     )}
                     <Button
@@ -64,21 +69,21 @@ export function SiteReportSettings() {
                         onClick={() => disconnect.mutate()}
                         style={{ marginTop: 8 }}
                     >
-                        Disconnect
+                        {__('Disconnect', 'loopress')}
                     </Button>
                 </>
             ) : (
                 <>
                     <p style={{ marginTop: 0 }}>
-                        <strong>Send site reports to the Loopress console?</strong> Nothing is sent until you connect
-                        with a token. {SITE_REPORT_CONTENTS}
+                        <strong>{__('Send site reports to the Loopress console?', 'loopress')}</strong>{' '}
+                        {/* translators: %s: what a site report contains. */ sprintf(__('Nothing is sent until you connect with a token. %s', 'loopress'), SITE_REPORT_CONTENTS)}
                     </p>
                     <TextControl
-                        label="Environment token"
+                        label={__('Environment token', 'loopress')}
                         value={draft}
                         disabled={busy}
                         onChange={setDraft}
-                        help="Generate it in the Loopress console, from the environment's menu: Connect site. It starts with lps_site_."
+                        help={__("Generate it in the Loopress console, from the environment's menu: Connect site. It starts with lps_site_.", 'loopress')}
                     />
                     {connect.error instanceof ApiError && (
                         <Notice status="error" isDismissible={false}>
@@ -92,7 +97,7 @@ export function SiteReportSettings() {
                         onClick={() => connect.mutate(draft.trim())}
                         style={{ marginTop: 8 }}
                     >
-                        Connect
+                        {__('Connect', 'loopress')}
                     </Button>
                 </>
             )}

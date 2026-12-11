@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Notice } from '@wordpress/components';
+import { createInterpolateElement } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import type { AuditResult } from '../types';
 
@@ -25,7 +27,7 @@ export function AuditBanner() {
             {advisoryEntries.map(([packageName, advisories]) =>
                 advisories.map((advisory) => (
                     <Notice key={advisory.advisoryId} status="error" isDismissible={false}>
-                        <strong>Security advisory: {packageName}</strong>
+                        <strong>{/* translators: %s: a Composer package name. */ sprintf(__('Security advisory: %s', 'loopress'), packageName)}</strong>
                         {advisory.cve && (
                             <span style={{ marginLeft: 8, fontSize: 11, color: '#cc1818', fontWeight: 600 }}>
                                 {advisory.cve}
@@ -33,10 +35,14 @@ export function AuditBanner() {
                         )}
                         <p style={{ margin: '4px 0 0', fontSize: 13 }}>{advisory.title}</p>
                         <p style={{ margin: '4px 0 0', fontSize: 12, color: '#666' }}>
-                            Affects: <code>{advisory.affectedVersions}</code>
+                            {createInterpolateElement(
+                                /* translators: %s: a Composer version constraint, shown as code. */
+                                sprintf(__('Affects: <code>%s</code>', 'loopress'), advisory.affectedVersions),
+                                { code: <code /> },
+                            )}
                             {' · '}
                             <a href={advisory.link} target="_blank" rel="noopener noreferrer">
-                                More details ↗
+                                {__('More details ↗', 'loopress')}
                             </a>
                         </p>
                     </Notice>
@@ -45,10 +51,14 @@ export function AuditBanner() {
 
             {abandonedEntries.map(([packageName, replacement]) => (
                 <Notice key={packageName} status="warning" isDismissible={false}>
-                    <strong>Abandoned package: {packageName}</strong>
+                    <strong>{/* translators: %s: a Composer package name. */ sprintf(__('Abandoned package: %s', 'loopress'), packageName)}</strong>
                     {replacement && (
                         <p style={{ margin: '4px 0 0', fontSize: 13 }}>
-                            Suggested replacement: <code>{replacement}</code>
+                            {createInterpolateElement(
+                                /* translators: %s: the name of the replacement package, shown as code. */
+                                sprintf(__('Suggested replacement: <code>%s</code>', 'loopress'), replacement),
+                                { code: <code /> },
+                            )}
                         </p>
                     )}
                 </Notice>

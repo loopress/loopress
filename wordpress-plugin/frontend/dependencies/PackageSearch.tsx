@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useDebounce } from 'use-debounce';
 import { useQuery } from '@tanstack/react-query';
 import { Button, ComboboxControl, SelectControl, Spinner } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { MUTED } from '../helpers';
 import type { PackagistPackage, PackageVersion } from '../types';
@@ -14,8 +15,9 @@ interface Props {
 // Spelled out instead of a colored icon: the select can't style its options, and color alone
 // says nothing to a screen reader.
 function phpNote(v: PackageVersion): string {
-    if (v.php_compatible === false) return `, requires PHP ${v.php_constraint}`;
-    if (v.php_compatible === null) return ', PHP compatibility unknown';
+    /* translators: %s: a PHP version constraint, e.g. ">=8.1". */
+    if (v.php_compatible === false) return sprintf(__(', requires PHP %s', 'loopress'), v.php_constraint ?? '');
+    if (v.php_compatible === null) return __(', PHP compatibility unknown', 'loopress');
     return '';
 }
 
@@ -78,7 +80,7 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
     if (!selected) return (
         <div>
             <ComboboxControl
-                label="Search a Composer package"
+                label={__('Search a Composer package', 'loopress')}
                 value={null}
                 options={results.map(pkg => ({ value: pkg.name, label: pkg.name }))}
                 onChange={(value) => {
@@ -87,12 +89,12 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
                 }}
                 isLoading={searching}
                 onFilterValueChange={setQuery}
-                placeholder="e.g. guzzlehttp/guzzle"
+                placeholder={__('e.g. guzzlehttp/guzzle', 'loopress')}
                 __next40pxDefaultSize
             />
             {searchFailed && (
                 <p style={{ margin: '6px 0 0', fontSize: 12, color: '#cc1818' }}>
-                    Unable to reach Packagist. Check your internet connection.
+                    {__('Unable to reach Packagist. Check your internet connection.', 'loopress')}
                 </p>
             )}
         </div>
@@ -100,7 +102,8 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
 
     // ── Step 2 : version picker ───────────────────────────────────────────────
 
-    const installLabel = version ? `Install ${version}` : 'Install';
+    /* translators: %s: a package version. */
+    const installLabel = version ? sprintf(__('Install %s', 'loopress'), version) : __('Install', 'loopress');
 
     return (
         <form style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onSubmit={onSubmit}>
@@ -115,23 +118,23 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
                         <p style={{ margin: '2px 0 0', fontSize: 12, color: MUTED }}>{selected.description}</p>
                     )}
                 </div>
-                <Button variant="tertiary" size="small" onClick={handleClear}>Change</Button>
+                <Button variant="tertiary" size="small" onClick={handleClear}>{__('Change', 'loopress')}</Button>
             </div>
 
             {versionsLoading && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: MUTED, fontSize: 13 }}>
-                    <Spinner /> Fetching versions…
+                    <Spinner /> {__('Fetching versions…', 'loopress')}
                 </div>
             )}
 
             {!versionsLoading && versions.length > 0 && (
                 <div>
                     <SelectControl
-                        label="Version"
+                        label={__('Version', 'loopress')}
                         value={version}
                         options={versions.map((v, idx) => ({
                             value: v.version,
-                            label: `${v.version}${idx === 0 ? ' (latest)' : ''}${phpNote(v)}`,
+                            label: `${v.version}${idx === 0 ? __(' (latest)', 'loopress') : ''}${phpNote(v)}`,
                         }))}
                         onChange={(val) => setPicked(val)}
                         __next40pxDefaultSize
@@ -142,7 +145,7 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
                         if (!sel || sel.php_compatible) return null;
                         return (
                             <p style={{ margin: '6px 0 0', fontSize: 12, color: '#cc1818' }}>
-                                This version requires PHP {sel.php_constraint} (your server: PHP {window.loopressData?.phpVersion ?? '?'})
+                                {/* translators: 1: a PHP version constraint, 2: the PHP version of this server. */ sprintf(__('This version requires PHP %1$s (your server: PHP %2$s)', 'loopress'), sel.php_constraint ?? '', window.loopressData?.phpVersion ?? '?')}
                             </p>
                         );
                     })()}
@@ -151,12 +154,12 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
 
             {!versionsLoading && versionsFailed && (
                 <p style={{ margin: 0, fontSize: 13, color: '#cc1818' }}>
-                    Unable to fetch versions for this package.
+                    {__('Unable to fetch versions for this package.', 'loopress')}
                 </p>
             )}
 
             {!versionsLoading && !versionsFailed && versions.length === 0 && (
-                <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>No stable versions found.</p>
+                <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No stable versions found.', 'loopress')}</p>
             )}
 
             <Button
@@ -164,7 +167,7 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
                 type="submit"
                 disabled={disabled || versionsLoading || !version || submitting}
             >
-                {submitting ? 'Installing…' : installLabel}
+                {submitting ? __('Installing…', 'loopress') : installLabel}
             </Button>
         </form>
     );

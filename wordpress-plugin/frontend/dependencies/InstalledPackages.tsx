@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice, Spinner } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import { ErrorNotice, Pill, Row, Section, Skeleton, Table } from '../ui';
 import { asList, CELL, MONO, MUTED } from '../helpers';
@@ -65,20 +66,20 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
     });
 
     return (
-        <Section title="Composer packages" busy={isFetching && !isPending}>
+        <Section title={__('Composer packages', 'loopress')} busy={isFetching && !isPending}>
 
-            {isError && <ErrorNotice message="Failed to load installed packages." onRetry={() => void refetch()} />}
+            {isError && <ErrorNotice message={__('Failed to load installed packages.', 'loopress')} onRetry={() => void refetch()} />}
 
             {isPending && <Skeleton />}
 
             {!isPending && !isError && packages.length === 0 && (
                 <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>
-                    No packages installed yet.{!readOnly && ' Search for a package to get started.'}
+                    {readOnly ? __('No packages installed yet.', 'loopress') : __('No packages installed yet. Search for a package to get started.', 'loopress')}
                 </p>
             )}
 
             {packages.length > 0 && (
-                <Table columns={readOnly ? ['Package', 'Version'] : ['Package', 'Version', '']}>
+                <Table columns={readOnly ? [__('Package', 'loopress'), __('Version', 'loopress')] : [__('Package', 'loopress'), __('Version', 'loopress'), '']}>
                     {packages.map((pkg) => {
                         const isRemoving = removing && removingPkg === pkg.name;
                         const isUpdating = updating && updatingPkg?.name === pkg.name;
@@ -88,8 +89,8 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                 <td style={CELL}><strong>{pkg.name}</strong></td>
                                 <td style={{ ...MONO, whiteSpace: 'nowrap' }}>
                                     <span>{pkg.version}</span>
-                                    {pkg.dev && <Pill>dev</Pill>}
-                                    {update && <Pill tone="warning">update: {update.latest}</Pill>}
+                                    {pkg.dev && <Pill>{__('dev', 'loopress')}</Pill>}
+                                    {update && <Pill tone="warning">{/* translators: %s: the latest version of a package. */ sprintf(__('update: %s', 'loopress'), update.latest)}</Pill>}
                                 </td>
                                 {!readOnly && (
                                     <td style={{ ...CELL, textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -102,7 +103,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                                 onClick={() => updatePackage({ name: pkg.name, version: update.latest })}
                                                 style={{ marginRight: 8 }}
                                             >
-                                                {isUpdating ? <Spinner /> : 'Update'}
+                                                {isUpdating ? <Spinner /> : __('Update', 'loopress')}
                                             </Button>
                                         )}
                                         <Button
@@ -112,12 +113,12 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                             disabled={updating || removing}
                                             onClick={() => {
                                                 // Native confirm(), like WordPress core's own delete prompts.
-                                                if (window.confirm(`Remove ${pkg.name}? Code that uses it will stop working.`)) {
+                                                if (window.confirm(/* translators: %s: a Composer package name. */ sprintf(__('Remove %s? Code that uses it will stop working.', 'loopress'), pkg.name))) {
                                                     removePackage(pkg.name);
                                                 }
                                             }}
                                         >
-                                            {isRemoving ? <Spinner /> : 'Remove'}
+                                            {isRemoving ? <Spinner /> : __('Remove', 'loopress')}
                                         </Button>
                                     </td>
                                 )}
@@ -144,7 +145,14 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
 }
 
 function actionMessage(result: ActionState): string {
-    if (!result.error) return `${result.name} ${result.action}.`;
-    const verb = result.action === 'removed' ? 'remove' : 'update';
-    return `Failed to ${verb} ${result.name}: ${result.error}`;
+    if (result.action === 'removed') {
+        /* translators: 1: a Composer package name, 2: the error message. */
+        if (result.error) return sprintf(__('Failed to remove %1$s: %2$s', 'loopress'), result.name, result.error);
+        /* translators: %s: a Composer package name. */
+        return sprintf(__('%s removed.', 'loopress'), result.name);
+    }
+    /* translators: 1: a Composer package name, 2: the error message. */
+    if (result.error) return sprintf(__('Failed to update %1$s: %2$s', 'loopress'), result.name, result.error);
+    /* translators: %s: a Composer package name. */
+    return sprintf(__('%s updated.', 'loopress'), result.name);
 }

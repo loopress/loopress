@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { createInterpolateElement } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { Pill, ResourceSection, Row, SourceDrawer, Table } from '../ui';
 import { asList, CELL, MONO, MUTED, timeAgo } from '../helpers';
@@ -6,9 +8,14 @@ import type { HookBinding, HookFile } from '../types';
 
 function bindingLabel(binding: HookBinding): string {
     if (binding.type === 'cron') {
-        return binding.hook ? `cron: ${binding.recurrence} → ${binding.hook}` : `cron: ${binding.recurrence}`;
+        return binding.hook
+            /* translators: 1: how often the cron runs, 2: the action it fires. */
+            ? sprintf(__('cron: %1$s → %2$s', 'loopress'), binding.recurrence ?? '', binding.hook)
+            /* translators: %s: how often the cron runs. */
+            : sprintf(__('cron: %s', 'loopress'), binding.recurrence ?? '');
     }
-    return `${binding.type}: ${binding.hook ?? '?'}`;
+    /* translators: 1: the binding type (action, filter...), 2: the hook name. */
+    return sprintf(__('%1$s: %2$s', 'loopress'), binding.type, binding.hook ?? '?');
 }
 
 export function HooksPanel() {
@@ -21,19 +28,19 @@ export function HooksPanel() {
 
     return (
         <ResourceSection
-            title="Hooks"
+            title={__('Hooks', 'loopress')}
             query={query}
             onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
-            errorText="Failed to load hooks."
-            empty={<>No hook files pushed yet. Push some with <code>lps hook push</code>.</>}
+            errorText={__('Failed to load hooks.', 'loopress')}
+            empty={createInterpolateElement(__('No hook files pushed yet. Push some with <code>lps hook push</code>.', 'loopress'), { code: <code /> })}
         >
-            <Table columns={['File', 'Bound to']}>
+            <Table columns={[__('File', 'loopress'), __('Bound to', 'loopress')]}>
                 {files.map((file) => (
                     <Row key={file.filename}>
                         <td style={CELL}>
                             <strong>{file.filename}.php</strong>
-                            {file.error && <Pill tone="error">Failed to load</Pill>}
+                            {file.error && <Pill tone="error">{__('Failed to load', 'loopress')}</Pill>}
                             {file.error && <div style={{ marginTop: 4, fontSize: 12, color: '#991b1b' }}>{file.error}</div>}
                             <div><SourceDrawer title={`${file.filename}.php`} content={file.content} /></div>
                         </td>
@@ -44,12 +51,12 @@ export function HooksPanel() {
                                           {bindingLabel(binding)}
                                           {binding.nextRun && (
                                               <span title={binding.nextRun} style={{ color: MUTED, fontFamily: 'inherit', marginLeft: 8 }}>
-                                                  next run {timeAgo(binding.nextRun, Date.now(), true)}
+                                                  {/* translators: %s: when the cron runs next, e.g. "in 2 hours". */ sprintf(__('next run %s', 'loopress'), timeAgo(binding.nextRun, Date.now(), true))}
                                               </span>
                                           )}
                                       </div>
                                   ))
-                                : <span style={{ color: MUTED, fontFamily: 'inherit' }}>none detected</span>}
+                                : <span style={{ color: MUTED, fontFamily: 'inherit' }}>{__('none detected', 'loopress')}</span>}
                         </td>
                     </Row>
                 ))}
