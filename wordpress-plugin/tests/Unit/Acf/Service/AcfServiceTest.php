@@ -437,6 +437,27 @@ class AcfServiceTest extends TestCase
         $this->assertSame(['width' => ''], self::at($flex, 'layouts', 'layout_a', 'sub_fields', 0, 'wrapper'));
     }
 
+    // ACF stores `parent_repeater` on a repeater's sub fields and get() returns it, so normalize()
+    // must too, or a hand-written repeater never diffs clean.
+    public function test_normalize_adds_parent_repeater_to_a_repeaters_sub_fields(): void
+    {
+        $this->stubAcfRoundTrip();
+
+        $group = [
+            'key'    => 'group_x',
+            'fields' => [
+                ['key' => 'field_rows', 'type' => 'repeater', 'sub_fields' => [['key' => 'field_row', 'type' => 'text']]],
+                ['key' => 'field_grp', 'type' => 'group', 'sub_fields' => [['key' => 'field_in', 'type' => 'text']]],
+            ],
+        ];
+
+        $result = $this->service->normalize('acf-field-group', [$group]);
+
+        [$rows, $grp] = self::arrayAt($result, 0, 'fields');
+        $this->assertSame('field_rows', self::at($rows, 'sub_fields', 0, 'parent_repeater'));
+        $this->assertNull(self::at($grp, 'sub_fields', 0, 'parent_repeater'));
+    }
+
     // A checkbox's update filter stores `default_value: ''` as `[]` (CI, 2026-10-23): the save
     // filters run, and the load filters after them.
     public function test_normalize_runs_the_save_then_load_filters(): void
