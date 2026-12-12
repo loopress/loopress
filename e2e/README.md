@@ -32,8 +32,15 @@ LOOPRESS_COMPOSE_FILE=/tmp/loopress-setup-ci/docker/compose.yml bash /tmp/loopre
 LOOPRESS_COMPOSE_FILE=/tmp/loopress-setup-ci/docker/compose.yml bash /tmp/loopress-setup-ci/scripts/setup-wordpress.sh
 ```
 
-setup-ci only installs Loopress Full: install the plugins the specs drive as the `cli-e2e` job in
-`.github/workflows/ci.yml` does, all activated ones in a single `wp plugin install ... --activate`.
+setup-ci only installs Loopress Full. Install the plugins the specs drive (inside the WordPress
+container, `wp ... --allow-root`): all the activated ones in a single command, and Code Snippets
+installed but inactive (`snippet-sync.spec.ts` pins WPCode and switches providers itself):
+
+```bash
+wp plugin install advanced-custom-fields insert-headers-and-footers seo-by-rank-math wordpress-seo wpforms-lite --activate
+wp plugin install code-snippets
+```
+
 Since WP-CLI 3, `wp plugin` commands fire `admin_init`, so the next `wp plugin` call after WPForms
 or RankMath is activated runs their one-shot welcome redirect and exits 0 without doing anything.
 
