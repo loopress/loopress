@@ -15,7 +15,7 @@ import {
   ROLE_SPEC,
   TAXONOMY_SPEC,
 } from '../utils/declared-type-format.js'
-import {FORM_ENDPOINT, getFormId} from '../utils/form-format.js'
+import {FORM_ENDPOINT, getFormId, sanitizeForm} from '../utils/form-format.js'
 import {getMenuSlug, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT} from '../utils/menu-format.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from '../utils/option-format.js'
 import {formatPageProblems, type Page, PAGES_ENDPOINT, readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
@@ -177,6 +177,12 @@ const formProvider: ResourceStateProvider = {
     }
 
     return state
+  },
+  // The site strips active content (`<script>`, `<style>`, `on*=`) from every pushed string, so a
+  // file holding some is compared as what the site would store: `form diff` and the push preview
+  // show what a push would remove.
+  matchSite(local) {
+    return new Map([...local].map(([id, value]) => [id, isRecord(value) ? sanitizeForm(value) : value]))
   },
   async remote(wp) {
     const raw = await wp.get<Array<Record<string, unknown>>>(FORM_ENDPOINT)

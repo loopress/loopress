@@ -8,7 +8,15 @@ import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {putOrCreate} from '../../lib/put-or-create.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {FORM_ENDPOINT, formEndpoint, getFormId, getFormTitle, type RemoteForm} from '../../utils/form-format.js'
+import {
+  FORM_ENDPOINT,
+  formatStrippedStrings,
+  formEndpoint,
+  getFormId,
+  getFormTitle,
+  type RemoteForm,
+  strippedStrings,
+} from '../../utils/form-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
 import {toSlug} from '../../utils/to-slug.js'
@@ -111,14 +119,21 @@ export default class Push extends PushCommand {
   private async pushForm(filePath: string, data: Record<string, unknown>, task?: {output: string}): Promise<void> {
     const title = getFormTitle(data)
 
-    if (this.dryRun) {
-      if (task) task.output = `[dry-run] Would push: ${title}`
-      return
-    }
-
     try {
+      this.refuseSilentStripping(data, title)
+
+      if (this.dryRun) {
+        if (task) task.output = `[dry-run] Would push: ${title}`
+        return
+      }
+
       const id = getFormId(data)
-      const payload = this.allowNotifications ? {...data, allowNotifications: true} : data
+      const payload = {
+        ...data,
+        ...(this.allowNotifications && {allowNotifications: true}),
+        // Tells the plugin its stripping was shown and accepted; without it, the plugin refuses.
+        ...(this.overwrite && {allowStripping: true}),
+      }
 
       // Read the form's current revision right before writing it, and send it back as
       // `expectedRevision`: WordPress refuses the write (412) if something else changed the
@@ -154,6 +169,14 @@ export default class Push extends PushCommand {
       if (task) task.output = `Pushed: ${title}`
     } catch (error) {
       this.reportTaskFailure(`Failed to push ${title}: ${errorMessage(error)}`, error, task)
+    }
+  }
+
+  // The site strips active content from every string it stores: never silently (rule 6).
+  private refuseSilentStripping(data: Record<string, unknown>, title: string): void {
+    const stripped = strippedStrings(data, this.allowNotifications)
+    if (stripped.length > 0 && !this.overwrite) {
+      throw new Error(`${formatStrippedStrings(title, stripped)}\nRemove it from the file, or pass --overwrite to push without it.`)
     }
   }
 }

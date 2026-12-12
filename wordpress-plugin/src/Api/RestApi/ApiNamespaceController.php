@@ -5,15 +5,20 @@ declare(strict_types=1);
 namespace Loopress\Api\RestApi;
 
 use Loopress\Api\ApiNamespace;
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
+use Loopress\RestApi\MapsServiceExceptions;
 use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+
 /** @psalm-api */
 final class ApiNamespaceController
 {
+    use MapsServiceExceptions;
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
@@ -47,8 +52,15 @@ final class ApiNamespaceController
     public function update_namespace(WP_REST_Request $request): WP_REST_Response
     {
         $namespace = Narrow::string($request->get_param('namespace'));
-        update_option(ApiNamespace::OPTION, $namespace);
 
-        return new WP_REST_Response(['namespace' => $namespace], 200);
+        return $this->mapServiceExceptions(static function () use ($namespace): WP_REST_Response {
+            if (ApiNamespace::takenByOthers($namespace, rest_get_server()->get_namespaces())) {
+                throw new InvalidRequestException(sprintf('"%s" is already registered on this site by WordPress or another plugin: routes there would replace its endpoints. Pick another api.namespace.', $namespace));
+            }
+
+            update_option(ApiNamespace::OPTION, $namespace);
+
+            return new WP_REST_Response(['namespace' => $namespace], 200);
+        });
     }
 }

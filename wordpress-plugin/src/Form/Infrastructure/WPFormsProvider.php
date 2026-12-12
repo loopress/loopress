@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Loopress\Form\Infrastructure;
 
 use Loopress\Form\Contract\FormProvider;
+use Loopress\Form\Exception\FormActiveContentException;
 use Loopress\Form\Exception\FormNotificationException;
 use Loopress\Form\Exception\FormProviderException;
 use Loopress\Infrastructure\Narrow;
 use Loopress\RestApi\SyncSanitizer;
+
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
 
 // Function/class signatures for wpforms()/WPForms_Form_Handler are stubbed for static analysis
 // in wpforms-stubs.php, verified directly against WPForms Lite's own source (see that file's
@@ -133,7 +136,9 @@ final class WPFormsProvider implements FormProvider
      * validated and message bodies are stripped of active content.
      *
      * Every other string leaf (field labels, descriptions, the HTML field's `code`) is stripped
-     * of active content too, same as ACF: WPForms renders them on the public form.
+     * of active content too, same as ACF: WPForms renders them on the public form. Never silently:
+     * a string it would change refuses the push unless the request carries
+     * `"allowStripping": true` (the CLI's --overwrite, once it listed them).
      *
      * @param array<string, mixed> $data
      * @param array<string, mixed>|null $existing the form's current canonical data, on update
@@ -142,7 +147,11 @@ final class WPFormsProvider implements FormProvider
     private function sanitizeFormData(array $data, ?array $existing): array
     {
         $allow = ($data['allowNotifications'] ?? null) === true;
-        unset($data['allowNotifications']); // a control flag, never persisted into the form
+        $allowStripping = ($data['allowStripping'] ?? null) === true;
+        unset($data['allowNotifications'], $data['allowStripping']); // control flags, never persisted into the form
+        if (!$allowStripping) {
+            $this->refuseActiveContent($data, $allow);
+        }
         $data = SyncSanitizer::deepArray($data);
 
         /** @var array<string, mixed> $existingSettings */
@@ -180,6 +189,27 @@ final class WPFormsProvider implements FormProvider
         $data['settings'] = $settings;
 
         return $data;
+    }
+
+    /**
+     * Notifications and confirmations count only when they are written ($allowNotifications):
+     * otherwise the site keeps its own and the pushed ones are dropped.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function refuseActiveContent(array $data, bool $allowNotifications): void
+    {
+        if (!$allowNotifications && isset($data['settings']) && is_array($data['settings'])) {
+            unset($data['settings']['notifications'], $data['settings']['confirmations']);
+        }
+
+        $paths = SyncSanitizer::changedPaths($data);
+        if ($paths !== []) {
+            throw new FormActiveContentException(sprintf(
+                'Active content (<script>, <style>, on*= handlers) would be stripped from: %s. Remove it, or push again accepting it ("allowStripping": true, lps form push --overwrite).',
+                implode(', ', $paths),
+            ));
+        }
     }
 
     /**

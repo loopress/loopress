@@ -59,7 +59,8 @@ export default class Add extends LoopressCommand {
       throw error
     }
 
-    const local: LocalOption = {autoload: remote.autoload, name: remote.name, readonly: defaultReadonlyFor(name), value: remote.value}
+    // The tracked name, never the site's echo of it: an older plugin answers with it percent-encoded.
+    const local: LocalOption = {autoload: remote.autoload, name, readonly: defaultReadonlyFor(name), value: remote.value}
     if (refs) local.refs = refs
 
     if (this.dryRun) {

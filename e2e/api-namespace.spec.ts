@@ -37,6 +37,15 @@ test('api.namespace in loopress.json is pushed, diffed, validated and pulled', a
     expect(await namespace()).toBe(before)
     expect((await runCli(['validate'])).exitCode).not.toBe(0)
 
+    // WordPress core's namespace: refused by the CLI, and by the plugin for any namespace
+    // already registered on the site by core or another plugin.
+    setConfig({namespace: 'wp/v2'})
+    expect((await runCli(['route', 'push'])).exitCode).not.toBe(0)
+    expect(await namespace()).toBe(before)
+    const taken = await request.put(`${wp.url}/wp-json/loopress/v1/api-namespace`, {data: {namespace: 'wp-block-editor/v1'}, headers: auth})
+    expect(taken.status()).toBe(400)
+    expect(await namespace()).toBe(before)
+
     // Pushed before the routes: the route answers under the new namespace.
     setConfig({namespace: 'e2e-api/v2'})
     const pushed = await runCli(['route', 'push'])

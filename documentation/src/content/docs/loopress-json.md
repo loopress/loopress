@@ -65,7 +65,7 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `api.namespace` | `loopress-api/v1` | REST namespace the [REST routes](/routes/routes/#the-route-namespace) register under. Lowercase letters, digits and hyphens, then a version segment (`acme/v1`); `loopress/v1` is reserved. Changing it moves every route URL. [`lps route push`](/routes/#commands) sends it before the routes, `lps route pull` writes it, `lps route diff` and `lps diff` report a difference, `lps validate` checks it. |
+| `api.namespace` | `loopress-api/v1` | REST namespace the [REST routes](/routes/routes/#the-route-namespace) register under. Lowercase letters, digits and hyphens, then a version segment (`acme/v1`); `loopress/v1`, WordPress core's namespaces (`wp/*`, `oembed/*`, `wp-site-health/*`) and one another plugin registered are refused. Changing it moves every route URL. [`lps route push`](/routes/#commands) sends it before the routes, `lps route pull` writes it, `lps route diff` and `lps diff` report a difference, `lps validate` checks it. |
 
 ## Plugins and themes
 

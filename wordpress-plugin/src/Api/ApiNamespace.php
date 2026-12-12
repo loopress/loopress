@@ -21,6 +21,10 @@ final class ApiNamespace
     // silently collide with api-files/sentry/settings.
     private const RESERVED = 'loopress/v1';
 
+    // WordPress core's own namespaces (wp/v2, oembed/1.0, wp-site-health/v1): routes there would
+    // replace core endpoints, `GET /wp/v2/posts` turned into a developer route.
+    private const CORE_PREFIXES = ['wp', 'oembed', 'wp-site-health'];
+
     private const PATTERN = '/^[a-z][a-z0-9-]*\/v[0-9]+$/';
 
     /** @return non-falsy-string */
@@ -40,6 +44,21 @@ final class ApiNamespace
      */
     public static function isValid(mixed $value): bool
     {
-        return is_string($value) && $value !== self::RESERVED && preg_match(self::PATTERN, $value) === 1;
+        return is_string($value)
+            && $value !== self::RESERVED
+            && preg_match(self::PATTERN, $value) === 1
+            && !in_array(explode('/', $value)[0], self::CORE_PREFIXES, true);
+    }
+
+    /**
+     * A namespace something else registered on this site (another plugin, core): routes there
+     * would take over its endpoints. The current one is Loopress's own (RouteLoader registered
+     * it on an earlier push), so pushing it again passes.
+     *
+     * @param array<string> $registered rest_get_server()->get_namespaces()
+     */
+    public static function takenByOthers(string $value, array $registered): bool
+    {
+        return $value !== self::current() && in_array($value, $registered, true);
     }
 }
