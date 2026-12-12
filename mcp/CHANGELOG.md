@@ -1,5 +1,31 @@
 # @loopress/mcp
 
+## 0.40.0
+
+### Minor Changes
+
+- 467e713: `lps cpt push` and `lps taxonomy push` now warn when a changed `rewrite.slug` makes the old URL prefix return a 404, with one line per lost path (`/books/ will return 404 after this push`) and a link to the new "Redirects after a rename" recipe. It is a warning only, shown on `--dry-run` too, and the paths are listed as `brokenUrls` in the `--json` output.
+
+### Patch Changes
+
+- 5c4a376: `lps content copy` takes `--skip-unsupported` (and the `content_copy` MCP tool a `skipUnsupported` input), passed to the push it runs. Without it, a project that uses what the local site can't hold (a snippet plugin that is not active, say) now stops before the local content is replaced, instead of after, with the same message as `lps push`.
+- 5290c9c: A function declared outside the class in a hook or route file, or a named function in a block's `render.php`, is now refused at push, with a message saying to make it a method. Either one could make every request (or every page using the block twice) a fatal "Cannot redeclare" that the CLI could not undo.
+  
+  The plugin also checks the body of a bracketed `namespace App { ... }` for code that runs at load time, as the CLI already did, and both refuse a `declare(...) { ... }` block, whose body runs at load time too.
+- 7ab47b4: `lps option list` finds the plugin behind more options, about 5 times faster: it now also attributes names a plugin builds at run time (a `sprintf()` template, a concatenated prefix, or a prefix its other options share) as guesses, and reads each plugin file once instead of once per option name.
+- b2339a4: `lps snippet pull` skips a snippet whose location has no Loopress equivalent (a WPCode snippet before the content, or on a WooCommerce hook) and names it with that location. It used to write the type's default location, so pushing that untouched pull moved the snippet on the site. `lps diff` leaves such a snippet out too, rather than reporting it as missing from the repo, and `lps snippet push` refuses to move it out of that location unless `--overwrite`.
+- Updated dependencies [8cd1d31]
+- Updated dependencies [5ec8a77]
+- Updated dependencies [5c4a376]
+- Updated dependencies [9c3bee7]
+- Updated dependencies [5290c9c]
+- Updated dependencies [6782600]
+- Updated dependencies [285ece3]
+- Updated dependencies [b2339a4]
+- Updated dependencies [6c2e8c4]
+- Updated dependencies [467e713]
+  - @loopress/cli@0.40.0
+
 ## 0.39.0
 
 ### Minor Changes

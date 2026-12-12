@@ -1,5 +1,27 @@
 # @loopress/cli
 
+## 0.40.0
+
+### Minor Changes
+
+- 467e713: `lps cpt push` and `lps taxonomy push` now warn when a changed `rewrite.slug` makes the old URL prefix return a 404, with one line per lost path (`/books/ will return 404 after this push`) and a link to the new "Redirects after a rename" recipe. It is a warning only, shown on `--dry-run` too, and the paths are listed as `brokenUrls` in the `--json` output.
+
+### Patch Changes
+
+- 8cd1d31: Reads to a WordPress site no longer all start at once: a command that fetches many items (every tracked option, every ACF type, every resource of a diff) now keeps at most 6 requests in flight, so a large project does not flood a live site. Results and reported problems keep their order.
+- 5ec8a77: `lps composer push` lists the libraries it will remove from the site, in a dry run too, and asks for confirmation (or `--yes`) before removing any. A `composer.json` with no `require` key while the site has libraries is refused, so a misspelled `require` no longer wipes them all. On a local environment, `require-dev` is now kept as `require-dev` on the site instead of being merged into `require`, so a pull no longer moves it.
+  
+  `lps push` no longer answers yes for its steps: confirming production once still covers every step, but a step that uninstalls plugins or libraries, or prunes files, asks first unless you pass `--yes`. The admin's package list shows `require-dev` packages again, marked `dev`. A plugin from before this release keeps installing `require-dev` under `require` as it did, instead of removing it.
+- 5c4a376: `lps content copy` takes `--skip-unsupported` (and the `content_copy` MCP tool a `skipUnsupported` input), passed to the push it runs. Without it, a project that uses what the local site can't hold (a snippet plugin that is not active, say) now stops before the local content is replaced, instead of after, with the same message as `lps push`.
+- 9c3bee7: Fixes found on real sites. The uncommitted-changes check no longer reports "Not in a Git repository" when it starts from a file such as `loopress.json`, so `lps plugin pull`, `lps theme pull` and `lps theme style pull` refuse to overwrite uncommitted files again. A pinned `secure-custom-fields` counts as an ACF provider for `lps push`. `lps theme pull`, `lps theme push` and `lps diff` skip Global Styles with a note on a classic theme or when no file is tracked. `lps menu push` skips menu locations the active theme does not register, with a warning. `lps option add page_on_front` (and `page_for_posts`, `wp_page_for_privacy_policy`) tracks the page as a path instead of a raw ID. The plugin collision message names `lps plugin push --force`. `lps pull` writes no `composer.json`, `menu-locations.json` or empty `"plugins"` entry for a site that does not use them, and `lps diff` reads a missing locations file like an empty one.
+- 5290c9c: A function declared outside the class in a hook or route file, or a named function in a block's `render.php`, is now refused at push, with a message saying to make it a method. Either one could make every request (or every page using the block twice) a fatal "Cannot redeclare" that the CLI could not undo.
+  
+  The plugin also checks the body of a bracketed `namespace App { ... }` for code that runs at load time, as the CLI already did, and both refuse a `declare(...) { ... }` block, whose body runs at load time too.
+- 6782600: An option with `"autoload": "auto"`, `"auto-on"` or `"auto-off"` (what `lps option add` writes when WordPress chose the autoload itself) now leaves the autoload decision to WordPress on push (WordPress may reevaluate it when the value changes) instead of forcing an autoloaded option, and `lps diff` no longer reports it as drift. An unknown autoload value is refused with a 422.
+- 285ece3: Rollback snapshots, rollback drift checks and `lps diff --against` now see an option's autoload as the site reports it, instead of the `auto`, `auto-on` or `auto-off` written in the tracked file. Only the comparison of your files with the site (`lps diff`, a push preview and the outside-changes check) still treats those spellings as equal to whatever WordPress decided, so a restore puts back the real value and a later change of autoload on the site is seen as drift.
+- b2339a4: `lps snippet pull` skips a snippet whose location has no Loopress equivalent (a WPCode snippet before the content, or on a WooCommerce hook) and names it with that location. It used to write the type's default location, so pushing that untouched pull moved the snippet on the site. `lps diff` leaves such a snippet out too, rather than reporting it as missing from the repo, and `lps snippet push` refuses to move it out of that location unless `--overwrite`.
+- 6c2e8c4: `lps menu push`, `lps theme style push` and `lps validate` refuse a menu or Global Styles file with a misspelled key (`itmes`, `stlyes`) instead of pushing it as an empty menu or empty styles. A menu file now needs `items` (an empty menu is `"items": []`).
+
 ## 0.39.0
 
 ### Minor Changes
