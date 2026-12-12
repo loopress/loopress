@@ -2,7 +2,7 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js'
 import {z} from 'zod'
 
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {confirmationFlag, PREVIEW_SUFFIX} from '../lib/resource-tools.js'
+import {confirmationFlag, PREVIEW_SUFFIX, skipUnsupportedFlag} from '../lib/resource-tools.js'
 import {toCallToolResult} from '../lib/tool-result.js'
 
 // Pages through every post and term of the source, then runs a full `lps push`: the same
@@ -19,13 +19,14 @@ export function registerContentTools(server: McpServer): void {
       inputSchema: {
         confirmation: confirmationFlag,
         from: z.string().describe('Environment to copy the content from, e.g. "production". The content always lands in "local".'),
+        skipUnsupported: skipUnsupportedFlag,
       },
     },
-    async ({confirmation, from}) =>
+    async ({confirmation, from, skipUnsupported}) =>
       // --yes: the command refuses outside a TTY without it, the confirmation handshake is the
       // actual approval gate, same as promote.
       toCallToolResult(
-        await runMutatingTool('content_copy', ['content', 'copy', from, '--yes'], confirmation, {
+        await runMutatingTool('content_copy', ['content', 'copy', from, '--yes', ...(skipUnsupported ? ['--skip-unsupported'] : [])], confirmation, {
           timeoutMs: CONTENT_COPY_TIMEOUT_MS,
         }),
       ),

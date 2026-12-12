@@ -852,12 +852,19 @@ exports[`command metadata > content/copy.ts 1`] = `
   "examples": [
     "$ lps content copy production",
     "$ lps content copy staging --dry-run",
+    "$ lps content copy production --skip-unsupported",
   ],
   "flags": {
     "dry-run": {
       "allowNo": false,
       "char": "d",
       "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "skip-unsupported": {
+      "allowNo": false,
+      "description": "Skip the resources the project uses but this site can't hold (a missing plugin, a Full resource on Light) instead of failing, and warn about each",
       "parse": "[fn]",
       "type": "boolean",
     },

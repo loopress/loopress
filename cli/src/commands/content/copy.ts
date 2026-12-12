@@ -8,6 +8,7 @@ import {LoopressCommand} from '../../lib/base.js'
 import {activateTheme, getCapabilities, type SiteCapabilities} from '../../lib/capabilities.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {stdoutToStderr} from '../../lib/json-delegation.js'
+import {blockerLines, refusalMessage, siteSteps} from '../../lib/push-site-steps.js'
 import {isLocalEnvironment, WpClient} from '../../lib/wp-client.js'
 import {type InstalledPlugin, type WpNativePlugin} from '../../types/plugin.js'
 import {inSequence} from '../../utils/in-sequence.js'
@@ -55,14 +56,15 @@ export default class Copy extends LoopressCommand {
     'Replace the local environment\'s content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. The site logo and icon follow the content. Media stay served by <from>, users, comments and orders are never copied.'
 
   static override enableJsonFlag = true
-  static override examples = ['$ lps content copy production', '$ lps content copy staging --dry-run']
+  static override examples = ['$ lps content copy production', '$ lps content copy staging --dry-run', '$ lps content copy production --skip-unsupported']
   static override flags = {
     ...LoopressCommand.dryRunFlag,
+    ...LoopressCommand.skipUnsupportedFlag,
     ...LoopressCommand.yesFlag,
   }
 
   async run(): Promise<ContentCopyResult> {
-    const {args} = await this.parse(Copy)
+    const {args, flags} = await this.parse(Copy)
     const {from} = args
     if (!isLocalEnvironment(this.siteConfig)) {
       this.error(`Content is only ever copied into an environment of type "local". Run \`lps project config\` to add it if the project has none.`)
@@ -78,6 +80,12 @@ export default class Copy extends LoopressCommand {
     // Read before the reset: a failing read must not leave the local site emptied and unpushed.
     const alignment = await this.readAlignment(source, from)
     const info = await source.get<ContentInfo>('loopress/v1/content')
+
+    // The plugins go first: the push meets the source's active plugins (a snippet push needs its
+    // plugin), so the check must see what they provide. Activating touches no content.
+    await this.alignPlugins(alignment, from)
+    if (!this.dryRun && !flags['skip-unsupported']) await this.refuseUnsupported()
+
     if (!this.dryRun) {
       // A tracked site_logo or site_icon is left alone: the push restores it, and a value changed
       // here would stop that push as a change made outside Loopress.
@@ -95,9 +103,8 @@ export default class Copy extends LoopressCommand {
     this.log(`→ Copying posts from ${from}...`)
     const posts = await this.copy('posts', source)
 
-    // Before the push: it must meet the source's plugins (a snippet push needs its plugin active)
-    // and its theme (templates and Global Styles go to the active one).
-    await this.alignPlugins(alignment, from)
+    // After the import: activating a child theme creates its inherited Global Styles, which an
+    // incoming post with the same ID would delete.
     const pendingChild = await this.alignTheme(alignment, from)
 
     const summary = `${pluralize(posts, 'post')} and ${pluralize(terms, 'term')}`
@@ -107,7 +114,7 @@ export default class Copy extends LoopressCommand {
     }
 
     this.log(`\n→ Pushing the project to ${this.siteConfig.name}...`)
-    await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand('push', ['--env', this.siteConfig.name, '--yes']))
+    await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand('push', ['--env', this.siteConfig.name, '--yes', ...(flags['skip-unsupported'] ? ['--skip-unsupported'] : [])]))
     // The push may have activated it already, through the project's activateChildTheme.
     if (pendingChild && (await activateTheme(this.wp, pendingChild)).changed) this.log(`Activated ${pendingChild}, like on ${from}.`)
 
@@ -214,5 +221,15 @@ export default class Copy extends LoopressCommand {
     const installedThemes =
       here.active === there.active ? new Set<string>() : new Set((await this.wp.get<WpThemeSupportInfo[]>('wp/v2/themes')).map((theme) => theme.stylesheet))
     return {here, installedThemes, localPlugins, sourcePlugins, there}
+  }
+
+  // The push would refuse this project, and it runs after the reset: stop while the local site
+  // is still untouched, with the push's own message.
+  private async refuseUnsupported(): Promise<void> {
+    const capabilities = await getCapabilities(this.wp, this.siteConfig.name, true)
+    const hasComposerJson = existsSync(join(process.cwd(), this.rootDir, 'composer.json'))
+    const steps = siteSteps({capabilities, config: this.localConfig, dryRun: false, hasComposerJson, pluginPushSelected: true, skips: new Map()})
+    const blockers = blockerLines(steps, this.siteConfig.name, Object.keys(this.localConfig.plugins ?? {}))
+    if (blockers.length > 0) this.error(refusalMessage(blockers))
   }
 }

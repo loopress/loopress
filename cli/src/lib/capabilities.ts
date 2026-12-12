@@ -39,8 +39,9 @@ export const THEME_ACTIVATE_ENDPOINT = 'loopress/v1/theme/activate'
 const cache = new WeakMap<WpClient, Promise<SiteCapabilities>>()
 
 // `site` names it in the error, the environment name or its URL.
-export async function getCapabilities(wp: WpClient, site: string): Promise<SiteCapabilities> {
-  let capabilities = cache.get(wp)
+// `fresh`: read again, after something changed what the site can hold (a plugin activated).
+export async function getCapabilities(wp: WpClient, site: string, fresh = false): Promise<SiteCapabilities> {
+  let capabilities = fresh ? undefined : cache.get(wp)
   if (!capabilities) {
     const tooOld = `The Loopress plugin on ${site} is too old for this CLI. Update it, then try again.`
     capabilities = wp

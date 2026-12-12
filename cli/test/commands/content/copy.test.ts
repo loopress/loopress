@@ -1,4 +1,4 @@
-import {mkdtempSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
@@ -117,6 +117,35 @@ describe('content copy', () => {
     await expect(cmd.run()).rejects.toThrow('Forbidden (403)')
     expect(local.post).not.toHaveBeenCalled()
     expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+  })
+
+  describe('a project using what the local site can\'t hold', () => {
+    const noSnippets = () => site({capabilities: makeCapabilities({integrations: {snippets: false}})})
+    const withSnippets = (cmd: Copy) => {
+      const root = mkdtempSync(join(tmpdir(), 'lps-snippets-'))
+      mkdirSync(join(root, 'snippets'))
+      writeFileSync(join(root, 'snippets', 'a.php'), '<?php')
+      ;(cmd as unknown as {localConfig: unknown}).localConfig = {rootDir: root}
+    }
+
+    it('stops before the reset, with the push\'s message', async () => {
+      const {cmd, local} = make(['production'], 'local', {local: noSnippets()})
+      withSnippets(cmd)
+
+      await expect(cmd.run()).rejects.toThrow(/Nothing was pushed.*snippets.*--skip-unsupported/su)
+      expect(local.post).not.toHaveBeenCalled()
+      expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+    })
+
+    it('with --skip-unsupported, copies and passes the flag to the push', async () => {
+      const {cmd, local} = make(['production', '--skip-unsupported'], 'local', {local: noSnippets()})
+      withSnippets(cmd)
+
+      await cmd.run()
+
+      expect(local.post).toHaveBeenCalled()
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('push', ['--env', 'local', '--yes', '--skip-unsupported'])
+    })
   })
 
   it('on --dry-run, reads every page but writes nothing and pushes nothing', async () => {
