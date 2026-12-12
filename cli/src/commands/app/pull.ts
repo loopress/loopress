@@ -60,7 +60,7 @@ export default class Pull extends LoopressCommand {
 
     const orphans = await this.findOrphanApps(path, new Set(pullable.map((app) => app.name)))
 
-    this.guardLocalChanges([path])
+    await this.guardLocalChanges([path])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would pull ${pluralize(pullable.length, 'app')} to ${path}`)

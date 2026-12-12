@@ -62,6 +62,12 @@ export type RemoteOption = {
   value: unknown
 }
 
+// What `option add` and `option pull` write: the same fields in the same order, so a pull right
+// after an add or a push leaves the file as it is. `revision` is never kept (see RemoteOption).
+export function toLocalOption(remote: RemoteOption, readonly: boolean | undefined, refs: OptionRefs | undefined): LocalOption {
+  return {autoload: remote.autoload, name: remote.name, readonly, value: remote.value, ...(refs && {refs})}
+}
+
 // GET /options row shape: discovery only, never a value (see OptionsController). `core` is a
 // certain fact (matched against WordPress's own install-time defaults); `guess` is a best-effort,
 // possibly-wrong hint (an active plugin's slug whose prefix happens to match, or a source-scan

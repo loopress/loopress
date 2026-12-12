@@ -4,6 +4,8 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Add from '../../../src/commands/option/add.js'
+import {readLastSeen, writeLastSeen} from '../../../src/lib/last-seen.js'
+import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
@@ -12,6 +14,7 @@ import {readJson} from '../../helpers/read-json.js'
 
 type AddInternals = {
   dryRun: boolean
+  localConfig: {rootDir?: string}
   siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>}
 }
@@ -152,5 +155,48 @@ describe('option add', () => {
     internals.wpClient = {get: vi.fn().mockRejectedValueOnce(new Error('Server Error', {cause: {response: {statusCode: 500}}}))}
 
     await expect(cmd.run()).rejects.toThrow('Server Error')
+  })
+
+  // H4: the site's value of a newly tracked option is no outside change, the next push goes on.
+  it('adds the value it read to the baseline of the outside-edits guard, keeping the other options', async () => {
+    await writeLastSeen(dir, 'option', 'staging', {keys: ['blogname'], state: new Map([['blogname', {autoload: 'on', value: 'Site'}]])})
+    const {cmd, internals} = makeCmd(['blogdescription', '--path', join(dir, 'options')])
+    internals.localConfig = {rootDir: dir}
+    internals.wpClient = {get: vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'blogdescription', revision: 'r1', value: 'Tagline'})}
+
+    await cmd.run()
+
+    const seen = await readLastSeen(dir, 'option', 'staging')
+    expect([...(seen?.keys ?? [])]).toEqual(['blogdescription', 'blogname'])
+    expect(Object.fromEntries(seen?.state ?? [])).toEqual({
+      blogdescription: {autoload: 'on', value: 'Tagline'},
+      blogname: {autoload: 'on', value: 'Site'},
+    })
+  })
+
+  it('adds to the newest baseline, a snapshot newer than the last-seen record', async () => {
+    await writeLastSeen(dir, 'option', 'staging', {keys: ['blogname'], state: new Map([['blogname', {autoload: 'on', value: 'A'}]])})
+    await new Promise((done) => {
+      setTimeout(done, 5)
+    })
+    await writeSnapshot({afterState: new Map([['blogname', {autoload: 'on', value: 'B'}]]), beforeState: new Map(), environment: 'staging', resource: 'option', rootDir: dir})
+    const {cmd, internals} = makeCmd(['blogdescription', '--path', join(dir, 'options')])
+    internals.localConfig = {rootDir: dir}
+    internals.wpClient = {get: vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'blogdescription', value: 'Tagline'})}
+
+    await cmd.run()
+
+    const seen = await readLastSeen(dir, 'option', 'staging')
+    expect(seen?.state?.get('blogname')).toEqual({autoload: 'on', value: 'B'})
+  })
+
+  it('records no baseline when there is none to add to', async () => {
+    const {cmd, internals} = makeCmd(['blogdescription', '--path', join(dir, 'options')])
+    internals.localConfig = {rootDir: dir}
+    internals.wpClient = {get: vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'blogdescription', value: 'Tagline'}).mockRejectedValue(notFoundError())}
+
+    await cmd.run()
+
+    expect(await readLastSeen(dir, 'option', 'staging')).toBeUndefined()
   })
 })
