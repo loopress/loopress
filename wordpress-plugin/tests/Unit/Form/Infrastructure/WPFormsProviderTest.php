@@ -233,7 +233,8 @@ class WPFormsProviderTest extends TestCase
         $this->captureUpdate($captured);
 
         $this->provider->update(12, [
-            'fields' => [
+            'allowStripping' => true,
+            'fields'         => [
                 '1' => ['type' => 'html', 'code' => '<p>Hi</p><script>steal()</script>'],
                 '2' => ['type' => 'text', 'label' => 'Name', 'description' => '<img src=x onerror=alert(1)>'],
             ],
@@ -242,6 +243,35 @@ class WPFormsProviderTest extends TestCase
         $this->assertSame('<p>Hi</p>', self::at($captured, 'fields', '1', 'code'));
         $this->assertSame('Name', self::at($captured, 'fields', '2', 'label'));
         $this->assertSame('<img src=x>', self::at($captured, 'fields', '2', 'description'));
+        $this->assertArrayNotHasKey('allowStripping', $captured);
+    }
+
+    public function test_update_refuses_to_strip_active_content_silently_and_names_each_string(): void
+    {
+        $captured = [];
+        $this->captureUpdate($captured);
+
+        $this->expectException(\Loopress\Form\Exception\FormActiveContentException::class);
+        $this->expectExceptionMessage('stripped from: fields.1.code, fields.2.description.');
+        $this->provider->update(12, [
+            'fields' => [
+                '1' => ['type' => 'html', 'code' => '<style>.a{}</style><p>Hi</p>'],
+                '2' => ['type' => 'text', 'label' => 'Name', 'description' => '<img src=x onerror=alert(1)>'],
+            ],
+        ]);
+    }
+
+    public function test_update_ignores_active_content_in_notifications_it_does_not_write(): void
+    {
+        $captured = [];
+        $this->captureUpdate($captured);
+
+        $this->provider->update(12, [
+            'fields'   => ['1' => ['type' => 'html', 'code' => '<p>Hi</p>']],
+            'settings' => ['notifications' => ['1' => ['message' => '<script>x</script>']]],
+        ]);
+
+        $this->assertSame('<p>Hi</p>', self::at($captured, 'fields', '1', 'code'));
     }
 
     public function test_create_drops_incoming_notifications_when_allowNotifications_is_absent(): void
@@ -309,6 +339,7 @@ class WPFormsProviderTest extends TestCase
 
         $this->provider->update(12, [
             'allowNotifications' => true,
+            'allowStripping'     => true,
             'settings'           => [
                 'notifications' => ['1' => [
                     'email'          => 'team@mysite.test, {admin_email}',

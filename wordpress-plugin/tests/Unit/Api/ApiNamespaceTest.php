@@ -77,6 +77,8 @@ class ApiNamespaceTest extends TestCase
             'spaces'                         => ['has spaces/v1'],
             'no version'                     => ['no-version'],
             'not a string'                   => [123],
+            'WordPress core'                 => ['wp/v2'],
+            'core site health'               => ['wp-site-health/v1'],
         ];
     }
 }

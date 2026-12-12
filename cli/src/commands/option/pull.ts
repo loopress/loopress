@@ -90,7 +90,8 @@ export default class Pull extends LoopressCommand {
       return 'skipped'
     }
 
-    const local: LocalOption = {...remote, readonly: option.readonly, refs}
+    // The tracked name, never the site's echo of it: an older plugin answers with it percent-encoded.
+    const local: LocalOption = {...remote, name: option.name, readonly: option.readonly, refs}
     await writeFile(join(dir, optionFileName(option.name)), JSON.stringify(local, null, 2) + '\n')
     return local
   }

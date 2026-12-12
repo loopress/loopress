@@ -28,3 +28,9 @@ describe('apiNamespaceProblem, not a string', () => {
     expect(apiNamespaceProblem(value)).toBe('"api.namespace" must be a string like "loopress-api/v1"')
   })
 })
+
+describe('apiNamespaceProblem, WordPress core namespaces', () => {
+  it.each(['wp/v2', 'wp-site-health/v1'])('refuses %s', (value) => {
+    expect(apiNamespaceProblem(value)).toContain('WordPress core')
+  })
+})

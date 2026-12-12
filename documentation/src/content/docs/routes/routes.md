@@ -359,6 +359,7 @@ The namespace is configured in the repo, with `api.namespace` in [`loopress.json
 
 - Format: lowercase letters, digits, and hyphens, followed by a version segment, e.g. `acme/v1` or `my-agency/v2`. Anything else is rejected.
 - `loopress/v1` is reserved for Loopress's own management endpoints and cannot be chosen. `lps route push` refuses it, and a malformed value, before writing anything.
+- WordPress core's namespaces (`wp/*`, `oembed/*`, `wp-site-health/*`) are refused too: a route there would replace a core endpoint. So is a namespace another plugin already registered on the site, which the site refuses when the push sends it. The namespace your own routes already use on the site still passes.
 - Changing it changes every route's URL on the next request, with no redirect from the old URL. Update your consumers first.
 
 ## Using your own Composer dependencies

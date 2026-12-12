@@ -188,6 +188,45 @@ test('form diff reports no drift after a push + pull, then flags a local edit', 
   expect(drifted.stdout).toContain('Drift detected')
 })
 
+// WPForms renders field strings on the public form, so the plugin strips their active content,
+// never silently: the push lists it and refuses, `--overwrite` accepts it, and the stripped form
+// then reads as in sync (diff compares the file as the site would store it).
+test('refuses to strip active content silently, pushes it stripped with --overwrite', async ({projectDir, request, runCli, wp}) => {
+  const formsDir = join(projectDir, 'forms')
+  mkdirSync(formsDir, {recursive: true})
+  const title = `E2E form active content ${Date.now()}`
+  const code = '<style>.e2e{color:red}</style><p>Hello</p>'
+  writeFileSync(join(formsDir, 'active.json'), JSON.stringify({fields: {1: {code, id: '1', type: 'html'}}, settings: {form_title: title}}))
+
+  const refused = await runCli(['form', 'push'])
+  expect(refused.exitCode).not.toBe(0)
+  expect(refused.stdout + refused.stderr).toContain('fields.1.code: <style>.e2e{color:red}</style>')
+  expect(existsSync(join(formsDir, 'active.json'))).toBe(true)
+
+  const pushed = await runCli(['form', 'push', '--overwrite'])
+  expect(pushed.exitCode, pushed.stderr).toBe(0)
+  const fileName = soleJsonFile(formsDir)
+  const id = Number(fileName.split('-')[0])
+  const auth = {Authorization: authHeader(wp)}
+  const remote = (await (await request.get(`${wp.url}/wp-json/loopress/v1/forms/${id}`, {headers: auth})).json()) as {fields: Record<string, {code: string}>}
+  expect(remote.fields['1'].code).toBe('<p>Hello</p>')
+
+  // The plugin refuses too, whatever client sends it.
+  const direct = await request.put(`${wp.url}/wp-json/loopress/v1/forms/${id}`, {data: {fields: {1: {code, id: '1', type: 'html'}}, settings: {form_title: title}}, headers: auth})
+  expect(direct.status()).toBe(422)
+
+  // The site's copy, with the active content back in the file: compared as the site would store
+  // it, so no drift.
+  expect((await runCli(['form', 'pull'])).exitCode).toBe(0)
+  const file = join(formsDir, fileName)
+  const pulled = JSON.parse(readFileSync(file, 'utf8')) as {fields: Record<string, {code: string}>}
+  pulled.fields['1'] = {...pulled.fields['1'], code}
+  writeFileSync(file, JSON.stringify(pulled))
+  const {stdout} = await runCli(['form', 'diff', '--json'])
+  const {resources} = JSON.parse(stdout) as {resources: Record<string, {changed: Array<{id: string}>}>}
+  expect(Object.values(resources).flatMap(({changed}) => changed.map((change) => change.id))).not.toContain(String(id))
+})
+
 // FormService::requireActiveProvider() only has one real provider today (WPForms), so "multiple
 // active at once" isn't reachable. "Zero active" is the one reachable failure mode, mirrors acf-sync.spec.ts's "ACF plugin inactive" block.
 test.describe('no active form plugin', () => {
