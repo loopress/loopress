@@ -28,7 +28,7 @@ A library of your `composer.json` whose classes come from another copy, usually 
 
 ## Fixing a detected issue
 
-Edit `config.platform.php` in `composer.json` in your repo (lower it, or remove it), then push. Loopress does not change it for you.
+`lps composer push` sends only your packages, so it never changes a pin already set on the server. Lower or remove `config.platform.php` in `wp-content/loopress/composer.json` on the server itself (edit it there, or deploy the file with your usual file deployment), then run **Repair** from the Composer admin page. Loopress does not change it for you.
 
 ## REST API
 
