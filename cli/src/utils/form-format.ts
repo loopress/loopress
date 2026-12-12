@@ -42,22 +42,26 @@ const STRAY_TAGS = /<\/?(?:script|style)\b[^>]*>/giu
 const HANDLERS = /\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/giu
 const SCHEMES = /(=\s*(?:["']\s*)?)(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/giu
 
-// Repeated until nothing changes, so a nested `<scr<script></script>ipt>` cannot rebuild a tag.
-// Whether a string changes at all is the same as the plugin's single pass, which is all the push
-// refusal reads.
+// What the plugin stores, one pass like it. Never rendered by the CLI, only compared and listed:
+// built from match ranges, not `replace()`, since it is no sanitizer of its own.
 export function stripActiveContent(value: string): string {
-  let previous: string
   let result = value
-  do {
-    previous = result
-    result = result
-      .replaceAll(BLOCKS, '')
-      .replaceAll(STRAY_TAGS, '')
-      .replaceAll(HANDLERS, '')
-      .replaceAll(SCHEMES, (_match, prefix: string) => prefix)
-  } while (result !== previous)
-
+  for (const pattern of [BLOCKS, STRAY_TAGS, HANDLERS, SCHEMES]) result = withoutMatches(result, pattern)
   return result
+}
+
+// `value` with each match of `pattern` cut out, keeping its first capture group when it has one
+// (the `=` before a `javascript:` scheme).
+function withoutMatches(value: string, pattern: RegExp): string {
+  let result = ''
+  let from = 0
+  for (const match of value.matchAll(pattern)) {
+    const kept = pattern === SCHEMES ? (match[1] ?? '') : ''
+    result += value.slice(from, match.index) + kept
+    from = match.index + match[0].length
+  }
+
+  return result + value.slice(from)
 }
 
 // The pieces stripActiveContent() removes, each cut to 60 characters, for a readable refusal.
@@ -70,7 +74,7 @@ function activeParts(value: string): string[] {
       parts.push(part.length > 60 ? `${part.slice(0, 57)}...` : part)
     }
 
-    rest = rest.replaceAll(pattern, '')
+    rest = withoutMatches(rest, pattern)
   }
 
   return parts

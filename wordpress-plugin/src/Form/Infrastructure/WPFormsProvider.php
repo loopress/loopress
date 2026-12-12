@@ -11,6 +11,8 @@ use Loopress\Form\Exception\FormProviderException;
 use Loopress\Infrastructure\Narrow;
 use Loopress\RestApi\SyncSanitizer;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+
 // Function/class signatures for wpforms()/WPForms_Form_Handler are stubbed for static analysis
 // in wpforms-stubs.php, verified directly against WPForms Lite's own source (see that file's
 // header comment). Forms are identified by their numeric WP post ID (no ACF-style stable key).
