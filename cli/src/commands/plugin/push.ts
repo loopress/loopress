@@ -1,5 +1,6 @@
 import {Flags} from '@oclif/core'
 import {join} from 'node:path'
+import pMap from 'p-map'
 
 import {type ResourceState} from '../../lib/diff-state.js'
 import {confirmUninstall} from '../../lib/interactive.js'
@@ -17,7 +18,6 @@ import {
   type WpNativePlugin,
 } from '../../types/plugin.js'
 import {assertNoWpackagist} from '../../utils/composer.js'
-import {inSequence} from '../../utils/in-sequence.js'
 import {
   isDowngrade,
   parseCollisions,
@@ -177,7 +177,7 @@ export default class Push extends PushCommand {
 
     const blocked: Plugin[] = []
     let missing: string[] = []
-    await inSequence(pending, async (plugin) => {
+    await pMap(pending, async (plugin) => {
       this.log(`  ⊙ activating ${plugin.slug}`)
 
       try {
@@ -188,7 +188,7 @@ export default class Push extends PushCommand {
         blocked.push(plugin)
         missing = [...missing, ...notInstalled]
       }
-    })
+    }, {concurrency: 1})
 
     if (blocked.length === pending.length) {
       const hint = missing.length > 0 ? ` Not installed: ${[...new Set(missing)].join(', ')}.` : ''
@@ -202,11 +202,11 @@ export default class Push extends PushCommand {
   }
 
   private async deactivate(plugins: Plugin[]): Promise<void> {
-    await inSequence(plugins, async (plugin) => {
+    await pMap(plugins, async (plugin) => {
       this.log(`  ⊘ deactivating ${plugin.slug}`)
 
       await this.wp.put(`wp/v2/plugins/${plugin.file}`, {status: 'inactive'})
-    })
+    }, {concurrency: 1})
   }
 
   // Deactivate anything whose folder is about to be deleted or replaced (removed, re-pinned to
@@ -320,7 +320,7 @@ export default class Push extends PushCommand {
       return copy && afterSync.some((a) => a.file === old.file) ? [{copy, old}] : []
     })
     const kept: string[] = []
-    await inSequence(replaced, async ({copy, old}) => {
+    await pMap(replaced, async ({copy, old}) => {
       this.log(`  ✕ removing ${old.file} (replaced by ${copy.file})`)
       try {
         // Deactivated before the sync if it was active (deactivateEndangered): WordPress
@@ -333,7 +333,7 @@ export default class Push extends PushCommand {
             `${copy.file} stays inactive until it is deleted: remove ${old.file} in wp-admin, then activate ${copy.slug}.`,
         )
       }
-    })
+    }, {concurrency: 1})
 
     return kept
   }

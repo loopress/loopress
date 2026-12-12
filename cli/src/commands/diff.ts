@@ -1,11 +1,12 @@
 import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
+import pMap from 'p-map'
 
 import {getCapabilities, integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../lib/capabilities.js'
 import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget} from '../lib/diff-command.js'
 import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
 import {RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../lib/resource-state.js'
-import {type WpClient} from '../lib/wp-client.js'
+import {SITE_REQUEST_CONCURRENCY, type WpClient} from '../lib/wp-client.js'
 import {projectUses, resolveResourceDir} from '../utils/resource-dirs.js'
 import {globalStylesFiles} from '../utils/theme-styles-format.js'
 
@@ -51,16 +52,18 @@ export default class Diff extends DiffCommand {
     const providers = RESOURCE_STATE_PROVIDERS.filter((provider) => selected.has(provider.resource))
     const skipUnsupported = flags['skip-unsupported']
     const targets: DiffTarget[] = [
-      ...(await Promise.all(
+      ...(await pMap(
         providers.flatMap((provider) => {
           const targets = [this.providerTarget(provider, sides)]
           // The namespace is the API module's own setting: it is skipped with it.
           if (provider.resource === 'route') targets.push(this.namespaceTarget(sides))
-          return targets.map(async (target) => {
-            const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
-            return this.withSiteSkip(target, lacking, await this.projectUses(provider), {againstWp: Boolean(sides.againstWp), skipUnsupported})
-          })
+          return targets.map((target) => ({provider, target}))
         }),
+        async ({provider, target}) => {
+          const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
+          return this.withSiteSkip(target, lacking, await this.projectUses(provider), {againstWp: Boolean(sides.againstWp), skipUnsupported})
+        },
+        {concurrency: SITE_REQUEST_CONCURRENCY},
       )),
       ...(selected.has('composer') ? [await this.composerSiteTarget(sides, skipUnsupported)] : []),
     ]

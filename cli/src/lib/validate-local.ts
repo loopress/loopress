@@ -1,5 +1,6 @@
 import {readdir, readFile} from 'node:fs/promises'
 import {basename, join, relative, sep} from 'node:path'
+import pMap from 'p-map'
 import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
@@ -8,7 +9,6 @@ import {apiNamespaceProblem} from '../utils/api-namespace.js'
 import {readLocalBlocks} from '../utils/block-format.js'
 import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
 import {CPT_SPEC, declaredFileChecker, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
-import {inSequence} from '../utils/in-sequence.js'
 import {menuFileProblem} from '../utils/menu-format.js'
 import {parseLocalOption} from '../utils/option-format.js'
 import {readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
@@ -76,7 +76,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   checked += await checkComposerJson(cwd, problems)
 
   // In order, so the problems come out in directory order.
-  const counts = await inSequence(JSON_RESOURCE_DIRS, (key) => checkJsonDir(resolve(key), problems))
+  const counts = await pMap(JSON_RESOURCE_DIRS, (key) => checkJsonDir(resolve(key), problems), {concurrency: 1})
   checked += counts.reduce((sum, count) => sum + count, 0)
 
   // `menu-locations.json` sits in the menus directory and is not a menu.

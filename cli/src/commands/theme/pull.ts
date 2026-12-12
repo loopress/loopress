@@ -1,7 +1,8 @@
+import pMap from 'p-map'
+
 import {LoopressCommand} from '../../lib/base.js'
 import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {errorMessage} from '../../lib/narrow.js'
-import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {activeThemeStylesNote} from '../../utils/theme-styles-format.js'
 
@@ -30,7 +31,7 @@ export default class Pull extends LoopressCommand {
     if (this.overwrite) argv.push('--overwrite')
 
     const results: PullTargetResult[] = []
-    await inSequence(PULL_TARGETS, async (target) => {
+    await pMap(PULL_TARGETS, async (target) => {
       const note = target.commandId === 'theme:style:pull' ? await this.stylesNote() : undefined
       if (note) {
         this.log(`\n→ ${target.label}: ${note}`)
@@ -48,7 +49,7 @@ export default class Pull extends LoopressCommand {
         this.log(`✗ ${target.label} failed: ${message}`)
         results.push({error: message, label: target.label, status: 'failed'})
       }
-    })
+    }, {concurrency: 1})
 
     const failures = results.filter((result) => result.status === 'failed')
     if (failures.length > 0) {

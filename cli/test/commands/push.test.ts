@@ -7,11 +7,11 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import Push from '../../src/commands/push.js'
 import {PruneRefusedError} from '../../src/lib/php-files-command.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
-import {inSequence} from '../../src/utils/in-sequence.js'
 import {type LoopressLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
+import pMap from 'p-map'
 
 vi.mock('../../src/lib/ci.js', () => ({isCi: () => Boolean(process.env.CI), isKnownCiProvider: () => true}))
 vi.mock('@inquirer/prompts', () => ({
@@ -314,7 +314,7 @@ describe('push', () => {
     rmSync(join(projectDir, dir), {recursive: true})
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
 
-    await inSequence([false, true], async (dryRun) => {
+    await pMap([false, true], async (dryRun) => {
       vi.mocked(fakeOclifConfig.runCommand).mockClear()
       const {cmd, logs} = make({dryRun})
 
@@ -323,7 +323,7 @@ describe('push', () => {
       const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
       expect(ran).not.toContain(commandId)
       expect(logs.log).toHaveBeenCalledWith(`\n→ ${label}: not configured, skipped`)
-    })
+    }, {concurrency: 1})
   })
 
   describe('a resource the project uses on a site that cannot hold it', () => {

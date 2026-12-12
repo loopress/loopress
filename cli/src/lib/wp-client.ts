@@ -6,6 +6,8 @@ import {causeOf, errorCode, isRecord} from './narrow.js'
 import {withSpinner} from './spinner.js'
 
 export const REQUEST_TIMEOUT_MS = 30_000
+// Most independent requests in flight at once to one site: a loop over every tracked option must not flood a live site.
+export const SITE_REQUEST_CONCURRENCY = 6
 
 type HttpMethod = 'delete' | 'get' | 'post' | 'put'
 

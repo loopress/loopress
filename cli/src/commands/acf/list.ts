@@ -1,6 +1,8 @@
 import {Flags} from '@oclif/core'
+import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
+import {SITE_REQUEST_CONCURRENCY} from '../../lib/wp-client.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, getAcfKey} from '../../utils/acf-format.js'
 
 export default class List extends LoopressCommand {
@@ -17,7 +19,7 @@ export default class List extends LoopressCommand {
     const types = flags.type && flags.type.length > 0 ? flags.type : [...ACF_OBJECT_TYPES]
 
     const byType: Record<string, Array<Record<string, unknown>>> = Object.fromEntries(
-      await Promise.all(types.map(async (type) => [type, await this.wp.get<Array<Record<string, unknown>>>(acfEndpoint(type))] as const)),
+      await pMap(types, async (type) => [type, await this.wp.get<Array<Record<string, unknown>>>(acfEndpoint(type))] as const, {concurrency: SITE_REQUEST_CONCURRENCY}),
     )
 
     for (const [type, objects] of Object.entries(byType)) {

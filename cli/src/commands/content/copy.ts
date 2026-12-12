@@ -2,6 +2,7 @@ import {confirm} from '@inquirer/prompts'
 import {Args, Flags} from '@oclif/core'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
+import pMap from 'p-map'
 
 import {configManager} from '../../config/project-config.manager.js'
 import {LoopressCommand} from '../../lib/base.js'
@@ -11,7 +12,6 @@ import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {blockerLines, refusalMessage, siteSteps} from '../../lib/push-site-steps.js'
 import {isLocalEnvironment, WpClient} from '../../lib/wp-client.js'
 import {type InstalledPlugin, type WpNativePlugin} from '../../types/plugin.js'
-import {inSequence} from '../../utils/in-sequence.js'
 import {optionFileName} from '../../utils/option-format.js'
 import {parseInstalledPlugins} from '../../utils/plugins.js'
 import {pluralize} from '../../utils/pluralize.js'
@@ -148,7 +148,7 @@ export default class Copy extends LoopressCommand {
       const here = local.get(plugin.slug)
       return here && !here.active ? [here] : []
     })
-    await inSequence(toActivate, async (plugin) => {
+    await pMap(toActivate, async (plugin) => {
       if (this.dryRun) {
         this.log(`[dry-run] Would activate ${plugin.slug}, active on ${from}.`)
         return
@@ -156,7 +156,7 @@ export default class Copy extends LoopressCommand {
 
       await this.wp.put(`wp/v2/plugins/${plugin.file}`, {status: 'active'})
       this.log(`Activated ${plugin.slug}, like on ${from}.`)
-    })
+    }, {concurrency: 1})
   }
 
   // Activates locally the theme active on <from>. When that is the Loopress child, not written

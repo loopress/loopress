@@ -1,6 +1,7 @@
 import {confirm} from '@inquirer/prompts'
 import {Command} from '@oclif/core'
 import {Listr} from 'listr2'
+import pMap from 'p-map'
 
 import {authManager} from '../../config/auth.manager.js'
 import {configManager} from '../../config/project-config.manager.js'
@@ -11,7 +12,6 @@ import {errorMessage} from '../../lib/narrow.js'
 import {withoutSpinner} from '../../lib/spinner.js'
 import {type EnvironmentConfig, type ProjectConfig} from '../../types/config.js'
 import {isEnvironmentType} from '../../types/environment-type.js'
-import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {toSlug} from '../../utils/to-slug.js'
 
@@ -308,20 +308,20 @@ export default class Link extends Command {
     const envPlansByProject = new Map<string, EnvPlan[]>()
 
     // One project, then one environment, at a time: each may prompt, and claims what the next can no longer take.
-    const projectPlans = await inSequence(projects, async (project) => {
+    const projectPlans = await pMap(projects, async (project) => {
       const plan = await this.planProject(project, apiProjects, claimedProjectIds)
 
       const apiProject = plan.apiProjectId ? apiProjects.find((candidate) => candidate.id === plan.apiProjectId) : undefined
       const claimedEnvironmentIds = new Set<string>()
-      const envPlans = await inSequence(configManager.listEnvironments(project.id), async (env): Promise<EnvPlan> =>
+      const envPlans = await pMap(configManager.listEnvironments(project.id), async (env): Promise<EnvPlan> =>
         plan.action === 'create'
           ? {action: 'create', env, projectId: project.id}
           : this.planEnvironment(env, project.id, apiProject, claimedEnvironmentIds),
-      )
+      {concurrency: 1})
 
       envPlansByProject.set(project.id, envPlans)
       return plan
-    })
+    }, {concurrency: 1})
 
     return {envPlansByProject, projectPlans}
   }

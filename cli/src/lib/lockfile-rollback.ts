@@ -5,9 +5,10 @@
 // section on the server (ComposerService::renderComposerJson), so a package the push added is
 // uninstalled: these rollbacks mirror the snapshot.
 
+import pMap from 'p-map'
+
 import {type InstalledPlugin, type WpNativePlugin} from '../types/plugin.js'
 import {parseComposerJson, toIntent} from '../utils/composer.js'
-import {inSequence} from '../utils/in-sequence.js'
 import {isDowngrade, parseCollisions, SYNC_TIMEOUT_MS, type SyncIntent, type SyncResponse} from '../utils/plugin-sync.js'
 import {parseInstalledPlugins, preferredCopy} from '../utils/plugins.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -229,13 +230,13 @@ async function setPluginStatus(wp: WpClient, log: (message: string) => void, plu
 // activates nothing (the same loop as `plugin push`).
 async function activateAll(wp: WpClient, log: (message: string) => void, pending: InstalledPlugin[]): Promise<void> {
   const failed: Array<{error: unknown; plugin: InstalledPlugin}> = []
-  await inSequence(pending, async (plugin) => {
+  await pMap(pending, async (plugin) => {
     try {
       await setPluginStatus(wp, log, plugin, true)
     } catch (error) {
       failed.push({error, plugin})
     }
-  })
+  }, {concurrency: 1})
 
   const [first] = failed
   if (first && failed.length === pending.length) throw first.error
@@ -253,13 +254,13 @@ export const restorePlugins: RollbackRestore = async (context) => {
   const installed = parseInstalledPlugins(await wp.get<WpNativePlugin[]>('wp/v2/plugins'))
   const switchedOff: InstalledPlugin[] = []
   try {
-    await inSequence(
+    await pMap(
       installed.filter((plugin) => plugin.active && endangered.has(plugin.slug)),
       async (plugin) => {
         await setPluginStatus(wp, log, plugin, false)
         switchedOff.push(plugin)
       },
-    )
+    {concurrency: 1})
 
     await syncSection(context, 'plugins', intent)
   } catch (error) {
@@ -306,7 +307,7 @@ async function restoreActiveStates({log, snapshot, warn, wp}: RestoreContext, in
     if (parsed.active === false && copy.active) toDeactivate.push(copy)
   }
 
-  await inSequence(toDeactivate, (copy) => setPluginStatus(wp, log, copy, false))
+  await pMap(toDeactivate, (copy) => setPluginStatus(wp, log, copy, false), {concurrency: 1})
   await activateAll(wp, log, toActivate)
 }
 

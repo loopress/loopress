@@ -1,12 +1,12 @@
 import {mkdir, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
+import pMap from 'p-map'
 import {z} from 'zod'
 
 import {getAcfKey} from '../utils/acf-format.js'
 import {writeBlock} from '../utils/block-format.js'
 import {CPT_SPEC, type DeclaredTypeSpec, fileExtension, formatDeclaredFile, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
 import {getFormId, getFormTitle} from '../utils/form-format.js'
-import {inSequence} from '../utils/in-sequence.js'
 import {getMenuSlug} from '../utils/menu-format.js'
 import {defaultReadonlyFor, type LocalOption, optionFileName} from '../utils/option-format.js'
 import {buildMetaFile, buildSnippetFile, type NormalizedSnippet, normalizeSnippet, type SnippetType} from '../utils/snippet-format.js'
@@ -144,5 +144,5 @@ export async function materializeSnapshot(resource: string, state: Record<string
   if (!materialize) throw new Error(`Rollback is not supported for "${resource}".`)
 
   await mkdir(dir, {recursive: true})
-  await inSequence(Object.entries(state), ([id, value]) => materialize(id, value, dir))
+  await pMap(Object.entries(state), ([id, value]) => materialize(id, value, dir), {concurrency: 1})
 }

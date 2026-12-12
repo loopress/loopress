@@ -1,5 +1,6 @@
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
+import pMap from 'p-map'
 
 import {LoopressCommand} from '../lib/base.js'
 import {guardProductionPush} from '../lib/guard-production-push.js'
@@ -10,7 +11,6 @@ import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCol
 import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps, type Skip, unsupportedLine} from '../lib/push-site-steps.js'
 import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
 import {assertNoWpackagist} from '../utils/composer.js'
-import {inSequence} from '../utils/in-sequence.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {globalStylesSkipNote} from '../utils/theme-styles-format.js'
 
@@ -63,7 +63,7 @@ export default class Push extends LoopressCommand {
 
     const refused: string[] = []
     // In order, stopping at the first failure: later targets depend on earlier ones.
-    await inSequence(PUSH_TARGETS, async (target) => {
+    await pMap(PUSH_TARGETS, async (target) => {
       const skip = skips.get(target.commandId)
       if (skip) {
         this.log(`\n→ ${target.label}: ${skip.note}`)
@@ -93,7 +93,7 @@ export default class Push extends LoopressCommand {
         await record('failure')
         this.error(`${target.label} failed to push: ${message.endsWith('.') ? message.slice(0, -1) : message}.${skippedNote}`)
       }
-    })
+    }, {concurrency: 1})
 
     if (refused.length > 0) {
       this.warnUnsupported()
