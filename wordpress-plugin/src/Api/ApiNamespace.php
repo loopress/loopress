@@ -16,6 +16,9 @@ final class ApiNamespace
 {
     public const OPTION = 'loopress_api_namespace';
     public const DEFAULT = 'loopress-api/v1';
+    // The namespace before the last change: a route push that fails after moving the namespace
+    // puts this one back, which RouteLoader no longer registers at that point.
+    public const PREVIOUS_OPTION = 'loopress_api_namespace_previous';
 
     // Reserved for Loopress's own management endpoints; pointing developer routes here would
     // silently collide with api-files/sentry/settings.
@@ -53,12 +56,15 @@ final class ApiNamespace
     /**
      * A namespace something else registered on this site (another plugin, core): routes there
      * would take over its endpoints. The current one is Loopress's own (RouteLoader registered
-     * it on an earlier push), so pushing it again passes.
+     * it on an earlier push), so pushing it again passes, and so does the one before it, for a
+     * failed route push to restore it.
      *
      * @param array<string> $registered rest_get_server()->get_namespaces()
      */
     public static function takenByOthers(string $value, array $registered): bool
     {
-        return $value !== self::current() && in_array($value, $registered, true);
+        return $value !== self::current()
+            && $value !== get_option(self::PREVIOUS_OPTION)
+            && in_array($value, $registered, true);
     }
 }

@@ -25,6 +25,7 @@ final class SettingsController
     private const RESETTABLE_OPTIONS = [
         Consent::OPTION,
         ApiNamespace::OPTION,
+        ApiNamespace::PREVIOUS_OPTION,
         UsageStats::OPTION,
         // The cron event unschedules itself on its next run once the token is gone.
         SiteToken::OPTION,

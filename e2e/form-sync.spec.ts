@@ -222,6 +222,7 @@ test('refuses to strip active content silently, pushes it stripped with --overwr
   const pulled = JSON.parse(readFileSync(file, 'utf8')) as {fields: Record<string, {code: string}>}
   pulled.fields['1'] = {...pulled.fields['1'], code}
   writeFileSync(file, JSON.stringify(pulled))
+  expect((await runCli(['form', 'diff'])).stderr).toContain('A push would strip active content')
   const {stdout} = await runCli(['form', 'diff', '--json'])
   const {resources} = JSON.parse(stdout) as {resources: Record<string, {changed: Array<{id: string}>}>}
   expect(Object.values(resources).flatMap(({changed}) => changed.map((change) => change.id))).not.toContain(String(id))

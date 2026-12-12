@@ -35,6 +35,12 @@ export default class Add extends LoopressCommand {
     const {name} = args
     const dir = this.resolveOptionsPath(flags.path)
 
+    // The site trims the name it reads: a padded one would be tracked under a name the readonly
+    // and page-reference defaults do not recognize.
+    if (name !== name.trim()) {
+      this.error(`"${name}" starts or ends with a space: pass the option name without it.`)
+    }
+
     if (isReservedOptionName(name)) {
       this.error(`"${name}" is managed by \`lps plugin\`/\`lps theme\`, not \`lps option\`.`)
     }

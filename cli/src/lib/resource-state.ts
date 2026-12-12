@@ -15,7 +15,7 @@ import {
   ROLE_SPEC,
   TAXONOMY_SPEC,
 } from '../utils/declared-type-format.js'
-import {FORM_ENDPOINT, getFormId, sanitizeForm} from '../utils/form-format.js'
+import {FORM_ENDPOINT, formatStrippedStrings, getFormId, getFormTitle, sanitizeForm, strippedStrings} from '../utils/form-format.js'
 import {getMenuSlug, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT} from '../utils/menu-format.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from '../utils/option-format.js'
 import {formatPageProblems, type Page, PAGES_ENDPOINT, readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
@@ -174,13 +174,17 @@ const formProvider: ResourceStateProvider = {
     for (const {file, value} of entries) {
       const formId = getFormId(value)
       state.set(formId === null ? `local:${file}` : String(formId), omit(value, FORM_VOLATILE_KEYS))
+      // Said even when the site already holds the stripped copy (no drift): `form push` refuses
+      // this file without --overwrite.
+      const stripped = strippedStrings(value)
+      if (stripped.length > 0) onWarn(`A push would strip active content: ${formatStrippedStrings(getFormTitle(value), stripped)}`)
     }
 
     return state
   },
   // The site strips active content (`<script>`, `<style>`, `on*=`) from every pushed string, so a
   // file holding some is compared as what the site would store: `form diff` and the push preview
-  // show what a push would remove.
+  // show what a push would remove from the site. `local` warns about the file either way.
   matchSite(local) {
     return new Map([...local].map(([id, value]) => [id, isRecord(value) ? sanitizeForm(value) : value]))
   },

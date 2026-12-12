@@ -58,6 +58,10 @@ final class ApiNamespaceController
                 throw new InvalidRequestException(sprintf('"%s" is already registered on this site by WordPress or another plugin: routes there would replace its endpoints. Pick another api.namespace.', $namespace));
             }
 
+            $current = ApiNamespace::current();
+            if ($namespace !== $current) {
+                update_option(ApiNamespace::PREVIOUS_OPTION, $current, false);
+            }
             update_option(ApiNamespace::OPTION, $namespace);
 
             return new WP_REST_Response(['namespace' => $namespace], 200);
