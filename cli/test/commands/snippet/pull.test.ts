@@ -203,6 +203,23 @@ describe('pull helpers', () => {
       expect(existsSync(join(runDir, '2.txt'))).toBe(false)
     })
 
+    it('refuses a snippet whose location Loopress has no equivalent for, naming it, and keeps its earlier files', async () => {
+      writeFileSync(join(runDir, '2-hooked.html'), '<p>old</p>')
+      const {cmd, get, logs} = make(false, [runDir])
+      get.mockResolvedValue([
+        {code: 'a', id: 1, location: 'footer', name: 'Real', type: 'html'},
+        {code: 'b', id: 2, location: 'before_content', name: 'Hooked', type: 'html'},
+      ])
+
+      const result = await cmd.run()
+
+      expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('Snippet "Hooked" (id 2) skipped: its location "before_content" has no Loopress equivalent'))
+      expect(logs.warn).not.toHaveBeenCalledWith(expect.stringContaining('no name'))
+      expect(result).toMatchObject({orphans: [], pulled: [{id: 1, name: 'Real'}], skipped: 1})
+      expect(existsSync(join(runDir, '1-real.html'))).toBe(true)
+      expect(readFileSync(join(runDir, '2-hooked.html'), 'utf8')).toBe('<p>old</p>')
+    })
+
     it('pluralizes the skip warning for more than one skipped snippet', async () => {
       const {cmd, get, logs} = make(false, [runDir])
       get.mockResolvedValue([{code: 'a', id: 1, name: '', type: 'text'}, {code: 'b', id: 2, name: '', type: 'text'}])

@@ -35,6 +35,7 @@ parameters:
     bootstrapFiles:
         - vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
         - stubs/code-snippets-stubs.php
+        - stubs/wpcode-stubs.php
         - stubs/acf-stubs.php
         - stubs/wpforms-stubs.php
         - stubs/phpstan-constants.php
