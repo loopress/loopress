@@ -1,10 +1,11 @@
 import {Args} from '@oclif/core'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {loadFiles} from '../../lib/load-files.js'
-import {isNotFoundError, unprocessableReason} from '../../lib/wp-client.js'
+import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../lib/wp-client.js'
 import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption} from '../../utils/option-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
@@ -55,7 +56,7 @@ export default class Pull extends LoopressCommand {
     const refreshed: LocalOption[] = []
     const orphans: string[] = []
 
-    const pulled = await Promise.all(tracked.map(async (option) => ({option, result: await this.pullOption(dir, option)})))
+    const pulled = await pMap(tracked, async (option) => ({option, result: await this.pullOption(dir, option)}), {concurrency: SITE_REQUEST_CONCURRENCY})
     for (const {option, result} of pulled) {
       if (result === null) {
         orphans.push(optionFileName(option.name))

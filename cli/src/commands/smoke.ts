@@ -1,3 +1,5 @@
+import pMap from 'p-map'
+
 import {LoopressCommand} from '../lib/base.js'
 import {errorMessage} from '../lib/narrow.js'
 import {formatRuntimeError, HOOK_FILES_RESOURCE, type RuntimeError} from '../lib/php-files-command.js'
@@ -38,19 +40,7 @@ async function probe(target: string): Promise<SmokeCheck> {
 }
 
 async function probeAll(targets: string[]): Promise<SmokeCheck[]> {
-  const results: SmokeCheck[] = []
-  let next = 0
-  // Each worker takes the next URL once its request ends.
-  const worker = async (): Promise<void> => {
-    const index = next++
-    const target = targets[index]
-    if (target === undefined) return
-    results[index] = await probe(target)
-    await worker()
-  }
-
-  await Promise.all(Array.from({length: Math.min(PARALLEL_REQUESTS, targets.length)}, worker))
-  return results
+  return pMap(targets, probe, {concurrency: PARALLEL_REQUESTS})
 }
 
 export default class Smoke extends LoopressCommand {

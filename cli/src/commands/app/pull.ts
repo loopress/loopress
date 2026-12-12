@@ -4,12 +4,12 @@ import {Buffer} from 'node:buffer'
 import {existsSync} from 'node:fs'
 import {mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
+import pMap from 'p-map'
 
 import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, parseAppConfig} from '../../lib/app-manifest.js'
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {errorCode} from '../../lib/narrow.js'
-import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type RemoteManifest = {
@@ -71,7 +71,7 @@ export default class Pull extends LoopressCommand {
       return {orphans, pulled: pullable.map((app) => ({files: 0, name: app.name})), status: 'dry-run'}
     }
 
-    const pulled = await inSequence(pullable, (app) => this.pullApp(path, app.name))
+    const pulled = await pMap(pullable, (app) => this.pullApp(path, app.name), {concurrency: 1})
 
     await this.removeOrphanApps(path, orphans)
 
@@ -106,14 +106,14 @@ export default class Pull extends LoopressCommand {
     const distDir = join(appDir, assetsDir)
 
     // One asset at a time: an app can ship hundreds, not hundreds of requests at once on the site.
-    await inSequence(manifest.files, async (file) => {
+    await pMap(manifest.files, async (file) => {
       const {content} = await this.wp.get<{content: string}>(
         `loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`,
       )
       const target = join(distDir, file.path)
       await mkdir(dirname(target), {recursive: true})
       await writeFile(target, Buffer.from(content, 'base64'))
-    })
+    }, {concurrency: 1})
 
     await writeFile(
       configPath,

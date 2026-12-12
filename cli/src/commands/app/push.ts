@@ -2,6 +2,7 @@ import {Args, Flags} from '@oclif/core'
 import {existsSync} from 'node:fs'
 import {readdir, readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
+import pMap from 'p-map'
 
 import {buildApp} from '../../lib/app-build.js'
 import {
@@ -18,7 +19,6 @@ import {errorCode, errorMessage} from '../../lib/narrow.js'
 import {PushCommand} from '../../lib/push-command.js'
 import {writeSnapshot} from '../../lib/snapshot-store.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PushedApp = {
@@ -200,10 +200,10 @@ export default class Push extends PushCommand {
 
     await this.keepReplaced(distDir, manifest, task)
 
-    await inSequence(changed, async (file, index) => {
+    await pMap(changed, async (file, index) => {
       if (task) task.output = `${manifest.name}: uploading ${file.path} (${index + 1}/${changed.length})`
       await this.uploadAsset(manifest.name, distDir, file)
-    })
+    }, {concurrency: 1})
 
     let committed: {crossOrigin?: null | string}
     try {

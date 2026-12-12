@@ -2,6 +2,7 @@ import {confirm} from '@inquirer/prompts'
 import {Args, Flags} from '@oclif/core'
 import {readdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {basename, dirname, extname, join} from 'node:path'
+import pMap from 'p-map'
 
 import {isExcluded} from '../../lib/exclude.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
@@ -14,7 +15,6 @@ import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {type LoopressSnippetMetadata} from '../../types/snippet.generated.js'
 import {type Snippet} from '../../types/snippet.js'
-import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
 import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../../utils/snippet-format.js'
@@ -236,10 +236,10 @@ export default class Push extends PushCommand {
     }
 
     // One DELETE at a time: a failure stops the run with the rest untouched.
-    const done = await inSequence(orphans, async (orphan) => {
+    const done = await pMap(orphans, async (orphan) => {
       await this.wp.delete(`${SNIPPETS_ENDPOINT}/${orphan.id}`)
       return orphan
-    })
+    }, {concurrency: 1})
 
     this.log(`Pruned ${summary}`)
     return done

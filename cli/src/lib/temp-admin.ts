@@ -1,6 +1,6 @@
 import {randomBytes} from 'node:crypto'
+import pMap from 'p-map'
 
-import {inSequence} from '../utils/in-sequence.js'
 import {isNotFoundError, type WpClient} from './wp-client.js'
 
 export type TempAdmin = {
@@ -92,7 +92,7 @@ export async function findTempAdmins(wp: WpClient): Promise<Array<Pick<TempAdmin
 export async function sweepTempAdmins(wp: WpClient): Promise<string[]> {
   const leftovers = await findTempAdmins(wp)
   // Sequential on purpose: the first failure stops the sweep, naming its account.
-  await inSequence(leftovers, (admin) => deleteTempAdmin(wp, admin))
+  await pMap(leftovers, (admin) => deleteTempAdmin(wp, admin), {concurrency: 1})
 
   return leftovers.map((admin) => admin.username)
 }

@@ -1,11 +1,11 @@
 import {Args, Flags} from '@oclif/core'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {basenameKey} from '../../lib/find-orphaned-files.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey} from '../../utils/acf-format.js'
-import {inSequence} from '../../utils/in-sequence.js'
 
 type AcfPullResult = {path: string; status: 'dry-run' | 'success'; types: AcfObjectType[]}
 
@@ -34,7 +34,7 @@ export default class Pull extends LoopressCommand {
     this.log(`Pulling ACF configuration from ${url}`)
     this.log(`ACF path: ${path}`)
 
-    await inSequence(types, (type) => this.pullType(type, path))
+    await pMap(types, (type) => this.pullType(type, path), {concurrency: 1})
 
     return {path, status: this.dryRun ? 'dry-run' : 'success', types}
   }

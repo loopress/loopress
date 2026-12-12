@@ -2,6 +2,7 @@ import {Args, Flags, ux} from '@oclif/core'
 import got from 'got'
 import {join, resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
+import pMap from 'p-map'
 
 import {authManager} from '../config/auth.manager.js'
 import {configManager} from '../config/project-config.manager.js'
@@ -16,7 +17,7 @@ import {hasExclusions, isExcluded, withoutExclusions} from './exclude.js'
 import {errorMessage} from './narrow.js'
 import {composerLocalState, composerRemoteState, getResourceStateProvider, normalizeComposerState, type ResourceStateProvider} from './resource-state.js'
 import {warnIfUnlinked} from './unlinked-report.js'
-import {WpClient} from './wp-client.js'
+import {SITE_REQUEST_CONCURRENCY, WpClient} from './wp-client.js'
 
 const c = ux.colorize
 
@@ -150,7 +151,7 @@ export abstract class DiffCommand extends LoopressCommand {
   protected async report(targets: DiffTarget[], sides: DiffSides): Promise<DiffJson> {
     this.out(`Comparing ${c('bold', sides.leftLabel)} ${c('dim', '→')} ${c('bold', sides.rightHeading)}\n`)
 
-    const results = await Promise.all(targets.map(async (target) => this.computeResource(target, sides)))
+    const results = await pMap(targets, async (target) => this.computeResource(target, sides), {concurrency: SITE_REQUEST_CONCURRENCY})
 
     // Every resource failing the same way (site down, bad credentials) is one problem: say it
     // once instead of once per resource.

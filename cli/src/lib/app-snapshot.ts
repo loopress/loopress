@@ -2,9 +2,9 @@ import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import pMap from 'p-map'
 import {z} from 'zod'
 
-import {inSequence} from '../utils/in-sequence.js'
 import {pluralize} from '../utils/pluralize.js'
 import {type AppManifest} from './app-manifest.js'
 import {type ResourceState} from './diff-state.js'
@@ -129,7 +129,7 @@ export async function replacedBundle(options: {
   const unchanged = new Map(after.files.map((file) => [file.path, file.sha256]))
   const files: Record<string, string> = {}
   // One asset at a time: an app can ship hundreds, not hundreds of requests at once on the site.
-  await inSequence(filesOf(before), async (file) => {
+  await pMap(filesOf(before), async (file) => {
     if (unchanged.get(file.path) === file.sha256) {
       files[file.path] = (await readFile(join(distDir, file.path))).toString('base64')
       return
@@ -141,7 +141,7 @@ export async function replacedBundle(options: {
     }
 
     files[file.path] = content
-  })
+  }, {concurrency: 1})
 
   return {buildId, files}
 }
@@ -272,18 +272,20 @@ export const restoreApps: RollbackRestore = async ({ids, log, remove = [], snaps
     )
   }
 
-  await inSequence(plan, async ({bundle, files, manifest, name}) => {
-    await inSequence(files, (file) =>
-      wp.put(`loopress/v1/apps/${name}/assets`, {content: bundle.files[file.path], encoding: 'base64', path: file.path}),
+  await pMap(plan, async ({bundle, files, manifest, name}) => {
+    await pMap(
+      files,
+      (file) => wp.put(`loopress/v1/apps/${name}/assets`, {content: bundle.files[file.path], encoding: 'base64', path: file.path}),
+      {concurrency: 1},
     )
 
     const {crossOrigin, ...rest} = manifest
     await wp.post(`loopress/v1/apps/${name}/commit`, {...rest, ...(typeof crossOrigin === 'string' && {crossOrigin}), name})
     log(`${name}: uploaded ${pluralize(files.length, 'file')}, committed build ${buildIdOf(manifest)}`)
-  })
+  }, {concurrency: 1})
 
-  await inSequence(remove, async (name) => {
+  await pMap(remove, async (name) => {
     await wp.delete(`loopress/v1/apps/${name}`)
     log(`${name}: removed, that push created it`)
-  })
+  }, {concurrency: 1})
 }

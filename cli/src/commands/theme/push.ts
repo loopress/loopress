@@ -1,10 +1,10 @@
 import {Flags} from '@oclif/core'
+import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {errorMessage} from '../../lib/narrow.js'
-import {inSequence} from '../../utils/in-sequence.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {projectHasChildThemeFiles, resolveResourceDir} from '../../utils/resource-dirs.js'
 import {globalStylesSkipNote} from '../../utils/theme-styles-format.js'
@@ -54,7 +54,7 @@ export default class Push extends LoopressCommand {
     )
 
     const results: PushTargetResult[] = []
-    await inSequence(targets, async (target) => {
+    await pMap(targets, async (target) => {
       const argv = ['--env', this.siteConfig.name, '--production-confirmed']
       if (this.yes) argv.push('--yes')
       if (this.dryRun) argv.push('--dry-run')
@@ -77,7 +77,7 @@ export default class Push extends LoopressCommand {
         this.log(`✗ ${target.label} failed: ${message}`)
         results.push({error: message, label: target.label, status: 'failed'})
       }
-    })
+    }, {concurrency: 1})
 
     const failures = results.filter((result) => result.status === 'failed')
     if (failures.length > 0) {

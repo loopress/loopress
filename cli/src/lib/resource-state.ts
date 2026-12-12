@@ -1,5 +1,6 @@
 import {readFile} from 'node:fs/promises'
 import {basename, join, relative, sep} from 'node:path'
+import pMap from 'p-map'
 
 import {ACF_OBJECT_TYPES, acfEndpoint, acfNormalizeEndpoint, type AcfObjectType, getAcfKey} from '../utils/acf-format.js'
 import {blockFilesToPush, BLOCKS_ENDPOINT, excludedBlockFiles, formatBlockProblems, readLocalBlocks, type RemoteBlock} from '../utils/block-format.js'
@@ -15,7 +16,6 @@ import {
   TAXONOMY_SPEC,
 } from '../utils/declared-type-format.js'
 import {FORM_ENDPOINT, getFormId} from '../utils/form-format.js'
-import {inSequence} from '../utils/in-sequence.js'
 import {getMenuSlug, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT} from '../utils/menu-format.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from '../utils/option-format.js'
 import {formatPageProblems, type Page, PAGES_ENDPOINT, readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
@@ -33,7 +33,7 @@ import {type ResourceState} from './diff-state.js'
 import {loadFiles} from './load-files.js'
 import {loadSnippets} from './load-snippets.js'
 import {causeOf, errorCode, isRecord} from './narrow.js'
-import {isApplicative404, isNotFoundError, type WpClient} from './wp-client.js'
+import {isApplicative404, isNotFoundError, SITE_REQUEST_CONCURRENCY, type WpClient} from './wp-client.js'
 
 // A resource `lps diff` knows how to compare. `remote` reads and normalizes the live state
 // from WordPress; `local` reads and normalizes the same shape from the tracked files. Both
@@ -216,7 +216,7 @@ const acfProvider: ResourceStateProvider = {
   async local(dir, onWarn, wp) {
     const state: ResourceState = new Map()
     // One type after another: the warnings come out grouped by type.
-    await inSequence(ACF_OBJECT_TYPES, async (type) => {
+    await pMap(ACF_OBJECT_TYPES, async (type) => {
       const files = await loadFiles<Record<string, unknown>>(join(dir, type), {
         extension: '.json',
         onSkip: onWarn,
@@ -227,13 +227,13 @@ const acfProvider: ResourceStateProvider = {
         const key = getAcfKey(object)
         if (key !== null) state.set(`${type}/${key}`, omit(object, ACF_VOLATILE_KEYS))
       }
-    })
+    }, {concurrency: 1})
 
     return state
   },
   async remote(wp) {
     const state: ResourceState = new Map()
-    const lists = await Promise.all(ACF_OBJECT_TYPES.map(async (type) => ({objects: await wp.get<Array<Record<string, unknown>>>(acfEndpoint(type)), type})))
+    const lists = await pMap(ACF_OBJECT_TYPES, async (type) => ({objects: await wp.get<Array<Record<string, unknown>>>(acfEndpoint(type)), type}), {concurrency: SITE_REQUEST_CONCURRENCY})
     for (const {objects, type} of lists) {
       for (const object of objects) {
         const key = getAcfKey(object)
@@ -579,8 +579,9 @@ const optionsProvider: ResourceStateProvider = {
       parse: parseLocalOption,
     })
 
-    const options = await Promise.all(
-      tracked.map(async ({name, refs}) => {
+    const options = await pMap(
+      tracked,
+      async ({name, refs}) => {
         try {
           // With the file's refs, so post references compare as paths on both sides.
           const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
@@ -591,7 +592,8 @@ const optionsProvider: ResourceStateProvider = {
           // map, which reads as "removed" on this side, exactly the right signal.
           return null
         }
-      }),
+      },
+      {concurrency: SITE_REQUEST_CONCURRENCY},
     )
 
     return new Map(options.filter((option) => option !== null))

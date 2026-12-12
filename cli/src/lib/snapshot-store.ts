@@ -1,8 +1,8 @@
 import {mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import pMap from 'p-map'
 import {z} from 'zod'
 
-import {inSequence} from '../utils/in-sequence.js'
 import {type ResourceState} from './diff-state.js'
 import {errorCode} from './narrow.js'
 
@@ -150,7 +150,7 @@ export async function listSnapshots(rootDir: string, resource: string, environme
   const summaries: SnapshotSummary[] = []
   const snapshotFiles = entries.filter((entry) => isSnapshotFilename(entry))
   // One file at a time: a snapshot can hold a whole app build, never all of them in memory at once.
-  await inSequence(snapshotFiles, async (entry) => {
+  await pMap(snapshotFiles, async (entry) => {
     const id = entry.slice(0, -'.json'.length)
     try {
       const raw: unknown = JSON.parse(await readFile(join(dir, entry), 'utf8'))
@@ -160,7 +160,7 @@ export async function listSnapshots(rootDir: string, resource: string, environme
       // A corrupted or partially-written snapshot file (e.g. an interrupted write) is skipped
       // rather than failing the whole listing; it stays on disk for a human to inspect.
     }
-  })
+  }, {concurrency: 1})
 
   return summaries.toSorted((a, b) => Number(b.id) - Number(a.id))
 }
