@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "./helpers/environment.js";
@@ -204,4 +211,83 @@ test("keeps a snippet removed from the repo on push and names it, deletes it wit
 	const listed = await runCli(["snippet", "list"]);
 	expect(listed.stdout).toContain(keepName);
 	expect(listed.stdout).not.toContain(goneName);
+});
+
+// The pulled sidecar of the snippet called `name`, whatever id prefix the pull gave its file.
+function sidecarNamed(
+	dir: string,
+	name: string,
+): Record<string, unknown> | undefined {
+	return readdirSync(dir)
+		.filter((entry) => entry.endsWith(".json"))
+		.map(
+			(entry) =>
+				JSON.parse(readFileSync(join(dir, entry), "utf8")) as Record<
+					string,
+					unknown
+				>,
+		)
+		.find((meta) => meta.name === name);
+}
+
+test("keeps an empty description empty through a pull and an untouched push", async ({
+	projectDir,
+	runCli,
+}) => {
+	const name = `E2E empty description ${Date.now()}`;
+	const snippetsDir = join(projectDir, "snippets");
+	writeSnippet(snippetsDir, "empty-desc", name, "<?php\n\n$a = 1;\n");
+	expect((await runCli(["snippet", "push"])).exitCode).toBe(0);
+
+	for (let round = 0; round < 2; round++) {
+		expect((await runCli(["snippet", "pull", "--yes"])).exitCode).toBe(0);
+		const sidecar = sidecarNamed(snippetsDir, name);
+		expect(sidecar).toBeDefined();
+		expect(sidecar).not.toHaveProperty("description");
+		expect((await runCli(["snippet", "push"])).exitCode).toBe(0);
+	}
+});
+
+test("refuses a sidecar with a non-boolean active or a misspelled key, naming it", async ({
+	projectDir,
+	runCli,
+}) => {
+	const name = `E2E strict sidecar ${Date.now()}`;
+	const snippetsDir = join(projectDir, "snippets");
+	mkdirSync(snippetsDir, { recursive: true });
+	writeFileSync(join(snippetsDir, "strict.css"), "body { color: red; }");
+	writeFileSync(
+		join(snippetsDir, "strict.json"),
+		JSON.stringify({ active: "0", location: "header", name }),
+	);
+	writeFileSync(join(snippetsDir, "typo.css"), "body { color: blue; }");
+	writeFileSync(
+		join(snippetsDir, "typo.json"),
+		JSON.stringify({ actve: true, location: "header", name: `${name} typo` }),
+	);
+
+	const result = await runCli(["snippet", "push"]);
+	expect(result.exitCode).not.toBe(0);
+	expect(result.stderr).toContain('strict.json": "active": "0"');
+	expect(result.stderr).toContain('typo.json": unknown key: "actve"');
+
+	expect((await runCli(["snippet", "list"])).stdout).not.toContain(name);
+});
+
+test("lps push names the snippets left on the site after the last snippet file is deleted", async ({
+	projectDir,
+	runCli,
+}) => {
+	const name = `E2E last file ${Date.now()}`;
+	const snippetsDir = join(projectDir, "snippets");
+	writeSnippet(snippetsDir, "last", name, "<?php\n\n$a = 1;\n");
+	expect((await runCli(["snippet", "push"])).exitCode).toBe(0);
+	rmSync(snippetsDir, { recursive: true });
+
+	const push = await runCli(["push", "--only", "snippet"]);
+
+	expect(push.exitCode).toBe(0);
+	expect(push.stdout).not.toContain("snippets: not configured");
+	expect(push.stdout).toContain("in place, not present locally");
+	expect(push.stdout).toContain(name);
 });

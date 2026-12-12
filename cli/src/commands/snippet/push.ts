@@ -8,7 +8,7 @@ import {isExcluded} from '../../lib/exclude.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {loadSnippets as loadSnippetsFromDisk} from '../../lib/load-snippets.js'
-import {errorCode, errorMessage, isRecord} from '../../lib/narrow.js'
+import {causeOf, errorCode, errorMessage, isRecord} from '../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {putOrCreate} from '../../lib/put-or-create.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
@@ -196,6 +196,8 @@ export default class Push extends PushCommand {
         this.skipFile(message)
       })
     } catch (error) {
+      // No directory left (its last file deleted): no snippet, the site's ones are reported below.
+      if (errorCode(causeOf(error)) === 'ENOENT') return []
       this.error(errorMessage(error))
     }
   }
@@ -324,8 +326,8 @@ export default class Push extends PushCommand {
       // Only PHP files carry an editor-only `<?php` tag: an HTML snippet starting with an inline
       // `<?php ... ?>` block is its real content and must reach WordPress untouched.
       code: snippet.type === 'php' ? stripPhpOpeningTag(snippet.code) : snippet.code,
-      // The sidecar's description wins, so a pull then push never erases one written in wp-admin.
-      description: snippet.description ?? `Imported from ${snippet.path}`,
+      // A pull leaves an empty description out of the sidecar: a missing one is pushed empty, never made up.
+      description: snippet.description ?? '',
       insertMethod: snippet.insertMethod,
       location: snippet.location,
       name: snippet.name,

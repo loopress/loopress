@@ -85,12 +85,12 @@ describe('snippet push', () => {
       })
     })
 
-    it('falls back to the file extension when the meta type is invalid', async () => {
+    it('refuses a snippet whose meta type is invalid', async () => {
       writeFileSync(join(dir, '3-css.css'), 'body { margin: 0; }')
       writeFileSync(join(dir, '3-css.json'), JSON.stringify({id: 3, name: 'Style', type: 'not-a-real-type'}))
 
       return loadSnippets(dir).then((snippets) => {
-        expect(snippets[0]?.type).toBe('css')
+        expect(snippets).toEqual([])
       })
     })
 
@@ -184,12 +184,12 @@ describe('snippet push', () => {
       })
     })
 
-    it('ignores an invalid location and falls back to the type default', async () => {
+    it('refuses a snippet whose location is invalid', async () => {
       writeFileSync(join(dir, '1-hello.php'), '<?php echo 1;')
       writeFileSync(join(dir, '1-hello.json'), JSON.stringify({id: 1, location: 'not-a-real-location', name: 'Hello'}))
 
       return loadSnippets(dir).then((snippets) => {
-        expect(snippets[0]?.location).toBe('everywhere')
+        expect(snippets).toEqual([])
       })
     })
   })
@@ -633,7 +633,7 @@ describe('snippet push', () => {
   })
 
   describe('pushSnippet payload', () => {
-    it('sends every snippet field, strips the PHP opening tag, and records the source path in the description', async () => {
+    it('sends every snippet field, strips the PHP opening tag, and pushes a missing description empty', async () => {
       writeFileSync(join(dir, '8-demo.php'), '<?php echo 1;')
       const localSnippet: Snippet = {
         active: true,
@@ -660,7 +660,7 @@ describe('snippet push', () => {
       expect(put).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/8`, {
         active: true,
         code: 'echo 1;',
-        description: `Imported from ${join(dir, '8-demo.php')}`,
+        description: '',
         insertMethod: 'shortcode',
         location: 'frontend',
         name: 'demo',
@@ -972,7 +972,25 @@ describe('snippet push', () => {
       expect(logs.log).not.toHaveBeenCalledWith('All snippets pushed.')
     })
 
-    it('errors cleanly when the snippets directory cannot be read', async () => {
+    it('names the site snippets it leaves in place when the snippets directory is gone', async () => {
+      const {cmd, del, logs} = makeRunCmd({remote: [{id: 9, name: 'Gone'}]})
+
+      const result = await cmd.run()
+
+      expect(result.status).toBe('success')
+      expect(del).not.toHaveBeenCalled()
+      expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Left 1 site snippet in place, not present locally: 9 "Gone". Delete them with --prune'))
+    })
+
+    it('refuses to prune every site snippet when the snippets directory is gone', async () => {
+      const {cmd, del} = makeRunCmd({argv: ['--yes', '--prune'], remote: [{id: 9, name: 'Gone'}]})
+
+      await expect(cmd.run()).rejects.toThrow('Refusing to prune')
+      expect(del).not.toHaveBeenCalled()
+    })
+
+    it('errors cleanly when the snippets path cannot be read as a directory', async () => {
+      writeFileSync(join(dir, 'snippets'), '')
       const {cmd} = makeRunCmd()
 
       await expect(cmd.run()).rejects.toThrow(/Error loading snippets/u)
