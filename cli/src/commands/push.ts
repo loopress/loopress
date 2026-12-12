@@ -2,75 +2,22 @@ import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../lib/base.js'
-import {integrationFix, type MissingIntegration, missingIntegration, missingModule} from '../lib/capabilities.js'
 import {guardProductionPush} from '../lib/guard-production-push.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
 import {errorMessage} from '../lib/narrow.js'
 import {PruneRefusedError} from '../lib/php-files-command.js'
 import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../lib/push-command.js'
+import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps, type Skip, unsupportedLine} from '../lib/push-site-steps.js'
 import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
-import {pinActive} from '../types/plugin.js'
 import {assertNoWpackagist} from '../utils/composer.js'
 import {inSequence} from '../utils/in-sequence.js'
-import {projectHasChildThemeFiles, projectUses, resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
+import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {globalStylesSkipNote} from '../utils/theme-styles-format.js'
-
-// `id`: the singular resource id `--only` / `--skip` take. `template` covers templates, parts and CSS.
-type PushTarget = {commandId: string; id: string; label: string}
 
 // `result`: the step's own JSON result, e.g. a dry run's per-item `changes`.
 type PushTargetResult = {error?: string; label: string; reason?: string; result?: unknown; status: 'failed' | 'pushed' | 'skipped'}
 
 type PushResult = {results: PushTargetResult[]}
-
-// `reason`: set when --skip-unsupported turned a refusal into a skip.
-type Skip = {note: string; reason?: string; status: 'pushed' | 'skipped'}
-
-// A step the site may be unable to hold: `skipUnused` skips it whenever the project doesn't use
-// it, otherwise only when the site lacks it.
-type SiteStep = {commandId: string; missing: MissingIntegration | undefined; skipUnused: boolean; used: boolean}
-
-// Backed by a plugin the site may not have (ACF, a form or a snippet plugin): a project without
-// the resource's directory doesn't use it, and its push, dry run included, would only stop on the
-// site's 409 or the missing directory.
-const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', 'snippet:push': 'snippets'}
-
-// Features of Loopress Full only: on Light, skipped while the project doesn't use them, refused
-// upfront when it does. Like every other resource, skipped when the project doesn't use them.
-const FULL_ONLY: Record<string, ResourceDirKind> = {'route:push': 'route', 'block:push': 'block', 'hook:push': 'hooks', 'page:push': 'page', 'pattern:push': 'pattern'}
-
-// Always available on the site: nothing to refuse, but a project without the resource's
-// directory has nothing to push, so the step is skipped instead of running on an empty directory.
-const CORE_BACKED: Record<string, ResourceDirKind> = {'cpt:push': 'cpt', 'menu:push': 'menu', 'meta:push': 'meta', 'option:push': 'options', 'role:push': 'role', 'taxonomy:push': 'taxonomy'}
-
-// Dependency-ish order: code first (plugins, composer), then the ACF definitions content
-// relies on, then content itself.
-const PUSH_TARGETS: PushTarget[] = [
-  {commandId: 'plugin:push', id: 'plugin', label: 'plugins'},
-  {commandId: 'composer:push', id: 'composer', label: 'composer'},
-  // Before ACF: a field group's location rule can target a Loopress post type or taxonomy.
-  {commandId: 'cpt:push', id: 'cpt', label: 'post types'},
-  {commandId: 'taxonomy:push', id: 'taxonomy', label: 'taxonomies'},
-  {commandId: 'meta:push', id: 'meta', label: 'post meta'},
-  {commandId: 'role:push', id: 'role', label: 'roles'},
-  {commandId: 'acf:push', id: 'acf', label: 'ACF'},
-  {commandId: 'route:push', id: 'route', label: 'REST routes'},
-  {commandId: 'hook:push', id: 'hook', label: 'hooks'},
-  // Before templates and pages, which place them (`wp:loopress/<slug>`).
-  {commandId: 'block:push', id: 'block', label: 'dynamic blocks'},
-  {commandId: 'form:push', id: 'form', label: 'forms'},
-  // Before templates and pages, which can reference them (`wp:pattern`).
-  {commandId: 'pattern:push', id: 'pattern', label: 'patterns'},
-  // Before pages: WordPress refuses a page whose `template` it doesn't know yet.
-  {commandId: 'theme:child:push', id: 'template', label: 'templates and parts'},
-  // Belong to whichever theme is active, so right after its templates. Theme versions stay out:
-  // installing or removing themes is `lps theme push`'s call.
-  {commandId: 'theme:style:push', id: 'theme-style', label: 'Global Styles'},
-  {commandId: 'page:push', id: 'page', label: 'pages'},
-  {commandId: 'menu:push', id: 'menu', label: 'menus'},
-  {commandId: 'option:push', id: 'option', label: 'options'},
-  {commandId: 'snippet:push', id: 'snippet', label: 'snippets'},
-]
 
 const PUSH_IDS = PUSH_TARGETS.map((target) => target.id)
 
@@ -168,7 +115,7 @@ export default class Push extends LoopressCommand {
     const blockers: string[] = []
     for (const {commandId, missing, skipUnused, used} of steps) {
       if (used && missing) {
-        const line = this.unsupportedLine(commandId, missing, declared)
+        const line = unsupportedLine(commandId, missing, this.siteConfig.name, declared)
         if (this.skipUnsupported) {
           skips.set(commandId, {note: `${missing.reason}, skipped (--skip-unsupported)`, reason: `${missing.reason} on ${this.siteConfig.name}`, status: 'skipped'})
           this.unsupported.push(line)
@@ -180,7 +127,7 @@ export default class Push extends LoopressCommand {
       }
     }
 
-    if (blockers.length > 0) this.error(`Nothing was pushed, the project uses what this site can't hold:\n  ${blockers.join('\n  ')}\nPass --skip-unsupported to push everything else and leave these out.`)
+    if (blockers.length > 0) this.error(refusalMessage(blockers))
   }
 
   // This command's own guard already confirmed production once above: steps get
@@ -242,42 +189,13 @@ export default class Push extends LoopressCommand {
     private async skippedTargets(selected: Set<string>): Promise<Map<string, Skip>> {
     const skips = new Map<string, Skip>()
     const isSelected = (commandId: string): boolean => selected.has(PUSH_TARGETS.find((target) => target.commandId === commandId)?.id ?? '')
-    const notConfigured = {note: 'not configured, skipped', status: 'skipped'} as const
     const hasComposerJson = existsSync(this.composerJsonPath())
     // composer.json holds the PHP libraries, loopress.json the plugins: a plugin in composer.json is refused.
     // Only when a selected step reads composer.json: `--only snippet` must not fail on it.
     if (hasComposerJson && (isSelected('composer:push') || isSelected('plugin:push'))) await assertNoWpackagist(this.composerJsonPath()).catch((error: unknown) => this.error(errorMessage(error)))
     const declaredPlugins = Object.keys(this.localConfig.plugins ?? {})
-    if (!hasComposerJson) skips.set('composer:push', notConfigured)
-    if (declaredPlugins.length === 0) skips.set('plugin:push', notConfigured)
-
     const capabilities = await this.capabilities()
-    // Installed and activated by this run's first step, before the steps that need them: a fresh
-    // site (CI, a new staging) gets ACF from loopress.json and its field groups in one push.
-    const activatedByPush = isSelected('plugin:push') ? declaredPlugins.filter((slug) => pinActive(this.localConfig.plugins?.[slug])) : []
-    const missingDependencies = missingModule('dependencies', 'plugins and Composer', capabilities)
-    // A target left out by --only / --skip is reported skipped and never reaches the site checks,
-    // so it can't block the run.
-    const allSteps: SiteStep[] = [
-      ...['plugin:push', 'composer:push'].map((commandId) => ({commandId, missing: missingDependencies, skipUnused: false, used: !skips.has(commandId)})),
-      ...Object.entries(PLUGIN_BACKED).map(([commandId, kind]) => {
-        const missing = missingIntegration(kind, capabilities)
-        // Not missing when one of the plugins that would provide it is activated earlier in the run.
-        const activated = missing?.plugins?.some((slug) => activatedByPush.includes(slug)) ?? false
-        // A dry run activates nothing, so the site can't preview this step yet.
-        if (activated && this.dryRun) skips.set(commandId, {note: `${missing?.reason} until this push activates it, skipped`, status: 'skipped'})
-        return {commandId, missing: activated ? undefined : missing, skipUnused: true, used: projectUses(kind, this.localConfig)}
-      }),
-      ...Object.entries(FULL_ONLY).map(([commandId, kind]) => ({
-        commandId,
-        missing: missingIntegration(kind, capabilities),
-        skipUnused: true,
-        used: projectUses(kind, this.localConfig),
-      })),
-      ...Object.entries(CORE_BACKED).map(([commandId, kind]) => ({commandId, missing: undefined, skipUnused: true, used: projectUses(kind, this.localConfig)})),
-      // Without templates, parts or CSS, the step would only write an empty child theme.
-      {commandId: 'theme:child:push', missing: missingIntegration('template', capabilities), skipUnused: true, used: projectHasChildThemeFiles(this.localConfig)},
-    ]
+    const allSteps = siteSteps({capabilities, config: this.localConfig, dryRun: this.dryRun, hasComposerJson, pluginPushSelected: isSelected('plugin:push'), skips})
     const steps = allSteps.filter((step) => isSelected(step.commandId))
     this.applySiteSteps(steps, skips, declaredPlugins)
 
@@ -291,13 +209,6 @@ export default class Push extends LoopressCommand {
     return skips
   }
 
-  // "<resources>: <why> on <site>. <fix>", for the refusal and for the --skip-unsupported warning.
-  private unsupportedLine(commandId: string, missing: MissingIntegration, declared: string[]): string {
-    const label = PUSH_TARGETS.find((target) => target.commandId === commandId)?.label
-    const fix = integrationFix(missing, declared)
-    const fixSentence = fix ? ` ${fix}.` : ''
-    return `${label}: ${missing.reason} on ${this.siteConfig.name}.${fixSentence}`
-  }
 
   private warnUnsupported(): void {
     if (this.unsupported.length > 0) {

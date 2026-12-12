@@ -157,7 +157,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `push` | Yes | `env?`, `only?`, `skip?`, `overwrite?`, `skipUnsupported?`, `confirmation?` | Push every local resource to WordPress in one run (`lps push`), or only some of them (`only`, `skip`). Skips what the project does not use, and on Loopress Light what needs Full; refuses before pushing anything when the project uses something the site cannot hold, unless `skipUnsupported` skips it with a warning. |
 | `pull` | No | `env?`, `overwrite?`, `skipUnsupported?` | Pull every resource from WordPress into local files in one run (`lps pull`). On Loopress Light, Composer is always skipped and the Full-only resources the project does not use are skipped. |
 | `promote` | Yes | `from`, `to`, `overwrite?`, `skipUnsupported?`, `confirmation?` | Pull every tracked resource from `from`, then push it to `to` (`lps promote`) |
-| `content_copy` | Yes | `from`, `confirmation?` | Replace the local environment's posts, pages and terms with `from`'s, then push the project to local (`lps content copy`) |
+| `content_copy` | Yes | `from`, `skipUnsupported?`, `confirmation?` | Replace the local environment's posts, pages and terms with `from`'s, then push the project to local (`lps content copy`) |
 | `status` | No | `env?` | Show which project and environment the other tools will target |
 | `diff` | No | `env?`, `against?`, `only?`, `skip?`, `skipUnsupported?` | Show what differs between local tracked files and a WordPress environment, or between two environments |
 | `doctor` | No | `env?` | Diagnose connectivity, plugin, credential and hook problems for the targeted environment |
