@@ -2,6 +2,7 @@ import {confirm} from '@inquirer/prompts'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import pMap from 'p-map'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../src/commands/push.js'
@@ -11,7 +12,6 @@ import {type LoopressLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
-import pMap from 'p-map'
 
 vi.mock('../../src/lib/ci.js', () => ({isCi: () => Boolean(process.env.CI), isKnownCiProvider: () => true}))
 vi.mock('@inquirer/prompts', () => ({

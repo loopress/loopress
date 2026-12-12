@@ -1,5 +1,5 @@
-import {vi} from 'vitest'
 import pMap from 'p-map'
+import {vi} from 'vitest'
 
 
 export type FakeListrOptions = {

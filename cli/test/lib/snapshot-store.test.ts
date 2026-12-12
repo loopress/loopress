@@ -1,10 +1,10 @@
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import pMap from 'p-map'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {listSnapshots, readSnapshot, recordToState, stateToRecord, writeSnapshot} from '../../src/lib/snapshot-store.js'
-import pMap from 'p-map'
 
 // Snapshot ids are millisecond timestamps; a couple of tests need two distinct ones to assert
 // ordering, so this nudges the clock forward between writes.
