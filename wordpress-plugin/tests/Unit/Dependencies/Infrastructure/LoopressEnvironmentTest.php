@@ -114,17 +114,7 @@ class LoopressEnvironmentTest extends TestCase
         $json = $env->readComposerJson();
         $this->assertArrayHasKey('name', $json);
         $this->assertArrayHasKey('config', $json);
-        $this->assertArrayHasKey('platform', self::arrayAt($json, 'config'));
-        $this->assertArrayHasKey('php', self::arrayAt($json, 'config', 'platform'));
-    }
-
-    public function test_ensureInitialized_sets_current_php_version(): void
-    {
-        $env = new LoopressEnvironment();
-        $env->ensureInitialized();
-
-        $json = $env->readComposerJson();
-        $this->assertSame(PHP_VERSION, self::at($json, 'config', 'platform', 'php'));
+        $this->assertArrayNotHasKey('platform', self::arrayAt($json, 'config'));
     }
 
     public function test_ensureInitialized_sets_the_lib_autoload_entry_on_a_new_site(): void
@@ -439,37 +429,19 @@ class LoopressEnvironmentTest extends TestCase
         $this->assertDirectoryDoesNotExist($staged);
     }
 
-    public function test_ensureInitialized_fixes_mismatched_platform_php(): void
+    public function test_ensureInitialized_leaves_an_existing_platform_php_alone(): void
     {
         $env = new LoopressEnvironment();
         $env->ensureInitialized();
 
-        // Manually set a wrong version
         $json = $env->readComposerJson();
         $json = LoopressEnvironment::jsonSet($json, '8.0.0', 'config', 'platform', 'php');
         $env->writeComposerJson($json);
 
-        // ensureInitialized is memoized per instance (one run per request), so use a
-        // fresh instance to simulate the next request: it should fix the mismatch.
+        // ensureInitialized is memoized per instance, so a fresh one simulates the next request.
         $env2 = new LoopressEnvironment();
         $env2->ensureInitialized();
-        $updated = $env2->readComposerJson();
-        $this->assertSame(PHP_VERSION, self::at($updated, 'config', 'platform', 'php'));
-    }
-
-    public function test_ensureInitialized_runs_at_most_once_per_instance(): void
-    {
-        $env = new LoopressEnvironment();
-        $env->ensureInitialized();
-
-        // Corrupt the platform version, then re-call on the same instance:
-        // memoization means no re-check happens within the same request.
-        $json = $env->readComposerJson();
-        $json = LoopressEnvironment::jsonSet($json, '8.0.0', 'config', 'platform', 'php');
-        $env->writeComposerJson($json);
-
-        $env->ensureInitialized();
-        $this->assertSame('8.0.0', self::at($env->readComposerJson(), 'config', 'platform', 'php'));
+        $this->assertSame('8.0.0', self::at($env2->readComposerJson(), 'config', 'platform', 'php'));
     }
 
     // ── deleteComposerLock ───────────────────────────────────────────────────

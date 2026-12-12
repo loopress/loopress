@@ -94,12 +94,6 @@ final class ComposerController
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/fix-platform', [
-            'methods'             => 'POST',
-            'callback'            => [$this, 'fix_platform'],
-            'permission_callback' => $this->localOnlyPermissionCallback(),
-        ]);
-
         register_rest_route(self::NAMESPACE, '/composer/json', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_json'],
@@ -212,19 +206,6 @@ final class ComposerController
             fn(): WP_REST_Response => new WP_REST_Response($this->composerService->audit(), 200),
             [ConcurrentOperationException::class => 409],
         );
-    }
-
-    public function fix_platform(): WP_REST_Response
-    {
-        return $this->mapServiceExceptions(function (): WP_REST_Response {
-            $this->composerService->fixPlatform();
-
-            return new WP_REST_Response([
-                'message'      => 'config.platform.php updated to ' . PHP_VERSION,
-                'php_version'  => PHP_VERSION,
-                'platform_php' => PHP_VERSION,
-            ], 200);
-        });
     }
 
     public function get_json(): WP_REST_Response

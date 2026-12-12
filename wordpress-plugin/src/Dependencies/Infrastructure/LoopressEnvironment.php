@@ -244,23 +244,13 @@ class LoopressEnvironment
                 'description' => 'Site-wide dependencies managed by Loopress Full',
                 'version'     => '0.0.0',
                 'autoload'    => ['psr-4' => [self::LIB_PREFIX => 'lib/']],
-                'config'      => [
-                    'vendor-dir' => 'vendor',
-                    'platform'   => ['php' => PHP_VERSION],
-                ],
+                'config'      => ['vendor-dir' => 'vendor'],
             ]));
             return;
         }
 
         $json         = $this->readComposerJson();
         $needsRewrite = false;
-
-        // Ensure config.platform.php matches the running PHP; prevents installing
-        // packages whose requirements exceed the actual server version.
-        if (self::jsonGet($json, 'config', 'platform', 'php') !== PHP_VERSION) {
-            $json         = self::jsonSet($json, PHP_VERSION, 'config', 'platform', 'php');
-            $needsRewrite = true;
-        }
 
         // Migrate a composer.json created before Loopress managed WordPress.org plugins/themes
         // through it: add the WPackagist repository and the installer-paths

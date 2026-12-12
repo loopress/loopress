@@ -245,26 +245,36 @@ class ComposerServiceTest extends TestCase
         $this->assertEmpty($result['issues']);
     }
 
-    public function test_getDiagnostics_reports_mismatch(): void
+    public function test_getDiagnostics_reports_a_pin_above_the_server(): void
     {
         $this->environment->method('readComposerJson')->willReturn([
-            'config' => ['platform' => ['php' => '8.0.0']],
+            'config' => ['platform' => ['php' => '99.0.0']],
         ]);
 
         $result = $this->service->getDiagnostics();
 
         $this->assertCount(1, $result['issues']);
-        $this->assertSame('platform_php_mismatch', $result['issues'][0]['code']);
+        $this->assertSame('platform_php_above_server', $result['issues'][0]['code']);
     }
 
-    public function test_getDiagnostics_reports_missing_platform(): void
+    public function test_getDiagnostics_is_silent_on_a_pin_below_the_server(): void
+    {
+        $this->environment->method('readComposerJson')->willReturn([
+            'config' => ['platform' => ['php' => '5.6.0']],
+        ]);
+
+        $result = $this->service->getDiagnostics();
+
+        $this->assertEmpty($result['issues']);
+    }
+
+    public function test_getDiagnostics_is_silent_without_a_pin(): void
     {
         $this->environment->method('readComposerJson')->willReturn([]);
 
         $result = $this->service->getDiagnostics();
 
-        $this->assertCount(1, $result['issues']);
-        $this->assertSame('platform_php_missing', $result['issues'][0]['code']);
+        $this->assertEmpty($result['issues']);
         $this->assertNull($result['platform_php']);
     }
 
@@ -279,21 +289,6 @@ class ComposerServiceTest extends TestCase
 
         $this->assertCount(1, $result['issues']);
         $this->assertSame('vendor_publicly_accessible', $result['issues'][0]['code']);
-    }
-
-    // ── fixPlatform ──────────────────────────────────────────────────────────
-
-    public function test_fixPlatform_writes_current_php_version(): void
-    {
-        $this->environment->method('readComposerJson')->willReturn([
-            'config' => ['platform' => ['php' => '8.0.0']],
-        ]);
-
-        $this->environment->expects($this->once())
-            ->method('writeComposerJson')
-            ->with($this->callback(fn(array $json): bool => self::at($json, 'config', 'platform', 'php') === PHP_VERSION));
-
-        $this->service->fixPlatform();
     }
 
     // ── audit ─────────────────────────────────────────────────────────────────
