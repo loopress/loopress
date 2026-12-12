@@ -550,13 +550,28 @@ describe('resource-state providers', () => {
       expect(isEmptyDiff(diff)).toBe(true)
     })
 
-    it('treats an "auto" autoload as equal to what WordPress reports', async () => {
+    it('treats an "auto" autoload as equal to what WordPress reports, against the site only', async () => {
       const remote = fakeWp({'loopress/v1/options/big_option': {autoload: 'on', name: 'big_option', value: 'x'}})
-      writeFileSync(join(dir, 'big_option.json'), JSON.stringify({autoload: 'auto', name: 'big_option', value: 'x'}))
+      writeFileSync(join(dir, 'big_option.json'), JSON.stringify({autoload: 'auto-off', name: 'big_option', value: 'x'}))
 
-      const diff = compareStates(await optionsProvider.remote(remote, noWarn, dir), await optionsProvider.local(dir, noWarn), labels)
+      const site = await optionsProvider.remote(remote, noWarn, dir)
+      const local = await optionsProvider.local(dir, noWarn)
 
+      // remote() keeps the site's own value, so a snapshot or a two-site diff never reads "auto-off".
+      expect(site.get('big_option')).toEqual({autoload: 'on', value: 'x'})
+      const diff = compareStates(site, optionsProvider.matchSite?.(local, site) ?? local, labels)
       expect(isEmptyDiff(diff)).toBe(true)
+    })
+
+    it('still reports an autoload the files decide when it differs from the site', async () => {
+      const remote = fakeWp({'loopress/v1/options/big_option': {autoload: 'on', name: 'big_option', value: 'x'}})
+      writeFileSync(join(dir, 'big_option.json'), JSON.stringify({autoload: 'off', name: 'big_option', value: 'x'}))
+
+      const site = await optionsProvider.remote(remote, noWarn, dir)
+      const local = await optionsProvider.local(dir, noWarn)
+
+      const diff = compareStates(site, optionsProvider.matchSite?.(local, site) ?? local, labels)
+      expect(isEmptyDiff(diff)).toBe(false)
     })
 
     it('reads an option with its declared refs, so post references compare as paths', async () => {

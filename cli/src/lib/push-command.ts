@@ -157,7 +157,7 @@ export abstract class PushCommand extends LoopressCommand {
       const remote = await this.previewRemote(provider, dir)
       await this.guardOutsideEdits(provider, dir, remote, writes)
       try {
-        const local = await provider.local(dir, () => {/* no progress output */}, this.wp)
+        const local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
         this.previewStates = {local, remote}
         this.previewChanges = pushChanges(local, remote, {writes})
       } catch (error) {
@@ -424,7 +424,7 @@ export abstract class PushCommand extends LoopressCommand {
 
     let local: ResourceState
     try {
-      local = await provider.local(dir, () => {/* no progress output */}, this.wp)
+      local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
     } catch (error) {
       this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
     }
@@ -564,6 +564,10 @@ function relativeAge(iso: string): string {
   const hours = Math.round(minutes / 60)
   if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'} ago`
   return `${Math.round(hours / 24)} days ago`
+}
+
+function matchSite(provider: ResourceStateProvider, local: ResourceState, remote: ResourceState): ResourceState {
+  return provider.matchSite ? provider.matchSite(local, remote) : local
 }
 
 function sameEntry(left: ResourceState, right: ResourceState, id: string): boolean {

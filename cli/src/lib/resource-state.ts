@@ -56,6 +56,11 @@ export type ResourceStateProvider = {
   // that path without its extension (a menu's `menu/<slug>`). Undefined: no file can be told.
   fileName?(id: string): string | undefined
   local(dir: string, onWarn: (message: string) => void, wp?: WpClient): Promise<ResourceState>
+  // Rewrites the local state so it reads like the site's where the files leave a decision to the
+  // site (options: an "auto" autoload). Only for a comparison of the local files against the site
+  // (diff, push preview, outside-edit check), never for snapshots or two-site comparisons, which
+  // must keep what each site reports.
+  matchSite?(local: ResourceState, remote: ResourceState): ResourceState
   remote(wp: WpClient, onWarn: (message: string) => void, dir: string): Promise<ResourceState>
   resource: string
   title: string
@@ -553,6 +558,18 @@ const optionsProvider: ResourceStateProvider = {
     for (const {autoload, name, value} of entries) state.set(name, {autoload, value})
     return state
   },
+  // "auto" spellings mean WordPress decides, and reports what it decided: equal to the site's value
+  // by design, but only against the site (remote() keeps the raw value for snapshots and diffs
+  // between two sites).
+  matchSite(local, remote) {
+    return new Map(
+      [...local].map(([name, entry]) => {
+        const siteEntry = remote.get(name)
+        if (!isRecord(entry) || !isRecord(siteEntry) || typeof entry.autoload !== 'string' || !WORDPRESS_DECIDED_AUTOLOAD.has(entry.autoload)) return [name, entry]
+        return [name, {...entry, autoload: siteEntry.autoload}]
+      }),
+    )
+  },
   async remote(wp, onWarn, dir) {
     const tracked = await loadFiles<LocalOption>(dir, {
       extension: '.json',
@@ -561,13 +578,11 @@ const optionsProvider: ResourceStateProvider = {
     })
 
     const options = await Promise.all(
-      tracked.map(async ({autoload: trackedAutoload, name, refs}) => {
+      tracked.map(async ({name, refs}) => {
         try {
           // With the file's refs, so post references compare as paths on both sides.
           const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
-          // "auto" spellings mean WordPress decides, and reports what it decided: equal by design.
-          const autoload = WORDPRESS_DECIDED_AUTOLOAD.has(trackedAutoload) ? trackedAutoload : option.autoload
-          return [name, {autoload, value: option.value}] as const
+          return [name, {autoload: option.autoload, value: option.value}] as const
         } catch (error) {
           if (!isNotFoundError(error)) throw error
           // Absent on this environment (never pushed here, or deleted there): left out of the
