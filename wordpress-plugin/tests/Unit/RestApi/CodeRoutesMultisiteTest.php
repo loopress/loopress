@@ -80,7 +80,7 @@ class CodeRoutesMultisiteTest extends TestCase
             ],
             'composer'       => [
                 'composer',
-                ['POST /composer/sync', 'POST /composer/require', 'POST /composer/remove', 'POST /composer/repair', 'POST /composer/fix-platform'],
+                ['POST /composer/sync', 'POST /composer/require', 'POST /composer/remove', 'POST /composer/repair'],
                 ['GET /composer/installed', 'GET /composer/json'],
             ],
             'snippets'       => [

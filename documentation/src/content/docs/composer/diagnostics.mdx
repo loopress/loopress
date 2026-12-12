@@ -1,30 +1,24 @@
 ---
 title: Platform Diagnostics
-description: Detect and fix PHP version mismatches before they cause Composer install failures.
+description: Detect a PHP pin higher than the server's PHP before they cause Composer install failures.
 edition: full
 ---
 
-The **Platform Diagnostics** banner appears automatically at the top of the **Loopress → Dependencies** page when an issue is detected, and stays hidden otherwise. It helps you catch PHP version mismatches before they cause packages to be installed for the wrong runtime.
+The **Platform Diagnostics** banner appears automatically at the top of the **Loopress → Dependencies** page when an issue is detected, and stays hidden otherwise. It helps you catch a PHP pin that could let in packages the server cannot run.
 
 The same checks run in WordPress's own **Tools → Site Health** screen, as the *Loopress Composer dependencies* test, so they reach admins who never open the Loopress page. Webserver issues with [single-page apps](/apps/) are reported there too, as *Loopress single-page apps*.
 
 ## What it checks
 
-### `config.platform.php` missing
+### `config.platform.php` above the server's PHP
 
-Composer uses the `config.platform.php` value in `composer.json` to decide which packages are compatible with your server. If this value is absent, Composer does not enforce PHP version constraints and may install packages that are incompatible with your actual PHP version.
+Loopress never writes `config.platform.php`: Composer runs in the site's own PHP, so without a pin it checks packages against the PHP the server really runs. A pin lower than the server's PHP is your choice (for example the lowest PHP across your environments) and is not reported. A pin **higher** than the server's PHP is: packages may be installed that need a PHP version this server does not have.
 
-**Detected issue code:** `platform_php_missing`
-
-### `config.platform.php` mismatch
-
-The platform PHP version in `wp-content/loopress/composer.json` does not match the PHP version the server is actually running. This can happen after a PHP upgrade.
-
-**Detected issue code:** `platform_php_mismatch`
+**Detected issue code:** `platform_php_above_server`
 
 **Example message:**
 
-> `config.platform.php` is 8.1 but the server is running PHP 8.2. Packages may be installed for the wrong PHP version.
+> `config.platform.php` is 8.3.0 but the server is running PHP 8.2.29. Packages may be installed that need a PHP version this server does not have.
 
 ### A library served by another plugin's copy
 
@@ -34,7 +28,7 @@ A library of your `composer.json` whose classes come from another copy, usually 
 
 ## Fixing a detected issue
 
-Click the **Set to PHP x.x.x** button in the banner. This updates `config.platform.php` in `wp-content/loopress/composer.json` to match the currently running PHP version. The button is hidden when `DISALLOW_FILE_MODS` is set, see [read-only mode](/composer/admin-ui/#production-sites-and-read-only-mode).
+`lps composer push` sends only your packages, so it never changes a pin already set on the server. Lower or remove `config.platform.php` in `wp-content/loopress/composer.json` on the server itself (edit it there, or deploy the file with your usual file deployment), then run **Repair** from the Composer admin page. Loopress does not change it for you.
 
 ## REST API
 
@@ -43,15 +37,13 @@ The diagnostics data is exposed at `GET /wp-json/loopress/v1/composer/diagnostic
 ```json
 {
   "php_version": "8.2.29",
-  "platform_php": "8.1.0",
+  "platform_php": "8.3.0",
   "issues": [
     {
-      "code": "platform_php_mismatch",
-      "message": "config.platform.php is 8.1.0 but the server is running PHP 8.2.29..."
+      "code": "platform_php_above_server",
+      "message": "config.platform.php is 8.3.0 but the server is running PHP 8.2.29..."
     }
   ],
   "collisions": []
 }
 ```
-
-The fix endpoint is `POST /wp-json/loopress/v1/composer/fix-platform`.

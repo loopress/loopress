@@ -33,48 +33,27 @@ describe('DiagnosticsBanner', () => {
         expect(container).toBeEmptyDOMElement();
     });
 
-    test('renders a warning for platform_php_mismatch', () => {
+    test('renders a warning for a pin above the server', () => {
         const data: Diagnostics = {
             php_version: '8.2.29',
-            platform_php: '8.1.0',
+            platform_php: '8.3.0',
             issues: [
                 {
-                    code: 'platform_php_mismatch',
-                    message: 'config.platform.php is 8.1.0 but the server is running PHP 8.2.29.',
+                    code: 'platform_php_above_server',
+                    message: 'config.platform.php is 8.3.0, above the server.',
                 },
             ],
         };
 
         render(<DiagnosticsBanner />, { wrapper: wrapperWithData(data) });
         expect(screen.getByText(/Platform issue detected/i)).toBeInTheDocument();
-        expect(screen.getByText(/config\.platform\.php is 8\.1\.0/i)).toBeInTheDocument();
-    });
-
-    test('shows PHP version info in the notice', () => {
-        const data: Diagnostics = {
-            php_version: '8.2.29',
-            platform_php: '8.1.0',
-            issues: [{ code: 'platform_php_mismatch', message: 'Mismatch detected.' }],
-        };
-
-        render(<DiagnosticsBanner />, { wrapper: wrapperWithData(data) });
+        expect(screen.getByText(/config\.platform\.php is 8\.3\.0/i)).toBeInTheDocument();
         expect(screen.getByText(/Running PHP 8\.2\.29/i)).toBeInTheDocument();
-        expect(screen.getByText(/composer\.json declares 8\.1\.0/i)).toBeInTheDocument();
+        expect(screen.getByText(/composer\.json declares 8\.3\.0/i)).toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
-    test('fix button is enabled', () => {
-        const data: Diagnostics = {
-            php_version: '8.2.29',
-            platform_php: '8.1.0',
-            issues: [{ code: 'platform_php_mismatch', message: 'Mismatch.' }],
-        };
-
-        render(<DiagnosticsBanner />, { wrapper: wrapperWithData(data) });
-        const button = screen.getByRole('button', { name: /Set to PHP/i });
-        expect(button).not.toBeDisabled();
-    });
-
-    test('renders a non-platform issue without the PHP fix button', () => {
+    test('renders a non-platform issue without a PHP version line', () => {
         const data: Diagnostics = {
             php_version: '8.2.29',
             platform_php: '8.2.29',
@@ -89,20 +68,6 @@ describe('DiagnosticsBanner', () => {
         render(<DiagnosticsBanner />, { wrapper: wrapperWithData(data) });
         expect(screen.getByText(/Diagnostics issue detected/i)).toBeInTheDocument();
         expect(screen.getByText(/vendor\/ is reachable over HTTP/i)).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /Set to PHP/i })).not.toBeInTheDocument();
-    });
-
-    test('renders multiple issues', () => {
-        const data: Diagnostics = {
-            php_version: '8.2.29',
-            platform_php: null,
-            issues: [
-                { code: 'platform_php_missing', message: 'config.platform.php is not set.' },
-            ],
-        };
-
-        render(<DiagnosticsBanner />, { wrapper: wrapperWithData(data) });
-        expect(screen.getByText(/Platform issue detected/i)).toBeInTheDocument();
-        expect(screen.getByText(/config\.platform\.php is not set/i)).toBeInTheDocument();
+        expect(screen.queryByText(/Running PHP/i)).not.toBeInTheDocument();
     });
 });

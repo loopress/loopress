@@ -126,7 +126,7 @@ class ComposerControllerTest extends TestCase
         Functions\when('wp_is_file_mod_allowed')->justReturn(false);
         $callbacks = $this->permissionCallbacks();
 
-        foreach (['/composer/require', '/composer/remove', '/composer/repair', '/composer/fix-platform', '/composer/sync'] as $route) {
+        foreach (['/composer/require', '/composer/remove', '/composer/repair', '/composer/sync'] as $route) {
             $this->assertInstanceOf(\WP_Error::class, $callbacks[$route](), $route);
         }
         // Read-only routes stay available, so the admin still sees what is installed.
@@ -140,7 +140,7 @@ class ComposerControllerTest extends TestCase
         Functions\when('wp_get_environment_type')->justReturn('local');
 
         $callbacks = $this->permissionCallbacks();
-        foreach (['/composer/require', '/composer/remove', '/composer/repair', '/composer/fix-platform'] as $route) {
+        foreach (['/composer/require', '/composer/remove', '/composer/repair'] as $route) {
             $this->assertTrue($callbacks[$route](), $route);
         }
     }
@@ -159,7 +159,7 @@ class ComposerControllerTest extends TestCase
         Functions\when('wp_get_environment_type')->justReturn($type);
         $callbacks = $this->permissionCallbacks();
 
-        foreach (['/composer/require', '/composer/remove', '/composer/repair', '/composer/fix-platform'] as $route) {
+        foreach (['/composer/require', '/composer/remove', '/composer/repair'] as $route) {
             $result = $callbacks[$route]();
             $this->assertInstanceOf(\WP_Error::class, $result, $route);
             $this->assertSame('loopress_composer_local_only', $result->get_error_code());
@@ -394,15 +394,5 @@ class ComposerControllerTest extends TestCase
             ->willThrowException(new \RuntimeException('Audit failed.'));
         $response = $this->controller->get_audit();
         $this->assertSame(500, $response->status);
-    }
-
-    // ── fix_platform ──────────────────────────────────────────────────────────
-
-    public function test_fix_platform_returns_200_on_success(): void
-    {
-        $this->composerService->method('fixPlatform');
-        $response = $this->controller->fix_platform();
-        $this->assertSame(200, $response->status);
-        $this->assertArrayHasKey('php_version', self::arrayAt($response->data));
     }
 }

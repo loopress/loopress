@@ -146,15 +146,12 @@ class ComposerService
         $platformPhp = LoopressEnvironment::jsonGet($json, 'config', 'platform', 'php');
         $issues      = [];
 
-        if ($platformPhp === null) {
+        // A pin lower than the server's PHP is the developer's choice (e.g. the lowest PHP across
+        // their environments) and stays silent; a higher one may let in packages the server cannot run.
+        if (is_string($platformPhp) && version_compare($platformPhp, $phpVersion, '>')) {
             $issues[] = [
-                'code'    => 'platform_php_missing',
-                'message' => "config.platform.php is not set. Composer will not enforce PHP version constraints, which can lead to installing packages incompatible with PHP {$phpVersion}.",
-            ];
-        } elseif ($platformPhp !== $phpVersion) {
-            $issues[] = [
-                'code'    => 'platform_php_mismatch',
-                'message' => 'config.platform.php is ' . Narrow::string($platformPhp) . " but the server is running PHP {$phpVersion}. Packages may be installed for the wrong PHP version.",
+                'code'    => 'platform_php_above_server',
+                'message' => "config.platform.php is {$platformPhp} but the server is running PHP {$phpVersion}. Packages may be installed that need a PHP version this server does not have.",
             ];
         }
 
@@ -312,12 +309,6 @@ class ComposerService
         }
 
         return Narrow::map($data);
-    }
-
-    public function fixPlatform(): void
-    {
-        $json = $this->environment->readComposerJson();
-        $this->environment->writeComposerJson(LoopressEnvironment::jsonSet($json, PHP_VERSION, 'config', 'platform', 'php'));
     }
 
     public function getJson(): ?string
