@@ -64,7 +64,7 @@ snippets/
 | `type` | Snippet type: `php`, `css`, `js`, `html`, or `text`. |
 | `tags` | Array of tag strings. |
 | `active` | Whether the snippet is active (`true` / `false`). A snippet pushed without a sidecar is created inactive, so set `"active": true` for it to run. |
-| `location` | Where the snippet runs: `everywhere`, `frontend`, `admin`, `header`, `body`, `footer` or `once`. Which values work depends on the snippet plugin and the snippet type. Written on every pull. A WPCode location with no equivalent here (before the content, after a paragraph, a WooCommerce hook...) is not pulled: the pull names the snippet and its location, so a push never moves it. |
+| `location` | Where the snippet runs: `everywhere`, `frontend`, `admin`, `header`, `body`, `footer` or `once`. Which values work depends on the snippet plugin and the snippet type. Written on every pull. A WPCode location with no equivalent here (before the content, after a paragraph, a WooCommerce hook...) is not pulled: the pull names the snippet and its location, so a push never moves it, and `lps diff` leaves it out. |
 | `insertMethod` | `auto` (the default) or `shortcode`. |
 | `priority` | Execution priority, lower runs earlier. `10` by default. |
 | `shortcodeAttributes` | Attribute names the snippet's shortcode accepts, when `insertMethod` is `shortcode`. |

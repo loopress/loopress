@@ -78,6 +78,14 @@ describe('resource-state providers', () => {
       expect(isEmptyDiff(diff)).toBe(true)
     })
 
+    it('leaves out a site snippet whose location snippet pull refuses', async () => {
+      const remote = fakeWp({'loopress/v1/snippets': [{active: false, code: '<p>x</p>', id: 5, location: 'after_paragraph', name: 'P', type: 'html'}]})
+
+      const diff = compareStates(await snippetProvider.remote(remote, noWarn, dir), await snippetProvider.local(dir, noWarn), labels)
+
+      expect(isEmptyDiff(diff)).toBe(true)
+    })
+
     it('flags a real code change', async () => {
       const remote = fakeWp({'loopress/v1/snippets': [{active: true, code: 'return 1;', id: 7, name: 'T', type: 'php'}]})
       writeFileSync(join(dir, '7-t.php'), '<?php\n\nreturn 2;')

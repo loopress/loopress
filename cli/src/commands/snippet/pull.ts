@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {LoopressCommand} from '../../lib/base.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {buildMetaFile, buildSnippetFile, normalizeSnippet, parseLocation, SNIPPETS_ENDPOINT, type SnippetType} from '../../utils/snippet-format.js'
+import {buildMetaFile, buildSnippetFile, normalizeSnippet, SNIPPETS_ENDPOINT, type SnippetType, unsupportedLocation} from '../../utils/snippet-format.js'
 import {toSlug} from '../../utils/to-slug.js'
 
 const EXTENSIONS: Record<SnippetType, string> = {
@@ -53,13 +53,12 @@ export default class Pull extends LoopressCommand {
     const remoteList = await this.wp.get<Array<Record<string, unknown>>>(SNIPPETS_ENDPOINT)
     const snippets = remoteList.map((r) => normalizeSnippet(r))
     const named = snippets.filter((snippet) => snippet.name.trim())
-    // A location the snippet plugin has but Loopress can't express (WPCode's "before content",
-    // its WooCommerce hooks...): written to disk as the type's default, the next push would move
-    // the snippet there. Refused instead, with the location named.
+    // Refused, with the location named, see unsupportedLocation().
     const unsupported = new Map(
-      remoteList.flatMap((r) =>
-        typeof r.location === 'string' && r.location !== '' && parseLocation(r.location) === null ? [[Number(r.id), r.location] as const] : [],
-      ),
+      remoteList.flatMap((r) => {
+        const location = unsupportedLocation(r)
+        return location === null ? [] : [[Number(r.id), location] as const]
+      }),
     )
     const pullable = named.filter((snippet) => !unsupported.has(snippet.id))
     const skipped = snippets.length - pullable.length
