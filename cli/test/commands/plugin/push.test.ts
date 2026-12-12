@@ -8,6 +8,8 @@ import {confirmUninstall} from '../../../src/lib/interactive.js'
 import {readSnapshot} from '../../../src/lib/snapshot-store.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
+import {lockManaging} from '../../helpers/composer-lock.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
@@ -37,7 +39,7 @@ function make(config: LoopressLocalConfig, argv: string[] = [], envName = 'produ
   const put = vi.fn().mockResolvedValue({})
   const del = vi.fn().mockResolvedValue({})
   // 404 on the instance lock = nothing managed yet.
-  const lock404 = new Error('nf', {cause: {response: {statusCode: 404}}})
+  const lock404 = notFoundError()
   get.mockImplementation(async (path: string) => {
     if (path === 'loopress/v1/composer/lock') throw lock404
     return []
@@ -73,7 +75,7 @@ describe('plugin push', () => {
     {get, post}: Pick<ReturnType<typeof make>, 'get' | 'post'>,
     plugins: {after: unknown[]; before: unknown[]; locked: string[]},
   ) {
-    const composerLock = JSON.stringify({packages: plugins.locked.map((name) => ({name: `wpackagist-plugin/${name}`}))})
+    const composerLock = lockManaging('plugin', ...plugins.locked)
     get.mockImplementation(async (path: string) => {
       if (path === 'loopress/v1/composer/lock') return {composerLock}
       return post.mock.calls.length > 0 ? plugins.after : plugins.before
@@ -183,7 +185,7 @@ describe('plugin push', () => {
   it('refuses to take over an unmanaged plugin folder without --force', async () => {
     const {cmd, get} = make({plugins: {woocommerce: '9.4.2'}})
     get.mockImplementation(async (path: string) => {
-      if (path === 'loopress/v1/composer/lock') throw new Error('nf', {cause: {response: {statusCode: 404}}})
+      if (path === 'loopress/v1/composer/lock') throw notFoundError()
       return [native('woocommerce', '9.4.2')]
     })
 
@@ -353,7 +355,7 @@ describe('plugin push', () => {
     const {cmd, get, put} = make({plugins: {akismet: '5.3.3'}})
     let pluginsCalls = 0
     get.mockImplementation(async (path: string) => {
-      if (path === 'loopress/v1/composer/lock') throw new Error('nf', {cause: {response: {statusCode: 404}}})
+      if (path === 'loopress/v1/composer/lock') throw notFoundError()
       pluginsCalls += 1
       // Not installed yet on the pre-sync fetch; present (inactive) once sync() installs it.
       return pluginsCalls === 1 ? [] : [native('akismet', '5.3.3', 'inactive')]
@@ -439,9 +441,6 @@ describe('plugin push', () => {
   })
 
   describe('plan, prune, removal and sync edge cases', () => {
-    const lockOf = (...slugs: string[]) =>
-      JSON.stringify({packages: slugs.map((slug) => ({name: `wpackagist-plugin/${slug}`}))})
-
     beforeEach(() => {
       vi.mocked(confirmUninstall).mockReset().mockResolvedValue(true)
     })
@@ -454,7 +453,7 @@ describe('plugin push', () => {
       const {cmd, get, logs, post} = make({plugins: {akismet: '5.3.3', hello: '1.0.0', woocommerce: '9.4.2'}})
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockOf('hello', 'woocommerce', 'jetpack')}
+          ? {composerLock: lockManaging('plugin', 'hello', 'woocommerce', 'jetpack')}
           : [native('hello', '1.0.0', 'inactive'), native('woocommerce', '9.3.0'), native('jetpack', '1.0.0')],
       )
       // No `removed` in the response: falls back to the uninstalls the plan previewed.
@@ -496,7 +495,7 @@ describe('plugin push', () => {
       const {cmd, get, post} = make({plugins: {akismet: '5.3.3'}})
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockOf('akismet', 'jetpack')}
+          ? {composerLock: lockManaging('plugin', 'akismet', 'jetpack')}
           : [native('akismet', '5.3.3')],
       )
       post.mockResolvedValue({...SYNC_OK, removed: ['jetpack', 'other']})
@@ -521,7 +520,7 @@ describe('plugin push', () => {
       const {cmd, get, post, put} = make({plugins: {akismet: '5.3.3'}})
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockOf('akismet', 'jetpack')}
+          ? {composerLock: lockManaging('plugin', 'akismet', 'jetpack')}
           : [native('akismet', '5.3.3'), native('jetpack')],
       )
 
@@ -543,7 +542,7 @@ describe('plugin push', () => {
       const {cmd, get, logs, post, put} = make({plugins: {akismet: '5.3.3'}}, ['--prune'])
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockOf('akismet')}
+          ? {composerLock: lockManaging('plugin', 'akismet')}
           : [native('akismet', '5.3.3'), native('hello', '1.0.0'), native('dormant', '1.0.0', 'inactive')],
       )
 
@@ -560,7 +559,7 @@ describe('plugin push', () => {
       const {cmd, get, logs, put} = make({plugins: {akismet: '5.3.3'}}, ['--prune'])
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockOf('akismet')}
+          ? {composerLock: lockManaging('plugin', 'akismet')}
           : [native('akismet', '5.3.3'), native('hello'), native('acf-pro'), native('flaky')],
       )
       requestPluginInfo.mockImplementation(async (slug: string) => {
@@ -587,7 +586,7 @@ describe('plugin push', () => {
       const {cmd, get, logs, post} = make({plugins: {akismet: '5.3.3'}})
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockOf('akismet')}
+          ? {composerLock: lockManaging('plugin', 'akismet')}
           : [native('akismet', '5.3.3'), native('hello', '1.0.0')],
       )
 
@@ -610,7 +609,7 @@ describe('plugin push', () => {
     it('still syncs a manifest pinned to "latest" that shows no drift, to pick up a newer release', async () => {
       const {cmd, get, logs, post} = make({plugins: {akismet: 'latest'}})
       get.mockImplementation(async (path: string) =>
-        path === 'loopress/v1/composer/lock' ? {composerLock: lockOf('akismet')} : [native('akismet', '5.3.3')],
+        path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('plugin', 'akismet')} : [native('akismet', '5.3.3')],
       )
 
       const result = await cmd.run()
@@ -632,7 +631,7 @@ describe('plugin push', () => {
       const {cmd, get, logs} = make({plugins: {woocommerce: '9.4.2'}}, ['--force'])
       ;(cmd as unknown as {dryRun: boolean}).dryRun = true
       get.mockImplementation(async (path: string) =>
-        path === 'loopress/v1/composer/lock' ? {composerLock: lockOf()} : [native('woocommerce', '9.4.2')],
+        path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('plugin')} : [native('woocommerce', '9.4.2')],
       )
 
       const result = await cmd.run()
@@ -647,7 +646,7 @@ describe('plugin push', () => {
       const {cmd, get} = make({plugins: {akismet: '5.3.3', woocommerce: '9.4.2'}})
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockOf()}
+          ? {composerLock: lockManaging('plugin')}
           : [native('woocommerce', '9.4.2'), native('akismet', '5.0.0')],
       )
 
@@ -659,7 +658,7 @@ describe('plugin push', () => {
     it('names the downgrade in the refusal', async () => {
       const {cmd, get} = make({plugins: {woocommerce: '9.4.2'}})
       get.mockImplementation(async (path: string) =>
-        path === 'loopress/v1/composer/lock' ? {composerLock: lockOf('woocommerce')} : [native('woocommerce', '9.5.0')],
+        path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('plugin', 'woocommerce')} : [native('woocommerce', '9.5.0')],
       )
 
       await expect(cmd.run()).rejects.toThrow(
@@ -671,7 +670,7 @@ describe('plugin push', () => {
       const {cmd, get} = make({plugins: {akismet: '5.0.0', woocommerce: '9.4.2'}})
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockOf('woocommerce', 'akismet')}
+          ? {composerLock: lockManaging('plugin', 'woocommerce', 'akismet')}
           : [native('woocommerce', '9.5.0'), native('akismet', '5.3.3')],
       )
 
@@ -681,7 +680,7 @@ describe('plugin push', () => {
     it('lets a downgrade through with --force', async () => {
       const {cmd, get, post} = make({plugins: {woocommerce: '9.4.2'}}, ['--force'])
       get.mockImplementation(async (path: string) =>
-        path === 'loopress/v1/composer/lock' ? {composerLock: lockOf('woocommerce')} : [native('woocommerce', '9.5.0')],
+        path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('plugin', 'woocommerce')} : [native('woocommerce', '9.5.0')],
       )
 
       await cmd.run()

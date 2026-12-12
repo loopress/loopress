@@ -1,5 +1,4 @@
 import {Buffer} from 'node:buffer'
-import {createHash} from 'node:crypto'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -10,16 +9,15 @@ import Rollback from '../../../src/commands/app/rollback.js'
 import {type LoopressCommand} from '../../../src/lib/base.js'
 import {type CommandClass} from '../../../src/lib/php-files-command.js'
 import {type RollbackResult} from '../../../src/lib/rollback-command.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
+import {sha256} from '../../helpers/sha256.js'
 
 vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => false}))
 
 type Manifest = {buildId: string; files: Array<{path: string; sha256: string; size: number}>; name: string}
 type Site = {disk: Record<string, Record<string, string>>; records: Record<string, Manifest & {committed?: false; previous: string[]}>}
-
-const notFound = new Error('not found', {cause: {response: {statusCode: 404}}})
-const sha256 = (content: string): string => createHash('sha256').update(content).digest('hex')
 
 // A fake AppsController: a commit needs every file uploaded with its hash, keeps the files of
 // the manifest and of the previous build, removes the rest.
@@ -30,12 +28,12 @@ function fakeSite(site: Site) {
     const asset = /^loopress\/v1\/apps\/([^/]+)\/asset\?path=(.+)$/u.exec(endpoint)
     if (asset) {
       const content = site.disk[asset[1] ?? '']?.[decodeURIComponent(asset[2] ?? '')]
-      if (content === undefined) throw notFound
+      if (content === undefined) throw notFoundError()
       return {content: Buffer.from(content).toString('base64')}
     }
 
     const record = site.records[route(endpoint)[1] ?? '']
-    if (!record || record.committed === false) throw notFound
+    if (!record || record.committed === false) throw notFoundError()
     const {buildId, files, name} = record
     return {buildId, crossOrigin: null, entry: {scripts: [], styles: []}, files: structuredClone(files), mountSelector: null, name, routing: 'hash'}
   })

@@ -11,6 +11,7 @@ import {type EnvironmentConfig} from '../../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
+import {readJson} from '../../../helpers/read-json.js'
 
 type PullInternals = {
   dryRun: boolean
@@ -57,7 +58,7 @@ describe('theme pull', () => {
     await cmd.run()
 
     expect(get).toHaveBeenCalledWith('wp/v2/themes')
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes).toEqual({generatepress: '3.4.0'})
     expect(logs.log).toHaveBeenCalledWith('Wrote 1 themes to loopress.json')
   })
@@ -68,7 +69,7 @@ describe('theme pull', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes).toEqual({twentytwentyfive: '1.5'})
     expect(logs.log).toHaveBeenCalledWith('  - Skipped: twentytwentyfive-loopress (no version to pin)')
   })
@@ -81,7 +82,7 @@ describe('theme pull', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes).toEqual({astra: '4.1.0'})
     expect(await readFile(join(dir, 'composer.json'), 'utf8')).toBe(composerJson)
   })
@@ -92,7 +93,7 @@ describe('theme pull', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes).toEqual({astra: '4.0.0', generatepress: '3.4.0'})
   })
 
@@ -103,7 +104,7 @@ describe('theme pull', () => {
     await cmd.run()
 
     expect(logs.log).toHaveBeenCalledWith('  ~ Updated: generatepress 3.3.0 → 3.4.0')
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes).toEqual({generatepress: '3.4.0'})
   })
 

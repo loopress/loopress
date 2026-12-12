@@ -7,6 +7,7 @@ import Push from '../../../src/commands/acf/push.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {acfEndpoint} from '../../../src/utils/acf-format.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
@@ -22,10 +23,6 @@ type PushWithPushObject = {
 }
 
 // Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
-function notFoundError(): Error {
-  return new Error('not found', {cause: {response: {statusCode: 404}}})
-}
-
 async function loadObjects(dir: string): Promise<Array<Record<string, unknown>>> {
   const cmd = new Push([], fakeOclifConfig)
   silenceLogs(cmd)

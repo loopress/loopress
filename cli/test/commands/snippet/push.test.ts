@@ -15,6 +15,7 @@ import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type Snippet} from '../../../src/types/snippet.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {SNIPPETS_ENDPOINT} from '../../../src/utils/snippet-format.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
@@ -42,10 +43,6 @@ type PushWithPushSnippet = {
 // Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
 function byName(a: string, b: string): number {
   return a.localeCompare(b)
-}
-
-function notFoundError(): Error {
-  return new Error('not found', {cause: {response: {statusCode: 404}}})
 }
 
 describe('snippet push', () => {
@@ -605,6 +602,25 @@ describe('snippet push', () => {
 
       expect(await cmd.pushSnippet({...mine, name: 'Allow smilies', path: join(dir, '3-mine.php')})).toBe(3)
       expect(put).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/3`, expect.objectContaining({name: 'Allow smilies'}))
+    })
+
+    it('refuses to move a snippet out of a site location snippet pull refuses, unless --overwrite', async () => {
+      const {cmd, put} = make(false)
+      ;(cmd as unknown as {wpClient: {get: ReturnType<typeof vi.fn>}}).wpClient.get.mockResolvedValue({
+        id: 3,
+        location: 'before_content',
+        name: 'Mine',
+        revision: 'r',
+      })
+
+      await expect(cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).rejects.toThrow(
+        '3-mine.php: snippet 3 is at "before_content" on this site, a location with no Loopress equivalent: pushing would move it to "everywhere". Pass --overwrite to move it anyway.',
+      )
+      expect(put).not.toHaveBeenCalled()
+
+      Object.assign(cmd, {overwrite: true})
+      expect(await cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).toBe(3)
+      expect(put).toHaveBeenCalled()
     })
 
     it('returns the known id on a dry run without a task to report to', async () => {

@@ -26,7 +26,7 @@ export async function loginToWpAdmin(page: Page, wp: WpCredentials): Promise<voi
   await page.waitForURL((url) => !url.pathname.endsWith('/wp-login.php') || url.searchParams.has('action'), {timeout: 15_000}).catch(() => {})
   if (await adminBar.isVisible()) return
   // Logged in, but the first admin page after a plugin's activation can be that plugin's own
-  // full-screen welcome or setup wizard, with no admin bar (setup-ci activates several with
+  // full-screen welcome or setup wizard, with no admin bar (the CI job activates several with
   // wp-cli, which leaves their one-shot redirect pending for the first browser visit). That
   // made the first test of a shard fail and pass on retry. The redirect only fires once, so
   // load a plain admin page instead. A real login failure is still on the login form.
@@ -39,7 +39,7 @@ export async function loginToWpAdmin(page: Page, wp: WpCredentials): Promise<voi
 
 // RequestUtils.activatePlugin/deactivatePlugin key plugins by a kebab-cased `Plugin Name:`
 // header (see its getPluginsMap(), paramCase(plugin.name)), not the wp.org install slug
-// setup-ci/scripts/setup-wordpress.sh installs these under. The two only coincide when a
+// the CI job (.github/workflows/ci.yml) installs these under. The two only coincide when a
 // plugin's display name happens to equal its slug (advanced-custom-fields, code-snippets);
 // these three don't (checked against the actual headers on the QA WP instance).
 const PLUGIN_NAME_SLUGS: Record<string, string> = {
@@ -58,7 +58,7 @@ const PLUGIN_NAME_SLUGS: Record<string, string> = {
 // its nonce/cookie auth must never leak into a REST assertion.
 //
 // Takes the real wp.org install slug (matching `wp plugin install <slug>` in
-// setup-wordpress.sh), translating to whatever RequestUtils itself needs internally, so every
+// ci.yml), translating to whatever RequestUtils itself needs internally, so every
 // call site can keep using the slug a reader actually recognizes.
 export async function setPluginActive(requestUtils: RequestUtils, slug: string, active: boolean): Promise<void> {
   const nameSlug = PLUGIN_NAME_SLUGS[slug] ?? slug

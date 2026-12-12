@@ -7,6 +7,8 @@ import Push from '../../../../src/commands/theme/version/push.js'
 import {confirmUninstall} from '../../../../src/lib/interactive.js'
 import {type EnvironmentConfig} from '../../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../../src/utils/loopress-config.js'
+import {lockManaging} from '../../../helpers/composer-lock.js'
+import {notFoundError} from '../../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
 
@@ -31,7 +33,7 @@ function make(config: LoopressLocalConfig, argv: string[] = []) {
   const logs = silenceLogs(cmd)
   const get = vi.fn()
   const post = vi.fn().mockResolvedValue(SYNC_OK)
-  const lock404 = new Error('nf', {cause: {response: {statusCode: 404}}})
+  const lock404 = notFoundError()
   get.mockImplementation(async (path: string) => {
     if (path === 'loopress/v1/composer/lock') throw lock404
     return []
@@ -45,10 +47,6 @@ const native = (slug: string, version = '1.0.0', status: 'active' | 'inactive' =
   stylesheet: slug,
   version,
 })
-
-function lockManaging(...slugs: string[]): string {
-  return JSON.stringify({packages: slugs.map((slug) => ({name: `wpackagist-theme/${slug}`}))})
-}
 
 describe('theme push', () => {
   let dir: string
@@ -79,7 +77,7 @@ describe('theme push', () => {
   it('reports clean and posts nothing when the manifest matches a managed site', async () => {
     const {cmd, get, post} = make({themes: {astra: '4.0.0'}})
     get.mockImplementation(async (path: string) =>
-      path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('astra')} : [native('astra', '4.0.0')],
+      path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('theme', 'astra')} : [native('astra', '4.0.0')],
     )
 
     const result = await cmd.run()
@@ -100,7 +98,7 @@ describe('theme push', () => {
   it('refuses a downgrade without --force', async () => {
     const {cmd, get} = make({themes: {astra: '4.0.0'}})
     get.mockImplementation(async (path: string) =>
-      path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('astra')} : [native('astra', '4.1.0')],
+      path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('theme', 'astra')} : [native('astra', '4.1.0')],
     )
 
     await expect(cmd.run()).rejects.toThrow(/downgrade/u)
@@ -112,7 +110,7 @@ describe('theme push', () => {
     const {cmd, get} = make({themes: {generatepress: '3.4.0'}})
     get.mockImplementation(async (path: string) =>
       path === 'loopress/v1/composer/lock'
-        ? {composerLock: lockManaging('astra', 'generatepress')}
+        ? {composerLock: lockManaging('theme', 'astra', 'generatepress')}
         : [native('astra', '4.0.0', 'active'), native('generatepress', '3.4.0')],
     )
 
@@ -158,7 +156,7 @@ describe('theme push', () => {
     const {cmd, get, post} = make({themes: {generatepress: '3.4.0'}})
     get.mockImplementation(async (path: string) =>
       path === 'loopress/v1/composer/lock'
-        ? {composerLock: lockManaging('astra', 'generatepress')}
+        ? {composerLock: lockManaging('theme', 'astra', 'generatepress')}
         : [native('astra', '4.0.0', 'inactive'), native('generatepress', '3.4.0')],
     )
 
@@ -203,7 +201,7 @@ describe('theme push', () => {
   it('still refreshes when only a "latest" pin exists (no other drift)', async () => {
     const {cmd, get, logs, post} = make({themes: {astra: 'latest'}})
     get.mockImplementation(async (path: string) =>
-      path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('astra')} : [native('astra', '4.0.0')],
+      path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('theme', 'astra')} : [native('astra', '4.0.0')],
     )
 
     await cmd.run()
@@ -221,7 +219,7 @@ describe('theme push', () => {
       const {cmd, get, logs, post} = make({themes: {astra: '4.1.0', kadence: '1.0.0', neve: '3.0.0'}}, ['--force'])
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockManaging('astra', 'twentytwenty')}
+          ? {composerLock: lockManaging('theme', 'astra', 'twentytwenty')}
           : [native('astra', '4.0.0'), native('twentytwenty'), native('neve', '3.0.0')],
       )
       // No `removed` in the response: falls back to the uninstalls the plan previewed.
@@ -259,7 +257,7 @@ describe('theme push', () => {
     it('says everything is clean without the "latest" refresh line when there is nothing to do', async () => {
       const {cmd, get, logs, post} = make({themes: {astra: '4.0.0'}})
       get.mockImplementation(async (path: string) =>
-        path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('astra')} : [native('astra', '4.0.0')],
+        path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('theme', 'astra')} : [native('astra', '4.0.0')],
       )
 
       const result = await cmd.run()
@@ -280,7 +278,7 @@ describe('theme push', () => {
     it('names every colliding theme and its version in the refusal', async () => {
       const {cmd, get} = make({themes: {astra: '4.0.0'}})
       get.mockImplementation(async (path: string) =>
-        path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging()} : [native('astra', '3.9.0')],
+        path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('theme')} : [native('astra', '3.9.0')],
       )
 
       await expect(cmd.run()).rejects.toThrow(
@@ -293,7 +291,7 @@ describe('theme push', () => {
       const forced = make({themes: {astra: '4.0.0'}}, ['--force'])
       for (const {get} of [refused, forced]) {
         get.mockImplementation(async (path: string) =>
-          path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('astra')} : [native('astra', '4.1.0')],
+          path === 'loopress/v1/composer/lock' ? {composerLock: lockManaging('theme', 'astra')} : [native('astra', '4.1.0')],
         )
       }
 
@@ -312,7 +310,7 @@ describe('theme push', () => {
       const {cmd, get} = make({themes: {astra: '4.0.0'}})
       get.mockImplementation(async (path: string) =>
         path === 'loopress/v1/composer/lock'
-          ? {composerLock: lockManaging('astra', 'twentytwenty')}
+          ? {composerLock: lockManaging('theme', 'astra', 'twentytwenty')}
           : [native('astra', '4.0.0'), native('twentytwenty', '1.0.0', 'active')],
       )
 

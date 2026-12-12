@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {findOrphanedFiles, findUnpushedFiles, numericPrefixKey} from '../../src/lib/find-orphaned-files.js'
 import {readLastSeen, writeLastSeen} from '../../src/lib/last-seen.js'
+import {readJson} from '../helpers/read-json.js'
 
 describe('last seen', () => {
   let dir: string
@@ -101,7 +102,7 @@ describe('last seen', () => {
   it('records an empty state when a scoped write has none', async () => {
     await writeLastSeen(dir, 'acf', 'staging', {keys: ['group/a'], scope: 'group/'})
 
-    const raw = JSON.parse(readFileSync(join(dir, '.loopress', 'last-seen', 'acf', 'staging.json'), 'utf8')) as {state?: unknown}
+    const raw = readJson(dir, '.loopress', 'last-seen', 'acf', 'staging.json') as {state?: unknown}
     expect(raw.state).toEqual({})
     expect((await readLastSeen(dir, 'acf', 'staging'))?.state).toEqual(new Map())
   })

@@ -17,7 +17,7 @@ import {type LoopressSnippetMetadata} from '../../types/snippet.generated.js'
 import {type Snippet} from '../../types/snippet.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
-import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag} from '../../utils/snippet-format.js'
+import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../../utils/snippet-format.js'
 import {toSlug} from '../../utils/to-slug.js'
 
 type PushedSnippet = {
@@ -107,9 +107,33 @@ export default class Push extends PushCommand {
     return {pruned, pushed, status: 'success'}
   }
 
-  private async currentSnippet(id: number): Promise<ReturnType<typeof normalizeSnippet> | undefined> {
+  // The site's snippet at a sidecar id, checked before writing over it. Returns its revision.
+  private async checkSiteSnippet(snippet: Snippet, id: number): Promise<string | undefined> {
+    const raw = await this.currentSnippet(id)
+    const current = raw === undefined ? undefined : normalizeSnippet(raw)
+    // A location snippet pull refuses reads back as the type's default, so the drift check
+    // can't see it: refuse here rather than move the snippet out of it.
+    const siteLocation = raw === undefined ? null : unsupportedLocation(raw)
+    if (siteLocation !== null && !this.overwrite) {
+      throw new Error(
+        `${basename(snippet.path)}: snippet ${id} is at "${siteLocation}" on this site, a location with no Loopress equivalent: pushing would move it to "${snippet.location}". ` +
+          'Pass --overwrite to move it anyway.',
+      )
+    }
+
+    if (current !== undefined && this.idsUnverified && current.name !== snippet.name) {
+      throw new Error(
+        `${basename(snippet.path)} has id ${id}, but snippet ${id} on this site is "${current.name}", not "${snippet.name}": the id may come from another site. ` +
+          'Pass --overwrite to replace it anyway.',
+      )
+    }
+
+    return current?.revision
+  }
+
+  private async currentSnippet(id: number): Promise<Record<string, unknown> | undefined> {
     try {
-      return normalizeSnippet(await this.wp.get<Record<string, unknown>>(`${SNIPPETS_ENDPOINT}/${id}`))
+      return await this.wp.get<Record<string, unknown>>(`${SNIPPETS_ENDPOINT}/${id}`)
     } catch (error) {
       if (isNotFoundError(error)) return undefined
       throw error
@@ -239,15 +263,8 @@ export default class Push extends PushCommand {
       // create would be meaningless there.
       let putPayload: Record<string, unknown> = payload
       if (snippet.id !== undefined) {
-        const current = await this.currentSnippet(snippet.id)
-        if (current !== undefined && this.idsUnverified && current.name !== snippet.name) {
-          throw new Error(
-            `${basename(snippet.path)} has id ${snippet.id}, but snippet ${snippet.id} on this site is "${current.name}", not "${snippet.name}": the id may come from another site. ` +
-              'Pass --overwrite to replace it anyway.',
-          )
-        }
-
-        if (current?.revision !== undefined) putPayload = {...payload, expectedRevision: current.revision}
+        const revision = await this.checkSiteSnippet(snippet, snippet.id)
+        if (revision !== undefined) putPayload = {...payload, expectedRevision: revision}
       }
 
       // The id recorded locally may not exist on this site (e.g. a fresh install): putOrCreate

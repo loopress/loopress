@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Add from '../../../src/commands/option/add.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
@@ -21,10 +22,6 @@ function makeCmd(argv: string[]) {
   const internals = cmd as unknown as AddInternals
   internals.siteConfig = makeEnv('staging', 'https://staging.acme.com')
   return {cmd, internals, logs}
-}
-
-function notFound(): Error {
-  return new Error('Not Found', {cause: {response: {statusCode: 404}}})
 }
 
 describe('option add', () => {
@@ -106,7 +103,7 @@ describe('option add', () => {
 
   it('errors clearly when the option does not exist on the site', async () => {
     const {cmd, internals} = makeCmd(['does_not_exist', '--path', dir])
-    const get = vi.fn().mockRejectedValueOnce(notFound())
+    const get = vi.fn().mockRejectedValueOnce(notFoundError())
     internals.wpClient = {get}
 
     await expect(cmd.run()).rejects.toThrow('was not found')
@@ -142,7 +139,7 @@ describe('option add', () => {
     dry.internals.dryRun = true
     dry.internals.wpClient = {get: vi.fn().mockResolvedValueOnce({autoload: 'yes', name: 'blogname', value: 'Hello'})}
     const missing = makeCmd(['nope', '--path', dir])
-    missing.internals.wpClient = {get: vi.fn().mockRejectedValueOnce(notFound())}
+    missing.internals.wpClient = {get: vi.fn().mockRejectedValueOnce(notFoundError())}
 
     await dry.cmd.run()
 

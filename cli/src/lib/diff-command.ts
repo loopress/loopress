@@ -51,6 +51,8 @@ export type DiffTarget = {
   // A site-only id whose file would sit under an excluded path: held back too, not removed.
   isHeldBack?: ((id: string) => boolean) | undefined
   left: () => Promise<ResourceState>
+  // Set when `right` is the local files: reads them like the site's where the files leave a decision to the site.
+  matchSite?: ((local: ResourceState, remote: ResourceState) => ResourceState) | undefined
   resource: string
   right: () => Promise<ResourceState>
   // The project doesn't use this resource and a site can't hold it (no plugin for it, or a
@@ -137,6 +139,8 @@ export abstract class DiffCommand extends LoopressCommand {
       left: async () => provider.remote(wp, sides.warn, dir),
       resource: provider.resource,
       right: againstWp ? async () => provider.remote(againstWp, sides.warn, dir) : async () => provider.local(dir, sides.warn, wp),
+      // Local files against the site only: two sites compare what each one reports.
+      matchSite: againstWp ? undefined : provider.matchSite?.bind(provider),
       title: provider.title,
     }
   }
@@ -276,7 +280,7 @@ export abstract class DiffCommand extends LoopressCommand {
       // that file, held back when the local one differs.
       const heldBackFiles = fullState ? rightState.keys().filter((id) => fullState.has(id) && !isDeepStrictEqual(fullState.get(id), rightState.get(id))).toArray() : []
       const heldBack = [...heldBackItems, ...heldBackFiles].toSorted((a, b) => a.localeCompare(b))
-      const stateDiff = compareStates(leftState, rightState, {left: sides.leftLabel, right: sides.rightLabel})
+      const stateDiff = compareStates(leftState, target.matchSite?.(rightState, leftState) ?? rightState, {left: sides.leftLabel, right: sides.rightLabel})
       return {
         drift: !isEmptyDiff(stateDiff),
         json: {added: stateDiff.added, changed: stateDiff.changed, removed: stateDiff.removed, ...(heldBack.length > 0 && {heldBack})},

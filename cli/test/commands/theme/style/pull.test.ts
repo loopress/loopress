@@ -1,5 +1,4 @@
 import {existsSync, mkdtempSync, rmSync} from 'node:fs'
-import {readFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -9,6 +8,7 @@ import {type EnvironmentConfig} from '../../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
+import {readJson} from '../../../helpers/read-json.js'
 
 type PullInternals = {
   dryRun: boolean
@@ -59,7 +59,7 @@ describe('theme style pull', () => {
 
     await cmd.run()
 
-    const written = JSON.parse(await readFile(join(dir, 'theme', 'twentytwentyfour-global-styles.json'), 'utf8'))
+    const written = readJson(dir, 'theme', 'twentytwentyfour-global-styles.json')
     expect(written).toEqual({settings: {color: {palette: []}}, styles: {}})
   })
 
@@ -95,7 +95,7 @@ describe('theme style pull', () => {
 
     await cmd.run()
 
-    const written = JSON.parse(await readFile(join(dir, 'theme', 'twentytwentyfour-global-styles.json'), 'utf8'))
+    const written = readJson(dir, 'theme', 'twentytwentyfour-global-styles.json')
     expect(written).toEqual({settings: {}, styles: {}})
   })
 })

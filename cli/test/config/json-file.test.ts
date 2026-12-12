@@ -1,9 +1,10 @@
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
 import {readJsonFile, writeJsonFileAtomic} from '../../src/config/json-file.js'
+import {readJson} from '../helpers/read-json.js'
 
 describe('json-file', () => {
   let dir: string
@@ -25,7 +26,7 @@ describe('json-file', () => {
       // The permission bits are the mode's last three octal digits.
       const mode = statSync(filePath).mode % 0o1000
       expect(mode).toBe(0o600)
-      expect(JSON.parse(readFileSync(filePath, 'utf8'))).toEqual({token: 'secret'})
+      expect(readJson(filePath)).toEqual({token: 'secret'})
     })
   })
 

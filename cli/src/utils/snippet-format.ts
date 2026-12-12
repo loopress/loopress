@@ -49,6 +49,13 @@ export function parseLocation(raw: unknown): null | SnippetLocation {
   return isOneOf(VALID_LOCATIONS, value) ? value : null
 }
 
+// A location the snippet plugin has but Loopress can't express (WPCode's "before content", its
+// WooCommerce hooks...), which the plugin reports as is. Such a snippet is left out of a pull and
+// of a diff: written to disk as the type's default location, the next push would move it there.
+export function unsupportedLocation(raw: Record<string, unknown>): null | string {
+  return typeof raw.location === 'string' && raw.location !== '' && parseLocation(raw.location) === null ? raw.location : null
+}
+
 export function parseInsertMethod(raw: unknown): null | SnippetInsertMethod {
   return raw === 'auto' || raw === 'shortcode' ? raw : null
 }
