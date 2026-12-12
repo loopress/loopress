@@ -81,7 +81,8 @@ export default class Add extends LoopressCommand {
 
   // The value just read joins the baseline of the push's outside-edits guard, so a push of the
   // newly tracked option is not taken for an overwrite of a change made outside Loopress. Added
-  // to the baseline that guard would use (what this machine last saw, else the latest snapshot),
+  // to the baseline that guard would use (the newer of what this machine last saw and the latest
+  // snapshot),
   // the other options keep theirs. With no baseline at all, nothing is recorded: the guard then
   // reads the site's push log. Best effort: a failure only warns.
   private async recordAdded(name: string, remote: RemoteOption): Promise<void> {
@@ -89,13 +90,15 @@ export default class Add extends LoopressCommand {
     const environment = this.siteConfig.name
     try {
       const lastSeen = await readLastSeen(rootDir, 'option', environment)
-      let state = lastSeen?.state
-      let keys = lastSeen?.keys
+      const snapshot = await readSnapshotWithSite(this.siteSnapshots, rootDir, 'option', environment).catch(() => {/* no snapshot, from this machine or on the site */})
+      // The newest observation wins, as in the push guard: a push whose last-seen write failed
+      // leaves a snapshot newer than the record.
+      let state = lastSeen?.state && !(snapshot && snapshot.createdAt > lastSeen.updatedAt) ? lastSeen.state : undefined
+      let keys = state ? lastSeen?.keys : undefined
       if (!state) {
-        const snapshot = await readSnapshotWithSite(this.siteSnapshots, rootDir, 'option', environment).catch(() => {/* no snapshot, from this machine or on the site */})
         if (!snapshot) return
         state = recordToState(snapshot.afterState)
-        keys = new Set(state.keys())
+        keys = new Set([...(lastSeen?.keys ?? []), ...state.keys()])
       }
 
       state.set(name, {autoload: remote.autoload, value: remote.value})

@@ -1,5 +1,5 @@
 import {spawnSync} from 'cross-spawn'
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -80,6 +80,18 @@ describe('local changes guard', () => {
 
     await expect(guarded.settleLocalChanges()).rejects.toThrow(/options\/b\.json/u)
     expect(readFileSync(join(dir, 'b.json'), 'utf8')).toBe('{"untracked":true}\n')
+  })
+
+  it('puts back the target of an uncommitted symlink the pull wrote through', async () => {
+    writeFileSync(join(root, 'target.json'), '{"mine":true}\n')
+    symlinkSync(join(root, 'target.json'), join(dir, 'linked.json'))
+    const {guarded} = makeCmd()
+
+    await guarded.guardLocalChanges([dir])
+    writeFileSync(join(dir, 'linked.json'), '{"pulled":true}\n')
+
+    await expect(guarded.settleLocalChanges()).rejects.toThrow(/options\/linked\.json/u)
+    expect(readFileSync(join(root, 'target.json'), 'utf8')).toBe('{"mine":true}\n')
   })
 
   // `lps init` then `lps pull`: the uncommitted loopress.json is no reason to stop a pull that

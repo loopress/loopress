@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Add from '../../../src/commands/option/add.js'
 import {readLastSeen, writeLastSeen} from '../../../src/lib/last-seen.js'
+import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
@@ -171,6 +172,22 @@ describe('option add', () => {
       blogdescription: {autoload: 'on', value: 'Tagline'},
       blogname: {autoload: 'on', value: 'Site'},
     })
+  })
+
+  it('adds to the newest baseline, a snapshot newer than the last-seen record', async () => {
+    await writeLastSeen(dir, 'option', 'staging', {keys: ['blogname'], state: new Map([['blogname', {autoload: 'on', value: 'A'}]])})
+    await new Promise((done) => {
+      setTimeout(done, 5)
+    })
+    await writeSnapshot({afterState: new Map([['blogname', {autoload: 'on', value: 'B'}]]), beforeState: new Map(), environment: 'staging', resource: 'option', rootDir: dir})
+    const {cmd, internals} = makeCmd(['blogdescription', '--path', join(dir, 'options')])
+    internals.localConfig = {rootDir: dir}
+    internals.wpClient = {get: vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'blogdescription', value: 'Tagline'})}
+
+    await cmd.run()
+
+    const seen = await readLastSeen(dir, 'option', 'staging')
+    expect(seen?.state?.get('blogname')).toEqual({autoload: 'on', value: 'B'})
   })
 
   it('records no baseline when there is none to add to', async () => {

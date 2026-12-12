@@ -23,8 +23,12 @@ async function filesUnder(path: string): Promise<string[]> {
     throw error
   }
 
+  // A symlink to a file counts as that file (the pulls read and write through it), its content
+  // is saved and put back through it.
   const entries = await readdir(path, {recursive: true, withFileTypes: true})
-  return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name))
+  const candidates = entries.filter((entry) => entry.isFile() || entry.isSymbolicLink()).map((entry) => ({file: join(entry.parentPath, entry.name), link: entry.isSymbolicLink()}))
+  const linkedFiles = await Promise.all(candidates.map(async ({file, link}) => !link || (await stat(file).then((target) => target.isFile()).catch(() => false))))
+  return candidates.filter((_, index) => linkedFiles[index]).map(({file}) => file)
 }
 
 // The content of every file under `paths` (each a file or a directory, read recursively),
