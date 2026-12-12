@@ -42,12 +42,22 @@ const STRAY_TAGS = /<\/?(?:script|style)\b[^>]*>/giu
 const HANDLERS = /\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/giu
 const SCHEMES = /(=\s*(?:["']\s*)?)(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/giu
 
+// Repeated until nothing changes, so a nested `<scr<script></script>ipt>` cannot rebuild a tag.
+// Whether a string changes at all is the same as the plugin's single pass, which is all the push
+// refusal reads.
 export function stripActiveContent(value: string): string {
-  return value
-    .replaceAll(BLOCKS, '')
-    .replaceAll(STRAY_TAGS, '')
-    .replaceAll(HANDLERS, '')
-    .replaceAll(SCHEMES, (_match, prefix: string) => prefix)
+  let previous: string
+  let result = value
+  do {
+    previous = result
+    result = result
+      .replaceAll(BLOCKS, '')
+      .replaceAll(STRAY_TAGS, '')
+      .replaceAll(HANDLERS, '')
+      .replaceAll(SCHEMES, (_match, prefix: string) => prefix)
+  } while (result !== previous)
+
+  return result
 }
 
 // The pieces stripActiveContent() removes, each cut to 60 characters, for a readable refusal.
