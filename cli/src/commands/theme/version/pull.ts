@@ -34,7 +34,7 @@ export default class Pull extends LoopressCommand {
 
     const {added, merged, updated} = mergePluginManifest(this.localConfig.themes ?? {}, incoming)
 
-    this.guardLocalChanges(['loopress.json'])
+    await this.guardLocalChanges(['loopress.json'])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would write ${Object.keys(merged).length} themes to loopress.json`)

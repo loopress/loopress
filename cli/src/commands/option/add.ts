@@ -1,8 +1,12 @@
 import {Args, Flags} from '@oclif/core'
 import {mkdir, writeFile} from 'node:fs/promises'
-import {join} from 'node:path'
+import {join, resolve} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
+import {readLastSeen, writeLastSeen} from '../../lib/last-seen.js'
+import {errorMessage} from '../../lib/narrow.js'
+import {readSnapshotWithSite} from '../../lib/site-snapshots.js'
+import {recordToState} from '../../lib/snapshot-store.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {
   defaultReadonlyFor,
@@ -12,6 +16,7 @@ import {
   optionEndpoint,
   optionFileName,
   type RemoteOption,
+  toLocalOption,
 } from '../../utils/option-format.js'
 
 export default class Add extends LoopressCommand {
@@ -59,8 +64,7 @@ export default class Add extends LoopressCommand {
       throw error
     }
 
-    const local: LocalOption = {autoload: remote.autoload, name: remote.name, readonly: defaultReadonlyFor(name), value: remote.value}
-    if (refs) local.refs = refs
+    const local = toLocalOption(remote, defaultReadonlyFor(name), refs)
 
     if (this.dryRun) {
       this.log(`[dry-run] Would track "${name}" at ${file}`)
@@ -69,8 +73,35 @@ export default class Add extends LoopressCommand {
 
     await mkdir(dir, {recursive: true})
     await writeFile(file, JSON.stringify(local, null, 2) + '\n')
+    await this.recordAdded(name, remote)
 
     this.log(`Tracking "${name}"${local.readonly ? ' (readonly: push will skip it, see the file to override)' : ''} at ${file}`)
     return local
+  }
+
+  // The value just read joins the baseline of the push's outside-edits guard, so a push of the
+  // newly tracked option is not taken for an overwrite of a change made outside Loopress. Added
+  // to the baseline that guard would use (what this machine last saw, else the latest snapshot),
+  // the other options keep theirs. With no baseline at all, nothing is recorded: the guard then
+  // reads the site's push log. Best effort: a failure only warns.
+  private async recordAdded(name: string, remote: RemoteOption): Promise<void> {
+    const rootDir = resolve(process.cwd(), this.rootDir)
+    const environment = this.siteConfig.name
+    try {
+      const lastSeen = await readLastSeen(rootDir, 'option', environment)
+      let state = lastSeen?.state
+      let keys = lastSeen?.keys
+      if (!state) {
+        const snapshot = await readSnapshotWithSite(this.siteSnapshots, rootDir, 'option', environment).catch(() => {/* no snapshot, from this machine or on the site */})
+        if (!snapshot) return
+        state = recordToState(snapshot.afterState)
+        keys = new Set(state.keys())
+      }
+
+      state.set(name, {autoload: remote.autoload, value: remote.value})
+      await writeLastSeen(rootDir, 'option', environment, {keys: [...(keys ?? []), name], state})
+    } catch (error) {
+      this.warn(`Could not record what ${this.siteConfig.url} holds for ${name}: ${errorMessage(error)}`)
+    }
   }
 }

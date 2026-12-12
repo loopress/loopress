@@ -45,7 +45,7 @@ export default class Pull extends LoopressCommand {
     const orphans = (await readLocalBlocks(path)).blocks.map((block) => block.slug).filter((slug) => !remoteSlugs.has(slug))
     const pulled = remote.map((block) => block.slug)
 
-    this.guardLocalChanges([path])
+    await this.guardLocalChanges([path])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would pull ${pluralize(remote.length, 'block')} to ${path}`)
@@ -62,6 +62,9 @@ export default class Pull extends LoopressCommand {
     )
 
     await this.removeOrphanBlocks(path, orphans)
+    // The baseline of the next push's outside-edits guard: what this pull brought in.
+    this.recordPulledKeys('block', pulled)
+    await this.commitLastSeen(path)
     this.log(`Pulled ${pluralize(remote.length, 'block')} to ${path}`)
     return {orphans, pulled, status: 'success'}
   }

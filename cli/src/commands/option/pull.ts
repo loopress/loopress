@@ -6,7 +6,7 @@ import pMap from 'p-map'
 import {LoopressCommand} from '../../lib/base.js'
 import {loadFiles} from '../../lib/load-files.js'
 import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../lib/wp-client.js'
-import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption} from '../../utils/option-format.js'
+import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption, toLocalOption} from '../../utils/option-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class Pull extends LoopressCommand {
@@ -46,7 +46,7 @@ export default class Pull extends LoopressCommand {
       return []
     }
 
-    this.guardLocalChanges([dir])
+    await this.guardLocalChanges([dir])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would refresh ${pluralize(tracked.length, 'option')}: ${tracked.map((option) => option.name).join(', ')}`)
@@ -67,6 +67,9 @@ export default class Pull extends LoopressCommand {
     }
 
     await this.removeOrphanedFiles(dir, orphans, `in ${dir} no longer present on WordPress`)
+    // The baseline of the next push's outside-edits guard: what this pull brought in.
+    this.recordPulledKeys('option', refreshed.map((option) => option.name))
+    await this.commitLastSeen(dir)
 
     this.log(`Pulled ${pluralize(refreshed.length, 'option')}`)
     return refreshed
@@ -90,7 +93,7 @@ export default class Pull extends LoopressCommand {
       return 'skipped'
     }
 
-    const local: LocalOption = {...remote, readonly: option.readonly, refs}
+    const local = toLocalOption(remote, option.readonly, refs)
     await writeFile(join(dir, optionFileName(option.name)), JSON.stringify(local, null, 2) + '\n')
     return local
   }

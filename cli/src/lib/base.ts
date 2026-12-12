@@ -15,6 +15,7 @@ import {commandNeedsCapabilities, getCapabilities, missingForCommand, type SiteC
 import {isCi} from './ci.js'
 import {type ResourceState} from './diff-state.js'
 import {activateExclusions} from './exclude.js'
+import {readOptional, readTree, restoreTree, sameContent} from './file-tree.js'
 import {findOrphanedFiles, findUnpushedFiles, type OrphanMatcher} from './find-orphaned-files.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
@@ -105,6 +106,9 @@ export abstract class LoopressCommand extends Command {
   protected projectId!: string
   protected siteConfig!: EnvironmentConfig
   protected yes = false
+  // Set by guardLocalChanges: the uncommitted files (absolute path to their content and the name
+  // to show) and the content of every file under the guarded paths, to put back on a refusal.
+  private localChanges: undefined | {dirty: Map<string, {before: Uint8Array | undefined; name: string}>; roots: string[]; saved: Map<string, Uint8Array>}
   // Keys to record as last seen once the pull has written its files, per resource.
   private readonly pendingSeen = new Map<string, {extraStateIds: Set<string>; keys: Set<string>; scope?: string}>()
   // The `--env` the command ran with, for the undo line of an `rm`.
@@ -185,13 +189,18 @@ export abstract class LoopressCommand extends Command {
     return orphans
   }
 
-  // Rule 6: a pull rewrites files Git may not have, so it stops before any write when `paths`
-  // hold uncommitted changes, unless --overwrite. A dry run lists them and refuses nothing.
-  // Outside a Git repository there is no undo to protect: said once, then the pull goes on.
-  protected guardLocalChanges(paths: string[]): void {
+  // Rule 6: a pull rewrites files Git may not have, so it never changes a file under `paths`
+  // that holds uncommitted changes, unless --overwrite. Which files the pull changes is only known
+  // once it ran: the uncommitted files and everything under `paths` (and the last-seen records)
+  // are kept aside here, and when the run ends having changed one of those files, every file is
+  // put back and the pull is refused (settleLocalChanges). A pull that leaves them as they are
+  // (a file it keeps, or rewrites with the same content) goes on. A dry run lists them and
+  // refuses nothing. Outside a Git repository there is no undo to protect: said once, then the
+  // pull goes on.
+  protected async guardLocalChanges(paths: string[]): Promise<void> {
     if (this.overwrite) return
 
-    const {dirty, status} = findLocalChanges(paths)
+    const {dirty, root, status} = findLocalChanges(paths)
     if (status === 'no-git') {
       if (!noGitNoticeShown) {
         noGitNoticeShown = true
@@ -201,19 +210,39 @@ export abstract class LoopressCommand extends Command {
       return
     }
 
-    if (dirty.length === 0) return
+    if (root === undefined || dirty.length === 0) return
 
-    const list = `${pluralize(dirty.length, 'file')} with uncommitted changes: ${dirty.join(', ')}`
     if (this.dryRun) {
-      this.log(`[dry-run] This pull would be refused, ${list}. Commit or stash them, or pass --overwrite.`)
+      this.log(`[dry-run] ${pluralize(dirty.length, 'file')} with uncommitted changes: ${dirty.join(', ')}. The pull is refused if it would change them. Commit or stash them, or pass --overwrite.`)
       return
     }
 
-    this.error(`Refusing to pull over ${list}. Commit or stash them, or pass --overwrite to replace them.`)
+    this.localChanges ??= {dirty: new Map(), roots: [], saved: new Map()}
+    const guard = this.localChanges
+    const roots = [...paths, join(this.rootDir, '.loopress', 'last-seen')].map((path) => resolve(path)).filter((path) => !guard.roots.includes(path))
+    for (const [file, content] of await readTree(roots)) {
+      if (!guard.saved.has(file)) guard.saved.set(file, content)
+    }
+
+    guard.roots.push(...roots)
+    const files = dirty.map((name) => ({file: resolve(root, name), name})).filter(({file}) => !guard.dirty.has(file))
+    for (const {before, file, name} of await Promise.all(files.map(async (entry) => ({...entry, before: await readOptional(entry.file)})))) {
+      guard.dirty.set(file, {before, name})
+    }
   }
 
   override async init(): Promise<void> {
     await super.init()
+
+    // The local changes guard is settled once the command ran, whether it succeeded or not.
+    const run: () => Promise<unknown> = this.run.bind(this)
+    this.run = async (): Promise<unknown> => {
+      try {
+        return await run()
+      } finally {
+        await this.settleLocalChanges()
+      }
+    }
 
     const {ctor} = this
     const {flags: parsed} = await this.parse({
@@ -326,7 +355,7 @@ export abstract class LoopressCommand extends Command {
     },
   ): Promise<void> {
     if (this.dryRun) {
-      this.guardLocalChanges([dir])
+      await this.guardLocalChanges([dir])
       this.log(`[dry-run] ${options.dryRunMessage}`)
       if (orphans.length > 0) {
         this.log(`[dry-run] Would remove ${pluralize(orphans.length, 'local file')} ${options.orphanReason}: ${orphans.join(', ')}`)
@@ -335,7 +364,7 @@ export abstract class LoopressCommand extends Command {
       return
     }
 
-    this.guardLocalChanges([dir])
+    await this.guardLocalChanges([dir])
     if (options.alwaysCreateDir === true || items.length > 0) await mkdir(dir, {recursive: true})
 
     await withoutSpinner(async () => {
@@ -356,6 +385,11 @@ export abstract class LoopressCommand extends Command {
     if (options.deferLastSeen !== true) await this.commitLastSeen(dir)
 
     this.log(options.pulledMessage)
+  }
+
+  // Records the keys a pull wrote outside findPullOrphans, for commitLastSeen.
+  protected recordPulledKeys(resource: string, keys: Iterable<string>): void {
+    this.pendingSeen.set(resource, {extraStateIds: new Set(), keys: new Set(keys)})
   }
 
   // A state id the pull wrote without it being a file key (the menu locations): its written
@@ -555,6 +589,22 @@ export abstract class LoopressCommand extends Command {
 
   // Warn only, never block: WordPress answers "production" unless WP_ENVIRONMENT_TYPE is set, so a
   // local site configured as "local" usually disagrees.
+  // The end of guardLocalChanges: a pull that changed an uncommitted file is undone as a whole
+  // and refused, so neither that work nor the last-seen baseline moves.
+  private async settleLocalChanges(): Promise<void> {
+    const guard = this.localChanges
+    if (!guard) return
+    this.localChanges = undefined
+
+    const checked = await Promise.all([...guard.dirty].map(async ([file, {before, name}]) => ({name, same: sameContent(before, await readOptional(file))})))
+    const changed = checked.filter(({same}) => !same).map(({name}) => name)
+
+    if (changed.length === 0) return
+
+    await restoreTree(guard.roots, guard.saved)
+    this.error(`Refusing to pull over ${pluralize(changed.length, 'file')} with uncommitted changes: ${changed.join(', ')}. Nothing was changed. Commit or stash them, or pass --overwrite to replace them.`)
+  }
+
   private warnOnEnvironmentTypeMismatch({environmentType}: SiteCapabilities): void {
     const reported = environmentType === 'development' ? 'local' : environmentType
     if (reported === this.siteConfig.type) return

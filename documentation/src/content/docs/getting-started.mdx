@@ -102,11 +102,12 @@ All of it goes into Git: these files are the source of truth from now on. Creden
 git add loopress.json .gitattributes options/ && git commit -m "chore: track the site tagline"
 ```
 
-Change `value` in `options/blogdescription.json`, then push it back and check the site now matches your files:
+Change `value` in `options/blogdescription.json`, then push it back, check the site now matches your files, and commit the change:
 
 ```bash
 lps option push
 lps option diff   # "Everything is in sync." once the site matches
+git add options/ && git commit -m "chore: new site tagline"
 ```
 
 You can also see the new tagline under **Settings → General** in wp-admin. Every other resource follows the same pull, edit, push loop.

@@ -76,7 +76,7 @@ lps pull --env staging
 lps pull --dry-run
 ```
 
-A pull stops before writing anything when a file it would overwrite or delete has uncommitted changes in Git (modified, staged or untracked): it names the files, and you commit or stash them, or pass `--overwrite` to replace them. Without `--overwrite`, `--dry-run` lists the files that would be refused and refuses nothing. In `lps pull`, the check runs once for every resource. Outside a Git repository, or without `git`, nothing is checked and the pull says so once: with no Git, nothing could bring the files back.
+A pull never changes a file that has uncommitted changes in Git (modified, staged or untracked): when it would overwrite or delete one, it puts back every file it wrote, names the files and fails, and you commit or stash them, or pass `--overwrite` to replace them. A file the pull leaves as it is (one it keeps, or would rewrite with the same content) is no reason to stop: right after `lps init`, the uncommitted `loopress.json` does not stop `lps pull` unless the pull adds plugins to it. Without `--overwrite`, `--dry-run` lists the uncommitted files and refuses nothing. In `lps pull`, the check runs once for every resource. Outside a Git repository, or without `git`, nothing is checked and the pull says so once: with no Git, nothing could bring the files back.
 
 ```bash
 lps pull --overwrite
