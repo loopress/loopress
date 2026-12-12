@@ -1,10 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import {isDowngrade, parseCollisions} from '../../src/utils/plugin-sync.js'
-
-function httpError(statusCode: number, body?: string): Error {
-  return new Error('failed', {cause: {response: {body, statusCode}}})
-}
+import {httpError} from '../helpers/http-error.js'
 
 describe('parseCollisions', () => {
   const collisions = [

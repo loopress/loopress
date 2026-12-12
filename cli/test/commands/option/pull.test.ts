@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import Pull from '../../../src/commands/option/pull.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LocalOption} from '../../../src/utils/option-format.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
@@ -23,10 +24,6 @@ function makeCmd(argv: string[]) {
   const internals = cmd as unknown as PullInternals
   internals.siteConfig = makeEnv('staging', 'https://staging.acme.com')
   return {cmd, internals, logs}
-}
-
-function notFound(): Error {
-  return new Error('Not Found', {cause: {response: {statusCode: 404}}})
 }
 
 describe('option pull', () => {
@@ -69,7 +66,7 @@ describe('option pull', () => {
 
     it('returns null (does not write) when the option 404s on this environment', async () => {
       const {internals} = makeCmd([])
-      const get = vi.fn().mockRejectedValueOnce(notFound())
+      const get = vi.fn().mockRejectedValueOnce(notFoundError())
       internals.wpClient = {get}
 
       const result = await internals.pullOption(dir, {autoload: 'yes', name: 'ghost', value: 'x'})
@@ -103,7 +100,7 @@ describe('option pull', () => {
     it('removes the local file for a tracked option no longer found on WordPress', async () => {
       writeFileSync(join(dir, 'ghost.json'), JSON.stringify({autoload: 'yes', name: 'ghost', value: 'x'}))
       const {cmd, internals} = makeCmd([dir, '--yes'])
-      internals.wpClient = {get: vi.fn().mockRejectedValueOnce(notFound())}
+      internals.wpClient = {get: vi.fn().mockRejectedValueOnce(notFoundError())}
 
       await cmd.run()
 
@@ -146,7 +143,7 @@ describe('option pull', () => {
       const {cmd, internals, logs} = makeCmd([dir])
       internals.wpClient = {
         get: vi.fn(async (path: string) => {
-          if (path.includes('ghost')) throw notFound()
+          if (path.includes('ghost')) throw notFoundError()
           return {autoload: 'no', name: 'blogname', value: 'New'}
         }),
       }

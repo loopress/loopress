@@ -2,12 +2,11 @@ import {describe, expect, it, vi} from 'vitest'
 
 import {putOrCreate} from '../../src/lib/put-or-create.js'
 import {type WpClient} from '../../src/lib/wp-client.js'
+import {notFoundError} from '../helpers/http-error.js'
 
 function client(put: ReturnType<typeof vi.fn>, post: ReturnType<typeof vi.fn>): WpClient {
   return {post, put} as unknown as WpClient
 }
-
-const notFound = (): Error => new Error('nf', {cause: {response: {statusCode: 404}}})
 
 describe('putOrCreate', () => {
   const base = {payload: {name: 'x'}, postEndpoint: 'things', putEndpoint: (id: number) => `things/${id}`}
@@ -22,7 +21,7 @@ describe('putOrCreate', () => {
   })
 
   it('falls back to POST with the payload when the known id 404s', async () => {
-    const put = vi.fn().mockRejectedValueOnce(notFound())
+    const put = vi.fn().mockRejectedValueOnce(notFoundError())
     const post = vi.fn().mockResolvedValueOnce({id: 9})
 
     await expect(putOrCreate(client(put, post), {...base, id: 3})).resolves.toEqual({body: {id: 9}, created: true})
@@ -30,7 +29,7 @@ describe('putOrCreate', () => {
   })
 
   it('POSTs the distinct postPayload when one is given', async () => {
-    const put = vi.fn().mockRejectedValueOnce(notFound())
+    const put = vi.fn().mockRejectedValueOnce(notFoundError())
     const post = vi.fn().mockResolvedValueOnce({})
 
     await putOrCreate(client(put, post), {

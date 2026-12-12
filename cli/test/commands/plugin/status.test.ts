@@ -6,6 +6,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import Status from '../../../src/commands/plugin/status.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
+import {lockManaging} from '../../helpers/composer-lock.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
@@ -31,21 +33,15 @@ const native = (slug: string, version = '1.0.0', status = 'active') => ({
   version,
 })
 
-const lockNotFound = new Error('nf', {cause: {response: {statusCode: 404}}})
-
 function getWith(installed: unknown[], lock: null | string = null) {
   return vi.fn(async (path: string) => {
     if (path === 'loopress/v1/composer/lock') {
-      if (lock === null) throw lockNotFound
+      if (lock === null) throw notFoundError()
       return {composerLock: lock}
     }
 
     return installed
   })
-}
-
-function lockManaging(...slugs: string[]): string {
-  return JSON.stringify({packages: slugs.map((slug) => ({name: `wpackagist-plugin/${slug}`}))})
 }
 
 describe('plugin status', () => {
@@ -63,7 +59,7 @@ describe('plugin status', () => {
   it('reports clean when everything matches: installed, managed, active, at the pinned version', async () => {
     const {cmd, logs} = make(
       {plugins: {akismet: '5.3.3'}},
-      getWith([native('akismet', '5.3.3', 'active')], lockManaging('akismet')),
+      getWith([native('akismet', '5.3.3', 'active')], lockManaging('plugin', 'akismet')),
     )
 
     const result = await cmd.run()
@@ -90,7 +86,7 @@ describe('plugin status', () => {
   it('flags a version mismatch against a managed plugin', async () => {
     const {cmd, logs} = make(
       {plugins: {akismet: '5.3.3'}},
-      getWith([native('akismet', '5.0.0', 'active')], lockManaging('akismet')),
+      getWith([native('akismet', '5.0.0', 'active')], lockManaging('plugin', 'akismet')),
     )
 
     await expect(cmd.run()).rejects.toThrow('EEXIT: 1')
@@ -101,7 +97,7 @@ describe('plugin status', () => {
   it('flags a pinned plugin that is installed but inactive', async () => {
     const {cmd, logs} = make(
       {plugins: {akismet: '5.3.3'}},
-      getWith([native('akismet', '5.3.3', 'inactive')], lockManaging('akismet')),
+      getWith([native('akismet', '5.3.3', 'inactive')], lockManaging('plugin', 'akismet')),
     )
 
     await expect(cmd.run()).rejects.toThrow('EEXIT: 1')
@@ -114,7 +110,7 @@ describe('plugin status', () => {
       {plugins: {akismet: {active: false, version: '5.3.3'}, 'hello-dolly': {active: false, version: '1.7.2'}}},
       getWith(
         [native('akismet', '5.3.3', 'active'), native('hello-dolly', '1.7.2', 'inactive')],
-        lockManaging('akismet', 'hello-dolly'),
+        lockManaging('plugin', 'akismet', 'hello-dolly'),
       ),
     )
 
@@ -125,7 +121,7 @@ describe('plugin status', () => {
   })
 
   it('flags a plugin managed by Loopress but dropped from loopress.json', async () => {
-    const {cmd, logs} = make({}, getWith([native('akismet', '5.3.3', 'active')], lockManaging('akismet')))
+    const {cmd, logs} = make({}, getWith([native('akismet', '5.3.3', 'active')], lockManaging('plugin', 'akismet')))
 
     await expect(cmd.run()).rejects.toThrow('EEXIT: 1')
 
@@ -195,7 +191,7 @@ describe('plugin status report', () => {
         native('stray', '1.0.0'),
         native('stray2', '1.0.0'),
       ],
-      lockManaging('old', 'sleepy', 'sleepy2', 'awake', 'awake2', 'dropped', 'dropped2'),
+      lockManaging('plugin', 'old', 'sleepy', 'sleepy2', 'awake', 'awake2', 'dropped', 'dropped2'),
     )
     const {cmd, logs} = make(
       {

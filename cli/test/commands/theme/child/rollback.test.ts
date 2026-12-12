@@ -1,4 +1,3 @@
-import {createHash} from 'node:crypto'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -12,13 +11,12 @@ import {type RollbackResult} from '../../../../src/lib/rollback-command.js'
 import {readSnapshot} from '../../../../src/lib/snapshot-store.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
+import {sha256} from '../../../helpers/sha256.js'
 
 vi.mock('../../../../src/lib/interactive.js', () => ({isInteractive: () => false}))
 
 type ChildFile = {html: string; slug: string}
 type Site = {css: Record<string, string>; parts: ChildFile[]; templates: ChildFile[]}
-
-const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
 
 // A fake child theme endpoint: the PUT replaces every file, the way ChildThemeController does.
 function fakeSite(site: Site) {

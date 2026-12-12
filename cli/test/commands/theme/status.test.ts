@@ -6,6 +6,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import Status from '../../../src/commands/theme/status.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
+import {lockManaging} from '../../helpers/composer-lock.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
@@ -30,21 +32,15 @@ const native = (stylesheet: string, version = '1.0.0', status: 'active' | 'inact
   version,
 })
 
-const lockNotFound = new Error('nf', {cause: {response: {statusCode: 404}}})
-
 function getWith(installed: unknown[], lock: null | string = null) {
   return vi.fn(async (path: string) => {
     if (path === 'loopress/v1/composer/lock') {
-      if (lock === null) throw lockNotFound
+      if (lock === null) throw notFoundError()
       return {composerLock: lock}
     }
 
     return installed
   })
-}
-
-function lockManaging(...slugs: string[]): string {
-  return JSON.stringify({packages: slugs.map((slug) => ({name: `wpackagist-theme/${slug}`}))})
 }
 
 describe('theme status', () => {
@@ -62,7 +58,7 @@ describe('theme status', () => {
   it('reports clean when everything matches', async () => {
     const {cmd, logs} = make(
       {themes: {generatepress: '3.4.0'}},
-      getWith([native('generatepress', '3.4.0')], lockManaging('generatepress')),
+      getWith([native('generatepress', '3.4.0')], lockManaging('theme', 'generatepress')),
     )
 
     const result = await cmd.run()
@@ -91,7 +87,7 @@ describe('theme status', () => {
   it('flags a version mismatch against a managed theme', async () => {
     const {cmd, logs} = make(
       {themes: {generatepress: '3.4.0'}},
-      getWith([native('generatepress', '3.0.0')], lockManaging('generatepress')),
+      getWith([native('generatepress', '3.0.0')], lockManaging('theme', 'generatepress')),
     )
 
     await expect(cmd.run()).rejects.toThrow('EEXIT: 1')
@@ -100,7 +96,7 @@ describe('theme status', () => {
   })
 
   it('flags a theme managed by Loopress but dropped from loopress.json', async () => {
-    const {cmd, logs} = make({}, getWith([native('astra', '4.0.0')], lockManaging('astra')))
+    const {cmd, logs} = make({}, getWith([native('astra', '4.0.0')], lockManaging('theme', 'astra')))
 
     await expect(cmd.run()).rejects.toThrow('EEXIT: 1')
 

@@ -9,6 +9,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import Push from '../../../src/commands/form/push.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
@@ -42,10 +43,6 @@ async function loadFiles(dir: string): Promise<Array<{data: Record<string, unkno
 }
 
 // Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
-function notFoundError(): Error {
-  return new Error('not found', {cause: {response: {statusCode: 404}}})
-}
-
 describe('form push', () => {
   let dir: string
 
@@ -202,7 +199,6 @@ describe('form push', () => {
       const put = vi.fn().mockRejectedValueOnce(new Error('boom'))
       ;(cmd as unknown as PushWithPushForm).wpClient = {get, post: vi.fn(), put}
 
-
       await expect((cmd as unknown as PushWithPushForm).pushForm(join(dir, 'demo.json'), {id: 8, settings: {form_title: 'Demo'}})).rejects.toThrow(
         'boom',
       )
@@ -220,7 +216,6 @@ describe('form push', () => {
       const put = vi.fn().mockResolvedValueOnce({})
       ;(cmd as unknown as PushWithPushForm).wpClient = {get, post: vi.fn(), put}
       const task = {output: ''}
-
 
       await (cmd as unknown as PushWithPushForm).pushForm(join(dir, 'demo.json'), {id: 8, settings: {form_title: 'Demo'}}, task)
 
@@ -262,9 +257,7 @@ describe('form push', () => {
       const post = vi.fn().mockResolvedValueOnce({id: 42, settings: {form_title: 'New'}})
       ;(cmd as unknown as PushWithPushForm).wpClient = {get: vi.fn(), post, put: vi.fn()}
 
-
       await (cmd as unknown as PushWithPushForm).pushForm(join(dir, 'new.json'), {settings: {form_title: 'New'}})
-
 
       expect(post).toHaveBeenCalledWith('loopress/v1/forms', {settings: {form_title: 'New'}})
       expect(readdirSync(dir).toSorted((a, b) => a.localeCompare(b))).toEqual(['42-new.json'])
@@ -281,7 +274,6 @@ describe('form push', () => {
       const put = vi.fn()
       ;(cmd as unknown as PushWithPushForm).wpClient = {get, post, put}
       const task = {output: ''}
-
 
       await (cmd as unknown as PushWithPushForm).pushForm(join(dir, 'new.json'), {settings: {form_title: 'New'}}, task)
 
@@ -302,9 +294,7 @@ describe('form push', () => {
       const post = vi.fn().mockResolvedValueOnce({id: 99, settings: {form_title: 'Demo'}})
       ;(cmd as unknown as PushWithPushForm).wpClient = {get, post, put}
 
-
       await (cmd as unknown as PushWithPushForm).pushForm(join(dir, '8-demo.json'), {id: 8, settings: {form_title: 'Demo'}})
-
 
       expect(put).toHaveBeenCalledWith('loopress/v1/forms/8', {id: 8, settings: {form_title: 'Demo'}})
 

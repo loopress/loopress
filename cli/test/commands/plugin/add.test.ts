@@ -9,6 +9,7 @@ import type {LoopressProjectConfiguration} from '../../../src/types/project-conf
 import Add from '../../../src/commands/plugin/add.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
+import {readJson} from '../../helpers/read-json.js'
 
 // WordPress.org plugin info, keyed by slug: `requires_plugins` drives the dependency lookup.
 const {gotFn, wporg} = vi.hoisted(() => ({gotFn: vi.fn(), wporg: new Map<string, string[]>()}))
@@ -50,7 +51,7 @@ describe('plugin add', () => {
     await cmd.run()
 
     expect(logs.log).toHaveBeenCalledWith('Added woocommerce (latest). Run `lps plugin push` to apply.')
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({woocommerce: 'latest'})
   })
 
@@ -95,7 +96,7 @@ describe('plugin add', () => {
     expect(logs.log).toHaveBeenCalledWith(
       'Added dokan-pro-addon (latest), with required dokan-lite, woocommerce (latest). Run `lps plugin push` to apply.',
     )
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({
       acf: '6.3.0',
       'dokan-lite': 'latest',
@@ -111,7 +112,7 @@ describe('plugin add', () => {
     ).toBe('unchanged')
 
     await make(['dokan-lite'], {plugins: {'dokan-lite': 'latest'}}).cmd.run()
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({'dokan-lite': 'latest', woocommerce: 'latest'})
   })
 
@@ -139,7 +140,7 @@ describe('plugin add', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({woocommerce: '9.4.2'})
   })
 
@@ -155,7 +156,7 @@ describe('plugin add', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({acf: '6.3.0', woocommerce: 'latest'})
   })
 
@@ -165,7 +166,7 @@ describe('plugin add', () => {
     await cmd.run()
 
     expect(logs.log).toHaveBeenCalledWith('Updated woocommerce (9.5.0). Run `lps plugin push` to apply.')
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins?.woocommerce).toBe('9.5.0')
   })
 
@@ -199,7 +200,7 @@ describe('plugin add', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({woocommerce: {active: false, version: '9.5.0'}})
     expect(logs.warn).not.toHaveBeenCalled()
   })

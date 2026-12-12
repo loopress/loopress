@@ -1,4 +1,3 @@
-import {createHash} from 'node:crypto'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -9,6 +8,7 @@ import {activateExclusions} from '../../../../src/lib/exclude.js'
 import {stubCapabilities} from '../../../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
+import {sha256} from '../../../helpers/sha256.js'
 
 type PushInternals = {
   dryRun: boolean
@@ -256,7 +256,6 @@ describe('template push', () => {
     const put = vi.fn().mockResolvedValue(child)
     await makeCommand(put).run()
     const sent = put.mock.calls[0]?.[1] as {style: string}
-    const sha256 = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
 
     const cmd = makeCommand(put)
     cmd.dryRun = true

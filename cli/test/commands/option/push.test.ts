@@ -7,6 +7,7 @@ import Push from '../../../src/commands/option/push.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {type LocalOption} from '../../../src/utils/option-format.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
@@ -24,10 +25,6 @@ function makeCmd(): {cmd: PushInternals} {
 }
 
 // Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
-function notFoundError(): Error {
-  return new Error('not found', {cause: {response: {statusCode: 404}}})
-}
-
 describe('option push', () => {
   describe('pushOption', () => {
     it('reads the option’s current revision first, then PUTs the value, autoload, and that revision as a precondition (#234)', async () => {

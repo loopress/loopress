@@ -9,6 +9,7 @@ import type {LoopressProjectConfiguration} from '../../../src/types/project-conf
 import Add from '../../../src/commands/theme/add.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
+import {readJson} from '../../helpers/read-json.js'
 
 type AddInternals = {
   dryRun: boolean
@@ -42,7 +43,7 @@ describe('theme add', () => {
     await cmd.run()
 
     expect(logs.log).toHaveBeenCalledWith('Added generatepress (latest). Run `lps theme push` to apply.')
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes).toEqual({generatepress: 'latest'})
   })
 
@@ -51,7 +52,7 @@ describe('theme add', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes).toEqual({generatepress: '3.4.0'})
   })
 
@@ -67,7 +68,7 @@ describe('theme add', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes).toEqual({astra: '4.0.0', generatepress: 'latest'})
   })
 
@@ -77,7 +78,7 @@ describe('theme add', () => {
     await cmd.run()
 
     expect(logs.log).toHaveBeenCalledWith('Updated generatepress (3.5.0). Run `lps theme push` to apply.')
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(tmpDir, 'loopress.json'), 'utf8'))
+    const written = readJson(tmpDir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.themes?.generatepress).toBe('3.5.0')
   })
 

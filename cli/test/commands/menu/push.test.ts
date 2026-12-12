@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import Push from '../../../src/commands/menu/push.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
@@ -25,10 +26,6 @@ function makeCmd(): {cmd: PushInternals; logs: ReturnType<typeof silenceLogs>} {
 }
 
 // Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
-function notFoundError(): Error {
-  return new Error('not found', {cause: {response: {statusCode: 404}}})
-}
-
 describe('menu push', () => {
   let dir: string
 
