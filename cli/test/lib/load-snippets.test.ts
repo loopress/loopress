@@ -94,23 +94,22 @@ describe('loadSnippets', () => {
   })
 
   it('loads the sidecar a pull writes, every key set', async () => {
+    const pulled = buildMetaFile({
+      active: true,
+      code: 'echo 1;',
+      description: 'A <b>banner</b>',
+      id: 7,
+      insertMethod: 'shortcode',
+      location: 'frontend',
+      name: 'Banner',
+      priority: 5,
+      shortcodeAttributes: ['size'],
+      tags: ['promo'],
+      type: 'php',
+    })
+    const meta: unknown = JSON.parse(pulled)
     writeFileSync(join(dir, '7-banner.php'), '<?php echo 1;')
-    writeFileSync(
-      join(dir, '7-banner.json'),
-      buildMetaFile({
-        active: true,
-        code: 'echo 1;',
-        description: 'A <b>banner</b>',
-        id: 7,
-        insertMethod: 'shortcode',
-        location: 'frontend',
-        name: 'Banner',
-        priority: 5,
-        shortcodeAttributes: ['size'],
-        tags: ['promo'],
-        type: 'php',
-      }).replace('{', '{\n  "$schema": "https://example.com/snippet.schema.json",'),
-    )
+    writeFileSync(join(dir, '7-banner.json'), JSON.stringify({$schema: 'https://example.com/snippet.schema.json', ...(meta as Record<string, unknown>)}))
     const skipped: string[] = []
 
     const [snippet] = await loadSnippets(dir, (message) => {

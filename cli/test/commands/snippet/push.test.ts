@@ -980,6 +980,8 @@ describe('snippet push', () => {
       expect(result.status).toBe('success')
       expect(del).not.toHaveBeenCalled()
       expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('Left 1 site snippet in place, not present locally: 9 "Gone". Delete them with --prune'))
+      // Nothing written: the drift baseline of the last real push stays.
+      expect(existsSync(join(dir, '.loopress'))).toBe(false)
     })
 
     it('refuses to prune every site snippet when the snippets directory is gone', async () => {

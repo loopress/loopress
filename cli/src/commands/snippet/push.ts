@@ -56,6 +56,8 @@ export default class Push extends PushCommand {
   // site (same WordPress post ids), so it is checked against the site's snippet at that id.
   private idsUnverified = false
 
+  // No snippets directory at all: the run only reports, see `loadSnippets`.
+  private noDirectory = false
   // Local files that could not be read: their snippets are unknown, so nothing is pruned.
   private skippedFiles = 0
 
@@ -96,7 +98,9 @@ export default class Push extends PushCommand {
     const pruned = flags.prune ? await this.pruneRemote(path, keep, loaded.length) : []
     if (!flags.prune) await this.reportSiteOnly(path, keep)
 
-    await this.writeAfterPushSnapshot(provider, path, beforeState)
+    // Nothing was written from a missing directory: the drift baseline stays what the last real
+    // push or pull recorded, so a site edit made since is still caught when the files come back.
+    if (!this.noDirectory) await this.writeAfterPushSnapshot(provider, path, beforeState)
 
     this.failOnLeftOutFiles()
 
@@ -197,7 +201,11 @@ export default class Push extends PushCommand {
       })
     } catch (error) {
       // No directory left (its last file deleted): no snippet, the site's ones are reported below.
-      if (errorCode(causeOf(error)) === 'ENOENT') return []
+      if (errorCode(causeOf(error)) === 'ENOENT') {
+        this.noDirectory = true
+        return []
+      }
+
       this.error(errorMessage(error))
     }
   }
