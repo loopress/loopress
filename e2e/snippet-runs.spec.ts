@@ -65,8 +65,12 @@ for (const { plugin, other } of providers) {
 		const writeSnippet = (active: boolean) => {
 			writeRunsSnippet(snippetsDir, { active, marker, name });
 		};
-		const frontEnd = async () =>
-			(await request.get(`${wp.url}/?nocache=${Date.now()}`)).text();
+		// A failing page can lack the marker too: only a rendered page counts.
+		const frontEnd = async () => {
+			const response = await request.get(`${wp.url}/?nocache=${Date.now()}`);
+			expect(response.status()).toBe(200);
+			return response.text();
+		};
 
 		writeSnippet(true);
 		const pushed = await runCli(["snippet", "push"]);
