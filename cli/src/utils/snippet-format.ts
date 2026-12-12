@@ -60,6 +60,52 @@ export function parseInsertMethod(raw: unknown): null | SnippetInsertMethod {
   return raw === 'auto' || raw === 'shortcode' ? raw : null
 }
 
+const SIDECAR_KEYS = new Set([
+  '$schema',
+  'active',
+  'description',
+  'id',
+  'insertMethod',
+  'location',
+  'name',
+  'priority',
+  'shortcodeAttributes',
+  'tags',
+  'type',
+])
+
+const isStringArray = (value: unknown): boolean => Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+// A sidecar key misspelled ("actve") or of the wrong type ("active": "0") must never push as a
+// default: the snippet is refused instead. Every key a pull writes is known here.
+export function snippetSidecarProblem(meta: Record<string, unknown>): null | string {
+  const unknown = Object.keys(meta).filter((key) => !SIDECAR_KEYS.has(key))
+  if (unknown.length > 0) {
+    const names = unknown.map((key) => JSON.stringify(key)).join(', ')
+    const known = [...SIDECAR_KEYS].filter((key) => key !== '$schema').join(', ')
+    return `unknown ${unknown.length === 1 ? 'key' : 'keys'}: ${names} (known: ${known})`
+  }
+
+  const checks: Array<[string, (value: unknown) => boolean, string]> = [
+    ['$schema', (value) => typeof value === 'string', 'a string'],
+    ['active', (value) => typeof value === 'boolean', 'true or false'],
+    ['description', (value) => typeof value === 'string', 'a string'],
+    ['id', (value) => Number.isSafeInteger(value), 'an integer'],
+    ['insertMethod', (value) => parseInsertMethod(value) !== null, 'one of auto, shortcode'],
+    ['location', (value) => typeof value === 'string' && parseLocation(value) !== null, `one of ${[...VALID_LOCATIONS].join(', ')}`],
+    ['name', (value) => typeof value === 'string', 'a string'],
+    ['priority', (value) => typeof value === 'number' && Number.isFinite(value), 'a number'],
+    ['shortcodeAttributes', isStringArray, 'an array of strings'],
+    ['tags', isStringArray, 'an array of strings'],
+    ['type', (value) => typeof value === 'string' && parseType(value) !== null, 'one of css, html, js, php, text'],
+  ]
+  for (const [key, valid, expected] of checks) {
+    if (meta[key] !== undefined && !valid(meta[key])) return `"${key}": ${JSON.stringify(meta[key])} must be ${expected}`
+  }
+
+  return null
+}
+
 // The sensible default placement for a freshly pushed snippet that doesn't specify a location.
 export function defaultLocationForType(type: SnippetType): SnippetLocation {
   switch (type) {
@@ -107,7 +153,7 @@ export function buildMetaFile(snippet: NormalizedSnippet): string {
     active: snippet.active,
     location: snippet.location,
   }
-  if (snippet.description) meta.description = snippet.description
+  if (snippet.description !== '') meta.description = snippet.description
   if (snippet.tags.length > 0) meta.tags = snippet.tags
   if (snippet.insertMethod === 'shortcode') meta.insertMethod = snippet.insertMethod
   if (snippet.priority !== 10) meta.priority = snippet.priority
