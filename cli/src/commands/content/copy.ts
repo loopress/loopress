@@ -84,7 +84,6 @@ export default class Copy extends LoopressCommand {
     // The plugins go first: the push meets the source's active plugins (a snippet push needs its
     // plugin), so the check must see what they provide. Activating touches no content.
     await this.alignPlugins(alignment, from)
-    const pendingChild = await this.alignTheme(alignment, from)
     if (!this.dryRun && !flags['skip-unsupported']) await this.refuseUnsupported()
 
     if (!this.dryRun) {
@@ -103,6 +102,10 @@ export default class Copy extends LoopressCommand {
     const terms = await this.copy('terms', source)
     this.log(`→ Copying posts from ${from}...`)
     const posts = await this.copy('posts', source)
+
+    // After the import: activating a child theme creates its inherited Global Styles, which an
+    // incoming post with the same ID would delete.
+    const pendingChild = await this.alignTheme(alignment, from)
 
     const summary = `${pluralize(posts, 'post')} and ${pluralize(terms, 'term')}`
     if (this.dryRun) {
