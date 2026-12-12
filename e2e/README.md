@@ -32,6 +32,11 @@ LOOPRESS_COMPOSE_FILE=/tmp/loopress-setup-ci/docker/compose.yml bash /tmp/loopre
 LOOPRESS_COMPOSE_FILE=/tmp/loopress-setup-ci/docker/compose.yml bash /tmp/loopress-setup-ci/scripts/setup-wordpress.sh
 ```
 
+setup-ci only installs Loopress Full: install the plugins the specs drive as the `cli-e2e` job in
+`.github/workflows/ci.yml` does, all activated ones in a single `wp plugin install ... --activate`.
+Since WP-CLI 3, `wp plugin` commands fire `admin_init`, so the next `wp plugin` call after WPForms
+or RankMath is activated runs their one-shot welcome redirect and exits 0 without doing anything.
+
 Then read the app password it generated from `$XDG_CONFIG_HOME/loopress/config.json` (or
 `~/.config/loopress/config.json`) and export the four variables above (`WP_ADMIN_PASSWORD=admin`,
 matching what that script sets).

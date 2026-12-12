@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {expect, output, test} from './helpers/environment.js'
 
 // `lps plugin add/status/audit` and push's guards against the plugins really installed on the
-// e2e site (setup-ci installs ACF, WPCode, Code Snippets, RankMath and Yoast with `wp plugin
+// e2e site (the CI job installs ACF, WPCode, Code Snippets, RankMath and Yoast with `wp plugin
 // install`, so outside Loopress). plugin-sync.spec.ts covers pull. No test here runs a real
 // Composer install: it would rewrite the shared site's Composer state composer-sync.spec.ts relies on.
 
