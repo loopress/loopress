@@ -1,5 +1,29 @@
 # @loopress/wordpress-plugin
 
+## 2026.24.0
+
+### Minor Changes
+
+- 99b12f0: Loopress no longer writes `config.platform.php` into the site's `composer.json`: a new file has no pin, an existing pin is kept, and the "Set to PHP" button and its `POST /composer/fix-platform` route are gone. Two environments on different PHP patch versions can now hold the same `composer.json`. Diagnostics only flag a pin higher than the server's PHP; a lower pin is yours to choose.
+- 7ab47b4: `lps option list` finds the plugin behind more options, about 5 times faster: it now also attributes names a plugin builds at run time (a `sprintf()` template, a concatenated prefix, or a prefix its other options share) as guesses, and reads each plugin file once instead of once per option name.
+- 9115e84: The Loopress Full admin page is translatable: the Code, Dependencies and Settings tabs, the update check and the warning banners now go through WordPress's translation functions, under the `loopress-full` text domain. Loopress Full ships no translation yet, so it still reads in English until one is added.
+- a86b2f9: The Loopress admin page, the "Managed by Loopress" notice, the admin bar details and the Site Health checks are translatable. Each edition's zip now uses its own text domain everywhere (`loopress-light` or `loopress-full`), in PHP and in the admin page script, and loads the script's translations, so a language pack from translate.wordpress.org applies to Loopress Light.
+
+### Patch Changes
+
+- 78f3c2a: `lps acf push` keeps backslashes: a field's instructions or a validation pattern such as `^\d+$`, and an ACF post type or options page description, lost a level of backslashes on every push, and `lps acf diff` hid it. Values a previous push already damaged cannot be read back from the site: `lps acf diff` now shows them as drift where your files still hold the right value, and the next push repairs them. `lps acf pull` also exports clone fields as stored (ACF Pro, SCF): a seamless clone was pulled as copies of the fields it clones, so the push of that pull deleted the clone, and a `group` clone gained copies of their sub fields.
+- 6782600: `lps diff` now comes clean for a hand-written ACF repeater: the `parent_repeater` key ACF stores on a repeater's sub fields is part of what the plugin expects a pushed field group to read back as.
+- f5dc680: The admin page script is about 35 KB lighter in Full: the package search form no longer bundles a form library.
+- 5ec8a77: `lps composer push` lists the libraries it will remove from the site, in a dry run too, and asks for confirmation (or `--yes`) before removing any. A `composer.json` with no `require` key while the site has libraries is refused, so a misspelled `require` no longer wipes them all. On a local environment, `require-dev` is now kept as `require-dev` on the site instead of being merged into `require`, so a pull no longer moves it.
+  
+  `lps push` no longer answers yes for its steps: confirming production once still covers every step, but a step that uninstalls plugins or libraries, or prunes files, asks first unless you pass `--yes`. The admin's package list shows `require-dev` packages again, marked `dev`. A plugin from before this release keeps installing `require-dev` under `require` as it did, instead of removing it.
+- 5290c9c: A function declared outside the class in a hook or route file, or a named function in a block's `render.php`, is now refused at push, with a message saying to make it a method. Either one could make every request (or every page using the block twice) a fatal "Cannot redeclare" that the CLI could not undo.
+  
+  The plugin also checks the body of a bracketed `namespace App { ... }` for code that runs at load time, as the CLI already did, and both refuse a `declare(...) { ... }` block, whose body runs at load time too.
+- 6782600: An option with `"autoload": "auto"`, `"auto-on"` or `"auto-off"` (what `lps option add` writes when WordPress chose the autoload itself) now leaves the autoload decision to WordPress on push (WordPress may reevaluate it when the value changes) instead of forcing an autoloaded option, and `lps diff` no longer reports it as drift. An unknown autoload value is refused with a 422.
+- 9c3bee7: Pushing a page with a template the active theme does not offer now answers 422 instead of 500, listing the available templates and, when the template exists in the inactive Loopress child theme, pointing to `activateChildTheme` and `lps theme child activate`.
+- b2339a4: With WPCode, a pushed snippet now runs, and a deactivated or removed one stops: WPCode runs snippets from a cache only its own editor rebuilt, so the site kept running the snippets it had before the push. Every snippet write rebuilds it now. A snippet description keeps its HTML, line breaks and `%xx` sequences, stored as WPCode's own editor stores the note. A snippet in a WPCode location Loopress has no name for (before the content, a WooCommerce hook...) is now reported with that location instead of the type's default one.
+
 ## 2026.23.0
 
 ### Minor Changes
