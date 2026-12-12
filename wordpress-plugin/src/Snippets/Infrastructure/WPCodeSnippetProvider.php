@@ -41,6 +41,12 @@ final class WPCodeSnippetProvider implements SnippetProvider
         'once'       => 'on_demand',
     ];
 
+    /**
+     * The WPCode terms Loopress maps to a canonical location. WPCode has many more (before
+     * content, after paragraph, WooCommerce hooks...): normalize() reports those as the raw WPCode
+     * term, so a pull can refuse that snippet instead of silently moving it to the type's default
+     * location on the next push.
+     */
     private const LOCATION_TO_CANONICAL = [
         'admin_only'       => 'admin',
         'everywhere'       => 'everywhere',
@@ -99,6 +105,7 @@ final class WPCodeSnippetProvider implements SnippetProvider
         }
 
         $this->saveMeta($id, $data);
+        $this->rebuildCache();
 
         return $this->getSnippet($id) ?? new SnippetData();
     }
@@ -136,6 +143,7 @@ final class WPCodeSnippetProvider implements SnippetProvider
         }
 
         $this->saveMeta($id, $data);
+        $this->rebuildCache();
 
         return $this->getSnippet($id);
     }
@@ -147,7 +155,23 @@ final class WPCodeSnippetProvider implements SnippetProvider
             return false;
         }
 
-        return wp_delete_post($id, true) instanceof \WP_Post;
+        $deleted = wp_delete_post($id, true) instanceof \WP_Post;
+        $this->rebuildCache();
+
+        return $deleted;
+    }
+
+    /**
+     * WPCode does not run snippets from the `wpcode` posts but from a cache in its `wpcode_snippets`
+     * option, which only its own WPCode_Snippet::save() rebuilds. The writes above go through
+     * wp_insert_post()/wp_update_post()/wp_delete_post(), so without this a pushed snippet does not
+     * run and a removed or deactivated one keeps running.
+     */
+    private function rebuildCache(): void
+    {
+        if (function_exists('wpcode')) {
+            wpcode()->cache->cache_all_loaded_snippets();
+        }
     }
 
     private function normalize(\WP_Post $post): SnippetData
@@ -169,11 +193,20 @@ final class WPCodeSnippetProvider implements SnippetProvider
             active: $post->post_status === 'publish',
             description: is_string($note) ? $note : '',
             tags: is_wp_error($terms) ? [] : $terms,
-            location: self::LOCATION_TO_CANONICAL[$locationTerm] ?? $type->defaultLocation(),
+            location: $this->canonicalLocation($locationTerm, $type),
             insertMethod: '0' === $autoInsert ? 'shortcode' : 'auto',
             priority: '' === $priority ? 10 : Narrow::int($priority),
             shortcodeAttributes: is_array($shortcodeAttributes) ? array_filter($shortcodeAttributes, 'is_string') : [],
         );
+    }
+
+    private function canonicalLocation(string $locationTerm, SnippetType $type): string
+    {
+        if ($locationTerm === '') {
+            return $type->defaultLocation();
+        }
+
+        return self::LOCATION_TO_CANONICAL[$locationTerm] ?? $locationTerm;
     }
 
     /** WPCode stores the code type and location as single terms of their own taxonomies, not as post meta. */
@@ -187,7 +220,9 @@ final class WPCodeSnippetProvider implements SnippetProvider
     private function saveMeta(int $id, SnippetData $data): void
     {
         if ($data->description !== null) {
-            update_post_meta($id, self::META_NOTE, sanitize_text_field($data->description));
+            // As WPCode's own editor stores the note: HTML kept through wp_kses_post(), newlines
+            // and `%xx` untouched. update_post_meta() unslashes its value, hence wp_slash().
+            update_post_meta($id, self::META_NOTE, wp_slash(wp_kses_post($data->description)));
         }
 
         if ($data->type !== null) {

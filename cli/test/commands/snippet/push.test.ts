@@ -604,6 +604,25 @@ describe('snippet push', () => {
       expect(put).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/3`, expect.objectContaining({name: 'Allow smilies'}))
     })
 
+    it('refuses to move a snippet out of a site location snippet pull refuses, unless --overwrite', async () => {
+      const {cmd, put} = make(false)
+      ;(cmd as unknown as {wpClient: {get: ReturnType<typeof vi.fn>}}).wpClient.get.mockResolvedValue({
+        id: 3,
+        location: 'before_content',
+        name: 'Mine',
+        revision: 'r',
+      })
+
+      await expect(cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).rejects.toThrow(
+        '3-mine.php: snippet 3 is at "before_content" on this site, a location with no Loopress equivalent: pushing would move it to "everywhere". Pass --overwrite to move it anyway.',
+      )
+      expect(put).not.toHaveBeenCalled()
+
+      Object.assign(cmd, {overwrite: true})
+      expect(await cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).toBe(3)
+      expect(put).toHaveBeenCalled()
+    })
+
     it('returns the known id on a dry run without a task to report to', async () => {
       const {cmd, put} = make(true)
       cmd.dryRun = true

@@ -20,7 +20,7 @@ import {getMenuSlug, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT} from '../utils/menu
 import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from '../utils/option-format.js'
 import {formatPageProblems, type Page, PAGES_ENDPOINT, readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
 import {type ResourceDirKind} from '../utils/resource-dirs.js'
-import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag} from '../utils/snippet-format.js'
+import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../utils/snippet-format.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme, parsePartFile, parseTemplateFile, type Part, type Template, TEMPLATE_SLUG_RULE} from '../utils/template-format.js'
 import {
   canonicalGlobalStyles,
@@ -144,6 +144,8 @@ const snippetProvider: ResourceStateProvider = {
     const raw = await wp.get<Array<Record<string, unknown>>>(SNIPPETS_ENDPOINT)
     const state: ResourceState = new Map()
     for (const item of raw) {
+      // Never pulled (see unsupportedLocation()), so not reported as missing from the repo.
+      if (unsupportedLocation(item) !== null) continue
       const snippet = normalizeSnippet(item)
       state.set(String(snippet.id), canonicalSnippet(snippet))
     }

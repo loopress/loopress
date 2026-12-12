@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {LoopressCommand} from '../../lib/base.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {buildMetaFile, buildSnippetFile, normalizeSnippet, SNIPPETS_ENDPOINT, type SnippetType} from '../../utils/snippet-format.js'
+import {buildMetaFile, buildSnippetFile, normalizeSnippet, SNIPPETS_ENDPOINT, type SnippetType, unsupportedLocation} from '../../utils/snippet-format.js'
 import {toSlug} from '../../utils/to-slug.js'
 
 const EXTENSIONS: Record<SnippetType, string> = {
@@ -52,13 +52,22 @@ export default class Pull extends LoopressCommand {
 
     const remoteList = await this.wp.get<Array<Record<string, unknown>>>(SNIPPETS_ENDPOINT)
     const snippets = remoteList.map((r) => normalizeSnippet(r))
-    const pullable = snippets.filter((snippet) => snippet.name.trim())
+    const named = snippets.filter((snippet) => snippet.name.trim())
+    // Refused, with the location named, see unsupportedLocation().
+    const unsupported = new Map(
+      remoteList.flatMap((r) => {
+        const location = unsupportedLocation(r)
+        return location === null ? [] : [[Number(r.id), location] as const]
+      }),
+    )
+    const pullable = named.filter((snippet) => !unsupported.has(snippet.id))
     const skipped = snippets.length - pullable.length
 
     // Files following the `<id>-<slug>` convention whose id is no longer in the current
     // remote list belong to a snippet that was deleted on WordPress. Left on disk, they'd
     // silently come back to life the next time `snippet push` runs.
-    const orphans = await this.findPullOrphans('snippet', path, new Set(pullable.map((snippet) => String(snippet.id))), {
+    // A refused snippet still exists on WordPress: its files from an earlier pull are not orphans.
+    const orphans = await this.findPullOrphans('snippet', path, new Set(named.map((snippet) => String(snippet.id))), {
       extensions: ['.json', ...Object.values(EXTENSIONS).map((ext) => `.${ext}`)],
       key: numericPrefixKey,
     })
@@ -81,8 +90,18 @@ export default class Pull extends LoopressCommand {
 
     if (this.dryRun) return {orphans, pulled, skipped, status: 'dry-run'}
 
-    if (skipped > 0) {
-      this.warn(`${pluralize(skipped, 'snippet')} skipped because they have no name`)
+    const nameless = snippets.length - named.length
+    if (nameless > 0) {
+      this.warn(`${pluralize(nameless, 'snippet')} skipped because they have no name`)
+    }
+
+    for (const snippet of named) {
+      const location = unsupported.get(snippet.id)
+      if (location !== undefined) {
+        this.warn(
+          `Snippet "${snippet.name}" (id ${snippet.id}) skipped: its location "${location}" has no Loopress equivalent. Move it to header, body, footer, or for PHP everywhere, frontend, admin or once, then pull again.`,
+        )
+      }
     }
 
     return {orphans, pulled, skipped, status: 'success'}

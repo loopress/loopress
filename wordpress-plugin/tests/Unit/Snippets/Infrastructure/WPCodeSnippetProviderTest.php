@@ -18,11 +18,27 @@ class WPCodeSnippetProviderTest extends TestCase
 {
     private WPCodeSnippetProvider $service;
 
+    private int $cacheRebuilds = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
         Monkey\setUp();
-        $this->service = new WPCodeSnippetProvider();
+        $this->service       = new WPCodeSnippetProvider();
+        $this->cacheRebuilds = 0;
+
+        // WPCode's own wpcode() singleton, reduced to the snippet cache the provider rebuilds.
+        $cache = new class($this->cacheRebuilds) {
+            public function __construct(private int &$count)
+            {
+            }
+
+            public function cache_all_loaded_snippets(): void
+            {
+                ++$this->count;
+            }
+        };
+        Functions\when('wpcode')->justReturn((object) ['cache' => $cache]);
     }
 
     protected function tearDown(): void
@@ -107,6 +123,21 @@ class WPCodeSnippetProviderTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function test_update_snippet_stores_the_note_as_wpcode_does(): void
+    {
+        $this->stubExistingSnippet(6);
+        $note = "Line <strong>one</strong>\nLine two, 100%25 \\ done";
+        Functions\expect('wp_kses_post')->once()->with($note)->andReturnFirstArg();
+        Functions\when('wp_slash')->alias('addslashes');
+
+        Functions\expect('update_post_meta')
+            ->once()
+            ->with(6, '_wpcode_note', addslashes($note));
+
+        $this->service->updateSnippet(6, new SnippetData(description: $note));
+        $this->addToAssertionCount(1);
+    }
+
     public function test_update_snippet_sets_auto_insert_meta_to_zero_for_shortcode_insert_method(): void
     {
         $this->stubExistingSnippet(6);
@@ -187,6 +218,16 @@ class WPCodeSnippetProviderTest extends TestCase
         $this->assertSame('header', $result->location);
     }
 
+    public function test_get_snippet_reports_an_unmapped_wpcode_location_as_is(): void
+    {
+        $this->stubExistingSnippet(6, typeTerms: ['html'], locationTerms: ['before_content']);
+
+        $result = $this->service->getSnippet(6);
+        $this->assertNotNull($result);
+
+        $this->assertSame('before_content', $result->location);
+    }
+
     public function test_get_snippet_falls_back_to_default_location_for_type_when_no_location_term_is_set(): void
     {
         $this->stubExistingSnippet(6, typeTerms: ['css'], locationTerms: []);
@@ -255,6 +296,39 @@ class WPCodeSnippetProviderTest extends TestCase
         $this->assertNotNull($result);
 
         $this->assertSame([], $result->shortcodeAttributes);
+    }
+
+    // ── WPCode's snippet cache ───────────────────────────────────────────────
+    // WPCode runs snippets from a cache only its own save() rebuilds: every write must rebuild it,
+    // or a pushed snippet does not run and a removed one keeps running.
+
+    public function test_create_snippet_rebuilds_the_wpcode_cache(): void
+    {
+        $this->stubExistingSnippet(7);
+        Functions\when('wp_insert_post')->justReturn(7);
+
+        $this->service->createSnippet(new SnippetData(name: 'New', code: 'echo 1;', active: true));
+
+        $this->assertSame(1, $this->cacheRebuilds);
+    }
+
+    public function test_update_snippet_rebuilds_the_wpcode_cache(): void
+    {
+        $this->stubExistingSnippet(6);
+
+        $this->service->updateSnippet(6, new SnippetData(active: false));
+
+        $this->assertSame(1, $this->cacheRebuilds);
+    }
+
+    public function test_delete_snippet_rebuilds_the_wpcode_cache(): void
+    {
+        $this->stubExistingSnippet(6);
+        Functions\when('wp_delete_post')->justReturn(new WP_Post(new \stdClass()));
+
+        $this->service->deleteSnippet(6);
+
+        $this->assertSame(1, $this->cacheRebuilds);
     }
 
     // ── createSnippet error handling ─────────────────────────────────────────

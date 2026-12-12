@@ -25,6 +25,7 @@
         <file name="stubs/psalm-stubs.php" />
         <file name="stubs/wp-rest-request-taints.php" />
         <file name="stubs/code-snippets-stubs.php" />
+        <file name="stubs/wpcode-stubs.php" />
         <file name="stubs/acf-stubs.php" />
         <file name="stubs/wpforms-stubs.php" />
     </stubs>

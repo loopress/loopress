@@ -60,18 +60,18 @@ snippets/
 |-------|-------------|
 | `id` | WordPress snippet ID. Used by `push` to update the correct snippet. |
 | `name` | Snippet title in WordPress. Takes precedence over the filename. |
-| `description` | Optional description shown in the WordPress admin. |
+| `description` | Optional description shown in the WordPress admin. With WPCode, stored as its own editor stores the note: HTML and line breaks kept. |
 | `type` | Snippet type: `php`, `css`, `js`, `html`, or `text`. |
 | `tags` | Array of tag strings. |
 | `active` | Whether the snippet is active (`true` / `false`). A snippet pushed without a sidecar is created inactive, so set `"active": true` for it to run. |
-| `location` | Where the snippet runs: `everywhere`, `frontend`, `admin`, `header`, `body`, `footer` or `once`. Which values work depends on the snippet plugin and the snippet type. Written on every pull. |
+| `location` | Where the snippet runs: `everywhere`, `frontend`, `admin`, `header`, `body`, `footer` or `once`. Which values work depends on the snippet plugin and the snippet type. Written on every pull. A WPCode location with no equivalent here (before the content, after a paragraph, a WooCommerce hook...) is not pulled: the pull names the snippet and its location, and `lps diff` leaves it out. A push to that snippet id refuses rather than move it, unless `--overwrite`. |
 | `insertMethod` | `auto` (the default) or `shortcode`. |
 | `priority` | Execution priority, lower runs earlier. `10` by default. |
 | `shortcodeAttributes` | Attribute names the snippet's shortcode accepts, when `insertMethod` is `shortcode`. |
 
 ## Behavior
 
-- **Pull mirrors the site.** Local files following the `<id>-<slug>` naming whose id is no longer on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. Snippets with no name are skipped with a warning.
+- **Pull mirrors the site.** Local files following the `<id>-<slug>` naming whose id is no longer on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. Snippets with no name are skipped with a warning, and so is a snippet whose location has no equivalent in `location`.
 - **Push updates by id.** If the sidecar `.json` contains an `id`, that snippet is updated by id. If that id doesn't exist in the environment (e.g. a fresh WordPress install), a new snippet is created instead and the local sidecar is updated with the assigned id. Without an `id`, a new snippet is created.
 - **A sidecar id is checked** when this machine has no earlier push to that environment (a fresh clone, CI, or ids copied from another site): if the site's snippet at that id has a different name than the local one, the push refuses and names both. Pass `--overwrite` to replace it anyway.
 - **A push never deletes.** Snippets on the site with no local file (created in wp-admin, for instance) are left in place, and the push names them once. `--prune` deletes them: they are listed first, `--dry-run` shows them, and a push to `production` asks before deleting. In a non-interactive shell that push stops with "Pushing would prune N site snippets but stdin is not a TTY": pass `--yes` to confirm, or leave `--prune` out. With `--prune`, a push whose directory is empty while the site has snippets refuses, and nothing is pruned when a local file could not be read.
