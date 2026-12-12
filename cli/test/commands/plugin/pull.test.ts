@@ -12,6 +12,7 @@ import {type WpNativePlugin} from '../../../src/types/plugin.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
+import {readJson} from '../../helpers/read-json.js'
 
 const prompts = vi.hoisted(() => ({checkbox: vi.fn(), interactive: false}))
 vi.mock('@inquirer/prompts', () => ({checkbox: prompts.checkbox}))
@@ -61,7 +62,7 @@ describe('plugin pull', () => {
     await cmd.run()
 
     expect(get).toHaveBeenCalledWith('wp/v2/plugins')
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({akismet: '5.3.3'})
     expect(logs.log).toHaveBeenCalledWith('Wrote 1 plugins to loopress.json')
   })
@@ -84,7 +85,7 @@ describe('plugin pull', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({akismet: '5.3.3', 'hello-dolly': {active: false, version: '1.7.2'}})
     expect(logs.log).toHaveBeenCalledWith('  ~ Updated: hello-dolly 1.7.2 → 1.7.2 (inactive)')
   })
@@ -99,7 +100,7 @@ describe('plugin pull', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({akismet: '5.3.3'})
   })
 
@@ -114,7 +115,7 @@ describe('plugin pull', () => {
 
     const result = await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({akismet: '5.3.3', woocommerce: {active: false, version: '9.5.0'}})
     expect(result.added).toEqual(['woocommerce'])
     expect(await readFile(join(dir, 'composer.json'), 'utf8')).toBe(composerJson)
@@ -126,7 +127,7 @@ describe('plugin pull', () => {
 
     await cmd.run()
 
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({akismet: '5.3.3', 'gravity-forms': '2.8.0'})
   })
 
@@ -137,7 +138,7 @@ describe('plugin pull', () => {
     await cmd.run()
 
     expect(logs.log).toHaveBeenCalledWith('  ~ Updated: woocommerce 9.4.2 → 9.5.0')
-    const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+    const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
     expect(written.plugins).toEqual({woocommerce: '9.5.0'})
   })
 
@@ -250,7 +251,7 @@ describe('plugin pull', () => {
 
       expect(prompts.checkbox).not.toHaveBeenCalled()
       expect(result.untracked).toEqual(['wordfence', 'akismet'])
-      const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+      const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
       expect(written.plugins).toEqual({woocommerce: '9.5.0'})
       expect(logs.log).toHaveBeenCalledWith('  - Not tracked: wordfence, akismet (add one with `lps plugin pull --plugin <slug>`)')
     })
@@ -274,7 +275,7 @@ describe('plugin pull', () => {
       expect(choices.map((choice) => choice.value)).toEqual(['wordfence', 'akismet'])
       expect(choices.some((choice) => choice.checked)).toBe(false)
       expect(result.untracked).toEqual(['wordfence'])
-      const written: LoopressProjectConfiguration = JSON.parse(await readFile(join(dir, 'loopress.json'), 'utf8'))
+      const written = readJson(dir, 'loopress.json') as LoopressProjectConfiguration
       expect(written.plugins).toEqual({akismet: {active: false, version: '5.3.3'}, woocommerce: '9.5.0'})
     })
 

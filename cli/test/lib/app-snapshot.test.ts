@@ -19,10 +19,10 @@ import {
 } from '../../src/lib/app-snapshot.js'
 import {writeSnapshot} from '../../src/lib/snapshot-store.js'
 import {type WpClient} from '../../src/lib/wp-client.js'
+import {notFoundError} from '../helpers/http-error.js'
+import {sha256} from '../helpers/sha256.js'
 
 const b64 = (text: string) => Buffer.from(text).toString('base64')
-const sha = (text: string) => createHash('sha256').update(text).digest('hex')
-const notFound = () => new Error('nf', {cause: {response: {statusCode: 404}}})
 
 describe('app snapshot helpers', () => {
   it('formats megabytes with one decimal', () => {
@@ -55,7 +55,7 @@ describe('appsState', () => {
       }
 
       if (path === 'loopress/v1/apps/bare/manifest') return {}
-      throw notFound()
+      throw notFoundError()
     })
     const names = new Set<string>()
     const state = await appsState({get} as never, names)
@@ -128,7 +128,7 @@ describe('removedAppPayload', () => {
 
   it('keeps the committed build as the bundle a rollback uploads', async () => {
     const get = vi.fn(async (path: string) => ({content: b64(path.includes('a.js') ? 'AAA' : 'BBB')}))
-    const result = await removedAppPayload({get} as never, 'shop', manifest([{path: 'a.js', sha256: sha('AAA')}, {path: 's p.css', sha256: sha('BBB')}]))
+    const result = await removedAppPayload({get} as never, 'shop', manifest([{path: 'a.js', sha256: sha256('AAA')}, {path: 's p.css', sha256: sha256('BBB')}]))
     expect(get).toHaveBeenCalledWith('loopress/v1/apps/shop/asset?path=a.js')
     expect(get).toHaveBeenCalledWith('loopress/v1/apps/shop/asset?path=s%20p.css')
     expect(result).toEqual({
@@ -143,7 +143,7 @@ describe('removedAppPayload', () => {
   })
 
   it('says why when a file does not match its hash, or the site cannot give it back', async () => {
-    const wrong = await removedAppPayload({get: vi.fn().mockResolvedValue({content: b64('other')})} as never, 'shop', manifest([{path: 'a.js', sha256: sha('AAA')}]))
+    const wrong = await removedAppPayload({get: vi.fn().mockResolvedValue({content: b64('other')})} as never, 'shop', manifest([{path: 'a.js', sha256: sha256('AAA')}]))
     const reason = 'the site could not give its files back: a.js on the site does not match the build it has committed'
     expect(wrong).toEqual({overCap: reason, payload: {bundles: {}, missing: {shop: reason}}})
     const down = await removedAppPayload({get: vi.fn().mockRejectedValue(new Error('offline'))} as never, 'shop', manifest([{path: 'a.js', sha256: 'x'}]))
@@ -154,7 +154,7 @@ describe('removedAppPayload', () => {
 
   it('stops reading above the cap', async () => {
     const content = 'x'.repeat(APP_SNAPSHOT_MAX_BYTES + 1)
-    const result = await removedAppPayload({get: vi.fn().mockResolvedValue({content})} as never, 'shop', manifest([{path: 'a.js', sha256: sha(content)}]))
+    const result = await removedAppPayload({get: vi.fn().mockResolvedValue({content})} as never, 'shop', manifest([{path: 'a.js', sha256: sha256(content)}]))
     expect(result.overCap).toBeDefined()
     expect(result.payload.missing?.shop).toBeDefined()
   })
@@ -174,7 +174,7 @@ describe('replacedBundle', () => {
   const after: Parameters<typeof replacedBundle>[0]['after'] = {
     buildId: 'new',
     entry: {scripts: [], styles: []},
-    files: [{path: 'same.js', sha256: sha('SAME'), size: 4}],
+    files: [{path: 'same.js', sha256: sha256('SAME'), size: 4}],
     mountSelector: '#app',
     name: 'shop',
     routing: 'hash',
@@ -189,11 +189,11 @@ describe('replacedBundle', () => {
 
   it('takes unchanged files from dist and the others from the site, checking their hash', async () => {
     const get = vi.fn().mockResolvedValue({content: b64('OLD')})
-    const before = {buildId: 'old', files: [{path: 'same.js', sha256: sha('SAME')}, {path: 'old one.js', sha256: sha('OLD')}]}
+    const before = {buildId: 'old', files: [{path: 'same.js', sha256: sha256('SAME')}, {path: 'old one.js', sha256: sha256('OLD')}]}
     expect(await replacedBundle(options(before, {get}))).toEqual({buildId: 'old', files: {'old one.js': b64('OLD'), 'same.js': b64('SAME')}})
     expect(get).toHaveBeenCalledTimes(1)
     expect(get).toHaveBeenCalledWith('loopress/v1/apps/shop/asset?path=old%20one.js')
-    const tampered = options({buildId: 'old', files: [{path: 'x.js', sha256: sha('NOPE')}]}, {get})
+    const tampered = options({buildId: 'old', files: [{path: 'x.js', sha256: sha256('NOPE')}]}, {get})
     await expect(replacedBundle(tampered)).rejects.toThrow(
       'x.js on the site does not match the build it has committed',
     )
@@ -240,7 +240,7 @@ describe('replacedBundle from a kept snapshot', () => {
   it('asks the site when no kept bundle has that build', async () => {
     await keep({bundles: {shop: {after: {buildId: 'mid', files: {'a.js': 'MID'}}}}})
     const get = vi.fn().mockResolvedValue({content: b64('OLD')})
-    const before = {buildId: 'old', files: [{path: 'a.js', sha256: sha('OLD')}]}
+    const before = {buildId: 'old', files: [{path: 'a.js', sha256: sha256('OLD')}]}
     expect(await replacedBundle({after, before, distDir: dir, environment: 'staging', rootDir: dir, wp: {get} as unknown as WpClient})).toEqual({buildId: 'old', files: {'a.js': b64('OLD')}})
     expect(get).toHaveBeenCalledTimes(1)
   })

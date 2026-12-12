@@ -7,6 +7,7 @@ import type {LoopressGlobalConfiguration} from '../../src/types/global-config.ge
 
 import {ProjectConfigManager} from '../../src/config/project-config.manager.js'
 import {type EnvironmentConfig, type ProjectConfig} from '../../src/types/config.js'
+import {readJson} from '../helpers/read-json.js'
 
 const makeEnv = (name: string, url = 'https://example.com'): EnvironmentConfig => ({
   addedAt: '2024-01-01T00:00:00.000Z',
@@ -32,7 +33,7 @@ describe('ProjectConfigManager', () => {
   })
 
   const clearCurrent = (): void => {
-    const raw: LoopressGlobalConfiguration = JSON.parse(readFileSync(manager.getConfigFilePath(), 'utf8'))
+    const raw = readJson(manager.getConfigFilePath()) as LoopressGlobalConfiguration
     raw.currentProject = null
     writeFileSync(manager.getConfigFilePath(), JSON.stringify(raw))
   }
@@ -60,7 +61,7 @@ describe('ProjectConfigManager', () => {
       manager.setProject('id-acme', makeProject('acme'))
       manager.ensureConfigDir()
       // A legacy shape the current type rejects, so not typed as LoopressGlobalConfiguration.
-      const raw: Record<string, unknown> = JSON.parse(readFileSync(manager.getConfigFilePath(), 'utf8'))
+      const raw = readJson(manager.getConfigFilePath()) as Record<string, unknown>
       raw.currentProject = 'acme'
       writeFileSync(manager.getConfigFilePath(), JSON.stringify(raw))
 
@@ -287,7 +288,7 @@ describe('ProjectConfigManager', () => {
     it('returns null when currentProject points at a project that no longer exists', () => {
       manager.setProject('id-acme', makeProject('acme'))
       manager.ensureConfigDir()
-      const raw: LoopressGlobalConfiguration = JSON.parse(readFileSync(manager.getConfigFilePath(), 'utf8'))
+      const raw = readJson(manager.getConfigFilePath()) as LoopressGlobalConfiguration
       raw.currentProject = {id: 'ghost'}
       writeFileSync(manager.getConfigFilePath(), JSON.stringify(raw))
 

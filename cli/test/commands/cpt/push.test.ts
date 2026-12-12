@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../../src/commands/cpt/push.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 
 type PushInternals = {
@@ -17,10 +18,6 @@ function makeCmd(): PushInternals {
   const cmd = new Push([], fakeOclifConfig)
   silenceLogs(cmd)
   return cmd as unknown as PushInternals
-}
-
-function notFoundError(): Error {
-  return new Error('not found', {cause: {response: {statusCode: 404}}})
 }
 
 describe('cpt push', () => {

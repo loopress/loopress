@@ -7,6 +7,7 @@ import Push from '../../../src/commands/app/push.js'
 import {buildApp} from '../../../src/lib/app-build.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
@@ -23,8 +24,6 @@ type PushInternals = {
   dryRun: boolean
   pushApp(appDir: string, dirName: string, task?: {output: string}): Promise<unknown>
 }
-
-const notFound = new Error('not found', {cause: {response: {statusCode: 404}}})
 
 function scaffoldApp(root: string, name: string, config: Record<string, unknown> = {}): string {
   const appDir = join(root, name)
@@ -64,7 +63,7 @@ function make(root: string, argv: string[] = []) {
   const cmd = new TestPush(argv, fakeOclifConfig)
   cmd.setup({rootDir: root}, makeEnv('staging', 'https://acme.com'))
   const logs = silenceLogs(cmd)
-  const get = vi.fn().mockRejectedValue(notFound)
+  const get = vi.fn().mockRejectedValue(notFoundError())
   const post = vi.fn().mockResolvedValue({})
   const put = vi.fn().mockResolvedValue({})
   ;(cmd as unknown as {wpClient: unknown}).wpClient = {get, post, put}
@@ -157,7 +156,7 @@ describe('app push details', () => {
     const {cmd, get, logs} = make(dir)
     get.mockImplementation(async (path: string) => {
       if (path === 'loopress/v1/apps') throw new Error('listing down')
-      throw notFound
+      throw notFoundError()
     })
 
     expect((await cmd.run()).status).toBe('success')

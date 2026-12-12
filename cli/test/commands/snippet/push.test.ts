@@ -15,6 +15,7 @@ import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type Snippet} from '../../../src/types/snippet.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {SNIPPETS_ENDPOINT} from '../../../src/utils/snippet-format.js'
+import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
@@ -42,10 +43,6 @@ type PushWithPushSnippet = {
 // Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
 function byName(a: string, b: string): number {
   return a.localeCompare(b)
-}
-
-function notFoundError(): Error {
-  return new Error('not found', {cause: {response: {statusCode: 404}}})
 }
 
 describe('snippet push', () => {
