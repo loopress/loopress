@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
 import {activateExclusions} from '../../src/lib/exclude.js'
 import {loadSnippets} from '../../src/lib/load-snippets.js'
+import {buildMetaFile} from '../../src/utils/snippet-format.js'
 
 describe('loadSnippets', () => {
   let dir: string
@@ -52,16 +53,16 @@ describe('loadSnippets', () => {
     writeFileSync(
       join(dir, 'banner.json'),
       JSON.stringify({
-        active: 1,
+        active: true,
         description: '',
         id: 7,
         insertMethod: 'shortcode',
         location: 'FRONTEND',
         name: 'Banner',
         priority: 20,
-        shortcodeAttributes: ['size', 3],
-        tags: ['promo', 2],
-        type: 'html',
+        shortcodeAttributes: ['size', '3'],
+        tags: ['promo', '2'],
+        type: 'HTML',
       }),
     )
 
@@ -83,25 +84,68 @@ describe('loadSnippets', () => {
     ])
   })
 
-  it('falls back to the defaults for empty or invalid sidecar values', async () => {
+  it('falls back to the file name for an empty name', async () => {
     writeFileSync(join(dir, 'style.css'), 'a{}')
-    writeFileSync(
-      join(dir, 'style.json'),
-      JSON.stringify({insertMethod: 'inline', location: 'sidebar', name: '', shortcodeAttributes: 'size', tags: 'promo', type: 'sass'}),
-    )
+    writeFileSync(join(dir, 'style.json'), JSON.stringify({name: ''}))
 
     const [snippet] = await loadSnippets(dir)
 
-    expect(snippet).toMatchObject({
-      active: false,
-      insertMethod: 'auto',
-      location: 'header',
-      name: 'style',
-      priority: 10,
-      shortcodeAttributes: [],
-      tags: [],
-      type: 'css',
+    expect(snippet).toMatchObject({active: false, location: 'header', name: 'style', priority: 10, type: 'css'})
+  })
+
+  it('loads the sidecar a pull writes, every key set', async () => {
+    const pulled = buildMetaFile({
+      active: true,
+      code: 'echo 1;',
+      description: 'A <b>banner</b>',
+      id: 7,
+      insertMethod: 'shortcode',
+      location: 'frontend',
+      name: 'Banner',
+      priority: 5,
+      shortcodeAttributes: ['size'],
+      tags: ['promo'],
+      type: 'php',
     })
+    const meta: unknown = JSON.parse(pulled)
+    writeFileSync(join(dir, '7-banner.php'), '<?php echo 1;')
+    writeFileSync(join(dir, '7-banner.json'), JSON.stringify({$schema: 'https://example.com/snippet.schema.json', ...(meta as Record<string, unknown>)}))
+    const skipped: string[] = []
+
+    const [snippet] = await loadSnippets(dir, (message) => {
+      skipped.push(message)
+    })
+
+    expect(skipped).toEqual([])
+    expect(snippet).toMatchObject({active: true, description: 'A <b>banner</b>', id: 7, priority: 5, shortcodeAttributes: ['size'], tags: ['promo']})
+  })
+
+  it.each([
+    [{active: '0'}, '"active": "0" must be true or false'],
+    [{active: 1}, '"active": 1 must be true or false'],
+    [{priority: '5'}, '"priority": "5" must be a number'],
+    [{id: '7'}, '"id": "7" must be an integer'],
+    [{name: 3}, '"name": 3 must be a string'],
+    [{description: null}, '"description": null must be a string'],
+    [{tags: 'promo'}, '"tags": "promo" must be an array of strings'],
+    [{shortcodeAttributes: ['size', 3]}, '"shortcodeAttributes": ["size",3] must be an array of strings'],
+    [{insertMethod: 'inline'}, '"insertMethod": "inline" must be one of auto, shortcode'],
+    [{location: 'sidebar'}, '"location": "sidebar" must be one of'],
+    [{type: 'sass'}, '"type": "sass" must be one of css, html, js, php, text'],
+    [{actve: true, nmae: 'x'}, 'unknown keys: "actve", "nmae" (known: active, description, id, insertMethod, location, name, priority, shortcodeAttributes, tags, type)'],
+    [{Location: 'header'}, 'unknown key: "Location"'],
+  ])('refuses the snippet of a sidecar with %j, naming the file', async (meta, problem) => {
+    writeFileSync(join(dir, 'c.css'), 'body{}')
+    writeFileSync(join(dir, 'c.json'), JSON.stringify(meta))
+    const skipped: string[] = []
+
+    const snippets = await loadSnippets(dir, (message) => {
+      skipped.push(message)
+    })
+
+    expect(snippets).toEqual([])
+    expect(skipped).toHaveLength(1)
+    expect(skipped[0]).toContain(`Skipping "${join(dir, 'c.json')}": ${problem}`)
   })
 
   it('skips only the snippet with a broken sidecar or an unreadable file, and ignores other files', async () => {

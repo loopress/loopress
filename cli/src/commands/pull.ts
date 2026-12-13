@@ -77,7 +77,7 @@ export default class Pull extends LoopressCommand {
     const results: PullTargetResult[] = []
 
     const capabilities = await this.capabilities()
-    this.guardLocalChanges(this.localChangePaths())
+    await this.guardLocalChanges(this.localChangePaths())
     // Before the targets: `plugin:pull` rewrites loopress.json from its own read of it.
     await this.recordRuntime(capabilities)
     await pMap(PULL_TARGETS, async (target) => {

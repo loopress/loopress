@@ -6,6 +6,7 @@ import pMap from 'p-map'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../src/commands/push.js'
+import {writeLastSeen} from '../../src/lib/last-seen.js'
 import {PruneRefusedError} from '../../src/lib/php-files-command.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../src/utils/loopress-config.js'
@@ -302,6 +303,29 @@ describe('push', () => {
 
     const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
     expect(ran).not.toContain('snippet:push')
+    expect(logs.log).toHaveBeenCalledWith('\n→ snippets: not configured, skipped')
+  })
+
+  it('still runs the snippet step when the last push or pull to this site saw snippets and the directory is gone', async () => {
+    rmSync(join(projectDir, 'snippets'), {recursive: true})
+    await writeLastSeen(projectDir, 'snippet', 'staging', {keys: ['7']})
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const {cmd} = make()
+
+    await cmd.run()
+
+    const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
+    expect(ran).toContain('snippet:push')
+  })
+
+  it('skips the snippet step when the last push to this site held no snippet', async () => {
+    rmSync(join(projectDir, 'snippets'), {recursive: true})
+    await writeLastSeen(projectDir, 'snippet', 'staging', {keys: []})
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const {cmd, logs} = make()
+
+    await cmd.run()
+
     expect(logs.log).toHaveBeenCalledWith('\n→ snippets: not configured, skipped')
   })
 

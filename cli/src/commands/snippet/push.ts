@@ -8,7 +8,7 @@ import {isExcluded} from '../../lib/exclude.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {loadSnippets as loadSnippetsFromDisk} from '../../lib/load-snippets.js'
-import {errorCode, errorMessage, isRecord} from '../../lib/narrow.js'
+import {causeOf, errorCode, errorMessage, isRecord} from '../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {putOrCreate} from '../../lib/put-or-create.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
@@ -56,6 +56,8 @@ export default class Push extends PushCommand {
   // site (same WordPress post ids), so it is checked against the site's snippet at that id.
   private idsUnverified = false
 
+  // No snippets directory at all: the run only reports, see `loadSnippets`.
+  private noDirectory = false
   // Local files that could not be read: their snippets are unknown, so nothing is pruned.
   private skippedFiles = 0
 
@@ -96,7 +98,9 @@ export default class Push extends PushCommand {
     const pruned = flags.prune ? await this.pruneRemote(path, keep, loaded.length) : []
     if (!flags.prune) await this.reportSiteOnly(path, keep)
 
-    await this.writeAfterPushSnapshot(provider, path, beforeState)
+    // Nothing was written from a missing directory: the drift baseline stays what the last real
+    // push or pull recorded, so a site edit made since is still caught when the files come back.
+    if (!this.noDirectory) await this.writeAfterPushSnapshot(provider, path, beforeState)
 
     this.failOnLeftOutFiles()
 
@@ -196,6 +200,12 @@ export default class Push extends PushCommand {
         this.skipFile(message)
       })
     } catch (error) {
+      // No directory left (its last file deleted): no snippet, the site's ones are reported below.
+      if (errorCode(causeOf(error)) === 'ENOENT') {
+        this.noDirectory = true
+        return []
+      }
+
       this.error(errorMessage(error))
     }
   }
@@ -324,8 +334,8 @@ export default class Push extends PushCommand {
       // Only PHP files carry an editor-only `<?php` tag: an HTML snippet starting with an inline
       // `<?php ... ?>` block is its real content and must reach WordPress untouched.
       code: snippet.type === 'php' ? stripPhpOpeningTag(snippet.code) : snippet.code,
-      // The sidecar's description wins, so a pull then push never erases one written in wp-admin.
-      description: snippet.description ?? `Imported from ${snippet.path}`,
+      // A pull leaves an empty description out of the sidecar: a missing one is pushed empty, never made up.
+      description: snippet.description ?? '',
       insertMethod: snippet.insertMethod,
       location: snippet.location,
       name: snippet.name,

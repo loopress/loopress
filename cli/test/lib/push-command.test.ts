@@ -250,7 +250,7 @@ describe('PushCommand', () => {
       await lastPushLeft([['1', {name: 'pushed'}]])
 
       await expect(capture({local: [['1', {name: 'pushed'}]], remote: [['1', {name: 'edited in wp-admin'}]]})).rejects.toThrow(
-        /outside Loopress since this machine last pulled or pushed .*overwrite: 1\. .*--overwrite/u,
+        /outside Loopress since the last push \(.*overwrite: 1\. .*--overwrite/u,
       )
     })
 

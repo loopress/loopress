@@ -1,9 +1,10 @@
-import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Pull from '../../../src/commands/option/pull.js'
+import {readLastSeen} from '../../../src/lib/last-seen.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LocalOption} from '../../../src/utils/option-format.js'
 import {notFoundError} from '../../helpers/http-error.js'
@@ -13,6 +14,7 @@ import {readJson} from '../../helpers/read-json.js'
 
 type PullInternals = {
   dryRun: boolean
+  localConfig: {rootDir?: string}
   pullOption(dir: string, option: LocalOption): Promise<'skipped' | LocalOption | null>
   siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>}
@@ -124,6 +126,21 @@ describe('option pull', () => {
       expect(readJson(dir, 'blogname.json')).toMatchObject({value: 'New'})
     })
 
+    // H4: a pull brings the site's version in, so it moves the outside-edits guard's baseline.
+    it('records what it pulled as the baseline of the next push', async () => {
+      const options = join(dir, 'options')
+      const {cmd, internals} = makeCmd([options])
+      internals.localConfig = {rootDir: dir}
+      internals.wpClient = {get: vi.fn().mockResolvedValue({autoload: 'on', name: 'blogdescription', revision: 'r2', value: 'From wp-admin'})}
+      mkdirSync(options)
+      writeFileSync(join(options, 'blogdescription.json'), JSON.stringify({autoload: 'on', name: 'blogdescription', value: 'Old'}))
+
+      await cmd.run()
+
+      const seen = await readLastSeen(dir, 'option', 'staging')
+      expect(Object.fromEntries(seen?.state ?? [])).toEqual({blogdescription: {autoload: 'on', value: 'From wp-admin'}})
+    })
+
     it('does not call the API on a dry run', async () => {
       writeFileSync(join(dir, 'blogname.json'), JSON.stringify({autoload: 'yes', name: 'blogname', value: 'Old'}))
       const {cmd, internals} = makeCmd([dir])
@@ -144,15 +161,17 @@ describe('option pull', () => {
       internals.wpClient = {
         get: vi.fn(async (path: string) => {
           if (path.includes('ghost')) throw notFoundError()
-          return {autoload: 'no', name: 'blogname', value: 'New'}
+          return {autoload: 'no', name: 'blogname', revision: 'rev-2', value: 'New'}
         }),
       }
 
       const result = await cmd.run()
 
+      // Same fields and order as `option add`, never the revision: a pull right after a push or
+      // an add leaves the file as it is.
       expect(result).toEqual([{autoload: 'no', name: 'blogname', readonly: true, value: 'New'}])
       expect(readFileSync(join(dir, 'blogname.json'), 'utf8')).toBe(
-        '{\n  "autoload": "no",\n  "name": "blogname",\n  "value": "New",\n  "readonly": true\n}\n',
+        '{\n  "autoload": "no",\n  "name": "blogname",\n  "readonly": true,\n  "value": "New"\n}\n',
       )
       expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('broken.json'))
       expect(logs.log).toHaveBeenCalledWith('Pulling tracked options from https://staging.acme.com')

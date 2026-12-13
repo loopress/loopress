@@ -3,15 +3,18 @@ import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
-import {uniqueSlug} from './helpers/rest.js'
+import {restDelete, restPut, uniqueSlug} from './helpers/rest.js'
 
 function git(cwd: string, ...args: string[]): void {
   execFileSync('git', ['-c', 'user.email=e2e@example.com', '-c', 'user.name=e2e', ...args], {cwd, stdio: 'ignore'})
 }
 
 const declared: string[] = []
-test.afterEach(async ({runCli}) => {
+const options: string[] = []
+
+test.afterEach(async ({request, runCli, wp}) => {
   for (const slug of declared.splice(0)) await runCli(['role', 'rm', slug, '--yes'])
+  for (const name of options.splice(0)) await restDelete(request, wp, `loopress/v1/options/${name}`)
 })
 
 // A pull rewrites files, so over uncommitted work it stops and names the files: Git cannot bring
@@ -53,4 +56,53 @@ test('a pull refuses to overwrite uncommitted local changes', async ({projectDir
   const forced = await runCli(['role', 'pull', '--overwrite'])
   expect(forced.exitCode, output(forced)).toBe(0)
   expect(readFileSync(path, 'utf8')).toBe(pulled)
+})
+
+// The guard stops a pull only for the files it would change: the uncommitted loopress.json `lps
+// init` leaves is no reason to refuse the `lps pull` it advises next.
+test('a pull goes on over uncommitted files it leaves as they are', async ({projectDir, runCli}) => {
+  git(projectDir, 'init', '-q')
+  const config = readFileSync(join(projectDir, 'loopress.json'), 'utf8')
+
+  const pull = await runCli(['pull', '--yes', '--skip-unsupported'])
+  expect(pull.exitCode, output(pull)).toBe(0)
+  expect(readFileSync(join(projectDir, 'loopress.json'), 'utf8')).toBe(config)
+})
+
+// The getting started loop: add, push, pull a wp-admin change, push again, with no --overwrite.
+// Neither a newly tracked option nor a pulled one is an outside change, and a push leaves the
+// file as the next pull writes it.
+test('an option goes through add, push, pull and push again with no refusal', async ({projectDir, request, runCli, wp}) => {
+  const name = `e2e_guard_${Date.now()}`
+  options.push(name)
+  expect((await restPut(request, wp, `loopress/v1/options/${name}`, {autoload: 'yes', value: 'first'})).ok()).toBe(true)
+  const file = join(projectDir, 'options', `${name}.json`)
+  git(projectDir, 'init', '-q')
+
+  const add = await runCli(['option', 'add', name])
+  expect(add.exitCode, output(add)).toBe(0)
+  git(projectDir, 'add', '.')
+  git(projectDir, 'commit', '-q', '-m', 'track')
+
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"first"', '"from git"'))
+  const push = await runCli(['option', 'push'])
+  expect(push.exitCode, output(push)).toBe(0)
+  git(projectDir, 'commit', '-q', '-am', 'edit')
+
+  const pushed = readFileSync(file, 'utf8')
+  for (const round of [1, 2]) {
+    const pull = await runCli(['option', 'pull', '--yes'])
+    expect(pull.exitCode, `pull ${round}: ${output(pull)}`).toBe(0)
+    expect(readFileSync(file, 'utf8')).toBe(pushed)
+  }
+
+  expect((await restPut(request, wp, `loopress/v1/options/${name}`, {value: 'from wp-admin'})).ok()).toBe(true)
+  const pull = await runCli(['option', 'pull', '--yes'])
+  expect(pull.exitCode, output(pull)).toBe(0)
+  expect(readFileSync(file, 'utf8')).toContain('"from wp-admin"')
+  git(projectDir, 'commit', '-q', '-am', 'pulled')
+
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"from wp-admin"', '"from git again"'))
+  const again = await runCli(['option', 'push'])
+  expect(again.exitCode, output(again)).toBe(0)
 })

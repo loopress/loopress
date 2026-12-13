@@ -67,7 +67,7 @@ Once you can see the change, there are three honest answers, and the diff tells 
 lps acf pull --env production
 ```
 
-The change is now in Git, reviewed after the fact instead of never. If your local field group files have uncommitted edits, the pull names them and stops before writing anything: commit or stash them first, or pass `--overwrite` to replace them.
+The change is now in Git, reviewed after the fact instead of never. If the pull would change local field group files that have uncommitted edits, it puts every file back, names them and stops: commit or stash them first, or pass `--overwrite` to replace them.
 
 **The repo is right, the site is wrong.** Push your version back:
 
