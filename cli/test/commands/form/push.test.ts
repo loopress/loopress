@@ -265,6 +265,23 @@ describe('form push', () => {
       expect(readJson(dir, '42-new.json')).toEqual({id: 42, settings: {form_title: 'New'}})
     })
 
+    it('refuses a form the site would strip active content from, listing it, and pushes it with --overwrite', async () => {
+      const data = {fields: {3: {code: '<style>.x{}</style><p>Hi</p>'}}, id: 9, settings: {form_title: 'Contact'}}
+      const cmd = new Push([], fakeOclifConfig)
+      silenceLogs(cmd)
+      const get = vi.fn().mockResolvedValue({id: 9, revision: 'r1', settings: {form_title: 'Contact'}})
+      const put = vi.fn().mockResolvedValue({id: 9})
+      ;(cmd as unknown as PushWithPushForm).wpClient = {get, post: vi.fn(), put}
+      const task = {output: ''}
+
+      await expect((cmd as unknown as PushWithPushForm).pushForm(join(dir, '9-contact.json'), data, task)).rejects.toThrow('fields.3.code: <style>.x{}</style>')
+      expect(put).not.toHaveBeenCalled()
+
+      ;(cmd as unknown as {overwrite: boolean}).overwrite = true
+      await (cmd as unknown as PushWithPushForm).pushForm(join(dir, '9-contact.json'), data)
+      expect(put).toHaveBeenCalledWith('loopress/v1/forms/9', {...data, allowStripping: true, expectedRevision: 'r1'})
+    })
+
     it('skips the network entirely on a dry run, not even reading the current revision', async () => {
       const cmd = new Push([], fakeOclifConfig)
       silenceLogs(cmd)

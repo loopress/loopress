@@ -53,6 +53,28 @@ test('push creates an untracked-yet option on WordPress with the exact JSON valu
   expect(await remote.json()).toMatchObject({name, value})
 })
 
+// WordPress hands the route's raw path segment over: an encoded name must not become a second option.
+test('an option name with a space and an accent is written, read and pulled under its real name', async ({projectDir, request, runCli, wp}) => {
+  const name = `e2e opt é ${Date.now()}`
+  const path = `loopress/v1/options/${encodeURIComponent(name)}`
+  created.push(encodeURIComponent(name))
+  writeOption(projectDir, {autoload: 'off', name, value: 'v1'})
+
+  for (let cycle = 0; cycle < 2; cycle++) {
+    const push = await runCli(['option', 'push', '--overwrite'])
+    expect(push.exitCode, output(push)).toBe(0)
+  }
+
+  const remote = await restGet(request, wp, path)
+  expect(await remote.json()).toMatchObject({name, value: 'v1'})
+  const names = JSON.stringify(await (await restGet(request, wp, 'loopress/v1/options')).json())
+  expect(names).not.toContain(encodeURIComponent(name))
+
+  const pull = await runCli(['option', 'pull'])
+  expect(pull.exitCode, output(pull)).toBe(0)
+  expect(readOption(projectDir, name).name).toBe(name)
+})
+
 test('option add starts tracking an existing option, then pull refreshes it after a WordPress-side change', async ({
   projectDir,
   request,

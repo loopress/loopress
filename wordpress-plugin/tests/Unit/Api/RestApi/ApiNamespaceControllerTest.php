@@ -40,6 +40,8 @@ class ApiNamespaceControllerTest extends TestCase
 
     public function test_update_namespace_persists_and_echoes_the_new_value(): void
     {
+        $this->registeredNamespaces(['wp/v2', 'loopress/v1']);
+        Functions\expect('update_option')->once()->with(ApiNamespace::PREVIOUS_OPTION, ApiNamespace::DEFAULT, false)->andReturn(true);
         Functions\expect('update_option')->once()->with(ApiNamespace::OPTION, 'my-headless-api/v1')->andReturn(true);
 
         $request  = RestRequest::with(['namespace' => 'my-headless-api/v1']);
@@ -47,5 +49,53 @@ class ApiNamespaceControllerTest extends TestCase
 
         $this->assertSame(['namespace' => 'my-headless-api/v1'], $response->get_data());
         $this->assertSame(200, $response->status);
+    }
+
+    public function test_update_namespace_refuses_one_another_plugin_registered(): void
+    {
+        $this->registeredNamespaces(['wp/v2', 'wc/v3']);
+        Functions\expect('update_option')->never();
+
+        $response = $this->controller->update_namespace(RestRequest::with(['namespace' => 'wc/v3']));
+
+        $this->assertSame(400, $response->status);
+        $this->assertSame(['error' => '"wc/v3" is already registered on this site by WordPress or another plugin: routes there would replace its endpoints. Pick another api.namespace.'], $response->get_data());
+    }
+
+    public function test_update_namespace_accepts_the_one_loopress_registered_on_an_earlier_push(): void
+    {
+        $this->registeredNamespaces(['wp/v2', 'my-api/v1'], 'my-api/v1');
+        Functions\expect('update_option')->once()->with(ApiNamespace::OPTION, 'my-api/v1')->andReturn(true);
+
+        $response = $this->controller->update_namespace(RestRequest::with(['namespace' => 'my-api/v1']));
+
+        $this->assertSame(200, $response->status);
+    }
+
+    // A route push that fails after moving the namespace puts the previous one back, which
+    // RouteLoader no longer registers but another plugin may.
+    public function test_update_namespace_restores_the_previous_one_even_when_another_plugin_registered_it(): void
+    {
+        $this->registeredNamespaces(['wp/v2', 'wc/v3'], 'acme/v1', 'wc/v3');
+        Functions\expect('update_option')->once()->with(ApiNamespace::PREVIOUS_OPTION, 'acme/v1', false)->andReturn(true);
+        Functions\expect('update_option')->once()->with(ApiNamespace::OPTION, 'wc/v3')->andReturn(true);
+
+        $this->assertSame(200, $this->controller->update_namespace(RestRequest::with(['namespace' => 'wc/v3']))->status);
+    }
+
+    /** @param list<string> $namespaces */
+    private function registeredNamespaces(array $namespaces, string $current = ApiNamespace::DEFAULT, string $previous = ''): void
+    {
+        Functions\when('get_option')->alias(static fn(string $name): string => $name === ApiNamespace::PREVIOUS_OPTION ? $previous : $current);
+        Functions\when('rest_get_server')->justReturn(new class($namespaces) {
+            /** @param list<string> $namespaces */
+            public function __construct(private readonly array $namespaces) {}
+
+            /** @return list<string> */
+            public function get_namespaces(): array
+            {
+                return $this->namespaces;
+            }
+        });
     }
 }

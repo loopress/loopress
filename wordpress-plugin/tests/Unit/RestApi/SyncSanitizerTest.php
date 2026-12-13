@@ -79,4 +79,15 @@ class SyncSanitizerTest extends TestCase
             'list'    => ['<b>ok</b>', '<img src=x>'],
         ], SyncSanitizer::deep($input));
     }
+
+    public function test_changed_paths_lists_only_the_strings_stripping_would_change(): void
+    {
+        $this->assertSame(
+            ['fields.3.code', 'settings.title'],
+            SyncSanitizer::changedPaths([
+                'fields'   => [3 => ['code' => '<style>*{}</style>', 'label' => '<b>Name</b>']],
+                'settings' => ['title' => '<a onclick="x()">t</a>', 'count' => 3],
+            ]),
+        );
+    }
 }

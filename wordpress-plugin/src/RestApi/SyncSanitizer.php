@@ -49,6 +49,28 @@ final class SyncSanitizer
         return $value;
     }
 
+    /**
+     * The dotted path (`fields.3.code`) of every string leaf stripActiveContent() would change, so
+     * a caller can refuse to strip silently and say where.
+     *
+     * @param array<array-key, mixed> $value
+     * @return list<string>
+     */
+    public static function changedPaths(array $value, string $prefix = ''): array
+    {
+        $paths = [];
+        foreach ($value as $key => $item) {
+            $path = $prefix === '' ? (string) $key : $prefix . '.' . $key;
+            if (is_string($item) && self::stripActiveContent($item) !== $item) {
+                $paths[] = $path;
+            } elseif (is_array($item)) {
+                $paths = [...$paths, ...self::changedPaths($item, $path)];
+            }
+        }
+
+        return $paths;
+    }
+
     // Same as deep(), typed for the common case of a known-array payload (an option value, an
     // ACF import object) so callers and the static analysers keep the array type.
     /**

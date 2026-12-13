@@ -75,6 +75,21 @@ class OptionsControllerTest extends TestCase
         $this->assertSame(['name' => 'blogname', 'value' => 'Hello', 'autoload' => 'yes', 'revision' => 'rev-1'], $response->data);
     }
 
+    // O8: WordPress hands the raw path segment over, `my%20option` for "my option".
+    public function test_option_routes_read_the_name_percent_decoded(): void
+    {
+        $this->optionsService->method('getOption')->with('my option é')
+            ->willReturn(['name' => 'my option é', 'value' => 'x', 'autoload' => 'yes', 'revision' => 'rev-1']);
+        $this->optionsService->expects($this->once())->method('updateOption')
+            ->with('my option é', 'y', null, null)
+            ->willReturn(['name' => 'my option é', 'value' => 'y', 'autoload' => 'yes', 'revision' => 'rev-2']);
+        $this->optionsService->expects($this->once())->method('deleteOption')->with('my option é');
+
+        $this->assertSame(200, $this->controller->get_option(RestRequest::with(['name' => 'my%20option%20%C3%A9']))->status);
+        $this->assertSame(200, $this->controller->update_option(RestRequest::with(['name' => 'my%20option%20%C3%A9', 'value' => 'y']))->status);
+        $this->assertSame(200, $this->controller->delete_option(RestRequest::with(['name' => 'my%20option%20%C3%A9']))->status);
+    }
+
     // US-7: page references declared in the file travel as paths, the stored IDs stay local.
     public function test_get_option_returns_declared_references_as_paths(): void
     {

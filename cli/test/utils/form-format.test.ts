@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {FORM_ENDPOINT, formEndpoint, getFormId, getFormTitle} from '../../src/utils/form-format.js'
+import {FORM_ENDPOINT, formEndpoint, getFormId, getFormTitle, sanitizeForm, stripActiveContent, strippedStrings} from '../../src/utils/form-format.js'
 
 describe('form-format', () => {
   it('exposes the forms REST endpoint', () => {
@@ -65,6 +65,36 @@ describe('form-format', () => {
     it('returns "(untitled)" when form_title is not a string', () => {
        
       expect(getFormTitle({settings: {form_title: 42}})).toBe('(untitled)')
+    })
+  })
+
+  describe('active content', () => {
+    const form = {
+      fields: {3: {code: '<style>.x{color:red}</style><p>Hi</p>', label: 'Name'}, 4: {label: '<img src=x onerror="alert(1)">'}},
+      id: 9,
+      settings: {form_title: 'Contact', notifications: {1: {message: '<script>x</script>'}}},
+    }
+
+    it('strips what the plugin strips and keeps benign HTML byte for byte', () => {
+      expect(stripActiveContent('<p class="a">Hi</p>')).toBe('<p class="a">Hi</p>')
+      expect(stripActiveContent('<a href="javascript:alert(1)">x</a>')).toBe('<a href="alert(1)">x</a>')
+      expect(stripActiveContent('a<script src=x>')).toBe('a')
+    })
+
+    it('lists each string a push would change, with what it loses, notifications only when pushed', () => {
+      expect(strippedStrings(form)).toEqual([
+        {path: 'fields.3.code', removed: ['<style>.x{color:red}</style>']},
+        {path: 'fields.4.label', removed: ['onerror="alert(1)"']},
+      ])
+      expect(strippedStrings(form, true).map(({path}) => path)).toContain('settings.notifications.1.message')
+    })
+
+    it('reads a form as the site would store it', () => {
+      expect(sanitizeForm(form)).toEqual({
+        fields: {3: {code: '<p>Hi</p>', label: 'Name'}, 4: {label: '<img src=x>'}},
+        id: 9,
+        settings: {form_title: 'Contact', notifications: {1: {message: '<script>x</script>'}}},
+      })
     })
   })
 })

@@ -84,7 +84,7 @@ final class OptionsController
             // `refs` (see OptionReferences) arrives JSON-encoded in the query string on a GET.
             $rawRefs = $request->get_param('refs');
             $refs    = $this->refs($rawRefs === null ? [] : json_decode(Narrow::string($rawRefs), true));
-            $option  = $this->optionsService->getOption(Narrow::string($request->get_param('name')))
+            $option  = $this->optionsService->getOption($this->optionName($request))
                 ?? throw new NotFoundException('Option not found');
 
             // `revision` stays the stored value's: it is only ever compared against a later read.
@@ -109,12 +109,20 @@ final class OptionsController
             $expectedRevision = Revision::expected($body['expectedRevision'] ?? null);
             $refs             = $this->refs($body['refs'] ?? []);
 
-            $name   = Narrow::string($request->get_param('name'));
+            $name   = $this->optionName($request);
             $option = $this->optionsService->updateOption($name, OptionReferences::toIds($body['value'], $refs), $autoload, $expectedRevision);
             $option['value'] = OptionReferences::toPaths($option['value'], $refs);
 
             return new WP_REST_Response($option, 200);
         }, self::STATUSES);
+    }
+
+    // The CLI percent-encodes the name into the path (`my%20option`), and WordPress hands the
+    // route's raw segment over without decoding it: read as is, a name with a space or a non-ASCII
+    // character would be written under its encoded form, a new option on every push.
+    private function optionName(WP_REST_Request $request): string
+    {
+        return rawurldecode(Narrow::string($request->get_param('name')));
     }
 
     /** @return array<string, string> */
@@ -138,7 +146,7 @@ final class OptionsController
 
     public function delete_option(WP_REST_Request $request): WP_REST_Response
     {
-        $name = Narrow::string($request->get_param('name'));
+        $name = $this->optionName($request);
 
         return $this->mapServiceExceptions(function () use ($name): WP_REST_Response {
             if ($this->optionsService->getOption($name) === null) {

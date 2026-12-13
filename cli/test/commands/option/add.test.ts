@@ -70,6 +70,19 @@ describe('option add', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
+  it('refuses a name padded with spaces before any request, and keeps an inner space as is', async () => {
+    const padded = makeCmd([' page_on_front ', '--path', dir])
+    const get = vi.fn()
+    padded.internals.wpClient = {get}
+    await expect(padded.cmd.run()).rejects.toThrow(/starts or ends with a space/u)
+    expect(get).not.toHaveBeenCalled()
+
+    const spaced = makeCmd(['my option é', '--path', dir])
+    spaced.internals.wpClient = {get: vi.fn().mockResolvedValueOnce({autoload: 'no', name: 'my%20option%20%C3%A9', value: 1})}
+    await spaced.cmd.run()
+    expect(readJson(dir, 'my option é.json')).toMatchObject({name: 'my option é'})
+  })
+
   it('never persists the remote revision field locally', async () => {
     const {cmd, internals} = makeCmd(['wpseo_titles', '--path', dir])
     const get = vi.fn().mockResolvedValueOnce({autoload: 'no', name: 'wpseo_titles', revision: 'abc123', value: {titleSep: '-'}})

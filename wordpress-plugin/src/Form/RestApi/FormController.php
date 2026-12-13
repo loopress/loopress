@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Form\RestApi;
 
+use Loopress\Form\Exception\FormActiveContentException;
 use Loopress\Form\Exception\FormNotificationException;
 use Loopress\Form\Exception\NoActiveFormPluginException;
 use Loopress\Form\Service\FormService;
@@ -31,6 +32,7 @@ final class FormController
     private const STATUSES = [
         NoActiveFormPluginException::class => 409,
         FormNotificationException::class   => 422,
+        FormActiveContentException::class  => 422,
     ];
 
     public function __construct(private FormService $formService) {}
