@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Pull from '../../../../src/commands/theme/style/pull.js'
+import {readLastSeen} from '../../../../src/lib/last-seen.js'
 import {type EnvironmentConfig} from '../../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
@@ -61,6 +62,23 @@ describe('theme style pull', () => {
 
     const written = readJson(dir, 'theme', 'twentytwentyfour-global-styles.json')
     expect(written).toEqual({settings: {color: {palette: []}}, styles: {}})
+  })
+
+  it('records no baseline for empty styles it pulled, even if the site changed since', async () => {
+    const {cmd, get, internals} = make(false, {rootDir: dir})
+    let reads = 0
+    get.mockImplementation(async (path: string) => {
+      if (path === 'wp/v2/themes') return [activeTheme('twentytwentyfour')]
+      reads++
+      // Edited in the Site Editor between the pull's read and its baseline record.
+      return reads === 1 ? {settings: {}, styles: {}} : {settings: {}, styles: {color: {text: 'red'}}}
+    })
+
+    await cmd.run()
+
+    const seen = await readLastSeen(dir, 'theme-style', internals.siteConfig.name)
+    expect(seen?.keys.has('twentytwentyfour')).toBe(true)
+    expect(seen?.state?.has('twentytwentyfour')).toBe(false)
   })
 
   it('fails clearly when the active theme is a classic theme', async () => {

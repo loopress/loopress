@@ -129,7 +129,7 @@ Excluded means "leave alone", not "absent": an excluded file is never pushed, an
 
 See also [Safety](/safety/), which lists what stops or asks before a change goes through.
 
-Before writing, a push compares the site with the state this machine last saw, left by its last `pull` or `push`. If an object was changed there since (an edit in wp-admin, another tool) and the push would write a different version over it, the push stops and names those objects:
+Before writing, a push compares the site with the state this machine last saw, left by its last `pull` or `push` (and, for options, by `lps option add`). If an object was changed there since (an edit in wp-admin, another tool) and the push would write a different version over it, the push stops and names those objects:
 
 ```text
 Changed on https://acme.com outside Loopress since this machine last pulled or pushed (2026-10-12T09:14:02.000Z), this push would overwrite: header-menu.
@@ -141,7 +141,7 @@ If the site's current state cannot be read (it is unreachable, or refuses the re
 
 Objects added on the site and absent from your files are never flagged, a push doesn't touch them. Nor are objects deleted on the site (in wp-admin, or with a `remove` command): pushing them again overwrites nothing. Once a `pull` brings the change into your files, the push goes through.
 
-This relies on a record kept in `.loopress/last-seen/` (git-ignored) by every pull and push, next to the [snapshots](/rollback/#where-snapshots-live), so it protects a push from the same machine. A new clone or a CI runner has no such record: it compares with the latest [snapshot kept on the site](/rollback/#where-snapshots-live) by the last push, and, for a resource the site holds no snapshot of yet, with the site's push log (resource level). Templates and template parts don't need it: a Site Editor edit stays in the database and keeps winning over the pushed file, and the push warns about it.
+This relies on a record kept in `.loopress/last-seen/` (git-ignored) by every pull and push, next to the [snapshots](/rollback/#where-snapshots-live), so it protects a push from the same machine. A new clone or a CI runner has no such record: it compares with the latest [snapshot kept on the site](/rollback/#where-snapshots-live) by the last push, and, for a resource the site holds no snapshot of yet, with the site's push log (resource level). The message then says `since the last push` instead of `since this machine last pulled or pushed`. Templates and template parts don't need it: a Site Editor edit stays in the database and keeps winning over the pushed file, and the push warns about it.
 
 ### Links to another environment
 

@@ -63,7 +63,7 @@ export default class Pull extends LoopressCommand {
       return {added, merged, status: 'success', untracked, updated}
     }
 
-    this.guardLocalChanges(['loopress.json'])
+    await this.guardLocalChanges(['loopress.json'])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would write ${Object.keys(merged).length} plugins to loopress.json`)

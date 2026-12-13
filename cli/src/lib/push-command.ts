@@ -468,7 +468,9 @@ export abstract class PushCommand extends LoopressCommand {
 
     let expected: ResourceState
     let local: ResourceState
-    let pushedAt: string
+    // What the baseline is, for the message: a fresh clone has no record of its own, only the
+    // snapshot of the last push, from any machine.
+    let since: string
     const rootDir = resolve(process.cwd(), this.rootDir)
     // The last time this machine saw the site, by a pull or a push: a pull moves the baseline.
     const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
@@ -483,10 +485,10 @@ export abstract class PushCommand extends LoopressCommand {
     // than the record.
     if (lastSeen?.state && !(snapshot && snapshot.createdAt > lastSeen.updatedAt)) {
       expected = lastSeen.state
-      pushedAt = lastSeen.updatedAt
+      since = `since this machine last pulled or pushed (${lastSeen.updatedAt})`
     } else if (snapshot) {
       expected = recordToState(snapshot.afterState)
-      pushedAt = snapshot.createdAt
+      since = `since the last push (${snapshot.createdAt})`
     } else {
       // Never pulled nor pushed from this machine, and no snapshot on the site: its push log tells.
       await this.guardFromPushLog(provider, dir, remote, writes)
@@ -514,7 +516,7 @@ export abstract class PushCommand extends LoopressCommand {
     if (overwritten.length === 0) return
 
     const message =
-      `Changed on ${this.siteConfig.url} outside Loopress since this machine last pulled or pushed (${pushedAt}), this push would overwrite: ${overwritten.join(', ')}. ` +
+      `Changed on ${this.siteConfig.url} outside Loopress ${since}, this push would overwrite: ${overwritten.join(', ')}. ` +
       `Review with \`lps diff --only ${provider.resource}\`, bring the site's version into your files, or pass --overwrite.`
     // A dry run only previews: say what the real push would stop on.
     if (this.dryRun) {

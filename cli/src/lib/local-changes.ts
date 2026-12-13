@@ -4,7 +4,8 @@ import {dirname, resolve} from 'node:path'
 
 import {findExecutable} from './executable.js'
 
-export type LocalChanges = {dirty: string[]; status: 'clean' | 'dirty' | 'no-git'}
+// `dirty` is relative to `root`, the top of the Git work tree (absent outside Git).
+export type LocalChanges = {dirty: string[]; root?: string; status: 'clean' | 'dirty' | 'no-git'}
 
 // The nearest ancestor of `path` that exists: a resource directory a first pull is about to create
 // has no files to lose, but its parent is still where Git lives.
@@ -31,8 +32,9 @@ export function findLocalChanges(paths: string[]): LocalChanges {
   if (git === undefined) return {dirty: [], status: 'no-git'}
 
   const cwd = existingAncestor(first)
-  const inside = spawnSync(git, ['rev-parse', '--is-inside-work-tree'], {cwd, stdio: 'ignore'})
+  const inside = spawnSync(git, ['rev-parse', '--show-toplevel'], {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']})
   if (inside.status !== 0) return {dirty: [], status: 'no-git'}
+  const root = inside.stdout.trim()
 
   const result = spawnSync(git, ['status', '--porcelain', '-z', '--untracked-files=all', '--', ...paths.map((path) => resolve(path))], {cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024})
   if (result.error) throw result.error
@@ -48,5 +50,5 @@ export function findLocalChanges(paths: string[]): LocalChanges {
     if (entry.startsWith('R') || entry.startsWith('C')) index++
   }
 
-  return {dirty, status: dirty.length > 0 ? 'dirty' : 'clean'}
+  return {dirty, root, status: dirty.length > 0 ? 'dirty' : 'clean'}
 }

@@ -39,7 +39,7 @@ export default class Pull extends LoopressCommand {
     const item = await this.wp.get<GlobalStylesRecord>(globalStylesEndpoint(id))
     const file = join(dir, themeStylesFileName(stylesheet))
 
-    this.guardLocalChanges([file])
+    await this.guardLocalChanges([file])
 
     if (this.dryRun) {
       this.log(`[dry-run] Would pull Global Styles for "${stylesheet}" to ${file}`)
@@ -48,6 +48,9 @@ export default class Pull extends LoopressCommand {
 
     await mkdir(dir, {recursive: true})
     await writeFile(file, JSON.stringify(canonicalGlobalStyles(item), null, 2) + '\n')
+    // The baseline of the next push's outside-edits guard: what this pull brought in.
+    this.recordPulledKeys('theme-style', [stylesheet])
+    await this.commitLastSeen(dir)
     this.log(`Pulled Global Styles for "${stylesheet}" to ${file}`)
     return {file, status: 'success'}
   }
