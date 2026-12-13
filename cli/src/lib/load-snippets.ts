@@ -7,6 +7,7 @@ import {
   parseInsertMethod,
   parseLocation,
   parseType,
+  snippetSidecarProblem,
   type SnippetType,
 } from '../utils/snippet-format.js'
 import {withoutExcluded} from './exclude.js'
@@ -45,12 +46,17 @@ async function loadSnippet(path: string, file: string, onSkip?: (message: string
     return undefined
   }
 
+  const problem = snippetSidecarProblem(meta)
+  if (problem !== null) {
+    onSkip?.(`Skipping "${metaPath}": ${problem}`)
+    return undefined
+  }
+
   const type = parseType(meta.type) ?? TYPE_BY_EXTENSION[ext] ?? 'php'
 
   return {
-    active: Boolean(meta.active),
+    active: meta.active === true,
     code: content,
-    // Kept even when empty: a description cleared on purpose, not one to replace with "Imported from <path>".
     description: typeof meta.description === 'string' ? meta.description : undefined,
     id: typeof meta.id === 'number' ? meta.id : undefined,
     insertMethod: parseInsertMethod(meta.insertMethod) ?? 'auto',

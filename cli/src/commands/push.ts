@@ -1,10 +1,11 @@
 import {existsSync} from 'node:fs'
-import {join} from 'node:path'
+import {join, resolve} from 'node:path'
 import pMap from 'p-map'
 
 import {LoopressCommand} from '../lib/base.js'
 import {guardProductionPush} from '../lib/guard-production-push.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
+import {readLastSeen} from '../lib/last-seen.js'
 import {errorMessage} from '../lib/narrow.js'
 import {PruneRefusedError} from '../lib/php-files-command.js'
 import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../lib/push-command.js'
@@ -173,6 +174,20 @@ export default class Push extends LoopressCommand {
     })
   }
 
+  // Deleting the last snippet file leaves no `snippets/` directory, but the snippets pushed from
+  // it keep running on the site: when this machine's last push or pull of snippets to this site
+  // saw some, the step still runs, to say what it leaves in place.
+  private async keepSnippetStep(steps: SiteStep[]): Promise<void> {
+    const step = steps.find(({commandId}) => commandId === 'snippet:push')
+    if (step === undefined || step.used || step.missing !== undefined) return
+    try {
+      const seen = await readLastSeen(resolve(process.cwd(), this.rootDir), 'snippet', this.siteConfig.name)
+      step.used = (seen?.keys.size ?? 0) > 0
+    } catch {
+      // Unreadable record: "not configured", as before.
+    }
+  }
+
   private notAttemptedNote(target: PushTarget, skips: Map<string, Skip>): string {
     const skipped = PUSH_TARGETS.slice(PUSH_TARGETS.indexOf(target) + 1)
       .filter((next) => !skips.has(next.commandId))
@@ -186,7 +201,7 @@ export default class Push extends LoopressCommand {
 
   // Unconfigured is not a failure: a project that doesn't manage plugins or composer through
   // Loopress must not stop the run before anything else gets pushed.
-    private async skippedTargets(selected: Set<string>): Promise<Map<string, Skip>> {
+  private async skippedTargets(selected: Set<string>): Promise<Map<string, Skip>> {
     const skips = new Map<string, Skip>()
     const isSelected = (commandId: string): boolean => selected.has(PUSH_TARGETS.find((target) => target.commandId === commandId)?.id ?? '')
     const hasComposerJson = existsSync(this.composerJsonPath())
@@ -197,6 +212,7 @@ export default class Push extends LoopressCommand {
     const capabilities = await this.capabilities()
     const allSteps = siteSteps({capabilities, config: this.localConfig, dryRun: this.dryRun, hasComposerJson, pluginPushSelected: isSelected('plugin:push'), skips})
     const steps = allSteps.filter((step) => isSelected(step.commandId))
+    await this.keepSnippetStep(steps)
     this.applySiteSteps(steps, skips, declaredPlugins)
 
     const stylesNote = isSelected('theme:style:push') ? await this.globalStylesSkipNote() : undefined
