@@ -634,6 +634,18 @@ export abstract class LoopressCommand extends Command {
     // guard would take each of their ids for an item created outside Loopress.
     const {scope} = pulled
     const listed = resource === 'acf' && scope && previous !== undefined ? [...remote].filter(([key]) => key.startsWith(scope)) : [...remote]
-    return new Map(listed.map(([id, value]) => [id, (pulled.keys.has(id) || pulled.extraStateIds.has(id) ? written.get(id) : undefined) ?? previous?.get(id) ?? value]))
+    // A pulled Global Styles file with no customization reads back as no entry: that absence is
+    // what the pull wrote, so it records no baseline. Falling back to the site's value read since
+    // would take a site edit made in between for the expected state.
+    const emptyIsWritten = resource === 'theme-style'
+    return new Map(
+      listed.flatMap(([id, value]): Array<[string, unknown]> => {
+        const pulledId = pulled.keys.has(id) || pulled.extraStateIds.has(id)
+        const mine = pulledId ? written.get(id) : undefined
+        if (mine !== undefined) return [[id, mine]]
+        if (pulledId && emptyIsWritten) return []
+        return [[id, previous?.get(id) ?? value]]
+      }),
+    )
   }
 }
