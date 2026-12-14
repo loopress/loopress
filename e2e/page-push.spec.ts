@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test, unwrap } from "./helpers/environment.js";
@@ -333,4 +333,31 @@ test("a dry run after a push lists each page once, never both unchanged and to p
 	expect(dry.exitCode, text).toBe(0);
 	expect(text).toContain(`unchanged: ${slug}`);
 	expect(text).not.toContain(`Would push: ${slug}`);
+});
+
+test("rm trashes the page and deletes its file, and rollback brings it back with the same ID", async ({ page, projectDir, requestUtils, runCli, wp }) => {
+	writePage(projectDir, slug, `<!--\ntitle: E2E ${slug}\nstatus: publish\n-->\n<p id="e2e-rm">still here</p>\n`);
+	expect((await runCli(["page", "push", slug])).exitCode).toBe(0);
+	const [created] = await requestUtils.rest<WpPage[]>({ path: "/wp/v2/pages", params: { slug, status: "any" } });
+
+	const removed = await runCli(["page", "rm", slug, "--yes"]);
+	expect(removed.exitCode, removed.stderr).toBe(0);
+	expect(existsSync(join(projectDir, "pages", `${slug}.html`))).toBe(false);
+
+	const trashed = await requestUtils.rest<WpPage[]>({ path: "/wp/v2/pages", params: { status: "trash", include: String(created.id) } });
+	expect(trashed).toHaveLength(1);
+	const list = JSON.parse((await runCli(["page", "list", "--json"])).stdout) as Array<{ slug: string }>;
+	expect(list.find((entry) => entry.slug === slug)).toBeUndefined();
+
+	const again = await runCli(["page", "rm", slug, "--yes"]);
+	expect(again.exitCode).not.toBe(0);
+	expect(again.stderr).toContain("not managed by Loopress");
+
+	const rollback = await runCli(["page", "rollback", "--yes"]);
+	expect(rollback.exitCode, rollback.stderr).toBe(0);
+
+	await page.goto(`${wp.url}/${slug}/`);
+	await expect(page.locator("#e2e-rm")).toHaveText("still here");
+	const [restored] = await requestUtils.rest<WpPage[]>({ path: "/wp/v2/pages", params: { slug, status: "any" } });
+	expect(restored.id).toBe(created.id);
 });

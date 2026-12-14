@@ -80,6 +80,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `block_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore dynamic blocks to the snapshot saved automatically before an earlier `block_push` (`list` shows what's available) |
 | `page_push` | Yes | `env?`, `slug?`, `overwrite?`, `confirmation?` | Push local static HTML pages (`pages/<slug>.html`) to WordPress, or only `slug` |
 | `page_list` | No | `env?` | List the static pages managed by Loopress on WordPress (slug, status, URL) |
+| `page_rm` | Yes | `env?`, `slug`, `confirmation?` | Move a static page to the WordPress trash and delete its local file |
 | `page_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore static pages to the snapshot saved automatically before an earlier `page_push` (`list` shows what's available) |
 | `theme_child_push` | Yes | `env?`, `confirmation?` | Push local block templates (`theme/templates/<slug>.html`), parts (`theme/parts/<slug>.html`) and theme CSS (`theme/css/`, `theme/blocks/`) as the files of the Loopress child theme |
 | `theme_child_list` | No | `env?` | Show the Loopress child theme: active or not, its templates and parts, and Site Editor edits |

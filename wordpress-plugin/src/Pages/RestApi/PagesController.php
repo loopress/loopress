@@ -15,7 +15,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * `lps page push`/`list`/`diff`. A page's identity is its post_name (= the local file's slug),
+ * `lps page push`/`list`/`diff`/`rm`. A page's identity is its post_name (= the local file's slug),
  * never a copy of the slug in a meta. Every refusal in put_page() happens before any write, so
  * a rejected push leaves the site exactly as it was.
  * @psalm-api
@@ -64,7 +64,22 @@ final class PagesController
                     'template'  => ['required' => false, 'type' => 'string', 'default' => ''],
                     // `lps page push --overwrite`: take over a same-slug page made outside Loopress.
                     'adopt'     => ['required' => false, 'type' => 'boolean', 'default' => false],
+                    // `lps page rollback`: bring a page trashed by `lps page rm` back first.
+                    'restore'   => ['required' => false, 'type' => 'boolean', 'default' => false],
                 ],
+            ],
+        ]);
+
+        register_rest_route('loopress/v1', '/pages/(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)', [
+            [
+                'methods'             => 'GET',
+                'callback'            => [$this, 'get_page'],
+                'permission_callback' => $this->permissionCallback(),
+            ],
+            [
+                'methods'             => 'DELETE',
+                'callback'            => [$this, 'trash_page'],
+                'permission_callback' => $this->permissionCallback(),
             ],
         ]);
     }
@@ -74,6 +89,37 @@ final class PagesController
         $pages = array_map(fn(int $id): array => $this->toArray($id), $this->managedPageIds());
 
         return new WP_REST_Response($pages, 200);
+    }
+
+    // One managed page, plus what points at it (Reading settings, menu items): `lps page rm`
+    // shows it before trashing.
+    public function get_page(WP_REST_Request $request): WP_REST_Response
+    {
+        $id = $this->managedIdBySlug(Narrow::string($request->get_param('slug')));
+        if ($id === null) {
+            return $this->error(404, 'Page not found');
+        }
+
+        return new WP_REST_Response($this->toArray($id) + ['references' => $this->references($id)], 200);
+    }
+
+    // Trashed, never deleted: the post ID, its menu items and SEO data come back on restore. The
+    // trashed page leaves the managed listing (a trash status is not 'any'), and its marker meta
+    // stays so a rollback can recognise it. WordPress itself resets the front page and posts
+    // page settings when they point at a trashed page.
+    public function trash_page(WP_REST_Request $request): WP_REST_Response
+    {
+        $id = $this->managedIdBySlug(Narrow::string($request->get_param('slug')));
+        if ($id === null) {
+            return $this->error(404, 'Page not found');
+        }
+
+        $data = $this->toArray($id) + ['references' => $this->references($id)];
+        if (!wp_trash_post($id) instanceof WP_Post) {
+            return $this->error(500, sprintf('WordPress could not move page "%s" to the trash.', $data['slug']));
+        }
+
+        return new WP_REST_Response($data, 200);
     }
 
     public function put_page(WP_REST_Request $request): WP_REST_Response
@@ -118,6 +164,8 @@ final class PagesController
                 $maxFileBytes
             ));
         }
+
+        $this->untrashForRollback($slug, (bool) $request->get_param('restore'));
 
         // Trashing renames post_name to "<slug>__trashed" and keeps the original in
         // _wp_desired_post_slug, so a trashed page is invisible to the 'name' lookup below and a
@@ -246,6 +294,50 @@ final class PagesController
             'meta_key'    => ManagedPage::MARKER_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one marker meta key on pages only, the managed-page lookup
             'meta_value'  => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one marker meta key on pages only, the managed-page lookup
         ]));
+    }
+
+    // A rollback of `lps page rm`: untrash first, the push then rewrites the page from the snapshot.
+    private function untrashForRollback(string $slug, bool $restore): void
+    {
+        $trashedId = $restore ? $this->trashedManagedPageId($slug) : null;
+        if ($trashedId !== null) {
+            wp_untrash_post($trashedId);
+        }
+    }
+
+    private function managedIdBySlug(string $slug): ?int
+    {
+        $id = $this->pageIdBySlug($slug);
+
+        return $id !== null && ManagedPage::isManaged($id) ? $id : null;
+    }
+
+    /** @return string[] what still points at the page, as sentences for the CLI to warn with */
+    private function references(int $id): array
+    {
+        $found = [];
+        if (get_option('show_on_front') === 'page' && Narrow::int(get_option('page_on_front')) === $id) {
+            $found[] = 'it is the site front page (Settings > Reading)';
+        }
+        if (Narrow::int(get_option('page_for_posts')) === $id) {
+            $found[] = 'it is the posts page (Settings > Reading)';
+        }
+
+        $items = get_posts([
+            'post_type'   => 'nav_menu_item',
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'fields'      => 'ids',
+            'meta_query'  => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- menu items pointing at one page, read on a removal only
+                ['key' => '_menu_item_object_id', 'value' => (string) $id],
+                ['key' => '_menu_item_type', 'value' => 'post_type'],
+            ],
+        ]);
+        if ($items !== []) {
+            $found[] = sprintf('%d menu item(s) link to it', count($items));
+        }
+
+        return $found;
     }
 
     private function pageIdBySlug(string $slug): ?int

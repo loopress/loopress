@@ -32,6 +32,12 @@ class PagesControllerTest extends TestCase
     private array $writes = [];
     private FakeLockWpdb $wpdb;
 
+    /** @var int[] nav_menu_item ids that link to a page */
+    private array $menuItems = [];
+
+    /** @var string[] every call to wp_trash_post / wp_untrash_post / wp_delete_post, in order */
+    private array $trashCalls = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -72,6 +78,23 @@ class PagesControllerTest extends TestCase
         });
         Functions\when('get_page_template_slug')->alias(fn(WP_Post $post): string => $this->pages[$post->ID]['template'] ?? '');
         Functions\when('get_posts')->alias(fn(array $args): array => $this->queryPages($args));
+        Functions\when('wp_trash_post')->alias(function (int $id): WP_Post {
+            $this->trashCalls[] = "trash:{$id}";
+            $page               = $this->pages[$id];
+            $this->pages[$id]   = ['name' => $page['name'] . '__trashed', 'status' => 'trash', 'desired' => $page['name']] + $page;
+            return new WP_Post((object) ['ID' => $id, 'post_name' => $page['name'] . '__trashed', 'post_status' => 'trash', 'post_type' => 'page']);
+        });
+        Functions\when('wp_untrash_post')->alias(function (int $id): void {
+            $this->trashCalls[] = "untrash:{$id}";
+            $page           = $this->pages[$id];
+            $page['name']   = $page['desired'] ?? $page['name'];
+            $page['status'] = 'draft';
+            unset($page['desired']);
+            $this->pages[$id] = $page;
+        });
+        Functions\when('wp_delete_post')->alias(function (int $id): void {
+            $this->trashCalls[] = "delete:{$id}";
+        });
         Functions\when('wp_unique_post_slug')->alias(fn(string $slug): string => $this->takenSlugs[$slug] ?? $slug);
         Functions\when('wp_insert_post')->alias(function (array $postarr): int {
             $this->writes[] = ['fn' => 'insert', 'postarr' => array_filter($postarr, 'is_string', ARRAY_FILTER_USE_KEY)];
@@ -116,6 +139,10 @@ class PagesControllerTest extends TestCase
      */
     private function queryPages(array $args): array
     {
+        if (($args['post_type'] ?? '') === 'nav_menu_item') {
+            return $this->menuItems;
+        }
+
         $ids = [];
         foreach ($this->pages as $id => $page) {
             $isTrash = $page['status'] === 'trash';
@@ -510,5 +537,85 @@ class PagesControllerTest extends TestCase
             'hideTitle' => false,
             'template'  => '',
         ],], $data);
+    }
+
+    private function rmRequest(string $slug): \WP_REST_Request
+    {
+        return RestRequest::with(['slug' => $slug], "/loopress/v1/pages/{$slug}");
+    }
+
+    public function test_rm_trashes_the_managed_page_and_never_deletes_it(): void
+    {
+        $options = [];
+        $this->withReadingOptions($options);
+        $this->pages[5] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+
+        $response = $this->controller->trash_page($this->rmRequest('about'));
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame(['trash:5'], $this->trashCalls);
+        $this->assertSame('about', self::stringAt($response->get_data(), 'slug'));
+    }
+
+    public function test_a_trashed_page_leaves_the_managed_set(): void
+    {
+        $options = [];
+        $this->withReadingOptions($options);
+        $this->pages[5] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+
+        $this->controller->trash_page($this->rmRequest('about'));
+
+        $this->assertSame([], $this->controller->list_pages()->get_data());
+    }
+
+    public function test_rm_refuses_a_page_loopress_does_not_manage(): void
+    {
+        $this->pages[5] = ['name' => 'about', 'status' => 'publish', 'managed' => false, 'html' => ''];
+
+        $response = $this->controller->trash_page($this->rmRequest('about'));
+
+        $this->assertSame(404, $response->status);
+        $this->assertSame('Page not found', self::stringAt($response->get_data(), 'error'));
+        $this->assertSame([], $this->trashCalls);
+    }
+
+    public function test_rm_refuses_a_missing_page(): void
+    {
+        $this->assertSame(404, $this->controller->trash_page($this->rmRequest('nope'))->status);
+        $this->assertSame(404, $this->controller->get_page($this->rmRequest('nope'))->status);
+    }
+
+    public function test_get_page_lists_what_points_at_it_without_trashing(): void
+    {
+        $options = ['show_on_front' => 'page', 'page_on_front' => 5, 'page_for_posts' => 5];
+        $this->withReadingOptions($options);
+        $this->menuItems = [31, 32];
+        $this->pages[5]  = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+
+        $references = self::at($this->controller->get_page($this->rmRequest('about'))->get_data(), 'references');
+
+        $this->assertIsArray($references);
+        $this->assertCount(3, $references);
+        $this->assertStringContainsString('front page', self::stringAt($references, 0));
+        $this->assertStringContainsString('posts page', self::stringAt($references, 1));
+        $this->assertStringContainsString('2 menu item(s)', self::stringAt($references, 2));
+        $this->assertSame([], $this->trashCalls);
+    }
+
+    public function test_a_push_with_restore_untrashes_the_page_then_rewrites_it(): void
+    {
+        $options = [];
+        $this->withReadingOptions($options);
+        $this->pages[5] = ['name' => 'about__trashed', 'status' => 'trash', 'managed' => true, 'html' => '<p>old</p>', 'desired' => 'about'];
+
+        $response = $this->controller->put_page(RestRequest::with([
+            'slug' => 'about', 'title' => 'About', 'status' => 'publish', 'html' => '<p>back</p>', 'adopt' => true, 'restore' => true,
+        ]));
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame(['untrash:5'], $this->trashCalls);
+        $this->assertSame('update', $this->writes[0]['fn']);
+        $this->assertSame(5, self::at($this->writes[0]['postarr'], 'ID'));
+        $this->assertSame('<p>back</p>', self::at($this->writes[0]['postarr'], 'meta_input', ManagedPage::HTML_META));
     }
 }

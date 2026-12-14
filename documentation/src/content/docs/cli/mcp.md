@@ -69,6 +69,7 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `block_rollback` | Yes | Restore dynamic blocks to the snapshot saved automatically before an earlier `block_push` (`list` shows what's available) |
 | `page_push` | Yes | Push local static HTML pages to WordPress, or only one (`slug`) |
 | `page_list` | No | List the static pages managed by Loopress on WordPress |
+| `page_rm` | Yes | Move a static page to the WordPress trash and delete its local file |
 | `page_rollback` | Yes | Restore static pages to the snapshot saved automatically before an earlier `page_push` (`list` shows what's available) |
 | `theme_child_push` | Yes | Push local block templates, parts and theme CSS as the files of the Loopress child theme |
 | `theme_child_list` | No | Show the Loopress child theme: active or not, its templates and parts, and Site Editor edits |

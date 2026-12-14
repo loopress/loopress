@@ -79,6 +79,22 @@ export function registerPageTools(server: McpServer): void {
     )
   }
 
+  server.registerTool(
+    'page_rm',
+    {
+      description:
+        'Remove a static page: moves it to the WordPress trash (never a permanent delete) and deletes its local pages/<slug>.html, after saving a snapshot that page_rollback restores. Warns when the front page, the posts page or a menu item points at it.' +
+        PREVIEW_SUFFIX,
+      inputSchema: {
+        confirmation: confirmationFlag,
+        env: envFlag,
+        slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be lowercase letters and digits separated by single hyphens').describe('The page slug, its file name without .html (e.g. "legal-notice")'),
+      },
+    },
+    async ({confirmation, env, slug}: {confirmation?: string; env?: string; slug: string}) =>
+      toCallToolResult(await runMutatingTool('page_rm', buildArgs(['page', 'rm', slug], {env}), confirmation)),
+  )
+
   registerRollbackTool(server, {pathNoun: 'pages directory', resource: 'page'})
   // Mirrors the snapshot like the push: a template or part that push added is removed.
   registerRollbackTool(server, {pathNoun: 'templates directory', resource: 'theme child', toolName: 'theme_child'})
