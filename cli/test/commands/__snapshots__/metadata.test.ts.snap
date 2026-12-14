@@ -92,7 +92,7 @@ exports[`command metadata > acf/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -280,7 +280,7 @@ exports[`command metadata > app/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -516,7 +516,7 @@ exports[`command metadata > block/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -717,7 +717,7 @@ exports[`command metadata > composer/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -951,7 +951,7 @@ exports[`command metadata > cpt/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -1309,7 +1309,7 @@ exports[`command metadata > form/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -1506,7 +1506,7 @@ exports[`command metadata > hook/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -1785,7 +1785,7 @@ exports[`command metadata > menu/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -1973,7 +1973,7 @@ exports[`command metadata > meta/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -2247,7 +2247,7 @@ exports[`command metadata > option/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -2637,7 +2637,7 @@ exports[`command metadata > pattern/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -2882,7 +2882,7 @@ exports[`command metadata > plugin/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -3275,7 +3275,7 @@ exports[`command metadata > pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -3427,7 +3427,7 @@ exports[`command metadata > role/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -3656,7 +3656,7 @@ exports[`command metadata > route/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -3921,7 +3921,7 @@ exports[`command metadata > snippet/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -4182,7 +4182,7 @@ exports[`command metadata > taxonomy/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -4597,7 +4597,7 @@ exports[`command metadata > theme/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -4715,7 +4715,7 @@ exports[`command metadata > theme/style/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },
@@ -4844,7 +4844,7 @@ exports[`command metadata > theme/version/pull.ts 1`] = `
     },
     "overwrite": {
       "allowNo": false,
-      "description": "Pull even over files with uncommitted changes (Git cannot bring them back)",
+      "description": "Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete",
       "parse": "[fn]",
       "type": "boolean",
     },

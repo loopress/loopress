@@ -1,7 +1,7 @@
 import {test as base} from '@playwright/test'
 import {RequestUtils} from '@wordpress/e2e-test-utils-playwright'
 import {execFile} from 'node:child_process'
-import {mkdirSync, mkdtempSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -100,7 +100,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       }),
     )
 
-    await use(async (args: string[], env: Record<string, string> = {}) => {
+    await use(async (rawArgs: string[], env: Record<string, string> = {}) => {
+      // The project dir is not a Git repository, and outside Git a pull refuses to change or
+      // delete an existing file without --overwrite (nothing could bring it back). Specs repeat
+      // pulls over their own files, so the helper passes it, except once a spec has run `git init`
+      // in the project, where the real guard is the thing under test.
+      const args = rawArgs.includes('pull') && !rawArgs.includes('--overwrite') && !existsSync(join(projectDir, '.git')) ? [...rawArgs, '--overwrite'] : rawArgs
       try {
         const {stderr, stdout} = await execFileAsync(process.execPath, [CLI_ENTRY, ...args], {
           cwd: projectDir,
