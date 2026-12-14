@@ -27,6 +27,11 @@ describe('findPathOutside', () => {
     expect(await findPathOutside(project, ['snippet', 'push', 'new/dir'])).toBeUndefined()
   })
 
+  it('does not read an option name as a path, but still checks --path', async () => {
+    expect(await findPathOutside(project, ['option', 'rm', '/custom-option'])).toBeUndefined()
+    expect(await findPathOutside(project, ['option', 'rm', '/custom-option', '--path', elsewhere])).toBe(elsewhere)
+  })
+
   it('refuses a path argument outside the working directory', async () => {
     expect(await findPathOutside(project, ['snippet', 'push', elsewhere])).toBe(elsewhere)
     expect(await findPathOutside(project, ['snippet', 'push', '../elsewhere'])).toBe(elsewhere)

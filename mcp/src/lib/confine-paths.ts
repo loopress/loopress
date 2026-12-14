@@ -1,5 +1,5 @@
 import {readFile, realpath} from 'node:fs/promises'
-import {dirname, isAbsolute, relative, resolve, sep} from 'node:path'
+import {basename, dirname, isAbsolute, relative, resolve, sep} from 'node:path'
 
 // realpath of the deepest existing ancestor, plus what does not exist yet.
 async function realResolve(path: string): Promise<string> {
@@ -11,7 +11,7 @@ async function realResolve(path: string): Promise<string> {
     } catch {
       const parent = dirname(existing)
       if (parent === existing) return resolve(path)
-      tail.unshift(existing.slice(parent.length + 1))
+      tail.unshift(basename(existing))
       existing = parent
     }
   }
@@ -42,7 +42,9 @@ async function configuredDirectories(cwd: string): Promise<string[]> {
 export async function findPathOutside(cwd: string, args: string[]): Promise<string | undefined> {
   // Any non-flag argument may be a path (a bare name can be a symlink); one that stays inside is harmless.
   const base = await realpath(cwd)
-  const candidates = [...args.filter((arg) => !arg.startsWith('-')).map((arg) => resolve(cwd, arg)), ...(await configuredDirectories(cwd))]
+  // `option rm <name>` takes an option name (`/custom` is valid), not a path.
+  const values = args[0] === 'option' && args[1] === 'rm' ? args.filter((_, index) => index !== 2) : args
+  const candidates = [...values.filter((arg) => !arg.startsWith('-')).map((arg) => resolve(cwd, arg)), ...(await configuredDirectories(cwd))]
   for (const candidate of candidates) {
     const rel = relative(base, await realResolve(candidate))
     if (rel.split(sep)[0] === '..' || isAbsolute(rel)) return candidate
