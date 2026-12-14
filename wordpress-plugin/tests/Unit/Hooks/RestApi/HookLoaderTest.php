@@ -7,6 +7,7 @@ namespace Loopress\Tests\Unit\Hooks\RestApi;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
+use Loopress\Hooks\Attribute\Filter;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Hooks\RestApi\HookLoader;
 use Loopress\Tests\Stubs\FixtureException;
@@ -123,6 +124,37 @@ class HookLoaderTest extends TestCase
         $binding = $loader->bindingsFor(new HookLoaderTestFixtureThrowingFilter(), 'slug')['filters'][0];
 
         $this->assertSame('original', ($binding['callback'])('original'));
+    }
+
+    public function test_a_filter_with_onError_throw_records_the_error_then_rethrows(): void
+    {
+        $this->directory->write('throwing', "<?php\ndeclare(strict_types=1);\nfinal class Throwing {}\n");
+        Functions\expect('update_option')->once()->andReturn(true);
+
+        $loader  = new HookLoader($this->directory, $this->environment);
+        $binding = $loader->bindingsFor(new HookLoaderTestFixtureThrowingFilterStrict(), 'throwing')['filters'][0];
+
+        $this->expectException(FixtureException::class);
+        $this->expectExceptionMessage('boom on: original');
+        ($binding['callback'])('original');
+    }
+
+    public function test_an_action_with_onError_throw_records_the_error_then_rethrows(): void
+    {
+        $this->directory->write('throwing', "<?php\ndeclare(strict_types=1);\nfinal class Throwing {}\n");
+        Functions\expect('update_option')->once()->andReturn(true);
+
+        $loader  = new HookLoader($this->directory, $this->environment);
+        $binding = $loader->bindingsFor(new HookLoaderTestFixtureThrowingActionStrict(), 'throwing')['actions'][0];
+
+        $this->expectException(FixtureException::class);
+        ($binding['callback'])();
+    }
+
+    public function test_an_unknown_onError_value_is_refused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new Filter('the_content', onError: 'ignore');
     }
 
     public function test_a_throwing_callback_records_its_error_for_the_file_version_that_threw_it(): void

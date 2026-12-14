@@ -182,6 +182,25 @@ class HookFilesControllerTest extends TestCase
         $this->assertSame([['type' => 'action', 'hook' => 'init', 'recurrence' => null]], self::at($response->data, 0, 'hooks'));
     }
 
+    public function test_push_file_warns_about_a_security_hook_without_onError_throw(): void
+    {
+        $content = "<?php\ndeclare(strict_types=1);\nuse Loopress\\Hooks\\Attribute\\Filter;\nfinal class Caps {\n    #[Filter('user_has_cap')]\n    public function caps(array \$c): array { return \$c; }\n}\n";
+
+        $response = $this->controller->push_file(RestRequest::with(['filename' => 'caps', 'content' => $content]));
+
+        $this->assertCount(1, self::arrayAt($response->data, 'warnings'));
+        $this->assertStringContainsString("hooks/caps.php: caps() is on the security hook 'user_has_cap'", self::stringAt($response->data, 'warnings', 0));
+    }
+
+    public function test_push_file_does_not_warn_with_onError_throw(): void
+    {
+        $content = "<?php\ndeclare(strict_types=1);\nuse Loopress\\Hooks\\Attribute\\Filter;\nfinal class Caps {\n    #[Filter('user_has_cap', onError: 'throw')]\n    public function caps(array \$c): array { return \$c; }\n}\n";
+
+        $response = $this->controller->push_file(RestRequest::with(['filename' => 'caps', 'content' => $content]));
+
+        $this->assertArrayNotHasKey('warnings', (array) $response->data);
+    }
+
     public function test_list_files_reports_when_a_named_cron_runs_next(): void
     {
         $content = "<?php\ndeclare(strict_types=1);\nuse Loopress\\Hooks\\Attribute\\Cron;\nfinal class Nightly {\n    #[Cron('daily', 'nightly_job')]\n    public function run(): void {}\n    #[Cron('hourly')]\n    public function other(): void {}\n}\n";

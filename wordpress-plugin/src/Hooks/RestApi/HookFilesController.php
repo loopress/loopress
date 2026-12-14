@@ -6,6 +6,7 @@ namespace Loopress\Hooks\RestApi;
 
 use Loopress\Hooks\Infrastructure\HookAttributeScanner;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
+use Loopress\Hooks\Infrastructure\SecurityHooks;
 use Loopress\Infrastructure\AbstractFilesController;
 use Loopress\Infrastructure\Narrow;
 
@@ -71,6 +72,11 @@ final class HookFilesController extends AbstractFilesController
             static fn(array $binding): array => self::withNextRun($binding),
             HookAttributeScanner::bindingsIn($rawContent),
         );
+
+        $warnings = SecurityHooks::warningsIn(Narrow::string($entry['filename'] ?? ''), $rawContent);
+        if ($warnings !== []) {
+            $entry['warnings'] = $warnings;
+        }
 
         $runtimeError = $this->runtimeErrorFor($entry);
         if ($runtimeError !== null) {

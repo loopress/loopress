@@ -122,7 +122,19 @@ public function cleanup(): void { /* ... */ }
 If a hook method throws, it's caught and logged rather than left to break the page for every visitor: an `#[Action]` simply doesn't run, a `#[Filter]` falls back to the original, unfiltered value. The last error each file threw is also kept on the site and shown by [`lps hook list`](#lps-hook-list) and [`lps doctor`](/cli/doctor/), so a hook that keeps failing doesn't just look like it does nothing.
 
 :::caution[Filters that restrict access fail open]
-Falling back to the unfiltered value is right for `the_content`, wrong for a filter that denies something: if a `user_has_cap`, `rest_authentication_errors` or checkout validation filter throws, the original value goes through and your restriction is skipped: access is then only as limited as WordPress's own checks make it. A file that fails to load (a syntax error) isn't registered at all, with the same result. Catch errors yourself in those filters and return the restrictive answer:
+Falling back to the unfiltered value is right for `the_content`, wrong for a filter that denies something: if a `user_has_cap`, `rest_authentication_errors` or checkout validation filter throws, the original value goes through and your restriction is skipped: access is then only as limited as WordPress's own checks make it. The same goes for an `#[Action]` that guards access, such as a `template_redirect` that redirects anonymous visitors: caught, the page renders. A file that fails to load (a syntax error) isn't registered at all, with the same result.
+
+Pass `onError: 'throw'` to `#[Filter]` or `#[Action]` for those hooks: the error is still recorded (`lps hook list`, `lps doctor`), then rethrown, so the request ends in an error and nothing is granted. The default is `onError: 'catch'`, the behavior described above.
+
+```php
+#[Filter('rest_authentication_errors', onError: 'throw')]
+public function requireLogin(mixed $result): mixed
+{
+    return $this->check($result);
+}
+```
+
+To return a specific restrictive value instead of failing the request, catch the error yourself:
 
 ```php
 #[Filter('rest_authentication_errors')]
@@ -135,7 +147,13 @@ public function requireLogin(mixed $result): mixed
     }
 }
 ```
+
+`#[Cron]` has no `onError`: a scheduled job grants nothing.
 :::
+
+#### Push warning
+
+`lps hook push` (and `--dry-run`) warns, naming the file, the method and the hook, when an `#[Action]` or `#[Filter]` is on one of these hooks without `onError: 'throw'`: `user_has_cap`, `map_meta_cap`, `rest_authentication_errors`, `authenticate`, `determine_current_user`. It is only a warning, the push goes ahead. The warnings are also in the `--json` output (`warnings`) and in the MCP `hook_push` result.
 
 ### Cron scheduling
 

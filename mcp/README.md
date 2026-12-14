@@ -63,7 +63,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `snippet_list` | No | `env?` | List snippets currently on WordPress |
 | `snippet_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one snippet from WordPress by id |
 | `snippet_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore snippets to the snapshot saved automatically before an earlier `snippet_push` (`list` shows what's available) |
-| `route_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local REST route files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
+| `route_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local REST route files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them). The result carries `warnings` for a restricting hook (`user_has_cap`, ...) declared without `onError: 'throw'` |
 | `route_pull` | No | `env?`, `overwrite?`, `path?` | Pull REST route files from WordPress |
 | `route_list` | No | `env?` | List REST route files currently on WordPress (flags each route `public`) |
 | `route_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one REST route file from WordPress |
