@@ -107,10 +107,12 @@ final class ContentController
         }, self::STATUSES);
     }
 
-    // http and https, a trailing slash or the host's case do not make another site.
+    // http and https, a default port, a trailing slash or the host's case do not make another site.
     private function siteKey(string $home): string
     {
-        return strtolower(rtrim((string) preg_replace('#^https?://#i', '', $home), '/'));
+        $withoutScheme = (string) preg_replace('#^https?://#i', '', $home);
+
+        return strtolower(rtrim((string) preg_replace('#^([^/]+):(?:80|443)(?=/|$)#', '$1', $withoutScheme), '/'));
     }
 
     /** @param callable(int, int): array<string, mixed> $export */

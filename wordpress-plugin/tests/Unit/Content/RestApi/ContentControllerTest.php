@@ -127,9 +127,9 @@ class ContentControllerTest extends TestCase
     {
         $this->wpdb->columns = [['1', '2'], []];
 
-        $response = $this->call('/content/reset', 'POST', [], ['home' => 'http://LOCAL.test/', 'uploadsUrl' => 'u']);
-
-        $this->assertSame(400, $response->status);
+        foreach (['http://LOCAL.test/', 'https://local.test:443'] as $home) {
+            $this->assertSame(400, $this->call('/content/reset', 'POST', [], ['home' => $home, 'uploadsUrl' => 'u'])->status);
+        }
         $this->assertSame([['1', '2'], []], $this->wpdb->columns);
     }
 

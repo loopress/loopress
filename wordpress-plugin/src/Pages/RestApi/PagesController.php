@@ -152,7 +152,14 @@ final class PagesController
             ));
         }
 
-        $refusal = $this->refuseOverTotal($slug, $html, $existingId) ?? $this->refuseUnknownTemplate($template, $existingId);
+        $refusal = $this->refuseOverTotal($slug, $html, $existingId) ?? $this->refuseUnknownTemplate($template, new WP_Post((object) [
+            'ID'            => $existingId ?? 0,
+            'post_type'     => 'page',
+            'post_name'     => $slug,
+            'post_title'    => $title,
+            'post_status'   => $status,
+            'page_template' => $template,
+        ]));
         if ($refusal !== null) {
             return $refusal;
         }
@@ -320,14 +327,15 @@ final class PagesController
 
     // wp_insert_post() checks page_template only after it has written the post, so an unknown
     // template would answer an error for a page it already created (or updated). Same check, made
-    // first: the same "default" exception, the same list the active theme offers.
-    private function refuseUnknownTemplate(string $template, ?int $existingId): ?WP_REST_Response
+    // first: the same "default" exception, the same list the active theme offers for the page as
+    // it will be written (a theme_page_templates filter may depend on its status).
+    private function refuseUnknownTemplate(string $template, WP_Post $prospective): ?WP_REST_Response
     {
         if ($template === '' || $template === 'default') {
             return null;
         }
 
-        $offered = wp_get_theme()->get_page_templates($existingId === null ? null : get_post($existingId), 'page');
+        $offered = wp_get_theme()->get_page_templates($prospective, 'page');
 
         return array_key_exists($template, $offered)
             ? null

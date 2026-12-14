@@ -346,6 +346,24 @@ class PagesControllerTest extends TestCase
         $this->assertSame([], $this->writes);
     }
 
+    public function test_checks_the_template_against_the_page_as_it_will_be_written(): void
+    {
+        $this->pages[7] = ['name' => 'about', 'status' => 'draft', 'managed' => true, 'html' => '<p>Old</p>'];
+        // A theme_page_templates filter offering "landing" to published pages only.
+        $theme = new class() {
+            /** @return array<string, string> */
+            public function get_page_templates(mixed $post = null, string $type = 'page'): array
+            {
+                return $post instanceof WP_Post && $post->post_status === 'publish' ? ['landing' => 'Landing'] : [];
+            }
+        };
+        Functions\when('wp_get_theme')->justReturn($theme);
+
+        $response = $this->put('about', '<p>New</p>', 'publish', template: 'landing');
+
+        $this->assertSame(200, $response->status);
+    }
+
     public function test_accepts_the_default_template_without_asking_the_theme(): void
     {
         $response = $this->put('about', template: 'default');
