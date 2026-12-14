@@ -123,6 +123,16 @@ class ContentControllerTest extends TestCase
         $this->assertSame(400, $this->call('/content/reset', 'POST', [], 'nope')->status);
     }
 
+    public function test_reset_refuses_a_source_that_is_this_same_site(): void
+    {
+        $this->wpdb->columns = [['1', '2'], []];
+
+        $response = $this->call('/content/reset', 'POST', [], ['home' => 'http://LOCAL.test/', 'uploadsUrl' => 'u']);
+
+        $this->assertSame(400, $response->status);
+        $this->assertSame([['1', '2'], []], $this->wpdb->columns);
+    }
+
     public function test_reset_deletes_local_content_and_reports_the_counts(): void
     {
         $this->wpdb->columns = [['1', '2'], []];

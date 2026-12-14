@@ -407,9 +407,35 @@ describe('snippet rollback', () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
     const {cmd, logs} = make([], get)
 
-    await cmd.run()
+    const result = await cmd.run()
 
     expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('will NOT be removed'))
+    // The additive push keeps it: the result must not claim it was removed.
+    expect(result.restored).toEqual({added: [], changed: [], removed: []})
+  })
+
+  it('--json keeps the delegated push off stdout, so stdout holds only the rollback JSON', async () => {
+    await writeSnapshot({
+      afterState: new Map([['7', canonical({code: 'return 2;'})]]),
+      beforeState: new Map([['7', canonical()]]),
+      environment: 'staging',
+      resource: 'snippet',
+      rootDir,
+    })
+    const get = vi.fn(async () => [remoteRow(7, {code: 'return 2;'})])
+    const seen: {stdout: boolean} = {stdout: false}
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async () => {
+      seen.stdout = process.stdout.write === stdoutWrite
+      return {}
+    })
+    const stdoutWrite = process.stdout.write
+    const {cmd} = make(['--json'], get)
+
+    const result = await cmd.run()
+
+    expect(seen.stdout).toBe(false)
+    expect(process.stdout.write).toBe(stdoutWrite)
+    expect(result.restored).toEqual({added: [], changed: ['7'], removed: []})
   })
 
   it('scopes snapshots by environment: a production rollback never sees a staging snapshot', async () => {

@@ -4,6 +4,7 @@ import pMap from 'p-map'
 
 import {ACF_OBJECT_TYPES, acfEndpoint, acfNormalizeEndpoint, type AcfObjectType, getAcfKey} from '../utils/acf-format.js'
 import {blockFilesToPush, BLOCKS_ENDPOINT, excludedBlockFiles, formatBlockProblems, readLocalBlocks, type RemoteBlock} from '../utils/block-format.js'
+import {isWpackagist} from '../utils/composer.js'
 import {
   CPT_SPEC,
   type DeclaredTypeSpec,
@@ -716,8 +717,23 @@ function normalizeJson(text: string, strip: (data: JsonObject) => JsonObject): s
   return isObject(data) ? `${JSON.stringify(strip(data), null, 4)}\n` : text
 }
 
+// The WordPress.org plugins and themes a plugin push writes into the site's composer.json, which
+// `lps composer pull` leaves out of the local file (loopress.json owns them, see withoutWpackagist).
+function stripWpackagist(section: unknown): unknown {
+  return isObject(section) ? Object.fromEntries(Object.entries(section).filter(([name]) => !isWpackagist(name))) : section
+}
+
+function withoutWpackagistEntries(data: JsonObject): JsonObject {
+  return {
+    ...data,
+    ...(data.require !== undefined && {require: stripWpackagist(data.require)}),
+    ...(data['require-dev'] !== undefined && {'require-dev': stripWpackagist(data['require-dev'])}),
+  }
+}
+
 export function normalizeComposerJson(text: string): string {
-  return normalizeJson(text, (data) => {
+  return normalizeJson(text, (raw) => {
+    const data = withoutWpackagistEntries(raw)
     const {config} = data
     if (!isObject(config)) return data
     const {platform} = config

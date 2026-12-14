@@ -140,7 +140,7 @@ export function librariesIntent(require: Record<string, string>): SyncIntent {
 
 const WPACKAGIST = /^wpackagist-(plugin|theme)\/(.+)$/u
 
-function isWpackagist(name: string): boolean {
+export function isWpackagist(name: string): boolean {
   return name.startsWith('wpackagist-plugin/') || name.startsWith('wpackagist-theme/')
 }
 

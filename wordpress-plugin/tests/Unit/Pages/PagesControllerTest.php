@@ -187,6 +187,8 @@ class PagesControllerTest extends TestCase
 
     public function test_stores_the_page_template(): void
     {
+        Functions\when('wp_get_theme')->justReturn(self::theme(['page-no-title' => 'No title']));
+
         $response = $this->put('about', '<h1>Hi</h1>', 'draft', false, false, 'page-no-title');
 
         $this->assertSame('page-no-title', $this->writes[0]['postarr']['page_template']);
@@ -312,8 +314,6 @@ class PagesControllerTest extends TestCase
 
     public function test_answers_422_with_the_offered_templates_when_the_theme_does_not_have_the_template(): void
     {
-        Functions\when('is_wp_error')->alias(static fn(mixed $value): bool => $value instanceof \WP_Error);
-        Functions\when('wp_insert_post')->justReturn(new \WP_Error('invalid_page_template', 'Invalid page template.'));
         Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
         Functions\when('wp_get_theme')->alias(static function (string $stylesheet = ''): object {
             if ($stylesheet === '') {
@@ -330,6 +330,27 @@ class PagesControllerTest extends TestCase
         $this->assertStringContainsString('templates/blank.php', $error);
         $this->assertStringContainsString('lps theme child activate', $error);
         $this->assertSame('invalid_page_template', self::stringAt($response->get_data(), 'code'));
+        // wp_insert_post() would create the page before refusing its template.
+        $this->assertSame([], $this->writes);
+    }
+
+    public function test_leaves_an_existing_page_untouched_when_its_new_template_is_unknown(): void
+    {
+        $this->pages[7] = ['name' => 'about', 'status' => 'draft', 'managed' => true, 'html' => '<p>Old</p>'];
+        Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
+        Functions\when('wp_get_theme')->justReturn(self::theme(['templates/blank.php' => 'Blank']));
+
+        $response = $this->put('about', '<p>New</p>', 'publish', template: 'landing');
+
+        $this->assertSame(422, $response->status);
+        $this->assertSame([], $this->writes);
+    }
+
+    public function test_accepts_the_default_template_without_asking_the_theme(): void
+    {
+        $response = $this->put('about', template: 'default');
+
+        $this->assertSame(201, $response->status);
     }
 
     public function test_names_the_inactive_child_when_it_holds_the_block_template_as_an_html_file(): void
@@ -337,8 +358,6 @@ class PagesControllerTest extends TestCase
         $directory = sys_get_temp_dir() . '/lps-child-' . uniqid();
         mkdir($directory . '/templates', 0777, true);
         file_put_contents($directory . '/templates/landing.html', '<!-- wp:post-content /-->');
-        Functions\when('is_wp_error')->alias(static fn(mixed $value): bool => $value instanceof \WP_Error);
-        Functions\when('wp_insert_post')->justReturn(new \WP_Error('invalid_page_template', 'Invalid page template.'));
         Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
         // The child's get_page_templates() is empty: WordPress builds block entries from the active theme.
         Functions\when('wp_get_theme')->alias(static fn(): object => self::theme([], $directory));

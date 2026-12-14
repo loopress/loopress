@@ -54,7 +54,7 @@ function make(argv: string[], target = 'local', sites: {local?: Site; source?: S
   const source = {get: siteGet(sites.source ?? site(), PAGES)}
   internals.sourceWp = vi.fn(() => source)
   const local = {
-    get: siteGet(sites.local ?? site()),
+    get: siteGet(sites.local ?? site(), {'loopress/v1/content': {home: 'https://acme.local', icon: 0, logo: 0, uploadsUrl: 'https://acme.local/wp-content/uploads'}}),
     post: vi.fn(async (_path: string, _body?: unknown) => ({changed: true})),
     put: vi.fn(async (_path: string, _body?: unknown) => ({})),
   }
@@ -164,7 +164,33 @@ describe('content copy', () => {
     internals.sourceWp = vi.fn(() => ({get: siteGet(site(), pages)}))
 
     await expect(cmd.run()).rejects.toThrow('terms page after 0 from the source has no "terms" list.')
-    expect(local.post.mock.calls.map(([path]) => path)).toEqual(['loopress/v1/content/reset'])
+    expect(local.post).not.toHaveBeenCalled()
+  })
+
+  it('reads every page before the reset: a source failing halfway leaves the local site whole', async () => {
+    const {cmd, internals, local} = make(['production'])
+    const answer = siteGet(site(), PAGES)
+    internals.sourceWp = vi.fn(() => ({
+      get: vi.fn(async (path: string) => {
+        if (path === 'loopress/v1/content/posts?after=100&limit=100') throw new Error('timeout')
+        return answer(path)
+      }),
+    }))
+
+    await expect(cmd.run()).rejects.toThrow('timeout')
+    expect(local.post).not.toHaveBeenCalled()
+    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+  })
+
+  it('refuses a source that is the same site as local, before any prompt or write', async () => {
+    const {cmd, internals, local} = make(['live'])
+    const pages = {...PAGES, 'loopress/v1/content': {home: 'https://ACME.local/', icon: 0, logo: 0, uploadsUrl: ''}}
+    internals.sourceWp = vi.fn(() => ({get: siteGet(site(), pages)}))
+    internals.yes = false
+
+    await expect(cmd.run()).rejects.toThrow('"live" is the same site as "local"')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(local.post).not.toHaveBeenCalled()
   })
 
   describe('aligning the local site with <from>', () => {
@@ -370,7 +396,8 @@ describe('content copy', () => {
       await cmd.run()
 
       expect(lines(cmd)).toEqual([
-        '\n→ Copying terms from production...',
+        '\n→ Reading terms and posts from production...',
+        '→ Copying terms from production...',
         '→ Copying posts from production...',
         '\n→ Pushing the project to local...',
         '\nCopied 101 posts and 1 term from production.',

@@ -152,15 +152,9 @@ final class PagesController
             ));
         }
 
-        $maxTotalBytes = Filters::int('loopress_max_files_total_bytes', AbstractFilesDirectory::MAX_TOTAL_BYTES, self::SIZE_FILTER_SUBJECT);
-        $totalBytes    = strlen($html) + $this->otherPagesBytes($existingId);
-        if ($totalBytes > $maxTotalBytes) {
-            return $this->error(413, sprintf(
-                'Pushing "%s" would bring managed pages to %d bytes, over the %d byte total limit. Raise the loopress_max_files_total_bytes filter.',
-                $slug,
-                $totalBytes,
-                $maxTotalBytes
-            ));
+        $refusal = $this->refuseOverTotal($slug, $html, $existingId) ?? $this->refuseUnknownTemplate($template, $existingId);
+        if ($refusal !== null) {
+            return $refusal;
         }
 
         $postarr = [
@@ -169,9 +163,8 @@ final class PagesController
             'post_title'    => $title,
             'post_status'   => $status,
             'post_content'  => '',
-            // Validated by wp_insert_post() itself against the theme's page templates, custom
-            // ones from the Loopress child theme included: an unknown slug is a WP_Error
-            // ("Invalid page template"), returned below as the push failure.
+            // Checked above against the active theme's page templates, custom ones from the
+            // Loopress child theme included. wp_insert_post() checks it again, after its write.
             'page_template' => $template,
             'meta_input'    => [
                 ManagedPage::MARKER_META     => '1',
@@ -307,6 +300,38 @@ final class PagesController
             'hideTitle' => get_post_meta($id, ManagedPage::HIDE_TITLE_META, true) === '1',
             'template'  => (string) get_page_template_slug($post),
         ];
+    }
+
+    private function refuseOverTotal(string $slug, string $html, ?int $existingId): ?WP_REST_Response
+    {
+        $maxTotalBytes = Filters::int('loopress_max_files_total_bytes', AbstractFilesDirectory::MAX_TOTAL_BYTES, self::SIZE_FILTER_SUBJECT);
+        $totalBytes    = strlen($html) + $this->otherPagesBytes($existingId);
+        if ($totalBytes <= $maxTotalBytes) {
+            return null;
+        }
+
+        return $this->error(413, sprintf(
+            'Pushing "%s" would bring managed pages to %d bytes, over the %d byte total limit. Raise the loopress_max_files_total_bytes filter.',
+            $slug,
+            $totalBytes,
+            $maxTotalBytes
+        ));
+    }
+
+    // wp_insert_post() checks page_template only after it has written the post, so an unknown
+    // template would answer an error for a page it already created (or updated). Same check, made
+    // first: the same "default" exception, the same list the active theme offers.
+    private function refuseUnknownTemplate(string $template, ?int $existingId): ?WP_REST_Response
+    {
+        if ($template === '' || $template === 'default') {
+            return null;
+        }
+
+        $offered = wp_get_theme()->get_page_templates($existingId === null ? null : get_post($existingId), 'page');
+
+        return array_key_exists($template, $offered)
+            ? null
+            : $this->error(422, $this->invalidTemplateMessage($template), 'invalid_page_template');
     }
 
     // An unknown page template is the caller's mistake (422); anything else is the site's (500).

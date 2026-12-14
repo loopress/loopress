@@ -10,6 +10,7 @@ import {LoopressCommand} from './base.js'
 import {compareStates, isEmptyDiff, type ResourceState, type StateDiff} from './diff-state.js'
 import {guardProductionPush} from './guard-production-push.js'
 import {isInteractive} from './interactive.js'
+import {stdoutToStderr} from './json-delegation.js'
 import {errorMessage} from './narrow.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 import {materializeSnapshot} from './rollback-materialize.js'
@@ -185,6 +186,9 @@ export function resourceRollbackCommand(
       this.renderDiff(`This would restore ${provider.title} to:`, restoreDiff)
 
       const remove = this.planRemovals(snapshot, restoreDiff.removed)
+      // What the rollback does, not what it would take to match the snapshot: an item the
+      // restore keeps (an additive push, see planRemovals) is not reported as removed.
+      const restored = {...summarize(restoreDiff), removed: remove}
       // What the rollback deletes (planRemovals listed it): confirmed before any write.
       if (remove.length > 0) prompted = (await this.confirmDeletions(remove)) || prompted
 
@@ -194,7 +198,7 @@ export function resourceRollbackCommand(
       this.guardDowngrades(options.downgrades?.({current: currentState, snapshot}) ?? [], force)
 
       if (this.dryRun) {
-        return {drift: driftSummary, id: snapshot.id, restored: summarize(restoreDiff), status: 'dry-run'}
+        return {drift: driftSummary, id: snapshot.id, restored, status: 'dry-run'}
       }
 
       // Only the items that actually need restoring, not the whole snapshot: an item already
@@ -218,7 +222,7 @@ export function resourceRollbackCommand(
           wp: this.wp,
         })
         this.log(`Rolled back ${provider.title} to the snapshot from ${snapshot.createdAt}.`)
-        return {drift: driftSummary, id: snapshot.id, restored: summarize(restoreDiff), status: 'success'}
+        return {drift: driftSummary, id: snapshot.id, restored, status: 'success'}
       }
 
       const stateToRestore = Object.fromEntries(Object.entries(snapshot.beforeState).filter(([id]) => idsToRestore.has(id)))
@@ -232,13 +236,10 @@ export function resourceRollbackCommand(
         // push's own guard would ask again, same reasoning as the top-level `lps push`
         // delegating to each resource's push command in commands/push.ts. --overwrite: the drift
         // check above is the same question as the push's outside-edit check, already answered.
-        await this.config.runCommand(`${command.replaceAll(' ', ':')}:push`, [
-          tmpDir,
-          '--env',
-          this.siteConfig.name,
-          '--yes',
-          '--overwrite',
-          ])
+        // Its progress goes to stderr under --json: stdout holds only this rollback's JSON.
+        await stdoutToStderr(this.jsonEnabled(), () =>
+          this.config.runCommand(`${command.replaceAll(' ', ':')}:push`, [tmpDir, '--env', this.siteConfig.name, '--yes', '--overwrite']),
+        )
       } finally {
         // A cleanup failure here must never hide a real error from the push above: warn about
         // it and let the original error (if any) keep propagating instead of being replaced.
@@ -248,7 +249,7 @@ export function resourceRollbackCommand(
       }
 
       this.log(`Rolled back ${provider.title} to the snapshot from ${snapshot.createdAt}.`)
-      return {drift: driftSummary, id: snapshot.id, restored: summarize(restoreDiff), status: 'success'}
+      return {drift: driftSummary, id: snapshot.id, restored, status: 'success'}
     }
 
     // Returns true when a prompt was shown.

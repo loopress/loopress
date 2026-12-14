@@ -203,7 +203,8 @@ describe('resourceRollbackCommand', () => {
     const restore = vi.fn<RollbackRestore>(async () => {})
     const {cmd, output, warnings} = make({provider: provider({b: '2'}), restore}, [], {yes: true})
 
-    await expect(cmd.run()).resolves.toMatchObject({restored: {added: [], changed: [], removed: ['b']}, status: 'success'})
+    // Kept, so not reported as removed: the result says what the rollback did.
+    await expect(cmd.run()).resolves.toMatchObject({restored: {added: [], changed: [], removed: []}, status: 'success'})
     expect(restore).toHaveBeenCalledWith(expect.objectContaining({ids: [], remove: []}))
     expect(output()).not.toContain('Removes')
     expect(warnings()).toEqual([

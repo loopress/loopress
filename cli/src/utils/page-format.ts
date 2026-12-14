@@ -75,7 +75,7 @@ export function titleFromSlug(slug: string): string {
 // browser. The header is stripped from what gets pushed. Throws on an unknown key or status so a
 // typo never silently falls back to a default. `template` is a template slug the active theme
 // offers for pages (one it ships, or a custom one from templates/); it isn't validated here,
-// WordPress itself refuses an unknown one ("Invalid page template") and fails that page's push.
+// the plugin refuses an unknown one before writing the page, and fails that page's push.
 export function parsePageFile(slug: string, raw: string): Page {
   const {body, meta} = parseHtmlHeader(raw, HEADER_KEYS)
 

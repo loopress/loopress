@@ -73,8 +73,10 @@ export function siteSteps({capabilities, config, dryRun, hasComposerJson, plugin
 
   // Installed and activated by this run's first step, before the steps that need them: a fresh
   // site (CI, a new staging) gets ACF from loopress.json and its field groups in one push.
-  const activatedByPush = pluginPushSelected ? declaredPlugins.filter((slug) => pinActive(config.plugins?.[slug])) : []
+  // Not on Loopress Light: it has no plugin push, so nothing gets activated and the hint names
+  // what the user can do there instead.
   const missingDependencies = missingModule('dependencies', 'plugins and Composer', capabilities)
+  const activatedByPush = pluginPushSelected && !missingDependencies ? declaredPlugins.filter((slug) => pinActive(config.plugins?.[slug])) : []
   return [
     ...['plugin:push', 'composer:push'].map((commandId) => ({commandId, missing: missingDependencies, skipUnused: false, used: !skips.has(commandId)})),
     ...Object.entries(PLUGIN_BACKED).map(([commandId, kind]) => {
@@ -83,13 +85,22 @@ export function siteSteps({capabilities, config, dryRun, hasComposerJson, plugin
       const activated = missing?.plugins?.some((slug) => activatedByPush.includes(slug)) ?? false
       // A dry run activates nothing, so the site can't preview this step yet.
       if (activated && dryRun) skips.set(commandId, {note: `${missing?.reason} until this push activates it, skipped`, status: 'skipped'})
-      return {commandId, missing: activated ? undefined : missing, skipUnused: true, used: projectUses(kind, config)}
+      const inWpAdmin = missing && missingDependencies ? withWpAdminFix(missing) : missing
+      return {commandId, missing: activated ? undefined : inWpAdmin, skipUnused: true, used: projectUses(kind, config)}
     }),
     ...Object.entries(FULL_ONLY).map(([commandId, kind]) => ({commandId, missing: missingIntegration(kind, capabilities), skipUnused: true, used: projectUses(kind, config)})),
     ...Object.entries(CORE_BACKED).map(([commandId, kind]) => ({commandId, missing: undefined, skipUnused: true, used: projectUses(kind, config)})),
     // Without templates, parts or CSS, the step would only write an empty child theme.
     {commandId: 'theme:child:push', missing: missingIntegration('template', capabilities), skipUnused: true, used: projectHasChildThemeFiles(config)},
   ]
+}
+
+// On a site that cannot run `lps plugin push`, the plugin is installed and activated by hand.
+function withWpAdminFix(missing: MissingIntegration): MissingIntegration {
+  const [first, ...alternatives] = missing.plugins ?? []
+  if (first === undefined || missing.fix !== undefined) return missing
+  const or = alternatives.length > 0 ? ` (or ${alternatives.join(', ')})` : ''
+  return {...missing, fix: `Install and activate ${first}${or} in wp-admin, Loopress Light does not push plugins`}
 }
 
 // "<resources>: <why> on <site>. <fix>", for the refusal and for the --skip-unsupported warning.
