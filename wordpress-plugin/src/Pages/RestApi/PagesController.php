@@ -95,12 +95,7 @@ final class PagesController
     // shows it before trashing.
     public function get_page(WP_REST_Request $request): WP_REST_Response
     {
-        $id = $this->managedIdBySlug(Narrow::string($request->get_param('slug')));
-        if ($id === null) {
-            return $this->error(404, 'Page not found');
-        }
-
-        return new WP_REST_Response($this->toArray($id) + ['references' => $this->references($id)], 200);
+        return $this->withManagedPage($request, fn(int $id, array $data): WP_REST_Response => new WP_REST_Response($data, 200));
     }
 
     // Trashed, never deleted: the post ID, its menu items and SEO data come back on restore. The
@@ -109,17 +104,27 @@ final class PagesController
     // page settings when they point at a trashed page.
     public function trash_page(WP_REST_Request $request): WP_REST_Response
     {
+        return $this->withManagedPage($request, function (int $id, array $data): WP_REST_Response {
+            if (!wp_trash_post($id) instanceof WP_Post) {
+                return $this->error(500, sprintf('WordPress could not move page "%s" to the trash.', $data['slug']));
+            }
+
+            return new WP_REST_Response($data, 200);
+        });
+    }
+
+    /**
+     * @param callable(int, array{slug: string, title: string, status: string, link: string, html: string, fullWidth: bool, hideTitle: bool, template: string, references: string[]}): WP_REST_Response $handle given the managed page's
+     *        ID and its representation with its references, or a 404 when no managed page has the slug
+     */
+    private function withManagedPage(WP_REST_Request $request, callable $handle): WP_REST_Response
+    {
         $id = $this->managedIdBySlug(Narrow::string($request->get_param('slug')));
         if ($id === null) {
             return $this->error(404, 'Page not found');
         }
 
-        $data = $this->toArray($id) + ['references' => $this->references($id)];
-        if (!wp_trash_post($id) instanceof WP_Post) {
-            return $this->error(500, sprintf('WordPress could not move page "%s" to the trash.', $data['slug']));
-        }
-
-        return new WP_REST_Response($data, 200);
+        return $handle($id, $this->toArray($id) + ['references' => $this->references($id)]);
     }
 
     public function put_page(WP_REST_Request $request): WP_REST_Response
