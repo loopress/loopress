@@ -32,9 +32,10 @@ export default class Rm extends LoopressCommand {
   static override flags = {...LoopressCommand.dryRunFlag, ...LoopressCommand.yesFlag}
 
   async run(): Promise<RmResult> {
-    const {args} = await this.parse(Rm)
-    const {slug} = args
     const {url} = this.siteConfig
+    const {
+      args: {slug},
+    } = await this.parse(Rm)
 
     if (!PAGE_SLUG_PATTERN.test(slug)) this.error(`"${slug}" is not a page slug (lowercase letters and digits separated by single hyphens).`)
 
