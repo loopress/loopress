@@ -3,6 +3,9 @@ title: Deploying WordPress While Your Editors Are Editing
 description: A WordPress deploy races every admin screen. How Loopress refuses to overwrite a change it hasn't seen, and lands ten route files all at once or not at all.
 date: 2026-12-11
 draft: false
+cover:
+  alt: The title "Deploying WordPress While Editors Are Editing" next to a WordPress admin screen with two editors, each with a pencil badge, above two servers linked by a sync arrow.
+  image: ../../images/deploying-to-a-cms-editors-also-edit-cover.png
 cliVersion: 0.39.0
 wordpressPluginVersion: 2026.23.0
 authors:
