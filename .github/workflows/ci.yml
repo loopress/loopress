@@ -99,6 +99,32 @@ jobs:
       - name: Lint e2e
         run: pnpm lint:e2e
 
+  # The builds end with their own checks (SEO title and description lengths, llms.txt,
+  # structured data, CLI commands listed in the docs): run them here, not only on Vercel.
+  site-build:
+    name: Build (website, documentation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm and Node.js
+        uses: pnpm/setup@v2
+        with:
+          runtime: node@24
+          cache: true
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @loopress/website... --filter @loopress/documentation...
+
+      - name: Build website
+        working-directory: website
+        run: pnpm build
+
+      - name: Build documentation
+        working-directory: documentation
+        run: pnpm build
+
   cli-e2e:
     name: CLI:E2E tests (Playwright ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
