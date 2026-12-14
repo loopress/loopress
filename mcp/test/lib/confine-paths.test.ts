@@ -45,7 +45,7 @@ describe('findPathOutside', () => {
   })
 
   it('refuses a symlink inside the working directory pointing outside', async () => {
-    await symlink(elsewhere, join(project, 'link'))
+    await symlink(elsewhere, join(project, 'link'), 'junction')
     expect(await findPathOutside(project, ['snippet', 'push', 'link'])).toBeDefined()
     expect(await findPathOutside(project, ['snippet', 'push', 'link/sub'])).toBeDefined()
     await config({formDir: 'link'})

@@ -1,5 +1,5 @@
 import {readFile, realpath} from 'node:fs/promises'
-import {dirname, isAbsolute, relative, resolve} from 'node:path'
+import {dirname, isAbsolute, relative, resolve, sep} from 'node:path'
 
 // realpath of the deepest existing ancestor, plus what does not exist yet.
 async function realResolve(path: string): Promise<string> {
@@ -45,7 +45,7 @@ export async function findPathOutside(cwd: string, args: string[]): Promise<stri
   const candidates = [...args.filter((arg) => !arg.startsWith('-')).map((arg) => resolve(cwd, arg)), ...(await configuredDirectories(cwd))]
   for (const candidate of candidates) {
     const rel = relative(base, await realResolve(candidate))
-    if (rel === '..' || rel.startsWith('../') || isAbsolute(rel)) return candidate
+    if (rel.split(sep)[0] === '..' || isAbsolute(rel)) return candidate
   }
 
   return undefined
