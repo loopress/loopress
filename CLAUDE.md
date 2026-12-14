@@ -6,7 +6,7 @@ Create worktrees inside `.claude/worktrees/`. This folder must be listed in `.gi
 
 ## MCP server parity
 
-The `mcp/` package wraps CLI commands as tool calls. When you add, remove, or change a CLI command (especially a `list`/`pull`/`push` under `cli/src/commands/`), check that `mcp/src/tools/` still matches: add the missing tool, update its inputs, and refresh the tool tables in `mcp/README.md` and `documentation/src/content/docs/cli/mcp.md`.
+The `mcp/` package wraps CLI commands as tool calls. `mcp/test/cli-parity.test.ts` enforces the parity: every command and flag a tool passes must exist in the CLI, and every CLI command must have a tool or an entry in its `NOT_EXPOSED` map with a reason. When you add, remove, or change a CLI command (especially a `list`/`pull`/`push` under `cli/src/commands/`), run `pnpm -C mcp test`: add the missing tool or the `NOT_EXPOSED` entry, update the tool's inputs. The tool tables in `mcp/README.md` and `documentation/src/content/docs/cli/mcp.md` stay manual.
 
 ## WordPress plugin: run what CI runs before pushing
 
