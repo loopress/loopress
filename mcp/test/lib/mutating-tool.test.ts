@@ -63,6 +63,16 @@ describe('runMutatingTool', () => {
     expect(result.confirmation).toEqual(expect.any(String))
   })
 
+  it('refuses a path outside the working directory at the dry run, before any snapshot', async () => {
+    const result = await runMutatingTool('snippet_push', ['snippet', 'push', '/etc', '--env', 'staging'])
+
+    expect(result.status).toBe('error')
+    expect(result.error?.name).toBe('PATH_OUTSIDE_WORKING_DIRECTORY')
+    expect(result.error?.message).toContain('/etc')
+    expect(result.error?.message).toContain('lps')
+    expect(mockedCreateSnapshot).not.toHaveBeenCalled()
+  })
+
   it('refuses an environment of type production, whatever its name, touching nothing', async () => {
     statusReply = {data: {environment: 'live', environmentType: 'production'}, ok: true}
 
