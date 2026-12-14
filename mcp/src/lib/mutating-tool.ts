@@ -1,3 +1,4 @@
+import {findPathOutside, outsideMessage} from './confine-paths.js'
 import {consumeConfirmation, createConfirmation} from './confirm-tokens.js'
 import {fingerprintPreview} from './preview-fingerprint.js'
 import {LpsError, RunLpsOptions, runLps} from './run-lps.js'
@@ -110,6 +111,9 @@ async function preview(tool: string, args: string[], options?: RunLpsOptions): P
   const target = await resolveTarget(args)
   if (!target.ok) return {error: target.error, status: 'error'}
   if (target.isProduction) return PRODUCTION_BLOCKED
+
+  const outside = await findPathOutside(process.cwd(), args)
+  if (outside) return {error: {message: outsideMessage(outside), name: 'PATH_OUTSIDE_WORKING_DIRECTORY'}, status: 'error'}
 
   const snapshotDir = await createSnapshot(process.cwd())
 

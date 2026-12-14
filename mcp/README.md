@@ -207,7 +207,7 @@ first resolves the default environment (`lps status`) and pins it as `--env <nam
 production refusal also covers an implicit target, and the confirmed call applies to the
 environment that the dry run showed even if the configuration changes in between.
 
-There is no way to skip the dry run and apply in one call: no tool schema exposes a flag for it. One residual gap: the revalidation dry-run and
+There is no way to skip the dry run and apply in one call: no tool schema exposes a flag for it. A `path` argument, or a resource directory of `loopress.json`, that resolves outside the working directory (symlinks followed) is refused at the dry run, since the private copy cannot hold it: run that change with `lps`. One residual gap: the revalidation dry-run and
 the real apply are still two separate requests, not one atomic check-and-write, so a WordPress
 change landing in that narrow window between them (rather than during the, typically much longer,
 dry-run-to-confirm window the revalidation above guards) can still be overwritten. Closing that

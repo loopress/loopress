@@ -1,3 +1,5 @@
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {runLps} from '../../src/lib/run-lps.js'
@@ -25,6 +27,7 @@ let statusReply: LpsReply
 let queued: LpsReply[]
 const STAGING: LpsReply = {data: {environment: 'staging', environmentType: 'staging'}, ok: true}
 
+const OUTSIDE = join(tmpdir(), 'somewhere-else')
 const SNAP = '/tmp/loopress-mcp-test-snapshot'
 
 type ToolHandler = (input: Record<string, unknown>) => Promise<{content: Array<{text: string}>; isError: boolean}>
@@ -61,6 +64,16 @@ describe('runMutatingTool', () => {
     expect(result.status).toBe('dryRun')
     expect(result.dryRun).toEqual({pushed: ['a'], status: 'dry-run'})
     expect(result.confirmation).toEqual(expect.any(String))
+  })
+
+  it('refuses a path outside the working directory at the dry run, before any snapshot', async () => {
+    const result = await runMutatingTool('snippet_push', ['snippet', 'push', OUTSIDE, '--env', 'staging'])
+
+    expect(result.status).toBe('error')
+    expect(result.error?.name).toBe('PATH_OUTSIDE_WORKING_DIRECTORY')
+    expect(result.error?.message).toContain(OUTSIDE)
+    expect(result.error?.message).toContain('lps')
+    expect(mockedCreateSnapshot).not.toHaveBeenCalled()
   })
 
   it('refuses an environment of type production, whatever its name, touching nothing', async () => {
