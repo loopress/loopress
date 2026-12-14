@@ -1,7 +1,7 @@
 import got from 'got'
 import pMap from 'p-map'
 
-import {authManager} from '../../config/auth.manager.js'
+import {resolveAccountToken} from '../../lib/account-token.js'
 import {API_URL} from '../../lib/api-client.js'
 import {LoopressCommand} from '../../lib/base.js'
 import {errorMessage, isRecord} from '../../lib/narrow.js'
@@ -140,7 +140,7 @@ export default class Audit extends LoopressCommand {
   // and it never touches the output or the exit code.
   private async reportToConsole(advisories: Advisory[], health: HealthNote[], manifest: Record<string, PluginPin>): Promise<void> {
     try {
-      const token = process.env.LOOPRESS_TOKEN ?? authManager.getAuth()?.token ?? null
+      const token = resolveAccountToken()
       const url = (this.siteConfig as EnvironmentConfig | undefined)?.url
       if (!token || !url) return
 

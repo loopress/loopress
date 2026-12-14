@@ -15,16 +15,16 @@ description: Bootstrap a full WordPress environment in CI with a single step and
 6. Writes `$XDG_CONFIG_HOME/loopress/config.json` (or `~/.config/loopress/config.json`) with the site credentials (the Application Password is the environment's `appPassword` field; a secret that still calls it `token` keeps working)
 7. Installs `@loopress/cli`
 
-## Token requirements
+## Account token
 
-No token is required to push, locally, in CI, or to a real site. `LOOPRESS_TOKEN` is only read for best-effort cloud features (deployment record, publish). Get one at [console.loopress.dev/settings?tab=tokens](https://console.loopress.dev/settings?tab=tokens) if you want them.
+No account token is required to push, locally, in CI, or to a real site. `LOOPRESS_ACCOUNT_TOKEN` is only read for best-effort cloud features (deployment record, publish). Get one at [console.loopress.dev/settings?tab=tokens](https://console.loopress.dev/settings?tab=tokens) if you want them. The former name `LOOPRESS_TOKEN` still works with a deprecation warning.
 
 ## Deploying to a real environment
 
 The ephemeral instance above is for tests. To deploy to a real site (staging, production), provide the project configuration as a CI secret and pick the environment per command with `--env`, instead of fabricating the active-environment state in the config file:
 
 1. Configure the project once on your machine (`lps project config`).
-2. Store the export of the environment as a CI secret named `LOOPRESS_CONFIG`: `cfg=$(lps project export --env staging) && gh secret set LOOPRESS_CONFIG --body "$cfg"` (GitLab: `cfg=$(lps project export --env staging) && glab variable set LOOPRESS_CONFIG "$cfg" --type file --protected`). It holds that one environment only, not the other projects of your machine. Optionally set `LOOPRESS_TOKEN` for the cloud features. The export carries your machine's Application Password, so the CI shows in wp-admin under your machine name (`Loopress CLI (<machine>)`). For a long-lived setup, create a dedicated Application Password named `Loopress CI` instead, from wp-admin or with `lps project config` run from the CI's point of view.
+2. Store the export of the environment as a CI secret named `LOOPRESS_CONFIG`: `cfg=$(lps project export --env staging) && gh secret set LOOPRESS_CONFIG --body "$cfg"` (GitLab: `cfg=$(lps project export --env staging) && glab variable set LOOPRESS_CONFIG "$cfg" --type file --protected`). It holds that one environment only, not the other projects of your machine. Optionally set `LOOPRESS_ACCOUNT_TOKEN` (account token) for the cloud features. The export carries your machine's Application Password, so the CI shows in wp-admin under your machine name (`Loopress CLI (<machine>)`). For a long-lived setup, create a dedicated Application Password named `Loopress CI` instead, from wp-admin or with `lps project config` run from the CI's point of view.
 3. Target the environment explicitly in the pipeline:
 
 ```bash

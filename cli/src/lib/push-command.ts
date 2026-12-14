@@ -6,10 +6,10 @@ import {Listr} from 'listr2'
 import {resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 
-import {authManager} from '../config/auth.manager.js'
 import {type EnvironmentConfig} from '../types/config.js'
 import {pinActive, pinVersion} from '../types/plugin.js'
 import {pluralize} from '../utils/pluralize.js'
+import {resolveAccountToken} from './account-token.js'
 import {API_URL} from './api-client.js'
 import {LoopressCommand} from './base.js'
 import {withCloudBudget} from './cloud-budget.js'
@@ -71,7 +71,7 @@ export function stopDeploymentCollector(): void {
 
 // Best-effort: recording must never interrupt the push flow.
 export async function postDeployment(body: {command: string | undefined; plugins?: DeploymentPlugins; status: 'failure' | 'success'; steps?: DeploymentStep[]; url: string}): Promise<void> {
-  const token = process.env.LOOPRESS_TOKEN ?? authManager.getAuth()?.token ?? null
+  const token = resolveAccountToken()
   if (!token) return
 
   try {
