@@ -15,9 +15,9 @@ tags:
 excerpt: When a deploy breaks a WordPress site, the usual undo button is a full backup restore, which also erases every order, comment, and form entry since. Loopress keeps a snapshot of what each push replaced, so undoing a deploy touches only what the deploy touched.
 ---
 
-You push a change to a snippet, the checkout page starts throwing errors, and you need the previous version back. Now.
+You push a change to a hook, the checkout page starts throwing errors, and you need the previous version back. Now.
 
-On most WordPress sites the undo button is the host's backup restore. It works, and it rolls back everything: the snippet, but also every order placed, comment posted, and form submitted since the backup was taken. To undo a five-line change, you erase an hour of real business.
+On most WordPress sites the undo button is the host's backup restore. It works, and it rolls back everything: the hook, but also every order placed, comment posted, and form submitted since the backup was taken. To undo a five-line change, you erase an hour of real business.
 
 ## What "undo" should mean
 
@@ -26,9 +26,9 @@ A deploy changes a known set of things. Undoing it should put those things back 
 Every `lps <resource> push` records both. Right before writing anything, it saves a snapshot of the environment's current state for that resource (the "before"), along with what the push is about to write (the "after"). Then it pushes. An `lps <resource> rm` saves one too, so a deletion is undone the same way.
 
 ```bash
-lps snippet push --env production
+lps hook push --env production
 # ...checkout breaks...
-lps snippet rollback --env production
+lps hook rollback --env production
 ```
 
 `rollback` restores the most recent snapshot. It shows you what it's about to change first, one line per item, with a patch for each modified one. On an environment of type `production`, both commands ask for a confirmation at the terminal first, and an AI agent going through the MCP server cannot roll back production at all.
@@ -36,33 +36,33 @@ lps snippet rollback --env production
 ## Pick an older snapshot
 
 ```bash
-lps snippet rollback --list
+lps hook rollback --list
 ```
 
 ```text
-Snapshots for "snippet" on "production" (most recent first):
+Snapshots for "hook" on "production" (most recent first):
   1759312800000  2026-10-01T10:00:00.000Z
   1759226400000  2026-09-30T10:00:00.000Z
 ```
 
 ```bash
-lps snippet rollback --to 1759226400000 --dry-run
+lps hook rollback --to 1759226400000 --dry-run
 ```
 
 `--dry-run` prints the restore plan and stops. The last 10 snapshots are kept per resource and per environment.
 
 ## The part that makes it safe: drift detection
 
-A rollback is only harmless if nobody touched the site since the push. Say an editor fixed a typo in a snippet through wp-admin ten minutes after your deploy. Blindly restoring the pre-deploy state would silently erase their fix.
+A rollback is only harmless if nobody touched the site since the push. Say your deploy also pushed an ACF field group, and ten minutes later a client fixed a typo in one of its labels through wp-admin. Blindly restoring the pre-deploy state would silently erase their fix.
 
 So before restoring, `rollback` compares the environment's current state with the "after" half of the snapshot, what your push expected to leave behind. If they differ, something else changed the site in between, and you get that diff first:
 
 ```text
-Snippets has changed on https://example.com since that push:
-  ~ 12
+ACF has changed on https://example.com since that push:
+  ~ field-groups/group_event_details
 ```
 
-(Snippets are identified by their WordPress id, `12` here, followed by a patch of what changed.)
+(An ACF object is identified by its type and its ACF key, followed by a patch of what changed.)
 
 In a terminal, you're asked whether to overwrite those later changes, and the default answer is no. In a script or CI, the command refuses outright unless you pass `--overwrite`. You decide with the evidence in front of you, instead of finding out from the editor on Monday.
 
@@ -70,13 +70,13 @@ The same idea protects the push itself: a push that would overwrite something ed
 
 ## What it covers
 
-Every resource that has a `push` has a `rollback`: snippets, ACF objects, REST routes, hooks, forms, menus, tracked options, theme styles, pages, apps, and the rest. Each has its own command (`lps acf rollback`, `lps hook rollback`, and so on), because each push takes its own snapshot. The aggregate `lps push` goes through the same per-resource pushes, so a full deploy leaves one snapshot per resource it touched.
+Every resource that has a `push` has a `rollback`: ACF objects, REST routes, hooks, forms, menus, tracked options, theme styles, pages, apps, and the rest. Each has its own command (`lps acf rollback`, `lps hook rollback`, and so on), because each push takes its own snapshot. The aggregate `lps push` goes through the same per-resource pushes, so a full deploy leaves one snapshot per resource it touched.
 
 Plugins, theme versions and Composer dependencies go through the site's Composer: their rollback runs it again with the earlier versions. A rollback that downgrades a package needs `--force`, for the reason any downgrade does: it replaces files, it doesn't undo the database migrations the newer version ran.
 
 ## Two limits worth knowing before you rely on it
 
-**Configuration rollbacks create and update, they never delete.** If your bad push *added* a new snippet, rolling back restores everything that push changed, but the new snippet stays. The command tells you so, naming each item present now but absent from the snapshot, so you can remove it by hand. This is deliberate: a snippet push never deletes, so a rollback, which is a push of the old state, doesn't either, and deleting a field group or a post type could hide content entered since. Code is the exception, because its push mirrors the project: the rollback also removes what the push added, a hook or REST route file, a child theme template, a plugin, theme or Composer package it installed, an app it created. It lists those deletions and asks before making them.
+**Configuration rollbacks create and update, they never delete.** If your bad push *added* a new field group, rolling back restores everything that push changed, but the new field group stays. The command tells you so, naming each item present now but absent from the snapshot, so you can remove it by hand. This is deliberate: an ACF push never deletes, so a rollback, which is a push of the old state, doesn't either, and deleting a field group could hide content entered since. Code is the exception, because its push mirrors the project: the rollback also removes what the push added, a hook or REST route file, a child theme template, a plugin, theme or Composer package it installed, an app it created. It lists those deletions and asks before making them.
 
 **Snapshots live outside Git.** A snapshot holds the environment's full state for that resource, values the push replaced included, so it is never committed. The CLI keeps it twice: in `.loopress/` on the machine that pushed, and in a table of the plugin on the site, the last 10 per resource. A push from a CI runner saves its snapshot on the site too, so a deploy made in CI can be rolled back from your laptop with the same `rollback` command. The exceptions stay on the machine that pushed: a snapshot above 1 MiB, and app builds.
 
