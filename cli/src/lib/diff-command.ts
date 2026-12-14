@@ -4,10 +4,10 @@ import {join, resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
-import {authManager} from '../config/auth.manager.js'
 import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../utils/api-namespace.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
+import {resolveAccountToken} from './account-token.js'
 import {API_URL} from './api-client.js'
 import {LoopressCommand} from './base.js'
 import {type MissingIntegration} from './capabilities.js'
@@ -219,7 +219,7 @@ export abstract class DiffCommand extends LoopressCommand {
     if (inconclusive) status = 'inconclusive'
 
     try {
-      const token = process.env.LOOPRESS_TOKEN ?? authManager.getAuth()?.token ?? null
+      const token = resolveAccountToken()
       if (!token) return
 
       await withCloudBudget((timeoutMs) =>

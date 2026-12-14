@@ -20,7 +20,7 @@ steps:
 | `php-version` | PHP version, for example `8.1`. Falls back to `runtime.php` in `loopress.json`, then the image's PHP | |
 | `site-id` | Loopress site ID | `ci` |
 | `port` | WordPress port on the runner | `8080` |
-| `token` | Optional Loopress cloud token (not needed to push) | |
+| `token` | Optional Loopress account token (not needed to push) | |
 
 ## Outputs
 
@@ -42,7 +42,7 @@ steps:
     with:
       wp-version: "6.5"
       port: "9090"
-      token: ${{ secrets.LOOPRESS_TOKEN }}
+      token: ${{ secrets.LOOPRESS_ACCOUNT_TOKEN }}
 
   - run: lps push
 ```
@@ -96,7 +96,7 @@ jobs:
           env: production
           config: ${{ secrets.LOOPRESS_CONFIG }}
           # Optional: only for the cloud features (deployment record)
-          token: ${{ secrets.LOOPRESS_TOKEN }}
+          token: ${{ secrets.LOOPRESS_ACCOUNT_TOKEN }}
 ```
 
 Store the secret with `cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`; see [Refreshing the secret](/ci/#refreshing-the-secret) for the 90-day rotation.

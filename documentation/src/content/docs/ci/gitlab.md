@@ -28,7 +28,7 @@ deploy:
 | `LOOPRESS_ENV` | Environment name for deploy jobs (`--env`) | `staging` |
 | `LOOPRESS_CONFIG` | File-type CI/CD variable, required by deploy jobs: the output of `lps project export --env <name>` (see below) | |
 | `LOOPRESS_INSTALL_CLI` | Set to `false` to skip `npm install -g @loopress/cli` when the CLI is already in the image | `true` |
-| `LOOPRESS_TOKEN` | Optional Loopress cloud token | |
+| `LOOPRESS_ACCOUNT_TOKEN` | Optional Loopress account token (`LOOPRESS_TOKEN` still works, deprecated) | |
 
 The template also takes a `version` input: the Git ref of `loopress/setup-ci` the job downloads its compose file and scripts from. It defaults to `main`; pin it to a tag or a commit to freeze them:
 
@@ -47,7 +47,7 @@ When `LOOPRESS_WP_VERSION` or `LOOPRESS_PHP_VERSION` is not set, the template re
 
 `.loopress-test` boots WordPress and runs `lps push`. Triggers on branches and merge requests.
 
-`.loopress-deploy` deploys to a real site: it restores `LOOPRESS_CONFIG`, runs `lps push --env "$LOOPRESS_ENV" --yes`, then `lps diff --env "$LOOPRESS_ENV"` to verify the result. No token is required; set `LOOPRESS_TOKEN` in your project CI settings only for the optional cloud features.
+`.loopress-deploy` deploys to a real site: it restores `LOOPRESS_CONFIG`, runs `lps push --env "$LOOPRESS_ENV" --yes`, then `lps diff --env "$LOOPRESS_ENV"` to verify the result. No account token is required; set `LOOPRESS_ACCOUNT_TOKEN` in your project CI settings only for the optional cloud features.
 
 ## Storing the credentials
 

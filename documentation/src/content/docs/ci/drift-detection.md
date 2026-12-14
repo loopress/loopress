@@ -5,7 +5,7 @@ description: Run lps diff on a schedule in GitHub Actions and notify a webhook w
 
 Drift is a change made directly on a site (in wp-admin, by a plugin, by a teammate) that your repository does not know about. `lps diff` compares your tracked files with an environment and reports the difference, so a scheduled job can warn you before the next `lps push` overwrites it. For the whole workflow, from spotting a change to keeping or undoing it, read [WordPress Config Drift: See It, Keep It or Undo It](/blog/wordpress-config-drift-detection/).
 
-The webhook variant below needs no token: the job only reads from the site, using the site credentials already stored in your project configuration. You can also [report to Loopress](#report-to-loopress) instead, with a token and no webhook.
+The webhook variant below needs no account token: the job only reads from the site, using the site credentials already stored in your project configuration. You can also [report to Loopress](#report-to-loopress) instead, with an account token and no webhook.
 
 ## How it works
 
@@ -96,9 +96,9 @@ The payload has a `text` field (what Slack and Discord-compatible endpoints disp
 
 ## Report to Loopress
 
-Instead of (or next to) a webhook, the job can send each result to your Loopress console, which shows the drift status of every environment with the date of the last check. No webhook and no `jq` step: with a token present, `lps diff` reports by itself.
+Instead of (or next to) a webhook, the job can send each result to your Loopress console, which shows the drift status of every environment with the date of the last check. No webhook and no `jq` step: with an account token present, `lps diff` reports by itself.
 
-1. Create a token in the console and store it as a repository secret named `LOOPRESS_TOKEN`.
+1. Create an account token in the console and store it as a repository secret named `LOOPRESS_ACCOUNT_TOKEN`.
 2. Make sure the environment's URL in the console matches the `url` in your site credentials: the report is attached to the environment with that exact URL.
 3. Store the export as `LOOPRESS_CONFIG`, as above (`cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`).
 
@@ -131,7 +131,7 @@ jobs:
 
       - name: Compare production with the repository
         env:
-          LOOPRESS_TOKEN: ${{ secrets.LOOPRESS_TOKEN }}
+          LOOPRESS_ACCOUNT_TOKEN: ${{ secrets.LOOPRESS_ACCOUNT_TOKEN }}
         run: lps diff --env production
 ```
 
