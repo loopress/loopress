@@ -328,7 +328,7 @@ describe('api push', () => {
 
       const result = await cmd.pushBatch([file], ['stale'], undefined)
 
-      expect(result).toEqual({pruned: ['stale'], pushed: ['hello']})
+      expect(result).toEqual({pruned: ['stale'], pushed: ['hello'], warnings: []})
     })
   })
 

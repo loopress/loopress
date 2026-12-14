@@ -154,7 +154,8 @@ class HookLoaderTest extends TestCase
     public function test_an_unknown_onError_value_is_refused(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        new Filter('the_content', onError: 'ignore');
+        $filter = new Filter('the_content', onError: 'ignore');
+        unset($filter);
     }
 
     public function test_a_throwing_callback_records_its_error_for_the_file_version_that_threw_it(): void
