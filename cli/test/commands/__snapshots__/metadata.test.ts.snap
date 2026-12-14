@@ -2511,6 +2511,46 @@ exports[`command metadata > page/push.ts 1`] = `
 }
 `;
 
+exports[`command metadata > page/rm.ts 1`] = `
+{
+  "aliases": [
+    "page:remove",
+  ],
+  "args": {
+    "slug": {
+      "description": "The page slug, its pages/ file name without .html",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Remove a static page: move it to the WordPress trash (never a permanent delete) and delete its local file, after saving a snapshot that \`lps page rollback\` restores.",
+  "examples": [
+    "$ lps page rm legal-notice",
+    "$ lps page remove legal-notice --yes",
+  ],
+  "flags": {
+    "dry-run": {
+      "allowNo": false,
+      "char": "d",
+      "description": "Show what would change without making changes",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+    "yes": {
+      "allowNo": false,
+      "char": "y",
+      "description": "Answer yes to confirmation prompts",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
 exports[`command metadata > page/rollback.ts 1`] = `
 {
   "aliases": [],
@@ -2522,7 +2562,7 @@ exports[`command metadata > page/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore static pages to a snapshot taken automatically before an earlier \`lps page push\`",
+  "description": "Restore static pages to a snapshot taken automatically before an earlier \`lps page push\` or \`lps page rm\`",
   "examples": [
     "$ lps page rollback",
     "$ lps page rollback --list",
