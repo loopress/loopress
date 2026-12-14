@@ -17,7 +17,7 @@ type HookFile = {
 }
 
 type BatchPushResult = {
-  files: Array<{filename: string; public?: boolean; syntax_check?: 'skipped'}>
+  files: Array<{filename: string; public?: boolean; syntax_check?: 'skipped'; warnings?: string[]}>
   pruned: string[]
 }
 
@@ -31,7 +31,7 @@ type PushWithPushBatch = {
     files: HookFile[],
     pruneList: string[],
     beforeState: ResourceState | undefined,
-  ): Promise<{pruned: string[]; pushed: string[]}>
+  ): Promise<{pruned: string[]; pushed: string[]; warnings: string[]}>
   siteConfig: EnvironmentConfig
   wpClient: {post: ReturnType<typeof vi.fn>}
 }
@@ -238,6 +238,33 @@ describe('hook push', () => {
       )
       expect(logs.log).toHaveBeenCalledWith('All hooks pushed.')
       expect(result).toEqual({pruned: [], pushed: ['hello'], status: 'success'})
+    })
+
+    it('prints what the site warns about a file, and returns it', async () => {
+      writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
+      const {cmd, logs, post} = make([dir])
+      const warning = "hooks/hello.php: caps() is on the security hook 'user_has_cap': if it throws, its restriction is skipped. Add onError: 'throw'."
+      post.mockResolvedValue({files: [{filename: 'hello', warnings: [warning]}], pruned: []})
+
+      const result = await cmd.run()
+
+      expect(logs.warn).toHaveBeenCalledWith(warning)
+      expect(result.warnings).toEqual([warning])
+    })
+
+    it('warns on a dry run about a security hook without onError: throw, and not with it', async () => {
+      const hook = (attribute: string) =>
+        `<?php\n\ndeclare(strict_types=1);\n\nuse Loopress\\Hooks\\Attribute\\Filter;\n\nfinal class Hello {\n    ${attribute}\n    public function caps(array $caps): array { return $caps; }\n}\n`
+      writeFileSync(join(dir, 'hello.php'), hook("#[Filter('user_has_cap')]"))
+      writeFileSync(join(dir, 'strict.php'), hook("#[Filter('user_has_cap', onError: 'throw')]"))
+      const {cmd, logs, post} = make([dir])
+      ;(cmd as unknown as {dryRun: boolean}).dryRun = true
+
+      const result = await cmd.run()
+
+      expect(post).not.toHaveBeenCalled()
+      expect(result.warnings).toEqual(["hooks/hello.php: caps() is on the security hook 'user_has_cap': if it throws, its restriction is skipped. Add onError: 'throw'."])
+      expect(logs.warn).toHaveBeenCalledTimes(1)
     })
 
     it('sends expectedRevision end to end, computed from the remote listing read for the rollback snapshot (#234)', async () => {

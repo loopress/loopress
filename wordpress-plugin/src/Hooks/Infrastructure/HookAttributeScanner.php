@@ -20,6 +20,19 @@ final class HookAttributeScanner
     /** @return array<int, array{type: 'action'|'filter'|'cron', hook: ?string, recurrence: ?string}> */
     public static function bindingsIn(string $content): array
     {
+        return array_map(
+            static fn(array $found): array => ['type' => $found['type'], 'hook' => $found['hook'], 'recurrence' => $found['recurrence']],
+            self::declarationsIn($content),
+        );
+    }
+
+    /**
+     * Same scan as bindingsIn(), plus the method each attribute sits on and its onError.
+     *
+     * @return array<int, array{type: 'action'|'filter'|'cron', hook: ?string, recurrence: ?string, method: ?string, onError: ?string}>
+     */
+    public static function declarationsIn(string $content): array
+    {
         $tokens   = @token_get_all($content); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- malformed input is expected (an unverified push/boot file), not a bug here
         $count    = count($tokens);
         $bindings = [];
@@ -35,8 +48,9 @@ final class HookAttributeScanner
             // PermissionScanner::declaresOpenRoute().
             $group = '';
             $depth = 0;
-            for ($j = $i; $j < $count; $j++) {
-                $text   = is_array($tokens[$j]) ? $tokens[$j][1] : $tokens[$j];
+            $j     = $i;
+            for (; $j < $count; $j++) {
+                $text   = self::tokenText($tokens[$j]);
                 $group .= $text;
                 $depth += substr_count($text, '[') - substr_count($text, ']');
                 if ($depth <= 0 && $j > $i) {
@@ -44,13 +58,52 @@ final class HookAttributeScanner
                 }
             }
 
-            array_push($bindings, ...self::bindingsInGroup($group));
+            $method = self::methodAfter($tokens, $j, $count);
+            foreach (self::bindingsInGroup($group) as $found) {
+                $bindings[] = $found + ['method' => $method];
+            }
         }
 
         return $bindings;
     }
 
-    /** @return array<int, array{type: 'action'|'filter'|'cron', hook: ?string, recurrence: ?string}> */
+    // The source text of a token, a comment counting for nothing: `/* onError: 'throw' */` is not an argument.
+    /** @param array{0: int, 1: string, 2: int}|string $token */
+    private static function tokenText(array|string $token): string
+    {
+        if (is_string($token)) {
+            return $token;
+        }
+
+        return in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $token[1];
+    }
+
+    // The name of the first function declared after the attribute group ending at $end.
+    /** @param list<array{0: int, 1: string, 2: int}|string> $tokens */
+    private static function methodAfter(array $tokens, int $end, int $count): ?string
+    {
+        for ($k = $end + 1; $k < $count; $k++) {
+            if (!is_array($tokens[$k]) || $tokens[$k][0] !== T_FUNCTION) {
+                continue;
+            }
+
+            for ($n = $k + 1; $n < $count; $n++) {
+                if (is_array($tokens[$n]) && $tokens[$n][0] === T_STRING) {
+                    return $tokens[$n][1];
+                }
+
+                if (!is_array($tokens[$n]) && $tokens[$n] === '(') {
+                    return null;
+                }
+            }
+
+            return null;
+        }
+
+        return null;
+    }
+
+    /** @return array<int, array{type: 'action'|'filter'|'cron', hook: ?string, recurrence: ?string, onError: ?string}> */
     private static function bindingsInGroup(string $group): array
     {
         // Each comma-separated attribute in the group: a name whose last segment is Action,
@@ -78,9 +131,9 @@ final class HookAttributeScanner
 
             $found[] = $type === 'cron'
                 // Cron's constructor is (string $recurrence, ?string $hook = null).
-                ? ['type' => 'cron', 'hook' => self::stringArg($args, 'hook', 1), 'recurrence' => self::stringArg($args, 'recurrence', 0)]
-                // Action/Filter's constructor both start with (string $hook, ...).
-                : ['type' => $type, 'hook' => self::stringArg($args, 'hook', 0), 'recurrence' => null];
+                ? ['type' => 'cron', 'hook' => self::stringArg($args, 'hook', 1), 'recurrence' => self::stringArg($args, 'recurrence', 0), 'onError' => null]
+                // Action/Filter's constructor is (string $hook, int $priority, int $acceptedArgs, string $onError).
+                : ['type' => $type, 'hook' => self::stringArg($args, 'hook', 0), 'recurrence' => null, 'onError' => self::stringArg($args, 'onError', 3)];
         }
 
         return $found;

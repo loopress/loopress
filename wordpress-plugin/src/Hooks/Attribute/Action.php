@@ -13,10 +13,21 @@ namespace Loopress\Hooks\Attribute;
 #[\Attribute(\Attribute::TARGET_METHOD)]
 final readonly class Action
 {
+    // What a throwing callback does: 'catch' (default) logs and records the error and lets the
+    // request go on, 'throw' records it, then rethrows so the request fails instead of
+    // skipping what the callback was meant to enforce (see HookLoader).
+    public const CATCH = 'catch';
+    public const THROW = 'throw';
+
     /** @psalm-api instantiated by reflection, from the attribute */
     public function __construct(
         public string $hook,
         public int $priority = 10,
         public int $acceptedArgs = 1,
-    ) {}
+        public string $onError = self::CATCH,
+    ) {
+        if ($onError !== self::CATCH && $onError !== self::THROW) {
+            throw new \InvalidArgumentException("#[Action] onError must be 'catch' or 'throw', got '{$onError}'.");
+        }
+    }
 }

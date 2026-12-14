@@ -283,7 +283,8 @@ add_action('wp_head', static function () use ($pages, $pageFile): void {
 
 // Hooks (hooks/): the classes as written, each #[Action], #[Filter] and #[Cron] as the WordPress
 // call it stood for. One callback throwing is logged and skipped, it never takes the page down,
-// and a filter then returns its value unchanged.
+// and a filter then returns its value unchanged. A callback declared with onError: 'throw' is
+// bound as is: its error reaches WordPress.
 $isolate = static fn (callable $callback, string $file, bool $isFilter): \\Closure => static function (mixed ...$args) use ($callback, $file, $isFilter): mixed {
     try {
         return $callback(...$args);

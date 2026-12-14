@@ -69,4 +69,26 @@ class HookAttributeScannerTest extends TestCase
     {
         $this->assertSame([], HookAttributeScanner::bindingsIn('<?php this is not valid { { {'));
     }
+
+    public function test_declarations_read_the_method_and_onError_by_name_or_position(): void
+    {
+        $code = self::HEAD . "final class R {\n    #[Filter('user_has_cap', onError: 'throw')]\n    public function caps(array \$a): array { return \$a; }\n\n    #[Action('init', 10, 1, 'throw')]\n    public function boot(): void {}\n\n    #[Filter('the_content')]\n    public function tweak(string \$c): string { return \$c; }\n}\n";
+        $this->assertEquals(
+            [
+                ['type' => 'filter', 'hook' => 'user_has_cap', 'recurrence' => null, 'method' => 'caps', 'onError' => 'throw'],
+                ['type' => 'action', 'hook' => 'init', 'recurrence' => null, 'method' => 'boot', 'onError' => 'throw'],
+                ['type' => 'filter', 'hook' => 'the_content', 'recurrence' => null, 'method' => 'tweak', 'onError' => null],
+            ],
+            HookAttributeScanner::declarationsIn($code),
+        );
+    }
+
+    public function test_declarations_ignore_a_comment_inside_the_attribute(): void
+    {
+        $code = self::HEAD . "final class R {\n    #[Filter('user_has_cap', /* onError: 'throw' */)]\n    public function caps(array \$a): array { return \$a; }\n}\n";
+        $this->assertEquals(
+            [['type' => 'filter', 'hook' => 'user_has_cap', 'recurrence' => null, 'method' => 'caps', 'onError' => null]],
+            HookAttributeScanner::declarationsIn($code),
+        );
+    }
 }

@@ -35,7 +35,9 @@ use Loopress\Infrastructure\FileWriter;
  * permission_callback of its own: every bound callback is wrapped to catch and log rather
  * than propagate (see wrapActionCallback()/wrapFilterCallback()/wrapCronCallback()); a filter
  * additionally fails open, returning the original unfiltered value, rather than risk turning
- * one broken filter into a blank page for every visitor.
+ * one broken filter into a blank page for every visitor. A callback that restricts something
+ * opts out with `onError: 'throw'`: its error is recorded, then rethrown, so the request fails
+ * rather than skipping the restriction.
  */
 final class HookLoader extends AbstractFileLoader
 {
@@ -92,7 +94,7 @@ final class HookLoader extends AbstractFileLoader
                 'hook'         => $attribute->hook,
                 'priority'     => $attribute->priority,
                 'acceptedArgs' => $attribute->acceptedArgs,
-                'callback'     => $this->wrapActionCallback($instance, $method, $slug),
+                'callback'     => $this->wrapActionCallback($instance, $method, $slug, $attribute->onError === Action::THROW),
             ];
         }
 
@@ -105,7 +107,7 @@ final class HookLoader extends AbstractFileLoader
                 // on hand for its fail-open path, even for a #[Filter(acceptedArgs: 0)] method
                 // that itself never receives it (see wrapFilterCallback()).
                 'acceptedArgs' => max($attribute->acceptedArgs, 1),
-                'callback' => $this->wrapFilterCallback($instance, $method, $slug, $attribute->acceptedArgs),
+                'callback' => $this->wrapFilterCallback($instance, $method, $slug, $attribute->acceptedArgs, $attribute->onError === Filter::THROW),
             ];
         }
 
@@ -267,9 +269,9 @@ final class HookLoader extends AbstractFileLoader
     // propagate. Nothing to fail open with, an action has no return value WP does anything
     // with.
     /** @return callable(mixed...): void */
-    private function wrapActionCallback(object $instance, string $method, string $slug): callable
+    private function wrapActionCallback(object $instance, string $method, string $slug, bool $rethrow): callable
     {
-        return function (...$args) use ($instance, $method, $slug): void {
+        return function (...$args) use ($instance, $method, $slug, $rethrow): void {
             $callback = [$instance, $method];
             if (!is_callable($callback)) {
                 return;
@@ -279,6 +281,9 @@ final class HookLoader extends AbstractFileLoader
                 call_user_func_array($callback, $args);
             } catch (\Throwable $e) {
                 $this->recordRuntimeError($slug, 'action', $method, $e);
+                if ($rethrow) {
+                    throw $e;
+                }
             }
         };
     }
@@ -288,9 +293,9 @@ final class HookLoader extends AbstractFileLoader
     // passes through unchanged rather than a broken filter silently turning into `null` for
     // every consumer of $hook, which for something like `the_content` would blank the page.
     /** @return callable(mixed...): mixed */
-    private function wrapFilterCallback(object $instance, string $method, string $slug, int $acceptedArgs): callable
+    private function wrapFilterCallback(object $instance, string $method, string $slug, int $acceptedArgs, bool $rethrow): callable
     {
-        return function (...$args) use ($instance, $method, $slug, $acceptedArgs) {
+        return function (...$args) use ($instance, $method, $slug, $acceptedArgs, $rethrow) {
             $original = $args[0] ?? null;
 
             $callback = [$instance, $method];
@@ -302,6 +307,10 @@ final class HookLoader extends AbstractFileLoader
                 return call_user_func_array($callback, array_slice($args, 0, $acceptedArgs));
             } catch (\Throwable $e) {
                 $this->recordRuntimeError($slug, 'filter', $method, $e);
+                if ($rethrow) {
+                    throw $e;
+                }
+
                 return $original;
             }
         };

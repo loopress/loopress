@@ -55,6 +55,8 @@ type HookBinding = {
   method: string
   priority: number
   recurrence?: string
+  // onError: 'throw': the callback is bound as is, an error is not caught.
+  rethrow?: boolean
 }
 
 type EjectedHook = {bindings: HookBinding[]; className: string; content: string; slug: string}
@@ -624,7 +626,7 @@ function withAbspathGuard(content: string): string {
   return lines.join('\n')
 }
 
-const ARG_NAMES = {action: ['hook', 'priority', 'acceptedArgs'], cron: ['recurrence', 'hook'], filter: ['hook', 'priority', 'acceptedArgs']}
+const ARG_NAMES = {action: ['hook', 'priority', 'acceptedArgs', 'onError'], cron: ['recurrence', 'hook'], filter: ['hook', 'priority', 'acceptedArgs', 'onError']}
 const ARG = /^(?:(\w+)\s*:\s*)?('[^'\\]*'|"[^"$\\]*"|-?\d+)$/u
 
 // Splits on the commas outside quotes: attribute arguments here are plain strings and integers.
@@ -658,6 +660,12 @@ function parseAttributeArgs(source: string): Array<{name?: string; value: number
   })
 }
 
+function onErrorOf(value: number | string | undefined, kind: HookBinding['kind'], method: string): 'catch' | 'throw' {
+  if (value === undefined) return 'catch'
+  if (value === 'catch' || value === 'throw') return value
+  throw new Error(`#[${kind === 'action' ? 'Action' : 'Filter'}] on ${method}(): onError must be 'catch' or 'throw'`)
+}
+
 function toBinding(kind: HookBinding['kind'], method: string, args: ReturnType<typeof parseAttributeArgs>, slug: string): HookBinding {
   const names = ARG_NAMES[kind]
   const values: Record<string, number | string> = {}
@@ -680,7 +688,15 @@ function toBinding(kind: HookBinding['kind'], method: string, args: ReturnType<t
   if (!hook) throw new Error(`#[${kind === 'action' ? 'Action' : 'Filter'}] on ${method}(): no hook name`)
   const int = (key: string, fallback: number): number => (typeof values[key] === 'number' ? values[key] : fallback)
   const acceptedArgs = int('acceptedArgs', 1)
-  return {acceptedArgs: kind === 'filter' ? Math.max(acceptedArgs, 1) : acceptedArgs, hook, kind, method, priority: int('priority', 10)}
+  const onError = onErrorOf(values.onError, kind, method)
+  return {
+    acceptedArgs: kind === 'filter' && onError !== 'throw' ? Math.max(acceptedArgs, 1) : acceptedArgs,
+    hook,
+    kind,
+    method,
+    priority: int('priority', 10),
+    ...(onError === 'throw' && {rethrow: true}),
+  }
 }
 
 function phpEntries(value: unknown, depth: number): string[] {
@@ -858,7 +874,9 @@ function hooksSection(hooks: EjectedHook[]): string {
     const file = `hooks/${hook.slug}.php`
     const lines = [`// ${file}`, `require_once __DIR__ . ${php('/' + file)};`, `${variable} = new ${hook.className}();`]
     for (const binding of hook.bindings) {
-      const callback = `$isolate([${variable}, ${php(binding.method)}], ${php(file)}, ${binding.kind === 'filter' ? 'true' : 'false'})`
+      const target = `[${variable}, ${php(binding.method)}]`
+      const isFilter = binding.kind === 'filter' ? 'true' : 'false'
+      const callback = binding.rethrow ? target : `$isolate(${target}, ${php(file)}, ${isFilter})`
       if (binding.kind === 'cron') {
         lines.push(
           `add_action(${php(binding.hook)}, ${callback});`,
@@ -885,7 +903,8 @@ function hooksSection(hooks: EjectedHook[]): string {
 
   return `// Hooks (hooks/): the classes as written, each #[Action], #[Filter] and #[Cron] as the WordPress
 // call it stood for. One callback throwing is logged and skipped, it never takes the page down,
-// and a filter then returns its value unchanged.
+// and a filter then returns its value unchanged. A callback declared with onError: 'throw' is
+// bound as is: its error reaches WordPress.
 ${isolate}
 
 ${blocks.join('\n\n')}`

@@ -68,7 +68,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `route_list` | No | `env?` | List REST route files currently on WordPress (flags each route `public`) |
 | `route_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one REST route file from WordPress |
 | `route_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore REST route files to the snapshot saved automatically before an earlier `route_push` (`list` shows what's available) |
-| `hook_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local hook files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
+| `hook_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local hook files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them). The result carries `warnings` for a restricting hook (`user_has_cap`, ...) declared without `onError: 'throw'` |
 | `hook_pull` | No | `env?`, `overwrite?`, `path?` | Pull hook files from WordPress |
 | `hook_list` | No | `env?` | List hook files (WordPress actions, filters, and cron jobs) currently on WordPress |
 | `hook_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one hook file (action, filter, cron) from WordPress |

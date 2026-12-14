@@ -197,3 +197,46 @@ test("pushes a valid hook that runs on the site, then pulls it back identically"
 	expect(pullResult.exitCode, pullResult.stderr).toBe(0);
 	expect(readFileSync(join(hooksDir, `${slug}.php`), "utf8")).toBe(source);
 });
+
+test("warns about a security hook without onError: 'throw', on a dry run and on a push, and not with it", async ({
+	projectDir,
+	runCli,
+}) => {
+	const hooksDir = join(projectDir, "hooks");
+	mkdirSync(hooksDir, { recursive: true });
+	const hook = (name: string, attribute: string) =>
+		writeFileSync(
+			join(hooksDir, `${name}.php`),
+			[
+				"<?php",
+				"",
+				"declare(strict_types=1);",
+				"",
+				"use Loopress\\Hooks\\Attribute\\Filter;",
+				"",
+				`final class ${name === "caps" ? "Caps" : "Strict"}`,
+				"{",
+				`    ${attribute}`,
+				"    public function caps(array $caps): array",
+				"    {",
+				"        return $caps;",
+				"    }",
+				"}",
+				"",
+			].join("\n"),
+		);
+	hook("caps", "#[Filter('user_has_cap')]");
+	hook("strict", "#[Filter('user_has_cap', onError: 'throw')]");
+
+	const warning = "caps() is on the security hook 'user_has_cap'";
+
+	const dryRun = await runCli(["hook", "push", "--dry-run"]);
+	expect(dryRun.exitCode).toBe(0);
+	expect(unwrap(dryRun.stderr)).toContain(warning);
+	expect(unwrap(dryRun.stderr)).not.toContain("hooks/strict.php");
+
+	const push = await runCli(["hook", "push"]);
+	expect(push.exitCode).toBe(0);
+	expect(unwrap(push.stderr)).toContain(warning);
+	expect(unwrap(push.stderr)).not.toContain("hooks/strict.php");
+});

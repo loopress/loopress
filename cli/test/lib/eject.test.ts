@@ -115,6 +115,16 @@ describe('planEject', () => {
     expect(bootstrap).not.toContain('wp_enqueue_block_style')
   })
 
+  it("binds an onError: 'throw' callback without the try/catch wrapper", async () => {
+    write('hooks/caps.php', "<?php\nclass Caps {\n#[Filter('user_has_cap', onError: 'throw')]\npublic function caps($c) { return $c; }\n#[Action('init')]\npublic function run(): void {}\n}\n")
+
+    const plan = await planEject(dir, {}, 'my-site')
+
+    const bootstrap = plan.files.find((file) => file.path === 'bootstrap.php')?.content ?? ''
+    expect(bootstrap).toContain("add_filter('user_has_cap', [$hook1, 'caps'], 10, 1);")
+    expect(bootstrap).toContain("add_action('init', $isolate([$hook1, 'run'], 'hooks/caps.php', false), 10, 1);")
+  })
+
   it('lists every resource it cannot eject yet, all at once', async () => {
     write('blocks/card/block.json', '{"name":"loopress/other"}')
     write('blocks/card/render.php', '')

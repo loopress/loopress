@@ -14,6 +14,7 @@ import {type ResourceState} from './diff-state.js'
 import {isExcluded} from './exclude.js'
 import {basenameKey} from './find-orphaned-files.js'
 import {guardProductionPush} from './guard-production-push.js'
+import {securityHookWarnings} from './hook-warnings.js'
 import {isInteractive} from './interactive.js'
 import {loadFiles as loadDirectoryFiles} from './load-files.js'
 import {errorMessage} from './narrow.js'
@@ -53,6 +54,8 @@ export type PhpFilesResource = {
   pullDescription: string
   pushDescription: string
   rmDescription: string
+  // Advice on a file's source, printed by a dry run (a real push prints what the site returns).
+  sourceWarnings?: (filename: string, content: string) => string[]
   // api only: the REST namespace the routes register under lives in loopress.json (api.namespace),
   // pushed before the routes and written back by pull.
   syncsNamespace?: boolean
@@ -103,12 +106,14 @@ type PushResult = {
   pruned: string[]
   pushed: string[]
   status: 'dry-run' | 'success'
+  // Hooks only: files with a restriction that a caught error would skip (see hook-warnings.ts).
+  warnings?: string[]
 }
 
 // The `{routePath}/batch` endpoint's success shape (#236): every file that was staged and
 // swapped in, plus the filenames actually pruned as part of that same swap.
 type BatchPushResult = {
-  files: Array<{filename: string; public?: boolean; syntax_check?: 'skipped'}>
+  files: Array<{filename: string; public?: boolean; syntax_check?: 'skipped'; warnings?: string[]}>
   pruned: string[]
 }
 
@@ -277,14 +282,21 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       if (this.dryRun) {
         await this.writeAfterPushSnapshot(provider, path, beforeState)
         this.failOnLeftOutFiles()
-        return {changes: this.previewChanges, pruned: pruneList, pushed: files.map((file) => file.filename), status: 'dry-run'}
+        const warnings = this.warnAbout(files)
+        return {
+          changes: this.previewChanges,
+          pruned: pruneList,
+          pushed: files.map((file) => file.filename),
+          status: 'dry-run',
+          ...(warnings.length > 0 && {warnings}),
+        }
       }
 
-      let batch: {pruned: string[]; pushed: string[]}
+      let batch: {pruned: string[]; pushed: string[]; warnings: string[]}
       try {
         batch =
           files.length === 0 && pruneList.length === 0
-            ? {pruned: [], pushed: []}
+            ? {pruned: [], pushed: [], warnings: []}
             : await this.pushBatch(files, pruneList, beforeState)
       } catch (error) {
         // The routes did not land: do not leave them under a namespace they were never pushed with.
@@ -292,14 +304,14 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         throw error
       }
 
-      const {pruned, pushed} = batch
+      const {pruned, pushed, warnings} = batch
 
       await this.writeAfterPushSnapshot(provider, path, beforeState)
       this.failOnLeftOutFiles()
 
       await this.recordSuccess()
       this.log(`All ${spec.label} pushed.`)
-      return {pruned, pushed, status: 'success'}
+      return {pruned, pushed, status: 'success', ...(warnings.length > 0 && {warnings})}
     }
 
     private async loadFiles(path: string): Promise<PhpFile[]> {
@@ -313,7 +325,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       files: PhpFile[],
       pruneList: string[],
       beforeState: ResourceState | undefined,
-    ): Promise<{pruned: string[]; pushed: string[]}> {
+    ): Promise<{pruned: string[]; pushed: string[]; warnings: string[]}> {
       const body = {
         files: files.map((file) => {
           const entry: Record<string, unknown> = {content: file.content, filename: file.filename}
@@ -337,7 +349,13 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         this.error(`Push failed, nothing was changed on ${this.siteConfig.url}: ${errorMessage(error)}`)
       }
 
+      const warnings: string[] = []
       for (const file of result.files) {
+        for (const warning of file.warnings ?? []) {
+          this.warn(warning)
+          warnings.push(warning)
+        }
+
         this.log(
           file.syntax_check === 'skipped'
             ? `Pushed: ${file.filename} (syntax check skipped, unavailable on this host)`
@@ -352,7 +370,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       for (const filename of result.pruned) this.log(`Pruned: ${filename}`)
 
-      return {pruned: result.pruned, pushed: result.files.map((file) => file.filename)}
+      return {pruned: result.pruned, pushed: result.files.map((file) => file.filename), warnings}
     }
 
     // Returns the namespace to restore if the routes fail to push, undefined when nothing changed.
@@ -431,6 +449,12 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       }
 
       if (task) task.output = `Validated: ${file.filename}`
+    }
+
+    private warnAbout(files: PhpFile[]): string[] {
+      const warnings = files.flatMap((file) => spec.sourceWarnings?.(file.filename, file.content) ?? [])
+      for (const warning of warnings) this.warn(warning)
+      return warnings
     }
   }
 
@@ -687,4 +711,5 @@ export const HOOK_FILES_RESOURCE: PhpFilesResource = {
   pullDescription: 'Pull hook files (actions, filters, cron) from WordPress into local files',
   pushDescription: 'Push local hook files (actions, filters, cron) to WordPress',
   rmDescription: 'Remove one hook file (action, filter, cron) from WordPress',
+  sourceWarnings: securityHookWarnings,
 }
