@@ -198,3 +198,83 @@ describe('local changes guard', () => {
     expect(findLocalChanges([file])).toMatchObject({dirty: ['loopress.json'], status: 'dirty'})
   })
 })
+
+describe('local changes guard outside Git', () => {
+  let root: string
+  let dir: string
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'lps-no-git-'))
+    dir = join(root, 'options')
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'a.json'), '{}\n')
+  })
+
+  afterEach(() => {
+    rmSync(root, {force: true, recursive: true})
+  })
+
+  it('refuses a pull that changes an existing file and puts every file back', async () => {
+    const {guarded} = makeCmd()
+
+    await guarded.guardLocalChanges([dir])
+    writeFileSync(join(dir, 'a.json'), '{"pulled":true}\n')
+    writeFileSync(join(dir, 'new.json'), '{}\n')
+
+    await expect(guarded.settleLocalChanges()).rejects.toThrow(/Not in a Git repository.*a\.json.*Nothing was changed.*--overwrite.*git init/su)
+    expect(readFileSync(join(dir, 'a.json'), 'utf8')).toBe('{}\n')
+    expect(existsSync(join(dir, 'new.json'))).toBe(false)
+  })
+
+  it('refuses a pull that deletes an existing file', async () => {
+    const {guarded} = makeCmd()
+
+    await guarded.guardLocalChanges([dir])
+    rmSync(join(dir, 'a.json'))
+
+    await expect(guarded.settleLocalChanges()).rejects.toThrow(/a\.json/u)
+    expect(readFileSync(join(dir, 'a.json'), 'utf8')).toBe('{}\n')
+  })
+
+  it('lets --overwrite through', async () => {
+    const {guarded} = makeCmd()
+    guarded.overwrite = true
+
+    await guarded.guardLocalChanges([dir])
+    writeFileSync(join(dir, 'a.json'), '{"pulled":true}\n')
+
+    await expect(guarded.settleLocalChanges()).resolves.toBeUndefined()
+    expect(readFileSync(join(dir, 'a.json'), 'utf8')).toBe('{"pulled":true}\n')
+  })
+
+  it('lets a pull through that only creates files or rewrites identical content', async () => {
+    const {guarded} = makeCmd()
+
+    await guarded.guardLocalChanges([dir])
+    writeFileSync(join(dir, 'a.json'), '{}\n')
+    writeFileSync(join(dir, 'new.json'), '{}\n')
+
+    await expect(guarded.settleLocalChanges()).resolves.toBeUndefined()
+  })
+
+  it('lets a first pull into a missing directory through', async () => {
+    const {guarded} = makeCmd()
+    const fresh = join(root, 'fresh')
+
+    await guarded.guardLocalChanges([fresh])
+    mkdirSync(fresh)
+    writeFileSync(join(fresh, 'x.json'), '{}\n')
+
+    await expect(guarded.settleLocalChanges()).resolves.toBeUndefined()
+  })
+
+  it('lists the existing files in a dry run and refuses nothing', async () => {
+    const {guarded, logs} = makeCmd()
+    guarded.dryRun = true
+
+    await guarded.guardLocalChanges([dir])
+
+    await expect(guarded.settleLocalChanges()).resolves.toBeUndefined()
+    expect(logs.log.mock.calls.flat().join('\n')).toContain('[dry-run] Not in a Git repository')
+  })
+})

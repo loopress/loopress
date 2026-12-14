@@ -2,7 +2,7 @@ import {confirm} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 import {Listr} from 'listr2'
 import {mkdir, rm} from 'node:fs/promises'
-import {dirname, join, resolve} from 'node:path'
+import {dirname, join, relative, resolve} from 'node:path'
 import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
@@ -53,7 +53,6 @@ export function listrRenderer(silent: boolean): 'default' | 'silent' | 'simple' 
 const noWarn = (): void => {/* warned by the pull itself */}
 
 // Said once per process, however many resources an aggregate pull goes through.
-let noGitNoticeShown = false
 
 export abstract class LoopressCommand extends Command {
   // On every subclass without opt-in. Without it, commands target the "local" environment, so
@@ -78,7 +77,7 @@ export abstract class LoopressCommand extends Command {
   // Opt-in on every pull: without it, a pull refuses to write over uncommitted local changes.
   static overwriteFlag = {
     overwrite: Flags.boolean({
-      description: 'Pull even over files with uncommitted changes (Git cannot bring them back)',
+      description: 'Pull even over files with uncommitted changes (Git cannot bring them back), or, outside a Git repository, over any existing file the pull would change or delete',
     }),
   }
 
@@ -108,7 +107,7 @@ export abstract class LoopressCommand extends Command {
   protected yes = false
   // Set by guardLocalChanges: the uncommitted files (absolute path to their content and the name
   // to show) and the content of every file under the guarded paths, to put back on a refusal.
-  private localChanges: undefined | {dirty: Map<string, {before: Uint8Array | undefined; name: string}>; roots: string[]; saved: Map<string, Uint8Array>}
+  private localChanges: undefined | {dirty: Map<string, {before: Uint8Array | undefined; name: string; outsideGit?: boolean}>; roots: string[]; saved: Map<string, Uint8Array>}
   // Keys to record as last seen once the pull has written its files, per resource.
   private readonly pendingSeen = new Map<string, {extraStateIds: Set<string>; keys: Set<string>; scope?: string}>()
   // The `--env` the command ran with, for the undo line of an `rm`.
@@ -195,18 +194,13 @@ export abstract class LoopressCommand extends Command {
   // are kept aside here, and when the run ends having changed one of those files, every file is
   // put back and the pull is refused (settleLocalChanges). A pull that leaves them as they are
   // (a file it keeps, or rewrites with the same content) goes on. A dry run lists them and
-  // refuses nothing. Outside a Git repository there is no undo to protect: said once, then the
-  // pull goes on.
+  // refuses nothing. Outside a Git repository, see guardOutsideGit.
   protected async guardLocalChanges(paths: string[]): Promise<void> {
     if (this.overwrite) return
 
     const {dirty, root, status} = findLocalChanges(paths)
     if (status === 'no-git') {
-      if (!noGitNoticeShown) {
-        noGitNoticeShown = true
-        this.log('Not in a Git repository (or git is missing): local changes are not checked before pulling, and a pull cannot be undone.')
-      }
-
+      await this.guardOutsideGit(paths)
       return
     }
 
@@ -547,6 +541,33 @@ export abstract class LoopressCommand extends Command {
     return env
   }
 
+  // Outside Git nothing can bring a file back, and nothing says whether it was edited: every
+  // existing file under `paths` is kept aside, and the pull is refused if it changes or deletes
+  // one. A file it creates, or rewrites with the same content, never stops it.
+  private async guardOutsideGit(paths: string[]): Promise<void> {
+    const existing = await readTree(paths)
+    if (this.dryRun) {
+      if (existing.size > 0) {
+        const names = existing.keys().map((file) => relative(process.cwd(), file)).toArray()
+        this.log(`[dry-run] Not in a Git repository (or git is missing): ${pluralize(existing.size, 'existing file')} ${names.join(', ')}. The pull is refused if it would change or delete them. Pass --overwrite to replace them.`)
+      }
+
+      return
+    }
+
+    this.localChanges ??= {dirty: new Map(), roots: [], saved: new Map()}
+    const guard = this.localChanges
+    const roots = [...paths, join(this.rootDir, '.loopress', 'last-seen')].map((path) => resolve(path)).filter((path) => !guard.roots.includes(path))
+    for (const [file, content] of await readTree(roots)) {
+      if (!guard.saved.has(file)) guard.saved.set(file, content)
+    }
+
+    guard.roots.push(...roots)
+    for (const [file, before] of existing) {
+      if (!guard.dirty.has(file)) guard.dirty.set(file, {before, name: relative(process.cwd(), file), outsideGit: true})
+    }
+  }
+
   private pickEnvironment(project: {environments: Record<string, EnvironmentConfig>; name: string}, envName: string): EnvironmentConfig {
     const env = project.environments[envName]
     if (!env) {
@@ -596,12 +617,17 @@ export abstract class LoopressCommand extends Command {
     if (!guard) return
     this.localChanges = undefined
 
-    const checked = await Promise.all([...guard.dirty].map(async ([file, {before, name}]) => ({name, same: sameContent(before, await readOptional(file))})))
-    const changed = checked.filter(({same}) => !same).map(({name}) => name)
+    const checked = await Promise.all([...guard.dirty].map(async ([file, {before, name, outsideGit}]) => ({name, outsideGit: outsideGit === true, same: sameContent(before, await readOptional(file))})))
+    const changedFiles = checked.filter(({same}) => !same)
+    const changed = changedFiles.map(({name}) => name)
 
     if (changed.length === 0) return
 
     await restoreTree(guard.roots, guard.saved)
+    if (changedFiles.some(({outsideGit}) => outsideGit)) {
+      this.error(`Not in a Git repository (or git is missing), so nothing can bring back what a pull overwrites or deletes. Refusing to pull over ${pluralize(changed.length, 'existing file')}: ${changed.join(', ')}. Nothing was changed. Pass --overwrite to replace them (outside Git, every pull that brings a change needs it), or run \`git init\` to get an undo.`)
+    }
+
     this.error(`Refusing to pull over ${pluralize(changed.length, 'file')} with uncommitted changes: ${changed.join(', ')}. Nothing was changed. Commit or stash them, or pass --overwrite to replace them.`)
   }
 
