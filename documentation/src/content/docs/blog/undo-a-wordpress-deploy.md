@@ -1,5 +1,5 @@
 ---
-title: Undoing a Bad WordPress Deploy Without Restoring a Backup
+title: Undo a Bad WordPress Deploy Without Restoring a Backup
 description: A backup restore also erases the orders and comments since. Loopress snapshots each resource before every push, so you undo only the change that broke the site.
 date: 2026-12-14
 draft: false
