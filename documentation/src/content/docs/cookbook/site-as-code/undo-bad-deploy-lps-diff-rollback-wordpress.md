@@ -4,6 +4,8 @@ description: "See what a client changed in wp-admin before you push over it, and
 kind: site
 ---
 
+> **Update (December 2026):** `lps api` is now `lps route`, and the docs moved to [/routes/](/routes/).
+
 Deploying configuration from Git has two ways to go wrong. The first is that the site is no longer what your repository says: a client added a banner link in wp-admin on Tuesday, and your Thursday deploy erases it without a word. The second is that your own push is wrong, a menu loses two links, and you find out from the client. With a database-backed setup you would restore a backup of the whole site and lose a day of orders. Here the part that broke is a file, so the undo can be one command on one resource.
 
 This recipe follows one nav menu through that story, with the real output of each command:
