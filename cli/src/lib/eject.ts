@@ -660,6 +660,12 @@ function parseAttributeArgs(source: string): Array<{name?: string; value: number
   })
 }
 
+function onErrorOf(value: number | string | undefined, kind: HookBinding['kind'], method: string): 'catch' | 'throw' {
+  if (value === undefined) return 'catch'
+  if (value === 'catch' || value === 'throw') return value
+  throw new Error(`#[${kind === 'action' ? 'Action' : 'Filter'}] on ${method}(): onError must be 'catch' or 'throw'`)
+}
+
 function toBinding(kind: HookBinding['kind'], method: string, args: ReturnType<typeof parseAttributeArgs>, slug: string): HookBinding {
   const names = ARG_NAMES[kind]
   const values: Record<string, number | string> = {}
@@ -682,10 +688,9 @@ function toBinding(kind: HookBinding['kind'], method: string, args: ReturnType<t
   if (!hook) throw new Error(`#[${kind === 'action' ? 'Action' : 'Filter'}] on ${method}(): no hook name`)
   const int = (key: string, fallback: number): number => (typeof values[key] === 'number' ? values[key] : fallback)
   const acceptedArgs = int('acceptedArgs', 1)
-  const onError = str('onError') ?? 'catch'
-  if (onError !== 'catch' && onError !== 'throw') throw new Error(`#[${kind === 'action' ? 'Action' : 'Filter'}] on ${method}(): onError must be 'catch' or 'throw'`)
+  const onError = onErrorOf(values.onError, kind, method)
   return {
-    acceptedArgs: kind === 'filter' ? Math.max(acceptedArgs, 1) : acceptedArgs,
+    acceptedArgs: kind === 'filter' && onError !== 'throw' ? Math.max(acceptedArgs, 1) : acceptedArgs,
     hook,
     kind,
     method,

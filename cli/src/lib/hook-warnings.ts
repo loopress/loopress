@@ -3,7 +3,28 @@
 // this copy only serves `--dry-run`, which never reaches the site.
 export const SECURITY_HOOKS = ['user_has_cap', 'map_meta_cap', 'rest_authentication_errors', 'authenticate', 'determine_current_user']
 
-const ATTRIBUTE = /#\[\s*(?:\\?\w+\\)*(?:Action|Filter)\(([^)]*)\)\s*\]/gu
+const GROUP = /#\[([^\]]*)\]/gu
+const MEMBER = /\b(?:Action|Filter)\(([^)]*)\)/gu
+const LINE_COMMENT = /\/\/[^\n]*/gu
+
+function stripComments(content: string): string {
+  let out = ''
+  let rest = content
+  for (let start = rest.indexOf('/*'); start !== -1; start = rest.indexOf('/*')) {
+    const end = rest.indexOf('*/', start + 2)
+    out += rest.slice(0, start) + ' '
+    rest = end === -1 ? '' : rest.slice(end + 2)
+  }
+
+  return (out + rest).replaceAll(LINE_COMMENT, ' ')
+}
+
+function* attributeArgs(code: string): Generator<{args: string; end: number}> {
+  for (const group of code.matchAll(GROUP)) {
+    for (const match of (group[1] ?? '').matchAll(MEMBER)) yield {args: match[1] ?? '', end: group.index + group[0].length}
+  }
+}
+
 const METHOD = /function\s+(\w+)/u
 
 function stringArg(args: string, name: string, position: number): string | undefined {
@@ -16,11 +37,11 @@ function stringArg(args: string, name: string, position: number): string | undef
 // One warning per #[Filter]/#[Action] on a security hook that does not declare onError: 'throw'.
 export function securityHookWarnings(filename: string, content: string): string[] {
   const warnings: string[] = []
-  for (const match of content.matchAll(ATTRIBUTE)) {
-    const args = match[1] ?? ''
+  const code = stripComments(content)
+  for (const {args, end} of attributeArgs(code)) {
     const hook = stringArg(args, 'hook', 0)
     if (hook === undefined || !SECURITY_HOOKS.includes(hook) || stringArg(args, 'onError', 3) === 'throw') continue
-    const method = METHOD.exec(content.slice(match.index + match[0].length))?.[1] ?? 'a method'
+    const method = METHOD.exec(code.slice(end))?.[1] ?? 'a method'
     warnings.push(
       `hooks/${filename}.php: ${method}() is on the security hook '${hook}': if it throws, its restriction is skipped. Add onError: 'throw'.`,
     )

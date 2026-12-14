@@ -82,4 +82,13 @@ class HookAttributeScannerTest extends TestCase
             HookAttributeScanner::declarationsIn($code),
         );
     }
+
+    public function test_declarations_ignore_a_comment_inside_the_attribute(): void
+    {
+        $code = self::HEAD . "final class R {\n    #[Filter('user_has_cap', /* onError: 'throw' */)]\n    public function caps(array \$a): array { return \$a; }\n}\n";
+        $this->assertEquals(
+            [['type' => 'filter', 'hook' => 'user_has_cap', 'recurrence' => null, 'method' => 'caps', 'onError' => null]],
+            HookAttributeScanner::declarationsIn($code),
+        );
+    }
 }

@@ -50,7 +50,7 @@ final class HookAttributeScanner
             $depth = 0;
             $j     = $i;
             for (; $j < $count; $j++) {
-                $text   = is_array($tokens[$j]) ? $tokens[$j][1] : $tokens[$j];
+                $text   = self::tokenText($tokens[$j]);
                 $group .= $text;
                 $depth += substr_count($text, '[') - substr_count($text, ']');
                 if ($depth <= 0 && $j > $i) {
@@ -65,6 +65,17 @@ final class HookAttributeScanner
         }
 
         return $bindings;
+    }
+
+    // The source text of a token, a comment counting for nothing: `/* onError: 'throw' */` is not an argument.
+    /** @param array{0: int, 1: string, 2: int}|string $token */
+    private static function tokenText(array|string $token): string
+    {
+        if (is_string($token)) {
+            return $token;
+        }
+
+        return in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true) ? '' : $token[1];
     }
 
     // The name of the first function declared after the attribute group ending at $end.
