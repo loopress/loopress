@@ -46,8 +46,10 @@ If you renamed a folder in `loopress.json`, or want a higher level, set your own
 PHPCS:
 
 ```bash
-vendor/bin/phpcs --standard=vendor/loopress/coding-standard/ruleset.xml routes hooks snippets blocks
+vendor/bin/phpcs --standard=vendor/loopress/coding-standard/ruleset.xml $(ls -d routes hooks snippets blocks 2>/dev/null)
 ```
+
+The `ls` keeps only the folders your project has: PHPCS stops on a path that does not exist.
 
 Do not add `dealerdirect/phpcodesniffer-composer-installer` or `phpstan/extension-installer` to the project: they are Composer plugins, and `lps composer push` to a local site refuses them. This package declares `replace` on the first one, which `phpcsstandards/phpcsutils` requires.
 
