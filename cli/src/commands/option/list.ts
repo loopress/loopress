@@ -137,11 +137,18 @@ export default class List extends LoopressCommand {
     'Use this to find the name of the option you want, then `lps option add <name>` to track it.'
 
   static override enableJsonFlag = true
-  static override examples = ['$ lps option list', '$ lps option list --no-core']
+  static override examples = [
+    '$ lps option list',
+    '$ lps option list --no-core',
+    '$ lps option list --plugin woocommerce',
+  ]
 
   static override flags = {
     'no-core': Flags.boolean({
       description: 'Exclude WordPress-native default options and the CORE column from the output, including --json',
+    }),
+    plugin: Flags.string({
+      description: 'Only the options whose guessed source is this plugin slug (guesses marked "?" included)',
     }),
   }
 
@@ -156,6 +163,9 @@ export default class List extends LoopressCommand {
     )
 
     if (flags['no-core']) options = options.filter((option) => !option.core)
+
+    const {plugin} = flags
+    if (plugin) options = options.filter((option) => option.guess === plugin)
 
     if (options.length === 0) {
       this.log('No options found')

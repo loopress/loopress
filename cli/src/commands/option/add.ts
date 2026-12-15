@@ -19,6 +19,8 @@ import {
   toLocalOption,
 } from '../../utils/option-format.js'
 
+type AddResult = LocalOption | {error: string; name: string}
+
 export default class Add extends LoopressCommand {
   static override args = {
     name: Args.string({description: 'Option name to start tracking (see `lps option list`)', required: true}),
@@ -29,16 +31,52 @@ export default class Add extends LoopressCommand {
     'this copies a raw value across environments, verify it does not embed post/user IDs before pushing it elsewhere.'
 
   static override enableJsonFlag = true
-  static override examples = ['$ lps option add wpseo_titles', '$ lps option add siteurl']
+  static override examples = [
+    '$ lps option add wpseo_titles',
+    '$ lps option add siteurl blogdescription',
+    "$ lps option list --plugin woocommerce --json | jq -r '.[].name' | xargs lps option add",
+  ]
+
   static override flags = {
     ...LoopressCommand.dryRunFlag,
     path: Flags.string({description: 'Path to options directory (overrides project config)'}),
   }
 
-  async run(): Promise<LocalOption> {
-    const {args, flags} = await this.parse(Add)
-    const {name} = args
+  // One entry per name, in order. A refused name is reported and does not stop the others; the
+  // exit code is non-zero if any failed. A lone name keeps failing the command with its message.
+  static override strict = false
+
+  async run(): Promise<AddResult[]> {
+    const {argv, flags} = await this.parse(Add)
+    const names = [...new Set(argv.map(String))]
     const dir = this.resolveOptionsPath(flags.path)
+
+    const [only] = names
+    if (only !== undefined && names.length === 1) return [await this.addOne(only, dir)]
+
+    const results: AddResult[] = []
+    for (const name of names) {
+      try {
+        // eslint-disable-next-line no-await-in-loop -- sequential: one request at a time to the site
+        results.push(await this.addOne(name, dir))
+      } catch (error) {
+        const message = errorMessage(error)
+        results.push({error: message, name})
+        this.logToStderr(`Could not add "${name}": ${message}`)
+      }
+    }
+
+    const failed = results.filter((result) => 'error' in result).length
+    if (failed > 0) {
+      const summary = `${failed} of ${names.length} options could not be added.`
+      if (!this.jsonEnabled()) this.error(summary)
+      process.exitCode = 1
+    }
+
+    return results
+  }
+
+  private async addOne(name: string, dir: string): Promise<LocalOption> {
 
     // The site trims the name it reads: a padded one would be tracked under a name the readonly
     // and page-reference defaults do not recognize.
