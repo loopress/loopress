@@ -160,6 +160,32 @@ describe('option list', () => {
     expect(table).not.toContain('CORE')
   })
 
+  describe('--plugin', () => {
+    const options = [
+      {autoload: 'yes', confirmed: true, core: false, guess: 'woocommerce', name: 'woocommerce_currency', pluginName: 'WooCommerce'},
+      {autoload: 'yes', confirmed: false, core: false, guess: 'woocommerce', name: 'wc_guessed', pluginName: 'WooCommerce'},
+      {autoload: 'yes', confirmed: true, core: false, guess: 'wordpress-seo', name: 'wpseo_titles', pluginName: 'Yoast SEO'},
+      {autoload: 'yes', confirmed: false, core: true, guess: null, name: 'blogname', pluginName: null},
+    ]
+
+    it('keeps only the options guessed from that plugin, unconfirmed guesses included', async () => {
+      const {cmd} = makeCmd(['--plugin', 'woocommerce'])
+      ;(cmd as unknown as ListWithWpClient).wpClient = {get: vi.fn().mockResolvedValueOnce(options)}
+
+      const result = await cmd.run()
+
+      expect(result.map((option) => option.name)).toEqual(['woocommerce_currency', 'wc_guessed'])
+    })
+
+    it('prints "No options found" when no guess matches', async () => {
+      const {cmd, logs} = makeCmd(['--plugin', 'nope'])
+      ;(cmd as unknown as ListWithWpClient).wpClient = {get: vi.fn().mockResolvedValueOnce(options)}
+
+      expect(await cmd.run()).toEqual([])
+      expect(logs.log).toHaveBeenCalledWith('No options found')
+    })
+  })
+
   it('prints "No options found" when there are none', async () => {
     const {cmd, logs} = makeCmd([])
     const get = vi.fn().mockResolvedValueOnce([])

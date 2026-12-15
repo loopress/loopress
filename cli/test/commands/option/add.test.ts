@@ -117,6 +117,54 @@ describe('option add', () => {
     expect(existsSync(join(dir, 'active_plugins.json'))).toBe(false)
   })
 
+  it('adds several names in one call, one entry per name', async () => {
+    const {cmd, internals} = makeCmd(['wpseo_titles', 'blogdescription', '--path', dir])
+    const get = vi.fn(async (url: string) =>
+      url.endsWith('/blogdescription') ? {autoload: 'yes', name: 'blogdescription', value: 'Hi'} : {autoload: 'no', name: 'wpseo_titles', value: 1},
+    )
+    internals.wpClient = {get}
+
+    const result = await cmd.run()
+
+    expect(result).toMatchObject([{name: 'wpseo_titles', value: 1}, {name: 'blogdescription', value: 'Hi'}])
+    expect(existsSync(join(dir, 'wpseo_titles.json'))).toBe(true)
+    expect(existsSync(join(dir, 'blogdescription.json'))).toBe(true)
+  })
+
+  describe('with a refused name among valid ones', () => {
+    afterEach(() => {
+      process.exitCode = undefined
+    })
+
+    it('reports it, adds the others and exits non-zero under --json', async () => {
+      const {cmd, internals} = makeCmd(['a_opt', 'active_plugins', 'missing_opt', 'b_opt', '--json', '--path', dir])
+      // The snapshot lookup after each add reads through the same client: answer by URL.
+      const get = vi.fn(async (url: string) => {
+        if (url.endsWith('/missing_opt')) throw notFoundError()
+        return {autoload: 'no', name: url.endsWith('/a_opt') ? 'a_opt' : 'b_opt', value: 1}
+      })
+      internals.wpClient = {get}
+
+      const result = await cmd.run()
+
+      expect(result).toHaveLength(4)
+      expect(result[0]).toMatchObject({name: 'a_opt'})
+      expect(result[1]).toMatchObject({error: expect.stringContaining('lps plugin'), name: 'active_plugins'})
+      expect(result[2]).toMatchObject({error: expect.stringContaining('was not found'), name: 'missing_opt'})
+      expect(result[3]).toMatchObject({name: 'b_opt'})
+      expect(existsSync(join(dir, 'b_opt.json'))).toBe(true)
+      expect(process.exitCode).toBe(1)
+    })
+
+    it('fails the command after trying every name without --json', async () => {
+      const {cmd, internals} = makeCmd(['active_plugins', 'b_opt', '--path', dir])
+      internals.wpClient = {get: vi.fn(async () => ({autoload: 'no', name: 'b_opt', value: 2}))}
+
+      await expect(cmd.run()).rejects.toThrow('1 of 2 options could not be added')
+      expect(existsSync(join(dir, 'b_opt.json'))).toBe(true)
+    })
+  })
+
   it('errors clearly when the option does not exist on the site', async () => {
     const {cmd, internals} = makeCmd(['does_not_exist', '--path', dir])
     const get = vi.fn().mockRejectedValueOnce(notFoundError())

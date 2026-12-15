@@ -32,6 +32,18 @@ lps option add wpseo_titles
 lps option push --env staging
 ```
 
+`lps option add` takes several names at once: `lps option add siteurl blogdescription`. Each name is checked and added on its own: a refused one (reserved, unreadable, missing) is reported and the others are still added, the command exits non-zero if any failed, and `--json` returns one entry per name (`{name, error}` for a failed one). With a single name (or duplicates collapsing to one), a refusal fails the command with its message instead, and `--json` prints the error object.
+
+### Track a plugin's settings
+
+`lps option list --plugin <slug>` keeps only the options whose guessed source is that plugin (the `SOURCE?` column, unconfirmed guesses ending in `?` included). Combined with `--json`, it feeds `add`:
+
+```bash
+lps option list --plugin woocommerce --json | jq -j '.[].name + "\u0000"' | xargs -0 -r lps option add
+```
+
+Read the list before adding it: nothing is tracked by default and the guess can be wrong. Leave out the options that hold state rather than settings: `*_db_version`, `*_version`, install timestamps, dismissed notices, caches. WordPress or the plugin rewrites them on its own, so the diff would never come clean. Delete their files from `options/` before committing (`lps option rm` would also delete the option on the site, unless you pass `--local-only`).
+
 ## Behavior
 
 - **Only tracked options are touched.** `lps option add` starts tracking one, pull and push never see the others. Push creates or updates, it never deletes an option you don't track.
