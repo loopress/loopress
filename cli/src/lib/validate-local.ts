@@ -12,11 +12,7 @@ import {CPT_SPEC, declaredFileChecker, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXON
 import {menuFileProblem} from '../utils/menu-format.js'
 import {parseLocalOption} from '../utils/option-format.js'
 import {readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
-<<<<<<< Updated upstream
 import {configuredResourceDir, resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
-=======
-import {resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
->>>>>>> Stashed changes
 import {parseType} from '../utils/snippet-format.js'
 import {readLocalTemplates} from '../utils/template-format.js'
 import {globalStylesFileProblem, THEME_STYLES_FILE_SUFFIX} from '../utils/theme-styles-format.js'
@@ -104,11 +100,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   checked += await checkJsonDir(resolve('roleDir'), problems, declaredFileChecker(ROLE_SPEC))
   checked += await checkPatterns(resolve('patternDir'), problems)
 
-<<<<<<< Updated upstream
   checked += await checkSnippets(resolve('snippetDir'), problems)
-=======
-  checked += await checkSnippets(resolve('snippetsDir'), problems)
->>>>>>> Stashed changes
   checked += await checkPhpDir(join(cwd, rootDir, resolveRouteDir(localConfig, rootDir, cwd)), problems, 'REST route file is empty', API_FILES_RESOURCE)
   checked += await checkPhpDir(resolve('hookDir'), problems, 'Hook file is empty', HOOK_FILES_RESOURCE)
 

@@ -26,11 +26,7 @@ export function SettingsPanel() {
 
     return (
         <>
-<<<<<<< Updated upstream
             <Section title={__('REST routes', 'loopress')}>
-=======
-            <Section title="REST routes">
->>>>>>> Stashed changes
                 <ApiNamespaceSettings />
             </Section>
             <Section title={__('Console', 'loopress')} description={__("Show this site's versions, plugins and pending updates in the Loopress console.", 'loopress')}>
@@ -45,11 +41,7 @@ export function SettingsPanel() {
                 size="small"
                 disabled={isPending}
                 onClick={() => {
-<<<<<<< Updated upstream
                     if (window.confirm(__('Reset every Loopress setting to its default, including the REST routes namespace and the console connection?', 'loopress'))) resetAll();
-=======
-                    if (window.confirm('Reset every Loopress setting to its default, including the REST routes namespace and the console connection?')) resetAll();
->>>>>>> Stashed changes
                 }}
             >
                 {__('Reset all settings to default', 'loopress')}

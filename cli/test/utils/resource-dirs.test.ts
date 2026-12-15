@@ -39,11 +39,7 @@ describe('resolveResourceDir', () => {
     ['pattern', 'patternDir'],
     ['role', 'roleDir'],
     ['route', 'routeDir'],
-<<<<<<< Updated upstream
     ['snippets', 'snippetDir'],
-=======
-    ['snippets', 'snippetsDir'],
->>>>>>> Stashed changes
     ['template', 'templateDir'],
     ['themeStyles', 'themeStyleDir'],
   ] as const)('reads %s from loopress.json "%s"', (kind, key) => {
@@ -104,7 +100,6 @@ describe('REST route directory, renamed from api', () => {
     expect(resolveResourceDir('route', {rootDir: root})).toBe(join(root, 'api'))
     mkdirSync(join(root, 'routes'))
     expect(resolveResourceDir('route', {rootDir: root})).toBe(join(root, 'routes'))
-<<<<<<< Updated upstream
   })
 })
 
@@ -122,7 +117,5 @@ describe('resource dirs, snippetsDir and unreadable directories', () => {
     } finally {
       rmSync(root, {force: true, recursive: true})
     }
-=======
->>>>>>> Stashed changes
   })
 })

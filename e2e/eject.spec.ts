@@ -174,11 +174,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
     await restDelete(request, wp, `wp/v2/${type}/${postId}?force=true`)
     const pages = (await (await restGet(request, wp, `wp/v2/pages?slug=${pageSlug}&status=any`)).json()) as Array<{id: number}>
     for (const {id} of pages) await restDelete(request, wp, `wp/v2/pages/${id}?force=true`)
-<<<<<<< Updated upstream
     for (const args of [['cpt', 'rm', type], ['taxonomy', 'rm', tax], ['meta', 'rm', type], ['role', 'rm', role], ['pattern', 'rm', type], ['hook', 'rm', hookFile], ['route', 'rm', routeSlug], ['block', 'rm', block]]) {
-=======
-    for (const args of [['cpt', 'rm', type], ['taxonomy', 'rm', tax], ['meta', 'rm', type], ['role', 'rm', role], ['pattern', 'rm', type], ['hook', 'rm', hookFile], ['route', 'rm', routeSlug]]) {
->>>>>>> Stashed changes
       await runCli([...args, '--yes'])
     }
   }

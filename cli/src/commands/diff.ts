@@ -18,11 +18,7 @@ export default class Diff extends DiffCommand {
   static override description = [
     'Show what differs between your local tracked files and a WordPress environment, or between two environments.',
     'Covers snippets, forms, ACF, REST routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own `lps plugin status` / `lps theme status`.',
-<<<<<<< Updated upstream
     'Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.',
-=======
-    'Exit code: 0 in sync, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.',
->>>>>>> Stashed changes
   ].join(' ')
 
   static override enableJsonFlag = true
@@ -61,14 +57,7 @@ export default class Diff extends DiffCommand {
           const targets = [this.providerTarget(provider, sides)]
           // The namespace is the API module's own setting: it is skipped with it.
           if (provider.resource === 'route') targets.push(this.namespaceTarget(sides))
-<<<<<<< Updated upstream
           return targets.map((target) => ({provider, target}))
-=======
-          return targets.map(async (target) => {
-            const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
-            return this.withSiteSkip(target, lacking, await this.projectUses(provider), {againstWp: Boolean(sides.againstWp), skipUnsupported})
-          })
->>>>>>> Stashed changes
         }),
         async ({provider, target}) => {
           const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)

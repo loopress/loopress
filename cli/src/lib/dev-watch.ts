@@ -5,11 +5,7 @@ import {type LoopressLocalConfig} from '../utils/loopress-config.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {selectResources} from './resource-selection.js'
 
-<<<<<<< Updated upstream
 export type ResourceType = 'block' | 'css' | 'hook' | 'page' | 'part' | 'plugin' | 'route' | 'snippet' | 'template'
-=======
-export type ResourceType = 'route' | 'block' | 'css' | 'hook' | 'page' | 'part' | 'plugin' | 'snippet' | 'template'
->>>>>>> Stashed changes
 
 export const RESOURCE_TYPES: ResourceType[] = ['snippet', 'template', 'part', 'css', 'block', 'page', 'route', 'hook', 'plugin']
 

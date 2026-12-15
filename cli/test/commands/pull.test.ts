@@ -34,11 +34,7 @@ const ALL_COMMAND_IDS = [
 ]
 
 // The commands that delete orphaned local files and so accept --yes.
-<<<<<<< Updated upstream
 const SUPPORTS_YES = new Set(['acf:pull', 'block:pull', 'cpt:pull', 'form:pull', 'hook:pull', 'menu:pull', 'meta:pull', 'option:pull', 'pattern:pull', 'role:pull', 'route:pull', 'snippet:pull', 'taxonomy:pull'])
-=======
-const SUPPORTS_YES = new Set(['acf:pull', 'route:pull', 'block:pull', 'cpt:pull', 'form:pull', 'hook:pull', 'menu:pull', 'meta:pull', 'option:pull', 'pattern:pull', 'role:pull', 'snippet:pull', 'taxonomy:pull'])
->>>>>>> Stashed changes
 
 class TestPull extends Pull {
   setup(options: {dryRun?: boolean | undefined; siteConfig: EnvironmentConfig; yes?: boolean | undefined}) {

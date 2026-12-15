@@ -88,11 +88,7 @@ describe('registerResourceTools', () => {
     await tools.get('route_push')!({})
     expect(runMutatingTool).toHaveBeenLastCalledWith('route_push', ['route', 'push'], undefined)
 
-<<<<<<< Updated upstream
     await tools.get('route_push')!({confirmation: 'tok', env: 'staging', noPrune: true, overwrite: true, path: 'routes'})
-=======
-    await tools.get('route_push')!({confirmToken: 'tok', env: 'staging', noPrune: true, overwrite: true, path: 'routes'})
->>>>>>> Stashed changes
     const args = runMutatingTool.mock.calls.at(-1)![1] as string[]
     expect(args.slice(0, 2)).toEqual(['route', 'push'])
     expect(args).toEqual(expect.arrayContaining(['--env', 'staging', '--overwrite', 'routes', '--no-prune']))
@@ -126,11 +122,7 @@ describe('registerResourceTools', () => {
   it('route_rollback without list runs `route rollback --to <id> --yes` through the confirm handshake', async () => {
     const tools = register({supportsRollback: true})
 
-<<<<<<< Updated upstream
     await tools.get('route_rollback')!({confirmation: 'tok', to: '123'})
-=======
-    await tools.get('route_rollback')!({confirmToken: 'tok', to: '123'})
->>>>>>> Stashed changes
 
     expect(runMutatingTool).toHaveBeenCalledWith('route_rollback', ['route', 'rollback', '--to', '123', '--yes'], 'tok')
   })

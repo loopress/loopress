@@ -41,11 +41,7 @@ Not every resource takes part in every command. This is the one place that lists
 | [Options](/options/) | Light | ✓ | ✓ | ✓ | ✓ | `lps option rollback` | | native |
 | [Theme Styles](/themes/#global-styles) | Light | ✓ | ✓ | ✓ | ✓ | `lps theme style rollback` | | native |
 | [Snippets](/snippets/) | Full | ✓ | ✓ | ✓ | ✓ | `lps snippet rollback` | ✓ | native |
-<<<<<<< Updated upstream
 | [REST routes](/routes/#commands) | Full | ✓ | ✓ | ✓ | ✓ | `lps route rollback` | ✓ | refused |
-=======
-| [REST routes](/routes/cli/) | Full | ✓ | ✓ | ✓ | ✓ | `lps route rollback` | ✓ | refused |
->>>>>>> Stashed changes
 | [Hooks](/hooks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps hook rollback` | ✓ | generated |
 | [Dynamic blocks](/dynamic-blocks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps block rollback` | ✓ | generated |
 | [Block patterns](/block-patterns/) | Full | ✓ | ✓ | ✓ | ✓ | `lps pattern rollback` | | generated |
@@ -119,11 +115,7 @@ A file a push cannot read (corrupted JSON, a menu with no `slug`, ...) is left o
 
 Files the environment excludes in `loopress.json` are left alone on it, never pushed, pruned or mirrored away, and the push lists them as held back, see [holding a feature back](/concepts/#holding-a-feature-back-from-an-environment).
 
-<<<<<<< Updated upstream
 Like every push, it never deletes what you don't have locally unless asked (except `routes/` and `hooks/`, which mirror the repo, and the explicit `--prune` of `plugin push` and `snippet push`) ([push never deletes by default](/concepts/#push-never-deletes-by-default)), asks for confirmation when the target is of type `production` and before uninstalling or pruning anything (`--yes` in CI), and saves snapshots that [`rollback`](/rollback/) can restore, for the resources that support it. Run `lps diff` or `lps push --dry-run` first to see what will change.
-=======
-Like every push, it never deletes what you don't have locally unless asked (except `routes/` and `hooks/`, which mirror the repo, and the explicit `--prune` of `plugin push` and `snippet push`) ([push never deletes by default](/concepts/#push-never-deletes-by-default)), asks for confirmation when the target is of type `production` (`--yes` in CI), and saves snapshots that [`rollback`](/rollback/) can restore, for the resources that support it. Run `lps diff` or `lps push --dry-run` first to see what will change.
->>>>>>> Stashed changes
 
 ## `lps diff`
 

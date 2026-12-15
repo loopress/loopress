@@ -1,10 +1,6 @@
 import {createHash} from 'node:crypto'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
-<<<<<<< Updated upstream
-=======
-import ApiRm from '../../src/commands/route/rm.js'
->>>>>>> Stashed changes
 import AppRm from '../../src/commands/app/rm.js'
 import BlockRm from '../../src/commands/block/rm.js'
 import CptRm from '../../src/commands/cpt/rm.js'

@@ -32,11 +32,7 @@ describe('ApiRoutes', () => {
 
     test('renders "No REST route files uploaded" when the list is empty', () => {
         render(<ApiRoutes />, { wrapper: wrapperWithFiles([]) });
-<<<<<<< Updated upstream
         expect(screen.getByText(/No REST route files pushed yet/i)).toBeInTheDocument();
-=======
-        expect(screen.getByText(/No REST route files uploaded yet/i)).toBeInTheDocument();
->>>>>>> Stashed changes
     });
 
     test('renders one row per uploaded file with its derived route', () => {

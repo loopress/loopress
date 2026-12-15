@@ -14,15 +14,7 @@ Not sure a hook is the right resource? See [Which one to use](/which-one/).
 Since these files call WordPress functions from a repo where WordPress isn't installed, set up [WordPress stubs](/editor-setup/) once to get autocomplete and static analysis in your editor. The same page covers the [`loopress/php-attributes`](/editor-setup/#loopress-attribute-classes) package, which resolves the `#[Action]`, `#[Filter]`, and `#[Cron]` attributes used below.
 :::
 
-<<<<<<< Updated upstream
 ## Quick example
-=======
-A hook file is a plain PHP file in your project's `hooks/` directory. Deployed with `lps hook push`, each file's class binds one or more WordPress actions, filters, or cron jobs directly, the same primitive a `functions.php` snippet would use, just version-controlled and pushed like the rest of your project.
-
-Unlike [REST routes](/routes/), a hook has no URL and no permission check of its own: once pushed, it runs automatically whenever WordPress fires the hook it's bound to, with no manage_options-style gate in front of it. For `#[Action]`/`#[Filter]` that means every request that fires that specific hook, from `init` (every page) to something narrower like `save_post` (only a save); for `#[Cron]` it means every occurrence of the schedule, in the background, not tied to any visitor at all. Keep that in mind when writing one, a mistake affects everything that hits the hook it's bound to, not just calls to one endpoint.
-
-## Anatomy of a hook file
->>>>>>> Stashed changes
 
 ```php
 <?php
@@ -204,15 +196,7 @@ lps hook push [path]
 | `--no-prune` | Keep hook files on WordPress that have no local counterpart (by default push deletes them) |
 | `--yes` / `-y` | Skip the confirmation prompt when pushing to `production` (required in a non-interactive shell) |
 
-<<<<<<< Updated upstream
 What the push checks and keeps is described under [Behavior](#what-a-push-checks-and-keeps).
-=======
-Each file must start with `declare(strict_types=1);` exactly once, and declare exactly one class with no code outside it, same validation as `lps route push` (syntax check, class-name collision detection). On push the plugin adds an `ABSPATH` guard itself, right after the `declare` line, so a file is never reachable directly over HTTP: don't write one, it would be rejected as code outside the class. Pulls strip it again. Each file is also capped at 512 KB, and the whole `hooks/` directory at 8 MB total; a file over either limit is skipped at load time (logged, and shown in the admin tab) rather than risking memory exhaustion for the request. A push that would take the directory over the 8 MB total is refused with a 413 and nothing is written. Both limits are adjustable with the `loopress_max_file_bytes` and `loopress_max_files_total_bytes` filters.
-
-Pushing mirrors the directory: a hook file on the server with no local counterpart is deleted in the same all-or-nothing request, and each one is listed (`Pruned: <name>`, also in `--dry-run` and `--json`). A file under a path the environment [excludes](/loopress-json/) is kept. The push refuses to prune, naming the path, when the local directory is missing or holds no `.php` file. On `production` it asks for confirmation first, and refuses in a non-interactive shell without `--yes`. [`lps hook rollback`](/rollback/) re-creates a pruned file. Pass `--no-prune` to keep the extra files.
-
----
->>>>>>> Stashed changes
 
 ### `lps hook list`
 

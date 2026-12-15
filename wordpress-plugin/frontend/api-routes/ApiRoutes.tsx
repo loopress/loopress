@@ -29,11 +29,7 @@ export function ApiRoutes() {
 
     return (
         <ResourceSection
-<<<<<<< Updated upstream
             title={__('REST routes', 'loopress')}
-=======
-            title="REST routes"
->>>>>>> Stashed changes
             actions={(
                 <Dropdown
                     popoverProps={{ placement: 'bottom-end' }}
@@ -46,13 +42,8 @@ export function ApiRoutes() {
             query={query}
             onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
-<<<<<<< Updated upstream
             errorText={__('Failed to load REST routes.', 'loopress')}
             empty={createInterpolateElement(__('No REST route files pushed yet. Push some with <code>lps route push</code>.', 'loopress'), { code: <code /> })}
-=======
-            errorText="Failed to load REST routes."
-            empty={<>No REST route files uploaded yet. Push some with <code>lps route push</code>.</>}
->>>>>>> Stashed changes
         >
             <Table columns={[__('File', 'loopress'), __('Route', 'loopress')]}>
                 {files.map((file) => (

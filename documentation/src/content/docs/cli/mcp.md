@@ -56,11 +56,7 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `route_pull` | No | Pull REST route files from WordPress |
 | `route_list` | No | List REST route files currently on WordPress (flags each route `public` when it needs no authentication) |
 | `route_rm` | Yes | Remove one REST route file from WordPress |
-<<<<<<< Updated upstream
 | `route_rollback` | Yes | Restore REST route files to the snapshot saved automatically before an earlier `route_push`, deleting what that push added (`list` shows what's available) |
-=======
-| `route_rollback` | Yes | Restore REST route files to the snapshot saved automatically before an earlier `route_push` (`list` shows what's available) |
->>>>>>> Stashed changes
 | `hook_push` | Yes | Push local hook files to WordPress (also removes server-side files absent locally, `noPrune` keeps them) |
 | `hook_pull` | No | Pull hook files from WordPress |
 | `hook_list` | No | List hook files (WordPress actions, filters, and cron jobs) currently on WordPress |

@@ -4,11 +4,7 @@ description: The complete reference for REST REST route files, request handling,
 edition: full
 ---
 
-<<<<<<< Updated upstream
 A REST route file is a plain PHP file in your project's `routes/` directory. Pushed with [`lps route push`](/routes/#commands), each file becomes one REST route on the site. This page is the complete reference for what a REST route file can do.
-=======
-A REST route file is a plain PHP file in your project's `routes/` directory. Deployed with [`lps route push`](/routes/cli/), each file becomes one REST route on the site. This page is the complete reference for what a REST route file can do.
->>>>>>> Stashed changes
 
 :::tip
 Since these files call WordPress functions from a repo where WordPress isn't installed, set up [WordPress stubs](/editor-setup/) once to get autocomplete and static analysis in your editor. The same page covers the [`loopress/php-attributes`](/editor-setup/#loopress-attribute-classes) package, which resolves the `#[Permission]` attribute used for authentication below.
@@ -54,11 +50,7 @@ Several structural requirements are enforced at push time, with a clear error if
 - Nothing may run outside the class: only its namespace, `use` imports and attributes. That includes an `ABSPATH` guard, which the plugin [adds on push](#where-files-live-on-the-server) itself.
 - The class name must not already be taken by another `routes/` file, WordPress core, or another active plugin. `lps route push` checks all three and rejects the push immediately if any collide.
 - Every path segment must match the kebab-case pattern, or be a dynamic segment (see below), and the file can't be a root `routes/index.php`. The CLI checks this before uploading, so a bad filename fails with an explicit message instead of a network error.
-<<<<<<< Updated upstream
 - Two files can't resolve to the same route: `routes/orders.php` next to `routes/orders/index.php` is rejected at push time. A file put there some other way (Git, rsync) that collides is skipped when routes load and reported by [`lps route list`](/routes/#commands).
-=======
-- Two files can't resolve to the same route: `routes/orders.php` next to `routes/orders/index.php` is rejected at push time. A file deployed some other way (Git, rsync) that collides is skipped when routes load and reported by [`lps route list`](/routes/cli/).
->>>>>>> Stashed changes
 - Each file must be at most 512 KB. A single-class REST route file is never legitimately near that; the cap keeps an oversized file from exhausting memory when the plugin tokenises and loads it. Raise it with the `loopress_max_file_bytes` filter (`add_filter('loopress_max_file_bytes', fn($bytes, $subdir) => $subdir === 'api' ? 1024 * 1024 : $bytes, 10, 2)`) if you genuinely need to.
 
 ## Dynamic path segments
@@ -363,18 +355,11 @@ The namespace is configured in the repo, with `api.namespace` in [`loopress.json
 }
 ```
 
-<<<<<<< Updated upstream
 `lps route push` sends it before the routes, `lps route pull` writes the site's value back, `lps route diff` and `lps diff` report a difference, and `lps validate` checks the format. The plugin's **Settings** tab only shows it (see [In wp-admin](/routes/#route-namespace)). The rules:
 
 - Format: lowercase letters, digits, and hyphens, followed by a version segment, e.g. `acme/v1` or `my-agency/v2`. Anything else is rejected.
 - `loopress/v1` is reserved for Loopress's own management endpoints and cannot be chosen. `lps route push` refuses it, and a malformed value, before writing anything.
 - WordPress core's namespaces (`wp/*`, `oembed/*`, `wp-site-health/*`) are refused too: a route there would replace a core endpoint. So is a namespace another plugin already registered on the site, which the site refuses when the push sends it. The namespace your own routes already use on the site still passes.
-=======
-`lps route push` sends it before the routes, `lps route pull` writes the site's value back, `lps route diff` and `lps diff` report a difference, and `lps validate` checks the format. The plugin's **Settings** tab only shows it (see [Admin UI](/routes/admin-ui/#route-namespace)). The rules:
-
-- Format: lowercase letters, digits, and hyphens, followed by a version segment, e.g. `acme/v1` or `my-agency/v2`. Anything else is rejected.
-- `loopress/v1` is reserved for Loopress's own management endpoints and cannot be chosen. `lps route push` refuses it, and a malformed value, before writing anything.
->>>>>>> Stashed changes
 - Changing it changes every route's URL on the next request, with no redirect from the old URL. Update your consumers first.
 
 ## Using your own Composer dependencies
@@ -445,11 +430,7 @@ A single bad REST route file can never take down the site or the rest of its RES
 
 Every other REST route file keeps working, and so does everything else on the site. A throwing `permission()` is a different, narrower failure mode, not a load failure: the file still loads and the route stays registered, only the individual request that hit the throw is denied, see [Authentication and permissions](#authentication-and-permissions).
 
-<<<<<<< Updated upstream
 A skipped file also shows up as a warning in the plugin's **REST routes** admin tab (see [In wp-admin](/routes/#in-wp-admin)), with the same reason as the error log, so you don't have to go looking for it there. The warning clears itself the next time the file loads cleanly, nothing to dismiss manually.
-=======
-A skipped file also shows up as a warning in the plugin's **REST routes** admin tab (see [Admin UI](/routes/admin-ui/)), with the same reason as the error log, so you don't have to go looking for it there. The warning clears itself the next time the file loads cleanly, nothing to dismiss manually.
->>>>>>> Stashed changes
 
 Most of these never make it that far: `lps route push` rejects the same problems immediately, before anything is written, so they surface as a CLI error at push time instead of a log line discovered later:
 
@@ -463,17 +444,10 @@ Pushed files are stored in `wp-content/loopress/api/`, one `{filename}.php` per 
 
 - **Direct access is blocked.** `wp-content/` is publicly reachable over HTTP, so on push the plugin injects a standard `ABSPATH` guard right after the `declare` line. A direct browser request to the file exits immediately; the code only runs through the REST API. The guard is stripped again when the CLI pulls or lists files, so your local copies stay exactly as you wrote them.
 - **Directory listing is blocked** by an empty `index.php` at the root of `wp-content/loopress/api/`, which is why a root `routes/index.php` route is refused.
-<<<<<<< Updated upstream
 - **Writes are atomic.** Files are written to a temp file and renamed, so a REST request arriving mid-push never loads a half-written file. A batch push swaps the whole directory in with a rename, keeping the previous one as `api.old-*` until the swap ends. If PHP dies between the two steps, leaving no `api/` folder, the next REST request puts the previous files back and logs it.
 - **Removal goes through the product.** Because these files sit outside the plugin directory, deactivating the plugin does not delete them. Use [`lps route rm <slug>`](/routes/#commands) to remove one, or [`lps route push --prune`](/routes/#lps-route-push) to remove every route absent locally. Uninstalling the plugin (deleting it, not just deactivating) removes the whole `wp-content/loopress/` tree, REST route files included.
 
 You never need to touch this directory: the CLI is the only intended writer, and [`lps route pull`](/routes/#commands) reconstructs your local directory from it at any time.
-=======
-- **Writes are atomic.** Files are written to a temp file and renamed, so a REST request arriving mid-push never loads a half-written file.
-- **Removal goes through the product.** Because these files sit outside the plugin directory, deactivating the plugin does not delete them. Use [`lps route rm <slug>`](/routes/cli/#lps-api-rm) to remove one, or [`lps route push --prune`](/routes/cli/#lps-api-push) to remove every route absent locally. Uninstalling the plugin (deleting it, not just deactivating) removes the whole `wp-content/loopress/` tree, REST route files included.
-
-You never need to touch this directory: the CLI is the only intended writer, and [`lps route pull`](/routes/cli/) reconstructs your local directory from it at any time.
->>>>>>> Stashed changes
 
 ## Related
 

@@ -6,13 +6,8 @@ import type { ApiFile } from '../types';
 
 // Same endpoints and query keys as the Code tab, so both share one cache.
 const SOURCES = [
-<<<<<<< Updated upstream
     { key: 'api-files', kind: __('REST route', 'loopress') },
     { key: 'hook-files', kind: __('Hook', 'loopress') },
-=======
-    { key: 'api-files', kind: 'REST route' },
-    { key: 'hook-files', kind: 'Hook' },
->>>>>>> Stashed changes
 ];
 
 // A pushed file that failed to load at boot does nothing on the site until it is fixed.

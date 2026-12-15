@@ -20,58 +20,6 @@ type PushTargetResult = {error?: string; label: string; reason?: string; result?
 
 type PushResult = {results: PushTargetResult[]}
 
-<<<<<<< Updated upstream
-=======
-// `reason`: set when --skip-unsupported turned a refusal into a skip.
-type Skip = {note: string; reason?: string; status: 'pushed' | 'skipped'}
-
-// A step the site may be unable to hold: `skipUnused` skips it whenever the project doesn't use
-// it, otherwise only when the site lacks it.
-type SiteStep = {commandId: string; missing: MissingIntegration | undefined; skipUnused: boolean; used: boolean}
-
-// Backed by a plugin the site may not have (ACF, a form or a snippet plugin): a project without
-// the resource's directory doesn't use it, and its push, dry run included, would only stop on the
-// site's 409 or the missing directory.
-const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', 'snippet:push': 'snippets'}
-
-// Features of Loopress Full only: on Light, skipped while the project doesn't use them, refused
-// upfront when it does. Like every other resource, skipped when the project doesn't use them.
-const FULL_ONLY: Record<string, ResourceDirKind> = {'route:push': 'route', 'block:push': 'block', 'hook:push': 'hooks', 'page:push': 'page', 'pattern:push': 'pattern'}
-
-// Always available on the site: nothing to refuse, but a project without the resource's
-// directory has nothing to push, so the step is skipped instead of running on an empty directory.
-const CORE_BACKED: Record<string, ResourceDirKind> = {'cpt:push': 'cpt', 'menu:push': 'menu', 'meta:push': 'meta', 'option:push': 'options', 'role:push': 'role', 'taxonomy:push': 'taxonomy'}
-
-// Dependency-ish order: code first (plugins, composer), then the ACF definitions content
-// relies on, then content itself.
-const PUSH_TARGETS: PushTarget[] = [
-  {commandId: 'plugin:push', id: 'plugin', label: 'plugins'},
-  {commandId: 'composer:push', id: 'composer', label: 'composer'},
-  // Before ACF: a field group's location rule can target a Loopress post type or taxonomy.
-  {commandId: 'cpt:push', id: 'cpt', label: 'post types'},
-  {commandId: 'taxonomy:push', id: 'taxonomy', label: 'taxonomies'},
-  {commandId: 'meta:push', id: 'meta', label: 'post meta'},
-  {commandId: 'role:push', id: 'role', label: 'roles'},
-  {commandId: 'acf:push', id: 'acf', label: 'ACF'},
-  {commandId: 'route:push', id: 'route', label: 'REST routes'},
-  {commandId: 'hook:push', id: 'hook', label: 'hooks'},
-  // Before templates and pages, which place them (`wp:loopress/<slug>`).
-  {commandId: 'block:push', id: 'block', label: 'dynamic blocks'},
-  {commandId: 'form:push', id: 'form', label: 'forms'},
-  // Before templates and pages, which can reference them (`wp:pattern`).
-  {commandId: 'pattern:push', id: 'pattern', label: 'patterns'},
-  // Before pages: WordPress refuses a page whose `template` it doesn't know yet.
-  {commandId: 'theme:template:push', id: 'template', label: 'templates and parts'},
-  // Belong to whichever theme is active, so right after its templates. Theme versions stay out:
-  // installing or removing themes is `lps theme push`'s call.
-  {commandId: 'theme:style:push', id: 'theme-style', label: 'Global Styles'},
-  {commandId: 'page:push', id: 'page', label: 'pages'},
-  {commandId: 'menu:push', id: 'menu', label: 'menus'},
-  {commandId: 'option:push', id: 'option', label: 'options'},
-  {commandId: 'snippet:push', id: 'snippet', label: 'snippets'},
-]
-
->>>>>>> Stashed changes
 const PUSH_IDS = PUSH_TARGETS.map((target) => target.id)
 
 export default class Push extends LoopressCommand {

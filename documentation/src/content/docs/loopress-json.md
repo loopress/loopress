@@ -11,11 +11,7 @@ description: Every field of the project-level loopress.json file, its default, a
 {
   "projectId": "my-site",
   "rootDir": ".",
-<<<<<<< Updated upstream
   "snippetDir": "snippets",
-=======
-  "snippetsDir": "snippets",
->>>>>>> Stashed changes
   "routeDir": "routes",
   "plugins": {
     "code-snippets": "latest",
@@ -52,15 +48,9 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 | `metaDir` | `meta` | Post meta keys, one `<post-type>.json` file mapping each key to its `register_post_meta()` arguments | [`lps meta`](/post-meta/) |
 | `roleDir` | `roles` | User roles, one `<slug>.json` file with a name and capabilities | [`lps role`](/roles/) |
 | `optionDir` | `options` | Tracked `wp_options` rows, only the ones added with `lps option add` | [`lps option`](/options/) |
-<<<<<<< Updated upstream
 | `themeStyleDir` | `theme` | The active block theme's Global Styles | [`lps theme style`](/themes/#global-styles) |
 | `routeDir` | `routes` | REST route files | [`lps route`](/routes/#commands) |
 | `apiDir` | | Deprecated, renamed `routeDir`. Still read when `routeDir` is absent, with a warning. Removed at 1.0 | [`lps route`](/routes/#commands) |
-=======
-| `themeStyleDir` | `theme` | The active block theme's Global Styles | [`lps theme style`](/theme-styles/) |
-| `routeDir` | `routes` | REST route files | [`lps route`](/routes/cli/) |
-| `apiDir` | | Deprecated, renamed `routeDir`. Still read when `routeDir` is absent, with a warning. Removed at 1.0 | [`lps route`](/routes/cli/) |
->>>>>>> Stashed changes
 | `hookDir` | `hooks` | Hook files (actions, filters, cron) | [`lps hook`](/hooks/) |
 | `blockDir` | `blocks` | Dynamic blocks, one `<slug>/` folder holding `block.json` and `render.php`, registered as `loopress/<slug>` | [`lps block`](/dynamic-blocks/) |
 | `pageDir` | `pages` | Static HTML pages | [`lps page`](/pages/) |
@@ -75,11 +65,7 @@ Each directory is relative to `rootDir`. The `path` argument of a command (`lps 
 
 | Field | Default | Description |
 |-------|---------|-------------|
-<<<<<<< Updated upstream
 | `api.namespace` | `loopress-api/v1` | REST namespace the [REST routes](/routes/routes/#the-route-namespace) register under. Lowercase letters, digits and hyphens, then a version segment (`acme/v1`); `loopress/v1`, WordPress core's namespaces (`wp/*`, `oembed/*`, `wp-site-health/*`) and one another plugin registered are refused. Changing it moves every route URL. [`lps route push`](/routes/#commands) sends it before the routes, `lps route pull` writes it, `lps route diff` and `lps diff` report a difference, `lps validate` checks it. |
-=======
-| `api.namespace` | `loopress-api/v1` | REST namespace the [REST routes](/routes/routes/#the-route-namespace) register under. Lowercase letters, digits and hyphens, then a version segment (`acme/v1`); `loopress/v1` is reserved. Changing it moves every route URL. [`lps route push`](/routes/cli/) sends it before the routes, `lps route pull` writes it, `lps route diff` and `lps diff` report a difference, `lps validate` checks it. |
->>>>>>> Stashed changes
 
 ## Plugins and themes
 

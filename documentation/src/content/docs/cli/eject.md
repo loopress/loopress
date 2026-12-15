@@ -56,12 +56,7 @@ Options, menus, theme styles, ACF field groups, forms, snippets, plugins, themes
 
 The command refuses, with the full list, when the project uses a resource it cannot turn into plain WordPress code yet. It never writes a partial plugin:
 
-<<<<<<< Updated upstream
 - A block folder `lps block push` would refuse
-=======
-- Apps (`apps/`)
-- Dynamic blocks (`blocks/`)
->>>>>>> Stashed changes
 - A REST route file declaring several classes, or two files for the same route
 - A hook file using a Loopress class other than the hook attributes, or an attribute argument that is not a plain string or integer
 

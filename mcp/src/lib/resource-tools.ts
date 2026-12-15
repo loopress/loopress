@@ -150,11 +150,7 @@ export function registerAddTool(
 }
 
 // Registers push/pull/list for a directory-backed resource whose tools differ only in wording
-<<<<<<< Updated upstream
 // (api, hook, form, menu, snippet and the declared types). push runs through the confirmation
-=======
-// (api, hook, form, menu, snippet and the declared types). push runs through the confirmToken
->>>>>>> Stashed changes
 // handshake; pull and list are plain reads; list takes no path. route and hook additionally get
 // `prune` on push (supportsPrune), they and the declared types a `rm` tool (supportsRm). Resources with an extra flag (acf's `type`) register their tools directly instead.
 export function registerResourceTools(
