@@ -124,7 +124,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `pattern_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore block patterns to the snapshot saved automatically before an earlier `pattern_push` (`list` shows what's available) |
 | `option_push` | Yes | `env?`, `path?`, `overwrite?`, `confirmation?` | Push locally tracked, non-readonly options to WordPress |
 | `option_pull` | No | `env?`, `overwrite?`, `path?` | Refresh locally tracked options from WordPress |
-| `option_list` | No | `env?`, `noCore?` | List WordPress option names and autoload flags currently on the site (names only, never values) |
+| `option_list` | No | `env?`, `noCore?`, `plugin?` | List WordPress option names and autoload flags currently on the site (names only, never values) |
 | `option_add` | No | `env?`, `name` | Fetch a WordPress option by name and start tracking it locally |
 | `option_rm` | Yes | `env?`, `name`, `path?`, `localOnly?`, `confirmation?` | Stop tracking an option locally and delete it from WordPress (`localOnly` skips the delete) |
 | `option_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore tracked options to the snapshot saved automatically before an earlier `option_push` (`list` shows what's available) |

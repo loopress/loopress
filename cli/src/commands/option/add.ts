@@ -34,7 +34,7 @@ export default class Add extends LoopressCommand {
   static override examples = [
     '$ lps option add wpseo_titles',
     '$ lps option add siteurl blogdescription',
-    "$ lps option list --plugin woocommerce --json | jq -r '.[].name' | xargs lps option add",
+    String.raw`$ lps option list --plugin woocommerce --json | jq -j '.[].name + "\u0000"' | xargs -0 -r lps option add`,
   ]
 
   static override flags = {

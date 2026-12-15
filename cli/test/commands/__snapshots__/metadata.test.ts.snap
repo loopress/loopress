@@ -2147,7 +2147,7 @@ exports[`command metadata > option/add.ts 1`] = `
   "examples": [
     "$ lps option add wpseo_titles",
     "$ lps option add siteurl blogdescription",
-    "$ lps option list --plugin woocommerce --json | jq -r '.[].name' | xargs lps option add",
+    "$ lps option list --plugin woocommerce --json | jq -j '.[].name + "\\u0000"' | xargs -0 -r lps option add",
   ],
   "flags": {
     "dry-run": {

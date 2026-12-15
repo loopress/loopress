@@ -10,6 +10,7 @@ import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 const pathArg = z.string().optional().describe('Path to the options directory (overrides project config)')
 const nameArg = z.string().describe('Option name (see option_list to find it)')
 const localOnlyFlag = z.boolean().optional().describe('Only stop tracking the option locally, without deleting it on WordPress')
+const pluginFlag = z.string().optional().describe('Only the options whose guessed source is this plugin slug (guesses marked "?" included)')
 const noCoreFlag = z.boolean().optional().describe('Hide WordPress-native default options from the result')
 
 // Registered directly, not via registerResourceTools: list takes an extra flag (noCore) the shared helper's shape doesn't support.
@@ -44,11 +45,12 @@ export function registerOptionTools(server: McpServer): void {
         'CORE flags a WordPress-native default (certain); SOURCE? is a best-effort guessed plugin slug ' +
         '(uncertain unless confirmed, occasionally wrong or blank, never trust it over CORE); PLUGIN is that slug\'s own ' +
         'declared display name, a label only. Use this to find the name to track with option_add.',
-      inputSchema: {env: envFlag, noCore: noCoreFlag},
+      inputSchema: {env: envFlag, noCore: noCoreFlag, plugin: pluginFlag},
     },
-    async ({env, noCore}) => {
+    async ({env, noCore, plugin}) => {
       const args = buildArgs(['option', 'list'], {env})
       if (noCore) args.push('--no-core')
+      if (plugin) args.push('--plugin', plugin)
       return toCallToolResult(unwrap(await runLps(args)))
     },
   )
