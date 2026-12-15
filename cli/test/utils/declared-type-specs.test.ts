@@ -74,7 +74,7 @@ describe('spec constants', () => {
 
   it('role', () => {
     expect(plain(ROLE_SPEC)).toEqual({
-      arrayArgs: {capabilities: []},
+      arrayArgs: {capabilities: [], grant: []},
       checkArgs: '[fn]',
       cliName: 'role',
       codeArgs: [],
@@ -194,9 +194,14 @@ describe('declaredFileChecker messages', () => {
     )
     expect(() => { check(ROLE_SPEC, 'a.json', '{"name":"A","capabilities":{"x":true}}'); }).not.toThrow()
     expect(() => { check(ROLE_SPEC, 'a.json', '{"name":"A"}'); }).not.toThrow()
+    expect(() => { check(ROLE_SPEC, 'editor.json', '{"grant":["edit_places"]}'); }).not.toThrow()
+    expect(() => { check(ROLE_SPEC, 'editor.json', '{"grant":[]}'); }).not.toThrow()
+    expect(() => { check(ROLE_SPEC, 'editor.json', '{"name":"E","grant":["x"]}'); }).toThrow('"name" is not allowed on a built-in role')
+    expect(() => { check(ROLE_SPEC, 'editor.json', '{}'); }).toThrow('"grant" must be a list of capability names')
+    expect(() => { check(ROLE_SPEC, 'a.json', '{"name":"A","grant":["x"]}'); }).toThrow('"grant" only works on a built-in role')
     expect(() => parsePatternFile('a', '<!--\ndescription: d\n-->\n')).not.toThrow()
-    expect(() => PATTERN_SPEC.checkArgs?.({title: ' '})).toThrow('"title" must be a non-empty string')
-    expect(() => PATTERN_SPEC.checkArgs?.({})).toThrow('"title" must be a non-empty string')
+    expect(() => PATTERN_SPEC.checkArgs?.({title: ' '}, 'a')).toThrow('"title" must be a non-empty string')
+    expect(() => PATTERN_SPEC.checkArgs?.({}, 'a')).toThrow('"title" must be a non-empty string')
   })
 
   it('post meta', () => {

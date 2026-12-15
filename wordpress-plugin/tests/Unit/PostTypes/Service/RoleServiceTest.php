@@ -88,6 +88,11 @@ class RoleServiceTest extends TestCase
     {
         return [
             'built-in role'       => ['editor', ['name' => 'Editor']],
+            'built-in extra key'  => ['editor', ['grant' => ['x'], 'capabilities' => ['x' => true]]],
+            'built-in no grant'   => ['editor', []],
+            'built-in bad grant'  => ['editor', ['grant' => [1]]],
+            'built-in grant map'  => ['editor', ['grant' => ['a' => 'x']]],
+            'grant on custom'     => ['client', ['name' => 'Client', 'grant' => ['x']]],
             'slug over 50 chars'  => [str_repeat('a', 51), ['name' => 'Long']],
             'missing name'        => ['client', ['capabilities' => []]],
             'empty name'          => ['client', ['name' => ' ']],
@@ -122,6 +127,72 @@ class RoleServiceTest extends TestCase
                 ['slug' => 'client', 'label' => 'Client', 'source' => 'loopress', 'count' => 3, 'managed' => true, 'conflict' => false],
                 ['slug' => 'shop', 'label' => 'Shop manager', 'source' => 'other', 'count' => 0, 'managed' => false, 'conflict' => false],
             ],
+            $this->service->registered(),
+        );
+    }
+
+    public function test_a_grant_is_added_to_a_built_in_role_in_memory_and_never_saved(): void
+    {
+        $this->options[RoleService::OPTION] = ['editor' => ['grant' => ['edit_places', 'edit_posts']]];
+        $this->service->registerOn($this->roles);
+
+        $this->assertSame(['edit_posts' => true, 'edit_places' => true], $this->roles->role_objects['editor']->capabilities);
+        $this->assertSame(['edit_posts' => true, 'edit_places' => true], $this->roles->roles['editor']['capabilities']);
+        $this->assertSame('Editor', $this->roles->roles['editor']['name']);
+
+        // Another plugin calls add_cap() on any role: the whole list is saved, without the grant.
+        $this->roles->roles['editor'] = ['name' => 'Editor', 'capabilities' => ['edit_posts' => true, 'edit_places' => true, 'other_cap' => true]];
+        $saved = (array) $this->service->keepOutOfDatabase($this->roles->roles, 'wp_user_roles');
+        $this->assertSame(['name' => 'Editor', 'capabilities' => ['edit_posts' => true, 'other_cap' => true]], $saved['editor']);
+    }
+
+    public function test_a_grant_over_a_denied_capability_is_restored_when_saved(): void
+    {
+        $this->roles->roles['editor'] = ['name' => 'Editor', 'capabilities' => ['edit_posts' => true, 'edit_places' => false]];
+        $this->roles->role_objects['editor']->capabilities['edit_places'] = false;
+        $this->options[RoleService::OPTION] = ['editor' => ['grant' => ['edit_places']]];
+        $this->service->registerOn($this->roles);
+
+        $this->assertTrue($this->roles->role_objects['editor']->capabilities['edit_places']);
+        $saved = (array) $this->service->keepOutOfDatabase($this->roles->roles, 'wp_user_roles');
+        $this->assertSame(['name' => 'Editor', 'capabilities' => ['edit_posts' => true, 'edit_places' => false]], $saved['editor']);
+    }
+
+    public function test_removing_the_file_removes_the_grant(): void
+    {
+        $this->service->upsert('editor', ['grant' => ['edit_places']]);
+        $this->service->registerOn($this->roles);
+        $this->assertArrayHasKey('edit_places', $this->roles->role_objects['editor']->capabilities);
+
+        $this->assertTrue($this->service->delete('editor'));
+        $roles = new WP_Roles();
+        $roles->roles['editor']        = ['name' => 'Editor', 'capabilities' => ['edit_posts' => true]];
+        $roles->role_objects['editor'] = new WP_Role('editor', ['edit_posts' => true]);
+        $this->service->registerOn($roles);
+
+        $this->assertSame(['edit_posts' => true], $roles->role_objects['editor']->capabilities);
+    }
+
+    public function test_granting_a_capability_the_role_has_is_a_no_op(): void
+    {
+        $this->options[RoleService::OPTION] = ['editor' => ['grant' => ['edit_posts']]];
+        $this->service->registerOn($this->roles);
+
+        $saved = (array) $this->service->keepOutOfDatabase($this->roles->roles, 'wp_user_roles');
+        $this->assertSame(['name' => 'Editor', 'capabilities' => ['edit_posts' => true]], $saved['editor']);
+    }
+
+    public function test_registered_lists_the_grants_of_a_built_in_role(): void
+    {
+        $this->options[RoleService::OPTION] = ['editor' => ['grant' => ['edit_places']]];
+        $this->service->registerOn($this->roles);
+
+        Functions\when('wp_roles')->justReturn($this->roles);
+        Functions\when('count_users')->justReturn(['avail_roles' => []]);
+        Functions\when('translate_user_role')->returnArg();
+
+        $this->assertSame(
+            [['slug' => 'editor', 'label' => 'Editor', 'source' => 'wordpress', 'count' => 0, 'managed' => true, 'conflict' => false, 'grants' => ['edit_places']]],
             $this->service->registered(),
         );
     }

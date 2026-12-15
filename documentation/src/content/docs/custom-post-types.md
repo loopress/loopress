@@ -50,7 +50,7 @@ The content is the `$args` array of `register_post_type()`, as JSON. Every argum
 
 Need one of those? Register that post type from a [hook](/hooks/) instead.
 
-Arguments WordPress uses as arrays must be arrays: `capabilities`, `labels`, `taxonomies` and `template` always, `supports` or `false`, `rewrite` or `true`/`false`. A wrong type is refused at push, it would otherwise break every page of the site. `lps validate` checks the file name and all of the above before you push.
+Arguments WordPress uses as arrays must be arrays: `capabilities`, `labels`, `taxonomies` and `template` always, `supports` or `false`, `rewrite` or `true`/`false`. A wrong type is refused at push, it would otherwise break every page of the site. A post type with its own `capabilities` is hidden from administrators and editors until they hold them: [grant them in a `roles/administrator.json`](/roles/#granting-capabilities-to-a-built-in-role). `lps validate` checks the file name and all of the above before you push.
 
 ## Behavior
 

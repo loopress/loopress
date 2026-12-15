@@ -223,7 +223,8 @@ export function declaredListCommand(
         const attached = item.objectTypes && item.objectTypes.length > 0 ? `, on ${item.objectTypes.join(', ')}` : ''
         const count = countLabel(item.count)
         const counted = count ? ', ' + count : ''
-        this.log(`${item.slug} (${item.label}): ${SOURCE_LABELS[item.source]}${counted}${attached}`)
+        const granted = item.grants && item.grants.length > 0 ? `, grants ${item.grants.join(', ')}` : ''
+        this.log(`${item.slug} (${item.label}): ${SOURCE_LABELS[item.source]}${counted}${attached}${granted}`)
         if (item.conflict) {
           this.warn(`${item.slug}: declared in ${spec.dir}/ but already registered by ${SOURCE_LABELS[item.source]}, the Loopress version is skipped`)
         }
