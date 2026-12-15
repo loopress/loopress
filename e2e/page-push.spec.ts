@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test, unwrap } from "./helpers/environment.js";
@@ -263,4 +263,60 @@ test("rollback restores the page the last push changed, its content, status and 
 	writePage(projectDir, slug, `<!--\ntitle: E2E ${slug}\nstatus: publish\nhide-title: true\n-->\n<p id="e2e-rollback">version one</p>\n`);
 	const diff = await runCli(["diff", "--only", "page"]);
 	expect(diff.stdout).not.toContain(slug);
+});
+
+// The active theme is the real one here: a mocked theme is how a new page with a template got
+// refused while updates passed.
+test.describe("page template of a child theme", () => {
+	const BLOCK_THEME = "twentytwentyfour";
+	const CHILD_THEME = `${BLOCK_THEME}-loopress`;
+	let previousActiveTheme: string;
+
+	test.beforeAll(async ({ requestUtils }) => {
+		const themes = await requestUtils.rest<Array<{ status: string; stylesheet: string }>>({ path: "/wp/v2/themes" });
+		previousActiveTheme = themes.find((theme) => theme.status === "active")!.stylesheet;
+	});
+
+	test.afterEach(async ({ projectDir, requestUtils, runCli }) => {
+		await requestUtils.activateTheme(BLOCK_THEME);
+		rmSync(join(projectDir, "theme"), { force: true, recursive: true });
+		mkdirSync(join(projectDir, "theme", "templates"), { recursive: true });
+		writeFileSync(join(projectDir, "theme", "templates", ".gitkeep"), "");
+		await runCli(["theme", "child", "push", "--yes"]);
+		await requestUtils.activateTheme(previousActiveTheme);
+	});
+
+	test("creates a new page with a template the active theme offers, and refuses one nobody offers", async ({
+		projectDir,
+		request,
+		requestUtils,
+		runCli,
+		wp,
+	}) => {
+		await requestUtils.activateTheme(BLOCK_THEME);
+		const marker = `E2E landing ${Date.now()}`;
+		mkdirSync(join(projectDir, "theme", "templates"), { recursive: true });
+		writeFileSync(
+			join(projectDir, "theme", "templates", "landing.html"),
+			`<!-- wp:paragraph -->\n<p>${marker}</p>\n<!-- /wp:paragraph -->\n`,
+		);
+		const child = await runCli(["theme", "child", "push", "--yes"]);
+		expect(child.exitCode, child.stderr).toBe(0);
+		await requestUtils.activateTheme(CHILD_THEME);
+
+		writePage(projectDir, slug, "<!--\ntemplate: landing\nstatus: publish\n-->\n<p>body</p>");
+		const pushResult = await runCli(["page", "push"]);
+		expect(pushResult.exitCode, unwrap(pushResult.stderr)).toBe(0);
+
+		const rendered = await request.get(`${wp.url}/${slug}/`);
+		expect(await rendered.text()).toContain(marker);
+
+		const other = `${slug}-nope`;
+		writePage(projectDir, other, "<!--\ntemplate: e2e-no-such-template\nstatus: publish\n-->\n<p>x</p>");
+		const refused = await runCli(["page", "push"]);
+		expect(refused.exitCode).not.toBe(0);
+		expect(unwrap(refused.stderr)).toContain('Page template "e2e-no-such-template" is not offered');
+		expect(unwrap(refused.stderr)).toContain("Available templates:");
+		expect(unwrap(refused.stderr)).toContain("landing");
+	});
 });
