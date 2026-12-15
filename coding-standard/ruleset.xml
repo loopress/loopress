@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<ruleset name="Loopress">
+    <description>WordPress coding standard tuned to the files of a Loopress project.</description>
+
+    <!-- Registered here, not through a Composer plugin: the site's Composer refuses plugins.
+         Relative to this file, which sits in vendor/loopress/coding-standard. -->
+    <config name="installed_paths" value="../../wp-coding-standards/wpcs,../../phpcsstandards/phpcsextra,../../phpcsstandards/phpcsutils"/>
+
+    <rule ref="WordPress-Extra">
+        <!-- Route, hook and snippet files, as the Loopress docs write them, are PSR-12 shaped:
+             spaces, braces on their own line for classes and methods, short arrays. WordPress
+             style (tabs, spaces inside parentheses) would flag every line of them. The checks
+             on what the code does (security, escaping, nonces, deprecated functions) stay. -->
+        <exclude name="Generic.WhiteSpace.DisallowSpaceIndent"/>
+        <exclude name="Generic.Arrays.DisallowShortArraySyntax"/>
+        <exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
+        <exclude name="Generic.Classes.OpeningBraceSameLine"/>
+        <exclude name="Generic.Functions.OpeningFunctionBraceKernighanRitchie"/>
+        <exclude name="PEAR.Functions.FunctionCallSignature"/>
+        <exclude name="Squiz.Functions.FunctionDeclarationArgumentSpacing"/>
+        <exclude name="WordPress.WhiteSpace.ControlStructureSpacing"/>
+        <exclude name="WordPress.WhiteSpace.OperatorSpacing"/>
+        <exclude name="Universal.Operators.DisallowShortTernary"/>
+
+        <!-- A route or hook class has camelCase methods and parameters (get(), appendNotice(),
+             $postId), the same naming as the #[Action] and #[Filter] attributes' own classes. -->
+        <exclude name="WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid"/>
+        <exclude name="WordPress.NamingConventions.ValidVariableName"/>
+
+        <!-- routes/[post_id].php, hooks/content-hooks.php, snippets/42-price-formatter.php: the
+             filename follows the Loopress resource, not the class-*.php convention of a plugin. -->
+        <exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>
+        <exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+
+        <!-- A route or hook file holds one class with no namespace (the plugin reads the class
+             from the file), a snippet and a render.php run in the global scope: nothing in them
+             can carry a plugin prefix. -->
+        <exclude name="WordPress.NamingConventions.PrefixAllGlobals"/>
+    </rule>
+
+    <!-- blocks/<slug>/render.php prints get_block_wrapper_attributes(), which WordPress builds
+         already escaped. -->
+    <rule ref="WordPress.Security.EscapeOutput">
+        <properties>
+            <property name="customAutoEscapedFunctions" type="array">
+                <element value="get_block_wrapper_attributes"/>
+            </property>
+        </properties>
+    </rule>
+</ruleset>
