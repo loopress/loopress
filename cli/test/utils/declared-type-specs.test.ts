@@ -74,7 +74,7 @@ describe('spec constants', () => {
 
   it('role', () => {
     expect(plain(ROLE_SPEC)).toEqual({
-      arrayArgs: {capabilities: []},
+      arrayArgs: {capabilities: [], grant: []},
       checkArgs: '[fn]',
       cliName: 'role',
       codeArgs: [],
