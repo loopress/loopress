@@ -74,7 +74,7 @@ test('a built-in role takes grants only: applied, listed, removed, never replace
   // WordPress core sees the grant on an editor.
   const user = await restPost(request, wp, 'wp/v2/users', {
     email: 'e2egrant@example.com',
-    password: 'pw-e2egrant',
+    password: `pw-${uniqueSlug('grant')}`,
     roles: ['editor'],
     username: 'e2egrant',
   })
