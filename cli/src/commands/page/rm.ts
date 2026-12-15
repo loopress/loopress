@@ -39,14 +39,14 @@ export default class Rm extends LoopressCommand {
 
     if (!PAGE_SLUG_PATTERN.test(slug)) this.error(`"${slug}" is not a page slug (lowercase letters and digits separated by single hyphens).`)
 
+    const page = await this.readPage(slug)
+    this.log(`Page ${slug}: "${page.title}" (${page.status}) ${page.link}`)
+    for (const reference of page.references) this.warn(`${slug}: ${reference}. It stops working once the page is removed.`)
+
     if (this.dryRun) {
       this.log(`[dry-run] Would remove page ${slug} from ${url}`)
       return {removed: false, slug, status: 'dry-run'}
     }
-
-    const page = await this.readPage(slug)
-    this.log(`Page ${slug}: "${page.title}" (${page.status}) ${page.link}`)
-    for (const reference of page.references) this.warn(`${slug}: ${reference}. It stops working once the page is removed.`)
 
     await guardProductionPush({
       dryRun: this.dryRun,

@@ -91,8 +91,9 @@ export function registerPageTools(server: McpServer): void {
         slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be lowercase letters and digits separated by single hyphens').describe('The page slug, its file name without .html (e.g. "legal-notice")'),
       },
     },
+    // --yes: rm refuses in a non-TTY without it; the handshake is the approval gate.
     async ({confirmation, env, slug}: {confirmation?: string; env?: string; slug: string}) =>
-      toCallToolResult(await runMutatingTool('page_rm', buildArgs(['page', 'rm', slug], {env}), confirmation)),
+      toCallToolResult(await runMutatingTool('page_rm', [...buildArgs(['page', 'rm', slug], {env}), '--yes'], confirmation)),
   )
 
   registerRollbackTool(server, {pathNoun: 'pages directory', resource: 'page'})

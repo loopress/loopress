@@ -104,13 +104,20 @@ final class PagesController
     // page settings when they point at a trashed page.
     public function trash_page(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->withManagedPage($request, function (int $id, array $data): WP_REST_Response {
+        // Without a trash, wp_trash_post() deletes for good: nothing could be restored.
+        if (defined('EMPTY_TRASH_DAYS') && EMPTY_TRASH_DAYS <= 0) {
+            return $this->error(409, 'The WordPress trash is disabled (EMPTY_TRASH_DAYS is 0), so removing a page would delete it for good. Enable the trash first.');
+        }
+
+        // Same lock as a push: a push landing between the lookup and the trash would create a
+        // second page next to the trashed one.
+        return $this->withPagesLock(fn(): WP_REST_Response => $this->withManagedPage($request, function (int $id, array $data): WP_REST_Response {
             if (!wp_trash_post($id) instanceof WP_Post) {
                 return $this->error(500, sprintf('WordPress could not move page "%s" to the trash.', $data['slug']));
             }
 
             return new WP_REST_Response($data, 200);
-        });
+        }));
     }
 
     /**
@@ -129,6 +136,14 @@ final class PagesController
 
     public function put_page(WP_REST_Request $request): WP_REST_Response
     {
+        return $this->withPagesLock(fn(): WP_REST_Response => $this->upsert($request));
+    }
+
+    /**
+     * @param callable(): WP_REST_Response $run
+     */
+    private function withPagesLock(callable $run): WP_REST_Response
+    {
         /** @var \wpdb $wpdb */
         global $wpdb;
 
@@ -144,7 +159,7 @@ final class PagesController
         }
 
         try {
-            return $this->upsert($request);
+            return $run();
         } finally {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
         }
