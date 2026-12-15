@@ -61,6 +61,37 @@ test('pushes a role WordPress accepts for a user, and rm removes it again', asyn
   expect(refused.status()).toBe(400)
 })
 
+test('a built-in role takes grants only: applied, listed, removed, never replaced', async ({projectDir, request, runCli, wp}) => {
+  declared.push('editor')
+  writeRole(projectDir, 'editor', {grant: ['e2e_grant_cap']})
+
+  const push = await runCli(['role', 'push'])
+  expect(push.exitCode, output(push)).toBe(0)
+
+  const list = await runCli(['role', 'list'])
+  expect(list.stdout).toMatch(/^editor \(Editor\): WordPress, .*grants e2e_grant_cap$/mu)
+
+  // WordPress core sees the grant on an editor.
+  const user = await restPost(request, wp, 'wp/v2/users', {
+    email: 'e2egrant@example.com',
+    password: 'pw-e2egrant',
+    roles: ['editor'],
+    username: 'e2egrant',
+  })
+  expect(user.ok(), await user.text()).toBe(true)
+  const created = (await user.json()) as {capabilities: Record<string, boolean>; id: number}
+  users.push(created.id)
+  expect(created.capabilities).toMatchObject({e2e_grant_cap: true, edit_posts: true})
+
+  expect((await runCli(['role', 'rm', 'editor', '--yes'])).exitCode).toBe(0)
+  declared.splice(declared.indexOf('editor'), 1)
+  expect((await runCli(['role', 'list'])).stdout).not.toContain('e2e_grant_cap')
+
+  writeRole(projectDir, 'editor', {capabilities: {read: true}, name: 'Editor'})
+  const refused = await runCli(['role', 'push'])
+  expect(refused.exitCode).not.toBe(0)
+})
+
 test('a built-in role is refused at push', async ({projectDir, runCli}) => {
   writeRole(projectDir, 'editor', {name: 'Editor'})
 

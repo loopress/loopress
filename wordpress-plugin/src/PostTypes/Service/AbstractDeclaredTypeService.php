@@ -197,6 +197,18 @@ abstract class AbstractDeclaredTypeService
      */
     protected function assertArgs(string $slug, array $args): void {}
 
+    /**
+     * Whether a reserved slug may still be declared with these arguments (a built-in role takes
+     * a `grant` list, nothing else).
+     *
+     * @param array<string, mixed> $args
+     */
+    // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- the default for subclasses to override.
+    protected function allowsReserved(string $slug, array $args): bool
+    {
+        return false;
+    }
+
     /** Whether a write changes rewrite rules (post types and taxonomies do, post meta doesn't). */
     protected function flushesRewriteRules(): bool
     {
@@ -220,7 +232,7 @@ abstract class AbstractDeclaredTypeService
     /** @param array<string, mixed> $args */
     private function assertValid(string $slug, array $args): void
     {
-        $this->assertValidSlug($slug);
+        $this->assertValidSlug($slug, $args);
 
         foreach ($this->arrayArgs() as $key => $alsoAllowed) {
             if (array_key_exists($key, $args) && !is_array($args[$key]) && !in_array($args[$key], $alsoAllowed, true)) {
@@ -246,7 +258,8 @@ abstract class AbstractDeclaredTypeService
         $this->assertArgs($slug, $args);
     }
 
-    private function assertValidSlug(string $slug): void
+    /** @param array<string, mixed> $args */
+    private function assertValidSlug(string $slug, array $args): void
     {
         $max = $this->maxSlugLength();
         if (preg_match('/^[a-z0-9_-]{1,' . $max . '}$/', $slug) !== 1) {
@@ -254,7 +267,7 @@ abstract class AbstractDeclaredTypeService
             throw new InvalidDeclarationException("Invalid {$this->lowerNoun()} slug \"{$slug}\": 1 to {$max} lowercase letters, digits, \"_\" or \"-\".");
         }
 
-        if (in_array($slug, $this->reservedSlugs(), true) || str_starts_with($slug, 'wp_')) {
+        if ((in_array($slug, $this->reservedSlugs(), true) && !$this->allowsReserved($slug, $args)) || str_starts_with($slug, 'wp_')) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML (see phpcs.xml.dist).
             throw new InvalidDeclarationException("{$this->noun()} slug \"{$slug}\" is reserved by WordPress.");
         }

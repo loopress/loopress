@@ -91,11 +91,18 @@ describe('validateLocal', () => {
     write('patterns/bad.html', '<!--\ninserter: maybe\n-->\n')
     write('patterns/notes.txt', 'draft')
     write('roles/client.json', JSON.stringify({capabilities: {read: true}}))
+    write('roles/editor.json', JSON.stringify({grant: ['edit_places']}))
+    write('roles/author.json', JSON.stringify({capabilities: {read: true}, grant: ['x']}))
+    write('roles/subscriber.json', JSON.stringify({grant: [1]}))
+    write('roles/shop.json', JSON.stringify({grant: ['x'], name: 'Shop'}))
 
     const result = await validateLocal(dir)
 
     expect(result.problems).toEqual([
+      {file: join(dir, 'roles', 'author.json'), message: expect.stringContaining('"capabilities" is not allowed on a built-in role')},
       {file: join(dir, 'roles', 'client.json'), message: '"name" must be a non-empty string'},
+      {file: join(dir, 'roles', 'shop.json'), message: expect.stringContaining('"grant" only works on a built-in role')},
+      {file: join(dir, 'roles', 'subscriber.json'), message: '"grant" must be a list of capability names'},
       {file: join(dir, 'patterns', 'bad.html'), message: '"inserter" must be "true" or "false", got "maybe"'},
       {file: join(dir, 'patterns', 'notes.txt'), message: expect.stringContaining('only .html files')},
     ])

@@ -43,7 +43,7 @@ roles/
   client-editor.json
 ```
 
-The file name is the role's slug: 1 to 50 lowercase letters, digits, `_` or `-`. WordPress's built-in roles (`administrator`, `editor`, `author`, `contributor`, `subscriber`) and any `wp_` slug are reserved.
+The file name is the role's slug: 1 to 50 lowercase letters, digits, `_` or `-`. WordPress's built-in roles (`administrator`, `editor`, `author`, `contributor`, `subscriber`) cannot be declared or replaced, they only take [extra capabilities](#granting-capabilities-to-a-built-in-role). Any `wp_` slug is reserved.
 
 | Key | Required | Value |
 |-----|----------|-------|
@@ -52,9 +52,28 @@ The file name is the role's slug: 1 to 50 lowercase letters, digits, `_` or `-`.
 
 There is no inheritance: list every capability the role needs. WordPress documents the capabilities of each built-in role in [Roles and Capabilities](https://wordpress.org/documentation/article/roles-and-capabilities/), a good starting point to copy from. `lps validate` checks all of this before you push.
 
+## Granting capabilities to a built-in role
+
+A custom post type with its own `capabilities` is invisible to administrators and editors until they are granted those capabilities. A file named after a built-in role adds capabilities to it, and only that:
+
+```json
+// roles/administrator.json
+{
+  "grant": ["edit_places", "edit_others_places", "publish_places"]
+}
+```
+
+`grant` is the only key allowed in these files: no `name`, no `capabilities`, and `grant` is refused on any other role. `lps validate` and the plugin both check it.
+
+- **Additive only.** Loopress adds capabilities, it never takes one away from a built-in role. Granting one the role already has does nothing.
+- **In memory, like the roles above.** The grant is applied on every request and never written to the saved roles, so another plugin calling `add_cap()` cannot make it drift into the database. Removing the file (`lps role rm administrator`) removes the grant.
+- **`lps role list`** shows the built-in role with its grants, `lps role pull` writes back only the grants Loopress manages, never the role's own capabilities. Push and removal save a snapshot, so `lps role rollback` works as for any role.
+
+See [Custom Post Types](/custom-post-types/) for the post type side.
+
 ## Behavior
 
-- **Only what Loopress manages is pulled.** Built-in roles and roles created by a plugin are never written to `roles/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
+- **Only what Loopress manages is pulled.** Roles created by a plugin are never written to `roles/`, and a built-in role is written only if it has grants. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
 - **A push never deletes a role** and never changes which users have it, and is refused if the role changed on WordPress since it was last read.
 - **`lps role rm` leaves users in place.** The stored role assignment remains, but the role is not shown in their profile. The removed role grants no capability until it's pushed again. Capabilities from other roles and direct grants still apply.
 - **Every push and removal saves a snapshot**, so `lps role rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
@@ -75,7 +94,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | Command | What it does |
 |---------|--------------|
 | `lps role push [path]` | Create or update each role from `roles/*.json`. Never deletes a role, never changes which users have it. Refused if the role changed on WordPress since it was last read. |
-| `lps role pull [path]` | Write the roles Loopress manages to `roles/<slug>.json`. Built-in roles and roles created by a plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps role pull [path]` | Write the roles Loopress manages to `roles/<slug>.json`. Roles created by a plugin are never pulled, and a built-in role only with the grants Loopress manages. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps role list` | Every role on the site, where it comes from (Loopress, WordPress, a plugin) and how many users have it. |
 | `lps role rm <slug>` | Stop registering a Loopress role. The stored assignment remains, but the role is not shown in users' profiles. The removed role grants no capability until it's pushed again; capabilities from other roles and direct grants still apply. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps role rollback` puts it back. |
 | `lps role diff [path]` | What differs between `roles/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only role`). |
@@ -84,7 +103,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 **Example `lps role list` output:**
 
 ```
-administrator (Administrator): WordPress, 2 users
+administrator (Administrator): WordPress, 2 users, grants edit_places
 editor (Editor): WordPress, 5 users
 client-editor (Client editor): Loopress, 3 users
 shop_manager (Shop manager): theme or plugin, 1 user

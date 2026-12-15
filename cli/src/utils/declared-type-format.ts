@@ -15,7 +15,7 @@ export type DeclaredTypeSpec = {
   // otherwise), with the other values each accepts.
   arrayArgs: Record<string, unknown[]>
   // Checks specific to one kind, after the shared ones: throws with the problem.
-  checkArgs?: (args: DeclaredArgs) => void
+  checkArgs?: (args: DeclaredArgs, slug: string) => void
   // `lps <cliName>`, also the resource-state provider and snapshot name.
   cliName: 'cpt' | 'meta' | 'pattern' | 'role' | 'taxonomy'
   // Arguments WordPress calls or instantiates: a file is data, never code.
@@ -144,8 +144,22 @@ export const META_SPEC: DeclaredTypeSpec = {
   termArgs: [],
 }
 
-// Same checks as the plugin's RoleService::assertArgs().
-function checkRoleArgs(args: DeclaredArgs): void {
+const BUILT_IN_ROLES = new Set(['administrator', 'author', 'contributor', 'editor', 'subscriber'])
+
+// Same checks as the plugin's RoleService::assertArgs(). A built-in role file is only
+// `{"grant": [...]}`, any other role is `{"name": ..., "capabilities": {...}}`.
+function checkRoleArgs(args: DeclaredArgs, slug: string): void {
+  if (BUILT_IN_ROLES.has(slug)) {
+    const extra = Object.keys(args).find((key) => key !== 'grant')
+    if (extra) throw new Error(`"${extra}" is not allowed on a built-in role, only "grant" is: Loopress adds capabilities to ${slug}, it never replaces them`)
+    if (!z.array(z.string().min(1)).safeParse(args.grant).success) {
+      throw new Error('"grant" must be a list of capability names')
+    }
+
+    return
+  }
+
+  if (Object.hasOwn(args, 'grant')) throw new Error(`"grant" only works on a built-in role (${[...BUILT_IN_ROLES].join(', ')})`)
   if (typeof args.name !== 'string' || args.name.trim() === '') throw new Error('"name" must be a non-empty string')
 
   const capabilities = args.capabilities ?? {}
@@ -155,9 +169,9 @@ function checkRoleArgs(args: DeclaredArgs): void {
 }
 
 // `{"name": ..., "capabilities": {cap: bool}}`, added in memory on every request, never written
-// to the roles option. Built-in roles are refused by the plugin.
+// to the roles option. A built-in role only takes `{"grant": [...]}`, extra capabilities in memory.
 export const ROLE_SPEC: DeclaredTypeSpec = {
-  arrayArgs: {capabilities: []},
+  arrayArgs: {capabilities: [], grant: []},
   checkArgs: checkRoleArgs,
   cliName: 'role',
   codeArgs: [],
@@ -277,6 +291,8 @@ export type RegisteredItem = {
   conflict: boolean
   // Published posts for a post type, terms for a taxonomy, users for a role, 0 for a pattern.
   count: number
+  // Built-in roles only: the capabilities Loopress grants.
+  grants?: string[]
   label: string
   managed: boolean
   // Taxonomies only: the post types it attaches to.
@@ -318,6 +334,6 @@ export function declaredFileChecker(spec: DeclaredTypeSpec): (raw: string, fileP
     const code = spec.codeArgs.find((key) => Object.hasOwn(args, key))
     if (code) throw new Error(`"${code}" runs PHP code, use a hook instead of a file for it`)
 
-    spec.checkArgs?.(args)
+    spec.checkArgs?.(args, slug)
   }
 }
