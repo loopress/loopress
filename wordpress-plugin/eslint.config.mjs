@@ -31,8 +31,6 @@ export default [
         files: ['frontend/**/*.{ts,tsx}'],
         rules: {
             '@typescript-eslint/no-unnecessary-condition': 'off',
-            '@typescript-eslint/no-floating-promises': 'off',
-            '@typescript-eslint/no-misused-promises': 'off',
             'sonarjs/deprecation': 'off',
             'sonarjs/different-types-comparison': 'off',
         },

@@ -46,8 +46,8 @@ export function HooksPanel() {
                         </td>
                         <td style={MONO}>
                             {asList(file.hooks).length > 0
-                                ? asList(file.hooks).map((binding, i) => (
-                                      <div key={i}>
+                                ? asList(file.hooks).map((binding) => (
+                                      <div key={bindingLabel(binding)}>
                                           {bindingLabel(binding)}
                                           {binding.nextRun && (
                                               <span title={binding.nextRun} style={{ color: MUTED, fontFamily: 'inherit', marginLeft: 8 }}>

@@ -106,7 +106,10 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
     const installLabel = version ? sprintf(__('Install %s', 'loopress'), version) : __('Install', 'loopress');
 
     return (
-        <form style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onSubmit={onSubmit}>
+        <form style={{ display: 'flex', flexDirection: 'column', gap: 12 }} onSubmit={(e) => {
+            // The handler returns nothing: the install error shows in the parent's notice, `onInstall` never rejects there.
+            void onSubmit(e);
+        }}>
             <div style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 padding: '8px 14px', background: '#f6f7f7',

@@ -20,7 +20,7 @@ export function LoadErrorsBanner() {
         })),
     });
     const failed = results.flatMap((result, i) =>
-        (Array.isArray(result.data) ? result.data : []).filter((file) => file.error).map((file) => ({ ...file, kind: SOURCES[i].kind })),
+        (Array.isArray(result.data) ? result.data : []).filter((file) => file.error).map((file) => ({ ...file, kind: SOURCES[i]?.kind ?? '' })),
     );
 
     if (failed.length === 0) return null;

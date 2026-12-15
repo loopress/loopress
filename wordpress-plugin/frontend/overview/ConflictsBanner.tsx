@@ -28,7 +28,7 @@ export function ConflictsBanner() {
         })),
     });
     const skipped = results.flatMap((result, i) =>
-        (Array.isArray(result.data) ? result.data : []).filter((item) => item.conflict).map((item) => `${SOURCES[i].kind} ${item.slug ?? item.key}`),
+        (Array.isArray(result.data) ? result.data : []).filter((item) => item.conflict).map((item) => `${SOURCES[i]?.kind} ${item.slug ?? item.key}`),
     );
 
     if (skipped.length === 0) return null;

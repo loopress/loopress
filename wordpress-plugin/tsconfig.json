@@ -6,6 +6,7 @@
         "lib": ["ES2020", "DOM"],
         "jsx": "react-jsx",
         "strict": true,
+        "noUncheckedIndexedAccess": true,
         "esModuleInterop": true,
         "allowSyntheticDefaultImports": true,
         "skipLibCheck": true,
@@ -14,6 +15,6 @@
         "ignoreDeprecations": "6.0",
         "baseUrl": "."
     },
-    "include": ["src/**/*", "frontend/**/*"],
+    "include": ["frontend/**/*"],
     "exclude": ["node_modules", "build", "vendor"]
 }

@@ -17,10 +17,10 @@ export function SettingsPanel() {
     const { mutate: resetAll, isPending } = useMutation({
         mutationFn: () => apiFetch('/settings', { method: 'DELETE' }),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['sentry-consent'] });
-            queryClient.invalidateQueries({ queryKey: ['usage-stats-consent'] });
-            queryClient.invalidateQueries({ queryKey: ['api-namespace'] });
-            queryClient.invalidateQueries({ queryKey: ['site-report'] });
+            void queryClient.invalidateQueries({ queryKey: ['sentry-consent'] });
+            void queryClient.invalidateQueries({ queryKey: ['usage-stats-consent'] });
+            void queryClient.invalidateQueries({ queryKey: ['api-namespace'] });
+            void queryClient.invalidateQueries({ queryKey: ['site-report'] });
         },
     });
 

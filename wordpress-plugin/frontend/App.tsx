@@ -74,7 +74,7 @@ export default function App() {
 
     useEffect(() => {
         if (autoloadError && canRepair) autoRepair();
-    }, []);
+    }, [canRepair, autoRepair]);
 
     const repair = repairNotice(canRepair, autoRepairing, autoRepairDone, autoRepairFailed);
 

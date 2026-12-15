@@ -153,5 +153,4 @@ function FormMessage({ className, children, ref, ...props }: React.ComponentProp
 FormMessage.displayName = "FormMessage";
 
 export { Form, FormItem, FormLabel, FormControl, FormDescription, FormMessage, FormField };
-// eslint-disable-next-line react-refresh/only-export-components
 export { useFormField };

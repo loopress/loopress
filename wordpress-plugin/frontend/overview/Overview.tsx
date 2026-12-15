@@ -100,7 +100,7 @@ export function Overview() {
                                 __('%s changed on this site since the last push, outside the CLI. Run <code>lps diff</code> to see what, then pull to keep the change, push to undo it, or put back the version before the last push with <rollback/>.', 'loopress'),
                                 driftedNames(drifted.map((resource) => resource.label)),
                             ),
-                            { code: <code />, rollback: <code>{drifted.length === 1 ? rollbackCommand(drifted[0].command) : 'lps <resource> rollback'}</code> },
+                            { code: <code />, rollback: <code>{drifted.length === 1 && drifted[0] ? rollbackCommand(drifted[0].command) : 'lps <resource> rollback'}</code> },
                         )}
                     </Notice>
                 </div>
