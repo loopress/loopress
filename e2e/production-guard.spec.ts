@@ -30,10 +30,13 @@ async function typeName(request: Parameters<typeof restGet>[0], wp: Parameters<t
   return ((await response.json()) as {name: string}).name
 }
 
-function addProduction(homeDir: string): void {
+// `url` overrides the site URL: a command that builds its WordPress client before the guard (a
+// rollback reads the site's snapshots through it) refuses plain HTTP for production first.
+function addProduction(homeDir: string, url?: string): void {
   const path = join(homeDir, '.config', 'loopress', 'config.json')
   const config = JSON.parse(readFileSync(path, 'utf8')) as Config
-  config.projects.e2e.environments.production = {...config.projects.e2e.environments.local, name: 'production', type: 'production'}
+  const {local} = config.projects.e2e.environments
+  config.projects.e2e.environments.production = {...local, name: 'production', type: 'production', url: url ?? local.url}
   writeFileSync(path, JSON.stringify(config, null, 2))
 }
 
@@ -128,7 +131,10 @@ test('cpt rollback --yes on production outside CI is refused, and the post type 
   expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
   writeCpt(projectDir, slug, 'E2E After')
   expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
-  addProduction(homeDir)
+  // Over HTTPS: the rollback builds its client before reading the snapshots, and that client
+  // refuses plain HTTP for production. The guard answers before any request, so the URL is
+  // never contacted, and the test site keeps its last push either way.
+  addProduction(homeDir, wp.url.replace(/^http:/u, 'https:'))
   // Rollback snapshots are stored per environment: hand the production environment the local
   // ones, so the rollback finds a snapshot without a request and reaches the guard.
   const snapshots = join(projectDir, '.loopress', 'snapshots', 'cpt')
@@ -138,5 +144,6 @@ test('cpt rollback --yes on production outside CI is refused, and the post type 
 
   expect(refused.exitCode).not.toBe(0)
   expect(output(refused)).toContain('--yes alone is not enough here')
+  expect(output(refused)).not.toContain('Rolling back')
   expect(await typeName(request, wp, slug)).toBe('E2E After')
 })
