@@ -1,0 +1,23 @@
+# Loopress preset for PHPStan. Include it from your own phpstan.neon:
+#
+#   includes:
+#       - vendor/loopress/coding-standard/phpstan.neon.dist
+#
+# Paths are relative to the directory phpstan runs from, which holds vendor/.
+includes:
+    - %currentWorkingDirectory%/vendor/szepeviktor/phpstan-wordpress/extension.neon
+    - phpstan.php
+
+parameters:
+    level: 6
+    bootstrapFiles:
+        - %currentWorkingDirectory%/vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
+    # A project without blocks/ has no render.php for the pattern below to match.
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        # blocks/<slug>/render.php is a WordPress template: $attributes, $content and $block are
+        # in scope when WordPress includes it, which PHPStan cannot see.
+        -
+            identifier: variable.undefined
+            message: '#^Undefined variable: \$(attributes|content|block)$#'
+            path: "*blocks/*/render.php"
