@@ -1,10 +1,10 @@
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
 import {restGet, uniqueSlug} from './helpers/rest.js'
 
-// Every write to an environment of type "production" (a resource push or rm, the aggregate push)
+// Every write to an environment of type "production" (a resource push, rm or rollback, the aggregate push)
 // needs an explicit confirmation: --yes alone, outside a recognized CI, is refused, and so is the
 // hidden flag `lps push` hands its steps. The environment points at the same test site (plain
 // HTTP, which a production client would refuse): the guard answers before any request is made,
@@ -113,4 +113,30 @@ test('the aggregate lps push on production outside CI is refused before any step
   expect(output(push)).toContain('--yes alone is not enough here')
 
   expect(await typeName(request, wp, slug)).toBe('E2E Before')
+})
+
+test('cpt rollback --yes on production outside CI is refused, and the post type keeps its last push', async ({
+  homeDir,
+  projectDir,
+  request,
+  runCli,
+  wp,
+}) => {
+  const slug = uniqueSlug('e2e')
+  declared = slug
+  writeCpt(projectDir, slug, 'E2E Before')
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+  writeCpt(projectDir, slug, 'E2E After')
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+  addProduction(homeDir)
+  // Rollback snapshots are stored per environment: hand the production environment the local
+  // ones, so the rollback finds a snapshot without a request and reaches the guard.
+  const snapshots = join(projectDir, '.loopress', 'snapshots', 'cpt')
+  cpSync(join(snapshots, 'local'), join(snapshots, 'production'), {recursive: true})
+
+  const refused = await runCli(['cpt', 'rollback', '--env', 'production', '--yes'], OUTSIDE_CI)
+
+  expect(refused.exitCode).not.toBe(0)
+  expect(output(refused)).toContain('--yes alone is not enough here')
+  expect(await typeName(request, wp, slug)).toBe('E2E After')
 })
