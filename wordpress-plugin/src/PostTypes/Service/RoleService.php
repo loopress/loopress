@@ -281,7 +281,8 @@ final class RoleService extends AbstractDeclaredTypeService
      */
     private function withoutGrants(array $role, array $previous): array
     {
-        $capabilities = Narrow::map($role['capabilities'] ?? []);
+        // Not Narrow::map(): it drops integer keys, which PHP gives a numeric capability name.
+        $capabilities = isset($role['capabilities']) && is_array($role['capabilities']) ? $role['capabilities'] : [];
         foreach ($previous as $capability => $before) {
             // Another plugin may have saved the capability for real since: only undo our own.
             if (($capabilities[$capability] ?? null) !== true) {

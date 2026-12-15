@@ -151,7 +151,7 @@ const BUILT_IN_ROLES = new Set(['administrator', 'author', 'contributor', 'edito
 function checkRoleArgs(args: DeclaredArgs, slug: string): void {
   if (BUILT_IN_ROLES.has(slug)) {
     const extra = Object.keys(args).find((key) => key !== 'grant')
-    if (extra) throw new Error(`"${extra}" is not allowed on a built-in role, only "grant" is: Loopress adds capabilities to ${slug}, it never replaces them`)
+    if (extra !== undefined) throw new Error(`"${extra}" is not allowed on a built-in role, only "grant" is: Loopress adds capabilities to ${slug}, it never replaces them`)
     if (!z.array(z.string().min(1)).safeParse(args.grant).success) {
       throw new Error('"grant" must be a list of capability names')
     }

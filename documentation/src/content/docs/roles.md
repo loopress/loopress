@@ -75,7 +75,7 @@ See [Custom Post Types](/custom-post-types/) for the post type side.
 
 - **Only what Loopress manages is pulled.** Roles created by a plugin are never written to `roles/`, and a built-in role is written only if it has grants. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
 - **A push never deletes a role** and never changes which users have it, and is refused if the role changed on WordPress since it was last read.
-- **`lps role rm` leaves users in place.** The stored role assignment remains, but the role is not shown in their profile. The removed role grants no capability until it's pushed again. Capabilities from other roles and direct grants still apply.
+- **`lps role rm` leaves users in place.** The stored role assignment remains, but a custom role is not shown in their profile and grants no capability until it's pushed again. Removing a built-in role's declaration only stops its additional Loopress grants: the native role and its capabilities remain. Capabilities from other roles and direct grants still apply.
 - **Every push and removal saves a snapshot**, so `lps role rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ### How the role is stored
@@ -96,7 +96,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps role push [path]` | Create or update each role from `roles/*.json`. Never deletes a role, never changes which users have it. Refused if the role changed on WordPress since it was last read. |
 | `lps role pull [path]` | Write the roles Loopress manages to `roles/<slug>.json`. Roles created by a plugin are never pulled, and a built-in role only with the grants Loopress manages. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps role list` | Every role on the site, where it comes from (Loopress, WordPress, a plugin) and how many users have it. |
-| `lps role rm <slug>` | Stop registering a Loopress role. The stored assignment remains, but the role is not shown in users' profiles. The removed role grants no capability until it's pushed again; capabilities from other roles and direct grants still apply. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps role rollback` puts it back. |
+| `lps role rm <slug>` | Stop registering a Loopress role. The stored assignment remains. A removed custom role is not shown in users' profiles and grants no capability until it's pushed again; removing a built-in role's declaration only stops its additional Loopress grants, the native role stays. Capabilities from other roles and direct grants still apply. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps role rollback` puts it back. |
 | `lps role diff [path]` | What differs between `roles/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only role`). |
 | `lps role rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 
