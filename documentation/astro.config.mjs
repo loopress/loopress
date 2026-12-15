@@ -137,7 +137,9 @@ export default defineConfig({
 							paths: ["blog/**"],
 						},
 					],
-					// llms-small.txt keeps the core loop and the CLI reference only
+					// llms-small.txt keeps the core loop and the CLI reference only. The MCP server page is
+					// left out: an MCP client already gets every tool's description from the server, and
+					// the page stays in the CLI reference set and llms-full.txt.
 					exclude: [
 						"account",
 						"acf",
@@ -164,6 +166,7 @@ export default defineConfig({
 						"releases",
 						"roles",
 						"cli/eject",
+						"cli/mcp",
 						"cli/status",
 						"safety",
 						"snippets",
