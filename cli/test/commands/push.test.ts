@@ -445,6 +445,24 @@ describe('push', () => {
       expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('hooks: hooks need Loopress Full on staging. Install Loopress Full.'))
     })
 
+    it('with --skip-unsupported on Light, skips a missing ACF the project declares and names what Light can do', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd, logs} = make({
+        argv: ['--skip-unsupported'],
+        capabilities: makeLightCapabilities({integrations: {acf: false}}),
+        localConfig: {plugins: {'advanced-custom-fields': '6.8.10'}},
+      })
+
+      const result = await cmd.run()
+
+      const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
+      // Light has no plugin push, so nothing earlier in the run activates ACF.
+      expect(ran).not.toContain('acf:push')
+      expect(ran).toContain('option:push')
+      expect(result.results).toContainEqual({label: 'ACF', reason: 'ACF is not active on staging', status: 'skipped'})
+      expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('ACF: ACF is not active on staging. Install and activate advanced-custom-fields (or secure-custom-fields) in wp-admin'))
+    })
+
     it('does not warn with --skip-unsupported when the site holds everything', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
       const {cmd, logs} = make({argv: ['--skip-unsupported']})

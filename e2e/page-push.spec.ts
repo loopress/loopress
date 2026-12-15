@@ -149,6 +149,17 @@ test("refuses a non-.html file in pages/ before any network call", async ({ proj
 	expect(listResult.stdout).not.toContain(slug);
 });
 
+test("refuses a template the active theme does not offer without creating the page", async ({ projectDir, requestUtils, runCli }) => {
+	writePage(projectDir, slug, "<!--\ntemplate: e2e-no-such-template\nstatus: publish\n-->\n<p>ok</p>");
+
+	const pushResult = await runCli(["page", "push"]);
+	expect(pushResult.exitCode).not.toBe(0);
+	expect(unwrap(pushResult.stderr)).toContain('Page template "e2e-no-such-template" is not offered by the active theme');
+
+	const live = await requestUtils.rest<WpPage[]>({ path: "/wp/v2/pages", params: { slug, status: "any" } });
+	expect(live).toEqual([]);
+});
+
 test("refuses a page that is in the trash and asks to restore it, without creating a second one", async ({
 	projectDir,
 	requestUtils,

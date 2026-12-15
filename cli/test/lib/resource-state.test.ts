@@ -817,6 +817,12 @@ describe('normalizeComposerState', () => {
     ['keeps a platform that is not an object', {config: {platform: 'x'}}, {config: {platform: 'x'}}],
     ['drops an empty config', {config: {}, name: 'a/b'}, {name: 'a/b'}],
     ['keeps a config that is not an object', {config: 'x'}, {config: 'x'}],
+    [
+      'drops the WordPress.org plugins and themes, like composer pull',
+      {require: {'acme/lib': '^1', 'wpackagist-plugin/advanced-custom-fields': '6.8.1'}, 'require-dev': {'wpackagist-theme/twentytwenty': '*'}},
+      {require: {'acme/lib': '^1'}, 'require-dev': {}},
+    ],
+    ['keeps a require that is not an object', {require: 'x'}, {require: 'x'}],
   ])('composer.json: %s', (_name, input, expected) => {
     expect(normalized('composer.json', input)).toBe(json(expected))
   })

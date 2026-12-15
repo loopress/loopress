@@ -35,6 +35,28 @@ type Alignment = {
 
 const BATCH_SIZE = 100
 
+// The site behind a home URL, whatever the scheme, the host's case or a trailing slash.
+function siteKey(home: string): string {
+  let url: URL
+  try {
+    url = new URL(home)
+  } catch {
+    return home
+  }
+
+  let path = url.pathname
+  while (path.endsWith('/')) path = path.slice(0, -1)
+  return `${url.host}${path}`.toLowerCase()
+}
+
+// Two environments reaching one WordPress (a proxy, http and https) answer the same home.
+function sameSite(a: string, b: string): boolean {
+  return siteKey(a) === siteKey(b)
+}
+
+// One page of the source's terms or posts, as the local site takes it, and its row count.
+type SourcePage = {count: number; rows: Record<string, unknown>}
+
 // Code goes up, content comes down: the content of <from> replaces the local environment's, IDs
 // unchanged, never the reverse and never into the repo. Not a `pull`: nothing is written to
 // local files. The target is always "local", so there is no --env (this.wp is the local site),
@@ -75,11 +97,19 @@ export default class Copy extends LoopressCommand {
     }
 
     const source = this.sourceWp(from)
+    const [info, localInfo] = await Promise.all([source.get<ContentInfo>('loopress/v1/content'), this.wp.get<ContentInfo>('loopress/v1/content')])
+    // The reset would empty the source itself, then copy nothing back from it.
+    if (sameSite(info.home, localInfo.home)) {
+      this.error(`"${from}" is the same site as "${this.siteConfig.name}" (${info.home}): there is nothing to copy. Point "${from}" at another site with \`lps project config\`.`)
+    }
+
     if (!this.dryRun) await this.confirmReplace(from)
 
     // Read before the reset: a failing read must not leave the local site emptied and unpushed.
     const alignment = await this.readAlignment(source, from)
-    const info = await source.get<ContentInfo>('loopress/v1/content')
+    this.log(`\n→ Reading terms and posts from ${from}...`)
+    const termPages = await this.read('terms', source)
+    const postPages = await this.read('posts', source)
 
     // The plugins go first: the push meets the source's active plugins (a snippet push needs its
     // plugin), so the check must see what they provide. Activating touches no content.
@@ -98,10 +128,10 @@ export default class Copy extends LoopressCommand {
       })
     }
 
-    this.log(`\n→ Copying terms from ${from}...`)
-    const terms = await this.copy('terms', source)
+    this.log(`→ Copying terms from ${from}...`)
+    const terms = await this.write('terms', termPages)
     this.log(`→ Copying posts from ${from}...`)
-    const posts = await this.copy('posts', source)
+    const posts = await this.write('posts', postPages)
 
     // After the import: activating a child theme creates its inherited Global Styles, which an
     // incoming post with the same ID would delete.
@@ -198,15 +228,22 @@ export default class Copy extends LoopressCommand {
     if (!isProceed) this.error('Aborted.')
   }
 
-  // Pages through the source, each page posted to the local site as is, then the next one.
-  private async copy(kind: 'posts' | 'terms', source: WpClient, after = 0): Promise<number> {
-    const page: ContentPage = await source.get<ContentPage>(`loopress/v1/content/${kind}?after=${after}&limit=${BATCH_SIZE}`)
-    const {next, ...rows} = page
-    const batch = rows[kind]
-    // The local site is already emptied: a page without its list must stop the copy, not count as 0.
-    if (!Array.isArray(batch)) this.error(`${kind} page after ${after} from the source has no "${kind}" list.`)
-    if (!this.dryRun) await this.wp.post(`loopress/v1/content/${kind}`, rows)
-    return next === null ? batch.length : batch.length + (await this.copy(kind, source, next))
+  // Every page of the source, read before the reset: a source failing halfway (network, timeout)
+  // must leave the local site whole. A page without its list stops here, not counted as 0.
+  private async read(kind: 'posts' | 'terms', source: WpClient): Promise<SourcePage[]> {
+    const pages: SourcePage[] = []
+    let after: null | number = 0
+    while (after !== null) {
+      // eslint-disable-next-line no-await-in-loop -- each page names the next one
+      const page: ContentPage = await source.get<ContentPage>(`loopress/v1/content/${kind}?after=${after}&limit=${BATCH_SIZE}`)
+      const {next, ...rows} = page
+      const batch = rows[kind]
+      if (!Array.isArray(batch)) this.error(`${kind} page after ${after} from the source has no "${kind}" list.`)
+      pages.push({count: batch.length, rows})
+      after = next
+    }
+
+    return pages
   }
 
   // Everything alignPlugins and alignTheme read. The local theme list only matters when the
@@ -231,5 +268,13 @@ export default class Copy extends LoopressCommand {
     const steps = siteSteps({capabilities, config: this.localConfig, dryRun: false, hasComposerJson, pluginPushSelected: true, skips: new Map()})
     const blockers = blockerLines(steps, this.siteConfig.name, Object.keys(this.localConfig.plugins ?? {}))
     if (blockers.length > 0) this.error(refusalMessage(blockers))
+  }
+
+  // Each page posted to the local site as read, in order. Returns how many rows they hold.
+  private async write(kind: 'posts' | 'terms', pages: SourcePage[]): Promise<number> {
+    await pMap(pages, async ({rows}) => {
+      if (!this.dryRun) await this.wp.post(`loopress/v1/content/${kind}`, rows)
+    }, {concurrency: 1})
+    return pages.reduce((total, {count}) => total + count, 0)
   }
 }

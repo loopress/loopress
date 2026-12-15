@@ -92,6 +92,11 @@ final class ContentController
             if (!is_string($home) || !is_string($uploads) || $home === '') {
                 throw new InvalidRequestException('Request body must include the source site\'s "home" and "uploadsUrl".');
             }
+            // The source being this very site (another environment reaching it through a proxy),
+            // the reset would empty it and the copy that follows would find nothing to bring back.
+            if ($this->siteKey($home) === $this->siteKey(home_url())) {
+                throw new InvalidRequestException('The source is this same site: nothing was reset. Copy the content from another site.');
+            }
 
             // logo and icon are optional: a CLI older than the logo copy sends neither, and the
             // local ones are kept.
@@ -100,6 +105,14 @@ final class ContentController
                 200,
             );
         }, self::STATUSES);
+    }
+
+    // http and https, a default port, a trailing slash or the host's case do not make another site.
+    private function siteKey(string $home): string
+    {
+        $withoutScheme = (string) preg_replace('#^https?://#i', '', $home);
+
+        return strtolower(rtrim((string) preg_replace('#^([^/]+):(?:80|443)(?=/|$)#', '$1', $withoutScheme), '/'));
     }
 
     /** @param callable(int, int): array<string, mixed> $export */

@@ -114,6 +114,7 @@ if (!class_exists('WP_Post')) {
         public string $post_status = 'draft';
         public string $post_title = '';
         public string $post_type = 'post';
+        public string $page_template = '';
 
         // Same as WordPress: copies the given object's properties.
         public function __construct(object $post)
