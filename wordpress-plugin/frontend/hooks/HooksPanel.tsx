@@ -46,8 +46,9 @@ export function HooksPanel() {
                         </td>
                         <td style={MONO}>
                             {asList(file.hooks).length > 0
-                                ? asList(file.hooks).map((binding) => (
-                                      <div key={bindingLabel(binding)}>
+                                ? asList(file.hooks).map((binding, index) => (
+                                      // eslint-disable-next-line @eslint-react/no-array-index-key -- a file can bind the same hook twice, the label alone is not unique
+                                      <div key={`${bindingLabel(binding)}:${index}`}>
                                           {bindingLabel(binding)}
                                           {binding.nextRun && (
                                               <span title={binding.nextRun} style={{ color: MUTED, fontFamily: 'inherit', marginLeft: 8 }}>
