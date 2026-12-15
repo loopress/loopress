@@ -127,7 +127,7 @@ function AcfSection() {
             staleTime: 30_000,
         })),
     });
-    const rows = results.flatMap((result, i) => asList(result.data).map((object) => ({ ...object, type: ACF_TYPES[i].label })));
+    const rows = results.flatMap((result, i) => asList(result.data).map((object) => ({ ...object, type: ACF_TYPES[i]?.label })));
     const failed = results.find((result) => result.isError);
     const off = notActive(failed?.error);
 

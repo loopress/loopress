@@ -15,16 +15,20 @@ export function useHashTab(tabNames: string[], fallback: string) {
         return tabNames.includes(fromHash) ? fromHash : fallback;
     });
 
+    // A stable string key: callers pass an array literal or constant, a new reference each render must not resubscribe.
+    const tabKey = tabNames.join('|');
+
     useEffect(() => {
+        const names = tabKey.split('|');
         const onHashChange = () => {
             const fromHash = currentHash();
-            if (tabNames.includes(fromHash)) {
+            if (names.includes(fromHash)) {
                 setActiveTab(fromHash);
             }
         };
         window.addEventListener('hashchange', onHashChange);
         return () => window.removeEventListener('hashchange', onHashChange);
-    }, [tabNames.join('|')]);
+    }, [tabKey]);
 
     return { activeTab };
 }

@@ -2,15 +2,16 @@ import { __ } from '@wordpress/i18n';
 
 // wp_get_environment_type() values. Production is red on purpose: it is the one environment
 // where a change made from wp-admin is a change made live.
+const PRODUCTION = { background: '#cc1818', label: __('Production', 'loopress') };
 const ENV_STYLES: Record<string, { background: string; label: string }> = {
-    production: { background: '#cc1818', label: __('Production', 'loopress') },
+    production: PRODUCTION,
     staging: { background: '#b45309', label: __('Staging', 'loopress') },
     development: { background: '#166534', label: __('Development', 'loopress') },
     local: { background: '#166534', label: __('Local', 'loopress') },
 };
 
 export function EnvironmentBadge({ environment }: Readonly<{ environment: string }>) {
-    const { background, label } = ENV_STYLES[environment] ?? ENV_STYLES.production;
+    const { background, label } = ENV_STYLES[environment] ?? PRODUCTION;
 
     return (
         <span

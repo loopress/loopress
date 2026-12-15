@@ -38,10 +38,11 @@ export function DependencyManagement() {
             });
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
+            // Fire and forget: the refetch runs in the background, the mutation does not wait for it.
+            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
             // A new package can bring a new advisory or platform issue: refresh the banners too.
-            queryClient.invalidateQueries({ queryKey: ['diagnostics'] });
-            queryClient.invalidateQueries({ queryKey: ['audit'] });
+            void queryClient.invalidateQueries({ queryKey: ['diagnostics'] });
+            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
     });
 

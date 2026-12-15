@@ -16,7 +16,7 @@ describe('AppShell', () => {
 
         const matches = container.querySelectorAll(HEADER_SELECTOR);
         expect(matches).toHaveLength(1);
-        expect(matches[0].querySelector('h1')).not.toBeNull();
-        expect(matches[0].querySelector('nav')).not.toBeNull();
+        expect(matches[0]?.querySelector('h1')).not.toBeNull();
+        expect(matches[0]?.querySelector('nav')).not.toBeNull();
     });
 });

@@ -43,5 +43,4 @@ function Button({ className, variant, size, asChild = false, ref, ...props }: Bu
 }
 Button.displayName = "Button";
 
-// eslint-disable-next-line react-refresh/only-export-components
 export { Button, buttonVariants };
