@@ -72,7 +72,13 @@ export default class Rm extends LoopressCommand {
       remove: async () => {
         await this.wp.delete(`${PAGES_ENDPOINT}/${slug}`)
         // Only once the site has trashed it: a failed call keeps the file, so a retry still has it.
-        await rm(join(dir, `${slug}.html`), {force: true})
+        // The page is trashed by now: a local failure must not cost the rollback snapshot.
+        try {
+          await rm(join(dir, `${slug}.html`), {force: true})
+        } catch (error) {
+          this.warn(`Page ${slug} is removed from the site, but ${slug}.html could not be deleted: ${error instanceof Error ? error.message : String(error)}`)
+        }
+
         return true
       },
     })
