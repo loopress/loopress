@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 class BrokenHooks
 {
-    public function title(int $postId): string
+    public function title(int $postId, string $label): string
     {
         // Wrong argument type (PHPStan) and an unescaped echo (PHPCS).
-        echo $_GET['name'];
+        echo $label;
 
         return get_the_title(array( $postId ));
     }
