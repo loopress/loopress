@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Menu\Service;
 
+use Loopress\Infrastructure\InvalidRequestException;
 use Loopress\Infrastructure\Narrow;
 use Loopress\Infrastructure\PostByPath;
 use Loopress\Infrastructure\Revision;
@@ -147,7 +148,7 @@ class MenuService
 
         foreach ($mapping as $location => $slug) {
             if (!array_key_exists($location, $registered)) {
-                throw new MenuException(esc_html(
+                throw new InvalidRequestException(esc_html(
                     "\"{$location}\" is not a registered nav menu location for the active theme.",
                 ));
             }
@@ -158,12 +159,12 @@ class MenuService
             }
 
             if (!is_string($slug) || $slug === '') {
-                throw new MenuException(esc_html("Location \"{$location}\" must map to a menu slug string or null."));
+                throw new InvalidRequestException(esc_html("Location \"{$location}\" must map to a menu slug string or null."));
             }
 
             $menu = wp_get_nav_menu_object($slug);
             if (!$menu instanceof \WP_Term) {
-                throw new MenuException(esc_html(
+                throw new InvalidRequestException(esc_html(
                     "No menu with slug \"{$slug}\" was found. Push the menu itself before assigning it to a location.",
                 ));
             }

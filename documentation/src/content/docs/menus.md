@@ -32,7 +32,7 @@ menus/
   menu-locations.json
 ```
 
-Each menu file holds `{ "slug", "name", "items", "warnings" }`. `items` is a tree (children nested under their parent, not a flat list with parent ids) for a readable git diff:
+Each menu file holds `{ "slug", "name", "items" }`. Any other key is refused: the file counts as a failed push (a misspelled `items` must never empty a menu). The one exception is `warnings`, which older pulls wrote: it is accepted and ignored. `items` is a tree (children nested under their parent, not a flat list with parent ids) for a readable git diff:
 
 ```json
 {
@@ -64,12 +64,11 @@ Each menu file holds `{ "slug", "name", "items", "warnings" }`. `items` is a tre
         }
       ]
     }
-  ],
-  "warnings": []
+  ]
 }
 ```
 
-`warnings` is diagnostic only, a dangling item whose target was deleted, an item type Loopress doesn't push (only `post_type`, `taxonomy`, and `custom` are supported), or an off-environment `custom` URL. It's never part of the tracked configuration and is ignored by `lps menu diff`.
+`lps menu push` prints a warning for a dangling item whose target was deleted, an item type Loopress doesn't push (only `post_type`, `taxonomy`, and `custom` are supported), or an off-environment `custom` URL. These warnings are never written to the file.
 
 `menu-locations.json` holds `{ "<location>": "<menu slug>" | null }` for every location the active theme registers:
 
@@ -87,7 +86,7 @@ Out of scope: legacy menu widgets, multisite, and guessing at an orphaned item w
 
 ## Behavior
 
-- **Pull mirrors the site.** Local menu files no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). `menu-locations.json` is a single file, so it is always overwritten in place. A theme that registers no locations gets no file, and `lps diff` reads a missing file like `{}`: locations are additive. On push, a location the active theme does not register (for example after a theme switch) is skipped with a warning and stays in the file.
+- **Pull mirrors the site.** Local menu files no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). `menu-locations.json` is a single file, so it is always overwritten in place. A theme that registers no locations gets no file, and `lps diff` reads a missing file like `{}`: locations are additive. On push, a location the active theme does not register (for example after a theme switch) is skipped with a warning and stays in the file; when none of the file's locations is registered, the push says the file was skipped, and `lps diff` compares only the locations the active theme registers. A location assigned to a menu that does not exist on the site is refused with an error naming the menu.
 - **A menu is one atomic unit, matched by its `slug`.** A menu file needs `items` (an intentionally empty menu is `"items": []`) and refuses any top-level key other than `slug`, `name`, `items` and `$schema`, so a typo like `itmes` fails the push (a dry run too, and `lps validate`) instead of emptying the menu. Pushing a menu replaces every one of its items on the target with a tree built from the file, since a menu item has no stable identity to diff against.
 - **Items are resolved by identity, not by id**: a `post_type` or `taxonomy` target by its slug, so the same file works on every environment.
 - **Off-site `custom` links warn, they don't fail.** A `custom` item whose absolute URL points at another domain than the target environment is a nudge to double check.
