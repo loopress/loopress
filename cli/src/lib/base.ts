@@ -491,6 +491,13 @@ export abstract class LoopressCommand extends Command {
     return resolveResourceDir('acf', this.localConfig, override)
   }
 
+<<<<<<< Updated upstream
+=======
+  protected resolveApiPath(override?: string): string {
+    return resolveResourceDir('route', this.localConfig, override)
+  }
+
+>>>>>>> Stashed changes
   protected resolveAppsPath(override?: string): string {
     return resolveResourceDir('apps', this.localConfig, override)
   }

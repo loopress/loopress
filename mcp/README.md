@@ -61,6 +61,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `snippet_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local snippet files to WordPress (also deletes site snippets not present locally, `noPrune` keeps them) |
 | `snippet_pull` | No | `env?`, `overwrite?`, `path?` | Pull snippets from WordPress into local files |
 | `snippet_list` | No | `env?` | List snippets currently on WordPress |
+<<<<<<< Updated upstream
 | `snippet_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one snippet from WordPress by id |
 | `snippet_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore snippets to the snapshot saved automatically before an earlier `snippet_push` (`list` shows what's available) |
 | `route_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local REST route files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
@@ -69,6 +70,16 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `route_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one REST route file from WordPress |
 | `route_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore REST route files to the snapshot saved automatically before an earlier `route_push` (`list` shows what's available) |
 | `hook_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local hook files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them). The result carries `warnings` for a restricting hook (`user_has_cap`, ...) declared without `onError: 'throw'` |
+=======
+| `snippet_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one snippet from WordPress by id |
+| `snippet_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore snippets to the snapshot saved automatically before an earlier `snippet_push` (`list` shows what's available) |
+| `route_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmToken?` | Push local REST route files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
+| `route_pull` | No | `env?`, `overwrite?`, `path?` | Pull REST route files from WordPress |
+| `route_list` | No | `env?` | List REST route files currently on WordPress (flags each route `public`) |
+| `route_rm` | Yes | `env?`, `slug`, `confirmToken?` | Remove one REST route file from WordPress |
+| `route_rollback` | Yes | `env?`, `path?`, `list?`, `to?`, `confirmToken?` | Restore REST route files to the snapshot saved automatically before an earlier `route_push` (`list` shows what's available) |
+| `hook_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmToken?` | Push local hook files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them) |
+>>>>>>> Stashed changes
 | `hook_pull` | No | `env?`, `overwrite?`, `path?` | Pull hook files from WordPress |
 | `hook_list` | No | `env?` | List hook files (WordPress actions, filters, and cron jobs) currently on WordPress |
 | `hook_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one hook file (action, filter, cron) from WordPress |

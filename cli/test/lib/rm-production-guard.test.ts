@@ -1,5 +1,9 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+<<<<<<< Updated upstream
+=======
+import ApiRm from '../../src/commands/route/rm.js'
+>>>>>>> Stashed changes
 import BlockRm from '../../src/commands/block/rm.js'
 import CptRm from '../../src/commands/cpt/rm.js'
 import ApiRm from '../../src/commands/route/rm.js'

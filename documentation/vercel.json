@@ -1,6 +1,7 @@
 {
   "redirects": [
     {
+<<<<<<< Updated upstream
       "source": "/theme-styles",
       "destination": "/themes/#global-styles",
       "permanent": true
@@ -31,6 +32,8 @@
       "permanent": true
     },
     {
+=======
+>>>>>>> Stashed changes
       "source": "/api",
       "destination": "/routes/",
       "permanent": true
@@ -82,7 +85,11 @@
     },
     {
       "source": "/cli/api",
+<<<<<<< Updated upstream
       "destination": "/routes/",
+=======
+      "destination": "/routes/cli/",
+>>>>>>> Stashed changes
       "permanent": true
     },
     {
@@ -112,7 +119,11 @@
     },
     {
       "source": "/wordpress-plugin/api",
+<<<<<<< Updated upstream
       "destination": "/routes/",
+=======
+      "destination": "/routes/admin-ui/",
+>>>>>>> Stashed changes
       "permanent": true
     },
     {

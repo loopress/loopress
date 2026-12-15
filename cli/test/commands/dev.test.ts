@@ -140,6 +140,10 @@ describe('dev', () => {
       const cmd = make()
       const {log} = silenceLogs(cmd)
       const changes = new Map([
+<<<<<<< Updated upstream
+=======
+        ['route', ['routes/ping.php']],
+>>>>>>> Stashed changes
         ['plugin', ['loopress.json']], // not in `targets` above
         ['route', ['routes/ping.php']],
       ])

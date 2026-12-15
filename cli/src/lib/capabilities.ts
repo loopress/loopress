@@ -90,7 +90,11 @@ function missingAcf(version: null | string | undefined): MissingIntegration {
 
 // The kinds of resource a site may be unable to hold. Every other kind needs nothing from it.
 const INTEGRATION_CHECKS: Partial<Record<ResourceDirKind, IntegrationCheck>> = {
+<<<<<<< Updated upstream
   acf: ({integrations}) => (integrations.acf ? undefined : missingAcf(integrations.acfVersion)),
+=======
+  acf: ({integrations}) => (integrations.acf ? undefined : {plugins: ['advanced-custom-fields'], reason: 'ACF is not active'}),
+>>>>>>> Stashed changes
   route: needsModule('api', 'REST routes'),
   block: needsModule('blocks', 'dynamic blocks'),
   blockCss: needsModule('pages', 'templates and parts'),

@@ -238,7 +238,14 @@ export function resourceRollbackCommand(
           this.siteConfig.name,
           '--yes',
           '--overwrite',
+<<<<<<< Updated upstream
           ])
+=======
+          // api and hook pushes mirror the repo by default: this temp dir only holds the files to
+          // restore, so pruning would delete every other file on the site.
+          ...(resource === 'route' || resource === 'hook' ? ['--no-prune'] : []),
+        ])
+>>>>>>> Stashed changes
       } finally {
         // A cleanup failure here must never hide a real error from the push above: warn about
         // it and let the original error (if any) keep propagating instead of being replaced.

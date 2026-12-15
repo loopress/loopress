@@ -34,7 +34,13 @@ export default function LightApp() {
             </div>
 
             <p style={{ color: MUTED, fontSize: 13, marginTop: 32 }}>
+<<<<<<< Updated upstream
                 {__('Loopress Full adds hooks, REST routes, dynamic blocks, single-page apps, static pages, block templates and patterns, snippets and Composer packages, free, from loopress.dev instead of wordpress.org.', 'loopress')}{' '}
+=======
+                Loopress Full adds hooks, REST routes, single-page apps, static pages, block
+                templates and patterns, snippets and Composer dependencies, free, from loopress.dev
+                instead of wordpress.org.{' '}
+>>>>>>> Stashed changes
                 <Button variant="link" href="https://docs.loopress.dev/wordpress-plugin/" target="_blank" rel="noreferrer">
                     {__('Get Loopress Full', 'loopress')}
                 </Button>

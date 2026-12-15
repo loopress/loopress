@@ -82,7 +82,11 @@ export default defineConfig({
 					description:
 						"Loopress puts the configuration and code of a WordPress site (hooks, REST routes, ACF, options, menus, themes, plugins) in Git: pull, diff, push and roll back with the lps CLI, on the site you already have.",
 					details:
+<<<<<<< Updated upstream
 						"Site: https://loopress.dev/. Sections of these docs: Start, Understand (concepts, safety, leaving Loopress), How-to (rollback, promote, CI), Resources (one guide per resource: hooks, routes, acf, options, menus, themes, plugins, ...), Reference (CLI, loopress.json, WordPress plugin), Cookbook (recipes) and Blog.",
+=======
+						"Site: https://loopress.dev/. Sections of these docs: Getting started, Concepts and Workflow (the core loop), CLI reference, resource guides (hooks, routes, acf, options, menus, themes, plugins, ...), CI, WordPress plugin, Cookbook (recipes) and Blog.",
+>>>>>>> Stashed changes
 					customSets: [
 						{
 							label: "Core concepts",
@@ -192,8 +196,32 @@ export default defineConfig({
 								{
 									label: "Start",
 									items: [
+<<<<<<< Updated upstream
 										{ label: "Getting Started", slug: "getting-started" },
 										{ label: "Take Over an Existing Site", slug: "existing-site" },
+=======
+										{ label: "Snippets", slug: "snippets" },
+										{ label: "Hooks", slug: "hooks" },
+										{
+											label: "REST Routes",
+											items: [
+												{ label: "Overview", slug: "routes" },
+												{ label: "CLI", slug: "routes/cli" },
+												{ label: "Writing REST Routes", slug: "routes/routes" },
+												{ label: "Admin UI", slug: "routes/admin-ui" },
+											],
+										},
+										{
+											label: "Single-Page Apps",
+											items: [
+												{ label: "Overview", slug: "apps" },
+												{ label: "CLI", slug: "apps/cli" },
+											],
+										},
+										{ label: "Static Pages", slug: "pages" },
+										{ label: "Block Patterns", slug: "block-patterns" },
+										{ label: "Dynamic Blocks", slug: "dynamic-blocks" },
+>>>>>>> Stashed changes
 									],
 								},
 								{

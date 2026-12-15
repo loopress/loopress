@@ -54,7 +54,11 @@ const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   pattern: 'patternDir',
   role: 'roleDir',
   route: 'routeDir',
+<<<<<<< Updated upstream
   snippets: 'snippetDir',
+=======
+  snippets: 'snippetsDir',
+>>>>>>> Stashed changes
   taxonomy: 'taxonomyDir',
   template: 'templateDir',
   themeStyles: 'themeStyleDir',
@@ -85,6 +89,7 @@ export function resolveRouteDir(localConfig: LoopressLocalConfig, rootDir: strin
   return RESOURCE_DIR_DEFAULTS.route
 }
 
+<<<<<<< Updated upstream
 // The directory loopress.json sets for a resource, if any. `snippetsDir` was renamed `snippetDir`:
 // it is still read when the new key is absent, with a warning. To remove at 1.0.
 export function configuredResourceDir(kind: ResourceDirKind, localConfig: LoopressLocalConfig): string | undefined {
@@ -98,6 +103,8 @@ export function configuredResourceDir(kind: ResourceDirKind, localConfig: Loopre
   return undefined
 }
 
+=======
+>>>>>>> Stashed changes
 // Resolves where a resource's files live: an explicit override wins, otherwise the
 // loopress.json `<kind>Dir` setting, otherwise the built-in default, all under `rootDir`.
 // Shared by every pull/push command (via LoopressCommand's resolve*Path helpers) and by
@@ -108,7 +115,12 @@ export function resolveResourceDir(kind: ResourceDirKind, localConfig: LoopressL
   const rootDir = localConfig.rootDir ?? '.'
   if (kind === 'route') return join(rootDir, resolveRouteDir(localConfig, rootDir))
 
+<<<<<<< Updated upstream
   return join(rootDir, configuredResourceDir(kind, localConfig) ?? RESOURCE_DIR_DEFAULTS[kind])
+=======
+  const configured = localConfig[CONFIG_KEY[kind]]
+  return join(rootDir, typeof configured === 'string' ? configured : RESOURCE_DIR_DEFAULTS[kind])
+>>>>>>> Stashed changes
 }
 
 // Whether the project uses a resource at all: its directory exists and holds something (an empty

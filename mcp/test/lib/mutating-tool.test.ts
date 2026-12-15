@@ -232,7 +232,11 @@ describe('runMutatingTool', () => {
 
     queued.push({data: {status: 'dry-run'}, ok: true})
     queued.push({data: {status: 'success'}, ok: true})
+<<<<<<< Updated upstream
     await runMutatingTool('route_push', ['route', 'push', 'attacker-controlled-path'], preview.confirmation)
+=======
+    await runMutatingTool('route_push', ['route', 'push', 'attacker-controlled-path'], preview.confirmToken)
+>>>>>>> Stashed changes
     const revalidationCwd = mockedRunLps.mock.calls[2][1]?.cwd
     const applyCwd = mockedRunLps.mock.calls[4][1]?.cwd
 
