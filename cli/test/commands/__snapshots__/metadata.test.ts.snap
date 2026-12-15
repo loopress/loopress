@@ -2146,7 +2146,8 @@ exports[`command metadata > option/add.ts 1`] = `
   "description": "Read a WordPress option by name and start tracking it locally. Run \`lps option list\` first to find the name: this copies a raw value across environments, verify it does not embed post/user IDs before pushing it elsewhere.",
   "examples": [
     "$ lps option add wpseo_titles",
-    "$ lps option add siteurl",
+    "$ lps option add siteurl blogdescription",
+    "$ lps option list --plugin woocommerce --json | jq -r '.[].name' | xargs lps option add",
   ],
   "flags": {
     "dry-run": {
@@ -2208,6 +2209,7 @@ exports[`command metadata > option/list.ts 1`] = `
   "examples": [
     "$ lps option list",
     "$ lps option list --no-core",
+    "$ lps option list --plugin woocommerce",
   ],
   "flags": {
     "no-core": {
@@ -2215,6 +2217,13 @@ exports[`command metadata > option/list.ts 1`] = `
       "description": "Exclude WordPress-native default options and the CORE column from the output, including --json",
       "parse": "[fn]",
       "type": "boolean",
+    },
+    "plugin": {
+      "description": "Only the options whose guessed source is this plugin slug (guesses marked "?" included)",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
     },
   },
   "hidden": undefined,
