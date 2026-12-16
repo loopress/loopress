@@ -258,8 +258,14 @@ final class AppsController
         // N-1 grace: a lazy chunk referenced by the build we are replacing must keep resolving
         // for visitors who already loaded its index.html. Keep exactly the previous
         // generation's files, drop anything older.
+        // Recommitting the build already live (an older CLI, a settings-only change) is not a new
+        // generation: it keeps the grace files it had instead of demoting itself to "previous".
         $previous      = $this->store->get($name);
         $previousFiles = $previous['files'] ?? null;
+        if ($previous !== null && $this->sameFiles($previousFiles, $manifest['files'])) {
+            $previous = ['files' => $previous['previousManifest'] ?? []];
+            $previousFiles = $previous['files'];
+        }
         try {
             $crossOriginApplied = $this->directory->writeCrossOriginPolicy($name, $manifest['crossOrigin']);
         } catch (\InvalidArgumentException $e) {
@@ -330,6 +336,30 @@ final class AppsController
 
             return new WP_REST_Response(['name' => $name, 'deleted' => true], 200);
         });
+    }
+
+    /**
+     * @param array<int, array{path: string, sha256: string, size: int}> $files
+     */
+    private function sameFiles(mixed $stored, array $files): bool
+    {
+        if (!is_array($stored) || count($stored) !== count($files)) {
+            return false;
+        }
+        $hashes = [];
+        foreach ($stored as $file) {
+            if (!is_array($file)) {
+                return false;
+            }
+            $hashes[Narrow::string($file['path'] ?? '')] = Narrow::string($file['sha256'] ?? '');
+        }
+        foreach ($files as $file) {
+            if (($hashes[$file['path']] ?? null) !== $file['sha256']) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

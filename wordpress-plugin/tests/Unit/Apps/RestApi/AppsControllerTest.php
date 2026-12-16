@@ -364,6 +364,41 @@ class AppsControllerTest extends TestCase
         $this->assertContains('assets/ancient.js', self::arrayAt($response->data, 'removed'));
     }
 
+    public function test_recommitting_the_live_build_keeps_its_grace_files(): void
+    {
+        $files = [['path' => 'assets/new.js', 'sha256' => self::HASH_JS, 'size' => 10]];
+        $body  = [
+            'buildId'       => '9f2a1c7b4e10',
+            'routing'       => 'hash',
+            'mountSelector' => '#loopress-app-search',
+            'entry'         => ['scripts' => ['assets/new.js'], 'styles' => []],
+            'files'         => $files,
+        ];
+        $older = [['path' => 'assets/old.js', 'sha256' => str_repeat('7', 64), 'size' => 8]];
+
+        $this->directory->method('listAssets')->with('search')->willReturn([
+            'assets/new.js' => ['sha256' => self::HASH_JS, 'size' => 10],
+            'assets/old.js' => ['sha256' => str_repeat('7', 64), 'size' => 8],
+        ]);
+        // The live build is this same one: the build before it keeps its grace files.
+        $this->store->method('get')->with('search')->willReturn(['files' => $files, 'previousManifest' => $older]);
+        $stored = [];
+        $this->store->method('put')->willReturnCallback(
+            static function (string $name, array $record) use (&$stored): void {
+                $stored = $record;
+            }
+        );
+        $this->directory->expects($this->never())->method('removeAsset');
+
+        $request = RestRequest::with($body);
+        $request->set_param('name', 'search');
+
+        $response = $this->controller->commit($request);
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame($older, $stored['previousManifest'] ?? null);
+    }
+
     // ── delete_app ──────────────────────────────────────────────────────────
 
     public function test_delete_app_returns_404_when_the_app_is_unknown(): void

@@ -77,6 +77,30 @@ describe('template push', () => {
     })
   })
 
+  it('writes nothing when the child theme on the site already holds every file', async () => {
+    writeFileSync(join(dir, 'theme', 'templates', 'single.html'), '<!-- wp:post-content /-->')
+    const put = vi.fn().mockResolvedValue(child)
+    const cmd = makeCommand(put)
+    cmd.wpClient.get = vi.fn().mockResolvedValue({...child, css: {}, templates: [{html: '<!-- wp:post-content /-->', slug: 'single'}]})
+
+    const result = await cmd.run()
+
+    expect(put).not.toHaveBeenCalled()
+    expect(cmd.wpClient.post).not.toHaveBeenCalledWith('loopress/v1/snapshots', expect.anything())
+    expect(result).toMatchObject({status: 'success', stylesheet: 'twentytwentyfive-loopress'})
+  })
+
+  it('writes the child theme when a template changed', async () => {
+    writeFileSync(join(dir, 'theme', 'templates', 'single.html'), '<!-- wp:post-content /-->')
+    const put = vi.fn().mockResolvedValue(child)
+    const cmd = makeCommand(put)
+    cmd.wpClient.get = vi.fn().mockResolvedValue({...child, css: {}, templates: [{html: '<!-- wp:post-title /-->', slug: 'single'}]})
+
+    await cmd.run()
+
+    expect(put).toHaveBeenCalledTimes(1)
+  })
+
   describe('with an exclude for this environment in loopress.json', () => {
     const exclude = (): void => {
       activateExclusions({config: {environments: {local: {exclude: ['theme/templates/*-games.html']}}, rootDir: dir}, cwd: dir, envName: 'local', honors: true})

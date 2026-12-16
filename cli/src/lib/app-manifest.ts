@@ -132,6 +132,22 @@ export function diffFiles(local: AppFile[], remote: AppFile[]): AppFile[] {
   return local.filter((file) => remoteByPath.get(file.path) !== file.sha256)
 }
 
+// The site's committed build is already this one: same files, same entry and settings. Its
+// commit would write nothing new but would demote that build to "previous" and delete the
+// grace files of the one before it, so the push skips it.
+export function isCommitted(local: AppManifest, remote: Partial<AppManifest> & {crossOrigin?: null | string} | undefined): boolean {
+  if (!remote?.files) return false
+  return (
+    remote.buildId === local.buildId &&
+    remote.routing === local.routing &&
+    remote.mountSelector === local.mountSelector &&
+    (remote.crossOrigin ?? undefined) === local.crossOrigin &&
+    JSON.stringify(remote.entry) === JSON.stringify(local.entry) &&
+    remote.files.length === local.files.length &&
+    diffFiles(local.files, remote.files).length === 0
+  )
+}
+
 export function parseAppConfig(raw: string, appDir: string): AppConfigFile {
   let parsed: unknown
   try {

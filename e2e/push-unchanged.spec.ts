@@ -102,3 +102,75 @@ test("a second page push leaves the page untouched, and lps push says everything
 	expect(push.stdout).toContain("Nothing to push, everything is in sync.");
 	expect(await read()).toEqual(before);
 });
+
+function hookSource(className: string, value: string): string {
+	return `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${className}\n{\n    public const VALUE = '${value}';\n}\n`;
+}
+
+test("a hook push sends only the changed file, and a no-op push keeps rollback's target", async ({
+	projectDir,
+	request,
+	runCli,
+	wp,
+}) => {
+	const stamp = Date.now();
+	const hooksDir = join(projectDir, "hooks");
+	mkdirSync(hooksDir, { recursive: true });
+	const changing = `e2e-unchanged-a-${stamp}`;
+	const steady = `e2e-unchanged-b-${stamp}`;
+	writeFileSync(join(hooksDir, `${changing}.php`), hookSource(`E2eUnchangedA${stamp}`, "A"));
+	writeFileSync(join(hooksDir, `${steady}.php`), hookSource(`E2eUnchangedB${stamp}`, "same"));
+	const readHooks = async (): Promise<Array<{ content: string; filename: string }>> =>
+		(await restGet(request, wp, "loopress/v1/hook-files")).json();
+
+	try {
+		expect((await runCli(["hook", "push", "--overwrite"])).exitCode).toBe(0);
+
+		writeFileSync(join(hooksDir, `${changing}.php`), hookSource(`E2eUnchangedA${stamp}`, "B"));
+		const second = await runCli(["hook", "push", "--json"]);
+		expect(second.exitCode, output(second)).toBe(0);
+		expect(JSON.parse(second.stdout)).toMatchObject({ pushed: [changing] });
+		const snapshots = snapshotCount(projectDir, "hook");
+
+		const third = await runCli(["hook", "push"]);
+		expect(third.exitCode, output(third)).toBe(0);
+		expect(third.stdout).toContain("hooks: 2 unchanged");
+		expect(third.stdout).toContain("All hooks already up to date.");
+		expect(snapshotCount(projectDir, "hook")).toBe(snapshots);
+
+		const rollback = await runCli(["hook", "rollback", "--yes"]);
+		expect(rollback.exitCode, output(rollback)).toBe(0);
+		const hooks = await readHooks();
+		expect(hooks.find((hook) => hook.filename === changing)?.content).toContain("'A'");
+	} finally {
+		for (const filename of [changing, steady]) await restDelete(request, wp, `loopress/v1/hook-files/${filename}`);
+	}
+});
+
+test("a second app push neither uploads nor commits", async ({ projectDir, request, runCli, wp }) => {
+	const app = `e2e-unchanged-${Date.now()}`;
+	const dist = join(projectDir, "apps", app, "dist", "assets");
+	mkdirSync(dist, { recursive: true });
+	writeFileSync(join(projectDir, "apps", app, "loopress.app.json"), "{}\n");
+	writeFileSync(join(dist, "index-abc.js"), "export const v = 1");
+	writeFileSync(
+		join(projectDir, "apps", app, "dist", "index.html"),
+		'<!doctype html><html><head><script type="module" src="/assets/index-abc.js"></script></head><body></body></html>\n',
+	);
+
+	try {
+		const first = await runCli(["app", "push", app, "--no-build"]);
+		expect(first.exitCode, output(first)).toBe(0);
+		const snapshots = snapshotCount(projectDir, "app");
+		const before = await (await restGet(request, wp, "loopress/v1/apps")).json();
+
+		const second = await runCli(["app", "push", app, "--no-build"]);
+		expect(second.exitCode, output(second)).toBe(0);
+		expect(second.stdout).toContain("All apps already up to date.");
+		expect(snapshotCount(projectDir, "app")).toBe(snapshots);
+		// deployedAt is only rewritten by a commit.
+		expect(await (await restGet(request, wp, "loopress/v1/apps")).json()).toEqual(before);
+	} finally {
+		await restDelete(request, wp, `loopress/v1/apps/${app}`);
+	}
+});

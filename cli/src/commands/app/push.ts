@@ -10,6 +10,7 @@ import {
   type AppFile,
   type AppManifest,
   diffFiles,
+  isCommitted,
   loadAppManifest,
 } from '../../lib/app-manifest.js'
 import {APP_RESOURCE, APP_SNAPSHOT_MAX_BYTES, type AppBundle, type AppBundles, appSnapshotPayload, appsState, megabytes, readBundle, replacedBundle} from '../../lib/app-snapshot.js'
@@ -98,7 +99,7 @@ export default class Push extends PushCommand {
     if (this.dryRun) return {pushed, status: 'dry-run'}
 
     await this.recordSuccess()
-    this.log('All apps pushed.')
+    this.log(this.inSync ? 'All apps already up to date.' : 'All apps pushed.')
     return {pushed, status: 'success'}
   }
 
@@ -184,13 +185,14 @@ export default class Push extends PushCommand {
       this.reportTaskFailure(`${dirName}: ${errorMessage(error)}`, error, task)
     }
 
-    const remote = await this.remoteFiles(manifest.name)
-    const changed = diffFiles(manifest.files, remote)
+    const remote = await this.remoteManifest(manifest.name)
+    const changed = diffFiles(manifest.files, remote?.files ?? [])
+    const upToDate = isCommitted(manifest, remote)
 
     if (this.dryRun) {
       if (task) {
         task.output =
-          changed.length === 0
+          upToDate
             ? `[dry-run] ${manifest.name}: up to date (build ${manifest.buildId})`
             : `[dry-run] ${manifest.name}: would upload ${pluralize(changed.length, 'file')}, then commit build ${manifest.buildId}`
       }
@@ -198,6 +200,14 @@ export default class Push extends PushCommand {
       return undefined
     }
 
+    // Nothing to send: no upload, no commit, no rollback snapshot for this app.
+    if (upToDate) {
+      this.countPush(0, 1)
+      if (task) task.output = `${manifest.name}: already up to date (build ${manifest.buildId})`
+      return {buildId: manifest.buildId, name: manifest.name, uploaded: 0}
+    }
+
+    this.countPush(1)
     await this.keepReplaced(distDir, manifest, task)
 
     await pMap(changed, async (file, index) => {
@@ -215,12 +225,7 @@ export default class Push extends PushCommand {
     this.warnIfCrossOriginIgnored(manifest, committed)
     await this.keepBundle(distDir, manifest)
 
-    if (task) {
-      task.output =
-        changed.length === 0
-          ? `${manifest.name}: already up to date (build ${manifest.buildId})`
-          : `${manifest.name}: uploaded ${pluralize(changed.length, 'file')}, committed build ${manifest.buildId}`
-    }
+    if (task) task.output = `${manifest.name}: uploaded ${pluralize(changed.length, 'file')}, committed build ${manifest.buildId}`
 
     return {buildId: manifest.buildId, name: manifest.name, uploaded: changed.length}
   }
@@ -236,12 +241,11 @@ export default class Push extends PushCommand {
     }
   }
 
-  private async remoteFiles(name: string): Promise<AppFile[]> {
+  private async remoteManifest(name: string): Promise<(Partial<AppManifest> & {crossOrigin?: null | string}) | undefined> {
     try {
-      const remote = await this.wp.get<{files?: AppFile[]}>(`loopress/v1/apps/${name}/manifest`)
-      return remote.files ?? []
+      return await this.wp.get<Partial<AppManifest> & {crossOrigin?: null | string}>(`loopress/v1/apps/${name}/manifest`)
     } catch (error) {
-      if (isNotFoundError(error)) return []
+      if (isNotFoundError(error)) return undefined
       throw error
     }
   }

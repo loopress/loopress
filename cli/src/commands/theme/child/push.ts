@@ -18,6 +18,9 @@ import {bundleThemeCss, type ThemeCss} from '../../../utils/theme-css.js'
 // The site's CSS is only known to a plugin that reports it (ChildTheme.css): `unknown` otherwise.
 type CssChange = {id: string; status: 'unknown' | PushChange['status']}
 
+type KeptFiles = {parts: Part[]; templates: Template[]}
+type LocalChildTheme = {css: ThemeCss; parts: Part[]; templates: Template[]}
+
 type PushResult = {
   active?: boolean
   blockStyles: string[]
@@ -85,7 +88,7 @@ export default class Push extends PushCommand {
     const kept = await this.keptFromSite(templatesPath, partsPath, templates, parts)
 
     if (this.dryRun) {
-      const changes = await this.previewChildTheme(templates, parts, css, kept)
+      const changes = childThemeChanges(await this.readChildTheme(), {css, parts, templates}, kept)
       logChanges((message) => { this.log(message); }, changes.templates, 'templates/')
       logChanges((message) => { this.log(message); }, changes.parts, 'parts/')
       logChanges((message) => { this.log(message); }, changes.css, 'css/')
@@ -97,11 +100,8 @@ export default class Push extends PushCommand {
       return {...names, changes, status: 'dry-run'}
     }
 
-    const before = await this.childThemeBeforePush()
-    const child = await this.wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, {...css, parts: [...parts, ...kept.parts], templates: [...templates, ...kept.templates]})
-    await this.writeChildThemeSnapshot(before, child, css)
+    const child = await this.writeChildTheme({css, parts, templates}, kept)
     await this.recordSuccess()
-    this.log(`Child theme ${child.stylesheet} written.`)
 
     // Activated only when the project asks for it: a theme switch changes every per-theme setting.
     let {active} = child
@@ -167,34 +167,31 @@ export default class Push extends PushCommand {
     }
   }
 
-  // Same read and same refusal as previewRemote, one GET for templates, parts and CSS. Kept
-  // files are held back, they are neither changes nor removals.
-  private async previewChildTheme(
-    templates: Template[],
-    parts: Part[],
-    css: ThemeCss,
-    kept: {parts: Part[]; templates: Template[]},
-  ): Promise<NonNullable<PushResult['changes']>> {
-    const child = await this.readChildTheme()
-
-    const localCss: ResourceState = new Map([...cssHashState(css)].map(([id, hash]) => [id.slice('css/'.length), hash]))
-    const cssChanges: CssChange[] = child.css
-      ? pushChanges(localCss, new Map(Object.entries(child.css)), {mirror: true})
-      : localCss.keys().toArray().toSorted((a, b) => a.localeCompare(b)).map((id) => ({id, status: 'unknown'}))
-
-    return {
-      css: cssChanges,
-      parts: withoutKept(pushChanges(bySlug([...parts, ...kept.parts]), bySlug(child.parts), {mirror: true}), kept.parts),
-      templates: withoutKept(pushChanges(bySlug([...templates, ...kept.templates]), bySlug(child.templates), {mirror: true}), kept.templates),
-    }
-  }
-
+  // Same read and same refusal as previewRemote, one GET for templates, parts and CSS.
   private async readChildTheme(): Promise<ChildTheme> {
     try {
       return await this.wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
     } catch (error) {
       this.error(`The site would refuse this push: ${errorMessage(error)}`)
     }
+  }
+
+  // Writes the child theme and its rollback snapshot, unless the site's child theme already holds
+  // every file as it is here (the dry run's comparison). CSS the site cannot hash counts as changed.
+  private async writeChildTheme(local: LocalChildTheme, kept: KeptFiles): Promise<ChildTheme> {
+    const before = await this.childThemeBeforePush()
+    if (before?.exists && before.css !== undefined && isUpToDate(childThemeChanges(before, local, kept))) {
+      this.countPush(0, 1)
+      this.log(`Child theme ${before.stylesheet} already up to date.`)
+      return before
+    }
+
+    const {css, parts, templates} = local
+    const child = await this.wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, {...css, parts: [...parts, ...kept.parts], templates: [...templates, ...kept.templates]})
+    this.countPush(1)
+    await this.writeChildThemeSnapshot(before, child, css)
+    this.log(`Child theme ${child.stylesheet} written.`)
+    return child
   }
 
   // `lps theme child rollback`'s restore point. The site only reports hashes of the CSS, so the
@@ -227,6 +224,25 @@ export default class Push extends PushCommand {
       this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
     }
   }
+}
+
+// The site's child theme against the project, file by file. Kept files are held back, they are
+// neither changes nor removals.
+function childThemeChanges(child: ChildTheme, {css, parts, templates}: LocalChildTheme, kept: KeptFiles): NonNullable<PushResult['changes']> {
+  const localCss: ResourceState = new Map([...cssHashState(css)].map(([id, hash]) => [id.slice('css/'.length), hash]))
+  const cssChanges: CssChange[] = child.css
+    ? pushChanges(localCss, new Map(Object.entries(child.css)), {mirror: true})
+    : localCss.keys().toArray().toSorted((a, b) => a.localeCompare(b)).map((id) => ({id, status: 'unknown'}))
+
+  return {
+    css: cssChanges,
+    parts: withoutKept(pushChanges(bySlug([...parts, ...kept.parts]), bySlug(child.parts), {mirror: true}), kept.parts),
+    templates: withoutKept(pushChanges(bySlug([...templates, ...kept.templates]), bySlug(child.templates), {mirror: true}), kept.templates),
+  }
+}
+
+function isUpToDate(changes: NonNullable<PushResult['changes']>): boolean {
+  return [...changes.css, ...changes.parts, ...changes.templates].every((change) => change.status === 'unchanged')
 }
 
 function bySlug(files: Array<Part | Template>): ResourceState {

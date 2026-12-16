@@ -279,6 +279,33 @@ describe('hook push', () => {
       expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({files: [expectedFile]}))
     })
 
+    it('leaves out of the batch the files the site already holds as they are', async () => {
+      const same = '<?php\n\ndeclare(strict_types=1);\n\nfinal class Same {}\n'
+      writeFileSync(join(dir, 'same.php'), same)
+      writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
+      const {cmd, get, logs, post} = make([dir])
+      get.mockResolvedValue([{content: same, filename: 'same'}, {content: '<?php\n\ndeclare(strict_types=1);\n\nfinal class Old {}\n', filename: 'hello'}])
+
+      await cmd.run()
+
+      expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({files: [expect.objectContaining({filename: 'hello'})]}))
+      expect(logs.log).toHaveBeenCalledWith('hooks: 1 unchanged')
+      expect(logs.log).toHaveBeenCalledWith('All hooks pushed.')
+    })
+
+    it('sends no request when every file is already on the site', async () => {
+      const same = '<?php\n\ndeclare(strict_types=1);\n\nfinal class Same {}\n'
+      writeFileSync(join(dir, 'same.php'), same)
+      const {cmd, get, logs, post} = make([dir])
+      get.mockResolvedValue([{content: same, filename: 'same'}])
+
+      const result = await cmd.run()
+
+      expect(post).not.toHaveBeenCalled()
+      expect(logs.log).toHaveBeenCalledWith('All hooks already up to date.')
+      expect(result).toEqual({pruned: [], pushed: [], status: 'success'})
+    })
+
     it('stops before any write when the remote state cannot be read', async () => {
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
       const {cmd, get, post} = make([dir])

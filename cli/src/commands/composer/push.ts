@@ -1,19 +1,22 @@
 import {Flags} from '@oclif/core'
 import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
-import {join} from 'node:path'
+import {join, resolve} from 'node:path'
 
+import {compareStates, isEmptyDiff, type ResourceState} from '../../lib/diff-state.js'
 import {confirmUninstall} from '../../lib/interactive.js'
 import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT, type LibraryCollision} from '../../lib/library-collisions.js'
 import {composerProvider} from '../../lib/lockfile-rollback.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {PushCommand} from '../../lib/push-command.js'
+import {composerLocalState, normalizeComposerState} from '../../lib/resource-state.js'
 import {isLocalEnvironment, isTimeoutError} from '../../lib/wp-client.js'
 import {assertNoWpackagist, composerIntent, type ComposerJson, droppedLibraries, parseComposerJson, requireToInstall, siteLibraryCount} from '../../utils/composer.js'
 import {
   type LockDriftEntry,
   parseCollisions,
   SYNC_TIMEOUT_MS,
+  type SyncIntent,
   type SyncResponse,
 } from '../../utils/plugin-sync.js'
 import {pluralize} from '../../utils/pluralize.js'
@@ -75,27 +78,18 @@ export default class ComposerPush extends PushCommand {
     const removed = this.planRemovals(beforeState?.get('composer.json'), parsed, includeDev)
     if (this.dryRun) return {collisions: [], hasLock, lockDrift: [], packageCount, removed, status: 'dry-run'}
 
+    // The site already has this composer.json and composer.lock (the `lps diff` comparison):
+    // running Composer again would only reinstall the same packages. --force still runs it, to
+    // take over what was installed outside Loopress.
+    if (await this.alreadyOnSite(beforeState, force)) {
+      await this.recordSuccess()
+      return {collisions: [], hasLock, lockDrift: [], packageCount, removed, status: 'success'}
+    }
+
     if (!(await confirmUninstall(removed, this.yes))) this.error('Aborted.')
     this.log('Running Composer on the server, this can take a few minutes...')
 
-    let response: SyncResponse
-    try {
-      response = await this.wp.post<SyncResponse>(
-        'loopress/v1/composer/sync',
-        {force, intent, lock},
-        {timeoutMs: SYNC_TIMEOUT_MS},
-      )
-    } catch (error) {
-      if (parseCollisions(error)) {
-        this.error('Plugins or themes are installed outside Loopress. Re-run with --force to take them over.')
-      }
-
-      if (isTimeoutError(error)) {
-        this.error(`${errorMessage(error)} The Composer run may still be in progress on the server.`)
-      }
-
-      throw error
-    }
+    const response = await this.runComposer({force, intent, lock})
 
     if (response.output.trim()) this.log(response.output.trim())
     this.log('Composer run completed on the server.')
@@ -111,6 +105,31 @@ export default class ComposerPush extends PushCommand {
     await this.recordSuccess()
 
     return {collisions, hasLock, lockDrift, packageCount, removed, status: 'success'}
+  }
+
+  // Counts the step as written or in sync. Best effort: a local file that cannot be read only
+  // costs a Composer run.
+  private async alreadyOnSite(siteState: ResourceState | undefined, force: boolean): Promise<boolean> {
+    let inSync = false
+    if (!force && siteState) {
+      try {
+        const root = resolve(process.cwd(), this.rootDir)
+        const local = normalizeComposerState(await composerLocalState(root))
+        const site = normalizeComposerState(siteState)
+        inSync = isEmptyDiff(compareStates(site, local, {left: 'site', right: 'local'}))
+      } catch {
+        inSync = false
+      }
+    }
+
+    if (inSync) {
+      this.countPush(0, 1)
+      this.log('composer.json and composer.lock already match the site, Composer not run.')
+    } else {
+      this.countPush(1)
+    }
+
+    return inSync
   }
 
   // What this push removes from the site, read from its composer.json (a read, so the dry run
@@ -158,5 +177,26 @@ export default class ComposerPush extends PushCommand {
     }
 
     this.log('Run `lps composer pull` to update your local composer.json and composer.lock.')
+  }
+
+  // Composer runs on the server; a collision or a timeout gets its own message.
+  private async runComposer(body: {force: boolean; intent: SyncIntent; lock: null | string}): Promise<SyncResponse> {
+    try {
+      return await this.wp.post<SyncResponse>(
+        'loopress/v1/composer/sync',
+        body,
+        {timeoutMs: SYNC_TIMEOUT_MS},
+      )
+    } catch (error) {
+      if (parseCollisions(error)) {
+        this.error('Plugins or themes are installed outside Loopress. Re-run with --force to take them over.')
+      }
+
+      if (isTimeoutError(error)) {
+        this.error(`${errorMessage(error)} The Composer run may still be in progress on the server.`)
+      }
+
+      throw error
+    }
   }
 }
