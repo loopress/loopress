@@ -187,7 +187,8 @@ export default class Push extends PushCommand {
     }
 
     const remote = await this.remoteManifest(manifest.name)
-    const changed = diffFiles(manifest.files, remote?.files ?? [])
+    // A site whose files no longer match their stored hashes gets every file again.
+    const changed = remote?.intact === false ? manifest.files : diffFiles(manifest.files, remote?.files ?? [])
     const upToDate = isCommitted(manifest, remote)
 
     if (this.dryRun) {

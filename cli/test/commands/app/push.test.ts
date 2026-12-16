@@ -198,7 +198,7 @@ describe('app push', () => {
       internals.wpClient.get.mockRejectedValueOnce(notFound)
       await internals.pushApp(appDir, 'search')
       const committed = internals.wpClient.post.mock.calls[0]?.[1] as {files: AppFile[]}
-      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null})
+      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null, intact: true})
       internals.dryRun = true
       const task = {output: ''}
 
@@ -234,6 +234,20 @@ describe('app push', () => {
       expect((internals as unknown as {failedCount: number}).failedCount).toBe(1)
     })
 
+    it('uploads every file again when the site says its files no longer match', async () => {
+      const appDir = scaffoldApp(dir, 'search')
+      const {internals} = makeCmd()
+      internals.wpClient.get.mockRejectedValueOnce(notFound)
+      await internals.pushApp(appDir, 'search')
+      const committed = internals.wpClient.post.mock.calls[0]?.[1] as {files: AppFile[]}
+      internals.wpClient.put.mockClear()
+      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null, intact: false})
+
+      await internals.pushApp(appDir, 'search')
+
+      expect(internals.wpClient.put).toHaveBeenCalledTimes(committed.files.length)
+    })
+
     it('neither uploads nor commits when the site already runs this build', async () => {
       const appDir = scaffoldApp(dir, 'search')
       const {internals} = makeCmd()
@@ -243,7 +257,7 @@ describe('app push', () => {
       const committed = internals.wpClient.post.mock.calls[0]?.[1] as {files: AppFile[]}
       internals.wpClient.put.mockClear()
       internals.wpClient.post.mockClear()
-      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null})
+      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null, intact: true})
 
       const task = {output: ''}
       const result = await internals.pushApp(appDir, 'search', task)
