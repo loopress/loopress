@@ -256,3 +256,71 @@ test.describe('no active form plugin', () => {
     expect(response.status()).toBe(409)
   })
 })
+
+// A create on a site whose ids differ from the repo's: the id the site hands out can be the one
+// another local file claims. That file must not be taken for the form just created (data loss).
+test('two forms whose ids differ from the site both survive a push and a push --overwrite', async ({
+  projectDir,
+  request,
+  runCli,
+  wp,
+}) => {
+  const formsDir = join(projectDir, 'forms')
+  // WordPress may skip ids between two creates: two probes give the step, hence the next id.
+  const createProbe = async (): Promise<number> => {
+    const probe = await request.post(`${wp.url}/wp-json/loopress/v1/forms`, {
+      data: {settings: {form_title: `E2E form probe ${Date.now()}`}},
+      headers: {Authorization: authHeader(wp)},
+    })
+    expect(probe.ok()).toBe(true)
+    return ((await probe.json()) as {id: number}).id
+  }
+
+  const firstProbe = await createProbe()
+  const secondProbe = await createProbe()
+  const nextId = secondProbe + (secondProbe - firstProbe)
+
+  const stamp = Date.now()
+  const french = `E2E formulaire ${stamp}`
+  const english = `E2E enquiry ${stamp}`
+  mkdirSync(formsDir, {recursive: true})
+  // The first file is created (its id is unknown here) and most likely gets nextId,
+  // which the second file claims.
+  writeFileSync(join(formsDir, '1-a.json'), JSON.stringify({id: 987654, settings: {form_title: french}}))
+  writeFileSync(join(formsDir, '2-b.json'), JSON.stringify({id: nextId, settings: {form_title: english}}))
+
+  const check = async (): Promise<void> => {
+    const files = readdirSync(formsDir).filter((name) => name.endsWith('.json'))
+    expect(files).toHaveLength(2)
+    const ids = files.map((name) => (JSON.parse(readFileSync(join(formsDir, name), 'utf8')) as {id: number}).id)
+    expect(new Set(ids).size).toBe(2)
+    const titles: string[] = []
+    for (const id of ids) {
+      const response = await request.get(`${wp.url}/wp-json/loopress/v1/forms/${id}`, {headers: {Authorization: authHeader(wp)}})
+      expect(response.ok()).toBe(true)
+      titles.push(((await response.json()) as {settings: {form_title: string}}).settings.form_title)
+    }
+
+    expect([...titles].sort((a, b) => a.localeCompare(b))).toEqual([english, french].sort((a, b) => a.localeCompare(b)))
+  }
+
+  const first = await runCli(['form', 'push'])
+  expect(first.exitCode, first.stderr).toBe(0)
+  await check()
+
+  const second = await runCli(['form', 'push', '--overwrite', '--yes'])
+  expect(second.exitCode, second.stderr).toBe(0)
+  await check()
+})
+
+test('refuses two files with the same id before writing anything', async ({projectDir, runCli}) => {
+  const formsDir = join(projectDir, 'forms')
+  mkdirSync(formsDir, {recursive: true})
+  writeFileSync(join(formsDir, 'a.json'), JSON.stringify({id: 4242, settings: {form_title: 'E2E dup A'}}))
+  writeFileSync(join(formsDir, 'b.json'), JSON.stringify({id: 4242, settings: {form_title: 'E2E dup B'}}))
+
+  const result = await runCli(['form', 'push'])
+  expect(result.exitCode).not.toBe(0)
+  expect(unwrap(result.stderr)).toContain('same id 4242')
+  expect(readdirSync(formsDir).sort((a, b) => a.localeCompare(b))).toEqual(['a.json', 'b.json'])
+})
