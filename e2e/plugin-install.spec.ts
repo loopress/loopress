@@ -70,7 +70,7 @@ test('plugin push installs a pinned WordPress.org plugin, and plugin rollback un
 })
 
 test('with two pinned plugins, plugin push removes one and plugin rollback brings it back, the other stays', async ({projectDir, request, runCli, wp}) => {
-  test.setTimeout(3 * COMPOSER_TIMEOUT_MS + 30_000)
+  test.setTimeout(4 * COMPOSER_TIMEOUT_MS + 30_000)
   const both = {[PLUGIN]: {active: false, version: '1.6.7'}, [SECOND]: {active: false, version: '0.3'}}
   setPlugins(projectDir, both)
 
@@ -90,4 +90,16 @@ test('with two pinned plugins, plugin push removes one and plugin rollback bring
   expect(rollback.exitCode, output(rollback)).toBe(0)
   expect(await installed(request, wp, SECOND), output(rollback)).toMatchObject({status: 'inactive'})
   expect(await installed(request, wp), output(rollback)).toMatchObject({status: 'inactive'})
+
+  // Back to the snapshot taken before the first push uninstalls both, and leaves the site's
+  // composer.lock empty for the specs after this one (afterEach deletes folders, not lock entries).
+  const list = await runCli(['plugin', 'rollback', '--list', '--json'])
+  expect(list.exitCode, output(list)).toBe(0)
+  const {snapshots} = JSON.parse(list.stdout) as {snapshots: Array<{id: string}>}
+  const first = snapshots.at(-1)
+  expect(first, list.stdout).toBeDefined()
+  const clear = await runCli(['plugin', 'rollback', '--to', String(first?.id), '--yes'], {}, {timeoutMs: COMPOSER_TIMEOUT_MS})
+  expect(clear.exitCode, output(clear)).toBe(0)
+  expect(await installed(request, wp, SECOND), output(clear)).toBeUndefined()
+  expect(await installed(request, wp), output(clear)).toBeUndefined()
 })
