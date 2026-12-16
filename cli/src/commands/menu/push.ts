@@ -94,7 +94,7 @@ export default class Push extends PushCommand {
     }
 
     if (this.dryRun) {
-      if (this.previewChanges.length === 0) this.log(`[dry-run] Would push: ${file}`)
+      if (!this.previewChanges.some((change) => change.id === 'menu-locations')) this.log(`[dry-run] Would push: ${file}`)
       return
     }
 

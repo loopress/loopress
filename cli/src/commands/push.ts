@@ -240,5 +240,5 @@ export default class Push extends LoopressCommand {
 function forceHintForPush(message: string, commandId: string): string {
   const command = `lps ${commandId.replaceAll(':', ' ')} --force`
   const hint = /Re-run with `?--force`?(?:, keeping the other flags you passed(?: \([^)]*\))?)?/u
-  return message.replace(hint, () => `Run \`${command}\` instead of \`lps push\`, keeping the other flags you passed`)
+  return message.replace(hint, () => `Run \`${command}\` instead of \`lps push\`, keeping only the flags that command accepts (such as \`--env\` and \`--dry-run\`, not \`--only\` or \`--skip-unsupported\`)`)
 }
