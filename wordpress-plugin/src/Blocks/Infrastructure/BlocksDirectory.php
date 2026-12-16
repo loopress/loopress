@@ -7,6 +7,7 @@ namespace Loopress\Blocks\Infrastructure;
 use Loopress\Infrastructure\AbstractFilesDirectory;
 use Loopress\Infrastructure\DirectoryGuard;
 use Loopress\Infrastructure\FileWriteException;
+use Loopress\Infrastructure\OpcacheInvalidator;
 use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -128,6 +129,7 @@ final readonly class BlocksDirectory
         $staging = $this->path . ".{$slug}.tmp-{$suffix}/";
         $backup  = $this->path . ".{$slug}.old-{$suffix}/";
         $live    = $this->blockPath($slug);
+        $before  = OpcacheInvalidator::phpFilesIn($live);
 
         try {
             foreach ($files as $name => $content) {
@@ -152,6 +154,8 @@ final readonly class BlocksDirectory
             throw new FileWriteException(esc_html("Failed to write block {$slug}: " . $e->getMessage()));
         }
 
+        OpcacheInvalidator::swapped($live, $before);
+
         $this->filesystem->remove($backup);
     }
 
@@ -161,7 +165,9 @@ final readonly class BlocksDirectory
             return false;
         }
 
+        $before = OpcacheInvalidator::phpFilesIn($this->blockPath($slug));
         $this->filesystem->remove($this->blockPath($slug));
+        OpcacheInvalidator::files($before);
         return true;
     }
 
