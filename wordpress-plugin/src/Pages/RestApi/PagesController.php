@@ -335,7 +335,9 @@ final class PagesController
             return null;
         }
 
-        $offered = wp_get_theme()->get_page_templates($prospective, 'page');
+        // get_page_templates() reloads the post by ID through get_post_type(): a page that does not
+        // exist yet (ID 0) would be offered no template at all, so it is asked without a post.
+        $offered = wp_get_theme()->get_page_templates($prospective->ID > 0 ? $prospective : null, 'page');
 
         return array_key_exists($template, $offered)
             ? null

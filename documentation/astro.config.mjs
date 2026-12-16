@@ -173,6 +173,7 @@ export default defineConfig({
 						"taxonomies",
 						"themes",
 						"troubleshooting",
+						"which-one",
 						"wordpress-plugin/**",
 					],
 				}),
