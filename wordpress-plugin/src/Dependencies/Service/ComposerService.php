@@ -342,6 +342,16 @@ class ComposerService
      */
     public function sync(array $intent, ?string $clientLock, bool $force): array
     {
+        // The site's own lock, whatever the CLI believes its environment is: `require-dev` is
+        // installed on a local site only. WordPress reports "production" when the type is unset.
+        // A plugin from before `librariesDev` never sees it: the CLI merges it into `libraries`.
+        if (isset($intent['librariesDev']) && $intent['librariesDev'] !== [] && wp_get_environment_type() !== 'local') {
+            throw new \InvalidArgumentException(sprintf(
+                'This site reports the environment type "%s", so it does not install require-dev. Set the environment type to "local" on the site (define( \'WP_ENVIRONMENT_TYPE\', \'local\' ); in wp-config.php) or fix the type in loopress.json.',
+                esc_html(wp_get_environment_type()),
+            ));
+        }
+
         $this->ensureInitialized();
 
         $previousJson = $this->environment->readComposerJson();
