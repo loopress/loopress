@@ -78,7 +78,7 @@ export default class Push extends LoopressCommand {
         this.log(this.dryRun ? `✓ ${target.label} would push` : `✓ ${target.label} pushed`)
         results.push({label: target.label, result, status: 'pushed'})
       } catch (error) {
-        const message = errorMessage(error)
+        const message = forceHintForPush(errorMessage(error), target.commandId)
         this.log(`✗ ${target.label} failed: ${message}`)
         results.push({error: message, label: target.label, status: 'failed'})
         // The prune guard changed nothing on the site: carry on, report the step at the end.
@@ -234,4 +234,11 @@ export default class Push extends LoopressCommand {
       this.warn(`Skipped with --skip-unsupported, this site can't hold them:\n  ${this.unsupported.join('\n  ')}\nResources that depend on them (a page placing a block, code calling a hook) may not work until they are pushed.`)
     }
   }
+}
+
+// `lps push` has no --force: a step's "Re-run with --force" names the step's own command instead.
+function forceHintForPush(message: string, commandId: string): string {
+  const command = `lps ${commandId.replaceAll(':', ' ')} --force`
+  const hint = /Re-run with `?--force`?(?:, keeping the other flags you passed(?: \([^)]*\))?)?/u
+  return message.replace(hint, () => `Run \`${command}\` instead of \`lps push\`, keeping the other flags you passed`)
 }

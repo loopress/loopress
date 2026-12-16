@@ -320,3 +320,17 @@ test.describe("page template of a child theme", () => {
 		expect(unwrap(refused.stderr)).toContain("landing");
 	});
 });
+
+// The dry run's preview already says `unchanged: <slug>` or `changed: <slug>`: it never adds a
+// contradicting `Would push` line for the same page.
+test("a dry run after a push lists each page once, never both unchanged and to push", async ({ projectDir, runCli }) => {
+	writePage(projectDir, slug, `<main>${slug}</main>`);
+	const push = await runCli(["page", "push"]);
+	expect(push.exitCode, push.stdout + push.stderr).toBe(0);
+
+	const dry = await runCli(["page", "push", "--dry-run"]);
+	const text = dry.stdout + dry.stderr;
+	expect(dry.exitCode, text).toBe(0);
+	expect(text).toContain(`unchanged: ${slug}`);
+	expect(text).not.toContain(`Would push: ${slug}`);
+});

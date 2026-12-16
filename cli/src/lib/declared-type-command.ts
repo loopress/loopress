@@ -142,7 +142,7 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
 
     private async pushItem({args, slug}: LocalItem, task?: {output: string}): Promise<void> {
       if (this.dryRun) {
-        if (task) task.output = `[dry-run] Would push: ${slug}`
+        this.wouldPush(slug, task)
         return
       }
 

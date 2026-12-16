@@ -258,7 +258,7 @@ export default class Push extends PushCommand {
 
   private async pushSnippet(snippet: Snippet, task?: {output: string}): Promise<number | undefined> {
     if (this.dryRun) {
-      if (task) task.output = `[dry-run] Would push: ${snippet.name}`
+      this.wouldPush(snippet.name, task)
       return snippet.id
     }
 

@@ -3,6 +3,7 @@ import {Command, Flags} from '@oclif/core'
 import {Listr} from 'listr2'
 import {mkdir, rm} from 'node:fs/promises'
 import {dirname, join, relative, resolve} from 'node:path'
+import {format} from 'node:util'
 import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
@@ -105,6 +106,16 @@ export abstract class LoopressCommand extends Command {
   protected projectId!: string
   protected siteConfig!: EnvironmentConfig
   protected yes = false
+  // Rule 6: a pull rewrites files Git may not have, so it never changes a file under `paths`
+  // that holds uncommitted changes, unless --overwrite. Which files the pull changes is only known
+  // once it ran: the uncommitted files and everything under `paths` (and the last-seen records)
+  // are kept aside here, and when the run ends having changed one of those files, every file is
+  // put back and the pull is refused (settleLocalChanges). A pull that leaves them as they are
+  // (a file it keeps, or rewrites with the same content) goes on. A dry run lists them and
+  // refuses nothing. Outside a Git repository, see guardOutsideGit.
+  // What the command printed while the guard is armed: a refused pull must not have said it
+  // wrote or pulled anything, so it is shown only once the guard let the run through.
+  private heldLogs: string[] = []
   // Set by guardLocalChanges: the uncommitted files (absolute path to their content and the name
   // to show) and the content of every file under the guarded paths, to put back on a refusal.
   private localChanges: undefined | {dirty: Map<string, {before: Uint8Array | undefined; name: string; outsideGit?: boolean}>; roots: string[]; saved: Map<string, Uint8Array>}
@@ -112,6 +123,7 @@ export abstract class LoopressCommand extends Command {
   private readonly pendingSeen = new Map<string, {extraStateIds: Set<string>; keys: Set<string>; scope?: string}>()
   // The `--env` the command ran with, for the undo line of an `rm`.
   private requestedEnv?: string | undefined
+
   private typeChecked = false
 
   private wpClient?: WpClient
@@ -188,13 +200,6 @@ export abstract class LoopressCommand extends Command {
     return orphans
   }
 
-  // Rule 6: a pull rewrites files Git may not have, so it never changes a file under `paths`
-  // that holds uncommitted changes, unless --overwrite. Which files the pull changes is only known
-  // once it ran: the uncommitted files and everything under `paths` (and the last-seen records)
-  // are kept aside here, and when the run ends having changed one of those files, every file is
-  // put back and the pull is refused (settleLocalChanges). A pull that leaves them as they are
-  // (a file it keeps, or rewrites with the same content) goes on. A dry run lists them and
-  // refuses nothing. Outside a Git repository, see guardOutsideGit.
   protected async guardLocalChanges(paths: string[]): Promise<void> {
     if (this.overwrite) return
 
@@ -280,6 +285,15 @@ export abstract class LoopressCommand extends Command {
 
     await this.maybeAutoRotate()
     await this.assertSiteSupportsResource()
+  }
+
+  override log(message?: string, ...args: unknown[]): void {
+    if (this.localChanges) {
+      this.heldLogs.push(format(message ?? '', ...args))
+      return
+    }
+
+    super.log(message, ...args)
   }
 
   // Rotation revokes the old app password, so a copy stored as a CI secret now gets a 401.
@@ -616,12 +630,17 @@ export abstract class LoopressCommand extends Command {
     const guard = this.localChanges
     if (!guard) return
     this.localChanges = undefined
+    const held = this.heldLogs
+    this.heldLogs = []
 
     const checked = await Promise.all([...guard.dirty].map(async ([file, {before, name, outsideGit}]) => ({name, outsideGit: outsideGit === true, same: sameContent(before, await readOptional(file))})))
     const changedFiles = checked.filter(({same}) => !same)
     const changed = changedFiles.map(({name}) => name)
 
-    if (changed.length === 0) return
+    if (changed.length === 0) {
+      for (const line of held) super.log(line)
+      return
+    }
 
     await restoreTree(guard.roots, guard.saved)
     if (changedFiles.some(({outsideGit}) => outsideGit)) {

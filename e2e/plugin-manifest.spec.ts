@@ -179,3 +179,14 @@ test.describe('lps plugin audit', () => {
     expect(audit.stdout, output(audit)).toContain(`· hello-dolly: last updated ${lastUpdated.slice(0, 10)} (possibly abandoned)`)
   })
 })
+
+// `lps push` has no --force flag: the collision message it prints names the command that has one.
+test('lps push names `lps plugin push --force` for a plugin installed outside Loopress', async ({projectDir, runCli}) => {
+  setPlugins(projectDir, {'wpforms-lite': 'latest'})
+
+  const push = await runCli(['push', '--only', 'plugin', '--yes'])
+
+  expect(push.exitCode).not.toBe(0)
+  expect(output(push)).toContain('lps plugin push --force')
+  expect(output(push)).not.toMatch(/Re-run with `?--force/)
+})

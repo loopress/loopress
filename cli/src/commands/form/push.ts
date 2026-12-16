@@ -132,7 +132,7 @@ export default class Push extends PushCommand {
       this.refuseSilentStripping(data, title)
 
       if (this.dryRun) {
-        if (task) task.output = `[dry-run] Would push: ${title}`
+        this.wouldPush(title, task)
         return
       }
 

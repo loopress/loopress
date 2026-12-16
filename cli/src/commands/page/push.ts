@@ -109,7 +109,7 @@ export default class Push extends PushCommand {
   // Resolves false when the page was set aside for adoptUnmanaged instead of pushed.
   private async pushPage(page: Page, task?: {output: string; skip?: (message: string) => void}, adopt = this.overwrite): Promise<boolean> {
     if (this.dryRun) {
-      if (task) task.output = `[dry-run] Would push: ${page.slug} (${page.status})`
+      this.wouldPush(`${page.slug} (${page.status})`, task)
       return true
     }
 

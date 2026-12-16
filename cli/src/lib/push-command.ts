@@ -140,6 +140,7 @@ export abstract class PushCommand extends LoopressCommand {
   protected previewChanges: PushChange[] = []
   // Both sides those statuses were computed from, for a push that details a changed item.
   protected previewStates?: {local: ResourceState; remote: ResourceState}
+
   // Files the push could not read (corrupted JSON, ...), by path. Warned
   // once per run however many readers meet them, and the run ends non-zero naming them.
   private readonly leftOutFiles = new Set<string>()
@@ -418,6 +419,14 @@ export abstract class PushCommand extends LoopressCommand {
   protected warnEnvironmentUrls(items: ScannedItem[]): void {
     const prefix = this.dryRun ? '[dry-run] ' : ''
     for (const warning of environmentUrlWarnings(items, this.siteConfig, this.projectEnvironments)) this.warn(`${prefix}${warning}`)
+  }
+
+  // A dry run's `Would push` line for one item. The preview already printed that item's status
+  // (`changed`, `unchanged`, `created`): a second line would contradict it, so it speaks only
+  // when the preview could not be computed.
+  protected wouldPush(message: string, task?: {output: string}): void {
+    if (this.previewChanges.length > 0) return
+    if (task) task.output = `[dry-run] Would push: ${message}`
   }
 
   // Pairs `beforeState` (from captureBeforePushState, read before this push touched anything)
