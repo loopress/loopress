@@ -8,6 +8,7 @@ use Loopress\Infrastructure\AbstractFilesDirectory;
 use Loopress\Infrastructure\FileWriteException;
 use Loopress\Infrastructure\Filters;
 use Loopress\Infrastructure\Narrow;
+use Loopress\Infrastructure\OpcacheInvalidator;
 use Loopress\Pages\Frontend\ChildThemeStyles;
 use Loopress\RestApi\RequiresCodeCapability;
 use Loopress\RestApi\RequiresManageOptionsCapability;
@@ -292,6 +293,7 @@ final class ChildThemeController
     private function swap(string $staging, string $live, string $old): void
     {
         $hadLive = is_dir($live);
+        $before  = OpcacheInvalidator::phpFilesIn($live);
         if ($hadLive) {
             $this->filesystem->rename($live, $old);
         }
@@ -304,6 +306,8 @@ final class ChildThemeController
             }
             throw $e;
         }
+
+        OpcacheInvalidator::swapped($live, $before);
 
         $this->filesystem->remove($old);
     }

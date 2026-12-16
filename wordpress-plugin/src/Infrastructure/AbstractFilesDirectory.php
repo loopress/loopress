@@ -295,6 +295,8 @@ abstract class AbstractFilesDirectory
         } catch (IOExceptionInterface $e) {
             throw new FileWriteException(esc_html("Failed to write {$slug}.php: " . $e->getMessage()));
         }
+
+        OpcacheInvalidator::file($this->filePath($slug));
     }
 
     // Removes a single deployed file. Returns false when there was nothing to remove, so the
@@ -309,6 +311,7 @@ abstract class AbstractFilesDirectory
         }
 
         $this->filesystem->remove($path);
+        OpcacheInvalidator::file($path);
         return true;
     }
 
@@ -429,6 +432,7 @@ abstract class AbstractFilesDirectory
         }
 
         $backup = rtrim($this->path, '/') . '.old-' . uniqid('', true) . '/';
+        $before = OpcacheInvalidator::phpFilesIn($this->path);
 
         try {
             if (is_dir($this->path)) {
@@ -443,6 +447,8 @@ abstract class AbstractFilesDirectory
 
             throw new FileWriteException(esc_html('Failed to swap in the new file set: ' . $e->getMessage()));
         }
+
+        OpcacheInvalidator::swapped($this->path, $before);
 
         $this->cleanupBackup($backup);
     }
@@ -494,6 +500,8 @@ abstract class AbstractFilesDirectory
         } catch (IOExceptionInterface) {
             return null;
         }
+
+        OpcacheInvalidator::files(OpcacheInvalidator::phpFilesIn($this->path));
 
         return basename($newest);
     }
