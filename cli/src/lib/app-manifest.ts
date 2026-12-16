@@ -47,6 +47,9 @@ export type AppManifest = {
   routing: 'hash'
 }
 
+// The committed manifest as the site returns it: `crossOrigin` is null when unset.
+export type RemoteAppManifest = Omit<Partial<AppManifest>, 'crossOrigin'> & {crossOrigin?: null | string}
+
 export const APP_CONFIG_FILENAME = 'loopress.app.json'
 const DEFAULT_ASSETS_DIR = 'dist'
 
@@ -135,14 +138,15 @@ export function diffFiles(local: AppFile[], remote: AppFile[]): AppFile[] {
 // The site's committed build is already this one: same files, same entry and settings. Its
 // commit would write nothing new but would demote that build to "previous" and delete the
 // grace files of the one before it, so the push skips it.
-export function isCommitted(local: AppManifest, remote: Partial<AppManifest> & {crossOrigin?: null | string} | undefined): boolean {
+export function isCommitted(local: AppManifest, remote: RemoteAppManifest | undefined): boolean {
   if (!remote?.files) return false
   return (
     remote.buildId === local.buildId &&
     remote.routing === local.routing &&
     remote.mountSelector === local.mountSelector &&
     (remote.crossOrigin ?? undefined) === local.crossOrigin &&
-    JSON.stringify(remote.entry) === JSON.stringify(local.entry) &&
+    JSON.stringify(remote.entry?.scripts) === JSON.stringify(local.entry.scripts) &&
+    JSON.stringify(remote.entry?.styles) === JSON.stringify(local.entry.styles) &&
     remote.files.length === local.files.length &&
     diffFiles(local.files, remote.files).length === 0
   )

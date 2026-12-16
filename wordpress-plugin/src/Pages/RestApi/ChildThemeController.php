@@ -397,18 +397,82 @@ final class ChildThemeController
         $dir      = "{$this->themeRoot}/{$child}";
         $manifest = $this->readJson("{$dir}/" . self::MANIFEST);
         $active   = get_stylesheet() === $child;
+        $templates = $this->readFiles("{$dir}/templates", Narrow::map($manifest['templates'] ?? null));
+        $parts     = $this->readFiles("{$dir}/parts", Narrow::map($manifest['parts'] ?? null));
 
         return [
             'parent'     => $parentTheme,
             'stylesheet' => $child,
             'exists'     => is_dir($dir),
             'active'     => $active,
-            'templates'  => $this->readFiles("{$dir}/templates", Narrow::map($manifest['templates'] ?? null)),
-            'parts'      => $this->readFiles("{$dir}/parts", Narrow::map($manifest['parts'] ?? null)),
+            'templates'  => $templates,
+            'parts'      => $parts,
             'customized' => $active ? $this->customized() : [],
             'unknownBlocks' => $this->unknownBlocks($dir),
             'css'        => (object) $this->cssHashes($dir),
+            'assets'     => (object) $this->assetHashes($dir),
+            'generatedCurrent' => $this->generatedCurrent($dir, $parentTheme, $templates, $parts),
         ];
+    }
+
+    /**
+     * sha256 of each font or image of the child, for a push to tell it already holds them.
+     *
+     * @return array<string, string> e.g. ['assets/logo.svg' => '…']
+     */
+    private function assetHashes(string $dir): array
+    {
+        $files = glob("{$dir}/assets/*");
+        $hashes = [];
+        foreach ($files === false ? [] : $files as $path) {
+            if (is_file($path)) {
+                $hashes['assets/' . basename($path)] = (string) hash_file('sha256', $path);
+            }
+        }
+        ksort($hashes);
+
+        return $hashes;
+    }
+
+    /**
+     * Whether the files write() generates from the parent (theme.json, the style.css header) are
+     * what a push would write today: a parent update changes them with no project file changing,
+     * so a push that finds every file unchanged must still write when this is false.
+     *
+     * @param array<int, array<string, mixed>> $templates
+     * @param array<int, array<string, mixed>> $parts
+     */
+    private function generatedCurrent(string $dir, string $parentTheme, array $templates, array $parts): bool
+    {
+        $templates = array_map(static function (array $file): array {
+            $template = ['slug' => Narrow::string($file['slug'] ?? null), 'html' => ''];
+            if (isset($file['title'])) {
+                $template['title'] = Narrow::string($file['title']);
+            }
+            if (isset($file['postTypes']) && is_array($file['postTypes'])) {
+                $template['postTypes'] = array_map(static fn (mixed $type): string => Narrow::string($type), array_values($file['postTypes']));
+            }
+
+            return $template;
+        }, $templates);
+        $parts = array_map(static function (array $file): array {
+            $part = ['slug' => Narrow::string($file['slug'] ?? null), 'html' => ''];
+            if (isset($file['title'])) {
+                $part['title'] = Narrow::string($file['title']);
+            }
+            if (isset($file['area'])) {
+                $part['area'] = Narrow::string($file['area']);
+            }
+
+            return $part;
+        }, $parts);
+
+        // Local files of the child theme Loopress itself wrote, not remote URLs.
+        $themeJson = is_file("{$dir}/theme.json") ? (string) file_get_contents("{$dir}/theme.json") : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
+        $style = is_file("{$dir}/style.css") ? (string) file_get_contents("{$dir}/style.css") : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
+
+        return $themeJson === $this->json($this->themeJson($parentTheme, $templates, $parts))
+            && str_starts_with($style, $this->styleCss($parentTheme));
     }
 
     /**

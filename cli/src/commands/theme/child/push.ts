@@ -1,3 +1,5 @@
+import {Buffer} from 'node:buffer'
+import {createHash} from 'node:crypto'
 import {join, resolve} from 'node:path'
 
 import {activateTheme} from '../../../lib/capabilities.js'
@@ -101,15 +103,18 @@ export default class Push extends PushCommand {
     }
 
     const child = await this.writeChildTheme({css, parts, templates}, kept)
-    await this.recordSuccess()
 
     // Activated only when the project asks for it: a theme switch changes every per-theme setting.
     let {active} = child
     if (!active && this.localConfig.activateChildTheme) {
       const activation = await activateTheme(this.wp, child.stylesheet)
+      this.countPush(1)
       active = true
       this.log(`Activated ${child.stylesheet} (was ${activation.previous}), as loopress.json's activateChildTheme asks.`)
     }
+
+    // After the activation, which counts as a change for `lps push`'s "Nothing to push".
+    await this.recordSuccess()
 
     if (!active) {
       this.warn(
@@ -180,7 +185,7 @@ export default class Push extends PushCommand {
   // every file as it is here (the dry run's comparison). CSS the site cannot hash counts as changed.
   private async writeChildTheme(local: LocalChildTheme, kept: KeptFiles): Promise<ChildTheme> {
     const before = await this.childThemeBeforePush()
-    if (before?.exists && before.css !== undefined && isUpToDate(childThemeChanges(before, local, kept))) {
+    if (before?.exists && before.generatedCurrent === true && sameAssets(before.assets, local.css.assets) && isUpToDate(childThemeChanges(before, local, kept))) {
       this.countPush(0, 1)
       this.log(`Child theme ${before.stylesheet} already up to date.`)
       return before
@@ -239,6 +244,13 @@ function childThemeChanges(child: ChildTheme, {css, parts, templates}: LocalChil
     parts: withoutKept(pushChanges(bySlug([...parts, ...kept.parts]), bySlug(child.parts), {mirror: true}), kept.parts),
     templates: withoutKept(pushChanges(bySlug([...templates, ...kept.templates]), bySlug(child.templates), {mirror: true}), kept.templates),
   }
+}
+
+// The site reports its assets' hashes (a plugin older than this check does not: always written).
+function sameAssets(remote: Record<string, string> | undefined, local: ThemeCss['assets']): boolean {
+  if (!remote) return false
+  const hashes = new Map(local.map((asset) => [asset.path, createHash('sha256').update(Buffer.from(asset.content, 'base64')).digest('hex')]))
+  return Object.keys(remote).length === hashes.size && Object.entries(remote).every(([path, hash]) => hashes.get(path) === hash)
 }
 
 function isUpToDate(changes: NonNullable<PushResult['changes']>): boolean {

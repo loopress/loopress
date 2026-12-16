@@ -12,6 +12,7 @@ import {
   diffFiles,
   isCommitted,
   loadAppManifest,
+  type RemoteAppManifest,
 } from '../../lib/app-manifest.js'
 import {APP_RESOURCE, APP_SNAPSHOT_MAX_BYTES, type AppBundle, type AppBundles, appSnapshotPayload, appsState, megabytes, readBundle, replacedBundle} from '../../lib/app-snapshot.js'
 import {type ResourceState} from '../../lib/diff-state.js'
@@ -241,9 +242,9 @@ export default class Push extends PushCommand {
     }
   }
 
-  private async remoteManifest(name: string): Promise<(Partial<AppManifest> & {crossOrigin?: null | string}) | undefined> {
+  private async remoteManifest(name: string): Promise<RemoteAppManifest | undefined> {
     try {
-      return await this.wp.get<Partial<AppManifest> & {crossOrigin?: null | string}>(`loopress/v1/apps/${name}/manifest`)
+      return await this.wp.get<RemoteAppManifest>(`loopress/v1/apps/${name}/manifest`)
     } catch (error) {
       if (isNotFoundError(error)) return undefined
       throw error

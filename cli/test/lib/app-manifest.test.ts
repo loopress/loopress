@@ -8,6 +8,7 @@ import {
   computeBuildId,
   deriveEntry,
   diffFiles,
+  isCommitted,
   loadAppManifest,
   parseAppConfig,
 } from '../../src/lib/app-manifest.js'
@@ -329,3 +330,17 @@ describe('app manifest edge cases', () => {
   })
 })
 
+
+describe('isCommitted', () => {
+  const files = [{path: 'assets/app.js', sha256: 'a'.repeat(64), size: 3}]
+  const local = {buildId: 'b1', entry: {scripts: ['assets/app.js'], styles: []}, files, mountSelector: '#app', name: 'search', routing: 'hash' as const}
+
+  it('ignores the key order of the entry the site returns', () => {
+    expect(isCommitted(local, {...local, crossOrigin: null, entry: {styles: [], scripts: ['assets/app.js']}})).toBe(true)
+  })
+
+  it('is false when a file differs or the site has none', () => {
+    expect(isCommitted(local, {...local, files: [{path: 'assets/app.js', sha256: 'b'.repeat(64), size: 3}]})).toBe(false)
+    expect(isCommitted(local, undefined)).toBe(false)
+  })
+})

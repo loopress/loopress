@@ -292,7 +292,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         }
       }
 
-      const toPush = this.filesToWrite(files, pruneList.length, previousNamespace !== undefined)
+      const toPush = this.filesToWrite(files, beforeState, pruneList.length, previousNamespace !== undefined)
 
       let batch: {pruned: string[]; pushed: string[]; warnings: string[]}
       try {
@@ -317,10 +317,14 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
     }
 
     // Files the site already holds as they are here are left out of the batch (no rewrite, no
-    // OPcache reset); a prune or a namespace change still counts as a write.
-    private filesToWrite(files: PhpFile[], pruned: number, namespaceChanged: boolean): PhpFile[] {
-      this.countPush(pruned + (namespaceChanged ? 1 : 0))
-      return this.skipUnchanged(files, (file) => file.filename, spec.label)
+    // OPcache reset); a prune or a namespace change still counts as a write. Compared on the
+    // content about to be sent, the site's being the raw file (phpFilesProvider).
+    private filesToWrite(files: PhpFile[], site: ResourceState | undefined, pruned: number, namespaceChanged: boolean): PhpFile[] {
+      const changed = files.filter((file) => site?.get(file.filename) !== file.content)
+      const unchanged = files.length - changed.length
+      if (unchanged > 0) this.log(`${spec.label}: ${unchanged} unchanged`)
+      this.countPush(changed.length + pruned + (namespaceChanged ? 1 : 0), unchanged)
+      return changed
     }
 
     private async loadFiles(path: string): Promise<PhpFile[]> {
