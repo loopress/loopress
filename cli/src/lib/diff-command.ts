@@ -280,7 +280,7 @@ export abstract class DiffCommand extends LoopressCommand {
       // that file, held back when the local one differs.
       const heldBackFiles = fullState ? rightState.keys().filter((id) => fullState.has(id) && !isDeepStrictEqual(fullState.get(id), rightState.get(id))).toArray() : []
       const heldBack = [...heldBackItems, ...heldBackFiles].toSorted((a, b) => a.localeCompare(b))
-      const stateDiff = compareStates(leftState, target.matchSite?.(rightState, leftState) ?? rightState, {left: sides.leftLabel, right: sides.rightLabel})
+      const stateDiff = compareStates(leftState, target.matchSite?.(rightState, leftState) ?? rightState, {left: `${sides.leftLabel} (site)`, right: sides.againstWp ? `${sides.rightLabel} (site)` : sides.rightLabel})
       return {
         drift: !isEmptyDiff(stateDiff),
         json: {added: stateDiff.added, changed: stateDiff.changed, removed: stateDiff.removed, ...(heldBack.length > 0 && {heldBack})},

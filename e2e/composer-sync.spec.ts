@@ -235,3 +235,47 @@ test('a composer.json with a misspelled require is refused while the site has li
   expect(preview.exitCode, preview.stderr).toBe(0)
   expect(preview.stdout).toContain('Would remove from the site: psr/container')
 })
+
+// A project that pins only plugins has no Composer libraries: the site still has a composer.json
+// and a lock (plugins go through Composer), but a pull writes neither.
+test('a pull writes no composer files for a project with only a pinned plugin', async ({projectDir, runCli}) => {
+  // Earlier tests of this file left libraries on the site: start from none.
+  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({name: 'loopress/e2e-empty', require: {}}))
+  rmSync(join(projectDir, 'composer.lock'), {force: true})
+  const clear = await runCli(['composer', 'push', '--yes'])
+  expect(clear.exitCode, clear.stderr).toBe(0)
+  rmSync(join(projectDir, 'composer.json'), {force: true})
+  rmSync(join(projectDir, 'composer.lock'), {force: true})
+  const config = JSON.parse(readFileSync(join(projectDir, 'loopress.json'), 'utf8')) as Record<string, unknown>
+  writeFileSync(
+    join(projectDir, 'loopress.json'),
+    JSON.stringify({...config, plugins: {'wp-crontrol': {active: false, version: 'latest'}}}, null, 2),
+  )
+  const push = await runCli(['plugin', 'push', '--yes'])
+  expect(push.exitCode, push.stderr).toBe(0)
+
+  const pull = await runCli(['pull', '--yes'])
+  expect(pull.exitCode, pull.stderr).toBe(0)
+  expect(existsSync(join(projectDir, 'composer.json'))).toBe(false)
+  expect(existsSync(join(projectDir, 'composer.lock'))).toBe(false)
+})
+
+// The site adds `"require-dev": {}` to its composer.json: absent locally, that is not drift.
+test('a push then a diff of a composer.json of libraries without require-dev is clean', async ({projectDir, runCli}) => {
+  writeFileSync(join(projectDir, 'composer.json'), JSON.stringify({name: 'loopress/e2e-nodev', require: {'psr/log': '^3.0'}}))
+  rmSync(join(projectDir, 'composer.lock'), {force: true})
+
+  const push = await runCli(['composer', 'push', '--yes'])
+  expect(push.exitCode, push.stderr).toBe(0)
+
+  // Take the site's composer.json as the local one, minus the empty require-dev the site adds.
+  const pull = await runCli(['composer', 'pull', '--overwrite'])
+  expect(pull.exitCode, pull.stderr).toBe(0)
+  const path = join(projectDir, 'composer.json')
+  const local = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+  delete local['require-dev']
+  writeFileSync(path, JSON.stringify(local, null, 4))
+
+  const diff = await runCli(['diff', '--only', 'composer'])
+  expect(diff.exitCode, diff.stdout + diff.stderr).toBe(0)
+})
