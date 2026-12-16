@@ -65,7 +65,8 @@ export default class Push extends PushCommand {
     this.log(`Found ${pluralize(files.length, 'form')} to push`)
 
     await this.runPushTasks(
-      files,
+      // Same ids as the form state's (lib/resource-state.ts).
+      this.skipUnchanged(files, ({data, filePath}) => String(getFormId(data) ?? `local:${basename(filePath, '.json')}`), 'forms'),
       ({data}) => getFormTitle(data),
       async ({data, filePath}, task) => this.pushForm(filePath, data, task),
     )
@@ -81,7 +82,7 @@ export default class Push extends PushCommand {
     if (this.dryRun) return {changes: this.previewChanges, path, status: 'dry-run'}
 
     await this.recordSuccess()
-    this.log('All forms pushed.')
+    this.log(this.inSync ? 'All forms already up to date.' : 'All forms pushed.')
     return {path, status: 'success'}
   }
 

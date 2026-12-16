@@ -63,7 +63,7 @@ export default class Push extends PushCommand {
     }
 
     await this.recordSuccess()
-    this.log('All ACF objects pushed.')
+    this.log(this.inSync ? 'All ACF objects already up to date.' : 'All ACF objects pushed.')
     return {path, status: 'success', types}
   }
 
@@ -128,7 +128,7 @@ export default class Push extends PushCommand {
     this.log(`Found ${objects.length} ${type} to push`)
 
     await this.runPushTasks(
-      objects,
+      this.skipUnchanged(objects, (object) => `${type}/${getAcfKey(object)}`, type),
       (object) => getAcfKey(object) ?? '(unknown)',
       async (object, task) => this.pushObject(type, object, task),
     )

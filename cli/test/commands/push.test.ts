@@ -8,6 +8,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import Push from '../../src/commands/push.js'
 import {writeLastSeen} from '../../src/lib/last-seen.js'
 import {PruneRefusedError} from '../../src/lib/php-files-command.js'
+import {collectInSyncStep} from '../../src/lib/push-command.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
@@ -187,6 +188,31 @@ describe('push', () => {
 
     expect(logs.log).toHaveBeenCalledWith('\nSelected resources pushed, the others are skipped.')
     expect(logs.log).not.toHaveBeenCalledWith('\nAll resources pushed.')
+  })
+
+  it('says nothing was pushed when every step found the site in sync', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async () => {
+      collectInSyncStep()
+      return {}
+    })
+    const {cmd, logs} = make({argv: ['--only', 'page,option']})
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith('\nNothing to push, everything is in sync.')
+  })
+
+  it('does not say in sync when one step wrote something', async () => {
+    let calls = 0
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async () => {
+      if (calls++ === 0) collectInSyncStep()
+      return {}
+    })
+    const {cmd, logs} = make({argv: ['--only', 'page,option']})
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith('\nSelected resources pushed, the others are skipped.')
   })
 
   it('rejects an unknown --only resource', async () => {

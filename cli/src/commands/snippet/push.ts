@@ -80,7 +80,7 @@ export default class Push extends PushCommand {
     const pushed: PushedSnippet[] = []
 
     await this.runPushTasks(
-      snippets,
+      this.skipUnchanged(snippets, (snippet) => (snippet.id === undefined ? `local:${basename(snippet.path)}` : String(snippet.id)), 'snippets'),
       (snippet) => snippet.name,
       async (snippet, task) => {
         const id = await this.pushSnippet(snippet, task)
@@ -96,6 +96,7 @@ export default class Push extends PushCommand {
     const keep = new Set<number>(loaded.flatMap((snippet) => (snippet.id === undefined ? [] : [snippet.id])))
     for (const {id} of pushed) if (id !== undefined) keep.add(id)
     const pruned = flags.prune ? await this.pruneRemote(path, keep, loaded.length) : []
+    if (pruned.length > 0) this.countPush(pruned.length)
     if (!flags.prune) await this.reportSiteOnly(path, keep)
 
     // Nothing was written from a missing directory: the drift baseline stays what the last real
@@ -107,7 +108,7 @@ export default class Push extends PushCommand {
     if (this.dryRun) return {changes: this.previewChanges, pruned, pushed, status: 'dry-run'}
 
     await this.recordSuccess()
-    this.log('All snippets pushed.')
+    this.log(this.inSync ? 'All snippets already up to date.' : 'All snippets pushed.')
     return {pruned, pushed, status: 'success'}
   }
 

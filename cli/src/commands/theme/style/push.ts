@@ -71,15 +71,15 @@ export default class Push extends PushCommand {
 
     // The active theme always has a Global Styles record: an uncustomized one has no state entry,
     // yet the push updates it, it never creates one. A reset of an uncustomized site changes nothing.
-    if (this.dryRun) {
-      const changes = this.previewChanges.map((change): PushChange => (change.status === 'created' ? {...change, status: reset ? 'unchanged' : 'changed'} : change))
-      return {changes, file, status: 'dry-run'}
+    this.previewChanges = this.previewChanges.map((change): PushChange => (change.status === 'created' ? {...change, status: reset ? 'unchanged' : 'changed'} : change))
+    if (this.dryRun) return {changes: this.previewChanges, file, status: 'dry-run'}
+
+    // A second Global Styles write of the same values still adds a revision on the site.
+    if (this.skipUnchanged([stylesheet], (name) => name, 'Global Styles').length > 0) {
+      await this.wp.post(globalStylesEndpoint(id), {settings: settings ?? {}, styles: styles ?? {}})
+      this.log(`Pushed: ${file}`)
+      await this.writeAfterPushSnapshot(provider, dir, beforeState)
     }
-
-    await this.wp.post(globalStylesEndpoint(id), {settings: settings ?? {}, styles: styles ?? {}})
-    this.log(`Pushed: ${file}`)
-
-    await this.writeAfterPushSnapshot(provider, dir, beforeState)
 
     await this.recordSuccess()
     return {file, status: 'success'}

@@ -75,8 +75,16 @@ class TestPush extends PushCommand {
     await this.guardProductionPush()
   }
 
+  testInSync(): boolean {
+    return this.inSync
+  }
+
   async testRecordSuccess() {
     await this.recordSuccess()
+  }
+
+  testSkipUnchanged(items: string[]): string[] {
+    return this.skipUnchanged(items, (item) => item, 'snippets')
   }
 
   async testWriteAfterPushSnapshot(provider: ResourceStateProvider, dir: string, beforeState: ResourceState | undefined) {
@@ -708,6 +716,64 @@ describe('PushCommand', () => {
       cmd.setOverwrite(false)
       await writeSnapshot({afterState: new Map(), beforeState: new Map(), environment: 'test', resource: 'snippet', rootDir})
       expect(await check()).toBe(false)
+    })
+
+    // A push that changed nothing must not push the last real change out of rollback's default target.
+    it('writeAfterPushSnapshot stores no snapshot when the site is as it was, but refreshes the baseline', async () => {
+      const cmd = makeWithClient(false, SITE)
+      const state = new Map([['1', {name: 'same'}]])
+
+      await cmd.testWriteAfterPushSnapshot(fakeProvider({remote: async () => new Map(state)}), rootDir, state)
+
+      expect(await listSnapshots(rootDir, 'snippet', 'test')).toEqual([])
+      expect((await readLastSeen(rootDir, 'snippet', 'test'))?.keys).toEqual(new Set(['1']))
+    })
+
+    it('skipUnchanged leaves out what the site already holds, counting it in one line', async () => {
+      const cmd = makeWithClient(false, SITE)
+      const log = vi.spyOn(cmd, 'log').mockImplementation(() => {})
+      const local = async () => new Map<string, unknown>([['1', {name: 'same'}], ['2', {name: 'new'}], ['3', {name: 'local'}]])
+      const remote = async () => new Map<string, unknown>([['1', {name: 'same'}], ['3', {name: 'site'}]])
+
+      await cmd.testCaptureBeforePushState(fakeProvider({local, remote}), rootDir)
+
+      expect(cmd.testSkipUnchanged(['1', '2', '3'])).toEqual(['2', '3'])
+      expect(log).toHaveBeenCalledWith('snippets: 1 unchanged')
+      expect(cmd.testInSync()).toBe(false)
+    })
+
+    it('skipUnchanged reports the push in sync when every item is unchanged', async () => {
+      const cmd = makeWithClient(false, SITE)
+      vi.spyOn(cmd, 'log').mockImplementation(() => {})
+      const state = async () => new Map<string, unknown>([['1', {name: 'same'}]])
+
+      await cmd.testCaptureBeforePushState(fakeProvider({local: state, remote: state}), rootDir)
+
+      expect(cmd.testSkipUnchanged(['1'])).toEqual([])
+      expect(cmd.testInSync()).toBe(true)
+    })
+
+    // A false "changed" only costs a write, a false "unchanged" would lose a change.
+    it('skipUnchanged keeps every item when the files cannot be compared', async () => {
+      const cmd = makeWithClient(false, SITE)
+      const local = async (): Promise<Map<string, unknown>> => {
+        throw new Error('unreadable')
+      }
+
+      await cmd.testCaptureBeforePushState(fakeProvider({local, remote: async () => new Map([['1', {}]])}), rootDir)
+
+      expect(cmd.testSkipUnchanged(['1'])).toEqual(['1'])
+      expect(cmd.testInSync()).toBe(false)
+    })
+
+    it('skipUnchanged keeps every item on a dry run, whose preview lists them', async () => {
+      const cmd = makeWithClient(true, SITE)
+      vi.spyOn(cmd, 'log').mockImplementation(() => {})
+      const state = async () => new Map<string, unknown>([['1', {name: 'same'}]])
+
+      await cmd.testCaptureBeforePushState(fakeProvider({local: state, remote: state}), rootDir)
+
+      expect(cmd.testSkipUnchanged(['1'])).toEqual(['1'])
     })
 
     it('writeAfterPushSnapshot does nothing on a dry run', async () => {

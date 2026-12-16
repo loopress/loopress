@@ -58,7 +58,7 @@ export default class Push extends PushCommand {
 
     const pushed: string[] = []
     await this.runPushTasks(
-      selected,
+      this.skipUnchanged(selected, (page) => page.slug, 'pages'),
       (page) => page.slug,
       async (page, task) => {
         if (await this.pushPage(page, task)) pushed.push(page.slug)
@@ -75,7 +75,7 @@ export default class Push extends PushCommand {
     if (this.dryRun) return {changes: this.previewChanges, pushed, status: 'dry-run'}
 
     await this.recordSuccess()
-    this.log('All pages pushed.')
+    this.log(this.inSync ? 'All pages already up to date.' : 'All pages pushed.')
     return {pushed, status: 'success'}
   }
 

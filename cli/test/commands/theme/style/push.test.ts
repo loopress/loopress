@@ -101,7 +101,7 @@ describe('theme style push', () => {
     expect(post).not.toHaveBeenCalled()
   })
 
-  it('defaults missing settings and styles, logs the file and returns it', async () => {
+  it('writes nothing when the site already holds the file, like an empty file on an uncustomized site', async () => {
     mkdirSync(join(dir, 'theme'), {recursive: true})
     const file = join(dir, 'theme', 'tt4-global-styles.json')
     writeFileSync(file, '{}')
@@ -110,7 +110,20 @@ describe('theme style push', () => {
 
     expect(await cmd.run()).toEqual({file, status: 'success'})
 
-    expect(post).toHaveBeenCalledWith('wp/v2/global-styles/99', {settings: {}, styles: {}})
+    expect(post).not.toHaveBeenCalledWith('wp/v2/global-styles/99', expect.anything())
+    expect(logs.log).toHaveBeenCalledWith('Global Styles: 1 unchanged')
+  })
+
+  it('defaults missing settings and styles, logs the file and returns it', async () => {
+    mkdirSync(join(dir, 'theme'), {recursive: true})
+    const file = join(dir, 'theme', 'tt4-global-styles.json')
+    writeFileSync(file, JSON.stringify({styles: {color: {text: 'red'}}}))
+    const {cmd, get, logs, post} = make({rootDir: dir})
+    get.mockResolvedValue([activeTheme('tt4')])
+
+    expect(await cmd.run()).toEqual({file, status: 'success'})
+
+    expect(post).toHaveBeenCalledWith('wp/v2/global-styles/99', {settings: {}, styles: {color: {text: 'red'}}})
     expect(logs.log).toHaveBeenCalledWith('Pushing Global Styles to https://acme.com')
     expect(logs.log).toHaveBeenCalledWith(`Pushed: ${file}`)
   })

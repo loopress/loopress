@@ -91,7 +91,7 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
 
       const pushed: string[] = []
       await this.runPushTasks(
-        items,
+        this.skipUnchanged(items, (item) => item.slug, spec.plural),
         (item) => item.slug,
         async (item, task) => {
           await this.pushItem(item, task)
@@ -110,7 +110,7 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       if (this.dryRun) return {...withBrokenUrls(brokenUrls), changes: this.previewChanges, path, pushed, status: 'dry-run'}
 
       await this.recordSuccess()
-      this.log(`All ${spec.plural} pushed.`)
+      this.log(this.inSync ? `All ${spec.plural} already up to date.` : `All ${spec.plural} pushed.`)
       return {...withBrokenUrls(brokenUrls), path, pushed, status: 'success'}
     }
 

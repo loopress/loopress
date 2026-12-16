@@ -14,6 +14,18 @@ import {pluralize} from '../../utils/pluralize.js'
 // than the plain "locations" this used to be (WordPress's own menu-locations feature).
 const LOCATIONS_FILENAME = 'menu-locations.json'
 
+// A menu file's id in the menu state (`menu/<slug>`), or undefined when it cannot be read: that
+// file is never skipped, its push reports the problem.
+async function menuStateId(filePath: string): Promise<string | undefined> {
+  try {
+    const record: unknown = JSON.parse(await readFile(filePath, 'utf8'))
+    const slug = isRecord(record) ? getMenuSlug(record) : null
+    return slug === null ? undefined : `menu/${slug}`
+  } catch {
+    return undefined
+  }
+}
+
 type MenuPushResult = {changes?: PushChange[]; path: string; status: 'dry-run' | 'success'}
 
 export default class Push extends PushCommand {
@@ -56,7 +68,7 @@ export default class Push extends PushCommand {
     if (this.dryRun) return {changes: this.previewChanges, path, status: 'dry-run'}
 
     await this.recordSuccess()
-    this.log('All nav menus pushed.')
+    this.log(this.inSync ? 'All nav menus already up to date.' : 'All nav menus pushed.')
     return {path, status: 'success'}
   }
 
@@ -85,6 +97,9 @@ export default class Push extends PushCommand {
       this.log(`[dry-run] Would push: ${file}`)
       return
     }
+
+    // Same id as the menu state's (lib/resource-state.ts).
+    if (this.skipUnchanged([file], () => 'menu-locations', 'menu locations').length === 0) return
 
     try {
       const wanted = MENU_LOCATIONS.parse(JSON.parse(raw))
@@ -163,8 +178,10 @@ export default class Push extends PushCommand {
 
     this.log(`Found ${pluralize(files.length, 'menu')} to push`)
 
+    // Unchanged menus are left alone: a menu push deletes and recreates every item (new ids).
+    const ids = new Map(await Promise.all(files.map(async (file) => [file, await menuStateId(join(basePath, file))] as const)))
     await this.runPushTasks(
-      files,
+      this.skipUnchanged(files, (file) => ids.get(file) ?? '', 'menus'),
       (file) => file,
       async (file, task) => this.pushMenuFile(join(basePath, file), task),
     )
