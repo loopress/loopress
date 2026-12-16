@@ -508,6 +508,18 @@ const menuProvider: ResourceStateProvider = {
 
     return state
   },
+  // A kept file may name locations the active theme does not register (a theme switch): `menu
+  // push` leaves them out, so they are no difference either.
+  matchSite(local, remote) {
+    const file = local.get(MENU_LOCATIONS_FILE)
+    if (!isRecord(file)) return local
+    const registered = remote.get(MENU_LOCATIONS_FILE)
+    const known = Object.fromEntries(Object.entries(file).filter(([location]) => isRecord(registered) && Object.hasOwn(registered, location)))
+    const next = new Map(local)
+    if (Object.keys(known).length > 0) next.set(MENU_LOCATIONS_FILE, known)
+    else next.delete(MENU_LOCATIONS_FILE)
+    return next
+  },
   resource: 'menu',
   title: 'Menus',
 }

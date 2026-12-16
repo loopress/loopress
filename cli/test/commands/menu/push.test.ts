@@ -102,11 +102,11 @@ describe('menu push', () => {
       writeFileSync(file, JSON.stringify({items: [], name: 'Draft'}))
       const task = {output: ''}
 
-      await cmd.pushMenuFile(file, task)
+      await expect(cmd.pushMenuFile(file, task)).rejects.toThrow('missing or invalid "slug"')
 
-      expect(logs.warn).toHaveBeenCalledWith(`Skipping "${file}": missing or invalid "slug"`)
-      expect(cmd.failedCount).toBe(0)
-      expect(() => { cmd.failOnLeftOutFiles() }).toThrow('1 file left out')
+      expect(task.output).toBe(`Refused ${file}: missing or invalid "slug"`)
+      expect(cmd.failedCount).toBe(1)
+      expect(logs.warn).not.toHaveBeenCalled()
     })
 
     it('leaves out a malformed "items" instead of clearing the remote menu', async () => {
@@ -117,11 +117,12 @@ describe('menu push', () => {
       writeFileSync(file, JSON.stringify({items: 'not-an-array', name: 'Main', slug: 'main'}))
       const task = {output: ''}
 
-      await cmd.pushMenuFile(file, task)
+      await expect(cmd.pushMenuFile(file, task)).rejects.toThrow('"items" must be an array')
 
       expect(post).not.toHaveBeenCalled()
-      expect(logs.warn).toHaveBeenCalledWith(`Skipping "${file}": "items" must be an array`)
-      expect(cmd.failedCount).toBe(0)
+      expect(task.output).toBe(`Refused ${file}: "items" must be an array`)
+      expect(cmd.failedCount).toBe(1)
+      expect(logs.warn).not.toHaveBeenCalled()
     })
 
     it('leaves out a menu whose "items" is misspelled instead of emptying it', async () => {
@@ -132,11 +133,15 @@ describe('menu push', () => {
       const file = join(dir, 'main.json')
       writeFileSync(file, JSON.stringify({itmes: [{title: 'Home'}], name: 'Main', slug: 'main'}))
 
-      await cmd.pushMenuFile(file, {output: ''})
+      const task = {output: ''}
+
+      await expect(cmd.pushMenuFile(file, task)).rejects.toThrow('unknown key: "itmes"')
 
       expect(get).not.toHaveBeenCalled()
       expect(post).not.toHaveBeenCalled()
-      expect(logs.warn).toHaveBeenCalledWith(`Skipping "${file}": unknown key: "itmes" (a menu file holds "slug", "name" and "items")`)
+      expect(task.output).toBe(`Refused ${file}: unknown key: "itmes" (a menu file holds "slug", "name" and "items")`)
+      expect(cmd.failedCount).toBe(1)
+      expect(logs.warn).not.toHaveBeenCalled()
     })
 
     it('still pushes an intentionally empty menu', async () => {
@@ -274,6 +279,20 @@ describe('menu push', () => {
       await expect(cmd.pushLocations(dir)).rejects.toThrow(/EISDIR/u)
     })
 
+    it('says a locations file was skipped when the theme registers none of its locations', async () => {
+      const file = join(dir, 'menu-locations.json')
+      writeFileSync(file, JSON.stringify({old: 'main'}))
+      const {cmd, logs} = makeCmd()
+      const put = vi.fn()
+      cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put}
+
+      await cmd.pushLocations(dir)
+
+      expect(put).not.toHaveBeenCalled()
+      expect(logs.log).not.toHaveBeenCalledWith(`Pushed: ${file}`)
+      expect(logs.log).toHaveBeenCalledWith(`Skipped: ${file} (no location in it is registered by the active theme)`)
+    })
+
     it('logs the exact pushed and failed lines', async () => {
       const file = join(dir, 'menu-locations.json')
       writeFileSync(file, JSON.stringify({primary: 'main'}))
@@ -294,16 +313,17 @@ describe('menu push', () => {
     it.each([
       ['a JSON null', 'null'],
       ['a bare number', '42'],
-    ])('leaves out a file that is %s', async (_label, raw) => {
-      const {cmd, logs} = makeCmd()
+    ])('refuses a file that is %s', async (_label, raw) => {
+      const {cmd} = makeCmd()
       cmd.wpClient = {get: vi.fn().mockResolvedValue({primary: null}), post: vi.fn(), put: vi.fn()}
       const file = join(dir, 'main.json')
       writeFileSync(file, raw)
       const task = {output: ''}
 
-      await cmd.pushMenuFile(file, task)
+      await expect(cmd.pushMenuFile(file, task)).rejects.toThrow('not a JSON object')
 
-      expect(logs.warn).toHaveBeenCalledWith(`Skipping "${file}": not a JSON object`)
+      expect(task.output).toBe(`Refused ${file}: not a JSON object`)
+      expect(cmd.failedCount).toBe(1)
     })
 
     it('sends an empty name when the file has none', async () => {
@@ -339,9 +359,21 @@ describe('menu push', () => {
       writeFileSync(file, JSON.stringify({itmes: [], name: 'Main', slug: 'main'}))
       const task = {output: ''}
 
-      await cmd.pushMenuFile(file, task)
+      await expect(cmd.pushMenuFile(file, task)).rejects.toThrow('unknown key')
 
-      expect(task.output).toBe('')
+      expect(cmd.failedCount).toBe(1)
+    })
+
+    it('accepts the "warnings" key older pulls wrote, and does not send it', async () => {
+      const {cmd} = makeCmd()
+      const post = vi.fn().mockResolvedValueOnce({items: [], name: 'Main', revision: 'r', slug: 'main', warnings: []})
+      cmd.wpClient = {get: vi.fn().mockRejectedValueOnce(notFoundError()), post, put: vi.fn()}
+      const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main', warnings: []}))
+
+      await cmd.pushMenuFile(file, {output: ''})
+
+      expect(post).toHaveBeenCalledWith('loopress/v1/menus', {items: [], name: 'Main', slug: 'main'})
     })
   })
 

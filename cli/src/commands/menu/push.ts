@@ -99,6 +99,11 @@ export default class Push extends PushCommand {
       }
 
       if (unknown.length > 0) this.warn(`Skipping menu locations the active theme does not register: ${unknown.join(', ')}. They stay in ${file}.`)
+      if (unknown.length > 0 && Object.keys(known).length === 0) {
+        this.log(`Skipped: ${file} (no location in it is registered by the active theme)`)
+        return
+      }
+
       await this.wp.put(MENU_LOCATIONS_ENDPOINT, known)
       this.log(`Pushed: ${file}`)
     } catch (error) {
@@ -111,8 +116,17 @@ export default class Push extends PushCommand {
     let slug: string
     let name: string
     let items: unknown[]
+    let record: unknown
     try {
-      const record: unknown = JSON.parse(await readFile(filePath, 'utf8'))
+      record = JSON.parse(await readFile(filePath, 'utf8'))
+    } catch (error) {
+      // A file that cannot be read is left out like in every other resource, not a failed push.
+      this.skipFile(`Skipping "${filePath}": ${errorMessage(error)}`)
+      return
+    }
+
+    // A file that reads but is not a valid menu is refused: a failure, shown and counted as one.
+    try {
       if (!isRecord(record)) throw new Error('not a JSON object')
 
       const recordSlug = getMenuSlug(record)
@@ -127,9 +141,7 @@ export default class Push extends PushCommand {
       name = typeof record.name === 'string' ? record.name : ''
       items = recordItems
     } catch (error) {
-      // A file that cannot be read is left out like in every other resource, not a failed push.
-      this.skipFile(`Skipping "${filePath}": ${errorMessage(error)}`)
-      return
+      this.reportTaskFailure(`Refused ${filePath}: ${errorMessage(error)}`, error, task)
     }
 
     if (this.dryRun) {

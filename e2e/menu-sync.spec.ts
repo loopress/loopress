@@ -301,3 +301,88 @@ test('warns, but does not fail, for a custom item pointing at a different domain
   expect(unwrap(result.stdout)).toContain('warning:')
   expect(existsSync(dir)).toBe(true)
 })
+
+test('a menu file still carrying the "warnings" key older pulls wrote pushes', async ({projectDir, runCli}) => {
+  const slug = `e2e-menu-warnings-${Date.now()}`
+  const dir = join(projectDir, 'menus')
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(join(dir, `${slug}.json`), JSON.stringify({items: [], name: 'E2E Warnings Menu', slug, warnings: []}))
+
+  const result = await runCli(['menu', 'push'])
+
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0)
+  expect((await runCli(['menu', 'list'])).stdout).toContain(slug)
+})
+
+test('a menu file with a misspelled key is a counted failure, never a green line', async ({projectDir, runCli}) => {
+  const dir = join(projectDir, 'menus')
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(join(dir, 'typo-a.json'), JSON.stringify({itmes: [], name: 'A', slug: 'e2e-typo-a'}))
+  writeFileSync(join(dir, 'typo-b.json'), JSON.stringify({itmes: [], name: 'B', slug: 'e2e-typo-b'}))
+
+  const result = await runCli(['menu', 'push'])
+
+  expect(result.exitCode).not.toBe(0)
+  const output = unwrap(result.stdout + result.stderr)
+  expect(output).toContain('unknown key: "itmes"')
+  expect(output).toContain('2 menus failed to push')
+  expect(output).not.toMatch(/✔ Push typo-[ab]\.json/u)
+})
+
+test('a locations file holding only locations the theme does not register is skipped, and diff stays clean', async ({projectDir, runCli}) => {
+  const dir = join(projectDir, 'menus')
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(join(dir, 'menu-locations.json'), `${JSON.stringify({'e2e-gone-location': 'main'})}\n`)
+
+  const push = await runCli(['menu', 'push'])
+  expect(push.exitCode, push.stdout + push.stderr).toBe(0)
+  expect(push.stdout).toContain('Skipped:')
+  expect(push.stdout).not.toContain('Pushed: ')
+
+  const diff = await runCli(['menu', 'diff'])
+  // Other menus of this shared site may differ: only the locations file must not be reported.
+  // (This site's theme registers no location yet: the next test adds one with a hook.)
+  expect(diff.stdout + diff.stderr).not.toContain('menu-locations')
+})
+
+test('a location pointing at a menu that does not exist answers a 4xx naming the menu', async ({projectDir, request, runCli, wp}) => {
+  // The default theme registers no location: a hook registers one.
+  const hooksDir = join(projectDir, 'hooks')
+  mkdirSync(hooksDir, {recursive: true})
+  writeFileSync(
+    join(hooksDir, 'menu-location.php'),
+    [
+      '<?php',
+      '',
+      'declare(strict_types=1);',
+      '',
+      'use Loopress\\Hooks\\Attribute\\Action;',
+      '',
+      'final class E2eMenuLocation',
+      '{',
+      "    #[Action('after_setup_theme')]",
+      '    public function register(): void',
+      '    {',
+      "        register_nav_menu('e2e-location', 'E2E location');",
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  )
+  const hookPush = await runCli(['hook', 'push'])
+  expect(hookPush.exitCode, hookPush.stdout + hookPush.stderr).toBe(0)
+
+  const locations = await request.get(`${wp.url}/wp-json/loopress/v1/menu-locations`, {headers: {Authorization: authHeader(wp)}})
+  const registered = Object.keys((await locations.json()) as Record<string, null | string>)
+  test.skip(registered.length === 0, 'the active theme on this environment registers no nav menu locations')
+
+  const missing = `e2e-no-such-menu-${Date.now()}`
+  const response = await request.put(`${wp.url}/wp-json/loopress/v1/menu-locations`, {
+    data: {[registered[0]]: missing},
+    headers: {Authorization: authHeader(wp)},
+  })
+
+  expect(response.status()).toBeGreaterThanOrEqual(400)
+  expect(response.status()).toBeLessThan(500)
+  expect(JSON.stringify(await response.json())).toContain(missing)
+})

@@ -51,7 +51,8 @@ export function getMenuSlug(data: Record<string, unknown>): null | string {
 
 const quoted = (keys: string[]): string => keys.map((key) => `"${key}"`).join(', ')
 
-const MENU_FILE_KEYS = new Set(['$schema', 'items', 'name', 'slug'])
+// `warnings` is server bookkeeping that older pulls wrote into the file: accepted, never pushed.
+const MENU_FILE_KEYS = new Set(['$schema', 'items', 'name', 'slug', 'warnings'])
 
 // A misspelled key ("itmes") must never push as an empty menu: `items` is required (an
 // intentionally empty menu is `"items": []`) and an unknown top-level key is refused.
