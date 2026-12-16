@@ -62,3 +62,21 @@ export function acfFieldChanges(before: unknown, after: unknown): {added: string
   for (const [key, field] of old) if (!next.has(key)) changes.removed.push(label(field))
   return changes
 }
+
+// SCF stores `allow_in_bindings: false` on a field that does not say, ACF does not know the key.
+// An absent key is that default: comparisons add it to every field, on both sides, so a file
+// written without it reads the same as the site's copy.
+export function withDefaultBindings(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item: unknown) => withDefaultBindings(item))
+  if (!isRecord(value)) return value
+  const copy: Record<string, unknown> = {}
+  for (const [key, child] of Object.entries(value)) {
+    copy[key] = ['fields', 'layouts', 'sub_fields'].includes(key) ? withDefaultBindings(child) : child
+  }
+
+  if (typeof copy.key === 'string' && copy.key.startsWith('field_') && typeof copy.type === 'string' && !Object.hasOwn(copy, 'allow_in_bindings')) {
+    copy.allow_in_bindings = false
+  }
+
+  return copy
+}

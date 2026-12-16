@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises'
 import {basename, join, relative, sep} from 'node:path'
 import pMap from 'p-map'
 
-import {ACF_OBJECT_TYPES, acfEndpoint, acfNormalizeEndpoint, type AcfObjectType, getAcfKey} from '../utils/acf-format.js'
+import {ACF_OBJECT_TYPES, acfEndpoint, acfNormalizeEndpoint, type AcfObjectType, getAcfKey, withDefaultBindings} from '../utils/acf-format.js'
 import {blockFilesToPush, BLOCKS_ENDPOINT, excludedBlockFiles, formatBlockProblems, readLocalBlocks, type RemoteBlock} from '../utils/block-format.js'
 import {isWpackagist} from '../utils/composer.js'
 import {
@@ -235,7 +235,7 @@ const acfProvider: ResourceStateProvider = {
       const objects = wp && files.length > 0 ? await normalizeAcf(wp, type, files) : files
       for (const object of objects) {
         const key = getAcfKey(object)
-        if (key !== null) state.set(`${type}/${key}`, omit(object, ACF_VOLATILE_KEYS))
+        if (key !== null) state.set(`${type}/${key}`, withDefaultBindings(omit(object, ACF_VOLATILE_KEYS)))
       }
     }, {concurrency: 1})
 
@@ -247,7 +247,7 @@ const acfProvider: ResourceStateProvider = {
     for (const {objects, type} of lists) {
       for (const object of objects) {
         const key = getAcfKey(object)
-        if (key !== null) state.set(`${type}/${key}`, omit(object, ACF_VOLATILE_KEYS))
+        if (key !== null) state.set(`${type}/${key}`, withDefaultBindings(omit(object, ACF_VOLATILE_KEYS)))
       }
     }
 

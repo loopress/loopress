@@ -398,3 +398,34 @@ test('a pulled clone field survives the push of that pull', async ({projectDir, 
   expect(pushed.exitCode, output(pushed)).toBe(0)
   expect(await readFieldGroup(request, wp, key)).toEqual(before)
 })
+
+// SCF stores `allow_in_bindings: false` on a field that does not say. A group written without
+// the key must read as in sync, and push, pull, push must pass without --overwrite.
+test('a field group without allow_in_bindings is in sync, and pull then push passes', async ({projectDir, request, runCli, wp}) => {
+  const plugins = await restGet(request, wp, 'wp/v2/plugins?status=active')
+  const active = ((await plugins.json()) as Array<{plugin: string}>).map(({plugin}) => plugin.split('/')[0])
+  test.skip(!active.includes('secure-custom-fields'), 'needs SCF, the only plugin storing allow_in_bindings')
+
+  const dir = join(projectDir, 'acf', 'field-groups')
+  const key = `group_e2e_bindings_${Date.now()}`
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(
+    join(dir, `${key}.json`),
+    JSON.stringify({
+      fields: [{key: `field_${key}_a`, label: 'A', name: 'a', type: 'text'}],
+      key,
+      location: [[{operator: '==', param: 'post_type', value: 'post'}]],
+      title: 'E2E bindings',
+    }),
+  )
+
+  expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
+  // The shared instance holds other specs' groups too: only this one's status matters.
+  const diff = await runCli(['diff', '--only', 'acf', '--json'])
+  const report = JSON.parse(diff.stdout) as {resources: {acf: {changed: Array<{id: string}>; error?: string}}}
+  expect(report.resources.acf.error).toBeUndefined()
+  expect(report.resources.acf.changed.find((item) => item.id === `field-groups/${key}`)).toBeUndefined()
+  expect((await runCli(['acf', 'pull'])).exitCode).toBe(0)
+  const pushed = await runCli(['acf', 'push'])
+  expect(pushed.exitCode, output(pushed)).toBe(0)
+})
