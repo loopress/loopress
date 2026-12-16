@@ -39,7 +39,7 @@ If Loopress Full isn't active on the site yet, `project config` then offers to i
 
 ### The type is checked against the site
 
-The type is only what `loopress.json` says, so the CLI checks it against what the site reports (`wp_get_environment_type()`, shown by `lps doctor`). `lps project config` compares them once the credentials are entered and stops, saving nothing, when they differ. Commands that rely on type `local` (`composer push` sending `require-dev`, `composer rollback`, `content copy`) run the same check and refuse on a mismatch. If the site cannot be reached, the check is skipped and the command carries on.
+The type is only what the machine `config.json` says (set by `lps project config`), so the CLI checks it against what the site reports (`wp_get_environment_type()`, shown by `lps doctor`). `lps project config` compares them once the credentials are entered and stops, saving nothing, when they differ. Commands that rely on type `local` (`composer push` sending `require-dev`, `composer rollback`, `content copy`) run the same check and refuse on a mismatch. If the site cannot be reached, the check is skipped and the command carries on.
 
 A site with no setting reports `production`. To declare a local site as local, add `define( 'WP_ENVIRONMENT_TYPE', 'local' );` to `wp-config.php` (LocalWP does it for you). With DDEV, run `ddev config --web-environment-add=WP_ENVIRONMENT_TYPE=local`. Or choose the type the site reports.
 
