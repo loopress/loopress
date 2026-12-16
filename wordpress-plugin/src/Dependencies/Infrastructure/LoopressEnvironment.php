@@ -450,4 +450,36 @@ class LoopressEnvironment
             unlink($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- a local file this code created, removed outside wp-admin where WP_Filesystem is not set up
         }
     }
+
+    /**
+     * Folders of packages Composer dropped from the lock but left on disk, kept across syncs: the
+     * lock no longer names them, so a retry could not find them again.
+     *
+     * @return array<string, string> package name to folder
+     */
+    public function readPendingRemovals(): array
+    {
+        $raw  = $this->readLoopressFile('pending-removals.json');
+        $data = $raw === null ? null : json_decode($raw, true);
+
+        return is_array($data) ? Narrow::stringMap($data) : [];
+    }
+
+    /** @param array<string, string> $pending an empty map deletes the file */
+    public function writePendingRemovals(array $pending): void
+    {
+        $path = $this->loopressDir . 'pending-removals.json';
+        if ($pending === []) {
+            if (file_exists($path)) {
+                unlink($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- a local file this code created, removed outside wp-admin where WP_Filesystem is not set up
+            }
+            return;
+        }
+
+        try {
+            $this->filesystem->dumpFile($path, (string) wp_json_encode($pending));
+        } catch (IOExceptionInterface $e) {
+            throw new ComposerException(esc_html("Failed to write {$path}: " . $e->getMessage()));
+        }
+    }
 }
