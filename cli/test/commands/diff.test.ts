@@ -464,7 +464,7 @@ describe('diff', () => {
     // header carries the label after a tab (a blank labels object would drop it), the leading
     // 4 spaces are indentPatch's own indent, and the embedded "\n" between the two lines
     // confirms indentPatch joins with a real newline rather than concatenating everything.
-    expect(output).toContain('    --- composer.json\tstaging\n    +++ composer.json\tlocal')
+    expect(output).toContain('    --- composer.json\tstaging (site)\n    +++ composer.json\tlocal')
   })
 
   describe('drift report', () => {
