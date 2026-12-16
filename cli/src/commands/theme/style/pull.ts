@@ -1,7 +1,7 @@
 import {Args} from '@oclif/core'
 import {mkdir} from 'node:fs/promises'
-import {isDeepStrictEqual} from 'node:util'
 import {join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 
 import {LoopressCommand} from '../../../lib/base.js'
 import {asRecord, writeJsonFile} from '../../../lib/write-json-file.js'

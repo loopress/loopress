@@ -1,6 +1,6 @@
-import {isDeepStrictEqual} from 'node:util'
 import {checkbox} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
+import {isDeepStrictEqual} from 'node:util'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'

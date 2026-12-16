@@ -1,6 +1,6 @@
 import {Args, Flags} from '@oclif/core'
-import {isDeepStrictEqual} from 'node:util'
 import {join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
