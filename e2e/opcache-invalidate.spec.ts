@@ -18,7 +18,7 @@ use Loopress\\Hooks\\Attribute\\Action;
 
 final class E2eOpcachePin
 {
-    #[Action('muplugins_loaded', priority: 0)]
+    #[Action('init', priority: 0)]
     public function pin(): void
     {
         ini_set('opcache.revalidate_freq', '3600');
@@ -39,7 +39,7 @@ function routeSource(className: string, version: string): string {
     '{',
     '    public function get(): array',
     '    {',
-    `        return ['version' => '${version}'];`,
+    `        return ['version' => '${version}', 'pin' => ini_get('opcache.revalidate_freq')];`,
     '    }',
     '}',
     '',
@@ -64,7 +64,10 @@ test('a route pushed again, or rolled back, answers the new code on the very nex
   const version = async (): Promise<string> => {
     const response = await request.get(`${wp.url}/wp-json/loopress-api/v1/${routeName}`)
     expect(response.status()).toBe(200)
-    return ((await response.json()) as {version: string}).version
+    const body = (await response.json()) as {pin: string; version: string}
+    // The pin ran before the route did, or a stale file would go unnoticed.
+    expect(body.pin).toBe('3600')
+    return body.version
   }
 
   writeFileSync(join(hooksDir, 'e2e-opcache-pin.php'), PIN)
