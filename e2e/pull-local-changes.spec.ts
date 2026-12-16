@@ -106,3 +106,18 @@ test('an option goes through add, push, pull and push again with no refusal', as
   const again = await runCli(['option', 'push'])
   expect(again.exitCode, output(again)).toBe(0)
 })
+
+// A refused pull must not have said it wrote anything: the files are put back, so no line
+// claims "Wrote" or "Added" (plugin pull) before the refusal.
+test('a refused pull prints no line saying it wrote something', async ({projectDir, runCli}) => {
+  git(projectDir, 'init', '-q')
+  git(projectDir, 'add', '.')
+  git(projectDir, 'commit', '-q', '-m', 'init')
+  const config = readFileSync(join(projectDir, 'loopress.json'), 'utf8')
+  writeFileSync(join(projectDir, 'loopress.json'), config.replace(/\n?$/, '\n\n'))
+
+  const refused = await runCli(['plugin', 'pull', '--plugin', 'hello-dolly'])
+  expect(refused.exitCode).not.toBe(0)
+  expect(output(refused)).not.toContain('Wrote')
+  expect(output(refused)).not.toContain('Added')
+})

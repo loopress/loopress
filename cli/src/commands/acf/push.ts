@@ -99,7 +99,7 @@ export default class Push extends PushCommand {
     const key = getAcfKey(object) ?? '(unknown)'
 
     if (this.dryRun) {
-      if (task) task.output = `[dry-run] Would push: ${key}`
+      this.wouldPush(key, task)
 
       return
     }

@@ -94,7 +94,7 @@ export default class Push extends PushCommand {
     }
 
     if (this.dryRun) {
-      this.log(`[dry-run] Would push: ${file}`)
+      if (this.previewChanges.every((change) => change.id !== 'menu-locations')) this.log(`[dry-run] Would push: ${file}`)
       return
     }
 
@@ -160,7 +160,7 @@ export default class Push extends PushCommand {
     }
 
     if (this.dryRun) {
-      if (task) task.output = `[dry-run] Would push: ${filePath}`
+      this.wouldPush(filePath, task)
 
       return
     }
