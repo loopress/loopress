@@ -1,8 +1,9 @@
 import {Args} from '@oclif/core'
-import {mkdir, rm, writeFile} from 'node:fs/promises'
+import {mkdir, rm} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
+import {writeJsonFile} from '../../lib/write-json-file.js'
 import {basenameKey} from '../../lib/find-orphaned-files.js'
 import {type Menu, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT, type MenuLocations} from '../../utils/menu-format.js'
 
@@ -58,7 +59,7 @@ export default class Pull extends LoopressCommand {
     }
 
     await mkdir(basePath, {recursive: true})
-    await writeFile(file, JSON.stringify(locations, null, 2) + '\n')
+    await writeJsonFile(file, locations)
     this.recordWrittenStateId('menu', 'menu-locations')
     this.log(`Pulled locations to ${file}`)
   }
@@ -89,7 +90,7 @@ export default class Pull extends LoopressCommand {
       // their doc comments on Menu in menu-format.ts): never persisted locally.
       async write(menu, writeDir) {
         const local: Pick<Menu, 'items' | 'name' | 'slug'> = {items: menu.items, name: menu.name, slug: menu.slug}
-        await writeFile(join(writeDir, `${menu.slug}.json`), JSON.stringify(local, null, 2) + '\n')
+        await writeJsonFile(join(writeDir, `${menu.slug}.json`), local)
       },
     })
 

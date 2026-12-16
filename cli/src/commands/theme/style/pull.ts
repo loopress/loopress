@@ -1,8 +1,10 @@
 import {Args} from '@oclif/core'
-import {mkdir, writeFile} from 'node:fs/promises'
+import {mkdir} from 'node:fs/promises'
+import {isDeepStrictEqual} from 'node:util'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../../../lib/base.js'
+import {asRecord, writeJsonFile} from '../../../lib/write-json-file.js'
 import {
   canonicalGlobalStyles,
   getActiveThemeGlobalStyles,
@@ -47,7 +49,9 @@ export default class Pull extends LoopressCommand {
     }
 
     await mkdir(dir, {recursive: true})
-    await writeFile(file, JSON.stringify(canonicalGlobalStyles(item), null, 2) + '\n')
+    // A file already holding these styles keeps its stored form (`var:preset|...`, one-line palettes).
+    const canonical = canonicalGlobalStyles(item)
+    await writeJsonFile(file, canonical, (existing) => isDeepStrictEqual(canonicalGlobalStyles(asRecord(existing)), canonical))
     // The baseline of the next push's outside-edits guard: what this pull brought in.
     this.recordPulledKeys('theme-style', [stylesheet])
     await this.commitLastSeen(dir)

@@ -80,12 +80,12 @@ function readJson(raw: string): Record<string, unknown> {
 // changing (save timestamps, hit counters), so a `diff` between two independently-configured
 // environments reports real differences only. Top-level only: a nested user field that happens
 // to share a name is never touched.
-function omit(object: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
+export function omit(object: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
   return Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)))
 }
 
 // ACF's export JSON carries `modified` (a unix timestamp bumped on every save in wp-admin).
-const ACF_VOLATILE_KEYS = ['modified'] as const
+export const ACF_VOLATILE_KEYS = ['modified'] as const
 // A WPForms form is a WP post; `modified`/`modified_gmt` move on every edit.
 const FORM_VOLATILE_KEYS = ['modified', 'modified_gmt'] as const
 
@@ -212,7 +212,7 @@ const formProvider: ResourceStateProvider = {
 // The site stores every setting, defaults included, while a hand- or agent-written file holds
 // only what its author wrote: given the site, the local side is what the site would store
 // (ACF's own normalization, nothing saved), or every such file would read as drift forever.
-async function normalizeAcf(wp: WpClient, type: AcfObjectType, objects: Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>> {
+export async function normalizeAcf(wp: WpClient, type: AcfObjectType, objects: Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>> {
   try {
     return await wp.post<Array<Record<string, unknown>>>(acfNormalizeEndpoint(type), {objects})
   } catch (error) {

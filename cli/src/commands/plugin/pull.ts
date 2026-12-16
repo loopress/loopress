@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util'
 import {checkbox} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
@@ -71,6 +72,12 @@ export default class Pull extends LoopressCommand {
       for (const u of updated) this.log(`  ~ ${u.slug} (${u.from} → ${u.to})`)
 
       return {added, merged, status: 'dry-run', untracked, updated}
+    }
+
+    // Nothing new: loopress.json keeps its bytes (a rewrite could only reorder or reformat it).
+    if (this.localConfig.plugins !== undefined && added.length === 0 && updated.length === 0 && isDeepStrictEqual(this.localConfig.plugins, merged)) {
+      this.log('loopress.json already lists these plugins, left as is')
+      return {added, merged, status: 'success', untracked, updated}
     }
 
     await writeLocalConfig({...this.localConfig, plugins: merged})

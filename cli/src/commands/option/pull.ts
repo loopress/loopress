@@ -1,11 +1,12 @@
 import {Args} from '@oclif/core'
-import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {loadFiles} from '../../lib/load-files.js'
 import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../lib/wp-client.js'
+import {asRecord, writeJsonFile} from '../../lib/write-json-file.js'
 import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption, toLocalOption} from '../../utils/option-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
@@ -95,7 +96,11 @@ export default class Pull extends LoopressCommand {
 
     // The tracked name, never the site's echo of it: an older plugin answers with it percent-encoded.
     const local = {...toLocalOption(remote, option.readonly, refs), name: option.name}
-    await writeFile(join(dir, optionFileName(option.name)), JSON.stringify(local, null, 2) + '\n')
+    // A file that already says the same keeps its bytes, `revision` key included.
+    await writeJsonFile(join(dir, optionFileName(option.name)), local, (existing) => {
+      const rest = Object.fromEntries(Object.entries(asRecord(existing)).filter(([key]) => key !== 'revision'))
+      return isDeepStrictEqual(rest, structuredClone(local))
+    })
     return local
   }
 }

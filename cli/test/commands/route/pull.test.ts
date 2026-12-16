@@ -182,17 +182,15 @@ describe('api pull', () => {
       expect(logs.log).toHaveBeenCalledWith('Pulled 1 route file to ' + dir)
     })
 
-    it('creates the api directory even when there is nothing to pull', async () => {
-      // dir already exists (mkdtempSync); mkdir({recursive:true}) on it is a no-op either way,
-      // so this alone can't prove alwaysCreateDir did anything. Target a path that does NOT
-      // exist yet so only a real mkdir() call makes it appear.
+    it('does not create the api directory when there is nothing to pull', async () => {
+      // A site with no routes leaves no empty folder in a tracked repo.
       const freshDir = join(dir, 'not-created-yet')
       const {cmd, get} = make(false, [freshDir])
       get.mockResolvedValue([])
 
       await cmd.run()
 
-      expect(existsSync(freshDir)).toBe(true)
+      expect(existsSync(freshDir)).toBe(false)
     })
 
     it('wires removeOrphanedFiles with the path, the exact orphan list, and the route-deleted reason', async () => {
