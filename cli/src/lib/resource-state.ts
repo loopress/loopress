@@ -731,9 +731,16 @@ function withoutWpackagistEntries(data: JsonObject): JsonObject {
   }
 }
 
+// The site adds an empty `"require-dev": {}` to a composer.json that had none: absent and empty are the same.
+function withoutEmptyRequireDev(data: JsonObject): JsonObject {
+  const dev = data['require-dev']
+  const empty = Array.isArray(dev) ? dev.length === 0 : isObject(dev) && Object.keys(dev).length === 0
+  return empty ? without(data, 'require-dev') : data
+}
+
 export function normalizeComposerJson(text: string): string {
   return normalizeJson(text, (raw) => {
-    const data = withoutWpackagistEntries(raw)
+    const data = withoutEmptyRequireDev(withoutWpackagistEntries(raw))
     const {config} = data
     if (!isObject(config)) return data
     const {platform} = config

@@ -820,8 +820,9 @@ describe('normalizeComposerState', () => {
     [
       'drops the WordPress.org plugins and themes, like composer pull',
       {require: {'acme/lib': '^1', 'wpackagist-plugin/advanced-custom-fields': '6.8.1'}, 'require-dev': {'wpackagist-theme/twentytwenty': '*'}},
-      {require: {'acme/lib': '^1'}, 'require-dev': {}},
+      {require: {'acme/lib': '^1'}},
     ],
+    ['treats an empty require-dev as absent', {require: {'acme/lib': '^1'}, 'require-dev': {}}, {require: {'acme/lib': '^1'}}],
     ['keeps a require that is not an object', {require: 'x'}, {require: 'x'}],
   ])('composer.json: %s', (_name, input, expected) => {
     expect(normalized('composer.json', input)).toBe(json(expected))

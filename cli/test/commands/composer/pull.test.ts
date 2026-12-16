@@ -23,7 +23,7 @@ function make(dryRun: boolean, localConfig: LoopressLocalConfig = {}) {
   const {log} = silenceLogs(cmd)
   const get = vi.fn(async (path: string) =>
     path === 'loopress/v1/composer/json'
-      ? Promise.resolve({composerJson: '{"name": "demo/site"}'})
+      ? Promise.resolve({composerJson: '{"name": "demo/site", "require": {"acme/lib": "^1"}}'})
       : Promise.resolve({composerLock: '{"packages": []}'}),
   )
   ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
@@ -49,7 +49,7 @@ describe('composer pull', () => {
 
     expect(get).toHaveBeenCalledWith('loopress/v1/composer/json')
     expect(get).toHaveBeenCalledWith('loopress/v1/composer/lock')
-    expect(readFileSync(join(dir, 'composer.json'), 'utf8')).toBe('{"name": "demo/site"}')
+    expect(readFileSync(join(dir, 'composer.json'), 'utf8')).toBe('{"name": "demo/site", "require": {"acme/lib": "^1"}}')
     expect(readFileSync(join(dir, 'composer.lock'), 'utf8')).toBe('{"packages": []}')
     expect(log).toHaveBeenCalledWith('Pulling composer.json and composer.lock from https://acme.com')
     expect(log).toHaveBeenCalledWith('Wrote composer.json and composer.lock')
@@ -141,6 +141,22 @@ describe('composer pull', () => {
     expect(existsSync(join(dir, 'composer.lock'))).toBe(false)
   })
 
+  it('writes nothing when the site only holds pinned plugins and the installers scaffold, even with a lock', async () => {
+    const cmd = new TestComposerPull([], fakeOclifConfig)
+    cmd.setup({dryRun: false, localConfig: {}, siteConfig: makeEnv('production', 'https://acme.com')})
+    silenceLogs(cmd)
+    const composerJson = JSON.stringify({require: {'composer/installers': '^2', 'wpackagist-plugin/classic-editor': '1.6.7'}, 'require-dev': {}})
+    const get = vi.fn(async (path: string) =>
+      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson}) : Promise.resolve({composerLock: '{"packages": []}'}),
+    )
+    ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
+
+    await cmd.run()
+
+    expect(existsSync(join(dir, 'composer.json'))).toBe(false)
+    expect(existsSync(join(dir, 'composer.lock'))).toBe(false)
+  })
+
   it('rethrows a non-404 error even when its body happens to match the missing-lock shape', async () => {
     const {cmd} = make(false)
     // isMissingComposerLock must check isNotFoundError() first: a 500 whose body coincidentally
@@ -150,7 +166,7 @@ describe('composer pull', () => {
       cause: {response: {body: JSON.stringify({error: 'composer.lock not found'}), statusCode: 500}},
     })
     const get = vi.fn(async (path: string) =>
-      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site"}'}) : Promise.reject(serverError),
+      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site", "require": {"acme/lib": "^1"}}'}) : Promise.reject(serverError),
     )
     ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
 
@@ -171,7 +187,7 @@ describe('composer pull', () => {
       },
     })
     const get = vi.fn(async (path: string) =>
-      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site"}'}) : Promise.reject(routeAbsent),
+      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site", "require": {"acme/lib": "^1"}}'}) : Promise.reject(routeAbsent),
     )
     ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
 
@@ -182,7 +198,7 @@ describe('composer pull', () => {
     const {cmd} = make(false)
     const notFound = new Error('not found', {cause: {response: {statusCode: 404}}})
     const get = vi.fn(async (path: string) =>
-      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site"}'}) : Promise.reject(notFound),
+      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site", "require": {"acme/lib": "^1"}}'}) : Promise.reject(notFound),
     )
     ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
 
@@ -193,7 +209,7 @@ describe('composer pull', () => {
     const {cmd} = make(false)
     const serverError = new Error('server error', {cause: {response: {statusCode: 500}}})
     const get = vi.fn(async (path: string) =>
-      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site"}'}) : Promise.reject(serverError),
+      path === 'loopress/v1/composer/json' ? Promise.resolve({composerJson: '{"name": "demo/site", "require": {"acme/lib": "^1"}}'}) : Promise.reject(serverError),
     )
     ;(cmd as unknown as {wpClient: unknown}).wpClient = {get}
 

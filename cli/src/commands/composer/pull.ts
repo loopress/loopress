@@ -1,9 +1,10 @@
+import {existsSync} from 'node:fs'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isApplicative404} from '../../lib/wp-client.js'
-import {parseComposerJson, withoutWpackagist} from '../../utils/composer.js'
+import {isWpackagist, parseComposerJson, withoutWpackagist} from '../../utils/composer.js'
 
 type ComposerJsonResponse = {
   composerJson: string
@@ -19,6 +20,10 @@ type ComposerLockResponse = {
 // still surface the normal "is the plugin installed?" guidance instead of being swallowed.
 function isMissingComposerLock(error: unknown): boolean {
   return isApplicative404(error, 'composer.lock not found')
+}
+
+function libraries(map: Record<string, string> | undefined): string[] {
+  return Object.keys(map ?? {}).filter((name) => name !== 'composer/installers' && !isWpackagist(name))
 }
 
 type PullResult = {
@@ -59,7 +64,10 @@ export default class ComposerPull extends LoopressCommand {
     // A site with no Composer dependencies and no lock has nothing to track: no scaffold, which would
     // only turn into drift once plugins are pushed.
     const parsed = parseComposerJson(withoutWpackagist(composerJson))
-    const unused = composerLock === undefined && Object.keys(parsed.require ?? {}).length === 0 && Object.keys(parsed['require-dev'] ?? {}).length === 0
+    // The site's composer.json always exists and has a lock once plugins or themes are pinned (they go through
+    // Composer): only libraries count, so `composer/installers` and the wpackagist entries alone mean unused.
+    const localFile = existsSync(join(process.cwd(), this.rootDir, 'composer.json'))
+    const unused = !localFile && libraries(parsed.require).length === 0 && libraries(parsed['require-dev']).length === 0
     if (unused) {
       this.log('This site has no Composer dependencies, nothing written')
       return {status: this.dryRun ? 'dry-run' : 'success', wroteLock: false}
