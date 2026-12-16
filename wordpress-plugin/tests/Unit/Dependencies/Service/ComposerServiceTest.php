@@ -471,6 +471,37 @@ class ComposerServiceTest extends TestCase
         $this->assertSame(['wpackagist-plugin/gone'], $result['removed']);
     }
 
+    public function test_sync_fails_when_a_removed_plugin_left_its_folder(): void
+    {
+        $root = sys_get_temp_dir() . '/loopress-leftover-' . uniqid();
+        mkdir($root . '/plugins/gone', 0777, true);
+        mkdir($root . '/loopress', 0777, true);
+
+        try {
+            $this->stubScaffoldIdentity();
+            $this->environment->method('getLoopressDir')->willReturn($root . '/loopress/');
+            $this->environment->method('readComposerJson')->willReturn([
+                'require' => [],
+                'extra'   => ['installer-paths' => ['../plugins/{$name}/' => ['type:wordpress-plugin']]],
+            ]);
+            $this->environment->method('managedDirExists')->willReturn(false);
+            $this->environment->method('readComposerLock')->willReturnOnConsecutiveCalls(
+                '{"packages":[{"name":"wpackagist-plugin/gone","type":"wordpress-plugin"}]}',
+                '{"packages":[]}',
+            );
+            $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => 'Removing wpackagist-plugin/gone']);
+
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessageMatches('#wpackagist-plugin/gone: \S*/plugins/gone\n#');
+            $this->service->sync(['plugins' => []], null, false);
+        } finally {
+            rmdir($root . '/plugins/gone');
+            rmdir($root . '/plugins');
+            rmdir($root . '/loopress');
+            rmdir($root);
+        }
+    }
+
     public function test_sync_reports_lock_drift_between_the_client_lock_and_the_resolved_lock(): void
     {
         $this->stubScaffoldIdentity();

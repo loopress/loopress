@@ -46,7 +46,9 @@ function readWpCredentials(): WpCredentials {
 interface TestFixtures {
   homeDir: string
   projectDir: string
-  runCli(args: string[], env?: Record<string, string>): Promise<CliResult>
+  // `timeoutMs` only for a call that runs Composer on the server (a real plugin install), with a
+  // matching test.setTimeout() in the spec.
+  runCli(args: string[], env?: Record<string, string>, options?: {timeoutMs?: number}): Promise<CliResult>
 }
 
 interface WorkerFixtures {
@@ -100,7 +102,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       }),
     )
 
-    await use(async (rawArgs: string[], env: Record<string, string> = {}) => {
+    await use(async (rawArgs: string[], env: Record<string, string> = {}, options: {timeoutMs?: number} = {}) => {
       // The project dir is not a Git repository, and outside Git a pull refuses to change or
       // delete an existing file without --overwrite (nothing could bring it back). Specs repeat
       // pulls over their own files, so the helper passes it, except once a spec has run `git init`
@@ -117,8 +119,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           // Matches the per-test timeout in playwright.config.ts: a CLI call that outlives the
           // test can't be the thing under assertion anyway, so fail it here (clean "CLI exited
           // non-zero" + captured stderr) rather than leaving the child running past a bare
-          // Playwright test-timeout.
-          timeout: 30_000,
+          // Playwright test-timeout. A spec that raises its own timeout raises this one with it.
+          timeout: options.timeoutMs ?? 30_000,
         })
         return {exitCode: 0, stderr, stdout}
       } catch (error) {

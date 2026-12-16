@@ -24,49 +24,52 @@ final class WordPressPackageInstaller extends LibraryInstaller
 
     public function getInstallPath(PackageInterface $package): string
     {
-        $template = $this->findTemplate($package);
-        if ($template === null) {
-            return parent::getInstallPath($package);
-        }
-
-        [$vendor, $name] = $this->split($package);
-        // A package can name its own folder, as composer/installers allows.
-        $extra = $package->getExtra();
-        if (isset($extra['installer-name']) && is_string($extra['installer-name']) && $extra['installer-name'] !== '') {
-            $name = $extra['installer-name'];
-        }
-        $path = strtr($template, ['{$name}' => $name, '{$vendor}' => $vendor, '{$type}' => $package->getType()]);
-
+        $extra = $this->composer->getPackage()->getExtra();
         // Relative paths resolve against the project directory, like composer/installers does
         // (Composer runs with --working-dir, so that is the current directory).
-        return str_starts_with($path, '/') ? $path : rtrim((string) getcwd(), '/') . '/' . $path;
+        $path = self::resolvePath(
+            isset($extra['installer-paths']) && is_array($extra['installer-paths']) ? $extra['installer-paths'] : [],
+            $package->getPrettyName(),
+            $package->getType(),
+            $package->getExtra(),
+            (string) getcwd(),
+        );
+
+        return $path ?? parent::getInstallPath($package);
     }
 
-    private function findTemplate(PackageInterface $package): ?string
+    /**
+     * Where a package of one of TYPES goes under the root composer.json `extra.installer-paths`,
+     * or null when no template matches it. Shared with LeftoverFolders, which checks after a
+     * Composer run that a removed package left no folder behind.
+     *
+     * @param array<array-key, mixed> $installerPaths
+     * @param array<array-key, mixed> $packageExtra
+     */
+    public static function resolvePath(array $installerPaths, string $prettyName, string $type, array $packageExtra, string $baseDir): ?string
     {
-        $extra = $this->composer->getPackage()->getExtra();
-        $paths = isset($extra['installer-paths']) && is_array($extra['installer-paths']) ? $extra['installer-paths'] : [];
+        $parts            = explode('/', $prettyName, 2);
+        [$vendor, $name] = isset($parts[1]) ? [$parts[0], $parts[1]] : ['', $parts[0]];
 
-        foreach ($paths as $template => $matchers) {
+        $template = null;
+        foreach ($installerPaths as $candidate => $matchers) {
             foreach ((array) $matchers as $matcher) {
-                if (
-                    $matcher === 'type:' . $package->getType()
-                    || $matcher === 'vendor:' . $this->split($package)[0]
-                    || $matcher === $package->getPrettyName()
-                ) {
-                    return (string) $template;
+                if ($matcher === 'type:' . $type || $matcher === 'vendor:' . $vendor || $matcher === $prettyName) {
+                    $template = (string) $candidate;
+                    break 2;
                 }
             }
         }
+        if ($template === null) {
+            return null;
+        }
 
-        return null;
-    }
+        // A package can name its own folder, as composer/installers allows.
+        if (isset($packageExtra['installer-name']) && is_string($packageExtra['installer-name']) && $packageExtra['installer-name'] !== '') {
+            $name = $packageExtra['installer-name'];
+        }
+        $path = strtr($template, ['{$name}' => $name, '{$vendor}' => $vendor, '{$type}' => $type]);
 
-    /** @return array{0: string, 1: string} vendor and name */
-    private function split(PackageInterface $package): array
-    {
-        $parts = explode('/', $package->getPrettyName(), 2);
-
-        return isset($parts[1]) ? [$parts[0], $parts[1]] : ['', $parts[0]];
+        return str_starts_with($path, '/') ? $path : rtrim($baseDir, '/') . '/' . $path;
     }
 }

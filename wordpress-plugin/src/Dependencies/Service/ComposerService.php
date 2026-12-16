@@ -7,6 +7,7 @@ namespace Loopress\Dependencies\Service;
 use Loopress\Dependencies\Exception\ComposerException;
 use Loopress\Dependencies\Exception\UnmanagedPackageException;
 use Loopress\Dependencies\Infrastructure\ComposerRunner;
+use Loopress\Dependencies\Infrastructure\LeftoverFolders;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Dependencies\Infrastructure\PackagistClient;
 use Loopress\Infrastructure\Narrow;
@@ -392,6 +393,7 @@ class ComposerService
 
         $newLock = $this->environment->readComposerLock();
         $removed = array_values(array_diff($previousLockedNames, $this->lockedPackageNames($newLock)));
+        $this->assertRemovedFoldersGone($previousLock, $removed, $rendered, $result['output']);
 
         return [
             'message'      => 'Composer run completed.',
@@ -401,6 +403,32 @@ class ComposerService
             'removed'      => $removed,
             'lockDrift'    => $this->computeLockDrift($clientLock, $newLock),
         ];
+    }
+
+    /**
+     * Composer can drop a package from the lock and still leave its folder: a sync that says it
+     * removed a plugin while the plugin is still in wp-content/plugins must fail, not succeed.
+     *
+     * @param list<string> $removed
+     * @param array<array-key, mixed> $composerJson
+     */
+    private function assertRemovedFoldersGone(?string $previousLock, array $removed, array $composerJson, string $output): void
+    {
+        $left = LeftoverFolders::find($previousLock, $removed, $composerJson, $this->environment->getLoopressDir());
+        if ($left === []) {
+            return;
+        }
+
+        $lines = [];
+        foreach ($left as $name => $path) {
+            $lines[] = "{$name}: {$path}";
+        }
+
+        throw new ComposerException(esc_html(
+            $output . "\n\nComposer removed these packages from composer.lock but their folders are still on the server:\n"
+            . implode("\n", $lines)
+            . "\nDelete them by hand (from wp-admin for a plugin or a theme).",
+        ));
     }
 
     /**

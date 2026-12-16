@@ -25,10 +25,32 @@ final class LoopressComposerApplication extends Application
 
         if ($composer !== $this->decorated) {
             $this->decorated = $composer;
-            $composer->getInstallationManager()->addInstaller(new WordPressPackageInstaller($this->getIO(), $composer));
-            $composer->getInstallationManager()->addInstaller(new ComposerPluginRefusal($this->getIO(), $composer));
+            $manager = $composer->getInstallationManager();
+            $manager->addInstaller(new WordPressPackageInstaller($this->getIO(), $composer));
+            $manager->addInstaller(new ComposerPluginRefusal($this->getIO(), $composer));
+            $this->reloadLocalRepository($composer);
         }
 
         return $composer;
+    }
+
+    /**
+     * Composer's Factory drops from the installed repository every package it thinks is not on
+     * disk, before this class can register its installers: a WordPress.org plugin was looked for
+     * under vendor/, found missing and forgotten, so the next run never uninstalled its folder.
+     * Read installed.json again and drop only what is really missing, now that each package's
+     * install path is the right one.
+     */
+    private function reloadLocalRepository(Composer $composer): void
+    {
+        $repository = $composer->getRepositoryManager()->getLocalRepository();
+        $repository->reload();
+
+        $manager = $composer->getInstallationManager();
+        foreach ($repository->getPackages() as $package) {
+            if (!$manager->isPackageInstalled($repository, $package)) {
+                $repository->removePackage($package);
+            }
+        }
     }
 }
