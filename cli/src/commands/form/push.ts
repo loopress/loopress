@@ -48,6 +48,9 @@ export default class Push extends PushCommand {
   // No earlier push to this environment: a local id may come from another site.
   private idsUnverified = false
 
+  // The files of this push, so a form created by it can be told apart from a stale id claimed by a later file.
+  private pendingFiles: Array<{data: Record<string, unknown>; filePath: string}> = []
+
   async run(): Promise<FormPushResult> {
     const {args, flags} = await this.parse(Push)
     const {url} = this.siteConfig
@@ -62,6 +65,8 @@ export default class Push extends PushCommand {
 
     this.idsUnverified = await this.idsFromElsewhere('form')
     const files = await this.loadFiles(path)
+    this.refuseDuplicateIds(files)
+    this.pendingFiles = files
     this.log(`Found ${pluralize(files.length, 'form')} to push`)
 
     await this.runPushTasks(
@@ -143,12 +148,7 @@ export default class Push extends PushCommand {
       // this existed. Kept out of the POST fallback body (`postPayload`): it is a precondition
       // on an existing resource, meaningless (and never persisted) on a freshly created one.
       const current = id === null ? undefined : await this.currentForm(id)
-      if (id !== null && current !== undefined && this.idsUnverified && getFormTitle(current) !== title) {
-        throw new Error(
-          `${basename(filePath)} has id ${id}, but form ${id} on this site is "${getFormTitle(current)}", not "${title}": the id may come from another site. ` +
-            'Pass --overwrite to replace it anyway.',
-        )
-      }
+      this.refuseForeignId(filePath, id, current, title)
 
       const expectedRevision = current?.revision
       const putPayload = expectedRevision === undefined ? payload : {...payload, expectedRevision}
@@ -162,6 +162,9 @@ export default class Push extends PushCommand {
       })
 
       const canonicalId = created ? getFormId(body) : id
+      // A form this push just created is never the target of another file: a later file that
+      // claims its id holds a stale one (the id did not exist before this push), so it is created too.
+      if (created && canonicalId !== null) this.releaseClaimsOn(canonicalId, filePath)
       // The id is read from the file, not its name: without it the next push creates the form again.
       if (created && canonicalId !== null) await writeFile(filePath, JSON.stringify({...data, id: canonicalId}, null, 2) + '\n')
       if (canonicalId !== null) await this.ensureCanonicalFilename(filePath, canonicalId, title)
@@ -172,11 +175,39 @@ export default class Push extends PushCommand {
     }
   }
 
+  private refuseDuplicateIds(files: Array<{data: Record<string, unknown>; filePath: string}>): void {
+    const seen = new Map<number, string>()
+    for (const {data, filePath} of files) {
+      const id = getFormId(data)
+      if (id === null) continue
+      const other = seen.get(id)
+      if (other !== undefined) {
+        this.error(`${basename(other)} and ${basename(filePath)} have the same id ${id}: nothing was pushed. Remove the id from one of them.`)
+      }
+
+      seen.set(id, filePath)
+    }
+  }
+
+  private refuseForeignId(filePath: string, id: null | number, current: RemoteForm | undefined, title: string): void {
+    if (id === null || current === undefined || !this.idsUnverified || getFormTitle(current) === title) return
+    throw new Error(
+      `${basename(filePath)} has id ${id}, but form ${id} on this site is "${getFormTitle(current)}", not "${title}": the id may come from another site. ` +
+        'Pass --overwrite to replace it anyway.',
+    )
+  }
+
   // The site strips active content from every string it stores: never silently (rule 6).
   private refuseSilentStripping(data: Record<string, unknown>, title: string): void {
     const stripped = strippedStrings(data, this.allowNotifications)
     if (stripped.length > 0 && !this.overwrite) {
       throw new Error(`${formatStrippedStrings(title, stripped)}\nRemove it from the file, or pass --overwrite to push without it.`)
+    }
+  }
+
+  private releaseClaimsOn(id: number, createdFrom: string): void {
+    for (const file of this.pendingFiles) {
+      if (file.filePath !== createdFrom && getFormId(file.data) === id) delete file.data.id
     }
   }
 }
