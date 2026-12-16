@@ -49,7 +49,8 @@ export type AppManifest = {
 
 // The committed manifest as the site returns it: `crossOrigin` is null when unset.
 // `crossOriginApplied` and `intact` come from the site: the policy was written, and every stored
-// file still has its hash on disk. An older plugin sends neither, which reads as true.
+// file still has its hash on disk. An older plugin sends neither: `intact` reads as true, but a
+// requested policy is unverified without `crossOriginApplied`, so that push commits again.
 export type RemoteAppManifest = Omit<Partial<AppManifest>, 'crossOrigin'> & {
   crossOrigin?: null | string
   crossOriginApplied?: boolean
@@ -145,7 +146,8 @@ export function diffFiles(local: AppFile[], remote: AppFile[]): AppFile[] {
 // commit would write nothing new but would demote that build to "previous" and delete the
 // grace files of the one before it, so the push skips it.
 export function isCommitted(local: AppManifest, remote: RemoteAppManifest | undefined): boolean {
-  if (!remote?.files || remote.intact === false || remote.crossOriginApplied === false) return false
+  if (!remote?.files || remote.intact === false) return false
+  if (local.crossOrigin !== undefined && remote.crossOriginApplied !== true) return false
   return (
     remote.buildId === local.buildId &&
     remote.routing === local.routing &&

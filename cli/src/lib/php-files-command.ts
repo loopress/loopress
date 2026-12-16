@@ -308,7 +308,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       const {pruned, pushed, warnings} = batch
 
-      await this.writeAfterPushSnapshot(provider, path, beforeState)
+      await this.snapshotUnlessIdle(toPush.length + pruneList.length, provider, path, beforeState)
       this.failOnLeftOutFiles()
 
       await this.recordSuccess()
@@ -454,6 +454,12 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       } catch {
         this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps api push\` again or set it back to ${previous}`)
       }
+    }
+
+    // A push with nothing to send (no local file, nothing to prune) must not read the site again:
+    // a concurrent edit would become a rollback target. An in-sync push only refreshes the baseline.
+    private async snapshotUnlessIdle(writes: number, ...args: Parameters<typeof this.writeAfterPushSnapshot>): Promise<void> {
+      if (writes > 0 || this.inSync) await this.writeAfterPushSnapshot(...args)
     }
 
     private validateFileLocally(file: PhpFile, task?: {output: string}): void {

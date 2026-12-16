@@ -458,10 +458,11 @@ describe('hook push', () => {
     })
 
     it('does not refuse an empty directory with --no-prune', async () => {
-      const {cmd, post} = make([dir, '--no-prune'])
+      const {cmd, get, post} = make([dir, '--no-prune'])
 
       expect(await cmd.run()).toEqual({pruned: [], pushed: [], status: 'success'})
       expect(post).not.toHaveBeenCalled()
+      expect(get).toHaveBeenCalledTimes(2) // no after-push snapshot read (it made 3)
     })
   })
 })

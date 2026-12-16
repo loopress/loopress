@@ -345,6 +345,12 @@ describe('isCommitted', () => {
     expect(isCommitted(local, {...local, crossOriginApplied: true, intact: true})).toBe(true)
   })
 
+  it('is false for a requested policy an older site does not confirm', () => {
+    const asked = {...local, crossOrigin: 'same-origin' as const}
+    expect(isCommitted(asked, {...asked})).toBe(false)
+    expect(isCommitted(asked, {...asked, crossOriginApplied: true})).toBe(true)
+  })
+
   it('is false when a file differs or the site has none', () => {
     expect(isCommitted(local, {...local, files: [{path: 'assets/app.js', sha256: 'b'.repeat(64), size: 3}]})).toBe(false)
     expect(isCommitted(local, undefined)).toBe(false)

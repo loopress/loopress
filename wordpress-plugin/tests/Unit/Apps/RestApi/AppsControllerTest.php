@@ -143,6 +143,20 @@ class AppsControllerTest extends TestCase
         $this->assertFalse(self::at($response->data, 'intact'));
     }
 
+    public function test_get_manifest_does_not_trust_a_requested_policy_an_older_record_never_confirmed(): void
+    {
+        $this->store->method('get')->with('search')->willReturn([
+            'buildId'     => 'abc123def456',
+            'crossOrigin' => 'same-origin',
+            'files'       => [],
+        ]);
+        $this->directory->method('listAssets')->willReturn([]);
+
+        $response = $this->controller->get_manifest(RestRequest::with(['name' => 'search']));
+
+        $this->assertFalse(self::at($response->data, 'crossOriginApplied'));
+    }
+
     // ── get_asset ───────────────────────────────────────────────────────────
 
     public function test_get_asset_returns_404_when_the_file_is_absent(): void

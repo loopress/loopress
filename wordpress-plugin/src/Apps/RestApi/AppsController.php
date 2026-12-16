@@ -164,7 +164,8 @@ final class AppsController
                 'mountSelector' => $record['mountSelector'] ?? null,
                 'crossOrigin'   => $record['crossOrigin'] ?? null,
                 // False when the policy was requested but not written (a site-owned .htaccess).
-                'crossOriginApplied' => $record['crossOriginApplied'] ?? true,
+                // A record from before this field existed is unverified when it asks for a policy.
+                'crossOriginApplied' => $record['crossOriginApplied'] ?? ( null === ( $record['crossOrigin'] ?? null ) ),
                 'intact'        => $intact,
                 'entry'         => $record['entry'] ?? ['scripts' => [], 'styles' => []],
                 'files'         => $record['files'] ?? [],
