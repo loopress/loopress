@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/no-hardcoded-ip -- the host check is tested on literal addresses */
 import {Buffer} from 'node:buffer'
 import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
 import {type AddressInfo} from 'node:net'
@@ -12,6 +13,7 @@ import {
   isForbiddenError,
   isInvalidPageNumber,
   isLocalEnvironment,
+  isLocalHost,
   isNotFoundError,
   isTimeoutError,
   WpClient,
@@ -657,5 +659,26 @@ describe('plain HTTP follows the environment type, not its name', () => {
 
   it('refuses it for an environment named local but of another type', () => {
     expect(() => { assertSecureSiteUrl(plainHttp, {name: 'local', type: 'production'}) }).toThrow(/cleartext/iu)
+  })
+})
+
+describe('isLocalHost', () => {
+  it.each([
+    'localhost', 'shop.localhost', '127.0.0.1', '127.8.0.2', '::1', '[::1]', '10.0.0.5', '172.16.3.4', '172.31.255.1', '192.168.1.20',
+    'wordpress', 'site.test', 'site.local', 'db.internal', 'nas.lan', 'site.home.arpa', 'mysite.ddev.site', 'mysite.lndo.site', 'LOCALHOST',
+  ])('accepts %s', (host) => {
+    expect(isLocalHost(host)).toBe(true)
+  })
+
+  it.each(['example.com', 'www.acme.co.uk', '8.8.8.8', '172.32.0.1', '192.169.0.1', '2001:db8::1', 'localhost.example.com', ''])(
+    'refuses %s',
+    (host) => {
+      expect(isLocalHost(host)).toBe(false)
+    },
+  )
+
+  it('refuses plain HTTP to a public host even for type local, before any request', () => {
+    const url = ['http', '//example.com'].join(':')
+    expect(() => { assertSecureSiteUrl(url, {name: 'local', type: 'local'}) }).toThrow(/local host/iu)
   })
 })

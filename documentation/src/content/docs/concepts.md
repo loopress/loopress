@@ -24,7 +24,7 @@ lps project rotate          # Rotate the Application Password of the active (or 
 | Prompt | Description |
 |--------|-------------|
 | Project name | Any name not already used (e.g. `My Site`). The project id commands use is derived from it (`my-site`) |
-| Environment type | `local`, `staging` or `production`. Drives the production confirmation, and allows plain HTTP for `local` only |
+| Environment type | `local`, `staging` or `production`. Drives the production confirmation, and allows plain HTTP for `local` only, and only to a local host (`localhost`, a private IP, a single-label name, or a `.test`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.ddev.site` or `.lndo.site` name) |
 | Environment name | Free text, what `--env` takes. Defaults to the type. The default target is the environment named `local` |
 | WordPress URL | Full URL including scheme (`https://example.com`) |
 | How to authenticate | **Authorize in my browser (recommended)** or **Enter credentials manually** |
@@ -36,6 +36,12 @@ Browser authorization needs WordPress 7.0 or later: older versions refuse to sen
 The browser flow talks to your site directly, with no Loopress server in between. The CLI opens a short-lived loopback server on `127.0.0.1`, which WordPress redirects to once you approve, and only accepts the credential if the redirect carries the one-time `state` value the CLI generated. A request sent with an `Origin` header (a script on another site) is rejected. WordPress puts the Application Password in that redirect URL, so the confirmation page immediately rewrites its own address to remove it from your browser history.
 
 If Loopress Full isn't active on the site yet, `project config` then offers to install it for you, after a confirmation prompt: it downloads the latest release, creates a temporary administrator account, uploads and activates the plugin through a headless local browser (Chrome, Edge or Chromium must be installed), then deletes the temporary account. The account is removed even if the install fails or you press Ctrl-C. If the process is killed outright or the network drops before that, Loopress Full removes the leftover account within the hour once it's active, and shows a notice in wp-admin until then. If the install stopped before Full was activated, the next `lps project config` run on the same site removes it, and `lps doctor` reports it until then. This step is independent of the authentication mode. If the automatic install can't complete (some managed hosts block file uploads via `DISALLOW_FILE_MODS`), the command falls back to instructions for a [manual upload](/wordpress-plugin/#installation).
+
+### The type is checked against the site
+
+The type is only what `loopress.json` says, so the CLI checks it against what the site reports (`wp_get_environment_type()`, shown by `lps doctor`). `lps project config` compares them once the credentials are entered and stops, saving nothing, when they differ. Commands that rely on type `local` (`composer push` sending `require-dev`, `composer rollback`, `content copy`) run the same check and refuse on a mismatch. If the site cannot be reached, the check is skipped and the command carries on.
+
+A site with no setting reports `production`. To declare a local site as local, add `define( 'WP_ENVIRONMENT_TYPE', 'local' );` to `wp-config.php` (LocalWP does it for you). With DDEV, run `ddev config --web-environment-add=WP_ENVIRONMENT_TYPE=local`. Or choose the type the site reports.
 
 ### Exporting an environment for CI
 

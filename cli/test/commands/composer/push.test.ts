@@ -117,6 +117,26 @@ describe('composer push', () => {
     )
   })
 
+  it('refuses a local environment whose site says it is production, sending nothing', async () => {
+    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {}, 'require-dev': {'phpunit/phpunit': '^11.0'}}))
+    const {cmd, get, post} = make(false, [], 'local')
+    get.mockResolvedValue({environmentType: 'production', resources: []})
+
+    await expect(cmd.run()).rejects.toThrow(/configured as type "local", but the site says "production"/u)
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('accepts a local environment whose site says local or development', async () => {
+    writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {}, 'require-dev': {'phpunit/phpunit': '^11.0'}}))
+    for (const environmentType of ['local', 'development']) {
+      const {cmd, get, post} = make(false, [], 'local')
+      get.mockResolvedValue({composerJson: '{"require":{}}', environmentType, resources: []})
+      // eslint-disable-next-line no-await-in-loop -- one site at a time
+      await cmd.run()
+      expect(post).toHaveBeenCalled()
+    }
+  })
+
   it('reports lock drift when the server resolved different versions than the local lock', async () => {
     writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3.0'}}))
     writeFileSync(join(dir, 'composer.lock'), '{"packages":[{"name":"monolog/monolog","version":"3.5.0"}]}')

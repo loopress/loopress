@@ -96,6 +96,8 @@ export default class Copy extends LoopressCommand {
       this.error(`<from> must be an environment that is not of type "local", e.g. \`lps content copy production\`.`)
     }
 
+    await this.assertLocalTypeMatchesSite()
+
     const source = this.sourceWp(from)
     const [info, localInfo] = await Promise.all([source.get<ContentInfo>('loopress/v1/content'), this.wp.get<ContentInfo>('loopress/v1/content')])
     // The reset would empty the source itself, then copy nothing back from it.

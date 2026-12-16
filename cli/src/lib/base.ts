@@ -15,6 +15,7 @@ import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {commandNeedsCapabilities, getCapabilities, missingForCommand, type SiteCapabilities, unsupportedMessage} from './capabilities.js'
 import {isCi} from './ci.js'
 import {type ResourceState} from './diff-state.js'
+import {assertLocalTypeMatchesSite, environmentTypeMismatch} from './environment-type.js'
 import {activateExclusions} from './exclude.js'
 import {readOptional, readTree, restoreTree, sameContent} from './file-tree.js'
 import {findOrphanedFiles, findUnpushedFiles, type OrphanMatcher} from './find-orphaned-files.js'
@@ -150,6 +151,15 @@ export abstract class LoopressCommand extends Command {
     }
 
     return this.wpClient
+  }
+
+  // For what relies on type "local": refuses when the site says it is not.
+  protected async assertLocalTypeMatchesSite(): Promise<void> {
+    try {
+      await assertLocalTypeMatchesSite(this.wp, this.siteConfig)
+    } catch (error) {
+      this.error(errorMessage(error))
+    }
   }
 
   // What the targeted site can do, read once per process (see lib/capabilities.ts).
@@ -651,11 +661,8 @@ export abstract class LoopressCommand extends Command {
   }
 
   private warnOnEnvironmentTypeMismatch({environmentType}: SiteCapabilities): void {
-    const reported = environmentType === 'development' ? 'local' : environmentType
-    if (reported === this.siteConfig.type) return
-    this.warn(
-      `"${this.siteConfig.name}" is configured as type "${this.siteConfig.type}", but the site reports "${environmentType}" (wp_get_environment_type()). Set WP_ENVIRONMENT_TYPE on the site, or fix the type with \`lps project config\`.`,
-    )
+    const mismatch = environmentTypeMismatch(this.siteConfig.name, this.siteConfig.type, environmentType)
+    if (mismatch) this.warn(mismatch)
   }
 
   // The baseline of the push guard after a pull: what the pull wrote, read back from the files

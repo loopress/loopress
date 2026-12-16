@@ -4,13 +4,15 @@ import {Command} from '@oclif/core'
 import {authManager} from '../../config/auth.manager.js'
 import {configManager} from '../../config/project-config.manager.js'
 import {bootstrapLoopressFull} from '../../lib/bootstrap-full-install.js'
+import {getCapabilities} from '../../lib/capabilities.js'
+import {environmentTypeMismatch} from '../../lib/environment-type.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {isLoopressFullActive} from '../../lib/plugin-detection.js'
 import {withSpinner} from '../../lib/spinner.js'
 import {sweepTempAdmins} from '../../lib/temp-admin.js'
 import {authorizeWithBrowser} from '../../lib/wp-authorize-flow.js'
-import {WpClient} from '../../lib/wp-client.js'
+import {isLocalHost, PLAIN_HTTP_HOST_MESSAGE, WpClient} from '../../lib/wp-client.js'
 import {diagnoseWpSite} from '../../lib/wp-site-diagnostic.js'
 import {type EnvironmentConfig, type ProjectConfig} from '../../types/config.js'
 import {ENVIRONMENT_TYPES, type EnvironmentType} from '../../types/environment-type.js'
@@ -83,6 +85,10 @@ export default class Config extends Command {
           return `Plain HTTP would send the Application Password in cleartext. Use HTTPS. Plain HTTP is allowed only for an environment of type "local" (this one is "${envName}", of type "${envType}").`
         }
 
+        if (parsed.protocol === 'http:' && !isLocalHost(parsed.hostname)) {
+          return `Plain HTTP to ${parsed.hostname} would send the Application Password in cleartext. ${PLAIN_HTTP_HOST_MESSAGE}`
+        }
+
         return true
       },
     })
@@ -104,6 +110,8 @@ export default class Config extends Command {
       url,
     }
 
+    await this.checkTypeAgainstSite(env)
+
     if (configManager.getProject(projectId)) {
       configManager.setEnvironment(projectId, envName, env)
     } else {
@@ -119,6 +127,22 @@ export default class Config extends Command {
 
     await this.maybeBootstrapLoopressFull(env)
     await this.maybeLink(projectId, envName)
+  }
+
+  // The type is only what is typed here: the site knows its own. A mismatch stops before anything
+  // is saved; a site that cannot be asked skips the check, it never blocks.
+  private async checkTypeAgainstSite(env: EnvironmentConfig): Promise<void> {
+    if (!env.appPassword) return
+    let reported: string
+    try {
+      reported = (await getCapabilities(new WpClient(env.url, env.appPassword, env), env.name)).environmentType
+    } catch (error) {
+      this.log(`Could not check the environment type against the site (${errorMessage(error)}): check skipped.`)
+      return
+    }
+
+    const mismatch = environmentTypeMismatch(env.name, env.type, reported)
+    if (mismatch) this.error(`${mismatch} Nothing was saved.`)
   }
 
   private async maybeBootstrapLoopressFull(env: EnvironmentConfig): Promise<void> {

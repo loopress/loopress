@@ -51,6 +51,7 @@ export default class ComposerPush extends PushCommand {
 
     await assertNoWpackagist(composerJsonPath).catch((error: unknown) => this.error(errorMessage(error)))
     const parsed = parseComposerJson(await readFile(composerJsonPath, 'utf8'))
+    await this.assertLocalTypeMatchesSite()
     const includeDev = isLocalEnvironment(this.siteConfig)
     const {dev, require} = requireToInstall(parsed, includeDev)
     const packageCount = Object.keys({...require, ...dev}).length
