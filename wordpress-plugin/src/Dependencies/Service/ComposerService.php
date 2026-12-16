@@ -415,6 +415,13 @@ class ComposerService
     private function assertRemovedFoldersGone(?string $previousLock, array $removed, array $composerJson, string $output): void
     {
         $left = LeftoverFolders::find($previousLock, $removed, $composerJson, $this->environment->getLoopressDir());
+        // A folder an earlier sync reported is no longer in the lock: keep checking it until it is gone.
+        foreach ($this->environment->readPendingRemovals() as $name => $path) {
+            if (!isset($left[$name]) && is_dir($path)) {
+                $left[$name] = $path;
+            }
+        }
+        $this->environment->writePendingRemovals($left);
         if ($left === []) {
             return;
         }

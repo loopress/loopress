@@ -502,6 +502,33 @@ class ComposerServiceTest extends TestCase
         }
     }
 
+    public function test_sync_keeps_failing_on_a_folder_an_earlier_sync_left(): void
+    {
+        $root = sys_get_temp_dir() . '/loopress-pending-' . uniqid();
+        mkdir($root . '/plugins/gone', 0777, true);
+
+        try {
+            $this->stubScaffoldIdentity();
+            $this->environment->method('getLoopressDir')->willReturn($root . '/loopress/');
+            $this->environment->method('readComposerJson')->willReturn(['require' => []]);
+            $this->environment->method('managedDirExists')->willReturn(false);
+            // The lock no longer names the package: only the pending file still knows it.
+            $this->environment->method('readComposerLock')->willReturn('{"packages":[]}');
+            $this->environment->method('readPendingRemovals')->willReturn(['wpackagist-plugin/gone' => $root . '/plugins/gone']);
+            $this->environment->expects($this->once())->method('writePendingRemovals')
+                ->with(['wpackagist-plugin/gone' => $root . '/plugins/gone']);
+            $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => '']);
+
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessageMatches('#wpackagist-plugin/gone: #');
+            $this->service->sync(['plugins' => []], null, false);
+        } finally {
+            rmdir($root . '/plugins/gone');
+            rmdir($root . '/plugins');
+            rmdir($root);
+        }
+    }
+
     public function test_sync_reports_lock_drift_between_the_client_lock_and_the_resolved_lock(): void
     {
         $this->stubScaffoldIdentity();
