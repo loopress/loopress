@@ -123,6 +123,8 @@ credentials are never included.
 * [`lps page diff [PATH]`](#lps-page-diff-path)
 * [`lps page list`](#lps-page-list)
 * [`lps page push [SLUG]`](#lps-page-push-slug)
+* [`lps page remove SLUG`](#lps-page-remove-slug)
+* [`lps page rm SLUG`](#lps-page-rm-slug)
 * [`lps page rollback [PATH]`](#lps-page-rollback-path)
 * [`lps pattern diff [PATH]`](#lps-pattern-diff-path)
 * [`lps pattern list`](#lps-pattern-list)
@@ -2655,9 +2657,75 @@ EXAMPLES
 
 _See code: [src/commands/page/push.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/page/push.ts)_
 
+## `lps page remove SLUG`
+
+Remove a static page: move it to the WordPress trash (never a permanent delete) and delete its local file, after saving a snapshot that `lps page rollback` restores.
+
+```
+USAGE
+  $ lps page remove SLUG [--json] [--env <value>] [-d] [-y]
+
+ARGUMENTS
+  SLUG  The page slug, its pages/ file name without .html
+
+FLAGS
+  -d, --dry-run      Show what would change without making changes
+  -y, --yes          Answer yes to confirmation prompts
+      --env=<value>  Target environment by name (default: "local", or the project's only environment)
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Remove a static page: move it to the WordPress trash (never a permanent delete) and delete its local file, after
+  saving a snapshot that `lps page rollback` restores.
+
+ALIASES
+  $ lps page remove
+
+EXAMPLES
+  $ lps page rm legal-notice
+
+  $ lps page remove legal-notice --yes
+```
+
+## `lps page rm SLUG`
+
+Remove a static page: move it to the WordPress trash (never a permanent delete) and delete its local file, after saving a snapshot that `lps page rollback` restores.
+
+```
+USAGE
+  $ lps page rm SLUG [--json] [--env <value>] [-d] [-y]
+
+ARGUMENTS
+  SLUG  The page slug, its pages/ file name without .html
+
+FLAGS
+  -d, --dry-run      Show what would change without making changes
+  -y, --yes          Answer yes to confirmation prompts
+      --env=<value>  Target environment by name (default: "local", or the project's only environment)
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Remove a static page: move it to the WordPress trash (never a permanent delete) and delete its local file, after
+  saving a snapshot that `lps page rollback` restores.
+
+ALIASES
+  $ lps page remove
+
+EXAMPLES
+  $ lps page rm legal-notice
+
+  $ lps page remove legal-notice --yes
+```
+
+_See code: [src/commands/page/rm.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/page/rm.ts)_
+
 ## `lps page rollback [PATH]`
 
-Restore static pages to a snapshot taken automatically before an earlier `lps page push`
+Restore static pages to a snapshot taken automatically before an earlier `lps page push` or `lps page rm`
 
 ```
 USAGE
@@ -2677,7 +2745,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Restore static pages to a snapshot taken automatically before an earlier `lps page push`
+  Restore static pages to a snapshot taken automatically before an earlier `lps page push` or `lps page rm`
 
 EXAMPLES
   $ lps page rollback

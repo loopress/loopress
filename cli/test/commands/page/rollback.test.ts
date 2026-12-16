@@ -56,6 +56,7 @@ describe('page rollback', () => {
       fullWidth: true,
       hideTitle: false,
       html: '<p>old</p>',
+      restore: true,
       slug: 'about',
       status: 'draft',
       template: '',

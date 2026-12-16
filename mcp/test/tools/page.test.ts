@@ -27,10 +27,11 @@ describe('registerPageTools', () => {
     runLps.mockClear()
   })
 
-  it('registers push, list and rollback for pages and templates', () => {
+  it('registers push, list, rm and rollback for pages and templates', () => {
     expect([...register().keys()].sort((a, b) => a.localeCompare(b))).toEqual([
       'page_list',
       'page_push',
+      'page_rm',
       'page_rollback',
       'theme_child_list',
       'theme_child_push',

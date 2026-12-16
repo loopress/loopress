@@ -73,7 +73,7 @@ The HTML is stored in a hidden post meta, never in the page's regular content (`
 - **WordPress search matches a page's title, not its HTML.** Core search includes `post_title`, so a page can turn up by title, but it never matches inside the pushed HTML, since that lives outside `post_content`.
 - **Deactivating Loopress** leaves these pages empty between the theme's header and footer. Nothing leaks, and `lps doctor` reports the missing plugin.
 - **Pushed HTML is not filtered.** Like [REST routes](/routes/) and [hooks](/hooks/), anything you push, `<script>` included, runs on the site as is. Pushing requires an administrator (`manage_options`) account.
-- There is no `lps page pull` or `lps page rm` yet: to remove a page, trash it in wp-admin and delete its file.
+- There is no `lps page pull` yet. To remove a page, use `lps page rm`.
 
 ## Commands
 
@@ -84,7 +84,8 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps page push [SLUG]` | Push every page, or only `SLUG`. Supports `--dry-run` and `--overwrite`. |
 | `lps page list` | List the pages managed by Loopress on WordPress, with their status and URL. |
 | `lps page diff` | What differs (HTML, title, status and the other header fields) between `pages/` and WordPress. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only page`). |
-| `lps page rollback` | Put back the pages the last push changed, see below. |
+| `lps page rm SLUG` | Move a page to the WordPress trash and delete its file, see below. Supports `--dry-run` and `--yes`. |
+| `lps page rollback` | Put back the pages the last push or `rm` changed, see below. |
 
 ### `lps page push`
 
@@ -100,16 +101,26 @@ When a page with the same slug already exists on WordPress but wasn't created by
 
 Taking over keeps the page's URL and ID, so its menu items, internal links and SEO plugin data keep working, which deleting it in wp-admin and pushing a new one would break. From then on the page shows your file and is locked in wp-admin like any Loopress page. Its original content is saved as a WordPress revision first, unless your site disables revisions. `--dry-run` doesn't detect these pages, only the real push does.
 
+### `lps page rm`
+
+```bash
+lps page rm legal-notice
+```
+
+Shows the page's title, status and URL, asks for confirmation (always on a production environment, `--yes` skips the prompt), saves a snapshot, moves the page to the WordPress trash and deletes `pages/legal-notice.html`. The page is trashed, never permanently deleted, so its ID, menu items and SEO data come back if you undo it. The file is deleted only once the site has trashed the page. It warns, without refusing, when the front page, the posts page or a menu item points at the page. A page Loopress does not manage is refused.
+
+Undo it with `lps page rollback`: the page is taken out of the trash and rewritten from the snapshot. The file is not recreated, check it out of Git.
+
 ### `lps page rollback`
 
-Put back the pages the last `lps page push` changed, as they were before it: HTML, title, status and header. A page that push created is not removed, the command lists it. See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
+Put back the pages the last `lps page push` or `lps page rm` changed, as they were before it: HTML, title, status and header. A page that push created is not removed, the command lists it. See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
 
 ## In wp-admin
 
 In **Pages**, a page pushed by Loopress carries a **Managed by Loopress** badge and has no Edit or Quick Edit link: the editor, Quick Edit and bulk edit are closed for it, including its slug, status and template, all of which come from the pushed file instead. You can still:
 
 - add it to a menu;
-- move it to the trash. The next push then refuses it until you restore it;
+- move it to the trash. The next push then refuses it until you restore it (`lps page rm` trashes it for you, and `lps page rollback` restores it);
 - preview a `draft` page: the **Preview** row action opens the real rendered page, the same read-only check WordPress's own front-end draft preview uses.
 
 Because the editor is closed, the SEO plugin's meta box and the featured image are not reachable for these pages either.
