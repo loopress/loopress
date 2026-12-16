@@ -76,6 +76,10 @@ test('plugin push --force takes over an inactive plugin whose Composer autoloade
   setPlugins(projectDir, {[PLUGIN]: {active: false, version: VERSION}})
   const push = await runCli(['plugin', 'push', '--force', '--yes'], {}, {timeoutMs: COMPOSER_TIMEOUT_MS})
   expect(push.exitCode, output(push)).toBe(0)
+  // The takeover path ran: on a retry the site's composer.lock already holds Elementor (afterEach
+  // deletes its folder, not its lock entry), the push is a managed install, and this fails instead
+  // of passing without the takeover.
+  expect(push.stdout).toContain(`${PLUGIN} (installed outside Loopress)`)
   expect(push.stdout).toContain('Plugins synced.')
   expect(await installed(request, wp), output(push)).toMatchObject({status: 'inactive', version: VERSION})
 
