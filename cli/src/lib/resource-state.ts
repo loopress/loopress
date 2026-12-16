@@ -91,12 +91,13 @@ const FORM_VOLATILE_KEYS = ['modified', 'modified_gmt'] as const
 
 // ---- snippets -------------------------------------------------------------------------------
 
-// `description` is dropped. `id` becomes the map key. A PHP
+// `id` becomes the map key; a missing `description` reads as ''. A PHP
 // snippet's `code` has its leading `<?php` stripped on both sides: `snippet pull` re-adds it
 // for editor friendliness, WordPress stores only the body. Other types keep it, it's content.
 function canonicalSnippet(snippet: {
   active: boolean
   code: string
+  description?: string | undefined
   insertMethod: string
   location: string
   name: string
@@ -108,6 +109,7 @@ function canonicalSnippet(snippet: {
   return {
     active: snippet.active,
     code: snippet.type === 'php' ? stripPhpOpeningTag(snippet.code) : snippet.code,
+    description: snippet.description ?? '',
     insertMethod: snippet.insertMethod,
     location: snippet.location,
     name: snippet.name,

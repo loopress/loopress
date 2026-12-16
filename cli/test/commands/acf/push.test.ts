@@ -225,9 +225,10 @@ describe('acf push', () => {
       return {cmd, get, logs, post}
     }
 
-    // The writes to ACF's routes, not the rollback snapshot sent after them.
+    // The writes to ACF's routes, not the rollback snapshot sent after them nor the read-only
+    // normalize calls of the comparison before them.
     function pushes(post: ReturnType<typeof vi.fn>): unknown[][] {
-      return post.mock.calls.filter(([path]: unknown[]) => path !== 'loopress/v1/snapshots')
+      return post.mock.calls.filter(([path]: unknown[]) => path !== 'loopress/v1/snapshots' && !String(path).startsWith('loopress/v1/acf/normalize/'))
     }
 
     function writeObject(type: string, key: string): void {

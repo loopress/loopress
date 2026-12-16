@@ -58,7 +58,8 @@ export default class Push extends PushCommand {
 
     const pushed: string[] = []
     await this.runPushTasks(
-      selected,
+      // `home` is always written: its PUT also restores the front-page setting, which the page comparison does not see.
+      [...selected.filter((page) => page.slug === 'home'), ...this.skipUnchanged(selected.filter((page) => page.slug !== 'home'), (page) => page.slug, 'pages')],
       (page) => page.slug,
       async (page, task) => {
         if (await this.pushPage(page, task)) pushed.push(page.slug)
@@ -75,7 +76,7 @@ export default class Push extends PushCommand {
     if (this.dryRun) return {changes: this.previewChanges, pushed, status: 'dry-run'}
 
     await this.recordSuccess()
-    this.log('All pages pushed.')
+    this.log(this.inSync ? 'All pages already up to date.' : 'All pages pushed.')
     return {pushed, status: 'success'}
   }
 

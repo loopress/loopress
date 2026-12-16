@@ -49,6 +49,7 @@ export default class Push extends PushCommand {
 
     // Unchanged blocks are skipped: each one is a write of its whole folder.
     const changed = blocks.filter((block) => !isDeepStrictEqual(beforeState?.get(block.slug), block.files))
+    this.countPush(changed.length, blocks.length - changed.length)
     await this.runPushTasks(
       changed,
       (block) => `loopress/${block.slug}`,

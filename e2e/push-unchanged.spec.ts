@@ -1,0 +1,104 @@
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect, output, test } from "./helpers/environment.js";
+import { restDelete, restGet } from "./helpers/rest.js";
+
+// A push right after a push changes nothing on the site: every item the site already holds as it
+// is in the files is left alone, and no rollback snapshot is stored, so `rollback` still goes back
+// to the state before the last real change.
+
+type WpPage = { id: number; modified_gmt: string; slug: string };
+
+let name: string;
+let slug: string;
+
+test.beforeEach(() => {
+	const stamp = Date.now();
+	name = `e2e_unchanged_${stamp}`;
+	slug = `e2e-unchanged-${stamp}`;
+});
+
+test.afterEach(async ({ request, requestUtils, wp }) => {
+	await restDelete(request, wp, `loopress/v1/options/${name}`);
+	const pages = await requestUtils.rest<WpPage[]>({
+		path: "/wp/v2/pages",
+		params: { slug, status: "any" },
+	});
+	for (const page of pages) {
+		await requestUtils.rest({ method: "DELETE", path: `/wp/v2/pages/${page.id}`, params: { force: true } });
+	}
+});
+
+function writeOption(projectDir: string, value: unknown): void {
+	mkdirSync(join(projectDir, "options"), { recursive: true });
+	writeFileSync(
+		join(projectDir, "options", `${name}.json`),
+		`${JSON.stringify({ autoload: "off", name, value }, null, 2)}\n`,
+	);
+}
+
+function writePage(projectDir: string, html: string): void {
+	mkdirSync(join(projectDir, "pages"), { recursive: true });
+	writeFileSync(join(projectDir, "pages", `${slug}.html`), html);
+}
+
+function snapshotCount(projectDir: string, resource: string): number {
+	const dir = join(projectDir, ".loopress", "snapshots", resource);
+	if (!existsSync(dir)) return 0;
+	return readdirSync(dir, { recursive: true }).filter((file) => String(file).endsWith(".json")).length;
+}
+
+test("a second option push writes nothing and keeps rollback's target", async ({ projectDir, request, runCli, wp }) => {
+	writeOption(projectDir, "A");
+	const first = await runCli(["option", "push", "--overwrite"]);
+	expect(first.exitCode, output(first)).toBe(0);
+
+	writeOption(projectDir, "B");
+	const second = await runCli(["option", "push"]);
+	expect(second.exitCode, output(second)).toBe(0);
+	const snapshots = snapshotCount(projectDir, "option");
+
+	const third = await runCli(["option", "push"]);
+	expect(third.exitCode, output(third)).toBe(0);
+	expect(third.stdout).toContain("options: 1 unchanged");
+	expect(third.stdout).toContain("All options already up to date.");
+	expect(output(third)).not.toContain(`Pushed: ${name}`);
+	expect(snapshotCount(projectDir, "option")).toBe(snapshots);
+
+	// The last real push (A to B) is still the one rollback undoes.
+	const rollback = await runCli(["option", "rollback", "--yes"]);
+	expect(rollback.exitCode, output(rollback)).toBe(0);
+	const remote = await restGet(request, wp, `loopress/v1/options/${name}`);
+	expect(await remote.json()).toMatchObject({ name, value: "A" });
+});
+
+test("a second page push leaves the page untouched, and lps push says everything is in sync", async ({
+	projectDir,
+	requestUtils,
+	runCli,
+}) => {
+	writePage(projectDir, "<!-- status: draft -->\n<p>unchanged</p>\n");
+	writeOption(projectDir, "same");
+	expect((await runCli(["page", "push", "--overwrite"])).exitCode).toBe(0);
+	expect((await runCli(["option", "push", "--overwrite"])).exitCode).toBe(0);
+
+	const read = async (): Promise<WpPage> => {
+		const [page] = await requestUtils.rest<WpPage[]>({
+			path: "/wp/v2/pages",
+			params: { context: "edit", slug, status: "any" },
+		});
+		return page;
+	};
+	const before = await read();
+
+	const again = await runCli(["page", "push"]);
+	expect(again.exitCode, output(again)).toBe(0);
+	expect(again.stdout).toContain("pages: 1 unchanged");
+	expect(await read()).toEqual(before);
+
+	const push = await runCli(["push", "--only", "page,option"]);
+	expect(push.exitCode, output(push)).toBe(0);
+	expect(push.stdout).toContain("Nothing to push, everything is in sync.");
+	expect(await read()).toEqual(before);
+});

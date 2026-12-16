@@ -102,8 +102,11 @@ export default class Push extends LoopressCommand {
       this.error(this.refusedMessage(refused))
     }
 
+    // Every step that ran found the site already holding its files: nothing was written.
+    const ran = results.filter((result) => result.status === 'pushed').length
+    const inSync = !this.dryRun && ran > 0 && collected.inSync === ran
     await record('success')
-    this.log(this.doneMessage(selected.size < PUSH_IDS.length))
+    this.log(inSync ? '\nNothing to push, everything is in sync.' : this.doneMessage(selected.size < PUSH_IDS.length))
     this.warnUnsupported()
 
     return {results}

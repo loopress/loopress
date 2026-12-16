@@ -58,11 +58,18 @@ type DeploymentPlugins = Array<{active: boolean; slug: string; version: string}>
 
 // Set while `lps push` runs its steps in process: they hand over what they would have posted
 // instead of posting, so the run sends one record (and waits at most one timeout).
-let deploymentCollector: undefined | {plugins?: DeploymentPlugins}
+// `inSync` counts the steps that wrote nothing because every item already matched the site.
+type DeploymentCollector = {inSync: number; plugins?: DeploymentPlugins}
+let deploymentCollector: DeploymentCollector | undefined
 
-export function startDeploymentCollector(): {plugins?: DeploymentPlugins} {
-  deploymentCollector = {}
+export function startDeploymentCollector(): DeploymentCollector {
+  deploymentCollector = {inSync: 0}
   return deploymentCollector
+}
+
+// A step of `lps push` that wrote nothing, every item already on the site.
+export function collectInSyncStep(): void {
+  if (deploymentCollector) deploymentCollector.inSync++
 }
 
 export function stopDeploymentCollector(): void {
@@ -139,6 +146,14 @@ export abstract class PushCommand extends LoopressCommand {
   // Refusals of the production guard never reach the site, so they must not pollute the
   // deployment history with failure records.
   private refusedByGuard = false
+  // What skipUnchanged kept (to write) and left out (already on the site), over every call.
+  private readonly skipCounts = {changed: 0, unchanged: 0}
+
+  // True when skipUnchanged left out every item: the push wrote nothing, which `lps push` sums up
+  // as "Nothing to push".
+  protected get inSync(): boolean {
+    return !this.dryRun && this.skipCounts.changed === 0 && this.skipCounts.unchanged > 0
+  }
 
   // Reads `provider`'s remote state right before a real push, for `writeAfterPushSnapshot` to
   // pair with the actual post-push remote state once the push completes. This read is the
@@ -189,6 +204,7 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     await this.guardOutsideEdits(provider, dir, remote, writes)
+    await this.compareBeforePush(provider, dir, remote, writes)
     return remote
   }
 
@@ -199,6 +215,26 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     await super.catch(err)
+  }
+
+  // The same per-item statuses as a dry run's, for skipUnchanged to leave out what the site already
+  // holds. Best effort: when the files cannot be compared, `previewChanges` stays empty and every
+  // item is written, as before. A false "changed" only costs a write, never a lost change.
+  protected async compareBeforePush(provider: ResourceStateProvider, dir: string, remote: ResourceState, writes?: (id: string) => boolean): Promise<void> {
+    try {
+      const local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
+      this.previewStates = {local, remote}
+      this.previewChanges = pushChanges(local, remote, {writes})
+    } catch {
+      this.previewChanges = []
+    }
+  }
+
+  // Counts writes and skips made outside skipUnchanged (a prune, a push with its own comparison),
+  // for inSync.
+  protected countPush(changed: number, unchanged = 0): void {
+    this.skipCounts.changed += changed
+    this.skipCounts.unchanged += unchanged
   }
 
   protected failOnLeftOutFiles(): void {
@@ -238,7 +274,10 @@ export abstract class PushCommand extends LoopressCommand {
   protected async idsFromElsewhere(resource: string): Promise<boolean> {
     if (this.overwrite) return false
     try {
-      return (await listSnapshots(resolve(process.cwd(), this.rootDir), resource, this.siteConfig.name)).length === 0
+      const root = resolve(process.cwd(), this.rootDir)
+      // A no-op push stores no snapshot but refreshes last-seen, which also proves the ids were verified.
+      if ((await readLastSeen(root, resource, this.siteConfig.name)) !== undefined) return false
+      return (await listSnapshots(root, resource, this.siteConfig.name)).length === 0
     } catch {
       return false
     }
@@ -247,6 +286,10 @@ export abstract class PushCommand extends LoopressCommand {
   override async init(): Promise<void> {
     await super.init()
     await this.guardProductionPush()
+  }
+
+  protected isUnchanged(id: string): boolean {
+    return this.previewChanges.some((change) => change.id === id && change.status === 'unchanged')
   }
 
   // A dry run used to stay local, so it announced "pushed" for a resource the site would refuse
@@ -293,6 +336,7 @@ export abstract class PushCommand extends LoopressCommand {
 
   protected async recordSuccess(): Promise<void> {
     if (this.dryRun) return
+    if (this.inSync) collectInSyncStep()
     await this.recordDeployment('success')
     await this.reportPushToSite()
   }
@@ -356,6 +400,19 @@ export abstract class PushCommand extends LoopressCommand {
     this.warn(message)
   }
 
+  // On a real push, leaves out the items the site already holds as they are in the files (the
+  // statuses captureBeforePushState computed, the same comparison as `lps diff`) and counts them
+  // in one line instead of listing them. A dry run keeps every item: its preview already says
+  // which ones are unchanged.
+  protected skipUnchanged<T>(items: T[], id: (item: T) => string, plural: string): T[] {
+    if (this.dryRun) return items
+    const changed = items.filter((item) => !this.isUnchanged(id(item)))
+    const unchanged = items.length - changed.length
+    if (unchanged > 0) this.log(`${plural}: ${unchanged} unchanged`)
+    this.countPush(changed.length, unchanged)
+    return changed
+  }
+
   // Absolute URLs to another environment of the project in what this push sends: warned about,
   // never rewritten, on a dry run too.
   protected warnEnvironmentUrls(items: ScannedItem[]): void {
@@ -383,14 +440,20 @@ export abstract class PushCommand extends LoopressCommand {
         },
         dir,
       )
-      await writeSnapshot({
-        afterState,
-        beforeState,
-        environment: this.siteConfig.name,
-        resource: provider.resource,
-        rootDir: resolve(process.cwd(), this.rootDir),
-      })
-      await sendSiteSnapshot(this.siteSnapshots, {afterState, beforeState, resource: provider.resource})
+      // Nothing changed on the site: a snapshot would only push the last real change out of
+      // `rollback`'s default target, so none is stored. The baseline below is still refreshed.
+      const changed = !isDeepStrictEqual(afterState, beforeState)
+      if (changed) {
+        await writeSnapshot({
+          afterState,
+          beforeState,
+          environment: this.siteConfig.name,
+          resource: provider.resource,
+          rootDir: resolve(process.cwd(), this.rootDir),
+        })
+        await sendSiteSnapshot(this.siteSnapshots, {afterState, beforeState, resource: provider.resource})
+      }
+
       // A menu's state keys are `menu/<slug>`, a pull matches its files by the bare slug.
       const keys = afterState.keys().map((key) => (provider.resource === 'menu' && key.startsWith('menu/') ? key.slice('menu/'.length) : key)).toArray()
       await writeLastSeen(resolve(process.cwd(), this.rootDir), provider.resource, this.siteConfig.name, {keys, state: afterState})

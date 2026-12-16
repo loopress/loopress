@@ -64,7 +64,7 @@ export default class Push extends PushCommand {
     const pushed: string[] = []
 
     await this.runPushTasks(
-      writable,
+      this.skipUnchanged(writable, (option) => option.name, 'options'),
       (option) => option.name,
       async (option, task) => {
         await this.pushOption(option, task)
@@ -85,7 +85,7 @@ export default class Push extends PushCommand {
     if (this.dryRun) return {changes: this.previewChanges, pushed, skipped: skippedNames, status: 'dry-run'}
 
     await this.recordSuccess()
-    this.log('All options pushed.')
+    this.log(this.inSync ? 'All options already up to date.' : 'All options pushed.')
     return {pushed, skipped: skippedNames, status: 'success'}
   }
 
