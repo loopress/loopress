@@ -1,10 +1,10 @@
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
 import {restGet, uniqueSlug} from './helpers/rest.js'
 
-// Every write to an environment of type "production" (a resource push or rm, the aggregate push)
+// Every write to an environment of type "production" (a resource push, rm or rollback, the aggregate push)
 // needs an explicit confirmation: --yes alone, outside a recognized CI, is refused, and so is the
 // hidden flag `lps push` hands its steps. The environment points at the same test site (plain
 // HTTP, which a production client would refuse): the guard answers before any request is made,
@@ -30,10 +30,13 @@ async function typeName(request: Parameters<typeof restGet>[0], wp: Parameters<t
   return ((await response.json()) as {name: string}).name
 }
 
-function addProduction(homeDir: string): void {
+// `url` overrides the site URL: a command that builds its WordPress client before the guard (a
+// rollback reads the site's snapshots through it) refuses plain HTTP for production first.
+function addProduction(homeDir: string, url?: string): void {
   const path = join(homeDir, '.config', 'loopress', 'config.json')
   const config = JSON.parse(readFileSync(path, 'utf8')) as Config
-  config.projects.e2e.environments.production = {...config.projects.e2e.environments.local, name: 'production', type: 'production'}
+  const {local} = config.projects.e2e.environments
+  config.projects.e2e.environments.production = {...local, name: 'production', type: 'production', url: url ?? local.url}
   writeFileSync(path, JSON.stringify(config, null, 2))
 }
 
@@ -113,4 +116,34 @@ test('the aggregate lps push on production outside CI is refused before any step
   expect(output(push)).toContain('--yes alone is not enough here')
 
   expect(await typeName(request, wp, slug)).toBe('E2E Before')
+})
+
+test('cpt rollback --yes on production outside CI is refused, and the post type keeps its last push', async ({
+  homeDir,
+  projectDir,
+  request,
+  runCli,
+  wp,
+}) => {
+  const slug = uniqueSlug('e2e')
+  declared = slug
+  writeCpt(projectDir, slug, 'E2E Before')
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+  writeCpt(projectDir, slug, 'E2E After')
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+  // Over HTTPS: the rollback builds its client before reading the snapshots, and that client
+  // refuses plain HTTP for production. The guard answers before any request, so the URL is
+  // never contacted, and the test site keeps its last push either way.
+  addProduction(homeDir, wp.url.replace(/^http:/u, 'https:'))
+  // Rollback snapshots are stored per environment: hand the production environment the local
+  // ones, so the rollback finds a snapshot without a request and reaches the guard.
+  const snapshots = join(projectDir, '.loopress', 'snapshots', 'cpt')
+  cpSync(join(snapshots, 'local'), join(snapshots, 'production'), {recursive: true})
+
+  const refused = await runCli(['cpt', 'rollback', '--env', 'production', '--yes'], OUTSIDE_CI)
+
+  expect(refused.exitCode).not.toBe(0)
+  expect(output(refused)).toContain('--yes alone is not enough here')
+  expect(output(refused)).not.toContain('Rolling back')
+  expect(await typeName(request, wp, slug)).toBe('E2E After')
 })

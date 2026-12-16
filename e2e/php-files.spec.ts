@@ -234,3 +234,26 @@ test('route rm takes the route off the site, not just the file list', async ({pr
   const gone = await request.get(`${wp.url}/wp-json/loopress-api/v1/${filename}`)
   expect(gone.status()).toBe(404)
 })
+
+// The rollback tests above check the file the site stores. This one checks the code it runs: a
+// rolled-back route must answer with the previous version for any visitor, not only list it. The
+// file keeps its path between versions, so the answer is polled: the plugin does not invalidate
+// OPcache on write, and the wordpress image only revalidates a cached file every 2 seconds.
+test('route rollback makes the site serve the code from before the last push again', async ({projectDir, request, runCli, wp}) => {
+  const stamp = stampOf()
+  const filename = `e2e-live-rollback-${stamp}`
+  const url = `${wp.url}/wp-json/loopress-api/v1/${filename}`
+  const file = writeFile(projectDir, 'route', filename, source('route', stamp, 'one'))
+  expect((await runCli(['route', 'push'])).exitCode).toBe(0)
+  writeFileSync(file, source('route', stamp, 'two'))
+  expect((await runCli(['route', 'push'])).exitCode).toBe(0)
+  const served = async () => (await request.get(url)).json() as Promise<unknown>
+  await expect.poll(served, {timeout: 10_000}).toEqual({version: 'two'})
+
+  const rollback = await runCli(['route', 'rollback', '--yes'])
+  expect(rollback.exitCode, output(rollback)).toBe(0)
+
+  await expect.poll(served, {timeout: 10_000}).toEqual({version: 'one'})
+
+  await runCli(['route', 'rm', filename, '--yes'])
+})
