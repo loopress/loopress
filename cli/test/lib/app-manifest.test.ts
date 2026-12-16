@@ -339,6 +339,12 @@ describe('isCommitted', () => {
     expect(isCommitted(local, {...local, crossOrigin: null, entry: {styles: [], scripts: ['assets/app.js']}})).toBe(true)
   })
 
+  it('is false when the site says its files changed on disk or the policy was not applied', () => {
+    expect(isCommitted(local, {...local, intact: false})).toBe(false)
+    expect(isCommitted({...local, crossOrigin: 'same-origin'}, {...local, crossOrigin: 'same-origin', crossOriginApplied: false})).toBe(false)
+    expect(isCommitted(local, {...local, crossOriginApplied: true, intact: true})).toBe(true)
+  })
+
   it('is false when a file differs or the site has none', () => {
     expect(isCommitted(local, {...local, files: [{path: 'assets/app.js', sha256: 'b'.repeat(64), size: 3}]})).toBe(false)
     expect(isCommitted(local, undefined)).toBe(false)

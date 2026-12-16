@@ -143,12 +143,29 @@ final class AppsController
         return $this->mapServiceExceptions(function () use ($name): WP_REST_Response {
             $record = $this->store->get($name) ?? throw new NotFoundException("No committed build for app \"{$name}\"");
 
+            // Read-only check for `lps app push`: the stored manifest says what was committed,
+            // not what is on disk now (an interrupted push can leave other bytes under a path).
+            $onDisk = $this->directory->listAssets($name);
+            $stored = $record['files'] ?? [];
+            $intact = is_array($stored);
+            foreach (is_array($stored) ? $stored : [] as $file) {
+                $expected = is_array($file) ? Narrow::string($file['sha256'] ?? '') : '';
+                $path     = is_array($file) ? Narrow::string($file['path'] ?? '') : '';
+                if (($onDisk[$path]['sha256'] ?? null) !== $expected) {
+                    $intact = false;
+                    break;
+                }
+            }
+
             return new WP_REST_Response([
                 'name'          => $name,
                 'buildId'       => $record['buildId'] ?? null,
                 'routing'       => $record['routing'] ?? 'hash',
                 'mountSelector' => $record['mountSelector'] ?? null,
                 'crossOrigin'   => $record['crossOrigin'] ?? null,
+                // False when the policy was requested but not written (a site-owned .htaccess).
+                'crossOriginApplied' => $record['crossOriginApplied'] ?? true,
+                'intact'        => $intact,
                 'entry'         => $record['entry'] ?? ['scripts' => [], 'styles' => []],
                 'files'         => $record['files'] ?? [],
             ], 200);
@@ -277,6 +294,7 @@ final class AppsController
             'routing'          => $manifest['routing'],
             'mountSelector'    => $manifest['mountSelector'],
             'crossOrigin'      => $manifest['crossOrigin'],
+            'crossOriginApplied' => $crossOriginApplied,
             'entry'            => $manifest['entry'],
             'files'            => $manifest['files'],
             'previousManifest' => is_array($previousFiles) ? $previousFiles : [],

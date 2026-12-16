@@ -128,6 +128,21 @@ class AppsControllerTest extends TestCase
         $this->assertCount(1, self::arrayAt($response->data, 'files'));
     }
 
+    public function test_get_manifest_reports_whether_the_files_on_disk_still_match(): void
+    {
+        $this->store->method('get')->with('search')->willReturn([
+            'buildId' => 'abc123def456',
+            'files'   => [['path' => 'assets/index-x.js', 'sha256' => self::HASH_JS, 'size' => 10]],
+        ]);
+        $this->directory->method('listAssets')->willReturn([
+            'assets/index-x.js' => ['sha256' => self::HASH_CSS, 'size' => 10],
+        ]);
+
+        $response = $this->controller->get_manifest(RestRequest::with(['name' => 'search']));
+
+        $this->assertFalse(self::at($response->data, 'intact'));
+    }
+
     // ── get_asset ───────────────────────────────────────────────────────────
 
     public function test_get_asset_returns_404_when_the_file_is_absent(): void
