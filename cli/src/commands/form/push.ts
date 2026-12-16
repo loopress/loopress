@@ -64,9 +64,12 @@ export default class Push extends PushCommand {
     const files = await this.loadFiles(path)
     this.log(`Found ${pluralize(files.length, 'form')} to push`)
 
+    // A form whose content the site would strip is refused even when the site holds the stripped
+    // copy, so it never goes through the unchanged filter.
+    const refused = new Set(files.filter(({data}) => !this.overwrite && strippedStrings(data, this.allowNotifications).length > 0))
     await this.runPushTasks(
       // Same ids as the form state's (lib/resource-state.ts).
-      this.skipUnchanged(files, ({data, filePath}) => String(getFormId(data) ?? `local:${basename(filePath, '.json')}`), 'forms'),
+      [...refused, ...this.skipUnchanged(files.filter((file) => !refused.has(file)), ({data, filePath}) => String(getFormId(data) ?? `local:${basename(filePath, '.json')}`), 'forms')],
       ({data}) => getFormTitle(data),
       async ({data, filePath}, task) => this.pushForm(filePath, data, task),
     )

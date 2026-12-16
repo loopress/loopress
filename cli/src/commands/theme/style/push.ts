@@ -78,8 +78,10 @@ export default class Push extends PushCommand {
     if (this.skipUnchanged([stylesheet], (name) => name, 'Global Styles').length > 0) {
       await this.wp.post(globalStylesEndpoint(id), {settings: settings ?? {}, styles: styles ?? {}})
       this.log(`Pushed: ${file}`)
-      await this.writeAfterPushSnapshot(provider, dir, beforeState)
     }
+
+    // Also after a no-op push: the last-seen baseline must follow the site, no snapshot is stored.
+    await this.writeAfterPushSnapshot(provider, dir, beforeState)
 
     await this.recordSuccess()
     return {file, status: 'success'}

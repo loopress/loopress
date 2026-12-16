@@ -58,7 +58,8 @@ export default class Push extends PushCommand {
 
     const pushed: string[] = []
     await this.runPushTasks(
-      this.skipUnchanged(selected, (page) => page.slug, 'pages'),
+      // `home` is always written: its PUT also restores the front-page setting, which the page comparison does not see.
+      [...selected.filter((page) => page.slug === 'home'), ...this.skipUnchanged(selected.filter((page) => page.slug !== 'home'), (page) => page.slug, 'pages')],
       (page) => page.slug,
       async (page, task) => {
         if (await this.pushPage(page, task)) pushed.push(page.slug)

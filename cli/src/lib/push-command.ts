@@ -274,7 +274,10 @@ export abstract class PushCommand extends LoopressCommand {
   protected async idsFromElsewhere(resource: string): Promise<boolean> {
     if (this.overwrite) return false
     try {
-      return (await listSnapshots(resolve(process.cwd(), this.rootDir), resource, this.siteConfig.name)).length === 0
+      const root = resolve(process.cwd(), this.rootDir)
+      // A no-op push stores no snapshot but refreshes last-seen, which also proves the ids were verified.
+      if ((await readLastSeen(root, resource, this.siteConfig.name)) !== undefined) return false
+      return (await listSnapshots(root, resource, this.siteConfig.name)).length === 0
     } catch {
       return false
     }

@@ -42,6 +42,7 @@ describe('rollback-materialize', () => {
       7: {
         active: true,
         code: 'return 1;',
+        description: 'Shows the hero',
         insertMethod: 'auto',
         location: 'everywhere',
         name: 'Hero',

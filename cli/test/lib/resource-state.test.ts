@@ -53,7 +53,7 @@ describe('resource-state providers', () => {
     it('matches a pulled PHP snippet on disk against the same snippet on the server', async () => {
       const remote = fakeWp({
         'loopress/v1/snippets': [
-          {active: true, code: 'return 1;', description: 'whatever', id: 7, location: 'everywhere', name: 'Do a thing', type: 'php'},
+          {active: true, code: 'return 1;', id: 7, location: 'everywhere', name: 'Do a thing', type: 'php'},
         ],
       })
 
@@ -66,7 +66,7 @@ describe('resource-state providers', () => {
       expect(isEmptyDiff(diff)).toBe(true)
     })
 
-    it('ignores the description field', async () => {
+    it('compares the description, a missing one reading as empty', async () => {
       const remote = fakeWp({
         'loopress/v1/snippets': [{active: false, code: 'x', description: 'Imported from somewhere', id: 3, name: 'S', type: 'js'}],
       })
@@ -75,7 +75,12 @@ describe('resource-state providers', () => {
 
       const diff = compareStates(await snippetProvider.remote(remote, noWarn, dir), await snippetProvider.local(dir, noWarn), labels)
 
-      expect(isEmptyDiff(diff)).toBe(true)
+      expect(isEmptyDiff(diff)).toBe(false)
+
+      writeFileSync(join(dir, '3-s.json'), JSON.stringify({active: false, description: 'Imported from somewhere', id: 3, name: 'S', type: 'js'}))
+      const same = compareStates(await snippetProvider.remote(remote, noWarn, dir), await snippetProvider.local(dir, noWarn), labels)
+
+      expect(isEmptyDiff(same)).toBe(true)
     })
 
     it('leaves out a site snippet whose location snippet pull refuses', async () => {
