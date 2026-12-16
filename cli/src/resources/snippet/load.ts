@@ -1,7 +1,9 @@
 import {readdir, readFile} from 'node:fs/promises'
 import {basename, extname, join} from 'node:path'
 
-import {type Snippet} from '../types/snippet.js'
+import {withoutExcluded} from '../../lib/exclude.js'
+import {errorCode, errorMessage, isRecord} from '../../lib/narrow.js'
+import {type Snippet} from '../../types/snippet.js'
 import {
   defaultLocationForType,
   parseInsertMethod,
@@ -9,9 +11,7 @@ import {
   parseType,
   snippetSidecarProblem,
   type SnippetType,
-} from '../utils/snippet-format.js'
-import {withoutExcluded} from './exclude.js'
-import {errorCode, errorMessage, isRecord} from './narrow.js'
+} from './format.js'
 
 const TYPE_BY_EXTENSION: Record<string, SnippetType> = {
   '.css': 'css',

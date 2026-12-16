@@ -1,5 +1,7 @@
 import {Flags} from '@oclif/core'
 
+import {MENU, SNIPPET} from '../resources/index.js'
+
 // One singular id per resource, shared by every command taking `--only` / `--skip`
 // (`lps dev`, `lps diff`, `lps push`). Each command accepts the subset it can act on.
 export const RESOURCE_IDS = [
@@ -20,9 +22,9 @@ export const RESOURCE_IDS = [
   'css',
   'theme-style',
   'page',
-  'menu',
+  MENU.id,
   'option',
-  'snippet',
+  SNIPPET.id,
 ] as const
 
 export type ResourceId = (typeof RESOURCE_IDS)[number]

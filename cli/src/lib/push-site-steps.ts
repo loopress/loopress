@@ -1,3 +1,4 @@
+import {MENU, pushTarget, SNIPPET} from '../resources/index.js'
 import {pinActive} from '../types/plugin.js'
 import {type LoopressLocalConfig} from '../utils/loopress-config.js'
 import {projectHasChildThemeFiles, projectUses, type ResourceDirKind} from '../utils/resource-dirs.js'
@@ -16,7 +17,7 @@ export type SiteStep = {commandId: string; missing: MissingIntegration | undefin
 // Backed by a plugin the site may not have (ACF, a form or a snippet plugin): a project without
 // the resource's directory doesn't use it, and its push, dry run included, would only stop on the
 // site's 409 or the missing directory.
-const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', 'snippet:push': 'snippets'}
+const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', [SNIPPET.push.commandId]: SNIPPET.directory.kind}
 
 // Features of Loopress Full only: on Light, skipped while the project doesn't use them, refused
 // upfront when it does. Like every other resource, skipped when the project doesn't use them.
@@ -24,7 +25,7 @@ const FULL_ONLY: Record<string, ResourceDirKind> = {'route:push': 'route', 'bloc
 
 // Always available on the site: nothing to refuse, but a project without the resource's
 // directory has nothing to push, so the step is skipped instead of running on an empty directory.
-const CORE_BACKED: Record<string, ResourceDirKind> = {'cpt:push': 'cpt', 'menu:push': 'menu', 'meta:push': 'meta', 'option:push': 'options', 'role:push': 'role', 'taxonomy:push': 'taxonomy'}
+const CORE_BACKED: Record<string, ResourceDirKind> = {'cpt:push': 'cpt', [MENU.push.commandId]: MENU.directory.kind, 'meta:push': 'meta', 'option:push': 'options', 'role:push': 'role', 'taxonomy:push': 'taxonomy'}
 
 // Dependency-ish order: code first (plugins, composer), then the ACF definitions content
 // relies on, then content itself.
@@ -50,9 +51,9 @@ export const PUSH_TARGETS: PushTarget[] = [
   // installing or removing themes is `lps theme push`'s call.
   {commandId: 'theme:style:push', id: 'theme-style', label: 'Global Styles'},
   {commandId: 'page:push', id: 'page', label: 'pages'},
-  {commandId: 'menu:push', id: 'menu', label: 'menus'},
+  pushTarget(MENU),
   {commandId: 'option:push', id: 'option', label: 'options'},
-  {commandId: 'snippet:push', id: 'snippet', label: 'snippets'},
+  pushTarget(SNIPPET),
 ]
 
 

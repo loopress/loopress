@@ -1,6 +1,7 @@
 import {existsSync, readdirSync} from 'node:fs'
 import {join, resolve} from 'node:path'
 
+import {MENU, SNIPPET} from '../resources/index.js'
 import {type LoopressLocalConfig} from './loopress-config.js'
 
 // The default subdirectory for each file-backed resource, relative to rootDir. Used whenever
@@ -14,7 +15,7 @@ export const RESOURCE_DIR_DEFAULTS = {
   css: 'theme/css',
   form: 'forms',
   hooks: 'hooks',
-  menu: 'menus',
+  [MENU.directory.kind]: MENU.directory.default,
   meta: 'meta',
   options: 'options',
   page: 'pages',
@@ -22,7 +23,7 @@ export const RESOURCE_DIR_DEFAULTS = {
   pattern: 'patterns',
   role: 'roles',
   route: 'routes',
-  snippets: 'snippets',
+  [SNIPPET.directory.kind]: SNIPPET.directory.default,
   taxonomy: 'taxonomies',
   template: 'theme/templates',
   themeStyles: 'theme',
@@ -46,7 +47,7 @@ const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   css: 'cssDir',
   form: 'formDir',
   hooks: 'hookDir',
-  menu: 'menuDir',
+  [MENU.directory.kind]: MENU.directory.configKey,
   meta: 'metaDir',
   options: 'optionDir',
   page: 'pageDir',
@@ -54,7 +55,7 @@ const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   pattern: 'patternDir',
   role: 'roleDir',
   route: 'routeDir',
-  snippets: 'snippetDir',
+  [SNIPPET.directory.kind]: SNIPPET.directory.configKey,
   taxonomy: 'taxonomyDir',
   template: 'templateDir',
   themeStyles: 'themeStyleDir',

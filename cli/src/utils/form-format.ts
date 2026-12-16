@@ -8,7 +8,7 @@ export function formEndpoint(id: number): string {
 
 // Deliberately loose, same reasoning as getAcfKey in acf-format.ts: a form plugin's own data
 // format (WPForms today: fields, settings, notifications, confirmations, providers, meta; other
-// WordPress form plugins may be supported later, same shape as snippet-format.ts's Code
+// WordPress form plugins may be supported later, same shape as resources/snippet/format.ts's Code
 // Snippets/WPCode split) is large, deeply nested, and versioned by whichever plugin release
 // wrote it. We only need `id` for filenames/identity and `settings.form_title` for display
 // (the field WPForms itself uses; a future provider may differ), everything else round-trips

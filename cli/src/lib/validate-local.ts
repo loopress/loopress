@@ -3,20 +3,21 @@ import {basename, join, relative, sep} from 'node:path'
 import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
+import {MENU, SNIPPET} from '../resources/index.js'
+import {menuFileProblem} from '../resources/menu/format.js'
+import {parseType} from '../resources/snippet/format.js'
+import {loadSnippets} from '../resources/snippet/load.js'
 import {pinProblem} from '../types/plugin.js'
 import {apiNamespaceProblem} from '../utils/api-namespace.js'
 import {readLocalBlocks} from '../utils/block-format.js'
 import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
 import {CPT_SPEC, declaredFileChecker, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
-import {menuFileProblem} from '../utils/menu-format.js'
 import {parseLocalOption} from '../utils/option-format.js'
 import {readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
 import {configuredResourceDir, resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
-import {parseType} from '../utils/snippet-format.js'
 import {readLocalTemplates} from '../utils/template-format.js'
 import {globalStylesFileProblem, THEME_STYLES_FILE_SUFFIX} from '../utils/theme-styles-format.js'
 import {globToRegExp, matchesAny} from './exclude.js'
-import {loadSnippets} from './load-snippets.js'
 import {errorCode, errorMessage, isRecord} from './narrow.js'
 import {API_FILES_RESOURCE, HOOK_FILES_RESOURCE, phpFileProblems, type PhpFilesResource} from './php-files-command.js'
 import {readdirTolerant} from './readdir-tolerant.js'
@@ -37,14 +38,14 @@ const DEFAULT_DIR = {
   cptDir: 'cpt',
   formDir: 'forms',
   hookDir: 'hooks',
-  menuDir: 'menus',
+  [MENU.directory.configKey]: MENU.directory.default,
   metaDir: 'meta',
   optionDir: 'options',
   pageDir: 'pages',
   partDir: RESOURCE_DIR_DEFAULTS.part,
   patternDir: RESOURCE_DIR_DEFAULTS.pattern,
   roleDir: RESOURCE_DIR_DEFAULTS.role,
-  snippetDir: 'snippets',
+  [SNIPPET.directory.configKey]: SNIPPET.directory.default,
   taxonomyDir: 'taxonomies',
   templateDir: RESOURCE_DIR_DEFAULTS.template,
   themeStyleDir: 'theme',
