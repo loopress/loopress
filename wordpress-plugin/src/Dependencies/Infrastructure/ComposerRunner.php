@@ -6,6 +6,7 @@ namespace Loopress\Dependencies\Infrastructure;
 
 use Loopress\Dependencies\Exception\ComposerException;
 use Loopress\Dependencies\Exception\ConcurrentOperationException;
+use Composer\Composer;
 use Loopress\Infrastructure\DirectoryGuard;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -53,6 +54,7 @@ class ComposerRunner
         }
 
         try {
+            $this->loadInstalledVersions();
             $inputDef = $this->buildInputDef($args, $extraOptions);
 
             $output = new BufferedOutput();
@@ -69,6 +71,24 @@ class ComposerRunner
             flock($lockHandle, LOCK_UN);
             fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
         }
+    }
+
+    /**
+     * Composer\InstalledVersions stays global (scoper.inc.php), so the first autoloader that maps it
+     * loads it, and Composer calls it while it writes installed.json, after it replaced the packages'
+     * folders. When a plugin it manages had registered its own autoloader in this request (Hello
+     * Elementor requires Elementor's vendor/autoload.php even when Elementor is inactive), that
+     * loader points into the folder Composer just removed: a fatal, and the sync fails every time.
+     * Load the class from Composer's own sources first, the copy Composer writes into vendor/.
+     */
+    private function loadInstalledVersions(): void
+    {
+        if (class_exists(\Composer\InstalledVersions::class, false)) {
+            return;
+        }
+
+        $composerSources = dirname((string) (new \ReflectionClass(Composer::class))->getFileName());
+        require_once $composerSources . '/InstalledVersions.php';
     }
 
     // Composer's home and cache, under wp-content/loopress/ with the same guards as vendor/ (index
