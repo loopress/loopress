@@ -1,5 +1,11 @@
 # @loopress/eslint-config
 
+## 1.2.1
+
+### Patch Changes
+
+- d817dea: The `react` preset now reports hooks problems once: `@eslint-react`'s `exhaustive-deps` and `rules-of-hooks` are off, `react-hooks` stays. The `react-refresh` plugin is no longer part of the preset.
+
 ## 1.2.0
 
 ### Minor Changes
