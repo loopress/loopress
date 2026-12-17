@@ -33,6 +33,7 @@ class ComposerServiceTest extends TestCase
         Monkey\setUp();
         // File modifications allowed by default; the DISALLOW_FILE_MODS case overrides this.
         Functions\when('wp_is_file_mod_allowed')->justReturn(true);
+        Functions\when('wp_get_environment_type')->justReturn('local');
 
         $this->environment    = $this->createMock(LoopressEnvironment::class);
         $this->runner   = $this->createMock(ComposerRunner::class);
@@ -446,6 +447,41 @@ class ComposerServiceTest extends TestCase
         $this->assertArrayNotHasKey('old/dev', self::arrayAt($written, 'require-dev'));
         $this->assertArrayNotHasKey('phpunit/phpunit', self::arrayAt($written, 'require'));
         $this->assertSame('^3.0', self::at($written, 'require', 'monolog/monolog'));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function nonLocalEnvironmentTypes(): array
+    {
+        return ['development' => ['development'], 'staging' => ['staging'], 'production' => ['production']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('nonLocalEnvironmentTypes')]
+    public function test_sync_refuses_require_dev_unless_the_site_is_local(string $type): void
+    {
+        Functions\when('wp_get_environment_type')->justReturn($type);
+        $this->environment->expects($this->never())->method('writeComposerJson');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('"' . $type . '"');
+
+        $this->service->sync(['libraries' => ['phpunit/phpunit' => '^11.0'], 'librariesDev' => ['phpunit/phpunit' => '^11.0']], null, false);
+    }
+
+    public function test_sync_without_require_dev_is_unaffected_by_the_environment_type(): void
+    {
+        Functions\when('wp_get_environment_type')->justReturn('production');
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn(['require' => []]);
+        $written = null;
+        $this->environment->method('writeComposerJson')
+            ->willReturnCallback(function (array $json) use (&$written): void {
+                $written = $json;
+            });
+        $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => 'ok']);
+
+        $this->service->sync(['libraries' => ['monolog/monolog' => '^3.0'], 'librariesDev' => []], null, false);
+
+        $this->assertNotNull($written);
     }
 
     public function test_sync_always_runs_update_never_install_and_never_writes_the_client_lock(): void
