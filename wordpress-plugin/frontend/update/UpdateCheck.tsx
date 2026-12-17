@@ -18,6 +18,13 @@ function result(status: UpdateStatus | undefined, failed: boolean): React.ReactN
             </>
         );
     }
+    if (status.php_too_old) {
+        return (
+            <span style={{ color: '#cc1818' }}>
+                {/* translators: 1: a version number. 2: a PHP version, e.g. 8.3. */ sprintf(__('Version %1$s needs PHP %2$s or newer, ask your host to upgrade PHP', 'loopress'), status.latest_version ?? '', status.requires_php ?? '')}
+            </span>
+        );
+    }
     // No version at all: GitHub unreachable or rate limited, not "up to date".
     if (!status.latest_version) return <span style={{ color: '#cc1818' }}>{__("Couldn't reach GitHub, try again later", 'loopress')}</span>;
     return <span style={{ color: MUTED }}>{__('Up to date', 'loopress')}</span>;

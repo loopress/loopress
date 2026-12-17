@@ -88,6 +88,19 @@ class PluginUpdaterTest extends TestCase
         $this->assertSame($basename, $this->entryIn($transient, 'response', $basename)->plugin);
     }
 
+    // Without it, WordPress's automatic updater would install a release the server's PHP
+    // cannot run: core skips an update only when its entry carries requires_php.
+    public function test_advertises_the_minimum_php_of_the_release(): void
+    {
+        $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('8.3');
+
+        $transient = $this->updater->injectUpdate(new stdClass());
+
+        $this->assertSame('8.3', $this->entryIn($transient, 'response', LOOPRESS_PLUGIN_SLUG . '/loopress.php')->requires_php);
+    }
+
     public function test_skips_the_plugin_for_this_cycle_when_a_newer_tag_has_no_zip_asset_yet(): void
     {
         $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
@@ -118,6 +131,46 @@ class PluginUpdaterTest extends TestCase
         $this->assertArrayHasKey($basename, $this->listIn($result, 'response'));
     }
 
+    public function test_refuses_to_download_a_release_that_needs_a_newer_php(): void
+    {
+        Monkey\Functions\stubTranslationFunctions();
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('99.0');
+
+        $reply = $this->updater->refuseIncompatiblePackage(false, 'https://example.com/loopress-full.zip');
+
+        $this->assertInstanceOf(\WP_Error::class, $reply);
+        $this->assertSame('loopress_requires_php', $reply->get_error_code());
+    }
+
+    public function test_lets_a_release_the_server_php_can_run_download(): void
+    {
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('8.0');
+
+        $this->assertFalse($this->updater->refuseIncompatiblePackage(false, 'https://example.com/loopress-full.zip'));
+    }
+
+    public function test_refuses_a_loopress_package_when_the_requirement_cannot_be_verified(): void
+    {
+        Monkey\Functions\stubTranslationFunctions();
+        $this->checker->method('getLatestDownloadUrl')->willReturn(null);
+        $this->checker->method('getLatestRequiresPhp')->willReturn(null);
+
+        $reply = $this->updater->refuseIncompatiblePackage(false, 'https://github.com/loopress/loopress/releases/download/wordpress-plugin@2027.1.0/loopress-full.zip');
+
+        $this->assertInstanceOf(\WP_Error::class, $reply);
+        $this->assertSame('loopress_requires_php_unknown', $reply->get_error_code());
+    }
+
+    public function test_leaves_other_packages_alone(): void
+    {
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('99.0');
+
+        $this->assertFalse($this->updater->refuseIncompatiblePackage(false, 'https://example.com/other-plugin.zip'));
+    }
+
     public function test_plugin_information_ignores_other_actions(): void
     {
         $args = (object) ['slug' => LOOPRESS_PLUGIN_SLUG];
@@ -136,6 +189,7 @@ class PluginUpdaterTest extends TestCase
     {
         $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
         $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('8.3');
         $args = (object) ['slug' => LOOPRESS_PLUGIN_SLUG];
 
         $info = $this->updater->pluginInformation(false, 'plugin_information', $args);
@@ -144,6 +198,7 @@ class PluginUpdaterTest extends TestCase
         $this->assertSame(LOOPRESS_PLUGIN_SLUG, $info->slug);
         $this->assertSame('2999.1.1', $info->version);
         $this->assertSame('https://example.com/loopress-full.zip', $info->download_link);
+        $this->assertSame('8.3', $info->requires_php);
     }
 
     public function test_check_again_on_the_updates_screen_drops_the_release_cache(): void

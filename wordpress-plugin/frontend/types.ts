@@ -115,6 +115,10 @@ export interface UpdateStatus {
     latest_version: string | null;
     update_available: boolean;
     release_url: string | null;
+    // Minimum PHP of the latest release, null when unknown.
+    requires_php: string | null;
+    // A newer release exists, but this server's PHP is too old for it: not offered as an update.
+    php_too_old: boolean;
 }
 
 // Mirrors AppsController::list_apps() in the plugin.
@@ -158,6 +162,9 @@ declare global {
             nonce: string;
             autoloadError: string | null;
             phpVersion: string;
+            // The next minimum PHP, the month its first release ships and the end of security
+            // support of the PHP the site runs, formatted for the site's locale (PhpUpgradeBanner).
+            nextPhp?: { version: string; from: string; securityEnd: string };
             pluginVersion: string;
             // Running from the repo, not a release zip: pluginVersion is the stale committed header.
             sourceCheckout: boolean;

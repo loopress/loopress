@@ -73,6 +73,30 @@ class UpdateControllerTest extends TestCase
         );
     }
 
+    public function test_a_newer_release_needing_a_newer_php_is_not_an_available_update(): void
+    {
+        $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('99.0');
+
+        $data = $this->controller->get_status()->get_data();
+
+        $this->assertFalse(self::at($data, 'update_available'));
+        $this->assertTrue(self::at($data, 'php_too_old'));
+        $this->assertSame('99.0', self::at($data, 'requires_php'));
+        $this->assertSame('2999.1.1', self::at($data, 'latest_version'));
+    }
+
+    public function test_a_newer_release_the_server_php_can_run_is_available(): void
+    {
+        $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('8.0');
+
+        $data = $this->controller->get_status()->get_data();
+
+        $this->assertTrue(self::at($data, 'update_available'));
+        $this->assertFalse(self::at($data, 'php_too_old'));
+    }
+
     public function test_response_status_is_200(): void
     {
         $this->checker->method('getLatestVersion')->willReturn(null);

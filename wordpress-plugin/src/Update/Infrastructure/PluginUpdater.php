@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Update\Infrastructure;
 
 use stdClass;
+use WP_Error;
 
 /**
  * Wires GithubReleaseChecker into WordPress's own plugin-update machinery, the same one
@@ -33,6 +34,7 @@ final readonly class PluginUpdater
     {
         add_filter('pre_set_site_transient_update_plugins', [$this, 'injectUpdate']);
         add_filter('plugins_api', [$this, 'pluginInformation'], 10, 3);
+        add_filter('upgrader_pre_download', [$this, 'refuseIncompatiblePackage'], 10, 2);
         // Before core's own wp_update_plugins() on this hook (priority 10).
         add_action('load-update-core.php', [$this, 'forgetOnForceCheck'], 9);
     }
@@ -89,9 +91,49 @@ final readonly class PluginUpdater
             return $transient;
         }
 
-        $transient->response[$basename] = $this->pluginItem($latest, $package);
+        $transient->response[$basename] = $this->pluginItem($latest, $package, $this->checker->getLatestRequiresPhp());
 
         return $transient;
+    }
+
+    /**
+     * Last check before WordPress downloads our zip: refuses a release that needs a newer PHP
+     * than the server runs. requires_php on the update entry already keeps it out of automatic
+     * updates and the update screens, but not every path reads it (the Installed Plugins bulk
+     * update of older WordPress versions, WP-CLI), and installing it would leave the plugin
+     * inactive behind loopress.php's guard until PHP is upgraded.
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
+     */
+    public function refuseIncompatiblePackage(mixed $reply, mixed $package): mixed
+    {
+        if ($reply !== false || !is_string($package) || !$this->isLoopressPackage($package)) {
+            return $reply;
+        }
+
+        $requiresPhp = $this->checker->getLatestRequiresPhp();
+        if ($requiresPhp === null) {
+            // The release cache expired and GitHub did not answer: the requirement cannot be
+            // verified, so do not install a package that may need a newer PHP.
+            return new WP_Error('loopress_requires_php_unknown', __('Loopress could not check which PHP version this release needs. Try again in a few minutes.', 'loopress'));
+        }
+        if (version_compare(PHP_VERSION, $requiresPhp, '>=')) {
+            return $reply;
+        }
+
+        return new WP_Error('loopress_requires_php', sprintf(
+            /* translators: 1: the PHP version the release needs, e.g. 8.3. 2: the PHP version the server runs, e.g. 8.2.29. */
+            __('This Loopress release needs PHP %1$s or newer, this server runs PHP %2$s. Ask your host to upgrade PHP, then update again.', 'loopress'),
+            $requiresPhp,
+            PHP_VERSION,
+        ));
+    }
+
+    private function isLoopressPackage(string $package): bool
+    {
+        return $package !== ''
+            && ($package === $this->checker->getLatestDownloadUrl()
+                || preg_match('#^https://github\.com/loopress/loopress/releases/download/[^/]+/loopress-full\.zip$#', $package) === 1);
     }
 
     /** @psalm-api a WordPress filter callback: WordPress reads the return value */
@@ -105,6 +147,7 @@ final readonly class PluginUpdater
         $info->name        = 'Loopress Full';
         $info->slug        = $this->pluginSlug();
         $info->version     = $this->checker->getLatestVersion() ?? LOOPRESS_VERSION;
+        $info->requires_php = $this->checker->getLatestRequiresPhp() ?? '';
         $info->homepage    = self::HOMEPAGE;
         $info->sections    = [
             'description' => 'Loopress Full is distributed from GitHub Releases, not wordpress.org.',
@@ -114,7 +157,12 @@ final readonly class PluginUpdater
         return $info;
     }
 
-    private function pluginItem(string $version, ?string $package = null): stdClass
+    /**
+     * `requires_php` is what makes WordPress's automatic and bulk updates skip a release the
+     * server's PHP cannot run, and Dashboard > Updates say so: the single "Update now" never
+     * reads the new zip's own `Requires PHP` header.
+     */
+    private function pluginItem(string $version, ?string $package = null, ?string $requiresPhp = null): stdClass
     {
         $item              = new stdClass();
         $item->id          = self::PLUGIN_URI;
@@ -125,6 +173,9 @@ final readonly class PluginUpdater
         $item->package     = $package ?? '';
         $item->icons       = [];
         $item->banners     = [];
+        if ($requiresPhp !== null) {
+            $item->requires_php = $requiresPhp;
+        }
 
         return $item;
     }

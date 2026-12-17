@@ -2,6 +2,7 @@ import { Page } from '@wordpress/admin-ui';
 import { __, sprintf } from '@wordpress/i18n';
 import LogoBlack from '@loopress/assets/loopress-logo-black.svg';
 import { EnvironmentBadge } from './EnvironmentBadge';
+import { PhpUpgradeBanner } from './PhpUpgradeBanner';
 import { Pill } from './ui';
 
 // The Page header is sticky at top: 0, which in wp-admin slides it under the fixed admin bar.
@@ -74,7 +75,10 @@ export function AppShell({ edition, actions, tabs, activeTab, children }: Readon
             hasPadding
         >
             <style>{ADMIN_CSS}</style>
-            <div style={{ maxWidth: 960, minHeight: 'calc(100vh - 200px)' }}>{children}</div>
+            <div style={{ maxWidth: 960, minHeight: 'calc(100vh - 200px)' }}>
+                <PhpUpgradeBanner />
+                {children}
+            </div>
         </Page>
     );
 }

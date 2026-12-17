@@ -45,14 +45,21 @@ final class UpdateController
 
     public function get_status(): WP_REST_Response
     {
-        $latest    = $this->checker->getLatestVersion();
-        $available = $latest !== null && version_compare($latest, LOOPRESS_VERSION, '>');
+        $latest      = $this->checker->getLatestVersion();
+        $requiresPhp = $this->checker->getLatestRequiresPhp();
+        $newer       = $latest !== null && version_compare($latest, LOOPRESS_VERSION, '>');
+        // A newer release this server's PHP cannot run is not an update: WordPress will not
+        // install it either (PluginUpdater), the page asks for a PHP upgrade instead.
+        $phpTooOld = $newer && $requiresPhp !== null && version_compare(PHP_VERSION, $requiresPhp, '<');
+        $available = $newer && !$phpTooOld;
 
         return new WP_REST_Response([
             'current_version'  => LOOPRESS_VERSION,
             'latest_version'   => $latest,
             'update_available' => $available,
-            'release_url'      => $available ? $this->releaseUrl($latest) : null,
+            'release_url'      => $newer ? $this->releaseUrl($latest) : null,
+            'requires_php'     => $requiresPhp,
+            'php_too_old'      => $phpTooOld,
         ], 200);
     }
 

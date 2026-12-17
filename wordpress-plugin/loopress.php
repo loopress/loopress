@@ -4,6 +4,7 @@
  * Plugin Name: Loopress Light
  * Description: Sync ACF field groups, forms, menus, post types, taxonomies, roles and options with the Loopress CLI and keep them in Git.
  * Version: 2026.24.0
+ * Requires PHP: 8.2
  * Author: jean-smaug
  * Text Domain: loopress
  * License: GPL-2.0-or-later
@@ -53,6 +54,40 @@ if (defined('LOOPRESS_VERSION')) {
             'Two editions of Loopress are active at the same time. Deactivate one of them: Loopress Full fully replaces Loopress Light.',
             'loopress'
         );
+        echo '</p></div>';
+    });
+    return;
+}
+
+// The PHP versions this build runs on. LOOPRESS_MIN_PHP is the `Requires PHP` header above and in
+// both readme.txt files (Plugin Check compares them). The next minimum, the month its first
+// release ships and the end of security support of the current minimum are announced on the
+// plugin's admin page (AdminPageModule) to sites still below it. Guarded: a second edition
+// active on a server below the minimum reaches this line too.
+if (!defined('LOOPRESS_MIN_PHP')) {
+    define('LOOPRESS_MIN_PHP', '8.2');
+    define('LOOPRESS_NEXT_MIN_PHP', '8.3');
+    define('LOOPRESS_NEXT_MIN_PHP_FROM', '2027-01-01');
+    define('LOOPRESS_MIN_PHP_SECURITY_END', '2026-12-31');
+}
+
+// Before the autoloader: below the minimum, the classes may not even parse, so the plugin stands
+// down with a notice instead of taking the site down. The last net for a build that reached a
+// server too old for it anyway (a zip uploaded by hand, an updater that ignores Requires PHP).
+// PHP parses this whole file before running the check, so it keeps to PHP 7.4 syntax (arrow
+// functions are the newest it uses): never a typed constant, enum or readonly here.
+if (version_compare(PHP_VERSION, LOOPRESS_MIN_PHP, '<')) {
+    add_action('admin_notices', function () {
+        if (!current_user_can('activate_plugins')) {
+            return;
+        }
+        echo '<div class="notice notice-error"><p>';
+        echo esc_html(sprintf(
+            /* translators: 1: the PHP version Loopress needs, e.g. 8.2. 2: the PHP version the server runs, e.g. 8.1.27. */
+            __('Loopress needs PHP %1$s or newer, this server runs PHP %2$s. Loopress stays inactive until the site moves to a newer PHP: ask your host.', 'loopress'),
+            LOOPRESS_MIN_PHP,
+            PHP_VERSION
+        ));
         echo '</p></div>';
     });
     return;

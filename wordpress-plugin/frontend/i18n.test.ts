@@ -9,6 +9,7 @@ import ts from 'typescript';
 const LIGHT_FILES = [
     'LightApp.tsx',
     'AppShell.tsx',
+    'PhpUpgradeBanner.tsx',
     'ui.tsx',
     'EnvironmentBadge.tsx',
     'mount.tsx',

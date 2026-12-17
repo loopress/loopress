@@ -72,6 +72,15 @@ if (!defined('LOOPRESS_SOURCE_CHECKOUT')) {
     define('LOOPRESS_SOURCE_CHECKOUT', false);
 }
 
+// Normally defined in loopress.php, next to its PHP version guard; AdminPageModule hands them to
+// the admin page.
+if (!defined('LOOPRESS_MIN_PHP')) {
+    define('LOOPRESS_MIN_PHP', '8.2');
+    define('LOOPRESS_NEXT_MIN_PHP', '8.3');
+    define('LOOPRESS_NEXT_MIN_PHP_FROM', '2027-01-01');
+    define('LOOPRESS_MIN_PHP_SECURITY_END', '2026-12-31');
+}
+
 // Normally defined in loopress.php (outside src/, not autoloaded); AdminPageModule builds the
 // admin bar icon URL from it at real test runtime, same reasoning as LOOPRESS_VERSION above.
 if (!defined('LOOPRESS_PLUGIN_URL')) {
