@@ -1,6 +1,4 @@
 import {Args} from '@oclif/core'
-import {writeFile} from 'node:fs/promises'
-import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
@@ -67,25 +65,26 @@ export default class Pull extends LoopressCommand {
     // remote list belong to a snippet that was deleted on WordPress. Left on disk, they'd
     // silently come back to life the next time `snippet push` runs.
     // A refused snippet still exists on WordPress: its files from an earlier pull are not orphans.
-    const orphans = await this.findPullOrphans('snippet', path, new Set(named.map((snippet) => String(snippet.id))), {
-      extensions: ['.json', ...Object.values(EXTENSIONS).map((ext) => `.${ext}`)],
-      key: numericPrefixKey,
-    })
-
     const pulled = pullable.map((snippet) => ({id: snippet.id, name: snippet.name}))
 
-    await this.pullDirectory(path, pullable, orphans, {
+    const orphans = await this.pullDirectory(path, pullable, {
       alwaysCreateDir: true,
       dryRunMessage: `Would pull ${pluralize(snippets.length, 'snippet')} to ${path}`,
+      files(snippet) {
+        const base = `${snippet.id}-${toSlug(snippet.name)}`
+        return [
+          {content: buildSnippetFile(snippet), path: `${base}.${EXTENSIONS[snippet.type]}`},
+          {content: buildMetaFile(snippet), path: `${base}.json`},
+        ]
+      },
       orphanReason: 'whose snippet no longer exists on WordPress',
+      orphans: {
+        keep: new Set(named.map((snippet) => String(snippet.id))),
+        matcher: {extensions: ['.json', ...Object.values(EXTENSIONS).map((ext) => `.${ext}`)], key: numericPrefixKey},
+        resource: 'snippet',
+      },
       pulledMessage: `Pulled ${pluralize(pullable.length, 'snippet')} to ${path}`,
       title: (snippet) => snippet.name,
-      async write(snippet, writeDir) {
-        const ext = EXTENSIONS[snippet.type]
-        const base = `${snippet.id}-${toSlug(snippet.name)}`
-        await writeFile(join(writeDir, `${base}.${ext}`), buildSnippetFile(snippet))
-        await writeFile(join(writeDir, `${base}.json`), buildMetaFile(snippet))
-      },
     })
 
     if (this.dryRun) return {orphans, pulled, skipped, status: 'dry-run'}

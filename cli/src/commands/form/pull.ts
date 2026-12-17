@@ -1,6 +1,4 @@
 import {Args} from '@oclif/core'
-import {writeFile} from 'node:fs/promises'
-import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
@@ -41,23 +39,19 @@ export default class Pull extends LoopressCommand {
 
     // Only matches files following the `<id>-<slug>.json` convention pull/push themselves
     // produce, same principle as `snippet pull`.
-    const orphans = await this.findPullOrphans('form', path, new Set(withId.map(({id}) => String(id))), {
-      extensions: ['.json'],
-      key: numericPrefixKey,
-    })
-
-    await this.pullDirectory(path, withId, orphans, {
+    const orphans = await this.pullDirectory(path, withId, {
       dryRunMessage: `Would pull ${pluralize(withId.length, 'form')} to ${path}`,
-      orphanReason: `in ${path} no longer present on WordPress`,
-      pulledMessage: `Pulled ${pluralize(withId.length, 'form')} to ${path}`,
-      title: ({form}) => getFormTitle(form),
-      async write({form, id}, writeDir) {
+      files({form, id}) {
         const title = getFormTitle(form)
         // `revision` is server bookkeeping (see RemoteForm in form-format.ts), never part of
         // the tracked configuration: never persisted locally.
         const local = Object.fromEntries(Object.entries(form).filter(([key]) => key !== 'revision'))
-        await writeFile(join(writeDir, `${id}-${toSlug(title, 'untitled')}.json`), JSON.stringify(local, null, 2) + '\n')
+        return [{content: JSON.stringify(local, null, 2) + '\n', path: `${id}-${toSlug(title, 'untitled')}.json`}]
       },
+      orphanReason: `in ${path} no longer present on WordPress`,
+      orphans: {keep: new Set(withId.map(({id}) => String(id))), matcher: {extensions: ['.json'], key: numericPrefixKey}, resource: 'form'},
+      pulledMessage: `Pulled ${pluralize(withId.length, 'form')} to ${path}`,
+      title: ({form}) => getFormTitle(form),
     })
 
     if (this.dryRun) return {orphans, path, skipped, status: 'dry-run'}

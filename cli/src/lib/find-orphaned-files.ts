@@ -1,5 +1,6 @@
 import {extname} from 'node:path'
 
+import {planPull, type PullPlan} from '../core/pull-plan.js'
 import {readdirTolerant, walkFiles} from './readdir-tolerant.js'
 
 // A local file whose identity is no longer in the current remote list belongs to something
@@ -22,16 +23,23 @@ export type OrphanMatcher = {
 // file is an orphan only when its key is in it (it existed on the site and is gone). A file
 // never on the site is kept (see `findUnpushedFiles`), and with no `seen` at all (a fresh
 // clone) every file is kept. Left out, the older behavior: any key missing from `keep`.
+// The rule itself lives in the pull plan (core/pull-plan.ts), these read it for one directory.
 export async function findOrphanedFiles(dir: string, keep: Set<string>, matcher: OrphanMatcher, seen?: Pick<Set<string>, 'has'>): Promise<string[]> {
-  return (await keyedFiles(dir, matcher)).filter(({key}) => !keep.has(key) && (seen === undefined || seen.has(key))).map(({file}) => file)
+  return (await orphanPlan(dir, keep, matcher, seen ?? EVERY_KEY)).orphans
 }
 
 // The files `findOrphanedFiles` keeps because the site never had them.
 export async function findUnpushedFiles(dir: string, keep: Set<string>, matcher: OrphanMatcher, seen: Pick<Set<string>, 'has'>): Promise<string[]> {
-  return (await keyedFiles(dir, matcher)).filter(({key}) => !keep.has(key) && !seen.has(key)).map(({file}) => file)
+  return (await orphanPlan(dir, keep, matcher, seen)).unpushed
 }
 
-async function keyedFiles(dir: string, matcher: OrphanMatcher): Promise<Array<{file: string; key: string}>> {
+const EVERY_KEY = {has: () => true}
+
+async function orphanPlan(dir: string, keep: Set<string>, matcher: OrphanMatcher, seen: Pick<Set<string>, 'has'>): Promise<PullPlan> {
+  return planPull({git: {dirty: new Map(), status: 'repo'}, keep, keyed: await keyedFiles(dir, matcher), onDisk: new Map(), overwrite: true, scope: '', seen})
+}
+
+export async function keyedFiles(dir: string, matcher: OrphanMatcher): Promise<Array<{file: string; key: string}>> {
   // walkFiles already returns '/'-joined identities regardless of platform: matched against
   // `keep`, filenames the server sends with '/', never the OS separator.
   const files = matcher.recursive ? await walkFiles(dir) : await readdirTolerant(dir)

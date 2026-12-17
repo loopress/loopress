@@ -1,8 +1,7 @@
 import {confirm} from '@inquirer/prompts'
 import {Args, type Config, Flags} from '@oclif/core'
 import {createHash} from 'node:crypto'
-import {mkdir, writeFile} from 'node:fs/promises'
-import {dirname, join, relative, sep} from 'node:path'
+import {join, relative, sep} from 'node:path'
 
 import {apiNamespaceProblem, DEFAULT_API_NAMESPACE, localApiNamespace} from '../utils/api-namespace.js'
 import {writeLocalConfig} from '../utils/loopress-config.js'
@@ -513,27 +512,17 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       // A `<filename>.php` no longer present remotely was deleted on WordPress (push stays
       // additive-only, but pull already cleans up locally, same as `snippet pull`). The
       // unreadable ones still exist remotely, so keep them out of the orphan set.
-      const orphans = await this.findPullOrphans(spec.cliName, path, new Set(files.map((file) => file.filename)), {
-        extensions: ['.php'],
-        key: basenameKey,
-        recursive: true,
-      })
-
       const pulled = readable.map((file) => file.filename)
 
-      await this.pullDirectory(path, readable, orphans, {
+      const orphans = await this.pullDirectory(path, readable, {
         dryRunMessage: `Would pull ${pluralize(readable.length, spec.noun)} to ${path}`,
+        // filename can contain '/' (a nested slug, e.g. content/filters or a path-param route
+        // invoice-pdf/[order_id]): pullDirectory creates the parent directories.
+        files: (file) => [{content: file.content, path: `${file.filename}.php`}],
         orphanReason: spec.orphanReason,
+        orphans: {keep: new Set(files.map((file) => file.filename)), matcher: {extensions: ['.php'], key: basenameKey, recursive: true}, resource: spec.cliName},
         pulledMessage: `Pulled ${pluralize(readable.length, spec.noun)} to ${path}`,
         title: (file) => file.filename,
-        async write(file, writeDir) {
-          const filePath = join(writeDir, `${file.filename}.php`)
-          // filename can contain '/' (a nested slug, e.g. content/filters or a path-param
-          // route invoice-pdf/[order_id]): writeFile() doesn't create parent directories on
-          // its own the way mkdir()'s recursive option does above for the top-level path.
-          await mkdir(dirname(filePath), {recursive: true})
-          await writeFile(filePath, file.content)
-        },
       })
 
       if (spec.syncsNamespace) await this.pullNamespace()
