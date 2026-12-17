@@ -69,7 +69,7 @@ describe('plugin audit', () => {
 
     function withSite() {
       const made = make({plugins: {akismet: '5.3.2'}})
-      Object.assign(made.cmd, {siteConfig: {addedAt: '2024-01-01', name: 'production', url: 'https://acme.com'}})
+      Object.assign(made.cmd, {siteConfig: {addedAt: '2024-01-01', apiEnvironmentId: 'api-env-1', name: 'production', url: 'https://acme.com'}})
       return made
     }
 
@@ -99,6 +99,18 @@ describe('plugin audit', () => {
       await expect(cmd.run()).rejects.toThrow('EEXIT: 1')
 
       expect(gotFn.post).not.toHaveBeenCalled()
+    })
+
+    it('sends no request for an environment not linked to Loopress, output unchanged', async () => {
+      vi.stubEnv('LOOPRESS_TOKEN', 'env-token')
+      mockGot({vuln, wporg: null})
+      const {cmd, logs} = make({plugins: {akismet: '5.3.2'}})
+      Object.assign(cmd, {siteConfig: {addedAt: '2024-01-01', name: 'production', url: 'https://acme.com'}})
+
+      await expect(cmd.run()).rejects.toThrow('EEXIT: 1')
+
+      expect(gotFn.post).not.toHaveBeenCalled()
+      expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('⚠ akismet: XSS bug'))
     })
 
     it('ignores a console failure', async () => {

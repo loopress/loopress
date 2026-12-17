@@ -16,7 +16,7 @@ class TestPush extends PushCommand {
   async run(): Promise<void> {}
 
   async testRecordDeployment(status: 'failure' | 'success') {
-    this.siteConfig = {addedAt: '2024-01-01', name: 'production', type: 'production', url: 'https://acme.com'}
+    this.siteConfig = {addedAt: '2024-01-01', apiEnvironmentId: 'api-env-1', name: 'production', type: 'production', url: 'https://acme.com'}
     await this.recordDeployment(status)
   }
 }
@@ -201,19 +201,7 @@ describe('PushCommand.reportPushToSite()', () => {
     await expect(command.testReport(failingRequest)).resolves.toBeUndefined()
   })
 
-  describe('when the account has no environment for the URL', () => {
-    it('warns with the link hint on a 404', async () => {
-      vi.stubEnv('LOOPRESS_TOKEN', 'env-token')
-      const warn = vi.spyOn(ux, 'warn').mockImplementation(() => {})
-      vi.mocked(got.post).mockRejectedValueOnce(Object.assign(new Error('Not Found'), {response: {statusCode: 404}}))
-
-      await new TestPush([], {} as never).testRecordDeployment('success')
-
-      expect(warn).toHaveBeenCalledOnce()
-      expect(warn.mock.calls[0]?.[0]).toContain('no environment matches https://acme.com')
-      expect(warn.mock.calls[0]?.[0]).toContain('lps project link')
-    })
-
+  describe('when the account fails to record', () => {
     it.each([[500], [undefined]])('stays silent on %s', async (statusCode) => {
       vi.stubEnv('LOOPRESS_TOKEN', 'env-token')
       const warn = vi.spyOn(ux, 'warn').mockImplementation(() => {})

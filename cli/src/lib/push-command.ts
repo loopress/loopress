@@ -73,8 +73,8 @@ export function stopDeploymentCollector(): void {
 }
 
 // Best-effort: recording must never interrupt the push flow.
-export async function postDeployment(body: {command: string | undefined; plugins?: DeploymentPlugins; status: 'failure' | 'success'; steps?: DeploymentStep[]; url: string}): Promise<void> {
-  await sendCloudReport({body: () => ({...body, ...gitState()}), path: '/deployments', siteUrl: body.url, spinner: 'Recording the deployment'})
+export async function postDeployment(environment: EnvironmentConfig, body: {command: string | undefined; plugins?: DeploymentPlugins; status: 'failure' | 'success'; steps?: DeploymentStep[]; url: string}): Promise<void> {
+  await sendCloudReport({body: () => ({...body, ...gitState()}), environment, path: '/deployments', spinner: 'Recording the deployment'})
 }
 
 // One item of a dry run's preview, against the site's current state. `removed` only comes from a
@@ -312,7 +312,7 @@ export abstract class PushCommand extends LoopressCommand {
       return
     }
 
-    await postDeployment({command: this.id, status, url: this.siteConfig.url, ...this.pushedPlugins(status)})
+    await postDeployment(this.siteConfig, {command: this.id, status, url: this.siteConfig.url, ...this.pushedPlugins(status)})
   }
 
   protected async recordSuccess(): Promise<void> {

@@ -99,7 +99,7 @@ jobs:
           token: ${{ secrets.LOOPRESS_ACCOUNT_TOKEN }}
 ```
 
-Store the secret with `cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`; see [Refreshing the secret](/ci/#refreshing-the-secret) for the 90-day rotation.
+A deployment from CI is recorded only when the exported config carries the link to Loopress, so run `lps project link` before exporting. Store the secret with `cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`; see [Refreshing the secret](/ci/#refreshing-the-secret) for the 90-day rotation.
 
 ## Deploy without overwriting wp-admin edits
 

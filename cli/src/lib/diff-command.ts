@@ -218,8 +218,8 @@ export abstract class DiffCommand extends LoopressCommand {
     await sendCloudReport({
       // reporting must never change the diff's outcome
       body: () => ({exitCode: process.exitCode ?? 0, items, status, url: this.siteConfig.url}),
+      environment: this.siteConfig,
       path: '/drift-reports',
-      siteUrl: this.siteConfig.url,
     })
   }
 

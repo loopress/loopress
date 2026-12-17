@@ -6,6 +6,7 @@ import {API_URL} from '../../lib/api-client.js'
 import {LoopressCommand} from '../../lib/base.js'
 import {errorMessage, isRecord} from '../../lib/narrow.js'
 import {withSpinner} from '../../lib/spinner.js'
+import {hintUnlinked, isLinked} from '../../lib/unlinked-report.js'
 import {type EnvironmentConfig} from '../../types/config.js'
 import {pinVersion, type PluginPin} from '../../types/plugin.js'
 import {compareVersions} from '../../utils/version.js'
@@ -135,14 +136,18 @@ export default class Audit extends LoopressCommand {
     return {advisories, health, status: 'issues'}
   }
 
-  // Best-effort, like `recordDeployment`: when a token is present, sends the console the advisories
+  // Best-effort, like `recordDeployment`: when a token is present and the environment is linked, sends the console the advisories
   // and health notes (slug, version, CVE, severity, fixed version, title). Silent on any failure,
   // and it never touches the output or the exit code.
   private async reportToConsole(advisories: Advisory[], health: HealthNote[], manifest: Record<string, PluginPin>): Promise<void> {
     try {
       const token = resolveAccountToken()
-      const url = (this.siteConfig as EnvironmentConfig | undefined)?.url
-      if (!token || !url) return
+      const environment = this.siteConfig as EnvironmentConfig | undefined
+      if (!token || !environment) return
+      if (!isLinked(environment)) {
+        hintUnlinked(environment.url)
+        return
+      }
 
       const sent = advisories.map(({cve, fixedIn, severity, slug, title}) => ({
         cve,
@@ -154,7 +159,7 @@ export default class Audit extends LoopressCommand {
       }))
       await got.post(`${API_URL}/plugin-audits`, {
         headers: {Authorization: `Bearer ${token}`},
-        json: {advisories: sent, health, url},
+        json: {advisories: sent, health, url: environment.url},
         timeout: {request: 3000},
       })
     } catch {

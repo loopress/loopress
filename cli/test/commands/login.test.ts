@@ -69,6 +69,7 @@ describe('login', () => {
     await run
 
     expect(logs.log).toHaveBeenCalledWith("\nLogged in. You're all set!")
+    expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('for sites linked to Loopress only'))
   })
 
   it('responds 400 and keeps waiting when the callback is missing a token', async () => {

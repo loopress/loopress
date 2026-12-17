@@ -82,7 +82,7 @@ const LAST_UPDATED = "December 7, 2026";
   <h2>Logging in with the CLI</h2>
   <p>
     Nothing is sent from the CLI to the console until you log in. Logging in, with <code>lps login</code>
-    or by setting <code>LOOPRESS_TOKEN</code>, is your consent to send two kinds of report, and it is
+    or by setting <code>LOOPRESS_TOKEN</code>, is your consent to send three kinds of report, for sites linked to Loopress only (<code>lps project link</code>): for any other site nothing is sent, not even its URL. It is
     the legal basis for processing them (consent, GDPR article 6(1)(a)):
   </p>
   <ul>
@@ -96,8 +96,11 @@ const LAST_UPDATED = "December 7, 2026";
     <li>
       <strong>Drift reports</strong>, after <code>lps diff</code>: the target URL, the verdict, the exit
       code, and for each difference the resource, the id and the kind of change. Never file contents or
-      patches. <code>lps plugin audit</code> sends its advisories the same way: plugin slug, version,
-      CVE, severity, fixed version, title and health notes.
+      patches.
+    </li>
+    <li>
+      <strong>Plugin audit reports</strong>, after <code>lps plugin audit</code>: the target URL, and
+      for each advisory the plugin slug, version, CVE, severity, fixed version and title, plus health notes.
     </li>
   </ul>
   <p>

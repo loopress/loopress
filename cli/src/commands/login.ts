@@ -3,6 +3,13 @@ import {Command} from '@oclif/core'
 import {authManager} from '../config/auth.manager.js'
 import {renderResultPage, waitForLocalCallback} from '../lib/local-callback-server.js'
 
+// What logging in consents to. One source: the console shows the same text on its authorize page.
+const CLOUD_REPORTS_NOTICE =
+  'Logging in lets the CLI send deployment records (target URL, status, command, Git commit), drift reports ' +
+  '(target URL, status, the names of what differs) and plugin audit reports (plugin slugs, versions, advisories), ' +
+  'for sites linked to Loopress only (`lps project link`). Never credentials or content. ' +
+  'To stop, run `lps logout` and unset LOOPRESS_ACCOUNT_TOKEN.'
+
 const CONSOLE_URL = 'https://console.loopress.dev'
 
 export default class Login extends Command {
@@ -16,6 +23,7 @@ export default class Login extends Command {
 
     const emailSuffix = email ? ` as ${email}` : ''
     this.log(`\nLogged in${emailSuffix}. You're all set!`)
+    this.log(`\n${CLOUD_REPORTS_NOTICE}`)
   }
 
   private async waitForCallback(): Promise<{email?: string | undefined; token: string}> {
