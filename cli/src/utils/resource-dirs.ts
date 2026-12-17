@@ -3,29 +3,31 @@ import {join, resolve} from 'node:path'
 
 import {type LoopressLocalConfig} from './loopress-config.js'
 
+// The kind of each resource is its id (`snippet`, `theme-style`...), except `blockCss`: it has no id
+// of its own, it belongs to `css` (a block's stylesheet in the theme).
 // The default subdirectory for each file-backed resource, relative to rootDir. Used whenever
 // loopress.json has no `<kind>Dir` key, which is the case for a fresh `lps init`.
 export const RESOURCE_DIR_DEFAULTS = {
   acf: 'acf',
-  apps: 'apps',
+  app: 'apps',
   block: 'blocks',
   blockCss: 'theme/blocks',
   cpt: 'cpt',
   css: 'theme/css',
   form: 'forms',
-  hooks: 'hooks',
+  hook: 'hooks',
   menu: 'menus',
   meta: 'meta',
-  options: 'options',
+  option: 'options',
   page: 'pages',
   part: 'theme/parts',
   pattern: 'patterns',
   role: 'roles',
   route: 'routes',
-  snippets: 'snippets',
+  snippet: 'snippets',
   taxonomy: 'taxonomies',
   template: 'theme/templates',
-  themeStyles: 'theme',
+  'theme-style': 'theme',
 } as const
 
 export type ResourceDirKind = keyof typeof RESOURCE_DIR_DEFAULTS
@@ -39,25 +41,25 @@ export const RESOURCE_DIR_KINDS: ResourceDirKind[] = Object.keys(RESOURCE_DIR_DE
 
 const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   acf: 'acfDir',
-  apps: 'appDir',
+  app: 'appDir',
   block: 'blockDir',
   blockCss: 'blockCssDir',
   cpt: 'cptDir',
   css: 'cssDir',
   form: 'formDir',
-  hooks: 'hookDir',
+  hook: 'hookDir',
   menu: 'menuDir',
   meta: 'metaDir',
-  options: 'optionDir',
+  option: 'optionDir',
   page: 'pageDir',
   part: 'partDir',
   pattern: 'patternDir',
   role: 'roleDir',
   route: 'routeDir',
-  snippets: 'snippetDir',
+  snippet: 'snippetDir',
   taxonomy: 'taxonomyDir',
   template: 'templateDir',
-  themeStyles: 'themeStyleDir',
+  'theme-style': 'themeStyleDir',
 }
 
 const warned = new Set<string>()
@@ -90,7 +92,7 @@ export function resolveRouteDir(localConfig: LoopressLocalConfig, rootDir: strin
 export function configuredResourceDir(kind: ResourceDirKind, localConfig: LoopressLocalConfig): string | undefined {
   const configured = localConfig[CONFIG_KEY[kind]]
   if (typeof configured === 'string') return configured
-  if (kind === 'snippets' && typeof localConfig.snippetsDir === 'string') {
+  if (kind === 'snippet' && typeof localConfig.snippetsDir === 'string') {
     warnOnce('"snippetsDir" in loopress.json is now "snippetDir", rename it. "snippetsDir" is still read for now.')
     return localConfig.snippetsDir
   }

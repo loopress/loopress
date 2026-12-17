@@ -12,7 +12,7 @@ describe('resource state providers', () => {
     ).toMatchInlineSnapshot(`
       [
         {
-          "dirKind": "snippets",
+          "dirKind": "snippet",
           "fileExtension": undefined,
           "resource": "snippet",
           "title": "Snippets",
@@ -36,7 +36,7 @@ describe('resource state providers', () => {
           "title": "REST routes",
         },
         {
-          "dirKind": "hooks",
+          "dirKind": "hook",
           "fileExtension": ".php",
           "resource": "hook",
           "title": "Hooks",
@@ -102,13 +102,13 @@ describe('resource state providers', () => {
           "title": "Patterns",
         },
         {
-          "dirKind": "options",
+          "dirKind": "option",
           "fileExtension": ".json",
           "resource": "option",
           "title": "Options",
         },
         {
-          "dirKind": "themeStyles",
+          "dirKind": "theme-style",
           "fileExtension": ".json",
           "resource": "theme-style",
           "title": "Theme styles",

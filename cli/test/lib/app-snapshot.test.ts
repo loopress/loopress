@@ -41,7 +41,7 @@ describe('app snapshot helpers', () => {
   })
 
   it('describes the provider and refuses a local comparison', async () => {
-    expect(appProvider).toMatchObject({dirKind: 'apps', resource: 'app', title: 'Apps'})
+    expect(appProvider).toMatchObject({dirKind: 'app', resource: 'app', title: 'Apps'})
     await expect(appProvider.local('', () => {})).rejects.toThrow('Apps are only compared on the site.')
   })
 })

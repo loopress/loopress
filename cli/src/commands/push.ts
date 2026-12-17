@@ -160,7 +160,7 @@ export default class Push extends LoopressCommand {
   // The site unreachable or the theme list refused: let the step run and report it itself.
   private async globalStylesSkipNote(): Promise<string | undefined> {
     try {
-      return await globalStylesSkipNote(this.wp, resolveResourceDir('themeStyles', this.localConfig), 'push')
+      return await globalStylesSkipNote(this.wp, resolveResourceDir('theme-style', this.localConfig), 'push')
     } catch {
       return undefined
     }

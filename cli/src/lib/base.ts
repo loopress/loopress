@@ -541,7 +541,7 @@ export abstract class LoopressCommand extends Command {
   }
 
   protected resolveAppsPath(override?: string): string {
-    return resolveResourceDir('apps', this.localConfig, override)
+    return resolveResourceDir('app', this.localConfig, override)
   }
 
   protected resolveFormPath(override?: string): string {
@@ -553,15 +553,15 @@ export abstract class LoopressCommand extends Command {
   }
 
   protected resolveOptionsPath(override?: string): string {
-    return resolveResourceDir('options', this.localConfig, override)
+    return resolveResourceDir('option', this.localConfig, override)
   }
 
   protected resolveSnippetsPath(override?: string): string {
-    return resolveResourceDir('snippets', this.localConfig, override)
+    return resolveResourceDir('snippet', this.localConfig, override)
   }
 
   protected resolveThemeStylesPath(override?: string): string {
-    return resolveResourceDir('themeStyles', this.localConfig, override)
+    return resolveResourceDir('theme-style', this.localConfig, override)
   }
 
   // A command on a single kind of resource (`lps hook push`) says what `lps push` says when the

@@ -143,7 +143,7 @@ export async function planEject(cwd: string, config: LoopressLocalConfig, slug: 
   const notes: string[] = []
   // Apps are a Loopress runtime of their own (the [loopress_app] shortcode and its assets), not a
   // WordPress feature: left out on purpose, never regenerated.
-  if (await hasFiles(dir(ctx, 'apps'))) {
+  if (await hasFiles(dir(ctx, 'app'))) {
     notes.push('apps/ is not ejected: the [loopress_app] shortcode stops rendering once Loopress is deactivated. Replace each app with your own shortcode or block first.')
   }
 
@@ -545,7 +545,7 @@ async function readPages(ctx: Context): Promise<Array<{fullWidth: boolean; hideT
 }
 
 async function readHooks(ctx: Context): Promise<EjectedHook[]> {
-  const path = dir(ctx, 'hooks')
+  const path = dir(ctx, 'hook')
   const hooks: EjectedHook[] = []
   const names = (await walkFiles(path)).filter((name) => name.endsWith('.php'))
   for (const read of await readSorted(path, names)) {

@@ -7,12 +7,12 @@ import {configuredResourceDir, projectUses, resolveResourceDir, RESOURCE_DIR_DEF
 
 describe('resolveResourceDir', () => {
   it('prefers an explicit override, as given', () => {
-    expect(resolveResourceDir('snippets', {rootDir: 'site', snippetDir: 'code'}, './elsewhere')).toBe('./elsewhere')
+    expect(resolveResourceDir('snippet', {rootDir: 'site', snippetDir: 'code'}, './elsewhere')).toBe('./elsewhere')
   })
 
   it('still reads the deprecated snippetsDir when snippetDir is absent', () => {
-    expect(resolveResourceDir('snippets', {rootDir: 'site', snippetsDir: 'old'})).toBe(join('site', 'old'))
-    expect(resolveResourceDir('snippets', {rootDir: 'site', snippetDir: 'new', snippetsDir: 'old'})).toBe(join('site', 'new'))
+    expect(resolveResourceDir('snippet', {rootDir: 'site', snippetsDir: 'old'})).toBe(join('site', 'old'))
+    expect(resolveResourceDir('snippet', {rootDir: 'site', snippetDir: 'new', snippetsDir: 'old'})).toBe(join('site', 'new'))
   })
 
   it('uses the loopress.json <kind>Dir setting under rootDir', () => {
@@ -20,7 +20,7 @@ describe('resolveResourceDir', () => {
   })
 
   it('falls back to the default directory under rootDir', () => {
-    expect(resolveResourceDir('themeStyles', {rootDir: 'site'})).toBe(join('site', 'theme'))
+    expect(resolveResourceDir('theme-style', {rootDir: 'site'})).toBe(join('site', 'theme'))
   })
 
   it('treats a missing rootDir as the current directory', () => {
@@ -29,19 +29,19 @@ describe('resolveResourceDir', () => {
 
   it.each([
     ['acf', 'acfDir'],
-    ['apps', 'appDir'],
+    ['app', 'appDir'],
     ['form', 'formDir'],
-    ['hooks', 'hookDir'],
+    ['hook', 'hookDir'],
     ['menu', 'menuDir'],
-    ['options', 'optionDir'],
+    ['option', 'optionDir'],
     ['page', 'pageDir'],
     ['part', 'partDir'],
     ['pattern', 'patternDir'],
     ['role', 'roleDir'],
     ['route', 'routeDir'],
-    ['snippets', 'snippetDir'],
+    ['snippet', 'snippetDir'],
     ['template', 'templateDir'],
-    ['themeStyles', 'themeStyleDir'],
+    ['theme-style', 'themeStyleDir'],
   ] as const)('reads %s from loopress.json "%s"', (kind, key) => {
     expect(resolveResourceDir(kind, {[key]: 'custom', rootDir: 'r'})).toBe(join('r', 'custom'))
   })
@@ -49,25 +49,25 @@ describe('resolveResourceDir', () => {
   it('has the documented defaults', () => {
     expect(RESOURCE_DIR_DEFAULTS).toEqual({
       acf: 'acf',
-      apps: 'apps',
+      app: 'apps',
       block: 'blocks',
       blockCss: 'theme/blocks',
       cpt: 'cpt',
       css: 'theme/css',
       form: 'forms',
-      hooks: 'hooks',
+      hook: 'hooks',
       menu: 'menus',
       meta: 'meta',
-      options: 'options',
+      option: 'options',
       page: 'pages',
       part: 'theme/parts',
       pattern: 'patterns',
       role: 'roles',
       route: 'routes',
-      snippets: 'snippets',
+      snippet: 'snippets',
       taxonomy: 'taxonomies',
       template: 'theme/templates',
-      themeStyles: 'theme',
+      'theme-style': 'theme',
     })
   })
 })

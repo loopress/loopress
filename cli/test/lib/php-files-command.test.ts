@@ -53,7 +53,7 @@ describe('filename patterns', () => {
   it('names the endpoints, directories and wording of each resource', () => {
     expect(API_NAMESPACE_ENDPOINT).toBe('loopress/v1/api-namespace')
     expect(API_FILES_RESOURCE).toMatchObject({cliName: 'route', dirKind: 'route', endpoint: 'loopress/v1/api-files', label: 'REST routes', noun: 'route file', pathLabel: 'Routes', syncsNamespace: true})
-    expect(HOOK_FILES_RESOURCE).toMatchObject({cliName: 'hook', dirKind: 'hooks', endpoint: 'loopress/v1/hook-files', label: 'hooks', noun: 'hook file', pathLabel: 'Hooks'})
+    expect(HOOK_FILES_RESOURCE).toMatchObject({cliName: 'hook', dirKind: 'hook', endpoint: 'loopress/v1/hook-files', label: 'hooks', noun: 'hook file', pathLabel: 'Hooks'})
     expect(HOOK_FILES_RESOURCE.syncsNamespace).toBeUndefined()
     expect(API_FILES_RESOURCE.emptyListMessage).toBe('No REST route files found')
     expect(HOOK_FILES_RESOURCE.emptyListMessage).toBe('No hook files found')

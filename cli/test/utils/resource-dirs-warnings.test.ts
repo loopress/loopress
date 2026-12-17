@@ -12,10 +12,10 @@ describe('resource dirs deprecation warnings', () => {
     const root = mkdtempSync(join(tmpdir(), 'lps-api-dir-'))
     mkdirSync(join(root, 'api'))
     try {
-      expect(configuredResourceDir('snippets', {})).toBeUndefined()
+      expect(configuredResourceDir('snippet', {})).toBeUndefined()
       expect(stderr).not.toHaveBeenCalled()
-      expect(configuredResourceDir('snippets', {snippetsDir: 'old'})).toBe('old')
-      expect(configuredResourceDir('snippets', {snippetsDir: 'old'})).toBe('old')
+      expect(configuredResourceDir('snippet', {snippetsDir: 'old'})).toBe('old')
+      expect(configuredResourceDir('snippet', {snippetsDir: 'old'})).toBe('old')
       expect(resolveRouteDir({apiDir: 'legacy'}, '.')).toBe('legacy')
       expect(resolveRouteDir({apiDir: 'legacy'}, '.')).toBe('legacy')
       expect(resolveRouteDir({}, '.', root)).toBe('api')

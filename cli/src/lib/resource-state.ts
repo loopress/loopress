@@ -121,7 +121,7 @@ function canonicalSnippet(snippet: {
 }
 
 const snippetProvider: ResourceStateProvider = {
-  dirKind: 'snippets',
+  dirKind: 'snippet',
   async local(dir, onWarn) {
     const state: ResourceState = new Map()
 
@@ -308,7 +308,7 @@ const routeProvider = phpFilesProvider({
 })
 
 const hookProvider = phpFilesProvider({
-  dirKind: 'hooks',
+  dirKind: 'hook',
   endpoint: 'loopress/v1/hook-files',
   resource: 'hook',
   title: 'Hooks',
@@ -568,7 +568,7 @@ const patternProvider = declaredTypeProvider(PATTERN_SPEC, 'Patterns')
 const WORDPRESS_DECIDED_AUTOLOAD = new Set(['auto', 'auto-off', 'auto-on'])
 
 const optionsProvider: ResourceStateProvider = {
-  dirKind: 'options',
+  dirKind: 'option',
   fileExtension: '.json',
   async local(dir, onWarn) {
     const entries = await loadFiles<{autoload: string; name: string; value: unknown}>(dir, {
@@ -636,7 +636,7 @@ function isEmptyCustomization(canonical: Record<string, unknown>): boolean {
 // that has accumulated files from more than one previously-active theme still compares each one
 // individually rather than colliding on a single key.
 const themeStylesProvider: ResourceStateProvider = {
-  dirKind: 'themeStyles',
+  dirKind: 'theme-style',
   fileExtension: '.json',
   fileName: (stylesheet) => `${stylesheet}${THEME_STYLES_FILE_SUFFIX}`,
   async local(dir, onWarn) {
