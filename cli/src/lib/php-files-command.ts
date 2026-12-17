@@ -308,7 +308,9 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       const {pruned, pushed, warnings} = batch
 
-      await this.snapshotUnlessIdle(toPush.length + pruneList.length, provider, path, beforeState)
+      const sent = new Set(toPush.map((file) => file.filename))
+      const omitted = files.map((file) => file.filename).filter((filename) => !sent.has(filename))
+      await this.snapshotUnlessIdle(toPush.length + pruneList.length, provider, path, beforeState, omitted)
       this.failOnLeftOutFiles()
 
       await this.recordSuccess()

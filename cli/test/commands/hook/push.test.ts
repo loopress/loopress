@@ -4,7 +4,8 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../../src/commands/hook/push.js'
-import {type ResourceState} from '../../../src/lib/diff-state.js'
+import {compareStates, type ResourceState} from '../../../src/lib/diff-state.js'
+import {readSnapshot, recordToState} from '../../../src/lib/snapshot-store.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
@@ -291,6 +292,26 @@ describe('hook push', () => {
       expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({files: [expect.objectContaining({filename: 'hello'})]}))
       expect(logs.log).toHaveBeenCalledWith('hooks: 1 unchanged')
       expect(logs.log).toHaveBeenCalledWith('All hooks pushed.')
+    })
+
+    it('keeps an omitted file out of the snapshot, so a remote edit to it during the push is drift for rollback', async () => {
+      const php = (name: string) => `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${name} {}\n`
+      writeFileSync(join(dir, 'a.php'), php('A'))
+      writeFileSync(join(dir, 'b.php'), php('B2'))
+      const {cmd, get} = make([dir])
+      const editedA = php('EditedA')
+      get
+        .mockResolvedValueOnce([{content: php('A'), filename: 'a'}, {content: php('B1'), filename: 'b'}])
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([{content: editedA, filename: 'a'}, {content: php('B2'), filename: 'b'}])
+
+      await cmd.run()
+
+      const snapshot = await readSnapshot(dir, 'hook', 'production')
+      expect(snapshot.afterState.a).toBe(php('A'))
+      expect(snapshot.afterState.b).toBe(php('B2'))
+      const current = new Map<string, unknown>([['a', editedA], ['b', php('B2')]])
+      expect(compareStates(recordToState(snapshot.afterState), current, {left: 'snapshot', right: 'site'}).changed.map((change) => change.id)).toEqual(['a'])
     })
 
     it('sends no request when every file is already on the site', async () => {
