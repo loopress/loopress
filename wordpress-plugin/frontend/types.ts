@@ -115,6 +115,10 @@ export interface UpdateStatus {
     latest_version: string | null;
     update_available: boolean;
     release_url: string | null;
+    // Minimum PHP of the latest release, null when unknown.
+    requires_php: string | null;
+    // A newer release exists, but this server's PHP is too old for it: not offered as an update.
+    php_too_old: boolean;
 }
 
 // Mirrors AppsController::list_apps() in the plugin.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Update\Infrastructure;
 
 use stdClass;
+use WP_Error;
 
 /**
  * Wires GithubReleaseChecker into WordPress's own plugin-update machinery, the same one
@@ -33,6 +34,7 @@ final readonly class PluginUpdater
     {
         add_filter('pre_set_site_transient_update_plugins', [$this, 'injectUpdate']);
         add_filter('plugins_api', [$this, 'pluginInformation'], 10, 3);
+        add_filter('upgrader_pre_download', [$this, 'refuseIncompatiblePackage'], 10, 2);
         // Before core's own wp_update_plugins() on this hook (priority 10).
         add_action('load-update-core.php', [$this, 'forgetOnForceCheck'], 9);
     }
@@ -92,6 +94,36 @@ final readonly class PluginUpdater
         $transient->response[$basename] = $this->pluginItem($latest, $package, $this->checker->getLatestRequiresPhp());
 
         return $transient;
+    }
+
+    /**
+     * Last check before WordPress downloads our zip: refuses a release that needs a newer PHP
+     * than the server runs. requires_php on the update entry already keeps it out of automatic
+     * updates and the update screens, but not every path reads it (the Installed Plugins bulk
+     * update of older WordPress versions, WP-CLI), and installing it would leave the plugin
+     * inactive behind loopress.php's guard until PHP is upgraded.
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
+     */
+    public function refuseIncompatiblePackage(mixed $reply, mixed $package): mixed
+    {
+        $requiresPhp = $this->checker->getLatestRequiresPhp();
+        if (
+            $reply !== false
+            || $package === ''
+            || $package !== $this->checker->getLatestDownloadUrl()
+            || $requiresPhp === null
+            || version_compare(PHP_VERSION, $requiresPhp, '>=')
+        ) {
+            return $reply;
+        }
+
+        return new WP_Error('loopress_requires_php', sprintf(
+            /* translators: 1: the PHP version the release needs, e.g. 8.3. 2: the PHP version the server runs, e.g. 8.2.29. */
+            __('This Loopress release needs PHP %1$s or newer, this server runs PHP %2$s. Ask your host to upgrade PHP, then update again.', 'loopress'),
+            $requiresPhp,
+            PHP_VERSION,
+        ));
     }
 
     /** @psalm-api a WordPress filter callback: WordPress reads the return value */

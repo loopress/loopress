@@ -17,7 +17,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 const status = (latest: string | null, available: boolean) => ({
-    current_version: '2026.15.0', latest_version: latest, update_available: available, release_url: null,
+    current_version: '2026.15.0', latest_version: latest, update_available: available, release_url: null, requires_php: '8.2', php_too_old: false,
 });
 
 describe('UpdateCheck', () => {
@@ -45,5 +45,15 @@ describe('UpdateCheck', () => {
         await userEvent.click(button);
         expect(await screen.findByText(/Couldn.t reach GitHub/)).toBeInTheDocument();
         expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    });
+
+    test('asks for a PHP upgrade instead of offering a release this server cannot run', async () => {
+        apiFetchMock.mockResolvedValue({ ...status('2027.1.0', false), requires_php: '8.3', php_too_old: true });
+        render(<UpdateCheck />, { wrapper });
+
+        await userEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+
+        expect(await screen.findByText('Version 2027.1.0 needs PHP 8.3 or newer, ask your host to upgrade PHP')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Update' })).not.toBeInTheDocument();
     });
 });

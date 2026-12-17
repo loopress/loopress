@@ -131,6 +131,34 @@ class PluginUpdaterTest extends TestCase
         $this->assertArrayHasKey($basename, $this->listIn($result, 'response'));
     }
 
+    public function test_refuses_to_download_a_release_that_needs_a_newer_php(): void
+    {
+        Monkey\Functions\stubTranslationFunctions();
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('99.0');
+
+        $reply = $this->updater->refuseIncompatiblePackage(false, 'https://example.com/loopress-full.zip');
+
+        $this->assertInstanceOf(\WP_Error::class, $reply);
+        $this->assertSame('loopress_requires_php', $reply->get_error_code());
+    }
+
+    public function test_lets_a_release_the_server_php_can_run_download(): void
+    {
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('8.0');
+
+        $this->assertFalse($this->updater->refuseIncompatiblePackage(false, 'https://example.com/loopress-full.zip'));
+    }
+
+    public function test_leaves_other_packages_alone(): void
+    {
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('99.0');
+
+        $this->assertFalse($this->updater->refuseIncompatiblePackage(false, 'https://example.com/other-plugin.zip'));
+    }
+
     public function test_plugin_information_ignores_other_actions(): void
     {
         $args = (object) ['slug' => LOOPRESS_PLUGIN_SLUG];
