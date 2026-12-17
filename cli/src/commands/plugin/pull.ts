@@ -73,6 +73,12 @@ export default class Pull extends LoopressCommand {
       return {added, merged, status: 'dry-run', untracked, updated}
     }
 
+    // Nothing new: loopress.json keeps its bytes (a rewrite could only reorder or reformat it).
+    if (this.localConfig.plugins !== undefined && added.length === 0 && updated.length === 0) {
+      this.log('loopress.json already lists these plugins, left as is')
+      return {added, merged, status: 'success', untracked, updated}
+    }
+
     await writeLocalConfig({...this.localConfig, plugins: merged})
 
     this.log(`Wrote ${Object.keys(merged).length} plugins to loopress.json`)

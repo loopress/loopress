@@ -14,6 +14,9 @@ import {makeEnv} from '../../helpers/project-fixtures.js'
 // Every key counts as held by the site at the last pull: these tests are about the deletion
 // itself, the last-seen rules have their own tests (test/lib/last-seen.test.ts).
 vi.mock('../../../src/lib/resource-state.js', () => ({
+  ACF_VOLATILE_KEYS: ['modified'],
+  normalizeAcf: async (_wp: unknown, _type: unknown, objects: unknown[]) => objects,
+  omit: (object: Record<string, unknown>) => object,
   getResourceStateProvider: () => ({local: async () => new Map(), remote: async () => new Map()}),
 }))
 vi.mock('../../../src/lib/last-seen.js', () => ({

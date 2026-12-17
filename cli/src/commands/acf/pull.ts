@@ -1,10 +1,12 @@
 import {Args, Flags} from '@oclif/core'
-import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {basenameKey} from '../../lib/find-orphaned-files.js'
+import {ACF_VOLATILE_KEYS, normalizeAcf, omit} from '../../lib/resource-state.js'
+import {asRecord, writeJsonFile} from '../../lib/write-json-file.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey} from '../../utils/acf-format.js'
 
 type AcfPullResult = {path: string; status: 'dry-run' | 'success'; types: AcfObjectType[]}
@@ -61,7 +63,13 @@ export default class Pull extends LoopressCommand {
       orphanReason: `in ${dir} no longer present on WordPress`,
       pulledMessage: `Pulled ${withKey.length} ${type} to ${dir}`,
       title: ({key}) => key,
-      write: ({key, object}, writeDir) => writeFile(join(writeDir, `${key}.json`), JSON.stringify(object, null, 2) + '\n'),
+      // A file that ACF would store as the site has it (defaults filled in) keeps its bytes.
+      write: async ({key, object}, writeDir) => {
+        await writeJsonFile(join(writeDir, `${key}.json`), object, async (existing) => {
+          const [normalized] = await normalizeAcf(this.wp, type, [asRecord(existing)])
+          return normalized !== undefined && isDeepStrictEqual(omit(normalized, ACF_VOLATILE_KEYS), omit(object, ACF_VOLATILE_KEYS))
+        })
+      },
     })
 
     if (this.dryRun) return

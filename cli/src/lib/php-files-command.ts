@@ -522,7 +522,6 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       const pulled = readable.map((file) => file.filename)
 
       await this.pullDirectory(path, readable, orphans, {
-        alwaysCreateDir: true,
         dryRunMessage: `Would pull ${pluralize(readable.length, spec.noun)} to ${path}`,
         orphanReason: spec.orphanReason,
         pulledMessage: `Pulled ${pluralize(readable.length, spec.noun)} to ${path}`,
