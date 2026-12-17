@@ -412,13 +412,23 @@ test('a field group without allow_in_bindings is in sync, and pull then push pas
   writeFileSync(
     join(dir, `${key}.json`),
     JSON.stringify({
-      fields: [{key: `field_${key}_a`, label: 'A', name: 'a', type: 'text'}],
+      fields: [
+        {
+          key: `field_${key}_rp`,
+          label: 'Rows',
+          name: 'rows',
+          sub_fields: [{key: `field_${key}_rp_a`, label: 'A', name: 'a', type: 'text'}],
+          type: 'repeater',
+        },
+      ],
       key,
       location: [[{operator: '==', param: 'post_type', value: 'post'}]],
       title: 'E2E bindings',
     }),
   )
 
+  // Twice: the second push is what makes SCF store the default on every field, sub fields included.
+  expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
   expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
   // The shared instance holds other specs' groups too: only this one's status matters.
   const diff = await runCli(['diff', '--only', 'acf', '--json'])
