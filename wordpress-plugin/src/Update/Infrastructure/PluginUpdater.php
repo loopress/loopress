@@ -107,14 +107,17 @@ final readonly class PluginUpdater
      */
     public function refuseIncompatiblePackage(mixed $reply, mixed $package): mixed
     {
+        if ($reply !== false || !is_string($package) || !$this->isLoopressPackage($package)) {
+            return $reply;
+        }
+
         $requiresPhp = $this->checker->getLatestRequiresPhp();
-        if (
-            $reply !== false
-            || $package === ''
-            || $package !== $this->checker->getLatestDownloadUrl()
-            || $requiresPhp === null
-            || version_compare(PHP_VERSION, $requiresPhp, '>=')
-        ) {
+        if ($requiresPhp === null) {
+            // The release cache expired and GitHub did not answer: the requirement cannot be
+            // verified, so do not install a package that may need a newer PHP.
+            return new WP_Error('loopress_requires_php_unknown', __('Loopress could not check which PHP version this release needs. Try again in a few minutes.', 'loopress'));
+        }
+        if (version_compare(PHP_VERSION, $requiresPhp, '>=')) {
             return $reply;
         }
 
@@ -124,6 +127,13 @@ final readonly class PluginUpdater
             $requiresPhp,
             PHP_VERSION,
         ));
+    }
+
+    private function isLoopressPackage(string $package): bool
+    {
+        return $package !== ''
+            && ($package === $this->checker->getLatestDownloadUrl()
+                || preg_match('#^https://github\.com/loopress/loopress/releases/download/[^/]+/loopress-full\.zip$#', $package) === 1);
     }
 
     /** @psalm-api a WordPress filter callback: WordPress reads the return value */

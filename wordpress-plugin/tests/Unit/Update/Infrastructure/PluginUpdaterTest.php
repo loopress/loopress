@@ -151,6 +151,18 @@ class PluginUpdaterTest extends TestCase
         $this->assertFalse($this->updater->refuseIncompatiblePackage(false, 'https://example.com/loopress-full.zip'));
     }
 
+    public function test_refuses_a_loopress_package_when_the_requirement_cannot_be_verified(): void
+    {
+        Monkey\Functions\stubTranslationFunctions();
+        $this->checker->method('getLatestDownloadUrl')->willReturn(null);
+        $this->checker->method('getLatestRequiresPhp')->willReturn(null);
+
+        $reply = $this->updater->refuseIncompatiblePackage(false, 'https://github.com/loopress/loopress/releases/download/wordpress-plugin@2027.1.0/loopress-full.zip');
+
+        $this->assertInstanceOf(\WP_Error::class, $reply);
+        $this->assertSame('loopress_requires_php_unknown', $reply->get_error_code());
+    }
+
     public function test_leaves_other_packages_alone(): void
     {
         $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
