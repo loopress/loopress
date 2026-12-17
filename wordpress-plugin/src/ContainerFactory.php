@@ -62,9 +62,10 @@ final class ContainerFactory
         HTACCESS;
 
     /**
-     * The folder name of one compiled container: the plugin version, plus a hash of the
-     * definition ids. Both editions ship the same version but different definitions (Full adds
-     * its own), so each gets its own folder instead of reusing the other's compiled file.
+     * The folder name of one compiled container: the plugin version and the time its files were
+     * written, plus a hash of the definition ids. Both editions ship the same version but
+     * different definitions (Full adds its own), so each gets its own folder instead of reusing
+     * the other's compiled file.
      *
      * @param array<string, mixed> $definitions
      */
@@ -127,10 +128,16 @@ final class ContainerFactory
             : sys_get_temp_dir() . '/loopress-container-cache';
     }
 
+    /**
+     * The plugin version, plus the time this build's files were written: a build installed over
+     * another of the same version (a CI run over the released zip, a reinstall) must not reuse a
+     * container compiled for other constructors.
+     */
     private static function version(): string
     {
-        $version = defined('LOOPRESS_VERSION') ? (string) preg_replace('/[^A-Za-z0-9._-]/', '', LOOPRESS_VERSION) : '';
+        $version   = defined('LOOPRESS_VERSION') ? (string) preg_replace('/[^A-Za-z0-9._-]/', '', LOOPRESS_VERSION) : '';
+        $writtenAt = filemtime(__FILE__);
 
-        return $version !== '' ? $version : 'dev';
+        return ($version !== '' ? $version : 'dev') . ($writtenAt === false ? '' : '.' . $writtenAt);
     }
 }
