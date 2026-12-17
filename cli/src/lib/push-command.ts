@@ -1,7 +1,6 @@
 import {confirm} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 import {spawnSync} from 'cross-spawn'
-import got from 'got'
 import {Listr} from 'listr2'
 import {resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
@@ -9,10 +8,8 @@ import {isDeepStrictEqual} from 'node:util'
 import {type EnvironmentConfig} from '../types/config.js'
 import {pinActive, pinVersion} from '../types/plugin.js'
 import {pluralize} from '../utils/pluralize.js'
-import {resolveAccountToken} from './account-token.js'
-import {API_URL} from './api-client.js'
 import {LoopressCommand} from './base.js'
-import {withCloudBudget} from './cloud-budget.js'
+import {sendCloudReport} from './cloud.js'
 import {type ResourceState} from './diff-state.js'
 import {environmentUrlWarnings, type ScannedItem} from './environment-urls.js'
 import {heldBackPaths} from './exclude.js'
@@ -24,8 +21,7 @@ import {errorMessage} from './narrow.js'
 import {type ResourceStateProvider} from './resource-state.js'
 import {readSnapshotWithSite, sendSiteSnapshot} from './site-snapshots.js'
 import {listSnapshots, recordToState, writeSnapshot} from './snapshot-store.js'
-import {withoutSpinner, withSpinner} from './spinner.js'
-import {warnIfUnlinked} from './unlinked-report.js'
+import {withoutSpinner} from './spinner.js'
 import {isNotFoundError} from './wp-client.js'
 
 type PushLogEntry = {drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
@@ -78,23 +74,7 @@ export function stopDeploymentCollector(): void {
 
 // Best-effort: recording must never interrupt the push flow.
 export async function postDeployment(body: {command: string | undefined; plugins?: DeploymentPlugins; status: 'failure' | 'success'; steps?: DeploymentStep[]; url: string}): Promise<void> {
-  const token = resolveAccountToken()
-  if (!token) return
-
-  try {
-    await withSpinner('Recording the deployment', async () =>
-      withCloudBudget((timeoutMs) =>
-        got.post(`${API_URL}/deployments`, {
-          headers: {Authorization: `Bearer ${token}`},
-          json: {...body, ...gitState()},
-          timeout: {request: timeoutMs},
-        }),
-      ),
-    )
-  } catch (error) {
-    // non-blocking, but an unlinked site is worth a hint
-    warnIfUnlinked(error, body.url)
-  }
+  await sendCloudReport({body: () => ({...body, ...gitState()}), path: '/deployments', siteUrl: body.url, spinner: 'Recording the deployment'})
 }
 
 // One item of a dry run's preview, against the site's current state. `removed` only comes from a
