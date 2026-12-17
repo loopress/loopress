@@ -31,6 +31,11 @@ async function filesUnder(path: string): Promise<string[]> {
   return candidates.filter((_, index) => linkedFiles[index]).map(({file}) => file)
 }
 
+// Every file under `paths`, without reading any.
+export async function listFiles(paths: string[]): Promise<string[]> {
+  return (await Promise.all(paths.map(async (path) => filesUnder(resolve(path))))).flat()
+}
+
 // The content of every file under `paths` (each a file or a directory, read recursively),
 // keyed by absolute path.
 export async function readTree(paths: string[]): Promise<Map<string, Uint8Array>> {

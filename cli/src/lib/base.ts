@@ -3,7 +3,7 @@ import {Command, Flags} from '@oclif/core'
 import {Listr} from 'listr2'
 import {Buffer} from 'node:buffer'
 import {mkdir, realpath, rm, writeFile} from 'node:fs/promises'
-import {dirname, join, relative, resolve, sep} from 'node:path'
+import {basename, dirname, join, relative, resolve, sep} from 'node:path'
 import {format} from 'node:util'
 import {z} from 'zod'
 
@@ -19,7 +19,7 @@ import {isCi} from './ci.js'
 import {type ResourceState} from './diff-state.js'
 import {assertLocalTypeMatchesSite, environmentTypeMismatch} from './environment-type.js'
 import {activateExclusions} from './exclude.js'
-import {readOptional, readTree, restoreTree, sameContent} from './file-tree.js'
+import {listFiles, readOptional, readTree, restoreTree, sameContent} from './file-tree.js'
 import {keyedFiles, type OrphanMatcher} from './find-orphaned-files.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
@@ -595,7 +595,7 @@ export abstract class LoopressCommand extends Command {
   // are compared once resolved.
   private async dirtyUnder(base: string, {dirty, root}: {dirty: string[]; root?: string}): Promise<Map<string, string>> {
     if (root === undefined || dirty.length === 0) return new Map()
-    const realBase = await realpath(base).catch(() => base)
+    const realBase = await realpathThroughAncestor(base)
     const realRoot = await realpath(root).catch(() => root)
     return new Map(dirty.map((name) => [relative(realBase, resolve(realRoot, name)).split(sep).join('/'), name]))
   }
@@ -646,11 +646,17 @@ export abstract class LoopressCommand extends Command {
   ): Promise<PullPlan> {
     const base = resolve(dir)
     const relativeToDir = (file: string) => relative(base, file).split(sep).join('/')
-    const onDisk = new Map([...(await readTree([dir]))].map(([file, content]) => [relativeToDir(file), content]))
+    // Every file is listed (protection, orphans), only the ones the plan compares are read.
+    const listed = (await listFiles([dir])).map((file) => relativeToDir(file))
+    const onDisk = new Map<string, Uint8Array>()
+    await Promise.all((pull.files ?? []).map(async ({path}) => {
+      const content = await readOptional(join(base, path))
+      if (content !== undefined) onDisk.set(path, content)
+    }))
     const changes = this.overwrite ? {dirty: [], status: 'clean' as const} : findLocalChanges([dir])
     const git: PullPlanInput['git'] =
       changes.status === 'no-git'
-        ? {names: new Map(onDisk.keys().map((path) => [path, relative(process.cwd(), join(base, path))])), status: 'none'}
+        ? {names: new Map(listed.map((path) => [path, relative(process.cwd(), join(base, path))])), status: 'none'}
         : {dirty: await this.dirtyUnder(base, changes), status: 'repo'}
     const recorded = (await readLastSeen(resolve(process.cwd(), this.rootDir), pull.resource, this.siteConfig.name))?.keys ?? new Set<string>()
     return planPull({
@@ -768,4 +774,16 @@ function refusePull({names, outsideGit}: {names: string[]; outsideGit: boolean},
   }
 
   error(`Refusing to pull over ${pluralize(names.length, 'file')} with uncommitted changes: ${names.join(', ')}. Nothing was changed. Commit or stash them, or pass --overwrite to replace them.`)
+}
+
+// The real path of `path`, or when it does not exist (its directory was deleted) of its nearest
+// existing ancestor with the missing suffix appended: Git names files by real path.
+async function realpathThroughAncestor(path: string): Promise<string> {
+  const target = resolve(path)
+  try {
+    return await realpath(target)
+  } catch {
+    const parent = dirname(target)
+    return parent === target ? target : join(await realpathThroughAncestor(parent), basename(target))
+  }
 }
