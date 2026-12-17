@@ -71,7 +71,12 @@ export function withDefaultBindings(value: unknown): unknown {
   if (!isRecord(value)) return value
   const copy: Record<string, unknown> = {}
   for (const [key, child] of Object.entries(value)) {
-    copy[key] = ['fields', 'layouts', 'sub_fields'].includes(key) ? withDefaultBindings(child) : child
+    if (key === 'layouts' && isRecord(child)) {
+      // Keyed layouts: each value is a layout, whose own sub_fields need the default.
+      copy[key] = Object.fromEntries(Object.entries(child).map(([name, layout]) => [name, withDefaultBindings(layout)]))
+    } else {
+      copy[key] = ['fields', 'layouts', 'sub_fields'].includes(key) ? withDefaultBindings(child) : child
+    }
   }
 
   if (typeof copy.key === 'string' && copy.key.startsWith('field_') && typeof copy.type === 'string' && !Object.hasOwn(copy, 'allow_in_bindings')) {
