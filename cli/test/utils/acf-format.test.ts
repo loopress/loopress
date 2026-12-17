@@ -1,8 +1,33 @@
 import {describe, expect, it} from 'vitest'
 
-import {acfEndpoint, acfFieldChanges, acfObjectEndpoint, getAcfKey} from '../../src/utils/acf-format.js'
+import {acfEndpoint, acfFieldChanges, acfObjectEndpoint, getAcfKey, withDefaultBindings} from '../../src/utils/acf-format.js'
 
 describe('acf-format', () => {
+  describe('withDefaultBindings', () => {
+    it('treats an absent allow_in_bindings as false on fields, sub fields and layouts', () => {
+      const group = {fields: [{key: 'field_a', type: 'repeater', sub_fields: [{key: 'field_b', type: 'text'}]}, {allow_in_bindings: true, key: 'field_c', type: 'text'}], key: 'group_x'}
+
+      expect(withDefaultBindings(group)).toEqual({
+        fields: [
+          {allow_in_bindings: false, key: 'field_a', sub_fields: [{allow_in_bindings: false, key: 'field_b', type: 'text'}], type: 'repeater'},
+          {allow_in_bindings: true, key: 'field_c', type: 'text'},
+        ],
+        key: 'group_x',
+      })
+    })
+  })
+
+  describe('withDefaultBindings keyed layouts', () => {
+    it('reaches the sub fields of layouts stored as an object', () => {
+      const group = {fields: [{key: 'field_a', layouts: {layout_a: {key: 'layout_a', sub_fields: [{key: 'field_b', type: 'text'}]}}, type: 'flexible_content'}], key: 'group_x'}
+
+      expect(withDefaultBindings(group)).toEqual({
+        fields: [{allow_in_bindings: false, key: 'field_a', layouts: {layout_a: {key: 'layout_a', sub_fields: [{allow_in_bindings: false, key: 'field_b', type: 'text'}]}}, type: 'flexible_content'}],
+        key: 'group_x',
+      })
+    })
+  })
+
   describe('acfFieldChanges', () => {
     it('matches top-level fields by key and names them, falling back to the key', () => {
       const before = {fields: [{key: 'f1', name: 'price'}, {key: 'f2', name: 'gone'}, {key: 'f4', name: 'same'}]}
