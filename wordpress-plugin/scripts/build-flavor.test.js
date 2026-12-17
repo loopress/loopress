@@ -7,15 +7,19 @@ import { deriveFullOnlyFeatures, rewriteTextDomain, stampRelease } from './build
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 describe('deriveFullOnlyFeatures', () => {
-  it('matches the src/*/Feature.php directories present on disk', () => {
+  it('with the Light features of Plugin.php, matches the src/*/Feature.php directories present on disk', () => {
     const featureDirsOnDisk = fs
       .readdirSync(path.join(root, 'src'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .filter((entry) => fs.existsSync(path.join(root, 'src', entry.name, 'Feature.php')))
       .map((entry) => entry.name)
       .sort()
+    const plugin = fs.readFileSync(path.join(root, 'src', 'Plugin.php'), 'utf8')
+    const lightFeatures = [...plugin.matchAll(/^ {8}([A-Za-z]+)\\Feature::class,$/gm)].map((m) => m[1])
+    const fullFeatures = deriveFullOnlyFeatures(root)
 
-    expect(deriveFullOnlyFeatures(root).sort()).toEqual(featureDirsOnDisk)
+    expect(lightFeatures.filter((feature) => fullFeatures.includes(feature))).toEqual([])
+    expect([...lightFeatures, ...fullFeatures].sort()).toEqual(featureDirsOnDisk)
   })
 })
 
