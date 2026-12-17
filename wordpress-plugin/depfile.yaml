@@ -9,7 +9,7 @@ deptrac:
         - type: classNameRegex
           value: '#^Loopress\\Contract\\Module$#'
         # Same exact-FQCN carve-out as Contract\Module above: the manage_options permission
-        # check every REST controller uses (US-7), not the whole Loopress\RestApi namespace.
+        # check every REST controller uses, not the whole Loopress\RestApi namespace.
         - type: classNameRegex
           value: '#^Loopress\\RestApi\\RequiresManageOptionsCapability$#'
         # The DI composition root (Plugin.php builds a container from it) and the Feature
@@ -19,7 +19,7 @@ deptrac:
           value: '#^Loopress\\ContainerFactory$#'
         - type: classNameRegex
           value: '#^Loopress\\Contract\\FeatureProvider$#'
-        # The PSR-18 HTTP client adapter (US-18): currently only Full (Dependencies, Update)
+        # The PSR-18 HTTP client adapter: currently only Full (Dependencies, Update)
         # calls it, but it carries nothing feature-specific, so a future Light feature
         # needing HTTP could depend on it too.
         - type: classNameRegex

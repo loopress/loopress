@@ -53,7 +53,7 @@ class MenuService
      * ACF's `key`: there is no rename here, only create or update-in-place.
      *
      * @param array<int, mixed> $items
-     * @param string|null $expectedRevision When given, the write is refused (#234) unless it
+     * @param string|null $expectedRevision When given, the write is refused unless it
      *        still matches the menu's current revision (name + items), i.e. nothing else changed
      *        it since the caller last read it via getMenu(). This is optimistic concurrency
      *        control (a check immediately followed by the write, both within this one request),

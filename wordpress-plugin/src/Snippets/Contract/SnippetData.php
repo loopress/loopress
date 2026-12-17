@@ -33,7 +33,7 @@ final readonly class SnippetData
         public ?int $priority = null,
         public ?array $shortcodeAttributes = null,
         // Opaque content hash of every field above except id (see SnippetService::revisionOf()),
-        // only ever compared for equality (#234). Computed by SnippetService, never accepted as
+        // only ever compared for equality. Computed by SnippetService, never accepted as
         // patch input: fromArray() deliberately doesn't read a "revision" key, so a client can't
         // set it through create/update, only receive it back on a read.
         public ?string $revision = null,

@@ -4,41 +4,48 @@ declare(strict_types=1);
 
 namespace Loopress;
 
-use Loopress\Acf\Module\AcfModule;
-use Loopress\AdminPage\Module\AdminPageModule;
-use Loopress\Capabilities\Module\CapabilitiesModule;
-use Loopress\Content\Module\ContentModule;
+use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Form\Infrastructure\WPFormsProvider;
-use Loopress\Form\Module\FormModule;
-use Loopress\Form\Service\FormService;
 use Loopress\Infrastructure\AutoloadedOptions;
-use Loopress\Menu\Module\MenuModule;
-use Loopress\Options\Module\OptionsModule;
-use Loopress\PostTypes\Module\PostTypesModule;
-use Loopress\Pushes\Module\PushesModule;
-use Loopress\Snapshots\Module\SnapshotsModule;
-use Loopress\RestCache\Module\RestCacheModule;
-use Loopress\Themes\Module\ThemesModule;
-
-use function DI\factory;
 
 final class Plugin
 {
     /**
-     * The definitions both editions share, before Full adds its own through
-     * `loopress_feature_definitions`. Every one must compile (see ContainerFactory): no closure
-     * using $this or self/static/parent.
+     * The features both editions ship, in boot order. Full adds its own through
+     * `loopress_feature_definitions` and `loopress_module_classes` (loopress.php).
+     *
+     * @var list<class-string<FeatureProvider>>
+     */
+    private const LIGHT_FEATURES = [
+        AdminPage\Feature::class,
+        Acf\Feature::class,
+        Options\Feature::class,
+        Menu\Feature::class,
+        PostTypes\Feature::class,
+        RestCache\Feature::class,
+        Form\Feature::class,
+        Pushes\Feature::class,
+        Snapshots\Feature::class,
+        Content\Feature::class,
+        Capabilities\Feature::class,
+        Themes\Feature::class,
+    ];
+
+    /**
+     * The definitions of the features both editions ship. Every one must compile (see
+     * ContainerFactory): no closure using $this or self/static/parent.
      *
      * @return array<string, mixed>
      */
     public static function definitions(): array
     {
-        return [
-            // FormService takes a variadic list of providers, which autowiring can't guess:
-            // one per supported form plugin, WPForms only today.
-            FormService::class => factory(static fn(WPFormsProvider $wpForms): FormService => new FormService($wpForms)),
-        ];
+        return array_merge(...array_map(static fn(string $feature): array => $feature::definitions(), self::LIGHT_FEATURES));
+    }
+
+    /** @return list<class-string<Module>> */
+    public static function moduleClasses(): array
+    {
+        return array_merge(...array_map(static fn(string $feature): array => $feature::moduleClasses(), self::LIGHT_FEATURES));
     }
 
     public function __construct()
@@ -48,20 +55,7 @@ final class Plugin
         $container   = ContainerFactory::create($definitions);
 
         /** @var array<int, class-string<Module>> $moduleClasses */
-        $moduleClasses = apply_filters('loopress_module_classes', [
-            AdminPageModule::class,
-            AcfModule::class,
-            OptionsModule::class,
-            MenuModule::class,
-            PostTypesModule::class,
-            RestCacheModule::class,
-            FormModule::class,
-            PushesModule::class,
-            SnapshotsModule::class,
-            ContentModule::class,
-            CapabilitiesModule::class,
-            ThemesModule::class,
-        ]);
+        $moduleClasses = apply_filters('loopress_module_classes', self::moduleClasses());
 
         foreach ($moduleClasses as $moduleClass) {
             /** @var Module $module */

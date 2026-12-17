@@ -50,7 +50,7 @@ class FormService extends AbstractSingleProviderService
 
     /**
      * @param array<string, mixed> $data
-     * @param string|null $expectedRevision When given, the write is refused (#234) unless it
+     * @param string|null $expectedRevision When given, the write is refused unless it
      *        still matches the form's current revision, i.e. nothing else changed it since the
      *        caller last read it via get(). This is optimistic concurrency control (a check
      *        immediately followed by the write, both within this one request), not a

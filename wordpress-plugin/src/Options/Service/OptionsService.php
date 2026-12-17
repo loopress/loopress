@@ -21,7 +21,7 @@ class OptionsService
     private const RESERVED_NAMES = ['active_plugins', 'stylesheet', 'template'];
 
     // Core options whose value changes how the site behaves: a generic option-write primitive
-    // must not be an escalation path (F11). `default_role` + `users_can_register` turn every
+    // must not be an escalation path. `default_role` + `users_can_register` turn every
     // public sign-up into an admin; `siteurl`/`home` hijack asset loading and redirects; `cron`
     // reschedules tasks; `uninstall_plugins` runs code on delete; `mailserver_*` is the POP3
     // fetch account; `db_version` downgrades trigger a migration. A site that genuinely needs
@@ -34,7 +34,7 @@ class OptionsService
     ];
 
     // Best-effort denylist for reads: a name matching one of these looks like a stored secret,
-    // and the option resource is not meant to be "GET every credential in wp_options" (F10).
+    // and the option resource is not meant to be "GET every credential in wp_options".
     // Deliberately not exhaustive (a denylist of secret names always leaks: `stripe_sk`,
     // `mailgun_apikey`, ...); the real control for a specific site is the
     // loopress_option_readable filter, or tracking only the options it needs.
@@ -698,7 +698,7 @@ class OptionsService
     }
 
     /**
-     * @param string|null $expectedRevision When given, the write is refused (#234) unless it
+     * @param string|null $expectedRevision When given, the write is refused unless it
      *        still matches the option's current revision, i.e. nothing else changed it since the
      *        caller last read it via getOption(). This is optimistic concurrency control (a
      *        check immediately followed by the write, both within this one request), not a
@@ -800,7 +800,7 @@ class OptionsService
         }
     }
 
-    // Refuses to hand back a value whose name looks like a stored secret (F10). A site that
+    // Refuses to hand back a value whose name looks like a stored secret. A site that
     // genuinely tracks an option with such a name can re-allow that one name through the
     // filter (`add_filter('loopress_option_readable', fn($ok, $name) => $name === 'my_key' ?
     // true : $ok, 10, 2)`).
@@ -871,13 +871,13 @@ class OptionsService
 
     // Refuses to write a core option that changes site behaviour, or any loopress_* option
     // (owned by the plugin's own settings), so a generic write primitive is not an escalation
-    // path (F11). Re-allow a specific name via the loopress_option_writable filter.
+    // path. Re-allow a specific name via the loopress_option_writable filter.
     private function assertWritable(string $name): void
     {
         // `wp_user_roles` (or `<prefix>user_roles` on a custom table prefix / per-site in
         // multisite) is the role -> capability map: writing it re-grants capabilities to any
         // role, a privilege change. Matched categorically by suffix rather than enumerated, so a
-        // custom prefix can't slip past a hard-coded name (LP-SEC, this was writable before).
+        // custom prefix can't slip past a hard-coded name.
         $denied = in_array($name, self::DENY_WRITE_NAMES, true)
             || str_starts_with($name, 'loopress_')
             || str_ends_with($name, 'user_roles');

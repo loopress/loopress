@@ -12,7 +12,10 @@ use Loopress\Snippets\Service\SnippetService;
 final readonly class SnippetModule implements Module
 {
     /** @psalm-api built by the DI container */
-    public function __construct(private SnippetService $service) {}
+    public function __construct(
+        private SnippetService $service,
+        private SnippetController $controller,
+    ) {}
 
     public function boot(): void
     {
@@ -28,7 +31,7 @@ final readonly class SnippetModule implements Module
         });
 
         add_action('rest_api_init', function (): void {
-            (new SnippetController($this->service))->register_routes();
+            $this->controller->register_routes();
         });
     }
 }

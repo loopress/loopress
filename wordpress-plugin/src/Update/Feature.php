@@ -31,8 +31,7 @@ final class Feature implements FeatureProvider
     {
         return [
             // GithubReleaseChecker takes a bare ClientInterface, which PHP-DI can't autowire
-            // on its own (it's an interface); this gives it a WpHttpClient configured with the
-            // same 5s timeout the direct wp_remote_get() call used before US-18.
+            // on its own (it's an interface); this gives it a WpHttpClient with a 5s timeout.
             self::HTTP_CLIENT => factory(static fn(): WpHttpClient => new WpHttpClient(5)),
             GithubReleaseChecker::class => autowire()->constructorParameter('httpClient', get(self::HTTP_CLIENT)),
         ];

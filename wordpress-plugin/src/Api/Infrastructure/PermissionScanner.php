@@ -7,8 +7,7 @@ namespace Loopress\Api\Infrastructure;
 /**
  * Answers one question about a route file without ever require()ing or evaluating it: does it
  * declare `#[Permission(public: true)]`, the single attribute that turns a route into
- * unauthenticated server-side code execution (see RouteLoader::permissionFromAttribute() and
- * F1 in the pentest report)?
+ * unauthenticated server-side code execution (see RouteLoader::permissionFromAttribute())?
  *
  * Deliberately narrow and lexical: it matches the attribute by the last segment of its name
  * (`Permission`, however it is namespaced or written with a leading backslash), on the class or

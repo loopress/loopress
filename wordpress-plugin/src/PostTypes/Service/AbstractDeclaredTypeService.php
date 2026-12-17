@@ -86,7 +86,7 @@ abstract class AbstractDeclaredTypeService
     }
 
     /**
-     * Creates or replaces one declaration. With `$expectedRevision`, refused (#234) unless the
+     * Creates or replaces one declaration. With `$expectedRevision`, refused unless the
      * stored arguments still match it, same contract as MenuService::upsertMenu().
      *
      * @param array<string, mixed> $args

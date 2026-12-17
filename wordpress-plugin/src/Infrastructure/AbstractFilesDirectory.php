@@ -26,7 +26,7 @@ abstract class AbstractFilesDirectory
 
     // Per-file ceiling. One single-class PHP route/hook file has no business being anywhere
     // near this; the point is that nothing hands token_get_all() / `php -l` / require() an
-    // arbitrarily large blob (memory exhaustion is an uncatchable E_ERROR, see LP-SEC-02).
+    // arbitrarily large blob (memory exhaustion is an uncatchable E_ERROR).
     // Enforced at push time (AbstractFilesController) and again at load time
     // (AbstractFileLoader), so a file planted straight on disk, outside the CLI, is bounded too.
     public const MAX_FILE_BYTES = 512 * 1024;
@@ -45,8 +45,7 @@ abstract class AbstractFilesDirectory
     // $filesystem is injectable only so a test can substitute a Filesystem double for one
     // specific failure mode that's otherwise impractical to reproduce on a real filesystem (see
     // ApiDirectoryTest's commitBatch() backup-cleanup-failure test); every real caller, PHP-DI
-    // autowiring included, gets the same plain Filesystem() a bare `new ApiDirectory()` always
-    // constructed before this parameter existed.
+    // autowiring included, gets a plain Filesystem().
     /** @psalm-api built by the DI container */
     public function __construct(?Filesystem $filesystem = null)
     {
@@ -183,7 +182,7 @@ abstract class AbstractFilesDirectory
     }
 
     // Same as fileSize(), for a slug in the staged batch instead of the live directory (used by
-    // the controller's collision check against the batch's own state, see #236).
+    // the controller's collision check against the batch's own state).
     public function stagedFileSize(string $slug): ?int
     {
         return $this->fileSizeIn($this->stagedFilePath($slug));
@@ -315,7 +314,7 @@ abstract class AbstractFilesDirectory
         return true;
     }
 
-    // ── Batch staging / atomic swap (#236) ──────────────────────────────────────────────────
+    // ── Batch staging / atomic swap ──────────────────────────────────────────────────
     //
     // write()/delete() above are already individually atomic (dumpFile()'s temp-file-then-
     // rename), but a *multi-file* push through AbstractFilesController is a sequence of
