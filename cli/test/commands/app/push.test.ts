@@ -15,7 +15,7 @@ type PushInternals = {
   appDirNames(path: string, only?: string): Promise<string[]>
   dryRun: boolean
   pushApp(appDir: string, dirName: string, task?: {output: string}): Promise<unknown>
-  remoteFiles(name: string): Promise<AppFile[]>
+  remoteManifest(name: string): Promise<undefined | {files?: AppFile[]}>
   uploadAsset(name: string, distDir: string, file: AppFile): Promise<void>
   wpClient: {get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
 }
@@ -99,13 +99,13 @@ describe('app push', () => {
     })
   })
 
-  describe('remoteFiles', () => {
-    it('returns the files array from the manifest endpoint', async () => {
+  describe('remoteManifest', () => {
+    it('returns the committed manifest from the manifest endpoint', async () => {
       const {internals} = makeCmd()
       const files = [{path: 'assets/app.js', sha256: 'a'.repeat(64), size: 3}]
-      internals.wpClient.get.mockResolvedValueOnce({files})
+      internals.wpClient.get.mockResolvedValueOnce({buildId: 'b', files})
 
-      expect(await internals.remoteFiles('search')).toEqual(files)
+      expect(await internals.remoteManifest('search')).toEqual({buildId: 'b', files})
       expect(internals.wpClient.get).toHaveBeenCalledWith('loopress/v1/apps/search/manifest')
     })
 
@@ -113,14 +113,14 @@ describe('app push', () => {
       const {internals} = makeCmd()
       internals.wpClient.get.mockRejectedValueOnce(notFound)
 
-      expect(await internals.remoteFiles('search')).toEqual([])
+      expect(await internals.remoteManifest('search')).toBeUndefined()
     })
 
     it('rethrows any non-404 error', async () => {
       const {internals} = makeCmd()
       internals.wpClient.get.mockRejectedValueOnce(new Error('boom'))
 
-      await expect(internals.remoteFiles('search')).rejects.toThrow('boom')
+      await expect(internals.remoteManifest('search')).rejects.toThrow('boom')
     })
   })
 
@@ -198,7 +198,7 @@ describe('app push', () => {
       internals.wpClient.get.mockRejectedValueOnce(notFound)
       await internals.pushApp(appDir, 'search')
       const committed = internals.wpClient.post.mock.calls[0]?.[1] as {files: AppFile[]}
-      internals.wpClient.get.mockResolvedValue({files: committed.files})
+      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null, intact: true})
       internals.dryRun = true
       const task = {output: ''}
 
@@ -234,7 +234,21 @@ describe('app push', () => {
       expect((internals as unknown as {failedCount: number}).failedCount).toBe(1)
     })
 
-    it('skips the upload but still commits when every file is already on the remote', async () => {
+    it('uploads every file again when the site says its files no longer match', async () => {
+      const appDir = scaffoldApp(dir, 'search')
+      const {internals} = makeCmd()
+      internals.wpClient.get.mockRejectedValueOnce(notFound)
+      await internals.pushApp(appDir, 'search')
+      const committed = internals.wpClient.post.mock.calls[0]?.[1] as {files: AppFile[]}
+      internals.wpClient.put.mockClear()
+      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null, intact: false})
+
+      await internals.pushApp(appDir, 'search')
+
+      expect(internals.wpClient.put).toHaveBeenCalledTimes(committed.files.length)
+    })
+
+    it('neither uploads nor commits when the site already runs this build', async () => {
       const appDir = scaffoldApp(dir, 'search')
       const {internals} = makeCmd()
       internals.wpClient.get.mockRejectedValueOnce(notFound)
@@ -243,15 +257,32 @@ describe('app push', () => {
       const committed = internals.wpClient.post.mock.calls[0]?.[1] as {files: AppFile[]}
       internals.wpClient.put.mockClear()
       internals.wpClient.post.mockClear()
-      internals.wpClient.get.mockResolvedValue({files: committed.files})
+      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null, intact: true})
 
       const task = {output: ''}
       const result = await internals.pushApp(appDir, 'search', task)
 
       expect(internals.wpClient.put).not.toHaveBeenCalled()
-      expect(internals.wpClient.post).toHaveBeenCalledTimes(1)
+      expect(internals.wpClient.post).not.toHaveBeenCalled()
       expect(result).toMatchObject({name: 'search', uploaded: 0})
       expect(task.output).toContain('already up to date')
+    })
+
+    it('commits without uploading when only a setting of the build changed', async () => {
+      const appDir = scaffoldApp(dir, 'search')
+      const {internals} = makeCmd()
+      internals.wpClient.get.mockRejectedValueOnce(notFound)
+
+      await internals.pushApp(appDir, 'search')
+      const committed = internals.wpClient.post.mock.calls[0]?.[1] as {files: AppFile[]}
+      internals.wpClient.put.mockClear()
+      internals.wpClient.post.mockClear()
+      internals.wpClient.get.mockResolvedValue({...committed, crossOrigin: null, mountSelector: '#elsewhere'})
+
+      await internals.pushApp(appDir, 'search')
+
+      expect(internals.wpClient.put).not.toHaveBeenCalled()
+      expect(internals.wpClient.post).toHaveBeenCalledTimes(1)
     })
   })
 

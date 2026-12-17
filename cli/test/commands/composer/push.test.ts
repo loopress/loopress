@@ -232,6 +232,37 @@ describe('composer push', () => {
     expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('composer.lock sent'))
   })
 
+  describe('when the site already has this composer.json and composer.lock', () => {
+    const json = JSON.stringify({require: {'monolog/monolog': '^3.0'}})
+    const lock = JSON.stringify({packages: [{name: 'monolog/monolog', version: '3.0.0'}]})
+
+    function inSync(argv: string[] = []) {
+      writeFileSync(join(dir, 'composer.json'), json)
+      writeFileSync(join(dir, 'composer.lock'), lock)
+      const made = make(false, argv)
+      made.get.mockImplementation(async (path: string) => (path.endsWith('/lock') ? {composerLock: lock} : {composerJson: json}))
+      return made
+    }
+
+    it('does not run Composer', async () => {
+      const {cmd, logs, post} = inSync()
+
+      const result = await cmd.run()
+
+      expect(post).not.toHaveBeenCalled()
+      expect(logs.log).toHaveBeenCalledWith('composer.json and composer.lock already match the site, Composer not run.')
+      expect(result).toMatchObject({removed: [], status: 'success'})
+    })
+
+    it('still runs it with --force', async () => {
+      const {cmd, post} = inSync(['--force'])
+
+      await cmd.run()
+
+      expect(post).toHaveBeenCalledWith('loopress/v1/composer/sync', expect.objectContaining({force: true}), expect.anything())
+    })
+  })
+
   it('returns a dry-run result that still reports the local lock', async () => {
     writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {}}))
     writeFileSync(join(dir, 'composer.lock'), '{}')

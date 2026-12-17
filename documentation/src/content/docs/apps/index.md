@@ -144,7 +144,7 @@ Build and upload the bundle for one app, or every app in the directory when `nam
 
 When the app directory has a `package.json` with a `build` script, the push runs it first (`<pm> run build` in the app directory), on a `--dry-run` too so the preview diffs a fresh `dist/`. The package manager comes from the `packageManager` field, else from the nearest lockfile up to the repository root (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `package-lock.json`), else npm. A failing build fails that app with the end of the build output, and nothing is uploaded. Without a `build` script, `dist/` is pushed as is.
 
-The push then builds a manifest of `dist/` (sha256 per file), asks the site which files it already has, uploads only the differences, then commits the new build in one step. The front end keeps serving the old build until that commit lands.
+The push then builds a manifest of `dist/` (sha256 per file), asks the site which files it already has, uploads only the differences, then commits the new build in one step. The front end keeps serving the old build until that commit lands. When the site already runs this exact build (same files and settings), nothing is uploaded or committed: the grace files of the build before it stay in place.
 
 ```bash
 lps app push [name]

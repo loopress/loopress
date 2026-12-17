@@ -292,12 +292,14 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         }
       }
 
+      const toPush = this.filesToWrite(files, beforeState, pruneList.length, previousNamespace !== undefined)
+
       let batch: {pruned: string[]; pushed: string[]; warnings: string[]}
       try {
         batch =
-          files.length === 0 && pruneList.length === 0
+          toPush.length === 0 && pruneList.length === 0
             ? {pruned: [], pushed: [], warnings: []}
-            : await this.pushBatch(files, pruneList, beforeState)
+            : await this.pushBatch(toPush, pruneList, beforeState)
       } catch (error) {
         // The routes did not land: do not leave them under a namespace they were never pushed with.
         if (previousNamespace !== undefined) await this.restoreNamespace(previousNamespace)
@@ -306,12 +308,25 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       const {pruned, pushed, warnings} = batch
 
-      await this.writeAfterPushSnapshot(provider, path, beforeState)
+      const sent = new Set(toPush.map((file) => file.filename))
+      const omitted = files.map((file) => file.filename).filter((filename) => !sent.has(filename))
+      await this.snapshotUnlessIdle(toPush.length + pruneList.length, provider, path, beforeState, omitted)
       this.failOnLeftOutFiles()
 
       await this.recordSuccess()
-      this.log(`All ${spec.label} pushed.`)
+      this.log(this.inSync ? `All ${spec.label} already up to date.` : `All ${spec.label} pushed.`)
       return {pruned, pushed, status: 'success', ...(warnings.length > 0 && {warnings})}
+    }
+
+    // Files the site already holds as they are here are left out of the batch (no rewrite, no
+    // OPcache reset); a prune or a namespace change still counts as a write. Compared on the
+    // content about to be sent, the site's being the raw file (phpFilesProvider).
+    private filesToWrite(files: PhpFile[], site: ResourceState | undefined, pruned: number, namespaceChanged: boolean): PhpFile[] {
+      const changed = files.filter((file) => site?.get(file.filename) !== file.content)
+      const unchanged = files.length - changed.length
+      if (unchanged > 0) this.log(`${spec.label}: ${unchanged} unchanged`)
+      this.countPush(changed.length + pruned + (namespaceChanged ? 1 : 0), unchanged)
+      return changed
     }
 
     private async loadFiles(path: string): Promise<PhpFile[]> {
@@ -441,6 +456,12 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       } catch {
         this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps api push\` again or set it back to ${previous}`)
       }
+    }
+
+    // A push with nothing to send (no local file, nothing to prune) must not read the site again:
+    // a concurrent edit would become a rollback target. An in-sync push only refreshes the baseline.
+    private async snapshotUnlessIdle(writes: number, ...args: Parameters<typeof this.writeAfterPushSnapshot>): Promise<void> {
+      if (writes > 0 || this.inSync) await this.writeAfterPushSnapshot(...args)
     }
 
     private validateFileLocally(file: PhpFile, task?: {output: string}): void {

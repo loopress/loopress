@@ -8,6 +8,7 @@ import {
   computeBuildId,
   deriveEntry,
   diffFiles,
+  isCommitted,
   loadAppManifest,
   parseAppConfig,
 } from '../../src/lib/app-manifest.js'
@@ -329,3 +330,30 @@ describe('app manifest edge cases', () => {
   })
 })
 
+
+describe('isCommitted', () => {
+  const files = [{path: 'assets/app.js', sha256: 'a'.repeat(64), size: 3}]
+  const local = {buildId: 'b1', entry: {scripts: ['assets/app.js'], styles: []}, files, mountSelector: '#app', name: 'search', routing: 'hash' as const}
+
+  it('ignores the key order of the entry the site returns', () => {
+    expect(isCommitted(local, {...local, crossOrigin: null, intact: true, entry: {styles: [], scripts: ['assets/app.js']}})).toBe(true)
+  })
+
+  it('is false when the site says its files changed on disk or the policy was not applied', () => {
+    expect(isCommitted(local, {...local, intact: false})).toBe(false)
+    expect(isCommitted(local, {...local})).toBe(false)
+    expect(isCommitted({...local, crossOrigin: 'same-origin'}, {...local, crossOrigin: 'same-origin', crossOriginApplied: false})).toBe(false)
+    expect(isCommitted(local, {...local, crossOriginApplied: true, intact: true})).toBe(true)
+  })
+
+  it('is false for a requested policy an older site does not confirm', () => {
+    const asked = {...local, crossOrigin: 'same-origin' as const}
+    expect(isCommitted(asked, {...asked})).toBe(false)
+    expect(isCommitted(asked, {...asked, crossOriginApplied: true, intact: true})).toBe(true)
+  })
+
+  it('is false when a file differs or the site has none', () => {
+    expect(isCommitted(local, {...local, files: [{path: 'assets/app.js', sha256: 'b'.repeat(64), size: 3}]})).toBe(false)
+    expect(isCommitted(local, undefined)).toBe(false)
+  })
+})

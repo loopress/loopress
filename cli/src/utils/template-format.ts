@@ -30,12 +30,17 @@ export type Part = {
 // What ChildThemeController answers on GET and PUT.
 export type ChildTheme = {
   active: boolean
+  // sha256 of each font or image (`assets/logo.svg`). Absent from an older plugin.
+  assets?: Record<string, string>
   // sha256 of each CSS file as pushed (`style.css`, `blocks/core/button.css`). Absent from a
   // plugin older than the dry run's CSS statuses.
   css?: Record<string, string>
   // Templates/parts edited in the Site Editor: their database copy wins over the child's file.
   customized: string[]
   exists: boolean
+  // The files generated from the parent (theme.json, style.css header) are what a push writes
+  // today. Absent from an older plugin.
+  generatedCurrent?: boolean
   parent: string
   parts: Part[]
   stylesheet: string

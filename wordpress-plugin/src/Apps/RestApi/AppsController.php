@@ -143,12 +143,30 @@ final class AppsController
         return $this->mapServiceExceptions(function () use ($name): WP_REST_Response {
             $record = $this->store->get($name) ?? throw new NotFoundException("No committed build for app \"{$name}\"");
 
+            // Read-only check for `lps app push`: the stored manifest says what was committed,
+            // not what is on disk now (an interrupted push can leave other bytes under a path).
+            $onDisk = $this->directory->listAssets($name);
+            $stored = $record['files'] ?? [];
+            $intact = is_array($stored);
+            foreach (is_array($stored) ? $stored : [] as $file) {
+                $expected = is_array($file) ? Narrow::string($file['sha256'] ?? '') : '';
+                $path     = is_array($file) ? Narrow::string($file['path'] ?? '') : '';
+                if (($onDisk[$path]['sha256'] ?? null) !== $expected) {
+                    $intact = false;
+                    break;
+                }
+            }
+
             return new WP_REST_Response([
                 'name'          => $name,
                 'buildId'       => $record['buildId'] ?? null,
                 'routing'       => $record['routing'] ?? 'hash',
                 'mountSelector' => $record['mountSelector'] ?? null,
                 'crossOrigin'   => $record['crossOrigin'] ?? null,
+                // False when the policy was requested but not written (a site-owned .htaccess).
+                // A record from before this field existed is unverified when it asks for a policy.
+                'crossOriginApplied' => $record['crossOriginApplied'] ?? ( null === ( $record['crossOrigin'] ?? null ) ),
+                'intact'        => $intact,
                 'entry'         => $record['entry'] ?? ['scripts' => [], 'styles' => []],
                 'files'         => $record['files'] ?? [],
             ], 200);
@@ -258,8 +276,14 @@ final class AppsController
         // N-1 grace: a lazy chunk referenced by the build we are replacing must keep resolving
         // for visitors who already loaded its index.html. Keep exactly the previous
         // generation's files, drop anything older.
+        // Recommitting the build already live (an older CLI, a settings-only change) is not a new
+        // generation: it keeps the grace files it had instead of demoting itself to "previous".
         $previous      = $this->store->get($name);
         $previousFiles = $previous['files'] ?? null;
+        if ($previous !== null && $this->sameFiles($previousFiles, $manifest['files'])) {
+            $previous = ['files' => $previous['previousManifest'] ?? []];
+            $previousFiles = $previous['files'];
+        }
         try {
             $crossOriginApplied = $this->directory->writeCrossOriginPolicy($name, $manifest['crossOrigin']);
         } catch (\InvalidArgumentException $e) {
@@ -271,6 +295,7 @@ final class AppsController
             'routing'          => $manifest['routing'],
             'mountSelector'    => $manifest['mountSelector'],
             'crossOrigin'      => $manifest['crossOrigin'],
+            'crossOriginApplied' => $crossOriginApplied,
             'entry'            => $manifest['entry'],
             'files'            => $manifest['files'],
             'previousManifest' => is_array($previousFiles) ? $previousFiles : [],
@@ -330,6 +355,30 @@ final class AppsController
 
             return new WP_REST_Response(['name' => $name, 'deleted' => true], 200);
         });
+    }
+
+    /**
+     * @param array<int, array{path: string, sha256: string, size: int}> $files
+     */
+    private function sameFiles(mixed $stored, array $files): bool
+    {
+        if (!is_array($stored) || count($stored) !== count($files)) {
+            return false;
+        }
+        $hashes = [];
+        foreach ($stored as $file) {
+            if (!is_array($file)) {
+                return false;
+            }
+            $hashes[Narrow::string($file['path'] ?? '')] = Narrow::string($file['sha256'] ?? '');
+        }
+        foreach ($files as $file) {
+            if (($hashes[$file['path']] ?? null) !== $file['sha256']) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

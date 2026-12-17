@@ -47,6 +47,16 @@ export type AppManifest = {
   routing: 'hash'
 }
 
+// The committed manifest as the site returns it: `crossOrigin` is null when unset.
+// `crossOriginApplied` and `intact` come from the site: the policy was written, and every stored
+// file still has its hash on disk. An older plugin sends neither: the files are unverified, so
+// that push commits again (the commit checks the hashes) instead of reporting a no-op.
+export type RemoteAppManifest = Omit<Partial<AppManifest>, 'crossOrigin'> & {
+  crossOrigin?: null | string
+  crossOriginApplied?: boolean
+  intact?: boolean
+}
+
 export const APP_CONFIG_FILENAME = 'loopress.app.json'
 const DEFAULT_ASSETS_DIR = 'dist'
 
@@ -130,6 +140,24 @@ export function diffFiles(local: AppFile[], remote: AppFile[]): AppFile[] {
   const remoteByPath = new Map(remote.map((file) => [file.path, file.sha256]))
 
   return local.filter((file) => remoteByPath.get(file.path) !== file.sha256)
+}
+
+// The site's committed build is already this one: same files, same entry and settings. Its
+// commit would write nothing new but would demote that build to "previous" and delete the
+// grace files of the one before it, so the push skips it.
+export function isCommitted(local: AppManifest, remote: RemoteAppManifest | undefined): boolean {
+  if (!remote?.files || remote.intact !== true) return false
+  if (local.crossOrigin !== undefined && remote.crossOriginApplied !== true) return false
+  return (
+    remote.buildId === local.buildId &&
+    remote.routing === local.routing &&
+    remote.mountSelector === local.mountSelector &&
+    (remote.crossOrigin ?? undefined) === local.crossOrigin &&
+    JSON.stringify(remote.entry?.scripts) === JSON.stringify(local.entry.scripts) &&
+    JSON.stringify(remote.entry?.styles) === JSON.stringify(local.entry.styles) &&
+    remote.files.length === local.files.length &&
+    diffFiles(local.files, remote.files).length === 0
+  )
 }
 
 export function parseAppConfig(raw: string, appDir: string): AppConfigFile {

@@ -1,4 +1,4 @@
-import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
@@ -19,6 +19,11 @@ function writeTemplate(projectDir: string, kind: 'parts' | 'templates', slug: st
 
 function paragraph(text: string): string {
   return `<!-- wp:paragraph -->\n<p>${text}</p>\n<!-- /wp:paragraph -->\n`
+}
+
+function snapshotCount(projectDir: string): number {
+  const dir = join(projectDir, '.loopress', 'snapshots', 'theme-template')
+  return existsSync(dir) ? readdirSync(dir, {recursive: true}).length : 0
 }
 
 // Both: a posts-on-front site renders front-page.html when the theme has one, home.html otherwise.
@@ -87,6 +92,22 @@ test.describe('theme child sync (block theme)', () => {
       stylesheet: CHILD_THEME,
     })
     expect((JSON.parse(list.stdout) as {templates: string[]}).templates.toSorted((a, b) => a.localeCompare(b))).toEqual(['front-page', 'home'])
+  })
+
+  test('a second push of the same files rewrites nothing and stores no snapshot', async ({projectDir, runCli}) => {
+    writeHome(projectDir, `E2E unchanged ${Date.now()}`)
+    writeTemplate(projectDir, 'parts', 'header', paragraph('E2E unchanged header'))
+    mkdirSync(join(projectDir, 'theme', 'css'), {recursive: true})
+    writeFileSync(join(projectDir, 'theme', 'css', 'style.css'), '.e2e-unchanged { margin: 0 }\n')
+    const first = await runCli(['theme', 'child', 'push'])
+    expect(first.exitCode, output(first)).toBe(0)
+    const snapshots = () => snapshotCount(projectDir)
+    const before = snapshots()
+
+    const second = await runCli(['theme', 'child', 'push'])
+    expect(second.exitCode, output(second)).toBe(0)
+    expect(second.stdout).toContain(`Child theme ${CHILD_THEME} already up to date.`)
+    expect(snapshots()).toBe(before)
   })
 
   test('the child mirrors the project: a template removed locally is removed from it on the next push', async ({

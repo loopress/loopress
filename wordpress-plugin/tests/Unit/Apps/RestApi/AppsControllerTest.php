@@ -128,6 +128,35 @@ class AppsControllerTest extends TestCase
         $this->assertCount(1, self::arrayAt($response->data, 'files'));
     }
 
+    public function test_get_manifest_reports_whether_the_files_on_disk_still_match(): void
+    {
+        $this->store->method('get')->with('search')->willReturn([
+            'buildId' => 'abc123def456',
+            'files'   => [['path' => 'assets/index-x.js', 'sha256' => self::HASH_JS, 'size' => 10]],
+        ]);
+        $this->directory->method('listAssets')->willReturn([
+            'assets/index-x.js' => ['sha256' => self::HASH_CSS, 'size' => 10],
+        ]);
+
+        $response = $this->controller->get_manifest(RestRequest::with(['name' => 'search']));
+
+        $this->assertFalse(self::at($response->data, 'intact'));
+    }
+
+    public function test_get_manifest_does_not_trust_a_requested_policy_an_older_record_never_confirmed(): void
+    {
+        $this->store->method('get')->with('search')->willReturn([
+            'buildId'     => 'abc123def456',
+            'crossOrigin' => 'same-origin',
+            'files'       => [],
+        ]);
+        $this->directory->method('listAssets')->willReturn([]);
+
+        $response = $this->controller->get_manifest(RestRequest::with(['name' => 'search']));
+
+        $this->assertFalse(self::at($response->data, 'crossOriginApplied'));
+    }
+
     // ── get_asset ───────────────────────────────────────────────────────────
 
     public function test_get_asset_returns_404_when_the_file_is_absent(): void
@@ -362,6 +391,41 @@ class AppsControllerTest extends TestCase
         $this->assertSame(200, $response->status);
         $this->assertSame(['assets/ancient.js'], $removed);
         $this->assertContains('assets/ancient.js', self::arrayAt($response->data, 'removed'));
+    }
+
+    public function test_recommitting_the_live_build_keeps_its_grace_files(): void
+    {
+        $files = [['path' => 'assets/new.js', 'sha256' => self::HASH_JS, 'size' => 10]];
+        $body  = [
+            'buildId'       => '9f2a1c7b4e10',
+            'routing'       => 'hash',
+            'mountSelector' => '#loopress-app-search',
+            'entry'         => ['scripts' => ['assets/new.js'], 'styles' => []],
+            'files'         => $files,
+        ];
+        $older = [['path' => 'assets/old.js', 'sha256' => str_repeat('7', 64), 'size' => 8]];
+
+        $this->directory->method('listAssets')->with('search')->willReturn([
+            'assets/new.js' => ['sha256' => self::HASH_JS, 'size' => 10],
+            'assets/old.js' => ['sha256' => str_repeat('7', 64), 'size' => 8],
+        ]);
+        // The live build is this same one: the build before it keeps its grace files.
+        $this->store->method('get')->with('search')->willReturn(['files' => $files, 'previousManifest' => $older]);
+        $stored = [];
+        $this->store->method('put')->willReturnCallback(
+            static function (string $name, array $record) use (&$stored): void {
+                $stored = $record;
+            }
+        );
+        $this->directory->expects($this->never())->method('removeAsset');
+
+        $request = RestRequest::with($body);
+        $request->set_param('name', 'search');
+
+        $response = $this->controller->commit($request);
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame($older, $stored['previousManifest'] ?? null);
     }
 
     // ── delete_app ──────────────────────────────────────────────────────────

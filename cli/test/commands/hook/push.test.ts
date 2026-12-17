@@ -4,7 +4,8 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../../src/commands/hook/push.js'
-import {type ResourceState} from '../../../src/lib/diff-state.js'
+import {compareStates, type ResourceState} from '../../../src/lib/diff-state.js'
+import {readSnapshot, recordToState} from '../../../src/lib/snapshot-store.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
@@ -279,6 +280,53 @@ describe('hook push', () => {
       expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({files: [expectedFile]}))
     })
 
+    it('leaves out of the batch the files the site already holds as they are', async () => {
+      const same = '<?php\n\ndeclare(strict_types=1);\n\nfinal class Same {}\n'
+      writeFileSync(join(dir, 'same.php'), same)
+      writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
+      const {cmd, get, logs, post} = make([dir])
+      get.mockResolvedValue([{content: same, filename: 'same'}, {content: '<?php\n\ndeclare(strict_types=1);\n\nfinal class Old {}\n', filename: 'hello'}])
+
+      await cmd.run()
+
+      expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({files: [expect.objectContaining({filename: 'hello'})]}))
+      expect(logs.log).toHaveBeenCalledWith('hooks: 1 unchanged')
+      expect(logs.log).toHaveBeenCalledWith('All hooks pushed.')
+    })
+
+    it('keeps an omitted file out of the snapshot, so a remote edit to it during the push is drift for rollback', async () => {
+      const php = (name: string) => `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${name} {}\n`
+      writeFileSync(join(dir, 'a.php'), php('A'))
+      writeFileSync(join(dir, 'b.php'), php('B2'))
+      const {cmd, get} = make([dir])
+      const editedA = php('EditedA')
+      get
+        .mockResolvedValueOnce([{content: php('A'), filename: 'a'}, {content: php('B1'), filename: 'b'}])
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([{content: editedA, filename: 'a'}, {content: php('B2'), filename: 'b'}])
+
+      await cmd.run()
+
+      const snapshot = await readSnapshot(dir, 'hook', 'production')
+      expect(snapshot.afterState.a).toBe(php('A'))
+      expect(snapshot.afterState.b).toBe(php('B2'))
+      const current = new Map<string, unknown>([['a', editedA], ['b', php('B2')]])
+      expect(compareStates(recordToState(snapshot.afterState), current, {left: 'snapshot', right: 'site'}).changed.map((change) => change.id)).toEqual(['a'])
+    })
+
+    it('sends no request when every file is already on the site', async () => {
+      const same = '<?php\n\ndeclare(strict_types=1);\n\nfinal class Same {}\n'
+      writeFileSync(join(dir, 'same.php'), same)
+      const {cmd, get, logs, post} = make([dir])
+      get.mockResolvedValue([{content: same, filename: 'same'}])
+
+      const result = await cmd.run()
+
+      expect(post).not.toHaveBeenCalled()
+      expect(logs.log).toHaveBeenCalledWith('All hooks already up to date.')
+      expect(result).toEqual({pruned: [], pushed: [], status: 'success'})
+    })
+
     it('stops before any write when the remote state cannot be read', async () => {
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
       const {cmd, get, post} = make([dir])
@@ -431,10 +479,11 @@ describe('hook push', () => {
     })
 
     it('does not refuse an empty directory with --no-prune', async () => {
-      const {cmd, post} = make([dir, '--no-prune'])
+      const {cmd, get, post} = make([dir, '--no-prune'])
 
       expect(await cmd.run()).toEqual({pruned: [], pushed: [], status: 'success'})
       expect(post).not.toHaveBeenCalled()
+      expect(get).toHaveBeenCalledTimes(2) // no after-push snapshot read (it made 3)
     })
   })
 })

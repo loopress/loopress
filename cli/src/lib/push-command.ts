@@ -438,8 +438,27 @@ export abstract class PushCommand extends LoopressCommand {
   // active stylesheet, an API/hook push that leaves server-side files alone only with `--no-prune`.
   // `lps <resource> rollback`'s drift check compares the environment's state at rollback time
   // against exactly this after-state, so it has to be what actually landed, not what was sent.
-  protected async writeAfterPushSnapshot(provider: ResourceStateProvider, dir: string, beforeState: ResourceState | undefined): Promise<void> {
+  // `omitted`: ids this push deliberately did not send (unchanged). Their after-state stays the
+  // before-state, so an edit made to them during the push is drift for rollback, not part of it.
+  protected async writeAfterPushSnapshot(
+    provider: ResourceStateProvider,
+    dir: string,
+    beforeState: ResourceState | undefined,
+    omitted: Iterable<string> = [],
+  ): Promise<void> {
     if (!beforeState || this.dryRun) return
+
+    // This push wrote nothing: a difference now can only be someone else's edit, which must not
+    // become rollback's target nor the baseline the outside-edit check compares with.
+    if (this.inSync) {
+      try {
+        await this.refreshLastSeen(provider, beforeState)
+      } catch (error) {
+        this.warn(`Could not save the state of this push: ${errorMessage(error)}`)
+      }
+
+      return
+    }
 
     try {
       const afterState = await provider.remote(
@@ -449,6 +468,11 @@ export abstract class PushCommand extends LoopressCommand {
         },
         dir,
       )
+      for (const id of omitted) {
+        const before = beforeState.get(id)
+        if (before !== undefined) afterState.set(id, before)
+      }
+
       // Nothing changed on the site: a snapshot would only push the last real change out of
       // `rollback`'s default target, so none is stored. The baseline below is still refreshed.
       const changed = !isDeepStrictEqual(afterState, beforeState)
@@ -463,9 +487,7 @@ export abstract class PushCommand extends LoopressCommand {
         await sendSiteSnapshot(this.siteSnapshots, {afterState, beforeState, resource: provider.resource})
       }
 
-      // A menu's state keys are `menu/<slug>`, a pull matches its files by the bare slug.
-      const keys = afterState.keys().map((key) => (provider.resource === 'menu' && key.startsWith('menu/') ? key.slice('menu/'.length) : key)).toArray()
-      await writeLastSeen(resolve(process.cwd(), this.rootDir), provider.resource, this.siteConfig.name, {keys, state: afterState})
+      await this.refreshLastSeen(provider, afterState)
     } catch (error) {
       this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
     }
@@ -621,6 +643,12 @@ export abstract class PushCommand extends LoopressCommand {
     } catch (error) {
       return {unreadable: isNotFoundError(error) ? 'its Loopress plugin has no push log' : errorMessage(error)}
     }
+  }
+
+  private async refreshLastSeen(provider: ResourceStateProvider, state: ResourceState): Promise<void> {
+    // A menu's state keys are `menu/<slug>`, a pull matches its files by the bare slug.
+    const keys = state.keys().map((key) => (provider.resource === 'menu' && key.startsWith('menu/') ? key.slice('menu/'.length) : key)).toArray()
+    await writeLastSeen(resolve(process.cwd(), this.rootDir), provider.resource, this.siteConfig.name, {keys, state})
   }
 
   // What a resource state reader reports: a file it skipped is left out of the run, anything
