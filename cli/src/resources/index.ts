@@ -1,4 +1,5 @@
-import {type ResourceDescriptor} from './descriptor.js'
+import type {ResourceDescriptor} from './descriptor.js'
+
 import {MENU} from './menu/descriptor.js'
 import {SNIPPET} from './snippet/descriptor.js'
 

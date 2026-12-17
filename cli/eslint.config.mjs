@@ -166,6 +166,36 @@ export default defineConfig([
     },
   },
   {
+    // Structure spike: no import cycle through resources/, including through a type import.
+    // Under verbatimModuleSyntax `import {type X}` stays in the emitted JS as `import {} from`,
+    // a runtime edge import-x/no-cycle does not see (it skips type-only imports). `import type`
+    // is erased, so with it every edge no-cycle skips is really gone at runtime.
+    files: ['src/resources/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-import-type-side-effects': 'error',
+      'import-x/no-cycle': ['error', {ignoreExternal: true, maxDepth: Infinity}],
+    },
+  },
+  {
+    // The registry and the descriptors are pure data: loading the list of resources loads no
+    // behavior (state, validation, rollback), which is what kept the round 1 cycle possible.
+    files: ['src/resources/index.ts', 'src/resources/descriptor.ts', 'src/resources/*/descriptor.ts'],
+    rules: {
+      'import-x/no-restricted-paths': [
+        'error',
+        {
+          zones: [
+            {
+              from: ['src/commands/**', 'src/config/**', 'src/hooks/**', 'src/lib/**', 'src/utils/**', 'src/resources/behavior*.ts', 'src/resources/*/!(descriptor).ts'],
+              message: 'A descriptor is pure data: import types from src/types/ only.',
+              target: ['src/resources/index.ts', 'src/resources/descriptor.ts', 'src/resources/*/descriptor.ts'],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['test/**/*.ts'],
     ...vitest.configs.recommended,
     rules: {

@@ -1,8 +1,8 @@
 import {basename} from 'node:path'
 
-import type {ResourceStateProvider} from '../../lib/resource-state.js'
+import type {ResourceState} from '../../lib/diff-state.js'
+import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
 
-import {type ResourceState} from '../../lib/diff-state.js'
 import {omit, readJson} from '../../lib/json-state.js'
 import {loadFiles} from '../../lib/load-files.js'
 import {isRecord} from '../../lib/narrow.js'

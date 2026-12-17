@@ -1,5 +1,6 @@
+import type {LoopressSnippetMetadata} from '../../types/snippet.generated.js'
+
 import {isOneOf} from '../../lib/narrow.js'
-import {type LoopressSnippetMetadata} from '../../types/snippet.generated.js'
 
 export const SNIPPETS_ENDPOINT = 'loopress/v1/snippets'
 

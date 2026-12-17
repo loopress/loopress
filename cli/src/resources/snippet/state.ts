@@ -1,8 +1,8 @@
 import {basename} from 'node:path'
 
-import type {ResourceStateProvider} from '../../lib/resource-state.js'
+import type {ResourceState} from '../../lib/diff-state.js'
+import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
 
-import {type ResourceState} from '../../lib/diff-state.js'
 import {causeOf, errorCode} from '../../lib/narrow.js'
 import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from './format.js'
 import {loadSnippets} from './load.js'
