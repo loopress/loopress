@@ -91,7 +91,7 @@ export default class Push extends LoopressCommand {
   // No tracked Global Styles file for the active theme (or a classic theme): skipped, as `lps push` does.
   private async stylesNote(): Promise<string | undefined> {
     try {
-      return await globalStylesSkipNote(this.wp, resolveResourceDir('themeStyles', this.localConfig), 'push')
+      return await globalStylesSkipNote(this.wp, resolveResourceDir('theme-style', this.localConfig), 'push')
     } catch {
       return undefined
     }

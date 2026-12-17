@@ -32,7 +32,7 @@ function make(requestedEnv?: string) {
 
 function provider(...reads: Array<Error | ResourceState>): ResourceStateProvider {
   return {
-    dirKind: 'options',
+    dirKind: 'option',
     local: async () => new Map(),
     async remote(_wp, onWarn) {
       onWarn('read the site')

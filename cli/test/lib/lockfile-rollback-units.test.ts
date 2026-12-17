@@ -93,9 +93,9 @@ describe('lock states', () => {
 
 describe('providers', () => {
   it('describe themselves and only read the site', async () => {
-    expect(pluginLockProvider).toMatchObject({dirKind: 'options', resource: 'plugin', title: 'Plugins'})
-    expect(themeLockProvider).toMatchObject({dirKind: 'themeStyles', resource: 'theme-version', title: 'Theme versions'})
-    expect(composerProvider).toMatchObject({dirKind: 'options', resource: 'composer', title: 'Composer dependencies'})
+    expect(pluginLockProvider).toMatchObject({dirKind: 'option', resource: 'plugin', title: 'Plugins'})
+    expect(themeLockProvider).toMatchObject({dirKind: 'theme-style', resource: 'theme-version', title: 'Theme versions'})
+    expect(composerProvider).toMatchObject({dirKind: 'option', resource: 'composer', title: 'Composer dependencies'})
     await expect(pluginLockProvider.local('', () => {})).rejects.toThrow('Plugins are only compared on the site.')
     await expect(themeLockProvider.local('', () => {})).rejects.toThrow('Theme versions are only compared on the site.')
     await expect(composerProvider.local('', () => {})).rejects.toThrow('composer.json and composer.lock are only compared on the site.')

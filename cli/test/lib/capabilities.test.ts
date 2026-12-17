@@ -94,7 +94,7 @@ describe('getCapabilities', () => {
 
 describe('missingIntegration', () => {
   it('is undefined when the site has what the resource needs, or the resource needs nothing', () => {
-    for (const kind of ['acf', 'form', 'snippets', 'themeStyles', 'cpt'] as const) {
+    for (const kind of ['acf', 'form', 'snippet', 'theme-style', 'cpt'] as const) {
       expect(missingIntegration(kind, makeCapabilities())).toBeUndefined()
     }
   })
@@ -120,7 +120,7 @@ describe('missingIntegration', () => {
     expect(missingIntegration('acf', none)).toEqual({plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF is not active'})
     expect(missingIntegration('form', none)).toEqual({plugins: ['wpforms-lite'], reason: 'no supported form plugin is active'})
     expect(missingIntegration('acf', makeCapabilities({integrations: {acf: false, acfVersion: null}}))).toEqual({plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF is not active'})
-    expect(missingIntegration('snippets', none)).toEqual({
+    expect(missingIntegration('snippet', none)).toEqual({
       plugins: ['code-snippets', 'insert-headers-and-footers'],
       reason: 'no supported snippet plugin is active',
     })
@@ -128,9 +128,9 @@ describe('missingIntegration', () => {
 
   it('sends a Light site to Full for snippets and the other Full-only features', () => {
     const light = makeLightCapabilities()
-    expect(missingIntegration('snippets', light)).toEqual({fix: 'Install Loopress Full', needsFull: true, reason: 'snippets need Loopress Full'})
+    expect(missingIntegration('snippet', light)).toEqual({fix: 'Install Loopress Full', needsFull: true, reason: 'snippets need Loopress Full'})
     expect(missingIntegration('route', light)?.reason).toBe('REST routes need Loopress Full')
-    expect(missingIntegration('hooks', light)?.reason).toBe('hooks need Loopress Full')
+    expect(missingIntegration('hook', light)?.reason).toBe('hooks need Loopress Full')
     expect(missingIntegration('page', light)?.reason).toBe('pages need Loopress Full')
     expect(missingIntegration('pattern', light)?.reason).toBe('block patterns need Loopress Full')
     expect(missingIntegration('template', light)?.reason).toBe('templates and parts need Loopress Full')
@@ -144,7 +144,7 @@ describe('missingIntegration', () => {
   })
 
   it('refuses Global Styles on a classic theme', () => {
-    expect(missingIntegration('themeStyles', makeCapabilities({theme: {active: 'astra', isBlock: false}}))).toEqual({
+    expect(missingIntegration('theme-style', makeCapabilities({theme: {active: 'astra', isBlock: false}}))).toEqual({
       reason: 'the active theme "astra" is a classic theme',
     })
   })
@@ -202,7 +202,7 @@ describe('capabilities, exact outputs', () => {
   const light = caps({integrations: {acf: false, form: false}, resources: []})
 
   it('says what each kind needs, kind by kind', () => {
-    const kinds = ['acf', 'route', 'block', 'blockCss', 'css', 'form', 'hooks', 'page', 'part', 'pattern', 'snippets', 'template', 'themeStyles', 'cpt', 'options'] as const
+    const kinds = ['acf', 'route', 'block', 'blockCss', 'css', 'form', 'hook', 'page', 'part', 'pattern', 'snippet', 'template', 'theme-style', 'cpt', 'option'] as const
     expect(Object.fromEntries(kinds.map((kind) => [kind, missingIntegration(kind, light)]))).toEqual({
       acf: {plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF is not active'},
       blockCss: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
@@ -210,27 +210,27 @@ describe('capabilities, exact outputs', () => {
       cpt: undefined,
       css: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
       form: {plugins: ['wpforms-lite'], reason: 'no supported form plugin is active'},
-      hooks: {fix: 'Install Loopress Full', needsFull: true, reason: 'hooks need Loopress Full'},
-      options: undefined,
+      hook: {fix: 'Install Loopress Full', needsFull: true, reason: 'hooks need Loopress Full'},
+      option: undefined,
       page: {fix: 'Install Loopress Full', needsFull: true, reason: 'pages need Loopress Full'},
       part: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
       pattern: {fix: 'Install Loopress Full', needsFull: true, reason: 'block patterns need Loopress Full'},
       route: {fix: 'Install Loopress Full', needsFull: true, reason: 'REST routes need Loopress Full'},
-      snippets: {fix: 'Install Loopress Full', needsFull: true, reason: 'snippets need Loopress Full'},
+      snippet: {fix: 'Install Loopress Full', needsFull: true, reason: 'snippets need Loopress Full'},
       template: {fix: 'Install Loopress Full', needsFull: true, reason: 'templates and parts need Loopress Full'},
-      themeStyles: undefined,
+      'theme-style': undefined,
     })
-    expect(missingIntegration('snippets', caps({integrations: {acf: true, form: true, snippets: false}}))).toEqual({
+    expect(missingIntegration('snippet', caps({integrations: {acf: true, form: true, snippets: false}}))).toEqual({
       plugins: ['code-snippets', 'insert-headers-and-footers'],
       reason: 'no supported snippet plugin is active',
     })
-    expect(missingIntegration('snippets', caps({integrations: {acf: true, form: true}}))?.reason).toBe('no supported snippet plugin is active')
-    expect(missingIntegration('themeStyles', caps({theme: {active: 'astra', isBlock: false, template: 'astra'}}))).toEqual({reason: 'the active theme "astra" is a classic theme'})
-    for (const kind of ['acf', 'route', 'block', 'form', 'hooks', 'page', 'snippets', 'themeStyles'] as const) expect(missingIntegration(kind, caps())).toBeUndefined()
+    expect(missingIntegration('snippet', caps({integrations: {acf: true, form: true}}))?.reason).toBe('no supported snippet plugin is active')
+    expect(missingIntegration('theme-style', caps({theme: {active: 'astra', isBlock: false, template: 'astra'}}))).toEqual({reason: 'the active theme "astra" is a classic theme'})
+    for (const kind of ['acf', 'route', 'block', 'form', 'hook', 'page', 'snippet', 'theme-style'] as const) expect(missingIntegration(kind, caps())).toBeUndefined()
   })
 
   it('maps each command to the resource kind it acts on', () => {
-    expect(commandResourceKind('hook:push')).toBe('hooks')
+    expect(commandResourceKind('hook:push')).toBe('hook')
     expect(commandResourceKind('scf:pull')).toBe('acf')
     expect(commandResourceKind('acf:list')).toBe('acf')
     expect(commandResourceKind('block:rm')).toBe('block')
@@ -238,7 +238,7 @@ describe('capabilities, exact outputs', () => {
     expect(commandResourceKind('page:push')).toBe('page')
     expect(commandResourceKind('pattern:push')).toBe('pattern')
     expect(commandResourceKind('route:push')).toBe('route')
-    expect(commandResourceKind('snippet:push')).toBe('snippets')
+    expect(commandResourceKind('snippet:push')).toBe('snippet')
     expect(commandResourceKind('hook:publish')).toBeUndefined()
     expect(commandResourceKind('hook')).toBeUndefined()
     expect(commandResourceKind(':push')).toBeUndefined()
@@ -307,5 +307,25 @@ describe('capabilities, exact outputs', () => {
     const nf = {get: vi.fn().mockRejectedValue(new Error('x', {cause: {response: {statusCode: 404}}}))}
     await expect(getCapabilities(nf as never, 'prod')).rejects.toThrow('The Loopress plugin on prod is too old for this CLI. Update it, then try again.')
     expect(wp.get).toHaveBeenCalledWith('loopress/v1/capabilities')
+  })
+})
+
+describe('capability names reported by sites already installed', () => {
+  // A `resources` list as a site running today's plugin returns it: the names are the plugin's, not the CLI's kinds.
+  const installed = {
+    edition: 'full',
+    environmentType: 'production',
+    integrations: {acf: true, acfVersion: '6.3.1', form: true, snippets: true},
+    resources: ['acf', 'api', 'apps', 'blocks', 'content', 'dependencies', 'form', 'hooks', 'menu', 'options', 'pages', 'post-types', 'snippets', 'themes'],
+    theme: {active: 'twentytwentyfive', isBlock: true, template: 'twentytwentyfive'},
+    version: '2026.10.0',
+  } as unknown as SiteCapabilities
+
+  it('still supports every resource', () => {
+    for (const kind of ['acf', 'route', 'block', 'blockCss', 'css', 'form', 'hook', 'page', 'part', 'pattern', 'snippet', 'template', 'theme-style', 'option', 'app'] as const) {
+      expect(missingIntegration(kind, installed)).toBeUndefined()
+    }
+
+    expect(missingModule('apps', 'apps', installed)).toBeUndefined()
   })
 })

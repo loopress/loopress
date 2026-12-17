@@ -61,7 +61,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   const localConfig = await readConfig(cwd, problems)
   const rootDir = typeof localConfig.rootDir === 'string' ? localConfig.rootDir : '.'
   const resolve = (key: keyof typeof DEFAULT_DIR): string => {
-    const override = key === 'snippetDir' ? configuredResourceDir('snippets', localConfig) : localConfig[key]
+    const override = key === 'snippetDir' ? configuredResourceDir('snippet', localConfig) : localConfig[key]
     return join(cwd, rootDir, typeof override === 'string' ? override : DEFAULT_DIR[key])
   }
 

@@ -102,7 +102,7 @@ function remoteOnly(title: string): ResourceStateProvider['local'] {
 // Not in RESOURCE_STATE_PROVIDERS: `lps diff` compares no local directory for them. `dirKind`
 // only satisfies the type, the rollback reads no local file.
 export const pluginLockProvider: ResourceStateProvider = {
-  dirKind: 'options',
+  dirKind: 'option',
   local: remoteOnly('Plugins'),
   remote: async (wp) => pluginLockState(wp),
   resource: 'plugin',
@@ -110,7 +110,7 @@ export const pluginLockProvider: ResourceStateProvider = {
 }
 
 export const themeLockProvider: ResourceStateProvider = {
-  dirKind: 'themeStyles',
+  dirKind: 'theme-style',
   local: remoteOnly('Theme versions'),
   remote: async (wp) => themeLockState(wp),
   resource: 'theme-version',
@@ -118,7 +118,7 @@ export const themeLockProvider: ResourceStateProvider = {
 }
 
 export const composerProvider: ResourceStateProvider = {
-  dirKind: 'options',
+  dirKind: 'option',
   local: remoteOnly('composer.json and composer.lock'),
   remote: async (wp) => composerRemoteState(wp),
   resource: 'composer',

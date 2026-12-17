@@ -94,8 +94,8 @@ export default class Diff extends DiffCommand {
   // Tells apart a resource the project doesn't use from one it does, for the ones a site can lack:
   // a plugin-backed resource without its directory, Global Styles without a tracked file.
   private async projectUses(provider: ResourceStateProvider): Promise<boolean> {
-    if (provider.dirKind === 'themeStyles') {
-      return (await globalStylesFiles(resolveResourceDir('themeStyles', this.localConfig))).length > 0
+    if (provider.dirKind === 'theme-style') {
+      return (await globalStylesFiles(resolveResourceDir('theme-style', this.localConfig))).length > 0
     }
 
     return projectUses(provider.dirKind, this.localConfig)

@@ -703,7 +703,7 @@ export const API_FILES_RESOURCE: PhpFilesResource = {
 
 export const HOOK_FILES_RESOURCE: PhpFilesResource = {
   cliName: 'hook',
-  dirKind: 'hooks',
+  dirKind: 'hook',
   emptyListMessage: 'No hook files found',
   endpoint: 'loopress/v1/hook-files',
   // Mirrors HookFilesController::isValidFilename(): kebab-case segments joined by '/', no

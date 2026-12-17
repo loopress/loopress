@@ -16,15 +16,15 @@ export type SiteStep = {commandId: string; missing: MissingIntegration | undefin
 // Backed by a plugin the site may not have (ACF, a form or a snippet plugin): a project without
 // the resource's directory doesn't use it, and its push, dry run included, would only stop on the
 // site's 409 or the missing directory.
-const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', 'snippet:push': 'snippets'}
+const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', 'snippet:push': 'snippet'}
 
 // Features of Loopress Full only: on Light, skipped while the project doesn't use them, refused
 // upfront when it does. Like every other resource, skipped when the project doesn't use them.
-const FULL_ONLY: Record<string, ResourceDirKind> = {'route:push': 'route', 'block:push': 'block', 'hook:push': 'hooks', 'page:push': 'page', 'pattern:push': 'pattern'}
+const FULL_ONLY: Record<string, ResourceDirKind> = {'route:push': 'route', 'block:push': 'block', 'hook:push': 'hook', 'page:push': 'page', 'pattern:push': 'pattern'}
 
 // Always available on the site: nothing to refuse, but a project without the resource's
 // directory has nothing to push, so the step is skipped instead of running on an empty directory.
-const CORE_BACKED: Record<string, ResourceDirKind> = {'cpt:push': 'cpt', 'menu:push': 'menu', 'meta:push': 'meta', 'option:push': 'options', 'role:push': 'role', 'taxonomy:push': 'taxonomy'}
+const CORE_BACKED: Record<string, ResourceDirKind> = {'cpt:push': 'cpt', 'menu:push': 'menu', 'meta:push': 'meta', 'option:push': 'option', 'role:push': 'role', 'taxonomy:push': 'taxonomy'}
 
 // Dependency-ish order: code first (plugins, composer), then the ACF definitions content
 // relies on, then content itself.

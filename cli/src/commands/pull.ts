@@ -32,7 +32,7 @@ const PULL_TARGETS: PullTarget[] = [
   {commandId: 'role:pull', label: 'roles', supportsYes: true},
   {commandId: 'acf:pull', label: 'ACF', needsPlugin: 'acf', supportsYes: true},
   {commandId: 'route:pull', label: 'REST routes', needsPlugin: 'route', supportsYes: true},
-  {commandId: 'hook:pull', label: 'hooks', needsPlugin: 'hooks', supportsYes: true},
+  {commandId: 'hook:pull', label: 'hooks', needsPlugin: 'hook', supportsYes: true},
   {commandId: 'block:pull', label: 'dynamic blocks', needsPlugin: 'block', supportsYes: true},
   {commandId: 'form:pull', label: 'forms', needsPlugin: 'form', supportsYes: true},
   {commandId: 'pattern:pull', label: 'patterns', needsPlugin: 'pattern', supportsYes: true},
@@ -41,7 +41,7 @@ const PULL_TARGETS: PullTarget[] = [
   {commandId: 'theme:style:pull', label: 'Global Styles'},
   {commandId: 'menu:pull', label: 'menus', supportsYes: true},
   {commandId: 'option:pull', label: 'options', supportsYes: true},
-  {commandId: 'snippet:pull', label: 'snippets', needsPlugin: 'snippets', supportsYes: true},
+  {commandId: 'snippet:pull', label: 'snippets', needsPlugin: 'snippet', supportsYes: true},
 ]
 
 // Why this site can't give the target. Composer has no directory to tell whether the project
@@ -136,7 +136,7 @@ export default class Pull extends LoopressCommand {
   private async globalStylesSkipNote(): Promise<string | undefined> {
     try {
       // Stryker disable next-line StringLiteral: 'pull' only differs from any other value for 'push'
-      return await globalStylesSkipNote(this.wp, resolveResourceDir('themeStyles', this.localConfig), 'pull')
+      return await globalStylesSkipNote(this.wp, resolveResourceDir('theme-style', this.localConfig), 'pull')
     } catch {
       return undefined
     }
@@ -145,7 +145,7 @@ export default class Pull extends LoopressCommand {
   // What the targets write, for the one local changes check (the Global Styles file is left to its
   // own command, the theme directory holds much more than it).
   private localChangePaths(): string[] {
-    const kinds: ResourceDirKind[] = ['cpt', 'taxonomy', 'meta', 'role', 'acf', 'route', 'hooks', 'block', 'form', 'pattern', 'menu', 'options', 'snippets']
+    const kinds: ResourceDirKind[] = ['cpt', 'taxonomy', 'meta', 'role', 'acf', 'route', 'hook', 'block', 'form', 'pattern', 'menu', 'option', 'snippet']
     return [
       ...kinds.map((kind) => resolveResourceDir(kind, this.localConfig)),
       join(this.rootDir, 'composer.json'),

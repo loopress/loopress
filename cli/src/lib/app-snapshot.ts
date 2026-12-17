@@ -71,7 +71,7 @@ export async function appsState(wp: WpClient, names?: Set<string>): Promise<Reso
 }
 
 export const appProvider: ResourceStateProvider = {
-  dirKind: 'apps',
+  dirKind: 'app',
   local: () => Promise.reject(new Error('Apps are only compared on the site.')),
   remote: async (wp) => appsState(wp),
   resource: APP_RESOURCE,

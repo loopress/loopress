@@ -26,7 +26,7 @@ const state = (entries: Record<string, string>): ResourceState => new Map(Object
 
 function provider(...reads: Array<Record<string, string>>): ResourceStateProvider & {remote: ReturnType<typeof vi.fn>} {
   const remote = vi.fn(async () => state(reads.length > 1 ? (reads.shift() ?? {}) : (reads[0] ?? {})))
-  return {dirKind: 'options', local: async () => state({}), remote, resource: 'demo', title: 'Demo items'}
+  return {dirKind: 'option', local: async () => state({}), remote, resource: 'demo', title: 'Demo items'}
 }
 
 type Options = Omit<Parameters<typeof resourceRollbackCommand>[1], 'description' | 'pathNoun'>

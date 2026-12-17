@@ -105,7 +105,7 @@ function fakeProvider(options: {
   remote?: () => Promise<Map<string, unknown>>
 }): ResourceStateProvider {
   return {
-    dirKind: 'snippets',
+    dirKind: 'snippet',
     local: options.local ?? (async () => new Map([['1', {name: 'local'}]])),
     remote: options.remote ?? (async () => new Map([['1', {name: 'remote'}]])),
     resource: 'snippet',
