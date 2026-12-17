@@ -2,7 +2,7 @@ import {confirm} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 import {Listr} from 'listr2'
 import {Buffer} from 'node:buffer'
-import {mkdir, rm, writeFile} from 'node:fs/promises'
+import {mkdir, realpath, rm, writeFile} from 'node:fs/promises'
 import {dirname, join, relative, resolve, sep} from 'node:path'
 import {format} from 'node:util'
 import {z} from 'zod'
@@ -590,6 +590,16 @@ export abstract class LoopressCommand extends Command {
     return env
   }
 
+  // The uncommitted files by path relative to `base`, with the name Git gives them. Git reports its
+  // root as a real path, `base` may not be (a symlinked directory, a Windows 8.3 short name): both
+  // are compared once resolved.
+  private async dirtyUnder(base: string, {dirty, root}: {dirty: string[]; root?: string}): Promise<Map<string, string>> {
+    if (root === undefined || dirty.length === 0) return new Map()
+    const realBase = await realpath(base).catch(() => base)
+    const realRoot = await realpath(root).catch(() => root)
+    return new Map(dirty.map((name) => [relative(realBase, resolve(realRoot, name)).split(sep).join('/'), name]))
+  }
+
   // Outside Git nothing can bring a file back, and nothing says whether it was edited: every
   // existing file under `paths` is kept aside, and the pull is refused if it changes or deletes
   // one. A file it creates, or rewrites with the same content, never stops it.
@@ -641,7 +651,7 @@ export abstract class LoopressCommand extends Command {
     const git: PullPlanInput['git'] =
       changes.status === 'no-git'
         ? {names: new Map(onDisk.keys().map((path) => [path, relative(process.cwd(), join(base, path))])), status: 'none'}
-        : {dirty: new Map(changes.dirty.map((name) => [relativeToDir(resolve(changes.root ?? base, name)), name])), status: 'repo'}
+        : {dirty: await this.dirtyUnder(base, changes), status: 'repo'}
     const recorded = (await readLastSeen(resolve(process.cwd(), this.rootDir), pull.resource, this.siteConfig.name))?.keys ?? new Set<string>()
     return planPull({
       git,

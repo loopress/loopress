@@ -1,5 +1,5 @@
 import {spawnSync} from 'cross-spawn'
-import {mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -93,6 +93,24 @@ describe.each(Object.entries(FAMILY))('%s pull through the pull plan', (_name, C
     for (const file of files) writeFileSync(file, 'edited\n')
 
     await expect(pull()).rejects.toThrow(/Refusing to pull over \d+ files? with uncommitted changes: .*Nothing was changed/u)
+    for (const file of files) expect(readFileSync(file, 'utf8')).toBe('edited\n')
+  })
+
+  // Git reports its root as a real path: a project reached through a symlink (macOS /tmp, a
+  // Windows 8.3 short name) must still see its uncommitted files.
+  it('refuses an uncommitted file reached through a symlinked path', async () => {
+    const files = filesUnder(dir)
+    for (const file of files) writeFileSync(file, 'edited\n')
+    const linked = `${root}-link`
+    symlinkSync(root, linked, 'junction')
+    dir = join(linked, 'resource')
+
+    try {
+      await expect(pull()).rejects.toThrow(/Refusing to pull over/u)
+    } finally {
+      rmSync(linked, {force: true})
+    }
+
     for (const file of files) expect(readFileSync(file, 'utf8')).toBe('edited\n')
   })
 
