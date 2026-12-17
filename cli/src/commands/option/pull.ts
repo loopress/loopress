@@ -96,10 +96,11 @@ export default class Pull extends LoopressCommand {
 
     // The tracked name, never the site's echo of it: an older plugin answers with it percent-encoded.
     const local = {...toLocalOption(remote, option.readonly, refs), name: option.name}
-    // A file that already says the same keeps its bytes, `revision` key included.
+    // A file that already says the same keeps its bytes, `revision` key included. Compared as JSON:
+    // a key left undefined (`readonly`) is not in the file.
     await writeJsonFile(join(dir, optionFileName(option.name)), local, (existing) => {
       const rest = Object.fromEntries(Object.entries(asRecord(existing)).filter(([key]) => key !== 'revision'))
-      return isDeepStrictEqual(rest, structuredClone(local))
+      return isDeepStrictEqual(rest, Object.fromEntries(Object.entries(local).filter(([, value]) => value !== undefined)))
     })
     return local
   }

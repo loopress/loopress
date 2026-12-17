@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
@@ -25,7 +25,8 @@ test('a pull with nothing new leaves tracked files as they are and creates no em
   mkdirSync(join(projectDir, 'acf', 'field-groups'), {recursive: true})
   // Only what its author wrote: ACF stores the defaults, a pull must not add them to the file.
   writeFileSync(groupFile, JSON.stringify({active: true, fields: [], key, location: [[{operator: '==', param: 'post_type', value: 'post'}]], title: 'E2E rewrite'}))
-  await runCli(['acf', 'push', '--overwrite'])
+  const acfPush = await runCli(['acf', 'push', '--overwrite'])
+  expect(acfPush.exitCode, output(acfPush)).toBe(0)
 
   git(projectDir, 'init', '-q')
   git(projectDir, 'add', '-A')
@@ -46,6 +47,9 @@ test('a pull with nothing new leaves tracked files as they are and creates no em
   expect(readFileSync(menuFile, 'utf8')).toBe(menu)
   expect(readFileSync(groupFile, 'utf8')).toBe(group)
   expect(git(projectDir, 'status', '--porcelain', '--', `menus/${slug}.json`, `acf/field-groups/${key}.json`)).toBe('')
-  expect(existsSync(join(projectDir, 'hooks'))).toBe(false)
-  expect(existsSync(join(projectDir, 'api'))).toBe(false)
+  // The shared site may hold other specs' hooks and routes: only an empty folder is wrong.
+  for (const folder of ['hooks', 'api']) {
+    const path = join(projectDir, folder)
+    if (existsSync(path)) expect(readdirSync(path).length, `${folder}/ is empty`).toBeGreaterThan(0)
+  }
 })

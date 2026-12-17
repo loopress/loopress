@@ -1,6 +1,5 @@
 import {checkbox} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
-import {isDeepStrictEqual} from 'node:util'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'
@@ -75,7 +74,7 @@ export default class Pull extends LoopressCommand {
     }
 
     // Nothing new: loopress.json keeps its bytes (a rewrite could only reorder or reformat it).
-    if (this.localConfig.plugins !== undefined && added.length === 0 && updated.length === 0 && isDeepStrictEqual(this.localConfig.plugins, merged)) {
+    if (this.localConfig.plugins !== undefined && added.length === 0 && updated.length === 0) {
       this.log('loopress.json already lists these plugins, left as is')
       return {added, merged, status: 'success', untracked, updated}
     }
