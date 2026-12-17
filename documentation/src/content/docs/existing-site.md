@@ -63,6 +63,10 @@ Two things are pulled by their own command, so they follow the first commit: `lp
 
 A resource the site does not use is skipped.
 
+**Plugins are ticked, not all pinned.** In a terminal, `lps pull` (and `lps plugin pull`) shows the plugins installed on the site that the project does not track yet, as a list to tick. Leave unticked the ones that only belong to this environment. Without a terminal, or with `--json` or the MCP server, nothing is asked and no new plugin is pinned: run `lps plugin pull --plugin <slug>` for each plugin to track. Plugins already in `loopress.json` are always refreshed.
+
+**Themes are not ticked.** `lps theme pull` pins every installed theme in `loopress.json`, the unused default themes (such as Twenty Twenty-Five) included. A theme with no version, such as the Loopress child theme, is skipped and not added. Remove the ones you do not want pushed from `loopress.json` before the first push.
+
 **What it does not capture.** Posts, pages' content, orders, users and media are not read: they are content, and content is never put in Git. Static pages you write as files and block templates are pushed to a site, never pulled, so a page built in the editor is not in your repository. The repository holds the site's configuration and code, not a copy of the site.
 
 Pull is safe to run on a live site: it only reads from WordPress and only writes local files.
@@ -79,7 +83,16 @@ A push is additive: it creates and updates, and it does not delete by default. S
 
 ### The first push refuses the plugins you ticked
 
-The plugins pulled from the site were installed by hand, outside Loopress. The first `lps push` after the import refuses them: "plugin(s) are already installed outside Loopress ... Re-run `lps plugin push --force`". `lps push` has no `--force`: taking a plugin over stays an explicit step, `lps plugin push --force`. It lets Loopress take them over: it replaces each plugin's files with the WPackagist build, on the site you push to, which is production for an inherited site. Only run it once you have checked the versions, and keep premium plugins out of `loopress.json`. See [Plugins](/plugins/).
+The plugins you ticked (or named with `--plugin`) were installed by hand, outside Loopress. The first `lps push` after the import refuses them with a message like: "plugin(s) are already installed outside Loopress ... Run `lps plugin push --force` instead of `lps push`, keeping only the flags that command accepts". `lps push` has no `--force`: taking a plugin over stays an explicit step, `lps plugin push --force`, with the same `--env` as the refused push (for example `lps plugin push --force --env production`). That command pushes plugins only: run `lps push` again afterwards so the other resources are applied. It lets Loopress take them over: it replaces each plugin's files with the WPackagist build, on the site you push to, which is production for an inherited site. Only run it once you have checked the versions, and keep premium plugins out of `loopress.json`. See [Plugins](/plugins/).
+
+### Limits: page builders
+
+A site built with a page builder such as Elementor is not fully taken over yet:
+
+- Taking over an active Elementor plugin fails when Loopress syncs it through Composer.
+- A page pushed over the existing one with `--overwrite` keeps rendering the builder's content: the builder's own data is stored apart from the page content Loopress writes.
+
+Keep page-builder plugins out of `loopress.json` and leave their pages to wp-admin until both are fixed.
 
 ## WooCommerce
 
