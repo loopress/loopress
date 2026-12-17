@@ -1,7 +1,5 @@
 import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
-import {writeFile} from 'node:fs/promises'
-import {join} from 'node:path'
 
 import {type BrokenUrl, brokenUrlWarning, changedRewriteUrls, permalinkFront} from '../utils/broken-urls.js'
 import {
@@ -182,17 +180,14 @@ export function declaredPullCommand(spec: DeclaredTypeSpec, description: string)
       this.log(`Path: ${path}`)
 
       const remote = await this.wp.get<RemoteDeclaredType[]>(spec.endpoint)
-      const orphans = await this.findPullOrphans(spec.cliName, path, new Set(remote.map(({slug}) => slug)), {extensions: [fileExtension(spec)], key: basenameKey})
-
-      await this.pullDirectory(path, remote, orphans, {
+      await this.pullDirectory(path, remote, {
         dryRunMessage: `Would pull ${pluralize(remote.length, spec.noun, spec.plural)} to ${path}`,
+        // Only the arguments: the slug is the file name, the revision is push bookkeeping.
+        files: (item) => [{content: formatDeclaredFile(spec, item.args), path: `${item.slug}${fileExtension(spec)}`}],
         orphanReason: `in ${path} no longer present on WordPress`,
+        orphans: {keep: new Set(remote.map(({slug}) => slug)), matcher: {extensions: [fileExtension(spec)], key: basenameKey}, resource: spec.cliName},
         pulledMessage: `Pulled ${pluralize(remote.length, spec.noun, spec.plural)} to ${path}`,
         title: ({slug}) => slug,
-        // Only the arguments: the slug is the file name, the revision is push bookkeeping.
-        async write(item, dir) {
-          await writeFile(join(dir, `${item.slug}${fileExtension(spec)}`), formatDeclaredFile(spec, item.args))
-        },
       })
 
       return {path, status: this.dryRun ? 'dry-run' : 'success'}

@@ -25,3 +25,11 @@ export async function writeJsonFile(file: string, value: unknown, same: (existin
 export function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}
 }
+
+// What a pull writes to a tracked JSON file, same rule as writeJsonFile: the file's own bytes
+// when it already says what the site says, the value as JSON otherwise.
+export async function jsonFileContent(file: string, value: unknown, same: (existing: unknown) => boolean | Promise<boolean> = (existing) => isDeepStrictEqual(existing, value)): Promise<string | Uint8Array> {
+  const existing = await readJsonIfAny(file)
+  if (existing !== undefined && (await same(existing))) return readFile(file)
+  return JSON.stringify(value, null, 2) + '\n'
+}

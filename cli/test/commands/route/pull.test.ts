@@ -109,6 +109,9 @@ describe('api pull', () => {
       const cmd = new Pull(argv, fakeOclifConfig)
       const internals = cmd as unknown as PullInternals
       internals.dryRun = dryRun
+      // A temp directory is outside Git, where the pull plan protects every existing file: these
+      // tests are about the orphans, the guard has its own (test/core/pull-plan*.test.ts).
+      Object.assign(internals, {overwrite: true})
       internals.localConfig = {}
       internals.siteConfig = makeEnv('production', 'https://acme.com')
       const logs = silenceLogs(cmd)

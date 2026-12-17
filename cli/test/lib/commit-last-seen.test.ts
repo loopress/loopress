@@ -17,7 +17,7 @@ vi.mock('../../src/lib/resource-state.js', () => ({
 
 class TestCommand extends LoopressCommand {
   async pullAcfType(type: string, keys: string[]): Promise<void> {
-    await this.findPullOrphans('acf', this.rootDir, new Set(keys), {extensions: ['.json'], key: (name) => name}, `${type}/`)
+    this.recordPullBaseline('acf', new Set(keys.map((key) => `${type}/${key}`)), `${type}/`)
     await this.commitLastSeen(this.rootDir)
   }
 

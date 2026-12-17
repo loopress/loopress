@@ -1,12 +1,14 @@
 import {confirm} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 import {Listr} from 'listr2'
-import {mkdir, rm} from 'node:fs/promises'
-import {dirname, join, relative, resolve} from 'node:path'
+import {Buffer} from 'node:buffer'
+import {mkdir, realpath, rm, writeFile} from 'node:fs/promises'
+import {basename, dirname, join, relative, resolve, sep} from 'node:path'
 import {format} from 'node:util'
 import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
+import {type PlannedFile, planPull, type PullPlan, type PullPlanInput} from '../core/pull-plan.js'
 import {type EnvironmentConfig} from '../types/config.js'
 import {isEnvironmentType} from '../types/environment-type.js'
 import {type LoopressLocalConfig, readLocalConfig} from '../utils/loopress-config.js'
@@ -17,8 +19,8 @@ import {isCi} from './ci.js'
 import {type ResourceState} from './diff-state.js'
 import {assertLocalTypeMatchesSite, environmentTypeMismatch} from './environment-type.js'
 import {activateExclusions} from './exclude.js'
-import {readOptional, readTree, restoreTree, sameContent} from './file-tree.js'
-import {findOrphanedFiles, findUnpushedFiles, type OrphanMatcher} from './find-orphaned-files.js'
+import {listFiles, readOptional, readTree, restoreTree, sameContent} from './file-tree.js'
+import {keyedFiles, type OrphanMatcher} from './find-orphaned-files.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
 import {findLocalChanges} from './local-changes.js'
@@ -192,24 +194,6 @@ export abstract class LoopressCommand extends Command {
     this.pendingSeen.clear()
   }
 
-  // The local files a pull deletes: those whose key the site held at the last pull or push
-  // from this machine and no longer does. A file the site never had is kept and listed, and
-  // with nothing recorded (a fresh clone) every file is kept.
-  // `scope`: the prefix of the state keys this pull covers (`<type>/` for ACF), recorded keys
-  // carry it while the files are matched by the bare key.
-  protected async findPullOrphans(resource: string, dir: string, keep: Set<string>, matcher: OrphanMatcher, scope = ''): Promise<string[]> {
-    const recorded = (await readLastSeen(resolve(process.cwd(), this.rootDir), resource, this.siteConfig.name))?.keys ?? new Set<string>()
-    const seen = {has: (key: string) => recorded.has(`${scope}${key}`)}
-    const orphans = await findOrphanedFiles(dir, keep, matcher, seen)
-    const unpushed = await findUnpushedFiles(dir, keep, matcher, seen)
-    if (unpushed.length > 0) {
-      this.log(`Kept ${pluralize(unpushed.length, 'local file')} not on the site yet: ${unpushed.join(', ')}`)
-    }
-
-    this.pendingSeen.set(resource, {extraStateIds: new Set(), keys: new Set([...keep].map((key) => `${scope}${key}`)), ...(scope && {scope})})
-    return orphans
-  }
-
   protected async guardLocalChanges(paths: string[]): Promise<void> {
     if (this.overwrite) return
 
@@ -350,15 +334,15 @@ export abstract class LoopressCommand extends Command {
     }
   }
 
-  // Shared shape of every resource's directory pull: write each item, then reconcile local
-  // files against the remote list (see removeOrphanedFiles above). `dryRunMessage` and
-  // `pulledMessage` are fully-formed by the caller (label pluralization varies per resource,
-  // e.g. ACF's `type` is a fixed category name, never pluralized), the "[dry-run] Would "
-  // prefix and the orphans notice are the only wording this method owns.
+  // Shared shape of every resource's directory pull, plan then apply (see core/pull-plan.ts for
+  // the policy). The resource gives its items, the files each one becomes (path relative to `dir`
+  // and content) and its orphan matcher. `dryRunMessage` and `pulledMessage` are fully-formed by
+  // the caller (label pluralization varies per resource, e.g. ACF's `type` is a fixed category
+  // name, never pluralized), the "[dry-run] Would " prefix and the orphans notice are the only
+  // wording this method owns. Returns the orphans.
   protected async pullDirectory<T>(
     dir: string,
     items: T[],
-    orphans: string[],
     options: {
       // Defaults to false (create only when there's something to write, acf/form's
       // behavior); snippet pull sets this to true, its directory is created unconditionally
@@ -366,31 +350,63 @@ export abstract class LoopressCommand extends Command {
       alwaysCreateDir?: boolean
       deferLastSeen?: boolean
       dryRunMessage: string
+      // Files outside the item list, written with them (the menu locations).
+      extraFiles?: () => Promise<PlannedFile[]>
+      files: (item: T) => Array<{content: string | Uint8Array; path: string}> | Promise<Array<{content: string | Uint8Array; path: string}>>
       orphanReason: string
+      // The orphan matcher, the keys the site holds and the resource whose last-seen record they
+      // become. `scope`: the prefix of the recorded keys this pull covers (`<type>/` for ACF),
+      // recorded keys carry it while the files are matched by the bare key.
+      orphans: {keep: Set<string>; matcher: OrphanMatcher; resource: string; scope?: string}
       pulledMessage: string
       title: (item: T) => string
-      write: (item: T, dir: string) => Promise<void>
     },
-  ): Promise<void> {
-    if (this.dryRun) {
-      await this.guardLocalChanges([dir])
-      this.log(`[dry-run] ${options.dryRunMessage}`)
-      if (orphans.length > 0) {
-        this.log(`[dry-run] Would remove ${pluralize(orphans.length, 'local file')} ${options.orphanReason}: ${orphans.join(', ')}`)
-      }
+  ): Promise<string[]> {
+    const {keep, matcher, resource, scope = ''} = options.orphans
+    const rendered = this.dryRun
+      ? undefined
+      : await Promise.all(items.map(async (item) => (await options.files(item)).map(({content, path}) => ({content: typeof content === 'string' ? Buffer.from(content) : content, path}))))
+    const extra = this.dryRun || options.extraFiles === undefined ? [] : await options.extraFiles()
+    const plan = await this.planDirectoryPull(dir, {files: rendered && [...rendered.flat(), ...extra], keep, matcher, resource, scope})
 
-      return
+    if (plan.unpushed.length > 0) {
+      this.log(`Kept ${pluralize(plan.unpushed.length, 'local file')} not on the site yet: ${plan.unpushed.join(', ')}`)
     }
 
-    await this.guardLocalChanges([dir])
+    if (this.dryRun) {
+      if (plan.guarded?.outsideGit === true) {
+        this.log(`[dry-run] Not in a Git repository (or git is missing): ${pluralize(plan.guarded.names.length, 'existing file')} ${plan.guarded.names.join(', ')}. The pull is refused if it would change or delete them. Pass --overwrite to replace them.`)
+      } else if (plan.guarded) {
+        this.log(`[dry-run] ${pluralize(plan.guarded.names.length, 'file')} with uncommitted changes: ${plan.guarded.names.join(', ')}. The pull is refused if it would change them. Commit or stash them, or pass --overwrite.`)
+      }
+
+      this.log(`[dry-run] ${options.dryRunMessage}`)
+      if (plan.orphans.length > 0) {
+        this.log(`[dry-run] Would remove ${pluralize(plan.orphans.length, 'local file')} ${options.orphanReason}: ${plan.orphans.join(', ')}`)
+      }
+
+      return plan.orphans
+    }
+
+    if (plan.refused) refusePull(plan.refused, (message) => this.error(message))
+
     if (options.alwaysCreateDir === true || items.length > 0) await mkdir(dir, {recursive: true})
+    const changed = new Map(plan.changes.map(({content, path}) => [path, content]))
+    const write = async (path: string) => {
+      const content = changed.get(path)
+      if (content === undefined) return
+      const file = join(dir, path)
+      // A path can hold '/' (a nested route, invoice-pdf/[order_id].php).
+      await mkdir(dirname(file), {recursive: true})
+      await writeFile(file, content)
+    }
 
     await withoutSpinner(async () => {
       await new Listr(
-        items.map((item) => ({
+        items.map((item, index) => ({
           // Typed by what it uses: the wrapper Listr passes depends on the renderer chosen at runtime.
           async task(_ctx: unknown, task: {output: string}) {
-            await options.write(item, dir)
+            await Promise.all((rendered?.[index] ?? []).map(async ({path}) => write(path)))
             task.output = `Pulled: ${options.title(item)}`
           },
           title: `Pull ${options.title(item)}`,
@@ -399,13 +415,22 @@ export abstract class LoopressCommand extends Command {
       ).run()
     })
 
-    await this.removeOrphanedFiles(dir, orphans, options.orphanReason)
+    await Promise.all(extra.map(async ({path}) => write(path)))
+    await Promise.all(plan.removals.map(async (path) => rm(join(dir, path), {force: true})))
+    await this.removeOrphanedFiles(dir, plan.orphans, options.orphanReason)
+    this.recordPullBaseline(resource, plan.seenKeys, scope)
     if (options.deferLastSeen !== true) await this.commitLastSeen(dir)
 
     this.log(options.pulledMessage)
+    return plan.orphans
   }
 
-  // Records the keys a pull wrote outside findPullOrphans, for commitLastSeen.
+  // The keys a pull through pullDirectory wrote, with the scope they carry, for commitLastSeen.
+  protected recordPullBaseline(resource: string, keys: Set<string>, scope: string): void {
+    this.pendingSeen.set(resource, {extraStateIds: new Set(), keys, ...(scope && {scope})})
+  }
+
+  // Records the keys a pull wrote outside pullDirectory, for commitLastSeen.
   protected recordPulledKeys(resource: string, keys: Iterable<string>): void {
     this.pendingSeen.set(resource, {extraStateIds: new Set(), keys: new Set(keys)})
   }
@@ -565,6 +590,16 @@ export abstract class LoopressCommand extends Command {
     return env
   }
 
+  // The uncommitted files by path relative to `base`, with the name Git gives them. Git reports its
+  // root as a real path, `base` may not be (a symlinked directory, a Windows 8.3 short name): both
+  // are compared once resolved.
+  private async dirtyUnder(base: string, {dirty, root}: {dirty: string[]; root?: string}): Promise<Map<string, string>> {
+    if (root === undefined || dirty.length === 0) return new Map()
+    const realBase = await realpathThroughAncestor(base)
+    const realRoot = await realpath(root).catch(() => root)
+    return new Map(dirty.map((name) => [relative(realBase, resolve(realRoot, name)).split(sep).join('/'), name]))
+  }
+
   // Outside Git nothing can bring a file back, and nothing says whether it was edited: every
   // existing file under `paths` is kept aside, and the pull is refused if it changes or deletes
   // one. A file it creates, or rewrites with the same content, never stops it.
@@ -601,6 +636,39 @@ export abstract class LoopressCommand extends Command {
     }
 
     return this.assertTyped(env)
+  }
+
+  // Reads what planPull needs for `dir`: its files, the orphan candidates, the last-seen keys and
+  // where Git stands (nothing is protected with --overwrite).
+  private async planDirectoryPull(
+    dir: string,
+    pull: {files: PlannedFile[] | undefined; keep: Set<string>; matcher: OrphanMatcher; resource: string; scope: string},
+  ): Promise<PullPlan> {
+    const base = resolve(dir)
+    const relativeToDir = (file: string) => relative(base, file).split(sep).join('/')
+    // Every file is listed (protection, orphans), only the ones the plan compares are read.
+    const listed = (await listFiles([dir])).map((file) => relativeToDir(file))
+    const onDisk = new Map<string, Uint8Array>()
+    await Promise.all((pull.files ?? []).map(async ({path}) => {
+      const content = await readOptional(join(base, path))
+      if (content !== undefined) onDisk.set(path, content)
+    }))
+    const changes = this.overwrite ? {dirty: [], status: 'clean' as const} : findLocalChanges([dir])
+    const git: PullPlanInput['git'] =
+      changes.status === 'no-git'
+        ? {names: new Map(listed.map((path) => [path, relative(process.cwd(), join(base, path))])), status: 'none'}
+        : {dirty: await this.dirtyUnder(base, changes), status: 'repo'}
+    const recorded = (await readLastSeen(resolve(process.cwd(), this.rootDir), pull.resource, this.siteConfig.name))?.keys ?? new Set<string>()
+    return planPull({
+      git,
+      keep: pull.keep,
+      keyed: await keyedFiles(dir, pull.matcher),
+      onDisk,
+      overwrite: this.overwrite,
+      scope: pull.scope,
+      seen: recorded,
+      ...(pull.files && {files: pull.files}),
+    })
   }
 
   // Order: --env, then the project's default (see getDefaultEnvironment). The project comes from
@@ -653,11 +721,7 @@ export abstract class LoopressCommand extends Command {
     }
 
     await restoreTree(guard.roots, guard.saved)
-    if (changedFiles.some(({outsideGit}) => outsideGit)) {
-      this.error(`Not in a Git repository (or git is missing), so nothing can bring back what a pull overwrites or deletes. Refusing to pull over ${pluralize(changed.length, 'existing file')}: ${changed.join(', ')}. Nothing was changed. Pass --overwrite to replace them (outside Git, every pull that brings a change needs it), or run \`git init\` to get an undo.`)
-    }
-
-    this.error(`Refusing to pull over ${pluralize(changed.length, 'file')} with uncommitted changes: ${changed.join(', ')}. Nothing was changed. Commit or stash them, or pass --overwrite to replace them.`)
+    refusePull({names: changed, outsideGit: changedFiles.some(({outsideGit}) => outsideGit)}, (message) => this.error(message))
   }
 
   private warnOnEnvironmentTypeMismatch({environmentType}: SiteCapabilities): void {
@@ -699,5 +763,27 @@ export abstract class LoopressCommand extends Command {
         return [[id, previous?.get(id) ?? value]]
       }),
     )
+  }
+}
+
+// The refusal of a pull that would change protected files, shared by the plan (pullDirectory) and
+// the write-then-undo guard the hand-written pulls still use (guardLocalChanges).
+function refusePull({names, outsideGit}: {names: string[]; outsideGit: boolean}, error: (message: string) => never): never {
+  if (outsideGit) {
+    error(`Not in a Git repository (or git is missing), so nothing can bring back what a pull overwrites or deletes. Refusing to pull over ${pluralize(names.length, 'existing file')}: ${names.join(', ')}. Nothing was changed. Pass --overwrite to replace them (outside Git, every pull that brings a change needs it), or run \`git init\` to get an undo.`)
+  }
+
+  error(`Refusing to pull over ${pluralize(names.length, 'file')} with uncommitted changes: ${names.join(', ')}. Nothing was changed. Commit or stash them, or pass --overwrite to replace them.`)
+}
+
+// The real path of `path`, or when it does not exist (its directory was deleted) of its nearest
+// existing ancestor with the missing suffix appended: Git names files by real path.
+async function realpathThroughAncestor(path: string): Promise<string> {
+  const target = resolve(path)
+  try {
+    return await realpath(target)
+  } catch {
+    const parent = dirname(target)
+    return parent === target ? target : join(await realpathThroughAncestor(parent), basename(target))
   }
 }

@@ -36,6 +36,9 @@ describe('menu pull', () => {
       const cmd = new Pull(argv, fakeOclifConfig)
       const internals = cmd as unknown as {localConfig: LoopressLocalConfig; siteConfig: EnvironmentConfig}
       internals.localConfig = {rootDir: dir}
+      // A temp directory is outside Git, where the pull plan protects every existing file: these
+      // tests are about the orphans, the guard has its own (test/core/pull-plan*.test.ts).
+      Object.assign(internals, {overwrite: true})
       internals.siteConfig = makeEnv('production', 'https://acme.com')
       const logs = silenceLogs(cmd)
       const get = vi.fn().mockImplementation(async (path: string) => {

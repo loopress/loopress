@@ -6,7 +6,7 @@ import pMap from 'p-map'
 import {LoopressCommand} from '../../lib/base.js'
 import {basenameKey} from '../../lib/find-orphaned-files.js'
 import {ACF_VOLATILE_KEYS, normalizeAcf, omit} from '../../lib/resource-state.js'
-import {asRecord, writeJsonFile} from '../../lib/write-json-file.js'
+import {asRecord, jsonFileContent} from '../../lib/write-json-file.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey} from '../../utils/acf-format.js'
 
 type AcfPullResult = {path: string; status: 'dry-run' | 'success'; types: AcfObjectType[]}
@@ -53,23 +53,20 @@ export default class Pull extends LoopressCommand {
     // Every file in a type's subdirectory is unambiguously `<key>.json`: `key` is the stable
     // identity ACF itself already uses (see its own Local JSON mechanism), no numeric-id/slug
     // filename convention like snippets.
-    const orphans = await this.findPullOrphans('acf', dir, new Set(withKey.map(({key}) => key)), {
-      extensions: ['.json'],
-      key: basenameKey,
-    }, `${type}/`)
-
-    await this.pullDirectory(dir, withKey, orphans, {
+    await this.pullDirectory(dir, withKey, {
       dryRunMessage: `Would pull ${withKey.length} ${type} to ${dir}`,
-      orphanReason: `in ${dir} no longer present on WordPress`,
-      pulledMessage: `Pulled ${withKey.length} ${type} to ${dir}`,
-      title: ({key}) => key,
       // A file that ACF would store as the site has it (defaults filled in) keeps its bytes.
-      write: async ({key, object}, writeDir) => {
-        await writeJsonFile(join(writeDir, `${key}.json`), object, async (existing) => {
+      files: async ({key, object}) => [{
+        content: await jsonFileContent(join(dir, `${key}.json`), object, async (existing) => {
           const [normalized] = await normalizeAcf(this.wp, type, [asRecord(existing)])
           return normalized !== undefined && isDeepStrictEqual(omit(normalized, ACF_VOLATILE_KEYS), omit(object, ACF_VOLATILE_KEYS))
-        })
-      },
+        }),
+        path: `${key}.json`,
+      }],
+      orphanReason: `in ${dir} no longer present on WordPress`,
+      orphans: {keep: new Set(withKey.map(({key}) => key)), matcher: {extensions: ['.json'], key: basenameKey}, resource: 'acf', scope: `${type}/`},
+      pulledMessage: `Pulled ${withKey.length} ${type} to ${dir}`,
+      title: ({key}) => key,
     })
 
     if (this.dryRun) return

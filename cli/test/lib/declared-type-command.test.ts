@@ -55,6 +55,9 @@ function make<T extends AnyCommand>(
   const logs = silenceLogs(cmd as never)
   const internals = cmd as unknown as Internals
   internals.dryRun = dryRun
+  // A temp directory is outside Git, where the pull plan protects every existing file: these
+  // tests are about the orphans, the guard has its own (test/core/pull-plan*.test.ts).
+  Object.assign(internals, {overwrite: true})
   internals.yes = yes
   internals.localConfig = {}
   internals.siteConfig = makeEnv('staging', 'https://acme.com')
