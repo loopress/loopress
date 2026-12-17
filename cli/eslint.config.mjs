@@ -118,6 +118,24 @@ export default defineConfig([
       'unicorn/require-array-sort-compare': 'error',
     },
   },
+  {
+    // The cloud is an adapter reached through one module (principles 3 and 8): lib/cloud.ts for a
+    // report sent after a command's own work, plus the few places that are the cloud by nature.
+    files: ['src/**/*.ts'],
+    ignores: ['src/lib/cloud.ts', 'src/commands/plugin/audit.ts', 'src/commands/project/link.ts', 'src/hooks/prerun.ts', 'src/hooks/finally.ts'],
+    rules: {
+      'import-x/no-restricted-paths': [
+        'error',
+        {
+          zones: ['account-token', 'api-client', 'cloud-budget', 'unlinked-report', 'telemetry-consent', 'sentry'].map((name) => ({
+            from: `./src/lib/${name}.ts`,
+            message: 'Reach the cloud through lib/cloud.ts (sendCloudReport), see eslint.config.mjs.',
+            target: './src/**/*.ts',
+          })),
+        },
+      ],
+    },
+  },
   // Reviewed exceptions. No eslint-disable comment in the code: a rule that does not fit some
   // code is turned off here, for the fewest files, saying why.
   {

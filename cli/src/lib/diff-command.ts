@@ -1,5 +1,4 @@
 import {Args, Flags, ux} from '@oclif/core'
-import got from 'got'
 import {join, resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
@@ -7,16 +6,13 @@ import pMap from 'p-map'
 import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../utils/api-namespace.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
-import {resolveAccountToken} from './account-token.js'
-import {API_URL} from './api-client.js'
 import {LoopressCommand} from './base.js'
 import {type MissingIntegration} from './capabilities.js'
-import {withCloudBudget} from './cloud-budget.js'
+import {sendCloudReport} from './cloud.js'
 import {compareStates, isEmptyDiff, type ResourceState, type StateChange, type StateDiff} from './diff-state.js'
 import {hasExclusions, isExcluded, withoutExclusions} from './exclude.js'
 import {errorMessage} from './narrow.js'
 import {composerLocalState, composerRemoteState, getResourceStateProvider, normalizeComposerState, type ResourceStateProvider} from './resource-state.js'
-import {warnIfUnlinked} from './unlinked-report.js'
 import {SITE_REQUEST_CONCURRENCY, WpClient} from './wp-client.js'
 
 const c = ux.colorize
@@ -218,21 +214,12 @@ export abstract class DiffCommand extends LoopressCommand {
     let status = result.drift ? 'drift' : 'clean'
     if (inconclusive) status = 'inconclusive'
 
-    try {
-      const token = resolveAccountToken()
-      if (!token) return
-
-      await withCloudBudget((timeoutMs) =>
-        got.post(`${API_URL}/drift-reports`, {
-          headers: {Authorization: `Bearer ${token}`},
-          json: {exitCode: process.exitCode ?? 0, items, status, url: this.siteConfig.url},
-          timeout: {request: timeoutMs},
-        }),
-      )
-    } catch (error) {
-      warnIfUnlinked(error, this.siteConfig.url)
-      // non-blocking: reporting must never change the diff's outcome
-    }
+    await sendCloudReport({
+      // reporting must never change the diff's outcome
+      body: () => ({exitCode: process.exitCode ?? 0, items, status, url: this.siteConfig.url}),
+      path: '/drift-reports',
+      siteUrl: this.siteConfig.url,
+    })
   }
 
   protected resolveSides(against: string | undefined): DiffSides {
