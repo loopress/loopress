@@ -1,6 +1,6 @@
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join, sep} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {configManager} from '../../src/config/project-config.manager.js'
@@ -154,7 +154,7 @@ describe('validateLocal', () => {
 
     const result = await validateLocal(dir)
 
-    const reported = result.problems.map((problem) => Object.entries(dirs).find(([, folder]) => problem.file.includes(`/${folder}/`))?.[0])
+    const reported = result.problems.map((problem) => Object.entries(dirs).find(([, folder]) => problem.file.includes(join(dir, folder) + sep))?.[0])
     const expected = RESOURCE_IDS.filter((id) => Object.keys(dirs).includes(id))
     expect(reported).toEqual(expected)
   })
