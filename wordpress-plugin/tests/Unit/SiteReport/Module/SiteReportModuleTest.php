@@ -7,6 +7,7 @@ namespace Loopress\Tests\Unit\SiteReport\Module;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\SiteReport\Module\SiteReportModule;
+use Loopress\SiteReport\RestApi\SiteTokenController;
 use Loopress\SiteReport\SiteToken;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +34,7 @@ class SiteReportModuleTest extends TestCase
         Functions\expect('add_action')->once()->with('rest_api_init', \Mockery::type(\Closure::class));
         Functions\expect('add_action')->once()->with(SiteReportModule::CRON_HOOK, [SiteReportModule::class, 'report']);
 
-        (new SiteReportModule())->boot();
+        (new SiteReportModule(new SiteTokenController()))->boot();
         $this->addToAssertionCount(1);
     }
 

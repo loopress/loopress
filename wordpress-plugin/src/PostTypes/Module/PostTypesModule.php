@@ -16,19 +16,13 @@ use Loopress\PostTypes\Service\TaxonomyService;
 // (`lps role`) declared as JSON files.
 final readonly class PostTypesModule implements Module
 {
-    private PostTypeService $postTypes;
-    private TaxonomyService $taxonomies;
-    private PostMetaService $postMeta;
-    private RoleService $roles;
-
     /** @psalm-api built by the DI container */
-    public function __construct()
-    {
-        $this->postTypes  = new PostTypeService();
-        $this->taxonomies = new TaxonomyService();
-        $this->postMeta   = new PostMetaService();
-        $this->roles      = new RoleService();
-    }
+    public function __construct(
+        private PostTypeService $postTypes,
+        private TaxonomyService $taxonomies,
+        private PostMetaService $postMeta,
+        private RoleService $roles,
+    ) {}
 
     public function boot(): void
     {
@@ -61,6 +55,7 @@ final readonly class PostTypesModule implements Module
             $this->roles->registerOn(wp_roles());
         }
         add_filter('pre_update_option', [$this->roles, 'keepOutOfDatabase'], 10, 2);
+        // One controller per service, told its route and label: built here, not by the container.
         add_action('rest_api_init', function (): void {
             (new DeclaredTypesController($this->postTypes, 'post-types', 'Post type'))->register_routes();
             (new DeclaredTypesController($this->taxonomies, 'taxonomies', 'Taxonomy'))->register_routes();

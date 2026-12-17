@@ -17,6 +17,7 @@ final readonly class ComposerModule implements Module
     /** @psalm-api built by the DI container */
     public function __construct(
         private ComposerService $service,
+        private ComposerController $controller,
         private ?string $autoloadError,
     ) {}
 
@@ -30,7 +31,7 @@ final readonly class ComposerModule implements Module
             'composer:push'      => ['label' => 'Composer packages', 'routes' => self::COMPOSER_JSON_ROUTES],
         ]);
 
-        add_action('rest_api_init', fn() => (new ComposerController($this->service))->register_routes());
+        add_action('rest_api_init', fn() => $this->controller->register_routes());
 
         // The shared AdminPageModule never references this module: it announces its
         // autoload health through this filter instead.

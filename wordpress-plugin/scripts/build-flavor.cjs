@@ -14,7 +14,7 @@ const root = path.resolve(__dirname, '..')
 
 // Single source of truth for which src/ features are Full-only: parsed out of the
 // LOOPRESS_FULL_START/END block in loopress.php (the `foreach (['Dependencies', ...])`
-// array US-5 introduced) instead of being duplicated here by hand, so the two can never
+// array) instead of being duplicated here by hand, so the two can never
 // drift out of sync. loopress.php has more than one LOOPRESS_FULL_START/END block (the
 // activation hook has its own), so this matches every block and picks the one with the
 // feature-bootstrap foreach rather than assuming it's the first.

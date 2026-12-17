@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Loopress\Contract;
 
 /**
- * Uniform contract for the Full features (Dependencies, Update, Snippets): each one
- * contributes its own PHP-DI wiring and the list of Module classes it wants booted,
- * instead of imperatively building and returning Module instances itself.
+ * One per feature, Light and Full alike (`<Feature>/Feature.php`): the PHP-DI definitions
+ * autowiring can't guess, and the Module classes to boot. Light features are listed in
+ * Plugin.php, Full ones in the LOOPRESS_FULL_START block of loopress.php.
  */
 interface FeatureProvider
 {

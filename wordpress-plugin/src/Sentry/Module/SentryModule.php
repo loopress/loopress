@@ -30,13 +30,16 @@ use Sentry\Stacktrace;
  * before_send drop events afterward, otherwise the SDK would still be reaching out to Sentry
  * before any consent was given.
  */
-final class SentryModule implements Module
+final readonly class SentryModule implements Module
 {
     private const DSN = 'https://3e9a6e7e6b46c9989465833cf2605581@o4511586904309760.ingest.de.sentry.io/4511791253487696';
 
+    /** @psalm-api built by the DI container */
+    public function __construct(private SentryConsentController $controller) {}
+
     public function boot(): void
     {
-        add_action('rest_api_init', fn() => (new SentryConsentController())->register_routes());
+        add_action('rest_api_init', fn() => $this->controller->register_routes());
         // Read just below, on every request.
         add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [Consent::OPTION => Consent::UNDECIDED]);
 

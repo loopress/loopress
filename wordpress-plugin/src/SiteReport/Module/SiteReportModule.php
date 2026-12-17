@@ -13,16 +13,20 @@ use Loopress\SiteReport\SiteToken;
  * Registers the settings route and the twice-daily report. The event is scheduled when a token
  * is saved and cleared on disconnect, so boot never reads the (not autoloaded) token option.
  */
-final class SiteReportModule implements Module
+final readonly class SiteReportModule implements Module
 {
     public const CRON_HOOK = 'loopress_site_report';
 
+    /** @psalm-api built by the DI container */
+    public function __construct(private SiteTokenController $controller) {}
+
     public function boot(): void
     {
-        add_action('rest_api_init', fn() => (new SiteTokenController())->register_routes());
+        add_action('rest_api_init', fn() => $this->controller->register_routes());
         add_action(self::CRON_HOOK, [self::class, 'report']);
     }
 
+    /** Static: a cron callback, run without the container. */
     public static function report(): void
     {
         $token = SiteToken::get();

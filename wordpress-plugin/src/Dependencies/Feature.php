@@ -38,8 +38,7 @@ final class Feature implements FeatureProvider
             ComposerModule::class => autowire()->constructorParameter('autoloadError', get(self::AUTOLOAD_ERROR)),
 
             // PackagistClient takes a bare ClientInterface, which PHP-DI can't autowire on its
-            // own (it's an interface); this gives it a WpHttpClient configured with the same
-            // 10s timeout the direct wp_remote_get() call used before US-18.
+            // own (it's an interface); this gives it a WpHttpClient with a 10s timeout.
             self::HTTP_CLIENT => factory(static fn(): WpHttpClient => new WpHttpClient(10)),
             PackagistClient::class => autowire()->constructorParameter('httpClient', get(self::HTTP_CLIENT)),
             ComposerService::class => autowire()->constructorParameter('httpClient', get(self::HTTP_CLIENT)),

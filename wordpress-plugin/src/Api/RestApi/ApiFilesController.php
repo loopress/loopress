@@ -58,8 +58,8 @@ final class ApiFilesController extends AbstractFilesController
     }
 
     // Flags a route whose permission is open: `#[Permission(public: true)]` on the class or a
-    // verb method means the route runs for anyone on the internet, with no authentication
-    // (F1). Detected lexically from the source, see PermissionScanner for the blind spots.
+    // verb method means the route runs for anyone on the internet, with no authentication.
+    // Detected lexically from the source, see PermissionScanner for the blind spots.
     // Hooks have no permission concept, so HookFilesController does not override this.
     /**
      * @param array<string, mixed> $entry

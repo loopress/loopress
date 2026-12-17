@@ -70,7 +70,7 @@ class AcfService
 
     /**
      * @param array<string, mixed> $data
-     * @param string|null $expectedRevision When given, the write is refused (#234) unless it
+     * @param string|null $expectedRevision When given, the write is refused unless it
      *        still matches the object's current exported revision, i.e. nothing else changed it
      *        since the caller last read it via get(). A genuinely new object (no post found by
      *        `key` yet) has a null current revision, so an $expectedRevision given for one is
@@ -100,7 +100,7 @@ class AcfService
         // Field labels, instructions, choices and a Message field's content are rendered
         // (largely un-escaped) in the block editor for every user who opens a post using this
         // group: strip active content from every string in the import payload so a pushed
-        // `<script>`/`onerror=` there can't execute in an admin session (F12). `key`/`ID` and
+        // `<script>`/`onerror=` there can't execute in an admin session. `key`/`ID` and
         // other identifiers carry no active content, so they pass through unchanged.
         // wp_slash(): ACF saves the object and each field through functions that wp_unslash()
         // their input, so an unslashed payload loses a level of backslashes on every push
@@ -108,7 +108,7 @@ class AcfService
         $imported = acf_import_internal_post_type(wp_slash(SyncSanitizer::deepArray($data)), $postType);
 
         // get() re-reads the just-imported object so the response reflects ACF's own
-        // server-computed fields (e.g. `modified`), same as before this existed; the fallback
+        // server-computed fields (e.g. `modified`); the fallback
         // below only fires if that re-read can't find it (unexpected, but not this method's
         // concern to diagnose), and still needs its own revision computed the same way get()
         // would, so a caller can't tell the two paths apart from the shape of the response.

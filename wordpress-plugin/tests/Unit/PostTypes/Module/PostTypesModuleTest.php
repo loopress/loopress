@@ -8,7 +8,10 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Infrastructure\AutoloadedOptions;
 use Loopress\PostTypes\Module\PostTypesModule;
+use Loopress\PostTypes\Service\PostMetaService;
 use Loopress\PostTypes\Service\PostTypeService;
+use Loopress\PostTypes\Service\RoleService;
+use Loopress\PostTypes\Service\TaxonomyService;
 use Loopress\Tests\Unit\RecordsHooks;
 use PHPUnit\Framework\TestCase;
 
@@ -22,7 +25,7 @@ class PostTypesModuleTest extends TestCase
         Monkey\setUp();
         Functions\when('did_action')->justReturn(0);
         $this->recordFilters(AutoloadedOptions::FILTER);
-        (new PostTypesModule())->boot();
+        (new PostTypesModule(new PostTypeService(), new TaxonomyService(), new PostMetaService(), new RoleService()))->boot();
     }
 
     protected function tearDown(): void

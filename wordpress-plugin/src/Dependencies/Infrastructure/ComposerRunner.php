@@ -133,7 +133,7 @@ class ComposerRunner
         // Never run Composer scripts or event handlers. A dependency's post-install / post-update
         // hook, or a transitive composer-plugin, must not get code execution on the server just
         // because a package was installed. The plugin's own composer.json defines no scripts;
-        // this is defence in depth for the sync / require paths (F17, F22).
+        // this is defence in depth for the sync / require paths.
         $inputDef['--no-scripts']     = true;
         // No Composer plugin ever runs on the server: wordpress-plugin/theme/muplugin packages are
         // placed by WordPressPackageInstaller, registered on the Composer instance itself.

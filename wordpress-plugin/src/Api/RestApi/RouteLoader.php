@@ -62,9 +62,8 @@ final class RouteLoader extends AbstractFileLoader
     protected function prepare(): void
     {
         // Repairs the anti-listing index.php regardless of how api/*.php files actually got
-        // onto the filesystem: ApiDirectory::ensureExists() previously only ran from
-        // ApiFilesController::push_file(), so a Git-based deployment (rsync, a deploy hook)
-        // that never called lps api push never got this file at all.
+        // onto the filesystem: a Git-based deployment (rsync, a deploy hook) never calls
+        // ApiFilesController::push_file().
         $this->directory->ensureExists();
 
         // Deliberate, not incidental: without this, a route file's `use` of the developer's
@@ -215,7 +214,7 @@ final class RouteLoader extends AbstractFileLoader
     // class already wraps for the same reason: an uncaught \Throwable from user code running
     // at dispatch, not at registration inside loadFile()'s try/catch, would 500/fatal this one
     // request instead of the route returning a clean error. get()/post()/etc. is exactly that
-    // same category of dispatch-time user code, just not previously wrapped.
+    // same category of dispatch-time user code.
     /** @return callable(WP_REST_Request): mixed */
     private function wrapVerbCallback(object $instance, string $method): callable
     {

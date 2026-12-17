@@ -64,8 +64,8 @@ final class ClassScanner
     // body) that would EXECUTE when the file is require()d by RouteLoader/HookLoader at boot.
     // The one-class-per-file check counts classes but says nothing about what else the file
     // does: a file with `system($_GET['c']);` next to its class still declares exactly one
-    // class, yet that call runs on every REST request the loader boots for (LP-SEC, verified
-    // live: stray top-level output corrupts every /wp-json/ response). Only declarations and
+    // class, yet that call runs on every REST request the loader boots for, and
+    // stray top-level output corrupts every /wp-json/ response. Only declarations and
     // imports are allowed at the top level (namespace, use, const, attributes, and the
     // class/interface/trait/enum declaration itself (a function would be declared globally: a redeclare fatal no try/catch sees)); anything else is a side effect.
     // Returns a short description of the first offending token (for the error message), or null

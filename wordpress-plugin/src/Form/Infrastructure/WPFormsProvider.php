@@ -129,8 +129,7 @@ final class WPFormsProvider implements FormProvider
      * A pushed form's `settings.notifications` / `settings.confirmations` are stored verbatim
      * into post_content and drive where every submission is emailed and what the submitter
      * sees. A leaked token could point notifications at an attacker inbox with a spoofed
-     * sender and a `{all_fields}` body (an authenticated exfil + spam relay, confirmed in the
-     * pentest), so overwriting either section is opt-in: the request must carry
+     * sender and a `{all_fields}` body (an authenticated exfil + spam relay), so overwriting either section is opt-in: the request must carry
      * `"allowNotifications": true`. Without it, the section on the server is kept (or, on
      * create, dropped so WPForms adds its own default). With it, recipients and senders are
      * validated and message bodies are stripped of active content.

@@ -16,8 +16,16 @@ use Loopress\PostTypes\RestApi\DeclaredTypesController;
 
 // Static pages (`lps page`), block patterns (`lps pattern`, through the declared types routes),
 // and the Loopress child theme: templates, parts and CSS (`lps theme child`). Full only.
-final class PagesModule implements Module
+final readonly class PagesModule implements Module
 {
+    /** @psalm-api built by the DI container */
+    public function __construct(
+        private PatternService $patterns,
+        private PagesController $pagesController,
+        private PageFilters $pageFilters,
+        private ChildThemeStyles $childThemeStyles,
+    ) {}
+
     public function boot(): void
     {
         // Push log entries reported by this feature's `lps` command (the shared Pushes module
@@ -28,12 +36,14 @@ final class PagesModule implements Module
             'pattern:push'        => ['label' => 'Patterns', 'routes' => ['/patterns']],
         ]);
 
-        $patterns = new PatternService();
-        add_action('init', [$patterns, 'register'], 20);
+        add_action('init', [$this->patterns, 'register'], 20);
         add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [PatternService::OPTION => []]);
-        add_action('rest_api_init', static fn() => (new DeclaredTypesController($patterns, 'patterns', 'Pattern'))->register_routes());
+        // Told its route and label, so built here rather than by the container.
+        add_action('rest_api_init', fn() => (new DeclaredTypesController($this->patterns, 'patterns', 'Pattern'))->register_routes());
 
-        add_action('rest_api_init', fn() => (new PagesController())->register_routes());
+        add_action('rest_api_init', fn() => $this->pagesController->register_routes());
+        // Built when used, not by the container: its constructor reads get_theme_root(), which a
+        // theme may filter after plugins_loaded.
         add_action('rest_api_init', fn() => (new ChildThemeController())->register_routes());
         // Read by the shared Capabilities module through this filter, never referenced from there.
         add_filter('loopress_capabilities', static function (array $capabilities): array {
@@ -41,7 +51,7 @@ final class PagesModule implements Module
 
             return $capabilities;
         });
-        (new PageFilters())->register();
-        (new ChildThemeStyles())->register();
+        $this->pageFilters->register();
+        $this->childThemeStyles->register();
     }
 }
