@@ -9,7 +9,7 @@ import {
   parseLocation,
   parseType,
   stripPhpOpeningTag,
-} from '../../src/utils/snippet-format.js'
+} from '../../../src/resources/snippet/format.js'
 
 describe('snippet-format', () => {
   describe('parseType', () => {

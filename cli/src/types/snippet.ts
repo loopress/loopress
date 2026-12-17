@@ -1,4 +1,4 @@
-import {type SnippetInsertMethod, type SnippetLocation, type SnippetType} from '../utils/snippet-format.js'
+import {type SnippetInsertMethod, type SnippetLocation, type SnippetType} from '../resources/snippet/format.js'
 
 export type Snippet = {
   active: boolean

@@ -1,3 +1,4 @@
+import {SNIPPET} from '../resources/index.js'
 import {type ResourceDirKind} from '../utils/resource-dirs.js'
 import {isNotFoundError, type WpClient} from './wp-client.js'
 
@@ -142,7 +143,7 @@ export function integrationFix(missing: MissingIntegration, declared: string[]):
 // The command topics that act on one kind of resource the site may be unable to hold
 // (`lps hook push`, `lps acf list`...), so they can say so instead of surfacing the 404. `publish`
 // goes through the console, not the site. `scf` is the alias of `acf`.
-const TOPIC_KINDS: Record<string, ResourceDirKind> = {acf: 'acf', block: 'block', form: 'form', hook: 'hooks', page: 'page', pattern: 'pattern', route: 'route', scf: 'acf', snippet: 'snippets'}
+const TOPIC_KINDS: Record<string, ResourceDirKind> = {acf: 'acf', block: 'block', form: 'form', hook: 'hooks', page: 'page', pattern: 'pattern', route: 'route', scf: 'acf', [SNIPPET.id]: SNIPPET.directory.kind}
 
 export function commandResourceKind(commandId: string | undefined): ResourceDirKind | undefined {
   const [topic, action] = (commandId ?? '').split(':', 2)

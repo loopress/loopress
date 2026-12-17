@@ -3,7 +3,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Rm from '../../../src/commands/snippet/rm.js'
 import {isInteractive} from '../../../src/lib/interactive.js'
-import {SNIPPETS_ENDPOINT} from '../../../src/utils/snippet-format.js'
+import {SNIPPETS_ENDPOINT} from '../../../src/resources/snippet/format.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 

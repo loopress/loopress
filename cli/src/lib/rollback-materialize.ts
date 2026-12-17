@@ -3,53 +3,17 @@ import {dirname, join} from 'node:path'
 import pMap from 'p-map'
 import {z} from 'zod'
 
+import {RESOURCE_BEHAVIORS} from '../resources/behaviors.js'
 import {getAcfKey} from '../utils/acf-format.js'
 import {writeBlock} from '../utils/block-format.js'
 import {CPT_SPEC, type DeclaredTypeSpec, fileExtension, formatDeclaredFile, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
 import {getFormId, getFormTitle} from '../utils/form-format.js'
-import {getMenuSlug} from '../utils/menu-format.js'
 import {defaultReadonlyFor, type LocalOption, optionFileName} from '../utils/option-format.js'
-import {buildMetaFile, buildSnippetFile, type NormalizedSnippet, normalizeSnippet, type SnippetType} from '../utils/snippet-format.js'
 import {themeStylesFileName} from '../utils/theme-styles-format.js'
 import {toSlug} from '../utils/to-slug.js'
-import {isRecord} from './narrow.js'
-
-const SNIPPET_EXTENSIONS: Record<SnippetType, string> = {css: 'css', html: 'html', js: 'js', php: 'php', text: 'txt'}
-
-type Materializer = (id: string, value: unknown, dir: string) => Promise<void>
-
-async function writeJson(path: string, value: unknown): Promise<void> {
-  await mkdir(dirname(path), {recursive: true})
-  await writeFile(path, JSON.stringify(value, null, 2) + '\n')
-}
-
-// id: the snapshot's map key, a numeric WordPress id (snapshots only ever come from
-// `provider.remote()`, which never produces the "local:<file>" placeholder ids a not-yet-pushed
-// local file gets, see resource-state.ts). value: the canonical snippet fields resource-state.ts
-// compares (no `id`, no `description`, `code` with its `<?php` tag already stripped), exactly
-// what `normalizeSnippet` + `stripPhpOpeningTag` produce, so it plugs straight into the same
-// `buildSnippetFile`/`buildMetaFile` pair `snippet pull` uses to write files.
-// A snapshot entry that should be an object: anything else is a corrupted snapshot file.
-function snapshotRecord(id: string, value: unknown): Record<string, unknown> {
-  if (!isRecord(value)) throw new Error(`Snapshot entry "${id}" is not an object.`)
-  return value
-}
+import {type Materializer, snapshotRecord, writeJson} from './snapshot-files.js'
 
 const SNAPSHOT_OPTION = z.object({autoload: z.string(), value: z.unknown()})
-
-async function snippet(id: string, value: unknown, dir: string): Promise<void> {
-  const data = snapshotRecord(id, value)
-  // normalizeSnippet would coerce it, writing a corrupted entry's code over the live snippet.
-  if (typeof data.code !== 'string') throw new Error(`Snapshot entry "${id}" has a non-string "code".`)
-  // normalizeSnippet is idempotent on its own output, so it narrows `data` without changing it.
-  const normalized: NormalizedSnippet = {...normalizeSnippet(data), id: Number(id)}
-  const ext = SNIPPET_EXTENSIONS[normalized.type]
-  const base = `${normalized.id}-${toSlug(normalized.name)}`
-
-  await mkdir(dir, {recursive: true})
-  await writeFile(join(dir, `${base}.${ext}`), buildSnippetFile(normalized))
-  await writeFile(join(dir, `${base}.json`), buildMetaFile(normalized))
-}
 
 // value is the whole form JSON (minus `modified`/`modified_gmt`), the same shape `form pull`
 // writes verbatim; `form push` re-sends it as-is.
@@ -83,18 +47,6 @@ async function block(id: string, value: unknown, dir: string): Promise<void> {
   await writeBlock(dir, {files: Object.fromEntries(Object.entries(files).map(([name, content]) => [name, String(content)])), slug: id})
 }
 
-// ids are 'menu-locations' or `menu/<slug>` (see resource-state.ts's menuProvider).
-async function menu(id: string, value: unknown, dir: string): Promise<void> {
-  if (id === 'menu-locations') {
-    await writeJson(join(dir, 'menu-locations.json'), value)
-    return
-  }
-
-  const data = snapshotRecord(id, value)
-  const slug = getMenuSlug(data) ?? id.slice('menu/'.length)
-  await writeJson(join(dir, `${slug}.json`), data)
-}
-
 // `value` is `{autoload, value}` (resource-state.ts's optionsProvider deliberately drops
 // `readonly`: it's a local policy flag with no WordPress counterpart). Restoring it as writable
 // by default would silently lift that protection for a rollback that happens to include a
@@ -126,12 +78,12 @@ const MATERIALIZERS: Record<string, Materializer> = {
   cpt: declaredType(CPT_SPEC),
   form,
   hook: phpFile,
-  menu,
+  menu: RESOURCE_BEHAVIORS.menu.rollback,
   meta: declaredType(META_SPEC),
   option,
   pattern: declaredType(PATTERN_SPEC),
   role: declaredType(ROLE_SPEC),
-  snippet,
+  snippet: RESOURCE_BEHAVIORS.snippet.rollback,
   taxonomy: declaredType(TAXONOMY_SPEC),
   'theme-style': themeStyles,
 }

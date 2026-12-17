@@ -231,7 +231,7 @@ export function resourceRollbackCommand(
       try {
         await materializeSnapshot(resource, stateToRestore, tmpDir)
         // tmpDir is positional (the same [PATH] arg every resource push command takes, see e.g.
-        // commands/snippet/push.ts's `static args`), not a --path flag. --env/--yes: the
+        // resources/snippet/push.ts's `static args`), not a --path flag. --env/--yes: the
         // production guard and the drift confirmation above already covered what the delegated
         // push's own guard would ask again, same reasoning as the top-level `lps push`
         // delegating to each resource's push command in commands/push.ts. --overwrite: the drift
