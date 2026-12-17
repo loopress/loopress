@@ -8,7 +8,7 @@ const CLOUD_REPORTS_NOTICE =
   'Logging in lets the CLI send deployment records (target URL, status, command, Git commit), drift reports ' +
   '(target URL, status, the names of what differs) and plugin audit reports (plugin slugs, versions, advisories), ' +
   'for sites linked to Loopress only (`lps project link`). Never credentials or content. ' +
-  'To stop, run `lps logout` and unset LOOPRESS_ACCOUNT_TOKEN.'
+  'To stop, run `lps logout` and unset LOOPRESS_ACCOUNT_TOKEN and LOOPRESS_TOKEN.'
 
 const CONSOLE_URL = 'https://console.loopress.dev'
 
