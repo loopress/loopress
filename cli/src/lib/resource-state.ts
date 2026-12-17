@@ -37,11 +37,11 @@ import {loadFiles} from './load-files.js'
 import {errorCode, isRecord} from './narrow.js'
 import {isApplicative404, isNotFoundError, SITE_REQUEST_CONCURRENCY, type WpClient} from './wp-client.js'
 
+export {omit} from './json-state.js'
+
 // The provider type lives in resource-state-provider.ts, a module with no runtime import, so a
 // resource's state.ts can name it without loading this registry (see ARCHITECTURE.md).
 export type {ResourceStateProvider} from './resource-state-provider.js'
-
-export {omit}
 
 // ACF's export JSON carries `modified` (a unix timestamp bumped on every save in wp-admin).
 export const ACF_VOLATILE_KEYS = ['modified'] as const
