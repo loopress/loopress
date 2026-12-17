@@ -9,6 +9,7 @@ import Diff from '../../src/commands/diff.js'
 import {authManager} from '../../src/config/auth.manager.js'
 import {configManager} from '../../src/config/project-config.manager.js'
 import {isRecord} from '../../src/lib/narrow.js'
+import {RESOURCE_IDS} from '../../src/lib/resource-selection.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
 import {makeCapabilities, makeLightCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
@@ -113,6 +114,19 @@ describe('diff', () => {
   afterEach(() => {
     rmSync(dir, {force: true, recursive: true})
     process.exitCode = 0
+  })
+
+  it('reports its resources in the push order, RESOURCE_IDS', async () => {
+    useEveryResource()
+    const {cmd} = make([], baselineGet())
+
+    const result = await cmd.run()
+
+    const keys = Object.keys(result.resources)
+    expect(keys.length).toBeGreaterThan(5)
+    // `api-namespace` is the route's own setting, reported right after it.
+    expect(keys.filter((key) => key !== 'api-namespace')).toEqual(RESOURCE_IDS.filter((id) => keys.includes(id)))
+    expect(keys.indexOf('api-namespace')).toBe(keys.indexOf('route') + 1)
   })
 
   it('reports no drift when every resource matches', async () => {

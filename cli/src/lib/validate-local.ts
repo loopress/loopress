@@ -1,6 +1,5 @@
 import {readdir, readFile} from 'node:fs/promises'
 import {basename, join, relative, sep} from 'node:path'
-import pMap from 'p-map'
 import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
@@ -31,10 +30,6 @@ export type ValidateResult = {
   // Worth a look but push-ready: an exclude glob matching no file.
   warnings: Problem[]
 }
-
-// Directories holding one JSON document per resource. Snippets (code file plus JSON sidecar)
-// and api routes (`.php`, not JSON) are checked separately, options too (a stricter shape).
-const JSON_RESOURCE_DIRS = ['acfDir', 'formDir'] as const
 
 const DEFAULT_DIR = {
   acfDir: 'acf',
@@ -75,32 +70,12 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
 
   checked += await checkComposerJson(cwd, problems)
 
-  // In order, so the problems come out in directory order.
-  const counts = await pMap(JSON_RESOURCE_DIRS, (key) => checkJsonDir(resolve(key), problems), {concurrency: 1})
-  checked += counts.reduce((sum, count) => sum + count, 0)
-
-  // `menu-locations.json` sits in the menus directory and is not a menu.
-  checked += await checkJsonDir(resolve('menuDir'), problems, (raw, filePath) => {
-    if (basename(filePath) === 'menu-locations.json') return
-    const problem = fileProblem(menuFileProblem, raw)
-    if (problem !== null) throw new Error(problem)
-  })
-  checked += await checkJsonDir(resolve('themeStyleDir'), problems, (raw, filePath) => {
-    if (!filePath.endsWith(THEME_STYLES_FILE_SUFFIX)) return
-    const problem = fileProblem(globalStylesFileProblem, raw)
-    if (problem !== null) throw new Error(problem)
-  })
-
-  // Same reader `option push` uses: a file missing "name", "autoload" or "value" is skipped
-  // there with a warning, so it's a problem here.
-  checked += await checkJsonDir(resolve('optionDir'), problems, parseLocalOption)
+  // Problems come out in the push order (RESOURCE_IDS), so keep the checks in that order.
   checked += await checkJsonDir(resolve('cptDir'), problems, declaredFileChecker(CPT_SPEC))
   checked += await checkJsonDir(resolve('taxonomyDir'), problems, declaredFileChecker(TAXONOMY_SPEC))
   checked += await checkJsonDir(resolve('metaDir'), problems, declaredFileChecker(META_SPEC))
   checked += await checkJsonDir(resolve('roleDir'), problems, declaredFileChecker(ROLE_SPEC))
-  checked += await checkPatterns(resolve('patternDir'), problems)
-
-  checked += await checkSnippets(resolve('snippetDir'), problems)
+  checked += await checkJsonDir(resolve('acfDir'), problems)
   checked += await checkPhpDir(join(cwd, rootDir, resolveRouteDir(localConfig, rootDir, cwd)), problems, 'REST route file is empty', API_FILES_RESOURCE)
   checked += await checkPhpDir(resolve('hookDir'), problems, 'Hook file is empty', HOOK_FILES_RESOURCE)
 
@@ -108,13 +83,34 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   checked += blocks.blocks.length
   problems.push(...blocks.problems)
 
-  const pages = await readLocalPages(resolve('pageDir'))
-  checked += pages.pages.length + pages.problems.length
-  problems.push(...pages.problems)
+  checked += await checkJsonDir(resolve('formDir'), problems)
+  checked += await checkPatterns(resolve('patternDir'), problems)
 
   const templates = await readLocalTemplates(resolve('templateDir'), resolve('partDir'))
   checked += templates.templates.length + templates.parts.length + templates.problems.length
   problems.push(...templates.problems)
+
+  checked += await checkJsonDir(resolve('themeStyleDir'), problems, (raw, filePath) => {
+    if (!filePath.endsWith(THEME_STYLES_FILE_SUFFIX)) return
+    const problem = fileProblem(globalStylesFileProblem, raw)
+    if (problem !== null) throw new Error(problem)
+  })
+
+  const pages = await readLocalPages(resolve('pageDir'))
+  checked += pages.pages.length + pages.problems.length
+  problems.push(...pages.problems)
+
+  // `menu-locations.json` sits in the menus directory and is not a menu.
+  checked += await checkJsonDir(resolve('menuDir'), problems, (raw, filePath) => {
+    if (basename(filePath) === 'menu-locations.json') return
+    const problem = fileProblem(menuFileProblem, raw)
+    if (problem !== null) throw new Error(problem)
+  })
+
+  // Same reader `option push` uses: a file missing "name", "autoload" or "value" is skipped
+  // there with a warning, so it's a problem here.
+  checked += await checkJsonDir(resolve('optionDir'), problems, parseLocalOption)
+  checked += await checkSnippets(resolve('snippetDir'), problems)
 
   const warnings = await checkExcludes(localConfig, join(cwd, rootDir), problems)
 

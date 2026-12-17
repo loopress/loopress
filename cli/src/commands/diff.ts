@@ -4,20 +4,23 @@ import pMap from 'p-map'
 
 import {getCapabilities, integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../lib/capabilities.js'
 import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget} from '../lib/diff-command.js'
-import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
-import {RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../lib/resource-state.js'
+import {parseSelectionFlag, RESOURCE_IDS, selectionFlags, selectResources} from '../lib/resource-selection.js'
+import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../lib/resource-state.js'
 import {SITE_REQUEST_CONCURRENCY, type WpClient} from '../lib/wp-client.js'
 import {projectUses, resolveResourceDir} from '../utils/resource-dirs.js'
 import {globalStylesFiles} from '../utils/theme-styles-format.js'
 
-// Everything `lps diff` can compare, in report order. Composer isn't a directory-backed
-// provider (see resource-state.ts) so it's named here explicitly.
-const RESOURCES = [...RESOURCE_STATE_PROVIDERS.map((provider) => provider.resource), 'composer'] as const
+// Everything `lps diff` can compare, in report order: the push order, RESOURCE_IDS. Composer isn't
+// a directory-backed provider (see resource-state.ts), it is named here explicitly.
+const COMPARABLE: ReadonlySet<string> = new Set([...RESOURCE_STATE_PROVIDERS.map((provider) => provider.resource), 'composer'])
+const RESOURCES = RESOURCE_IDS.filter((id) => COMPARABLE.has(id))
+
+type Item = {composer: true} | {provider: ResourceStateProvider; target: DiffTarget}
 
 export default class Diff extends DiffCommand {
   static override description = [
     'Show what differs between your local tracked files and a WordPress environment, or between two environments.',
-    'Covers snippets, forms, ACF, REST routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own `lps plugin status` / `lps theme status`.',
+    'Covers Composer, custom post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, block patterns, templates, template parts, theme styles, pages, menus, options, and snippets, in the order `lps push` acts. Plugins and themes have their own `lps plugin status` / `lps theme status`.',
     'Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.',
   ].join(' ')
 
@@ -49,24 +52,25 @@ export default class Diff extends DiffCommand {
       ),
     )
 
-    const providers = RESOURCE_STATE_PROVIDERS.filter((provider) => selected.has(provider.resource))
     const skipUnsupported = flags['skip-unsupported']
-    const targets: DiffTarget[] = [
-      ...(await pMap(
-        providers.flatMap((provider) => {
-          const targets = [this.providerTarget(provider, sides)]
-          // The namespace is the API module's own setting: it is skipped with it.
-          if (provider.resource === 'route') targets.push(this.namespaceTarget(sides))
-          return targets.map((target) => ({provider, target}))
-        }),
-        async ({provider, target}) => {
-          const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
-          return this.withSiteSkip(target, lacking, await this.projectUses(provider), {againstWp: Boolean(sides.againstWp), skipUnsupported})
-        },
-        {concurrency: SITE_REQUEST_CONCURRENCY},
-      )),
-      ...(selected.has('composer') ? [await this.composerSiteTarget(sides, skipUnsupported)] : []),
-    ]
+    // One entry per selected resource, in RESOURCES order (pMap keeps it).
+    const targets: DiffTarget[] = await pMap(
+      RESOURCES.filter((id) => selected.has(id)).flatMap((id): Item[] => {
+        if (id === 'composer') return [{composer: true}]
+        const provider = getResourceStateProvider(id)
+        const targets = [this.providerTarget(provider, sides)]
+        // The namespace is the API module's own setting: it is skipped with it.
+        if (id === 'route') targets.push(this.namespaceTarget(sides))
+        return targets.map((target) => ({provider, target}))
+      }),
+      async (item) => {
+        if ('composer' in item) return this.composerSiteTarget(sides, skipUnsupported)
+        const {provider, target} = item
+        const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
+        return this.withSiteSkip(target, lacking, await this.projectUses(provider), {againstWp: Boolean(sides.againstWp), skipUnsupported})
+      },
+      {concurrency: SITE_REQUEST_CONCURRENCY},
+    )
 
     if (skipUnsupported) {
       const declared = Object.keys(this.localConfig.plugins ?? {})
