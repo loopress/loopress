@@ -21,8 +21,31 @@ export function isLocalEnvironment(environment: undefined | {type?: string}): bo
   return environment?.type === 'local'
 }
 
+// Hosts that look local: loopback, private ranges, a single-label host (a Docker service name)
+// and the suffixes local tools serve sites on. Plain HTTP also needs a type "local" (below), this
+// is the part decided before any request, whatever the config says.
+const LOCAL_SUFFIXES = ['.localhost', '.test', '.local', '.internal', '.lan', '.home.arpa', '.ddev.site', '.lndo.site']
+
+export function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replaceAll(/^\[|\]$/gu, '').replace(/\.$/u, '')
+  if (host === '' ) return false
+  if (host === '::1') return true
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/u.exec(host)
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])]
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+  }
+
+  if (host.includes(':')) return false
+  if (!host.includes('.')) return true
+  return host === 'localhost' || LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix))
+}
+
+export const PLAIN_HTTP_HOST_MESSAGE =
+  'Plain HTTP is allowed only for a local host (localhost, a private IP, a single-label name, or a .test, .local, .internal, .lan, .home.arpa, .ddev.site or .lndo.site name). Use HTTPS, or a local host name.'
+
 // Throws when a URL would send credentials in cleartext: http:// for any environment not of type
-// "local". The trust boundary is here, at the client, so a hand-edited config.json or
+// "local", or any host that does not look local. The trust boundary is here, at the client, so a hand-edited config.json or
 // loopress.json cannot bypass the check the interactive prompt also applies.
 export function assertSecureSiteUrl(siteUrl: string, environment: undefined | {name?: string; type?: string}): void {
   let parsed: URL
@@ -30,6 +53,10 @@ export function assertSecureSiteUrl(siteUrl: string, environment: undefined | {n
     parsed = new URL(siteUrl)
   } catch {
     throw new Error(`Invalid site URL: ${siteUrl}`)
+  }
+
+  if (parsed.protocol === 'http:' && isLocalEnvironment(environment) && !isLocalHost(parsed.hostname)) {
+    throw new Error(`Refusing to send credentials over plain HTTP to ${parsed.hostname}: the Application Password would travel in cleartext. ${PLAIN_HTTP_HOST_MESSAGE}`)
   }
 
   if (parsed.protocol === 'http:' && !isLocalEnvironment(environment)) {

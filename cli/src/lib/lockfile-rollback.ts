@@ -14,6 +14,7 @@ import {parseInstalledPlugins, preferredCopy} from '../utils/plugins.js'
 import {pluralize} from '../utils/pluralize.js'
 import {parseInstalledThemes, type WpNativeTheme} from '../utils/themes.js'
 import {type ResourceState} from './diff-state.js'
+import {assertLocalTypeMatchesSite} from './environment-type.js'
 import {errorMessage, isRecord} from './narrow.js'
 import {composerRemoteState, type ResourceStateProvider} from './resource-state.js'
 import {type RollbackDowngrades, type RollbackRestore} from './rollback-command.js'
@@ -350,6 +351,7 @@ export const restoreComposer: RollbackRestore = async ({environment, force, log,
   const composerJson = snapshot.beforeState['composer.json']
   if (typeof composerJson !== 'string') throw new Error('The snapshot has no composer.json.')
   const lock = snapshot.beforeState['composer.lock']
+  await assertLocalTypeMatchesSite(wp, environment)
   const includeDev = isLocalEnvironment(environment)
   const parsed = parseComposerJson(composerJson)
   // `require-dev` in both, like composerIntent(): an older plugin ignores `librariesDev`.

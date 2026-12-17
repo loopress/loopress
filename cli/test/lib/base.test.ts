@@ -260,7 +260,7 @@ describe('LoopressCommand environment type check', () => {
     const warnings = await warningsFor('local', 'production')
 
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toContain('configured as type "local", but the site reports "production"')
+    expect(warnings[0]).toContain('configured as type "local", but the site says "production"')
   })
 
   it('counts "development" as local', async () => {

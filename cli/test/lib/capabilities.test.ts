@@ -35,6 +35,14 @@ describe('getCapabilities', () => {
     expect(get).toHaveBeenCalledWith('loopress/v1/capabilities')
   })
 
+  it('asks again after a failed lookup', async () => {
+    const {get, wp} = fakeWp(async () => makeCapabilities())
+    get.mockRejectedValueOnce(new Error('timeout'))
+    await expect(getCapabilities(wp, 'x')).rejects.toThrow('timeout')
+    await getCapabilities(wp, 'x')
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
   it('asks to update a plugin that predates the endpoint', async () => {
     const {wp} = fakeWp(async () => {
       throw new Error('Endpoint not found (404).', {cause: {response: {statusCode: 404}}})

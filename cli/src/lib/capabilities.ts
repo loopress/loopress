@@ -58,6 +58,11 @@ export async function getCapabilities(wp: WpClient, site: string, fresh = false)
         return {...result, resources: resources.filter((resource): resource is string => typeof resource === 'string')}
       })
     cache.set(wp, capabilities)
+    // A failed lookup is not remembered: a later caller asks the site again.
+    const pending = capabilities
+    pending.catch(() => {
+      if (cache.get(wp) === pending) cache.delete(wp)
+    })
   }
 
   return capabilities
