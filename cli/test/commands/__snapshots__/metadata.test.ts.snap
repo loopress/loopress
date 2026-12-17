@@ -1144,7 +1144,7 @@ exports[`command metadata > diff.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers snippets, forms, ACF, REST routes, hooks, dynamic blocks, templates, template parts, pages, menus, custom post types, taxonomies, post meta, roles, block patterns, options, theme styles, and Composer. Plugins and themes have their own \`lps plugin status\` / \`lps theme status\`. Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.",
+  "description": "Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers Composer, custom post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, block patterns, templates, template parts, theme styles, pages, menus, options, and snippets, in the order \`lps push\` acts. Plugins and themes have their own \`lps plugin status\` / \`lps theme status\`. Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.",
   "examples": [
     "$ lps diff",
     "$ lps diff --env staging",
@@ -1161,7 +1161,7 @@ exports[`command metadata > diff.ts 1`] = `
       "type": "option",
     },
     "only": {
-      "description": "Only compare these resources (comma-separated or repeated): snippet, form, acf, route, hook, block, template, part, page, menu, cpt, taxonomy, meta, role, pattern, option, theme-style, composer",
+      "description": "Only compare these resources (comma-separated or repeated): composer, cpt, taxonomy, meta, role, acf, route, hook, block, form, pattern, template, part, theme-style, page, menu, option, snippet",
       "input": [],
       "multiple": true,
       "parse": "[fn]",

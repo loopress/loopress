@@ -1,9 +1,10 @@
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join, sep} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {configManager} from '../../src/config/project-config.manager.js'
+import {RESOURCE_IDS} from '../../src/lib/resource-selection.js'
 import {validateLocal} from '../../src/lib/validate-local.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
@@ -117,8 +118,8 @@ describe('validateLocal', () => {
     const result = await validateLocal(dir)
 
     expect(result.problems).toEqual([
-      {file: join(dir, 'menus', 'main.json'), message: expect.stringContaining('unknown key: "itmes"')},
       {file: join(dir, 'theme', 'tt4-global-styles.json'), message: expect.stringContaining('unknown key: "stlyes"')},
+      {file: join(dir, 'menus', 'main.json'), message: expect.stringContaining('unknown key: "itmes"')},
     ])
   })
 
@@ -145,6 +146,17 @@ describe('validateLocal', () => {
 
     expect(result.problems).toEqual([])
     expect(result.checked).toBe(3) // loopress.json + acf/group_1.json + api/ping.php
+  })
+
+  it('reports its problems in the push order, RESOURCE_IDS', async () => {
+    const dirs = {acf: 'acf', cpt: 'cpt', form: 'forms', menu: 'menus', meta: 'meta', option: 'options', taxonomy: 'taxonomies'}
+    for (const folder of Object.values(dirs)) write(`${folder}/1-x.json`, '{ not json')
+
+    const result = await validateLocal(dir)
+
+    const reported = result.problems.map((problem) => Object.entries(dirs).find(([, folder]) => problem.file.includes(join(dir, folder) + sep))?.[0])
+    const expected = RESOURCE_IDS.filter((id) => Object.keys(dirs).includes(id))
+    expect(reported).toEqual(expected)
   })
 
   it('flags a resource JSON file that is not valid JSON', async () => {
@@ -496,8 +508,8 @@ describe('validateLocal', () => {
 
     expect(result.problems).toEqual([
       {file: join(dir, 'patterns', 'Hero.html'), message: 'the file name must be 1 to 100 lowercase letters, digits, "_" or "-"'},
-      expect.objectContaining({file: join(dir, 'pages', 'notes.txt')}),
       expect.objectContaining({file: join(dir, 'theme', 'templates', 'notes.txt')}),
+      expect.objectContaining({file: join(dir, 'pages', 'notes.txt')}),
     ])
     expect(result.checked).toBe(4)
   })

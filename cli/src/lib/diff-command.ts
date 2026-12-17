@@ -198,7 +198,8 @@ export abstract class DiffCommand extends LoopressCommand {
     if (failed) process.exitCode = 2
     else if (drift) process.exitCode = 1
 
-    return {drift, left: sides.leftLabel, resources, right: sides.rightLabel}
+    // `renderSkipped` adds the skipped resources last: put every key back in target order.
+    return {drift, left: sides.leftLabel, resources: inOrder(resources, results.map((result) => result.resource)), right: sides.rightLabel}
   }
 
   // Best-effort, like `recordDeployment`: when a token is present, sends the console the verdict
@@ -446,4 +447,12 @@ export function sharedReads(wp: WpClient): WpClient {
       return value
     },
   })
+}
+
+function inOrder(resources: Record<string, ResourceDiffJson>, order: string[]): Record<string, ResourceDiffJson> {
+  const entries = order.flatMap((resource): Array<[string, ResourceDiffJson]> => {
+    const json = resources[resource]
+    return json === undefined ? [] : [[resource, json]]
+  })
+  return Object.fromEntries(entries)
 }
