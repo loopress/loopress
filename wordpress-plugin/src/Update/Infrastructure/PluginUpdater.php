@@ -89,7 +89,7 @@ final readonly class PluginUpdater
             return $transient;
         }
 
-        $transient->response[$basename] = $this->pluginItem($latest, $package);
+        $transient->response[$basename] = $this->pluginItem($latest, $package, $this->checker->getLatestRequiresPhp());
 
         return $transient;
     }
@@ -105,6 +105,7 @@ final readonly class PluginUpdater
         $info->name        = 'Loopress Full';
         $info->slug        = $this->pluginSlug();
         $info->version     = $this->checker->getLatestVersion() ?? LOOPRESS_VERSION;
+        $info->requires_php = $this->checker->getLatestRequiresPhp() ?? '';
         $info->homepage    = self::HOMEPAGE;
         $info->sections    = [
             'description' => 'Loopress Full is distributed from GitHub Releases, not wordpress.org.',
@@ -114,7 +115,12 @@ final readonly class PluginUpdater
         return $info;
     }
 
-    private function pluginItem(string $version, ?string $package = null): stdClass
+    /**
+     * `requires_php` is what makes WordPress's automatic and bulk updates skip a release the
+     * server's PHP cannot run, and Dashboard > Updates say so: the single "Update now" never
+     * reads the new zip's own `Requires PHP` header.
+     */
+    private function pluginItem(string $version, ?string $package = null, ?string $requiresPhp = null): stdClass
     {
         $item              = new stdClass();
         $item->id          = self::PLUGIN_URI;
@@ -125,6 +131,9 @@ final readonly class PluginUpdater
         $item->package     = $package ?? '';
         $item->icons       = [];
         $item->banners     = [];
+        if ($requiresPhp !== null) {
+            $item->requires_php = $requiresPhp;
+        }
 
         return $item;
     }

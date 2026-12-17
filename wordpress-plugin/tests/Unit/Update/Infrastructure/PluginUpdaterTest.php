@@ -88,6 +88,19 @@ class PluginUpdaterTest extends TestCase
         $this->assertSame($basename, $this->entryIn($transient, 'response', $basename)->plugin);
     }
 
+    // Without it, WordPress's automatic updater would install a release the server's PHP
+    // cannot run: core skips an update only when its entry carries requires_php.
+    public function test_advertises_the_minimum_php_of_the_release(): void
+    {
+        $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('8.3');
+
+        $transient = $this->updater->injectUpdate(new stdClass());
+
+        $this->assertSame('8.3', $this->entryIn($transient, 'response', LOOPRESS_PLUGIN_SLUG . '/loopress.php')->requires_php);
+    }
+
     public function test_skips_the_plugin_for_this_cycle_when_a_newer_tag_has_no_zip_asset_yet(): void
     {
         $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
@@ -136,6 +149,7 @@ class PluginUpdaterTest extends TestCase
     {
         $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
         $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('8.3');
         $args = (object) ['slug' => LOOPRESS_PLUGIN_SLUG];
 
         $info = $this->updater->pluginInformation(false, 'plugin_information', $args);
@@ -144,6 +158,7 @@ class PluginUpdaterTest extends TestCase
         $this->assertSame(LOOPRESS_PLUGIN_SLUG, $info->slug);
         $this->assertSame('2999.1.1', $info->version);
         $this->assertSame('https://example.com/loopress-full.zip', $info->download_link);
+        $this->assertSame('8.3', $info->requires_php);
     }
 
     public function test_check_again_on_the_updates_screen_drops_the_release_cache(): void

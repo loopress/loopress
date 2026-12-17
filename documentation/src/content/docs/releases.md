@@ -16,6 +16,14 @@ Loopress is in Alpha. This page says what that means today, what is supported, a
 
 The WordPress and PHP requirements are the same for Loopress Light and Loopress Full.
 
+### PHP 8.3 from January 2027
+
+PHP 8.2 gets no security fixes after December 31, 2026. From its first release of January 2027, the plugin needs PHP 8.3 or newer:
+
+- A site on PHP 8.2 sees a warning on the plugin's admin page until then.
+- On PHP 8.2, the plugin keeps working on the version installed. WordPress no longer offers it the newer releases (Dashboard > Updates says they need a newer PHP), and automatic updates skip them. Ask your host to move the site to PHP 8.3 or newer to get updates again.
+- The plugin refuses to load on a PHP older than its minimum: it shows an admin notice naming the version it needs instead of breaking the site.
+
 ## Version scheme
 
 The CLI and the plugin are versioned separately.

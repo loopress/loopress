@@ -19,8 +19,11 @@ class GithubReleaseChecker
     // Matches the asset name .github/workflows/release.yml attaches to every
     // wordpress-plugin@ release (see the "Build and zip both plugin editions" step).
     private const ZIP_ASSET_NAME = 'loopress-full.zip';
+    // The release's own readme.txt, at its tag: the minimum PHP must come from the release,
+    // never from the running code, or a release raising it would reach sites too old for it.
+    private const README_URL = 'https://raw.githubusercontent.com/loopress/loopress/%s/wordpress-plugin/readme.txt';
 
-    /** @var array{version: string, zip_url: ?string}|null */
+    /** @var array{version: string, zip_url: ?string, requires_php: string}|null */
     private ?array $releaseCache = null;
     private bool $releaseCacheLoaded = false;
 
@@ -53,6 +56,16 @@ class GithubReleaseChecker
     }
 
     /**
+     * Minimum PHP version of the latest release, read from the `Requires PHP` line of its
+     * readme.txt. Handed to WordPress as `requires_php`, which is what makes auto-updates and
+     * bulk updates skip a release the server's PHP cannot run, see PluginUpdater.
+     */
+    public function getLatestRequiresPhp(): ?string
+    {
+        return $this->getLatestRelease()['requires_php'] ?? null;
+    }
+
+    /**
      * Drops the cached release so the next read asks GitHub again: the admin page's "Check for
      * updates" button and Dashboard > Updates' "Check again" link, see PluginUpdater.
      */
@@ -68,7 +81,7 @@ class GithubReleaseChecker
      * getLatestVersion() and getLatestDownloadUrl() on the same request, and without this
      * a transient cache miss would hit GitHub (and re-run set_transient) twice.
      *
-     * @return array{version: string, zip_url: ?string}|null
+     * @return array{version: string, zip_url: ?string, requires_php: string}|null
      */
     private function getLatestRelease(): ?array
     {
@@ -77,13 +90,18 @@ class GithubReleaseChecker
         }
 
         $cached = get_transient(self::CACHE_KEY);
-        if ($cached !== false) {
+        // A release cached without its minimum PHP (by a build older than this check) is
+        // asked again rather than advertised without it.
+        if ($cached === '' || (is_array($cached) && is_string($cached['requires_php'] ?? null))) {
             // Shape checked, not trusted: a transient is whatever was stored under this key.
-            $cached  = is_array($cached) ? $cached : [];
-            $version = $cached['version'] ?? null;
-            $zipUrl  = $cached['zip_url'] ?? null;
-            $zipUrl  = is_string($zipUrl) ? $zipUrl : null;
-            $release = is_string($version) ? ['version' => $version, 'zip_url' => $zipUrl] : null;
+            $cached      = is_array($cached) ? $cached : [];
+            $version     = $cached['version'] ?? null;
+            $zipUrl      = $cached['zip_url'] ?? null;
+            $zipUrl      = is_string($zipUrl) ? $zipUrl : null;
+            $requiresPhp = $cached['requires_php'] ?? null;
+            $release     = is_string($version) && is_string($requiresPhp)
+                ? ['version' => $version, 'zip_url' => $zipUrl, 'requires_php' => $requiresPhp]
+                : null;
         } else {
             $release = $this->fetchLatestRelease();
             // Piggybacks on this 12h cache miss so the usage ping (Analytics.md) needs no
@@ -103,7 +121,7 @@ class GithubReleaseChecker
         return $release;
     }
 
-    /** @return array{version: string, zip_url: ?string}|null */
+    /** @return array{version: string, zip_url: ?string, requires_php: string}|null */
     private function fetchLatestRelease(): ?array
     {
         try {
@@ -120,14 +138,37 @@ class GithubReleaseChecker
         foreach ($releases as $release) {
             $tag = is_array($release) ? ($release['tag_name'] ?? null) : null;
             if (is_string($tag) && str_starts_with($tag, self::TAG_PREFIX)) {
-                return [
-                    'version' => substr($tag, strlen(self::TAG_PREFIX)),
-                    'zip_url' => $this->findZipAssetUrl(Narrow::map($release)),
+                $requiresPhp = $this->fetchRequiresPhp($tag);
+
+                // Not advertised when its minimum PHP is unknown: a missed update is better
+                // than a fatal error on a server too old for the release.
+                return $requiresPhp === null ? null : [
+                    'version'      => substr($tag, strlen(self::TAG_PREFIX)),
+                    'zip_url'      => $this->findZipAssetUrl(Narrow::map($release)),
+                    'requires_php' => $requiresPhp,
                 ];
             }
         }
 
         return null;
+    }
+
+    private function fetchRequiresPhp(string $tag): ?string
+    {
+        try {
+            $response = $this->httpClient->sendRequest(new Request('GET', sprintf(self::README_URL, rawurlencode($tag))));
+        } catch (ClientExceptionInterface) {
+            return null;
+        }
+
+        if ($response->getStatusCode() !== 200) {
+            return null;
+        }
+
+        // The readme line `Requires PHP: 8.2`.
+        preg_match('/^Requires PHP:[ \t]*(\d+(?:\.\d+){0,2})[ \t\r]*$/mi', (string) $response->getBody(), $matches);
+
+        return $matches[1] ?? null;
     }
 
     /** @param array<string, mixed> $release */

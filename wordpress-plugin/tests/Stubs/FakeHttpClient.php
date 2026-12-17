@@ -17,7 +17,11 @@ class FakeHttpClient implements ClientInterface
 {
     private ?ResponseInterface $response = null;
     private ?ClientExceptionInterface $exception = null;
+    /** @var array<string, ResponseInterface|ClientExceptionInterface> */
+    private array $byUrl = [];
     public ?RequestInterface $lastRequest = null;
+    /** @var list<string> */
+    public array $requestedUrls = [];
 
     public function willReturn(ResponseInterface $response): void
     {
@@ -31,9 +35,24 @@ class FakeHttpClient implements ClientInterface
         $this->response  = null;
     }
 
+    /** A response (or exception) for one URL only, taking precedence over willReturn()/willThrow(). */
+    public function willReturnFor(string $url, ResponseInterface|ClientExceptionInterface $result): void
+    {
+        $this->byUrl[$url] = $result;
+    }
+
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
-        $this->lastRequest = $request;
+        $this->lastRequest     = $request;
+        $this->requestedUrls[] = (string) $request->getUri();
+
+        $forUrl = $this->byUrl[(string) $request->getUri()] ?? null;
+        if ($forUrl instanceof ClientExceptionInterface) {
+            throw $forUrl;
+        }
+        if ($forUrl !== null) {
+            return $forUrl;
+        }
 
         if ($this->exception !== null) {
             throw $this->exception;

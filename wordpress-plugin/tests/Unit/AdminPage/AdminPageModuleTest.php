@@ -156,6 +156,8 @@ class AdminPageModuleTest extends TestCase
         Functions\when('get_rest_url')->alias(static fn(?int $blog = null, string $path = ''): string => 'https://site.test/wp-json/' . $path);
         Functions\when('wp_create_nonce')->justReturn('nonce');
         Functions\when('home_url')->justReturn('https://site.test');
+        Functions\when('get_option')->justReturn('F j, Y');
+        Functions\when('wp_date')->alias(static fn(string $format, int $timestamp, \DateTimeZone $zone): string => (new \DateTimeImmutable('@' . $timestamp))->setTimezone($zone)->format($format));
         Functions\when('apply_filters')->alias(static fn(string $hook, array $value): array => $value + ['composerWritable' => false]);
         Functions\when('wp_json_encode')->alias(static fn(mixed $value): string|false => json_encode($value));
         Functions\when('wp_add_inline_script')->alias(static function (string $handle, string $js, string $position) use (&$data): void {
@@ -178,6 +180,8 @@ class AdminPageModuleTest extends TestCase
         self::assertSame('https://site.test/wp-json/loopress/v1', $payload['apiUrl']);
         self::assertSame('nonce', $payload['nonce']);
         self::assertSame('2026.1.0', $payload['pluginVersion']);
+        // The next minimum PHP and its dates, in UTC whatever the site's timezone.
+        self::assertSame(['version' => '8.3', 'from' => 'January 2027', 'securityEnd' => 'December 31, 2026'], $payload['nextPhp']);
         self::assertSame('staging', $payload['environment']);
         // wp_localize_script() turned this into "": the frontend's `=== false` never matched.
         self::assertFalse($payload['composerWritable']);

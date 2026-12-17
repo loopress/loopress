@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\AdminPage\Module;
 
+use DateTimeZone;
 use Loopress\Contract\Module;
 use Loopress\Infrastructure\Narrow;
 use Loopress\Pushes\PushLog;
@@ -143,6 +144,12 @@ final readonly class AdminPageModule implements Module
             'apiUrl'        => get_rest_url(null, 'loopress/v1'),
             'nonce'         => wp_create_nonce('wp_rest'),
             'phpVersion'    => PHP_VERSION,
+            // The next minimum PHP, shown on the page to a site still below it.
+            'nextPhp'       => [
+                'version'     => LOOPRESS_NEXT_MIN_PHP,
+                'from'        => wp_date(_x('F Y', 'month and year', 'loopress'), (int) strtotime(LOOPRESS_NEXT_MIN_PHP_FROM . ' UTC'), new DateTimeZone('UTC')),
+                'securityEnd' => wp_date(Narrow::string(get_option('date_format'), 'F j, Y'), (int) strtotime(LOOPRESS_MIN_PHP_SECURITY_END . ' UTC'), new DateTimeZone('UTC')),
+            ],
             'pluginVersion' => $pluginData['Version'] ?? '',
             'sourceCheckout' => LOOPRESS_SOURCE_CHECKOUT,
             'autoloadError' => null,
