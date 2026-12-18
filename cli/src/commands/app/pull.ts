@@ -2,7 +2,7 @@ import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
 import {existsSync} from 'node:fs'
 import {readdir, readFile} from 'node:fs/promises'
-import {join, resolve} from 'node:path'
+import {join, resolve, sep} from 'node:path'
 import pMap from 'p-map'
 
 import {type PlannedFile, type PullPlan} from '../../core/pull-plan.js'
@@ -113,7 +113,8 @@ export default class Pull extends LoopressCommand {
     const assetsDir = local.assetsDir ?? 'dist'
     const {wp} = this
     const assets = manifest.files.map((file): PlannedFile => ({
-      path: `${name}/${assetsDir}/${file.path}`,
+      // Normalized ('./dist' is 'dist'): the plan matches it with Git's paths as they are.
+      path: join(name, assetsDir, file.path).split(sep).join('/'),
       async read() {
         const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`)
         return Buffer.from(content, 'base64')

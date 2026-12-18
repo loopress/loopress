@@ -104,7 +104,8 @@ export default class Pull extends LoopressCommand {
 
     const selected = new Set([...slugs].filter((slug) => declared.has(slug) || requested.includes(slug)))
     const candidates = installed.filter((p) => !selected.has(p.slug))
-    if (yes || candidates.length === 0 || this.jsonEnabled() || !isInteractive()) return selected
+    // `lps pull`'s first pass asks nothing: the question comes once, in the pass that writes.
+    if (yes || candidates.length === 0 || this.jsonEnabled() || !isInteractive() || this.planOnly) return selected
 
     const picked = await checkbox({
       choices: candidates.map((p) => ({name: `${p.slug} ${p.version}${p.active ? '' : ' (inactive)'}`, value: p.slug})),

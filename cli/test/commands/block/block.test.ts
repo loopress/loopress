@@ -1,6 +1,6 @@
  
 import {confirm} from '@inquirer/prompts'
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -204,6 +204,18 @@ describe('block pull', () => {
     expect(await cmd.run()).toEqual({orphans: [], pulled: ['a'], status: 'success'})
     expect(existsSync(join(dir, 'blocks/mine/block.json'))).toBe(true)
     expect(logs.log).toHaveBeenCalledWith('Kept 1 local block not on the site yet: mine')
+  })
+
+  // A file link needs a privilege Windows runners lack.
+  it.skipIf(process.platform === 'win32')('replaces a link in a block folder with the file, never writes through it', async () => {
+    write('elsewhere.php', 'mine')
+    mkdirSync(join(dir, 'blocks/a'), {recursive: true})
+    symlinkSync(join(dir, 'elsewhere.php'), join(dir, 'blocks/a/render.php'))
+    const {cmd} = setup(Pull, [join(dir, 'blocks')], {get: vi.fn().mockResolvedValue(remote)}, {yes: true})
+    await cmd.run()
+    expect(readFileSync(join(dir, 'elsewhere.php'), 'utf8')).toBe('mine')
+    expect(lstatSync(join(dir, 'blocks/a/render.php')).isSymbolicLink()).toBe(false)
+    expect(readFileSync(join(dir, 'blocks/a/render.php'), 'utf8')).toBe('<p>hi</p>\n')
   })
 
   it('refuses an unsafe block before touching anything', async () => {

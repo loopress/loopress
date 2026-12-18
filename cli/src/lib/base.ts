@@ -282,7 +282,7 @@ export abstract class LoopressCommand extends Command {
   // CI is excluded too: rotating revokes the old password, but a runner's config.json (a CI
   // secret copy) is thrown away at the end of the job, so every later run would get a 401.
   protected async maybeAutoRotate(): Promise<void> {
-    if (this.dryRun) return
+    if (this.dryRun || this.planOnly) return
 
     const {appPassword} = this.siteConfig
     if (!appPassword || !isAppPasswordStale(this.siteConfig.addedAt)) return
@@ -423,6 +423,9 @@ export abstract class LoopressCommand extends Command {
     this.refuseOrGoOn(plan)
     if (this.planOnly) return plan
 
+    // A replaced folder gets new files, never writes through a link that was there.
+    const replaced = (path: string) => pull.replace?.some((folder) => path.startsWith(`${folder}/`)) === true
+    await Promise.all(plan.changes.filter(({path}) => replaced(path)).map(async ({path}) => rm(join(dir, path), {force: true})))
     const deferred = plan.changes.filter((change) => 'read' in change)
     await Promise.all(plan.changes.filter((change) => !('read' in change)).map(async (change) => writePlanned(dir, change)))
     await pMap(deferred, async (change) => writePlanned(dir, change), {concurrency: 1})
