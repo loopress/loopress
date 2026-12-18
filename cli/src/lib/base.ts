@@ -92,6 +92,8 @@ export abstract class LoopressCommand extends Command {
   // True once that first pass has run: what a later write of this run changes in loopress.json is
   // the run's own, already planned over the file as it was.
   private static planChecked = false
+  // Files the first pass planned successfully (a failed read in it plans nothing).
+  private static readonly plannedFirstPass = new Set<string>()
 
   // Opt-in on push, pull, diff and promote: a resource the project uses but the site can't hold
   // (see lib/capabilities.ts) is reported skipped, with a final warning, instead of failing the run.
@@ -133,6 +135,7 @@ export abstract class LoopressCommand extends Command {
   // they met, so that one refused target stops the run before any target writes.
   protected static async checkPlans(check: (refusals: readonly string[]) => Promise<void>): Promise<void> {
     const refusals: string[] = []
+    this.plannedFirstPass.clear()
     LoopressCommand.planCheck = {refusals}
     try {
       await check(refusals)
@@ -284,6 +287,10 @@ export abstract class LoopressCommand extends Command {
     else this.log(message)
   }
 
+  protected markPlannedInFirstPass(file: string): void {
+    LoopressCommand.plannedFirstPass.add(file)
+  }
+
   // Silent, best-effort: a stale app password still works, so a failed rotation attempt
   // (offline, site down) just tries again on the next command instead of blocking this one.
   // `dryRun` is excluded since rotating writes a new credential, a real side effect a
@@ -315,6 +322,11 @@ export abstract class LoopressCommand extends Command {
     } catch {
       // swallowed: see comment above
     }
+  }
+
+  // Whether the first pass of `lps pull` planned this file: a write pass that did not plans it itself.
+  protected plannedInFirstPass(file: string): boolean {
+    return LoopressCommand.plannedFirstPass.has(file)
   }
 
   // Shared shape of every resource's directory pull, plan then apply (see core/pull-plan.ts for

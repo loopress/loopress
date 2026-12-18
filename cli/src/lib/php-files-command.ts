@@ -549,9 +549,13 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       const config = {...this.localConfig, api: {...this.localConfig.api, namespace}}
       // Planned like any pull: an uncommitted loopress.json is refused without --overwrite. In the
       // write pass of `lps pull` the first pass already planned it.
-      if (!this.alreadyPlanned) {
+      // A first pass that failed before planning it (the namespace read) planned nothing: plan here.
+      if (!this.alreadyPlanned || !this.plannedInFirstPass('loopress.json')) {
         await this.pullFiles(process.cwd(), {files: [{content: serializeLocalConfig(config), path: 'loopress.json'}], only: ['loopress.json']})
-        if (this.planOnly) return
+        if (this.planOnly) {
+          this.markPlannedInFirstPass('loopress.json')
+          return
+        }
       }
 
       await writeLocalConfig(config)
