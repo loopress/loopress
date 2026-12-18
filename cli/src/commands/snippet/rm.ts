@@ -1,9 +1,6 @@
-import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
 
 import {LoopressCommand} from '../../lib/base.js'
-import {guardProductionPush} from '../../lib/guard-production-push.js'
-import {isInteractive} from '../../lib/interactive.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
 import {SNIPPETS_ENDPOINT} from '../../utils/snippet-format.js'
@@ -28,32 +25,11 @@ export default class Rm extends LoopressCommand {
     const {id} = args
     const {url} = this.siteConfig
 
-    if (this.dryRun) {
-      this.log(`[dry-run] Would remove snippet ${id} from ${url}`)
-      return {id, removed: false, status: 'dry-run'}
-    }
-
-    await guardProductionPush({
-      dryRun: this.dryRun,
-      error: (message) => this.error(message),
-      siteConfig: this.siteConfig,
-      verb: 'Remove from',
-      yes: this.yes,
-    })
-
-    if (!this.yes) {
-      if (!isInteractive()) {
-        this.error(`Removing snippet ${id} needs confirmation. Re-run with --yes.`)
-      }
-
-      if (!(await confirm({default: false, message: `Remove snippet ${id} from ${url}?`}))) {
-        this.log('Aborted.')
-        return {id, removed: false, status: 'aborted'}
-      }
-    }
-
-    await this.removeWithSnapshot({
+    const {status} = await this.applyRm({
+      dryRun: `[dry-run] Would remove snippet ${id} from ${url}`,
       provider: getResourceStateProvider('snippet'),
+      question: `Remove snippet ${id} from ${url}?`,
+      refusal: `Removing snippet ${id} needs confirmation. Re-run with --yes.`,
       removed: `Removed snippet ${id} from ${url}`,
       remove: async () => {
         try {
@@ -67,6 +43,6 @@ export default class Rm extends LoopressCommand {
       },
     })
 
-    return {id, removed: true, status: 'success'}
+    return {id, removed: status === 'success', status}
   }
 }

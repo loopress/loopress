@@ -12,7 +12,6 @@ import {LoopressCommand} from './base.js'
 import {type ResourceState} from './diff-state.js'
 import {isExcluded} from './exclude.js'
 import {basenameKey} from './find-orphaned-files.js'
-import {guardProductionPush} from './guard-production-push.js'
 import {securityHookWarnings} from './hook-warnings.js'
 import {isInteractive} from './interactive.js'
 import {loadFiles as loadDirectoryFiles} from './load-files.js'
@@ -626,33 +625,11 @@ export function resourceRmCommand(spec: PhpFilesResource): CommandClass<RmFilesC
         this.error(`Invalid filename "${filename}": ${spec.invalidFilenameHint}`)
       }
 
-      if (this.dryRun) {
-        this.log(`[dry-run] Would remove ${filename} from ${url}`)
-        return {filename, removed: false, status: 'dry-run'}
-      }
-
-      await guardProductionPush({
-        dryRun: this.dryRun,
-        error: (message) => this.error(message),
-        siteConfig: this.siteConfig,
-        verb: 'Remove from',
-        yes: this.yes,
-      })
-
-      if (!this.yes) {
-        if (!isInteractive()) {
-          this.error(`Removing ${filename} needs confirmation. Re-run with --yes.`)
-        }
-
-        const ok = await confirm({default: false, message: `Remove ${filename} from ${url}?`})
-        if (!ok) {
-          this.log('Aborted.')
-          return {filename, removed: false, status: 'aborted'}
-        }
-      }
-
-      await this.removeWithSnapshot({
+      const {status} = await this.applyRm({
+        dryRun: `[dry-run] Would remove ${filename} from ${url}`,
         provider: getResourceStateProvider(spec.cliName),
+        question: `Remove ${filename} from ${url}?`,
+        refusal: `Removing ${filename} needs confirmation. Re-run with --yes.`,
         removed: `Removed ${filename} from ${url}`,
         remove: async () => {
           try {
@@ -669,7 +646,7 @@ export function resourceRmCommand(spec: PhpFilesResource): CommandClass<RmFilesC
         },
       })
 
-      return {filename, removed: true, status: 'success'}
+      return {filename, removed: status === 'success', status}
     }
   }
 

@@ -4,6 +4,7 @@ import {mkdtemp, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 
+import {planRollback, type RollbackPlan} from '../core/rollback-plan.js'
 import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {LoopressCommand} from './base.js'
@@ -157,45 +158,49 @@ export function resourceRollbackCommand(
       }
 
       const currentState = await provider.remote(this.wp, warn, dir)
+      const force = (flags as {force?: boolean}).force === true
+      const plan = planRollback({
+        current: currentState,
+        downgrades: options.downgrades?.({current: currentState, snapshot}) ?? [],
+        dryRun: this.dryRun,
+        expected: recordToState(snapshot.afterState),
+        force,
+        interactive: isInteractive(),
+        labels: {expected: `expected (right after the ${snapshot.createdAt} push)`, snapshot: `snapshot ${snapshot.id}`},
+        mirror: options.mirror === true,
+        overwrite: this.overwrite,
+        removable: options.removable?.(snapshot) ?? [],
+        restore: recordToState(snapshot.beforeState),
+        yes: this.yes,
+      })
       // Set once a confirmation prompt was shown: the plan is then re-checked against the site.
       let prompted = false
 
-      // Has anything else changed the environment since the original push? Compare its current
-      // state against what that push expected to leave behind (`afterState`), not against the
-      // snapshot we're about to restore (`beforeState`), those are expected to differ, that's
-      // the whole point of rolling back.
-      const drift = compareStates(recordToState(snapshot.afterState), currentState, {
-        left: `expected (right after the ${snapshot.createdAt} push)`,
-        right: 'current',
-      })
-
-      const driftSummary = isEmptyDiff(drift) ? undefined : summarize(drift)
-      if (driftSummary) {
-        this.renderDiff(`${provider.title} has changed on ${this.siteConfig.url} since that push:`, drift)
-        prompted = (await this.confirmOutsideChanges()) || prompted
+      const driftSummary = plan.drift ? summarize(plan.drift) : undefined
+      if (plan.drift) {
+        this.renderDiff(`${provider.title} has changed on ${this.siteConfig.url} since that push:`, plan.drift)
+        prompted = (await this.confirmOutsideChanges(plan.outsideChanges)) || prompted
       }
 
-      const restoreState = recordToState(snapshot.beforeState)
-      const restoreDiff = compareStates(currentState, restoreState, {left: 'current', right: `snapshot ${snapshot.id}`})
-
-      if (isEmptyDiff(restoreDiff)) {
+      const {restoreDiff} = plan
+      if (plan.noop) {
         this.log('Nothing to restore, the environment already matches this snapshot.')
         return {drift: driftSummary, id: snapshot.id, restored: summarize(restoreDiff), status: 'no-op'}
       }
 
       this.renderDiff(`This would restore ${provider.title} to:`, restoreDiff)
 
-      const remove = this.planRemovals(snapshot, restoreDiff.removed)
+      const {remove} = plan
+      this.renderRemovals(remove, plan.kept)
       // What the rollback does, not what it would take to match the snapshot: an item the
-      // restore keeps (an additive push, see planRemovals) is not reported as removed.
+      // restore keeps (an additive push, see renderRemovals) is not reported as removed.
       const restored = {...summarize(restoreDiff), removed: remove}
-      // What the rollback deletes (planRemovals listed it): confirmed before any write.
-      if (remove.length > 0) prompted = (await this.confirmDeletions(remove)) || prompted
+      // What the rollback deletes: confirmed before any write.
+      prompted = (await this.confirmDeletions(plan.deletions, remove)) || prompted
 
       if (prompted) await this.ensureUnchanged(currentState, () => provider.remote(this.wp, warn, dir))
 
-      const force = (flags as {force?: boolean}).force === true
-      this.guardDowngrades(options.downgrades?.({current: currentState, snapshot}) ?? [], force)
+      this.guardDowngrades(plan.downgrades)
 
       if (this.dryRun) {
         return {drift: driftSummary, id: snapshot.id, restored, status: 'dry-run'}
@@ -206,7 +211,7 @@ export function resourceRollbackCommand(
       // item this resource ever had at push time (however unrelated to what actually drifted)
       // through the delegated push's own validation, where a single unrelated failure would
       // fail the whole rollback.
-      const idsToRestore = new Set([...restoreDiff.added, ...restoreDiff.changed.map((change) => change.id)])
+      const idsToRestore = new Set(plan.ids)
       if (options.restore) {
         await options.restore({
           current: currentState,
@@ -253,10 +258,10 @@ export function resourceRollbackCommand(
     }
 
     // Returns true when a prompt was shown.
-    private async confirmDeletions(remove: string[]): Promise<boolean> {
-      if (this.dryRun || this.yes) return false
+    private async confirmDeletions(gate: RollbackPlan['deletions'], remove: string[]): Promise<boolean> {
+      if (!gate) return false
 
-      if (!isInteractive()) {
+      if (gate.action === 'refuse') {
         this.error(`This rollback deletes ${pluralize(remove.length, 'item')} from ${this.siteConfig.url} (${remove.join(', ')}). Re-run with --yes to confirm, or with --dry-run to only list them.`)
       }
 
@@ -267,10 +272,10 @@ export function resourceRollbackCommand(
 
     // The outside change check: `--overwrite` skips it, `--yes` does not (it only skips prompts).
     // Returns true when a prompt was shown.
-    private async confirmOutsideChanges(): Promise<boolean> {
-      if (this.dryRun || this.overwrite) return false
+    private async confirmOutsideChanges(gate: RollbackPlan['outsideChanges']): Promise<boolean> {
+      if (!gate) return false
 
-      if (!isInteractive()) {
+      if (gate.action === 'refuse') {
         this.error('The environment has changed outside Loopress since this snapshot was taken. Re-run with --overwrite to roll back anyway (overwriting those later changes).')
       }
 
@@ -292,37 +297,13 @@ export function resourceRollbackCommand(
       }
     }
 
-    private guardDowngrades(downgrades: string[], force: boolean): void {
-      if (downgrades.length === 0) return
+    private guardDowngrades(downgrades: RollbackPlan['downgrades']): void {
+      if (!downgrades) return
       const message =
-        `This rollback downgrades ${downgrades.join(', ')}. A downgrade only replaces files, it does not undo ` +
+        `This rollback downgrades ${downgrades.names.join(', ')}. A downgrade only replaces files, it does not undo ` +
         'database migrations the newer version ran, which can break the site.'
-      if (!force && !this.dryRun) this.error(`${message} Re-run with --force to roll back anyway.`)
+      if (downgrades.action === 'refuse') this.error(`${message} Re-run with --force to roll back anyway.`)
       this.warn(message)
-    }
-
-    // `<resource> push` only creates and updates, it never deletes (see each resource's own
-    // push command, e.g. option push's "upsert only, never deletes an untracked option"): an
-    // item present now but absent from the snapshot stays present after "restoring" it, unless
-    // the resource is `removable` and the original push created it. Returns those to remove.
-    private planRemovals(snapshot: Snapshot, removed: string[]): string[] {
-      const created = new Set(options.removable?.(snapshot))
-      // A mirroring rollback removes everything the snapshot doesn't hold.
-      const remove = removed.filter((id) => options.mirror === true || created.has(id))
-      const kept = removed.filter((id) => !remove.includes(id))
-      if (remove.length > 0) {
-        const what = options.mirror ? 'what is not in the snapshot' : 'what that push created'
-        this.log(`${this.dryRun ? 'Would remove' : 'Removes'} ${what}: ${remove.join(', ')}`)
-      }
-
-      if (kept.length > 0 && !options.mirror) {
-        this.warn(
-          `${pluralize(kept.length, 'item')} present now but not in this snapshot will NOT be removed ` +
-            `(${kept.join(', ')}): restoring only creates and updates, the same as \`lps ${command} push\`. Remove ${kept.length === 1 ? 'it' : 'them'} by hand if that's part of undoing the original push.`,
-        )
-      }
-
-      return remove
     }
 
     private renderDiff(heading: string, diff: StateDiff): void {
@@ -350,6 +331,24 @@ export function resourceRollbackCommand(
       this.log(`Snapshots for "${resource}" on "${this.siteConfig.name}" (most recent first):`)
       for (const snapshot of snapshots) {
         this.log(`  ${snapshot.id}  ${snapshot.createdAt}`)
+      }
+    }
+
+    // `<resource> push` only creates and updates, it never deletes (see each resource's own
+    // push command, e.g. option push's "upsert only, never deletes an untracked option"): an
+    // item present now but absent from the snapshot stays present after "restoring" it, unless
+    // the resource is `removable` and the original push created it (core/rollback-plan.ts).
+    private renderRemovals(remove: string[], kept: string[]): void {
+      if (remove.length > 0) {
+        const what = options.mirror ? 'what is not in the snapshot' : 'what that push created'
+        this.log(`${this.dryRun ? 'Would remove' : 'Removes'} ${what}: ${remove.join(', ')}`)
+      }
+
+      if (kept.length > 0 && !options.mirror) {
+        this.warn(
+          `${pluralize(kept.length, 'item')} present now but not in this snapshot will NOT be removed ` +
+            `(${kept.join(', ')}): restoring only creates and updates, the same as \`lps ${command} push\`. Remove ${kept.length === 1 ? 'it' : 'them'} by hand if that's part of undoing the original push.`,
+        )
       }
     }
   }

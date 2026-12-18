@@ -10,6 +10,7 @@ import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
 import {type PlannedFile, type PlannedWrite, planPull, type PullPlan, type PullPlanInput} from '../core/pull-plan.js'
+import {planRm} from '../core/rm-plan.js'
 import {type EnvironmentConfig} from '../types/config.js'
 import {isEnvironmentType} from '../types/environment-type.js'
 import {type LoopressLocalConfig, readLocalConfig} from '../utils/loopress-config.js'
@@ -22,6 +23,7 @@ import {assertLocalTypeMatchesSite, environmentTypeMismatch} from './environment
 import {activateExclusions} from './exclude.js'
 import {listFiles, readOptional} from './file-tree.js'
 import {keyedFiles, type OrphanMatcher} from './find-orphaned-files.js'
+import {guardProductionPush} from './guard-production-push.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
 import {findLocalChanges} from './local-changes.js'
@@ -55,6 +57,17 @@ export function listrRenderer(silent: boolean): 'default' | 'silent' | 'simple' 
 }
 
 // The pull itself warns about unreadable files.
+// How an `rm` reads and removes its item (see removeWithSnapshot).
+type RemoveOptions = {
+  command?: string
+  payload?: (before: ResourceState) => Promise<Record<string, unknown> | undefined>
+  provider: ResourceStateProvider
+  read?: () => Promise<ResourceState>
+  remove: () => Promise<boolean>
+  // What to print once deleted, before the undo line.
+  removed: string
+}
+
 const noWarn = (): void => {/* warned by the pull itself */}
 
 // Said once per process, however many resources an aggregate pull goes through.
@@ -178,6 +191,39 @@ export abstract class LoopressCommand extends Command {
     }
 
     return this.wpClient
+  }
+
+  // The one apply of every `lps <resource> rm` (core/rm-plan.ts decides): a dry run logs `dryRun`
+  // and stops, otherwise the production guard runs, then the refusal (`refusal`, undefined when
+  // the resource removes with no prompt outside a TTY) or the confirmation (`question`), then the
+  // deletion, between the two reads of a rollback snapshot. A resource only says how to read and
+  // remove its item. `removed` in the result: whether `remove` deleted anything.
+  protected async applyRm(item: RemoveOptions & {dryRun: string; question: string; refusal: string | undefined}): Promise<{removed: boolean; status: 'aborted' | 'dry-run' | 'success'}> {
+    const plan = planRm({dryRun: this.dryRun, interactive: isInteractive(), unattended: item.refusal === undefined ? 'remove' : 'refuse', yes: this.yes})
+    if (plan.action === 'dry-run') {
+      this.log(item.dryRun)
+      return {removed: false, status: 'dry-run'}
+    }
+
+    await guardProductionPush({
+      dryRun: this.dryRun,
+      error: (message) => this.error(message),
+      siteConfig: this.siteConfig,
+      verb: 'Remove from',
+      yes: this.yes,
+    })
+
+    if (plan.action === 'refuse') this.error(item.refusal ?? '')
+
+    if (plan.confirm && !(await confirm({default: false, message: item.question}))) {
+      this.log('Aborted.')
+      return {removed: false, status: 'aborted'}
+    }
+
+    if (plan.snapshotFirst) return {removed: await this.removeWithSnapshot(item), status: 'success'}
+    const removed = await item.remove()
+    if (removed) this.log(item.removed)
+    return {removed, status: 'success'}
   }
 
   // For what relies on type "local": refuses when the site says it is not.
@@ -522,15 +568,7 @@ export abstract class LoopressCommand extends Command {
   // deleted that cannot be undone). `read` overrides the provider's own read for a resource whose
   // read does not cover the object (an untracked option). `payload` is extra snapshot data a
   // custom restore needs (an app's files). Prints the undo line after a deletion.
-  protected async removeWithSnapshot(options: {
-    command?: string
-    payload?: (before: ResourceState) => Promise<Record<string, unknown> | undefined>
-    provider: ResourceStateProvider
-    read?: () => Promise<ResourceState>
-    remove: () => Promise<boolean>
-    // What to print once deleted, before the undo line.
-    removed: string
-  }): Promise<boolean> {
+  protected async removeWithSnapshot(options: RemoveOptions): Promise<boolean> {
     const {provider} = options
     const command = options.command ?? provider.resource
     const dir = resolveResourceDir(provider.dirKind, this.localConfig)

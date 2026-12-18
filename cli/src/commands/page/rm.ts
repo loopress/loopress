@@ -1,11 +1,8 @@
-import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
 import {rm} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
-import {guardProductionPush} from '../../lib/guard-production-push.js'
-import {isInteractive} from '../../lib/interactive.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isApplicative404} from '../../lib/wp-client.js'
 import {PAGE_SLUG_PATTERN, PAGES_ENDPOINT, type RemotePage} from '../../utils/page-format.js'
@@ -43,31 +40,12 @@ export default class Rm extends LoopressCommand {
     this.log(`Page ${slug}: "${page.title}" (${page.status}) ${page.link}`)
     for (const reference of page.references) this.warn(`${slug}: ${reference}. It stops working once the page is removed.`)
 
-    if (this.dryRun) {
-      this.log(`[dry-run] Would remove page ${slug} from ${url}`)
-      return {removed: false, slug, status: 'dry-run'}
-    }
-
-    await guardProductionPush({
-      dryRun: this.dryRun,
-      error: (message) => this.error(message),
-      siteConfig: this.siteConfig,
-      verb: 'Remove from',
-      yes: this.yes,
-    })
-
-    if (!this.yes) {
-      if (!isInteractive()) this.error(`Removing page ${slug} needs confirmation. Re-run with --yes.`)
-
-      if (!(await confirm({default: false, message: `Remove page ${slug} from ${url}? ${KEPT_NOTE}`}))) {
-        this.log('Aborted.')
-        return {removed: false, slug, status: 'aborted'}
-      }
-    }
-
     const dir = resolveResourceDir('page', this.localConfig)
-    await this.removeWithSnapshot({
+    const {status} = await this.applyRm({
+      dryRun: `[dry-run] Would remove page ${slug} from ${url}`,
       provider: getResourceStateProvider('page'),
+      question: `Remove page ${slug} from ${url}? ${KEPT_NOTE}`,
+      refusal: `Removing page ${slug} needs confirmation. Re-run with --yes.`,
       removed: `Removed page ${slug} from ${url}. ${KEPT_NOTE}`,
       remove: async () => {
         await this.wp.delete(`${PAGES_ENDPOINT}/${slug}`)
@@ -83,7 +61,7 @@ export default class Rm extends LoopressCommand {
       },
     })
 
-    return {removed: true, slug, status: 'success'}
+    return {removed: status === 'success', slug, status}
   }
 
   private async readPage(slug: string): Promise<PageWithReferences> {

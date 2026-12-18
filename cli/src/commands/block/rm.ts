@@ -1,11 +1,8 @@
-import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 import {join, relative} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
-import {guardProductionPush} from '../../lib/guard-production-push.js'
-import {isInteractive} from '../../lib/interactive.js'
 import {readdirTolerant} from '../../lib/readdir-tolerant.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isApplicative404} from '../../lib/wp-client.js'
@@ -44,29 +41,11 @@ export default class Rm extends LoopressCommand {
       this.warn(`loopress/${slug} is still used in ${references.join(', ')}: it will render nothing there.`)
     }
 
-    if (this.dryRun) {
-      this.log(`[dry-run] Would remove loopress/${slug} from ${url}`)
-      return {references, removed: false, slug, status: 'dry-run'}
-    }
-
-    await guardProductionPush({
-      dryRun: this.dryRun,
-      error: (message) => this.error(message),
-      siteConfig: this.siteConfig,
-      verb: 'Remove from',
-      yes: this.yes,
-    })
-
-    if (!this.yes) {
-      if (!isInteractive()) this.error(`Removing loopress/${slug} needs confirmation. Re-run with --yes.`)
-      if (!(await confirm({default: false, message: `Remove loopress/${slug} from ${url}?`}))) {
-        this.log('Aborted.')
-        return {references, removed: false, slug, status: 'aborted'}
-      }
-    }
-
-    await this.removeWithSnapshot({
+    const {status} = await this.applyRm({
+      dryRun: `[dry-run] Would remove loopress/${slug} from ${url}`,
       provider: getResourceStateProvider('block'),
+      question: `Remove loopress/${slug} from ${url}?`,
+      refusal: `Removing loopress/${slug} needs confirmation. Re-run with --yes.`,
       removed: `Removed loopress/${slug} from ${url}`,
       remove: async () => {
         try {
@@ -80,7 +59,7 @@ export default class Rm extends LoopressCommand {
       },
     })
 
-    return {references, removed: true, slug, status: 'success'}
+    return {references, removed: status === 'success', slug, status}
   }
 
   private async filesPlacing(dir: string, marker: RegExp): Promise<string[]> {
