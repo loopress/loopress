@@ -1,11 +1,10 @@
-import {join} from 'node:path'
 import pMap from 'p-map'
 
 import {LoopressCommand} from '../lib/base.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../lib/capabilities.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
 import {errorMessage} from '../lib/narrow.js'
-import {writeLocalConfig} from '../utils/loopress-config.js'
+import {serializeLocalConfig} from '../utils/loopress-config.js'
 import {pluralize} from '../utils/pluralize.js'
 import {projectUses, resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {globalStylesSkipNote} from '../utils/theme-styles-format.js'
@@ -65,6 +64,8 @@ export default class Pull extends LoopressCommand {
   }
 
   private failedCount = 0
+  // The runtime was just written to loopress.json, which `plugin:pull` rewrites: see buildArgv.
+  private ranRuntime = false
   private refusedUnsupported = false
   // Stryker disable next-line BooleanLiteral: always overwritten from the flag at the top of run()
   private skipUnsupported = false
@@ -77,9 +78,10 @@ export default class Pull extends LoopressCommand {
     const results: PullTargetResult[] = []
 
     const capabilities = await this.capabilities()
-    await this.guardLocalChanges(this.localChangePaths())
+    // A dry run refuses nothing, --overwrite neither.
+    if (!this.dryRun && !this.overwrite) await this.refuseBeforeWriting(capabilities)
     // Before the targets: `plugin:pull` rewrites loopress.json from its own read of it.
-    await this.recordRuntime(capabilities)
+    this.ranRuntime = await this.recordRuntime(capabilities)
     await pMap(PULL_TARGETS, async (target) => {
       const skipNote = target.commandId === 'theme:style:pull' ? await this.globalStylesSkipNote() : undefined
       if (skipNote) {
@@ -126,9 +128,10 @@ export default class Pull extends LoopressCommand {
     const argv = ['--env', this.siteConfig.name]
     if (this.dryRun) argv.push('--dry-run')
     if (this.yes && target.supportsYes) argv.push('--yes')
-    // The check ran once for the whole pull, and the runtime written to loopress.json just before
-    // would trip every target's own. Global Styles keeps its own: its file is not in that check.
-    if (this.overwrite || target.commandId !== 'theme:style:pull') argv.push('--overwrite')
+    // Each target plans again and keeps its own rules (an uncommitted orphan is kept). Except
+    // `plugin:pull` once the runtime was written to loopress.json: that change is this run's own,
+    // and the first pass already planned the plugins over the file as it was.
+    if (this.overwrite || (target.commandId === 'plugin:pull' && this.ranRuntime)) argv.push('--overwrite')
     return argv
   }
 
@@ -142,44 +145,66 @@ export default class Pull extends LoopressCommand {
     }
   }
 
-  // What the targets write, for the one local changes check (the Global Styles file is left to its
-  // own command, the theme directory holds much more than it).
-  private localChangePaths(): string[] {
-    const kinds: ResourceDirKind[] = ['cpt', 'taxonomy', 'meta', 'role', 'acf', 'route', 'hook', 'block', 'form', 'pattern', 'menu', 'option', 'snippet']
-    return [
-      ...kinds.map((kind) => resolveResourceDir(kind, this.localConfig)),
-      join(this.rootDir, 'composer.json'),
-      join(this.rootDir, 'composer.lock'),
-      'loopress.json',
-    ]
-  }
-
   // Composer has no directory: counted as unused, see missingFor.
   private projectUses(target: PullTarget): boolean {
     return target.needsPlugin !== undefined && projectUses(target.needsPlugin, this.localConfig)
   }
 
   // The WordPress and PHP minors CI should test on: only a production environment is the reference.
-  // A plugin too old to send them leaves what is there.
-  private async recordRuntime(capabilities: SiteCapabilities): Promise<void> {
-    if (this.siteConfig.type !== 'production') return
+  // A plugin too old to send them leaves what is there. Planned like a pull: an uncommitted
+  // loopress.json it would change is refused. Returns whether it wrote loopress.json.
+  private async recordRuntime(capabilities: SiteCapabilities): Promise<boolean> {
+    if (this.siteConfig.type !== 'production') return false
     const runtime = siteRuntime(capabilities)
     if (!runtime) {
       this.log('\n→ runtime: this plugin does not report its WordPress and PHP versions, loopress.json left as is')
-      return
+      return false
     }
 
     const current = this.localConfig.runtime
-    if (current?.wordpress === runtime.wordpress && current.php === runtime.php) return
+    if (current?.wordpress === runtime.wordpress && current.php === runtime.php) return false
     const summary = `WordPress ${runtime.wordpress}, PHP ${runtime.php}`
     if (this.dryRun) {
       this.log(`\n→ [dry-run] Would write runtime (${summary}) to loopress.json`)
-      return
+      return false
     }
 
-    await writeLocalConfig({...this.localConfig, runtime})
+    const plan = await this.pullFiles(process.cwd(), {files: [{content: serializeLocalConfig({...this.localConfig, runtime}), path: 'loopress.json'}], only: ['loopress.json']})
+    if (this.planOnly) return false
     this.localConfig = {...this.localConfig, runtime}
     this.log(`\n→ Wrote runtime (${summary}) to loopress.json`)
+    return plan.changes.length > 0
+  }
+
+  // Every target plans before any of them writes (rule 6): a first pass runs each one with no
+  // write and no output (LoopressCommand.checkPlans), and a refusal in any of them stops the run
+  // here. Each target's plan stays in its own command, so this pass reads the site once more
+  // rather than holding every plan at once.
+  private async refuseBeforeWriting(capabilities: SiteCapabilities): Promise<void> {
+    const refused: string[] = []
+    const {exitCode} = process
+    await LoopressCommand.checkPlans(async (refusals) => {
+      const check = async (label: string, step: () => Promise<unknown>) => {
+        const before = refusals.length
+        try {
+          await step()
+        } catch {
+          // Anything but a refusal: the second pass runs the target again and reports it.
+        }
+
+        refused.push(...refusals.slice(before).map((message) => `${label}: ${message}`))
+      }
+
+      await check('runtime', async () => this.recordRuntime(capabilities))
+      await pMap(PULL_TARGETS, async (target) => {
+        if (missingFor(target, capabilities) !== undefined) return
+        if (target.commandId === 'theme:style:pull' && (await this.globalStylesSkipNote()) !== undefined) return
+        await check(target.label, async () => stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, this.buildArgv(target))))
+      }, {concurrency: 1})
+    })
+    // A target's refusal set it: this run decides its own.
+    process.exitCode = exitCode
+    if (refused.length > 0) this.error(refused.join('\n'))
   }
 
   // A site without ACF (or a form or snippet plugin) is the common case, not a failure, as

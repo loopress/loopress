@@ -9,6 +9,7 @@ import List from '../../../src/commands/block/list.js'
 import Pull from '../../../src/commands/block/pull.js'
 import Push from '../../../src/commands/block/push.js'
 import Rm from '../../../src/commands/block/rm.js'
+import {writeLastSeen} from '../../../src/lib/last-seen.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -143,8 +144,11 @@ describe('block rm', () => {
 
 describe('block pull', () => {
   const remote = [{files: blockFiles('a'), slug: 'a'}]
+  // The site had `gone` at the last pull from here: only such a block is an orphan.
+  const seenGone = async () => writeLastSeen(dir, 'block', 'staging', {keys: ['a', 'gone']})
 
   it('writes each block as a folder and removes a local block the site no longer has', async () => {
+    await seenGone()
     write('blocks/gone/block.json', '{"name":"loopress/gone"}')
     write('blocks/gone/render.php', '')
     write('blocks/a/stale.txt', 'old')
@@ -163,6 +167,7 @@ describe('block pull', () => {
   })
 
   it('previews on a dry run and writes nothing', async () => {
+    await seenGone()
     write('blocks/gone/block.json', '{"name":"loopress/gone"}')
     write('blocks/gone/render.php', '')
     const {cmd, logs} = setup(Pull, [join(dir, 'blocks')], {get: vi.fn().mockResolvedValue(remote)}, {dryRun: true})
@@ -174,6 +179,7 @@ describe('block pull', () => {
   })
 
   it('keeps the orphans when the user declines, and only warns when it could not ask', async () => {
+    await seenGone()
     write('blocks/gone/block.json', '{"name":"loopress/gone"}')
     write('blocks/gone/render.php', '')
     interactive.value = true
@@ -189,6 +195,15 @@ describe('block pull', () => {
     await second.cmd.run()
     expect(second.logs.warn).toHaveBeenCalledWith('Removed 1 local block no longer on WordPress: gone')
     expect(existsSync(join(dir, 'blocks/gone'))).toBe(false)
+  })
+
+  it('keeps a block the site never had, created here and not pushed yet', async () => {
+    write('blocks/mine/block.json', '{"name":"loopress/mine"}')
+    write('blocks/mine/render.php', '')
+    const {cmd, logs} = setup(Pull, [join(dir, 'blocks')], {get: vi.fn().mockResolvedValue(remote)}, {yes: true})
+    expect(await cmd.run()).toEqual({orphans: [], pulled: ['a'], status: 'success'})
+    expect(existsSync(join(dir, 'blocks/mine/block.json'))).toBe(true)
+    expect(logs.log).toHaveBeenCalledWith('Kept 1 local block not on the site yet: mine')
   })
 
   it('refuses an unsafe block before touching anything', async () => {

@@ -538,7 +538,8 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
     private async pullNamespace(): Promise<void> {
       const {namespace} = await this.wp.get<{namespace: string}>(API_NAMESPACE_ENDPOINT)
       // An answer that is not a namespace (an older plugin) leaves loopress.json alone.
-      if (typeof namespace !== 'string' || namespace === localApiNamespace(this.localConfig)) return
+      // Not planned: `lps pull`'s first pass leaves loopress.json alone.
+      if (typeof namespace !== 'string' || namespace === localApiNamespace(this.localConfig) || this.planOnly) return
 
       if (this.dryRun) {
         this.log(`[dry-run] Would set api.namespace to ${namespace} in loopress.json`)

@@ -193,7 +193,7 @@ lps app pull [path]
 | `--yes` / `-y` | Skip the confirmation asked before removing local app directories |
 | `--json` | Print the result as JSON (`{ pulled, orphans, status }`) |
 
-Local app directories (a folder with a `loopress.app.json`) whose app no longer exists on the site are removed on pull, so the directory mirrors what is on the site. In a terminal the list is shown and confirmed first; in scripts and CI they are removed with a warning.
+Local app directories (a folder with a `loopress.app.json`) whose app the site held at your last pull from this machine and no longer has are removed on pull, so the directory mirrors what is on the site. An app the site never had is kept and listed as not on the site yet, and one with uncommitted changes in any of its files is kept too (`--overwrite` removes it), see [pull mirrors the site](/concepts/#pull-mirrors-the-site). An asset whose content already matches the site's is not downloaded again. In a terminal the list is shown and confirmed first; in scripts and CI they are removed with a warning.
 
 Output of `lps app list`:
 

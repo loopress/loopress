@@ -8,8 +8,13 @@ import {Buffer} from 'node:buffer'
 // loopress.json), the project root.
 
 // A file the resource would write. `content: null`: the file must not exist (removed silently,
-// e.g. the menu locations of a theme that has none).
-export type PlannedFile = {content: null | Uint8Array; path: string}
+// e.g. the menu locations of a theme that has none). `read`: content too large to hold every file
+// of the pull in memory at once (an app's assets), known by its SHA-256 and read only to be
+// written, once the plan is applied.
+export type PlannedFile = {content: null | Uint8Array; path: string} | {path: string; read: () => Promise<Uint8Array>; sha256: string}
+
+// A file a pull writes: its bytes, or the reader of a deferred file.
+export type PlannedWrite = {content: Uint8Array; path: string} | {path: string; read: () => Promise<Uint8Array>}
 
 export type PullPlanInput = {
   // The files the resource would write. Left out (a dry run, which never renders them): the plan
@@ -21,10 +26,13 @@ export type PullPlanInput = {
   git: {dirty: ReadonlyMap<string, string>; status: 'repo'} | {names: ReadonlyMap<string, string>; status: 'none'}
   // The keys the site holds now: their files are never orphans, and they become the baseline.
   keep: ReadonlySet<string>
-  // The files the orphan matcher recognizes, with their key (the bare key, no scope).
+  // The files the orphan matcher recognizes, with their key (the bare key, no scope). A `file` can
+  // be a folder (a block, an app): it holds local work when any file under it does.
   keyed: ReadonlyArray<{file: string; key: string}>
   // Every file under the directory and its bytes, the ones a write is compared to.
   onDisk: ReadonlyMap<string, Uint8Array>
+  // The SHA-256 (hex) of the files on disk a deferred write (`read`) is compared to.
+  onDiskSha256?: ReadonlyMap<string, string>
   // --overwrite: nothing is refused, nothing is guarded.
   overwrite: boolean
   // The prefix of the recorded keys this pull covers (`<type>/` for ACF), '' for none.
@@ -36,7 +44,7 @@ export type PullPlanInput = {
 
 export type PullPlan = {
   // Files whose bytes change. `create`: not on disk yet.
-  changes: Array<{content: Uint8Array; path: string; status: 'change' | 'create'}>
+  changes: Array<PlannedWrite & {status: 'change' | 'create'}>
   // The protected files a dry run lists, whether or not this pull touches them. Undefined when
   // nothing is protected (--overwrite, a clean tree).
   guarded: undefined | {names: string[]; outsideGit: boolean}
@@ -63,17 +71,29 @@ function same(a: Uint8Array | undefined, b: Uint8Array | undefined): boolean {
   return a === undefined || b === undefined ? a === b : Buffer.compare(a, b) === 0
 }
 
+// What writing one file changes on disk: nothing, a write (`create` when the file is not there
+// yet), or a removal.
+function diskChange(file: PlannedFile, {onDisk, onDiskSha256}: PullPlanInput): PullPlan['changes'][number] | undefined | {remove: string} {
+  const {path} = file
+  if ('read' in file) {
+    const current = onDiskSha256?.get(path)
+    return current === file.sha256 ? undefined : {path, read: file.read, status: current === undefined ? 'create' : 'change'}
+  }
+
+  const current = onDisk.get(path)
+  if (file.content === null) return current === undefined ? undefined : {remove: path}
+  return same(current, file.content) ? undefined : {content: file.content, path, status: current === undefined ? 'create' : 'change'}
+}
+
 export function planPull(input: PullPlanInput): PullPlan {
-  const {git, keep, onDisk, scope, seen} = input
+  const {git, keep, scope, seen} = input
   const changes: PullPlan['changes'] = []
   const removals: string[] = []
-  for (const {content, path} of input.files ?? []) {
-    const current = onDisk.get(path)
-    if (content === null) {
-      if (current !== undefined) removals.push(path)
-    } else if (!same(current, content)) {
-      changes.push({content, path, status: current === undefined ? 'create' : 'change'})
-    }
+  for (const file of input.files ?? []) {
+    const change = diskChange(file, input)
+    if (change === undefined) continue
+    if ('remove' in change) removals.push(change.remove)
+    else changes.push(change)
   }
 
   // Protected: under Git, the uncommitted files (#529). Outside Git, every existing file.
@@ -81,14 +101,16 @@ export function planPull(input: PullPlanInput): PullPlan {
   const byGit = git.status === 'repo' ? git.dirty : git.names
   const protectedNames = input.overwrite ? new Map<string, string>() : byGit
   const guarded = protectedNames.size === 0 ? undefined : {names: protectedNames.values().toArray(), outsideGit}
+  // A folder holds local work when any file under it does.
+  const holdsLocalWork = (file: string) => protectedNames.has(file) || protectedNames.keys().some((path) => path.startsWith(`${file}/`))
 
   const missing = input.keyed.filter(({key}) => !keep.has(key))
   // Rule 6: a file the site never had is never deleted, and with nothing recorded every file is kept.
   const wasSeen = ({key}: {key: string}) => seen.has(`${scope}${key}`)
   const gone = missing.filter((entry) => wasSeen(entry)).map(({file}) => file)
   // An orphan holding local work is kept rather than refusing the whole pull: nothing of it is lost.
-  const orphans = gone.filter((file) => !protectedNames.has(file))
-  const kept = gone.filter((file) => protectedNames.has(file))
+  const orphans = gone.filter((file) => !holdsLocalWork(file))
+  const kept = gone.filter((file) => holdsLocalWork(file))
   const unpushed = missing.filter((entry) => !wasSeen(entry)).map(({file}) => file)
   // A kept orphan stays in the baseline: the next pull, --overwrite or once committed, still
   // knows the site had it and removes it.

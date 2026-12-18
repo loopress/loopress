@@ -5,14 +5,13 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Pull from '../../src/commands/pull.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
-import {writeLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
 vi.mock('../../src/utils/loopress-config.js', () => ({
   readLocalConfig: vi.fn().mockResolvedValue({}),
-  writeLocalConfig: vi.fn(),
+  serializeLocalConfig: (config: unknown) => new TextEncoder().encode(`${JSON.stringify(config, null, 2)}\n`),
 }))
 
 const ALL_COMMAND_IDS = [
@@ -45,22 +44,28 @@ class TestPull extends Pull {
   }
 }
 
-function make(options: {argv?: string[]; capabilities?: ReturnType<typeof makeCapabilities>; dryRun?: boolean; siteConfig?: EnvironmentConfig; yes?: boolean} = {}) {
+type PullFiles = (dir: string, pull: {files: Array<{content: Uint8Array; path: string}>}) => Promise<{changes: unknown[]}>
+
+// The first pass (every target planning before any writes) is left out unless `firstPass`: the
+// targets are stubs here, see test/core/pull-plan-family.test.ts for the real one. loopress.json
+// is planned and written through pullFiles, stubbed: `pullFiles` gets its calls.
+function make(options: {argv?: string[]; capabilities?: ReturnType<typeof makeCapabilities>; dryRun?: boolean; firstPass?: boolean; siteConfig?: EnvironmentConfig; yes?: boolean} = {}) {
   const cmd = new TestPull(options.argv ?? [], fakeOclifConfig)
   stubCapabilities(cmd, options.capabilities ?? makeCapabilities())
+  if (options.firstPass !== true) vi.spyOn(cmd as unknown as {refuseBeforeWriting: () => Promise<void>}, 'refuseBeforeWriting').mockResolvedValue()
+  const pullFiles = vi.spyOn(cmd as unknown as {pullFiles: PullFiles}, 'pullFiles').mockResolvedValue({changes: [{}]})
   cmd.setup({
     dryRun: options.dryRun,
     siteConfig: options.siteConfig ?? makeEnv('staging', 'https://staging.acme.com'),
     yes: options.yes,
   })
   const logs = silenceLogs(cmd)
-  return {cmd, logs}
+  return {cmd, logs, pullFiles}
 }
 
-// The one local changes check runs in `lps pull` itself, so every target but Global Styles (whose
-// file is not part of it) is told to skip its own.
-function withOverwrite(commandId: string, argv: string[]): string[] {
-  return commandId === 'theme:style:pull' ? argv : [...argv, '--overwrite']
+// The loopress.json contents written through pullFiles.
+function writtenConfigs(pullFiles: {mock: {calls: Array<Parameters<PullFiles>>}}): unknown[] {
+  return pullFiles.mock.calls.map(([, {files}]) => JSON.parse(new TextDecoder().decode(files[0]?.content)) as unknown)
 }
 
 describe('pull', () => {
@@ -77,7 +82,7 @@ describe('pull', () => {
 
     expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(ALL_COMMAND_IDS.length)
     for (const [index, commandId] of ALL_COMMAND_IDS.entries()) {
-      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(index + 1, commandId, withOverwrite(commandId, ['--env', 'staging']))
+      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(index + 1, commandId, ['--env', 'staging'])
     }
   })
 
@@ -88,7 +93,7 @@ describe('pull', () => {
     await cmd.run()
 
     for (const commandId of ALL_COMMAND_IDS) {
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, withOverwrite(commandId, ['--env', 'staging', '--dry-run']))
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, ['--env', 'staging', '--dry-run'])
     }
   })
 
@@ -100,7 +105,7 @@ describe('pull', () => {
 
     for (const commandId of ALL_COMMAND_IDS) {
       const expected = SUPPORTS_YES.has(commandId) ? ['--env', 'staging', '--yes'] : ['--env', 'staging']
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, withOverwrite(commandId, expected))
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, expected)
     }
   })
 
@@ -111,7 +116,7 @@ describe('pull', () => {
     await cmd.run()
 
     for (const commandId of ALL_COMMAND_IDS) {
-      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, withOverwrite(commandId, ['--env', 'staging']))
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith(commandId, ['--env', 'staging'])
     }
   })
 
@@ -328,7 +333,7 @@ describe('pull', () => {
       expect(fakeOclifConfig.runCommand).not.toHaveBeenCalledWith(commandId, expect.anything())
     }
 
-    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('menu:pull', ['--env', 'staging', '--overwrite'])
+    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('menu:pull', ['--env', 'staging'])
     expect(logs.log).toHaveBeenCalledWith('\n→ composer: Composer files need Loopress Full, skipped')
     expect(logs.log).toHaveBeenCalledWith('\n→ REST routes: REST routes need Loopress Full, skipped')
     vi.mocked(process.cwd).mockRestore()
@@ -362,37 +367,38 @@ describe('pull', () => {
   describe('runtime', () => {
     const runtime = {php: '8.1.27', wordpress: '6.6.2'}
 
-    it('writes the WordPress and PHP minors of a production environment', async () => {
+    it('writes the WordPress and PHP minors of a production environment, through the pull plan', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-      const {cmd} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('production', 'https://acme.com')})
+      const {cmd, pullFiles} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('production', 'https://acme.com')})
       await cmd.run()
 
-      expect(writeLocalConfig).toHaveBeenCalledWith({runtime: {php: '8.1', wordpress: '6.6'}})
+      expect(pullFiles).toHaveBeenCalledWith(process.cwd(), expect.objectContaining({only: ['loopress.json']}))
+      expect(writtenConfigs(pullFiles)).toEqual([{runtime: {php: '8.1', wordpress: '6.6'}}])
     })
 
     it('leaves it alone for a staging environment', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-      const {cmd} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('staging', 'https://staging.acme.com')})
+      const {cmd, pullFiles} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('staging', 'https://staging.acme.com')})
       await cmd.run()
 
-      expect(writeLocalConfig).not.toHaveBeenCalled()
+      expect(pullFiles).not.toHaveBeenCalled()
     })
 
     it('leaves it alone when the plugin is too old to send it, with one line', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-      const {cmd, logs} = make({capabilities: makeCapabilities(), siteConfig: makeEnv('production', 'https://acme.com')})
+      const {cmd, logs, pullFiles} = make({capabilities: makeCapabilities(), siteConfig: makeEnv('production', 'https://acme.com')})
       await cmd.run()
 
-      expect(writeLocalConfig).not.toHaveBeenCalled()
+      expect(pullFiles).not.toHaveBeenCalled()
       expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('does not report its WordPress and PHP versions'))
     })
 
     it('does not write on a dry run', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-      const {cmd, logs} = make({capabilities: makeCapabilities({runtime}), dryRun: true, siteConfig: makeEnv('production', 'https://acme.com')})
+      const {cmd, logs, pullFiles} = make({capabilities: makeCapabilities({runtime}), dryRun: true, siteConfig: makeEnv('production', 'https://acme.com')})
       await cmd.run()
 
-      expect(writeLocalConfig).not.toHaveBeenCalled()
+      expect(pullFiles).not.toHaveBeenCalled()
       expect(logs.log).toHaveBeenCalledWith('\n→ [dry-run] Would write runtime (WordPress 6.6, PHP 8.1) to loopress.json')
     })
 
@@ -405,57 +411,66 @@ describe('pull', () => {
       expect((cmd as unknown as {localConfig: unknown}).localConfig).toEqual({runtime: {php: '8.1', wordpress: '6.6'}})
     })
 
+    // The plugins pull rewrites loopress.json, which this run just changed: that change is its own.
+    it('lets the plugins pull over the loopress.json it wrote, and only that pull', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('production', 'https://acme.com')})
+      await cmd.run()
+
+      const overwritten = vi.mocked(fakeOclifConfig.runCommand).mock.calls.filter(([, argv]) => argv?.includes('--overwrite')).map(([id]) => id)
+      expect(overwritten).toEqual(['plugin:pull'])
+    })
+
     it.each([
       ['already matches', {php: '8.1', wordpress: '6.6'}, false],
       ['has another PHP', {php: '8.0', wordpress: '6.6'}, true],
       ['has another WordPress', {php: '8.1', wordpress: '6.5'}, true],
     ])('writes only when loopress.json %s', async (_label, current, writes) => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-      const {cmd, logs} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('production', 'https://acme.com')})
+      const {cmd, logs, pullFiles} = make({capabilities: makeCapabilities({runtime}), siteConfig: makeEnv('production', 'https://acme.com')})
       ;(cmd as unknown as {localConfig: unknown}).localConfig = {runtime: current}
       await cmd.run()
 
-      expect(vi.mocked(writeLocalConfig).mock.calls.length > 0).toBe(writes)
+      expect(pullFiles.mock.calls.length > 0).toBe(writes)
       expect(logs.log.mock.calls.some((call) => String(call[0]).includes('runtime ('))).toBe(writes)
     })
   })
 
-  it('checks local changes once, on every tracked resource directory, composer files and loopress.json', async () => {
-    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-    const {cmd} = make()
-    const guard = vi.spyOn(cmd as unknown as {guardLocalChanges: (paths: string[]) => void}, 'guardLocalChanges').mockImplementation(() => {})
+  describe('first pass', () => {
+    it('runs every target once with no write before running them for real, with no --overwrite', async () => {
+      const order: string[] = []
+      vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => {
+        order.push(id)
+        return {}
+      })
+      const {cmd} = make({firstPass: true})
 
-    await cmd.run()
+      await cmd.run()
 
-    expect(guard).toHaveBeenCalledTimes(1)
-    expect(guard).toHaveBeenCalledWith([
-      'cpt',
-      'taxonomies',
-      'meta',
-      'roles',
-      'acf',
-      'routes',
-      'hooks',
-      'blocks',
-      'forms',
-      'patterns',
-      'menus',
-      'options',
-      'snippets',
-      'composer.json',
-      'composer.lock',
-      'loopress.json',
-    ])
-  })
-
-  it('stops before pulling anything when the local changes check refuses', async () => {
-    const {cmd} = make()
-    vi.spyOn(cmd as unknown as {guardLocalChanges: (paths: string[]) => void}, 'guardLocalChanges').mockImplementation(() => {
-      throw new Error('Local changes')
+      expect(order).toEqual([...ALL_COMMAND_IDS, ...ALL_COMMAND_IDS])
+      for (const [, argv] of vi.mocked(fakeOclifConfig.runCommand).mock.calls) expect(argv).not.toContain('--overwrite')
     })
 
-    await expect(cmd.run()).rejects.toThrow('Local changes')
-    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+    it('leaves to the second pass a target failing for another reason than a refusal', async () => {
+      vi.mocked(fakeOclifConfig.runCommand).mockRejectedValueOnce(new Error('site down')).mockResolvedValue({})
+      const {cmd} = make({firstPass: true})
+
+      await expect(cmd.run()).resolves.toEqual(expect.objectContaining({results: expect.arrayContaining([{label: 'composer', status: 'pulled'}])}))
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(ALL_COMMAND_IDS.length * 2)
+    })
+
+    it.each([
+      ['a dry run', {dryRun: true}],
+      ['--overwrite', {argv: ['--overwrite']}],
+    ])('is skipped on %s, which refuses nothing', async (_label, options) => {
+      vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+      const {cmd} = make({...options, firstPass: true})
+      ;(cmd as unknown as {overwrite: boolean}).overwrite = 'argv' in options
+
+      await cmd.run()
+
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(ALL_COMMAND_IDS.length)
+    })
   })
 
   it('does not suggest --skip-unsupported when only a pull itself failed', async () => {

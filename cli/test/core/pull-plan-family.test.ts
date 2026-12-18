@@ -1,10 +1,13 @@
 import {spawnSync} from 'cross-spawn'
+import {Buffer} from 'node:buffer'
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import AcfPull from '../../src/commands/acf/pull.js'
+import AppPull from '../../src/commands/app/pull.js'
+import BlockPull from '../../src/commands/block/pull.js'
 import ComposerPull from '../../src/commands/composer/pull.js'
 import CptPull from '../../src/commands/cpt/pull.js'
 import FormPull from '../../src/commands/form/pull.js'
@@ -14,12 +17,14 @@ import MetaPull from '../../src/commands/meta/pull.js'
 import OptionPull from '../../src/commands/option/pull.js'
 import PatternPull from '../../src/commands/pattern/pull.js'
 import PluginPull from '../../src/commands/plugin/pull.js'
+import AggregatePull from '../../src/commands/pull.js'
 import RolePull from '../../src/commands/role/pull.js'
 import RoutePull from '../../src/commands/route/pull.js'
 import SnippetPull from '../../src/commands/snippet/pull.js'
 import TaxonomyPull from '../../src/commands/taxonomy/pull.js'
 import ThemeStylePull from '../../src/commands/theme/style/pull.js'
 import ThemeVersionPull from '../../src/commands/theme/version/pull.js'
+import {makeCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {notFoundError} from '../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
@@ -301,5 +306,183 @@ describe('option pull orphans', () => {
 
     await expect(pull()).resolves.not.toThrow()
     expect(existsSync(join(root, 'options', 'local_only.json'))).toBe(true)
+  })
+})
+
+// The pulls whose items are folders (one per block, one per app): an orphan is a folder, which
+// holds local work when any file in it does.
+const FOLDERS = {
+  app: {
+    Command: AppPull,
+    site: (present: boolean, version: string) => async (path: string) => {
+      if (path === 'loopress/v1/apps') return present ? [{committed: true, name: 'one'}] : []
+      if (path.endsWith('/manifest')) return {buildId: version, entry: {scripts: [], styles: []}, files: [{path: 'index.html', sha256: version, size: 1}], mountSelector: `#app-${version}`, name: 'one', routing: 'hash'}
+      return {content: Buffer.from(`<p>${version}</p>`).toString('base64')}
+    },
+  },
+  block: {
+    Command: BlockPull,
+    site: (present: boolean, version: string) => async () => (present ? [{files: {'block.json': `{"name":"loopress/one","version":"${version}"}`, 'render.php': '<?php\n'}, slug: 'one'}] : []),
+  },
+}
+
+describe.each(Object.entries(FOLDERS))('%s pull through the pull plan', (_name, {Command, site}) => {
+  let root: string
+  let dir: string
+  let get: (path: string) => Promise<unknown>
+
+  async function pull(): Promise<void> {
+    const cmd = new Command([dir], fakeOclifConfig)
+    const internals = cmd as unknown as Internals
+    internals.dryRun = false
+    internals.overwrite = false
+    internals.yes = true
+    internals.localConfig = {rootDir: root}
+    internals.siteConfig = makeEnv('local', 'https://acme.com')
+    internals.wpClient = {get}
+    silenceLogs(cmd)
+    await cmd.run()
+  }
+
+  beforeEach(async () => {
+    root = mkdtempSync(join(tmpdir(), 'lps-pull-plan-folder-'))
+    dir = join(root, 'resource')
+    get = site(true, '1')
+    git(root, 'init', '-q')
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'init')
+    await pull()
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'pulled')
+  })
+
+  afterEach(() => {
+    rmSync(root, {force: true, recursive: true})
+  })
+
+  it('refuses to change an uncommitted file, and writes nothing', async () => {
+    // Not the app's loopress.app.json: the pull reads it, it must stay JSON.
+    const files = filesUnder(join(dir, 'one')).filter((file) => !file.endsWith('loopress.app.json'))
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) writeFileSync(file, 'edited\n')
+    get = site(true, '2')
+
+    await expect(pull()).rejects.toThrow(/Refusing to pull over \d+ files? with uncommitted changes: .*Nothing was changed/u)
+    for (const file of files) expect(readFileSync(file, 'utf8')).toBe('edited\n')
+  })
+
+  it('goes on when the uncommitted files are ones it leaves as they are', async () => {
+    const notes = join(dir, 'notes.txt')
+    writeFileSync(notes, 'mine\n')
+    get = site(true, '2')
+
+    await expect(pull()).resolves.not.toThrow()
+    expect(readFileSync(notes, 'utf8')).toBe('mine\n')
+  })
+
+  it('keeps an orphan folder with one uncommitted file, and removes it once committed', async () => {
+    const [file] = filesUnder(join(dir, 'one'))
+    writeFileSync(file ?? '', 'edited\n')
+    get = site(false, '1')
+
+    await expect(pull()).resolves.not.toThrow()
+    expect(readFileSync(file ?? '', 'utf8')).toBe('edited\n')
+
+    // Still in the baseline: once committed, the next pull removes it.
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'edited')
+    await pull()
+    expect(existsSync(join(dir, 'one'))).toBe(false)
+  })
+
+  it('never removes a folder the site never had', async () => {
+    const mine = join(dir, 'mine')
+    mkdirSync(mine)
+    writeFileSync(join(mine, _name === 'app' ? 'loopress.app.json' : 'block.json'), '{"name": "loopress/mine"}')
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'local')
+
+    await expect(pull()).resolves.not.toThrow()
+    expect(existsSync(mine)).toBe(true)
+  })
+})
+
+// `lps pull` runs every target in a first pass that plans and writes nothing: a refusal in the
+// last one stops the run before the first one writes.
+describe('lps pull through the pull plans', () => {
+  let root: string
+  let composer: string
+  let snippet: string
+
+  const TARGETS: Record<string, typeof ComposerPull | typeof SnippetPull> = {'composer:pull': ComposerPull, 'snippet:pull': SnippetPull}
+
+  async function wp(path: string): Promise<unknown> {
+    if (path === 'loopress/v1/composer/json') return {composerJson: composer}
+    if (path === 'loopress/v1/composer/lock') return {composerLock: '{"packages": []}\n'}
+    return [{...ITEM, code: snippet, content: snippet}]
+  }
+
+  function setUp(cmd: unknown, argv: string[]): void {
+    const internals = cmd as Internals
+    internals.dryRun = argv.includes('--dry-run')
+    internals.overwrite = argv.includes('--overwrite')
+    internals.yes = true
+    internals.localConfig = {rootDir: root}
+    internals.siteConfig = makeEnv('local', 'https://acme.com')
+    internals.wpClient = {get: wp}
+    silenceLogs(cmd as never)
+  }
+
+  beforeEach(async () => {
+    root = mkdtempSync(join(tmpdir(), 'lps-pull-plan-all-'))
+    // composer.json lives under `process.cwd()/rootDir`, every other path under rootDir alone.
+    vi.spyOn(process, 'cwd').mockReturnValue('/')
+    composer = '{"require": {"acme/lib": "^1.0"}}\n'
+    writeFileSync(join(root, 'composer.json'), composer)
+    snippet = '<?php // site\n'
+    git(root, 'init', '-q')
+    const first = new SnippetPull([], fakeOclifConfig)
+    setUp(first, [])
+    await first.run()
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'init')
+    // Only the first and the last target run here, every other one has nothing to pull.
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id: string, argv?: string[]) => {
+      const Target = TARGETS[id]
+      if (Target === undefined) return
+      const cmd = new Target([], fakeOclifConfig)
+      setUp(cmd, argv ?? [])
+      await cmd.run()
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.mocked(fakeOclifConfig.runCommand).mockReset()
+    rmSync(root, {force: true, recursive: true})
+  })
+
+  it('stops on an uncommitted file of the last target before the first target writes', async () => {
+    const files = filesUnder(join(root, 'snippets'))
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) writeFileSync(file, 'edited\n')
+    snippet = '<?php // moved\n'
+    composer = '{"require": {"acme/lib": "^2.0"}}\n'
+    const cmd = new AggregatePull([], fakeOclifConfig)
+    stubCapabilities(cmd, makeCapabilities())
+    setUp(cmd, [])
+
+    await expect(cmd.run()).rejects.toThrow(/^snippets: Refusing to pull over \d+ files? with uncommitted changes/u)
+    expect(readFileSync(join(root, 'composer.json'), 'utf8')).toBe('{"require": {"acme/lib": "^1.0"}}\n')
+    for (const file of files) expect(readFileSync(file, 'utf8')).toBe('edited\n')
+  })
+
+  it('pulls every target once none refuses', async () => {
+    composer = '{"require": {"acme/lib": "^2.0"}}\n'
+    const cmd = new AggregatePull([], fakeOclifConfig)
+    stubCapabilities(cmd, makeCapabilities())
+    setUp(cmd, [])
+
+    await expect(cmd.run()).resolves.not.toThrow()
+    expect(readFileSync(join(root, 'composer.json'), 'utf8')).toBe(composer)
   })
 })
