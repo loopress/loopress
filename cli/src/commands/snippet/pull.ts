@@ -20,6 +20,8 @@ type PulledSnippet = {
 }
 
 type PullResult = {
+  // Orphans left on disk for their uncommitted local changes.
+  kept: string[]
   orphans: string[]
   pulled: PulledSnippet[]
   skipped: number
@@ -67,7 +69,7 @@ export default class Pull extends LoopressCommand {
     // A refused snippet still exists on WordPress: its files from an earlier pull are not orphans.
     const pulled = pullable.map((snippet) => ({id: snippet.id, name: snippet.name}))
 
-    const orphans = await this.pullDirectory(path, pullable, {
+    const {kept, orphans} = await this.pullDirectory(path, pullable, {
       alwaysCreateDir: true,
       dryRunMessage: `Would pull ${pluralize(snippets.length, 'snippet')} to ${path}`,
       files(snippet) {
@@ -87,7 +89,7 @@ export default class Pull extends LoopressCommand {
       title: (snippet) => snippet.name,
     })
 
-    if (this.dryRun) return {orphans, pulled, skipped, status: 'dry-run'}
+    if (this.dryRun) return {kept, orphans, pulled, skipped, status: 'dry-run'}
 
     const nameless = snippets.length - named.length
     if (nameless > 0) {
@@ -103,6 +105,6 @@ export default class Pull extends LoopressCommand {
       }
     }
 
-    return {orphans, pulled, skipped, status: 'success'}
+    return {kept, orphans, pulled, skipped, status: 'success'}
   }
 }

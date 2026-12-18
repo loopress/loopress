@@ -339,7 +339,7 @@ export abstract class LoopressCommand extends Command {
   // and content) and its orphan matcher. `dryRunMessage` and `pulledMessage` are fully-formed by
   // the caller (label pluralization varies per resource, e.g. ACF's `type` is a fixed category
   // name, never pluralized), the "[dry-run] Would " prefix and the orphans notice are the only
-  // wording this method owns. Returns the orphans.
+  // wording this method owns. Returns the orphans it removed (or would) and the ones it kept.
   protected async pullDirectory<T>(
     dir: string,
     items: T[],
@@ -361,31 +361,22 @@ export abstract class LoopressCommand extends Command {
       pulledMessage: string
       title: (item: T) => string
     },
-  ): Promise<string[]> {
+  ): Promise<{kept: string[]; orphans: string[]}> {
     const {keep, matcher, resource, scope = ''} = options.orphans
     const rendered = this.dryRun
       ? undefined
       : await Promise.all(items.map(async (item) => (await options.files(item)).map(({content, path}) => ({content: typeof content === 'string' ? Buffer.from(content) : content, path}))))
     const extra = this.dryRun || options.extraFiles === undefined ? [] : await options.extraFiles()
     const plan = await this.planDirectoryPull(dir, {files: rendered && [...rendered.flat(), ...extra], keep, matcher, resource, scope})
-
-    if (plan.unpushed.length > 0) {
-      this.log(`Kept ${pluralize(plan.unpushed.length, 'local file')} not on the site yet: ${plan.unpushed.join(', ')}`)
-    }
+    this.logPlanNotes(plan)
 
     if (this.dryRun) {
-      if (plan.guarded?.outsideGit === true) {
-        this.log(`[dry-run] Not in a Git repository (or git is missing): ${pluralize(plan.guarded.names.length, 'existing file')} ${plan.guarded.names.join(', ')}. The pull is refused if it would change or delete them. Pass --overwrite to replace them.`)
-      } else if (plan.guarded) {
-        this.log(`[dry-run] ${pluralize(plan.guarded.names.length, 'file')} with uncommitted changes: ${plan.guarded.names.join(', ')}. The pull is refused if it would change them. Commit or stash them, or pass --overwrite.`)
-      }
-
       this.log(`[dry-run] ${options.dryRunMessage}`)
       if (plan.orphans.length > 0) {
         this.log(`[dry-run] Would remove ${pluralize(plan.orphans.length, 'local file')} ${options.orphanReason}: ${plan.orphans.join(', ')}`)
       }
 
-      return plan.orphans
+      return {kept: plan.kept, orphans: plan.orphans}
     }
 
     if (plan.refused) refusePull(plan.refused, (message) => this.error(message))
@@ -422,7 +413,44 @@ export abstract class LoopressCommand extends Command {
     if (options.deferLastSeen !== true) await this.commitLastSeen(dir)
 
     this.log(options.pulledMessage)
-    return plan.orphans
+    return {kept: plan.kept, orphans: plan.orphans}
+  }
+
+  // The apply of a pull that writes a few named files rather than one per item of a list:
+  // composer.json, loopress.json, one Global Styles file, the tracked options. Same plan as
+  // pullDirectory, a sibling apply because these pulls print their own lines (most have no item
+  // list for pullDirectory's task per item) and remove their orphans themselves. Plans, refuses
+  // before any write, writes the changed files and the removals, returns the plan: the caller
+  // logs what it wrote, removes `plan.orphans` and records its baseline. `only`: the files under
+  // `dir` the pull is about (the project root holds far more than composer.json), every file
+  // under `dir` by default. `files` left out (a dry run): only the guarded files are listed.
+  protected async pullFiles(
+    dir: string,
+    pull: {
+      files: PlannedFile[] | undefined
+      only?: string[]
+      // The tracked files with their key, the keys the site holds and the resource whose
+      // last-seen record decides which of them are orphans. Left out: no orphans.
+      orphans?: {keep: Set<string>; keyed: Array<{file: string; key: string}>; resource: string}
+    },
+  ): Promise<PullPlan> {
+    const plan = await this.planDirectoryPull(dir, {
+      files: pull.files,
+      scope: '',
+      ...(pull.only && {only: pull.only}),
+      ...(pull.orphans && {keep: pull.orphans.keep, keyed: pull.orphans.keyed, resource: pull.orphans.resource}),
+    })
+    this.logPlanNotes(plan)
+    if (this.dryRun) return plan
+
+    if (plan.refused) refusePull(plan.refused, (message) => this.error(message))
+    await Promise.all(plan.changes.map(async ({content, path}) => {
+      const file = join(dir, path)
+      await mkdir(dirname(file), {recursive: true})
+      await writeFile(file, content)
+    }))
+    await Promise.all(plan.removals.map(async (path) => rm(join(dir, path), {force: true})))
+    return plan
   }
 
   // The keys a pull through pullDirectory wrote, with the scope they carry, for commitLastSeen.
@@ -627,6 +655,25 @@ export abstract class LoopressCommand extends Command {
     }
   }
 
+  // What a plan says before it is applied: the local files kept as not on the site yet, the
+  // protected files of a dry run, and the orphans kept for their local changes.
+  private logPlanNotes(plan: PullPlan): void {
+    if (plan.unpushed.length > 0) {
+      this.log(`Kept ${pluralize(plan.unpushed.length, 'local file')} not on the site yet: ${plan.unpushed.join(', ')}`)
+    }
+
+    const prefix = this.dryRun ? '[dry-run] Would keep' : 'Kept'
+    const why = plan.guarded?.outsideGit === true ? 'not in a Git repository (or git is missing)' : 'uncommitted local changes'
+    for (const path of plan.kept) this.log(`${prefix} ${path}: ${why}, run with --overwrite to remove it.`)
+    if (!this.dryRun) return
+
+    if (plan.guarded?.outsideGit === true) {
+      this.log(`[dry-run] Not in a Git repository (or git is missing): ${pluralize(plan.guarded.names.length, 'existing file')} ${plan.guarded.names.join(', ')}. The pull is refused if it would change or delete them. Pass --overwrite to replace them.`)
+    } else if (plan.guarded) {
+      this.log(`[dry-run] ${pluralize(plan.guarded.names.length, 'file')} with uncommitted changes: ${plan.guarded.names.join(', ')}. The pull is refused if it would change them. Commit or stash them, or pass --overwrite.`)
+    }
+  }
+
   private pickEnvironment(project: {environments: Record<string, EnvironmentConfig>; name: string}, envName: string): EnvironmentConfig {
     const env = project.environments[envName]
     if (!env) {
@@ -642,27 +689,33 @@ export abstract class LoopressCommand extends Command {
   // where Git stands (nothing is protected with --overwrite).
   private async planDirectoryPull(
     dir: string,
-    pull: {files: PlannedFile[] | undefined; keep: Set<string>; matcher: OrphanMatcher; resource: string; scope: string},
+    // `only`: the files under `dir` the pull is about, the only ones protected. `keyed`: the orphan
+    // candidates when the caller knows them (the tracked options), `matcher` finds them otherwise.
+    pull: {files: PlannedFile[] | undefined; keep?: Set<string>; keyed?: Array<{file: string; key: string}>; matcher?: OrphanMatcher; only?: string[]; resource?: string; scope: string},
   ): Promise<PullPlan> {
     const base = resolve(dir)
     const relativeToDir = (file: string) => relative(base, file).split(sep).join('/')
     // Every file is listed (protection, orphans), only the ones the plan compares are read.
-    const listed = (await listFiles([dir])).map((file) => relativeToDir(file))
+    const {only} = pull
+    const listed = only === undefined
+      ? (await listFiles([dir])).map((file) => relativeToDir(file))
+      : (await Promise.all(only.map(async (path) => ((await readOptional(join(base, path))) === undefined ? [] : [path])))).flat()
     const onDisk = new Map<string, Uint8Array>()
     await Promise.all((pull.files ?? []).map(async ({path}) => {
       const content = await readOptional(join(base, path))
       if (content !== undefined) onDisk.set(path, content)
     }))
-    const changes = this.overwrite ? {dirty: [], status: 'clean' as const} : findLocalChanges([dir])
+    const guardedPaths = only === undefined ? [dir] : only.map((path) => join(dir, path))
+    const changes = this.overwrite ? {dirty: [], status: 'clean' as const} : findLocalChanges(guardedPaths)
     const git: PullPlanInput['git'] =
       changes.status === 'no-git'
         ? {names: new Map(listed.map((path) => [path, relative(process.cwd(), join(base, path))])), status: 'none'}
         : {dirty: await this.dirtyUnder(base, changes), status: 'repo'}
-    const recorded = (await readLastSeen(resolve(process.cwd(), this.rootDir), pull.resource, this.siteConfig.name))?.keys ?? new Set<string>()
+    const recorded = pull.resource === undefined ? new Set<string>() : ((await readLastSeen(resolve(process.cwd(), this.rootDir), pull.resource, this.siteConfig.name))?.keys ?? new Set<string>())
     return planPull({
       git,
-      keep: pull.keep,
-      keyed: await keyedFiles(dir, pull.matcher),
+      keep: pull.keep ?? new Set(),
+      keyed: pull.keyed ?? (pull.matcher ? await keyedFiles(dir, pull.matcher) : []),
       onDisk,
       overwrite: this.overwrite,
       scope: pull.scope,

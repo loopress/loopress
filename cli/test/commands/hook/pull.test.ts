@@ -142,7 +142,7 @@ describe('hook pull', () => {
       expect(titlesOf(0)).toEqual(['Pull hello', 'Pull content/filters'])
       expect(outputsOf(0)).toEqual(['Pulled: hello', 'Pulled: content/filters'])
       expect(logs.log).toHaveBeenCalledWith('Pulled 2 hook files to ' + dir)
-      expect(result).toEqual({orphans: [], pulled: ['hello', 'content/filters'], status: 'success'})
+      expect(result).toEqual({kept: [], orphans: [], pulled: ['hello', 'content/filters'], status: 'success'})
     })
 
     it('uses the singular "hook file" wording for exactly one file', async () => {

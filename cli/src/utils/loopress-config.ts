@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {existsSync} from 'node:fs'
 import {readFile, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -29,9 +30,14 @@ export async function readLocalConfig(): Promise<LoopressLocalConfig> {
   return parsed
 }
 
+// The bytes writeLocalConfig writes, for a pull that plans them first.
+export function serializeLocalConfig(config: LoopressLocalConfig): Uint8Array {
+  return Buffer.from(JSON.stringify(config, null, 2) + '\n')
+}
+
 export async function writeLocalConfig(config: LoopressLocalConfig): Promise<void> {
   const configPath = join(process.cwd(), 'loopress.json')
-  await writeFile(configPath, JSON.stringify(config, null, 2) + '\n', 'utf8')
+  await writeFile(configPath, serializeLocalConfig(config))
 }
 
 // Git for Windows checks text files out as CRLF by default (core.autocrlf=true), so the same

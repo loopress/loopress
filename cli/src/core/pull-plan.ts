@@ -3,8 +3,9 @@ import {Buffer} from 'node:buffer'
 // What a pull of one directory does, computed before anything is written (rule 6): which local
 // files it creates, changes or deletes, which it refuses to touch and why, and which keys become
 // the last-seen baseline. Pure: every input is read by the caller, every output is applied by
-// the caller (LoopressCommand.pullDirectory). Every path is relative to the pulled directory,
-// '/'-joined.
+// the caller (LoopressCommand.pullDirectory, LoopressCommand.pullFiles). Every path is relative
+// to the pulled directory, '/'-joined: for the files at the root of a project (composer.json,
+// loopress.json), the project root.
 
 // A file the resource would write. `content: null`: the file must not exist (removed silently,
 // e.g. the menu locations of a theme that has none).
@@ -39,6 +40,9 @@ export type PullPlan = {
   // The protected files a dry run lists, whether or not this pull touches them. Undefined when
   // nothing is protected (--overwrite, a clean tree).
   guarded: undefined | {names: string[]; outsideGit: boolean}
+  // Orphans that are protected (uncommitted, or any existing file outside Git): left on disk, the
+  // pull goes on. --overwrite turns them back into orphans.
+  kept: string[]
   // Recognized files whose key the site held and no longer does: deleted, once confirmed.
   orphans: string[]
   // The protected files this pull would change or delete, and the flag that accepts them.
@@ -46,7 +50,8 @@ export type PullPlan = {
   refused: undefined | {flag: '--overwrite'; names: string[]; outsideGit: boolean}
   // Files the resource says must not exist and that do: deleted with no prompt.
   removals: string[]
-  // The keys that become the last-seen baseline once the pull is written.
+  // The keys that become the last-seen baseline once the pull is written: the site's, and the
+  // kept orphans'.
   seenKeys: Set<string>
   // Recognized files the site never had: kept, and listed.
   unpushed: string[]
@@ -69,23 +74,30 @@ export function planPull(input: PullPlanInput): PullPlan {
     }
   }
 
-  const missing = input.keyed.filter(({key}) => !keep.has(key))
-  // Rule 6: a file the site never had is never deleted, and with nothing recorded every file is kept.
-  const wasSeen = ({key}: {key: string}) => seen.has(`${scope}${key}`)
-  const orphans = missing.filter((entry) => wasSeen(entry)).map(({file}) => file)
-  const unpushed = missing.filter((entry) => !wasSeen(entry)).map(({file}) => file)
-  const seenKeys = new Set([...keep].map((key) => `${scope}${key}`))
-
   // Protected: under Git, the uncommitted files (#529). Outside Git, every existing file.
   const outsideGit = git.status === 'none'
   const byGit = git.status === 'repo' ? git.dirty : git.names
   const protectedNames = input.overwrite ? new Map<string, string>() : byGit
   const guarded = protectedNames.size === 0 ? undefined : {names: protectedNames.values().toArray(), outsideGit}
+
+  const missing = input.keyed.filter(({key}) => !keep.has(key))
+  // Rule 6: a file the site never had is never deleted, and with nothing recorded every file is kept.
+  const wasSeen = ({key}: {key: string}) => seen.has(`${scope}${key}`)
+  const gone = missing.filter((entry) => wasSeen(entry)).map(({file}) => file)
+  // An orphan holding local work is kept rather than refusing the whole pull: nothing of it is lost.
+  const orphans = gone.filter((file) => !protectedNames.has(file))
+  const kept = gone.filter((file) => protectedNames.has(file))
+  const unpushed = missing.filter((entry) => !wasSeen(entry)).map(({file}) => file)
+  // A kept orphan stays in the baseline: the next pull, --overwrite or once committed, still
+  // knows the site had it and removes it.
+  const keptKeys = input.keyed.filter(({file}) => kept.includes(file)).map(({key}) => key)
+  const seenKeys = new Set([...keep, ...keptKeys].map((key) => `${scope}${key}`))
+
   // Only the protected files this pull changes or deletes are refused (#625): one it leaves as it
   // is, or rewrites with the same bytes, never stops it.
-  const touched = new Set([...changes.map(({path}) => path), ...removals, ...orphans])
+  const touched = new Set([...changes.map(({path}) => path), ...removals])
   const refusedNames = [...protectedNames].filter(([path]) => touched.has(path)).map(([, name]) => name)
   const refused = refusedNames.length === 0 ? undefined : {flag: '--overwrite' as const, names: refusedNames, outsideGit}
 
-  return {changes, guarded, orphans, refused, removals, seenKeys, unpushed}
+  return {changes, guarded, kept, orphans, refused, removals, seenKeys, unpushed}
 }

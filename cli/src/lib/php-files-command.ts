@@ -117,6 +117,8 @@ type BatchPushResult = {
 }
 
 type PullResult = {
+  // Orphans left on disk for their uncommitted local changes.
+  kept: string[]
   orphans: string[]
   pulled: string[]
   status: 'dry-run' | 'success'
@@ -514,7 +516,7 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       // unreadable ones still exist remotely, so keep them out of the orphan set.
       const pulled = readable.map((file) => file.filename)
 
-      const orphans = await this.pullDirectory(path, readable, {
+      const {kept, orphans} = await this.pullDirectory(path, readable, {
         dryRunMessage: `Would pull ${pluralize(readable.length, spec.noun)} to ${path}`,
         // filename can contain '/' (a nested slug, e.g. content/filters or a path-param route
         // invoice-pdf/[order_id]): pullDirectory creates the parent directories.
@@ -527,9 +529,9 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
 
       if (spec.syncsNamespace) await this.pullNamespace()
 
-      if (this.dryRun) return {orphans, pulled, status: 'dry-run'}
+      if (this.dryRun) return {kept, orphans, pulled, status: 'dry-run'}
 
-      return {orphans, pulled, status: 'success'}
+      return {kept, orphans, pulled, status: 'success'}
     }
 
     // The site's namespace goes into loopress.json (api.namespace), the one place it is changed.

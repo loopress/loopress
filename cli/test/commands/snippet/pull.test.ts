@@ -163,7 +163,7 @@ describe('pull helpers', () => {
       expect(titlesOf(0)).toEqual(['Pull My Snippet'])
       expect(outputsOf(0)).toEqual(['Pulled: My Snippet'])
       expect(logs.log).toHaveBeenCalledWith('Pulled 1 snippet to ' + runDir)
-      expect(result).toEqual({orphans: [], pulled: [{id: 7, name: 'My Snippet'}], skipped: 0, status: 'success'})
+      expect(result).toEqual({kept: [], orphans: [], pulled: [{id: 7, name: 'My Snippet'}], skipped: 0, status: 'success'})
     })
 
     it('writes the correct extension per snippet type', async () => {
@@ -280,7 +280,7 @@ describe('pull helpers', () => {
       expect(existsSync(join(runDir, '7-my-snippet.php'))).toBe(false)
       expect(removeOrphanedFiles).not.toHaveBeenCalled()
       expect(logs.log).toHaveBeenCalledWith('[dry-run] Would pull 1 snippet to ' + runDir)
-      expect(result).toEqual({orphans: [], pulled: [{id: 7, name: 'My Snippet'}], skipped: 0, status: 'dry-run'})
+      expect(result).toEqual({kept: [], orphans: [], pulled: [{id: 7, name: 'My Snippet'}], skipped: 0, status: 'dry-run'})
     })
 
     // Regression coverage: the dry-run "Would pull" count is taken from the *total* fetched
