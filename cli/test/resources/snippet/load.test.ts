@@ -3,9 +3,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {activateExclusions} from '../../src/lib/exclude.js'
-import {loadSnippets} from '../../src/lib/load-snippets.js'
-import {buildMetaFile} from '../../src/utils/snippet-format.js'
+import {activateExclusions} from '../../../src/lib/exclude.js'
+import {buildMetaFile} from '../../../src/resources/snippet/format.js'
+import {loadSnippets} from '../../../src/resources/snippet/load.js'
 
 describe('loadSnippets', () => {
   let dir: string

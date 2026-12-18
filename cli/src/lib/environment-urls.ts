@@ -1,4 +1,4 @@
-import {type EnvironmentConfig} from '../types/config.js'
+import type {EnvironmentConfig} from '../types/config.js'
 
 // One pushed item, with the value whose strings are scanned (HTML, block markup, an option's value).
 export type ScannedItem = {id: string; value: unknown}

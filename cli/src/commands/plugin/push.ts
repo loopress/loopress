@@ -2,7 +2,8 @@ import {Flags} from '@oclif/core'
 import {join} from 'node:path'
 import pMap from 'p-map'
 
-import {type ResourceState} from '../../lib/diff-state.js'
+import type {ResourceState} from '../../lib/diff-state.js'
+
 import {confirmUninstall} from '../../lib/interactive.js'
 import {pluginLockProvider} from '../../lib/lockfile-rollback.js'
 import {causeOf, errorMessage, isRecord} from '../../lib/narrow.js'

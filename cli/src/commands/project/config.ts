@@ -1,6 +1,8 @@
 import {confirm, input, password as passwordPrompt, select} from '@inquirer/prompts'
 import {Command} from '@oclif/core'
 
+import type {EnvironmentConfig, ProjectConfig} from '../../types/config.js'
+
 import {authManager} from '../../config/auth.manager.js'
 import {configManager} from '../../config/project-config.manager.js'
 import {bootstrapLoopressFull} from '../../lib/bootstrap-full-install.js'
@@ -14,7 +16,6 @@ import {sweepTempAdmins} from '../../lib/temp-admin.js'
 import {authorizeWithBrowser} from '../../lib/wp-authorize-flow.js'
 import {isLocalHost, PLAIN_HTTP_HOST_MESSAGE, WpClient} from '../../lib/wp-client.js'
 import {diagnoseWpSite} from '../../lib/wp-site-diagnostic.js'
-import {type EnvironmentConfig, type ProjectConfig} from '../../types/config.js'
 import {ENVIRONMENT_TYPES, type EnvironmentType} from '../../types/environment-type.js'
 import {pluralize} from '../../utils/pluralize.js'
 import Link from './link.js'

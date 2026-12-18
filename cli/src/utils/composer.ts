@@ -3,8 +3,9 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
 
+import type {SyncIntent} from './plugin-sync.js'
+
 import {errorMessage} from '../lib/narrow.js'
-import {type SyncIntent} from './plugin-sync.js'
 import {isExactVersion} from './version.js'
 
 // Only the sections the CLI reads are checked: the rest is Composer's own business, and goes

@@ -127,11 +127,20 @@ export default defineConfig([
       'import-x/no-restricted-paths': [
         'error',
         {
-          zones: ['account-token', 'api-client', 'cloud-budget', 'unlinked-report', 'telemetry-consent', 'sentry'].map((name) => ({
-            from: `./src/lib/${name}.ts`,
-            message: 'Reach the cloud through lib/cloud.ts (sendCloudReport), see eslint.config.mjs.',
-            target: './src/**/*.ts',
-          })),
+          zones: [
+            ...['account-token', 'api-client', 'cloud-budget', 'unlinked-report', 'telemetry-consent', 'sentry'].map((name) => ({
+              from: `./src/lib/${name}.ts`,
+              message: 'Reach the cloud through lib/cloud.ts (sendCloudReport), see eslint.config.mjs.',
+              target: './src/**/*.ts',
+            })),
+            // The list of resources and their descriptors are pure data: loading them loads no
+            // behavior (state, validation, rollback), so no module they reach can import them back.
+            {
+              from: ['./src/commands/**', './src/config/**', './src/core/**', './src/hooks/**', './src/lib/**', './src/utils/**', './src/resources/behavior*.ts', './src/resources/*/!(descriptor).ts'],
+              message: 'A descriptor is pure data: import other descriptors and types from src/types/ only.',
+              target: ['./src/resources/index.ts', './src/resources/descriptor.ts', './src/resources/*/descriptor.ts'],
+            },
+          ],
         },
       ],
     },
@@ -164,6 +173,20 @@ export default defineConfig([
       '@typescript-eslint/promise-function-async': 'off',
       '@typescript-eslint/require-await': 'error',
     },
+  },
+  {
+    // Under verbatimModuleSyntax `import {type X}` stays in the emitted JS as `import {} from`, a
+    // runtime edge import-x/no-cycle does not see (it skips type-only imports). `import type` is
+    // erased, so with it every edge no-cycle skips is really gone at runtime.
+    files: ['src/**/*.ts'],
+    rules: {'@typescript-eslint/no-import-type-side-effects': 'error'},
+  },
+  {
+    // No import cycle through resources/, however long: the dispatching modules (lib/resource-state.ts,
+    // lib/validate-local.ts, lib/rollback-materialize.ts) load every behavior, so a behavior that
+    // reached one of them back would load half-initialized.
+    files: ['src/resources/**/*.ts'],
+    rules: {'import-x/no-cycle': ['error', {ignoreExternal: true, maxDepth: Infinity}]},
   },
   {
     files: ['test/**/*.ts'],

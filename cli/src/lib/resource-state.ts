@@ -1,27 +1,17 @@
 import {readFile} from 'node:fs/promises'
-import {basename, join, relative, sep} from 'node:path'
+import {basename, join} from 'node:path'
 import pMap from 'p-map'
 
+import type {ResourceState} from './diff-state.js'
+import type {ResourceStateProvider} from './resource-state-provider.js'
+
+import {RESOURCE_BEHAVIORS} from '../resources/behaviors.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, acfNormalizeEndpoint, type AcfObjectType, getAcfKey, withDefaultBindings} from '../utils/acf-format.js'
 import {blockFilesToPush, BLOCKS_ENDPOINT, excludedBlockFiles, formatBlockProblems, readLocalBlocks, type RemoteBlock} from '../utils/block-format.js'
 import {isWpackagist} from '../utils/composer.js'
-import {
-  CPT_SPEC,
-  type DeclaredTypeSpec,
-  fileExtension,
-  META_SPEC,
-  parseDeclaredFile,
-  PATTERN_SPEC,
-  type RemoteDeclaredType,
-  ROLE_SPEC,
-  TAXONOMY_SPEC,
-} from '../utils/declared-type-format.js'
 import {FORM_ENDPOINT, formatStrippedStrings, getFormId, getFormTitle, sanitizeForm, strippedStrings} from '../utils/form-format.js'
-import {getMenuSlug, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT} from '../utils/menu-format.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from '../utils/option-format.js'
 import {formatPageProblems, type Page, PAGES_ENDPOINT, readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
-import {type ResourceDirKind} from '../utils/resource-dirs.js'
-import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../utils/snippet-format.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme, parsePartFile, parseTemplateFile, type Part, type Template, TEMPLATE_SLUG_RULE} from '../utils/template-format.js'
 import {
   canonicalGlobalStyles,
@@ -30,133 +20,18 @@ import {
   type GlobalStylesRecord,
   THEME_STYLES_FILE_SUFFIX,
 } from '../utils/theme-styles-format.js'
-import {type ResourceState} from './diff-state.js'
+import {omit, readJson} from './json-state.js'
 import {loadFiles} from './load-files.js'
-import {loadSnippets} from './load-snippets.js'
-import {causeOf, errorCode, isRecord} from './narrow.js'
+import {errorCode, isRecord} from './narrow.js'
 import {isApplicative404, isNotFoundError, SITE_REQUEST_CONCURRENCY, type WpClient} from './wp-client.js'
 
-// A resource `lps diff` knows how to compare. `remote` reads and normalizes the live state
-// from WordPress; `local` reads and normalizes the same shape from the tracked files. Both
-// project to the exact same "canonical" value per item so a deep-equal check reflects real
-// drift, not serialization quirks (key order, a re-added `<?php` tag, a rendered-HTML field
-// that changes on every read). `dirKind` is how the local base directory is resolved. `dir` is
-// passed to every `remote` call (not just `local`'s) so a provider whose remote endpoint has no
-// notion of "everything" (options: no bulk value listing, by design) can read the locally
-// tracked id set to know what to compare; every other provider's remote endpoint already
-// returns its full inventory and ignores this argument.
-//
-// `local` takes the site it is compared against when the files alone don't say what the site
-// would store (ACF fills in its defaults on save): that provider asks the site to normalize them.
-export type ResourceStateProvider = {
-  dirKind: ResourceDirKind
-  // The extension of one item's file (`.php` for api/foo.php), when the resource has one: tells
-  // which exclude globs name a site-only item. Unset, every resource file extension is tried.
-  fileExtension?: string
-  // The file one item's id is read from, relative to the resource directory, when the id is not
-  // that path without its extension (a menu's `menu/<slug>`). Undefined: no file can be told.
-  fileName?(id: string): string | undefined
-  local(dir: string, onWarn: (message: string) => void, wp?: WpClient): Promise<ResourceState>
-  // Rewrites the local state so it reads like the site's where the files leave a decision to the
-  // site (options: an "auto" autoload). Only for a comparison of the local files against the site
-  // (diff, push preview, outside-edit check), never for snapshots or two-site comparisons, which
-  // must keep what each site reports.
-  matchSite?(local: ResourceState, remote: ResourceState): ResourceState
-  remote(wp: WpClient, onWarn: (message: string) => void, dir: string): Promise<ResourceState>
-  resource: string
-  title: string
-}
-
-function readJson(raw: string): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(raw)
-  if (!isRecord(parsed) || Array.isArray(parsed)) {
-    throw new Error('not a JSON object')
-  }
-
-  return parsed
-}
-
-// Removes top-level keys that the server rewrites without the tracked configuration itself
-// changing (save timestamps, hit counters), so a `diff` between two independently-configured
-// environments reports real differences only. Top-level only: a nested user field that happens
-// to share a name is never touched.
-export function omit(object: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)))
-}
+export {omit} from './json-state.js'
+export {type ResourceStateProvider} from './resource-state-provider.js'
 
 // ACF's export JSON carries `modified` (a unix timestamp bumped on every save in wp-admin).
 export const ACF_VOLATILE_KEYS = ['modified'] as const
 // A WPForms form is a WP post; `modified`/`modified_gmt` move on every edit.
 const FORM_VOLATILE_KEYS = ['modified', 'modified_gmt'] as const
-
-// ---- snippets -------------------------------------------------------------------------------
-
-// `id` becomes the map key; a missing `description` reads as ''. A PHP
-// snippet's `code` has its leading `<?php` stripped on both sides: `snippet pull` re-adds it
-// for editor friendliness, WordPress stores only the body. Other types keep it, it's content.
-function canonicalSnippet(snippet: {
-  active: boolean
-  code: string
-  description?: string | undefined
-  insertMethod: string
-  location: string
-  name: string
-  priority: number
-  shortcodeAttributes: string[]
-  tags: string[]
-  type: string
-}): Record<string, unknown> {
-  return {
-    active: snippet.active,
-    code: snippet.type === 'php' ? stripPhpOpeningTag(snippet.code) : snippet.code,
-    description: snippet.description ?? '',
-    insertMethod: snippet.insertMethod,
-    location: snippet.location,
-    name: snippet.name,
-    priority: snippet.priority,
-    shortcodeAttributes: [...snippet.shortcodeAttributes],
-    tags: [...snippet.tags],
-    type: snippet.type,
-  }
-}
-
-const snippetProvider: ResourceStateProvider = {
-  dirKind: 'snippet',
-  async local(dir, onWarn) {
-    const state: ResourceState = new Map()
-
-    let snippets
-    try {
-      snippets = await loadSnippets(dir, onWarn)
-    } catch (error) {
-      // A directory that was never created is "nothing tracked locally", the same tolerance
-      // loadFiles/readdirTolerant already have; loadSnippets wraps the ENOENT in its own Error.
-      if (errorCode(causeOf(error)) === 'ENOENT') return state
-      throw error
-    }
-
-    for (const snippet of snippets) {
-      const id = snippet.id === undefined ? `local:${basename(snippet.path)}` : String(snippet.id)
-      state.set(id, canonicalSnippet(snippet))
-    }
-
-    return state
-  },
-  async remote(wp) {
-    const raw = await wp.get<Array<Record<string, unknown>>>(SNIPPETS_ENDPOINT)
-    const state: ResourceState = new Map()
-    for (const item of raw) {
-      // Never pulled (see unsupportedLocation()), so not reported as missing from the repo.
-      if (unsupportedLocation(item) !== null) continue
-      const snippet = normalizeSnippet(item)
-      state.set(String(snippet.id), canonicalSnippet(snippet))
-    }
-
-    return state
-  },
-  resource: 'snippet',
-  title: 'Snippets',
-}
 
 // ---- forms -------------------------------------------------------------------------------
 
@@ -258,61 +133,6 @@ const acfProvider: ResourceStateProvider = {
   resource: 'acf',
   title: 'ACF',
 }
-
-// ---- PHP file directories (REST routes, hooks) -----------------------------------------
-
-function filesToState(files: Array<{content: string; filename: string}>): ResourceState {
-  const state: ResourceState = new Map()
-  for (const file of files) state.set(file.filename, file.content)
-  return state
-}
-
-// api/ and hooks/ are both just a recursive directory of PHP files whose text is compared
-// verbatim (line diff on change), no server-side normalization to undo. Only the directory
-// kind, the endpoint and the labels differ.
-function phpFilesProvider(spec: {
-  dirKind: ResourceDirKind
-  endpoint: string
-  resource: string
-  title: string
-}): ResourceStateProvider {
-  return {
-    dirKind: spec.dirKind,
-    fileExtension: '.php',
-    async local(dir, onWarn) {
-      return filesToState(
-        await loadFiles<{content: string; filename: string}>(dir, {
-          extension: '.php',
-          onSkip: onWarn,
-          parse: (raw, filePath) => ({
-            content: raw,
-            filename: relative(dir, filePath).slice(0, -'.php'.length).split(sep).join('/'),
-          }),
-          recursive: true,
-        }),
-      )
-    },
-    async remote(wp) {
-      return filesToState(await wp.get<Array<{content: string; filename: string}>>(spec.endpoint))
-    },
-    resource: spec.resource,
-    title: spec.title,
-  }
-}
-
-const routeProvider = phpFilesProvider({
-  dirKind: 'route',
-  endpoint: 'loopress/v1/api-files',
-  resource: 'route',
-  title: 'REST routes',
-})
-
-const hookProvider = phpFilesProvider({
-  dirKind: 'hook',
-  endpoint: 'loopress/v1/hook-files',
-  resource: 'hook',
-  title: 'Hooks',
-})
 
 // ---- Dynamic blocks -------------------------------------------------------------------
 
@@ -449,115 +269,6 @@ const partProvider: ResourceStateProvider = {
   title: 'Template parts',
 }
 
-// ---- Menus --------------------------------------------------------------------------------
-
-// Every item's post_type/taxonomy target is already resolved to `object`/`objectSlug` by the
-// REST layer (MenuService), never a raw `_menu_item_object_id`, so the exported tree is already
-// portable and compared as-is. `warnings` is diagnostic (a dangling item, an off-environment
-// custom URL, ...), not tracked configuration, so it's dropped before comparing, the same
-// "volatile key" treatment ACF/forms/redirects give their own server-computed fields. `revision`
-// (#234) is bookkeeping for menu push's conditional-write precondition, not tracked configuration
-// either: it's a pure hash of name + items, so it never disagrees when they don't, but a local
-// file pulled before this field existed simply wouldn't have it, which must never show up as
-// drift on its own.
-const MENU_VOLATILE_KEYS = ['revision', 'warnings'] as const
-// The reserved local filename for menu locations, see commands/menu/pull.ts.
-const MENU_LOCATIONS_FILE = 'menu-locations'
-
-function canonicalMenu(menu: Record<string, unknown>): Record<string, unknown> {
-  return omit(menu, MENU_VOLATILE_KEYS)
-}
-
-const menuProvider: ResourceStateProvider = {
-  dirKind: 'menu',
-  fileExtension: '.json',
-  fileName(id) {
-    if (id === MENU_LOCATIONS_FILE) return `${id}.json`
-    return id.startsWith('menu/') ? `${id.slice('menu/'.length)}.json` : undefined
-  },
-  async local(dir, onWarn) {
-    const state: ResourceState = new Map()
-
-    const entries = await loadFiles<{file: string; value: Record<string, unknown>}>(dir, {
-      extension: '.json',
-      onSkip: onWarn,
-      parse: (raw, filePath) => ({file: basename(filePath, '.json'), value: readJson(raw)}),
-    })
-    for (const {file, value} of entries) {
-      if (file === MENU_LOCATIONS_FILE) {
-        // An absent file reads like `{}`: locations are additive, and a pull writes none for a theme without any.
-        if (Object.keys(value).length > 0) state.set(MENU_LOCATIONS_FILE, value)
-        continue
-      }
-
-      const slug = getMenuSlug(value) ?? `local:${file}`
-      state.set(`menu/${slug}`, canonicalMenu(value))
-    }
-
-    return state
-  },
-  async remote(wp) {
-    const state: ResourceState = new Map()
-
-    const menus = await wp.get<Array<Record<string, unknown>>>(MENU_ENDPOINT)
-    for (const menu of menus) {
-      const slug = getMenuSlug(menu)
-      if (slug !== null) state.set(`menu/${slug}`, canonicalMenu(menu))
-    }
-
-    const locations = await wp.get<Record<string, unknown>>(MENU_LOCATIONS_ENDPOINT)
-    if (Object.keys(locations).length > 0) state.set(MENU_LOCATIONS_FILE, locations)
-
-    return state
-  },
-  // A kept file may name locations the active theme does not register (a theme switch): `menu
-  // push` leaves them out, so they are no difference either.
-  matchSite(local, remote) {
-    const file = local.get(MENU_LOCATIONS_FILE)
-    if (!isRecord(file)) return local
-    const registered = remote.get(MENU_LOCATIONS_FILE)
-    const known = Object.fromEntries(Object.entries(file).filter(([location]) => isRecord(registered) && Object.hasOwn(registered, location)))
-    const next = new Map(local)
-    if (Object.keys(known).length > 0) next.set(MENU_LOCATIONS_FILE, known)
-    else next.delete(MENU_LOCATIONS_FILE)
-    return next
-  },
-  resource: 'menu',
-  title: 'Menus',
-}
-
-// ---- Custom post types, taxonomies, post meta, roles and patterns ---------------------------------------
-
-// Keyed by slug (the local file name), compared on the bare arguments: `revision` is push
-// bookkeeping, never part of the file.
-function declaredTypeProvider(spec: DeclaredTypeSpec, title: string): ResourceStateProvider {
-  return {
-    dirKind: spec.dirKind,
-    fileExtension: fileExtension(spec),
-    async local(dir, onWarn) {
-      const entries = await loadFiles<{args: Record<string, unknown>; slug: string}>(dir, {
-        extension: fileExtension(spec),
-        onSkip: onWarn,
-        parse: (raw, filePath) => parseDeclaredFile(spec, filePath, raw),
-      })
-
-      return new Map(entries.map(({args, slug}) => [slug, args]))
-    },
-    async remote(wp) {
-      const items = await wp.get<RemoteDeclaredType[]>(spec.endpoint)
-      return new Map(items.map(({args, slug}) => [slug, args]))
-    },
-    resource: spec.cliName,
-    title,
-  }
-}
-
-const cptProvider = declaredTypeProvider(CPT_SPEC, 'Post types')
-const taxonomyProvider = declaredTypeProvider(TAXONOMY_SPEC, 'Taxonomies')
-const metaProvider = declaredTypeProvider(META_SPEC, 'Post meta')
-const roleProvider = declaredTypeProvider(ROLE_SPEC, 'Roles')
-const patternProvider = declaredTypeProvider(PATTERN_SPEC, 'Patterns')
-
 // ---- Options ------------------------------------------------------------------------------
 
 // Unlike every provider above, remote() has no "everything" endpoint to read: GET /options only
@@ -675,21 +386,21 @@ const themeStylesProvider: ResourceStateProvider = {
 }
 
 export const RESOURCE_STATE_PROVIDERS: ResourceStateProvider[] = [
-  snippetProvider,
+  RESOURCE_BEHAVIORS.snippet.state,
   formProvider,
   acfProvider,
-  routeProvider,
-  hookProvider,
+  RESOURCE_BEHAVIORS.route.state,
+  RESOURCE_BEHAVIORS.hook.state,
   blockProvider,
   templateProvider,
   partProvider,
   pageProvider,
-  menuProvider,
-  cptProvider,
-  taxonomyProvider,
-  metaProvider,
-  roleProvider,
-  patternProvider,
+  RESOURCE_BEHAVIORS.menu.state,
+  RESOURCE_BEHAVIORS.cpt.state,
+  RESOURCE_BEHAVIORS.taxonomy.state,
+  RESOURCE_BEHAVIORS.meta.state,
+  RESOURCE_BEHAVIORS.role.state,
+  RESOURCE_BEHAVIORS.pattern.state,
   optionsProvider,
   themeStylesProvider,
 ]

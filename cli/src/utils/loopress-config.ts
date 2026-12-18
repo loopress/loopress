@@ -3,8 +3,9 @@ import {existsSync} from 'node:fs'
 import {readFile, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
+import type {LoopressProjectConfiguration} from '../types/project-config.generated.js'
+
 import {isRecord} from '../lib/narrow.js'
-import {type LoopressProjectConfiguration} from '../types/project-config.generated.js'
 
 export type LoopressLocalConfig = LoopressProjectConfiguration
 

@@ -4,6 +4,8 @@ import {mkdtemp, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 
+import type {WpClient} from './wp-client.js'
+
 import {planRollback, type RollbackPlan} from '../core/rollback-plan.js'
 import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
@@ -17,7 +19,6 @@ import {getResourceStateProvider, type ResourceStateProvider} from './resource-s
 import {materializeSnapshot} from './rollback-materialize.js'
 import {clearSiteSnapshots, listSnapshotsWithSite, readSnapshotWithSite} from './site-snapshots.js'
 import {clearSnapshots, recordToState, type Snapshot, type SnapshotSummary} from './snapshot-store.js'
-import {type WpClient} from './wp-client.js'
 
 const c = ux.colorize
 

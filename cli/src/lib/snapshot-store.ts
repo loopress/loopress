@@ -3,7 +3,8 @@ import {join} from 'node:path'
 import pMap from 'p-map'
 import {z} from 'zod'
 
-import {type ResourceState} from './diff-state.js'
+import type {ResourceState} from './diff-state.js'
+
 import {errorCode} from './narrow.js'
 
 // How many snapshots `writeSnapshot` keeps per resource before pruning the oldest, so the

@@ -5,12 +5,13 @@ import {join} from 'node:path'
 import pMap from 'p-map'
 import {z} from 'zod'
 
+import type {AppManifest} from './app-manifest.js'
+import type {ResourceState} from './diff-state.js'
+import type {ResourceStateProvider} from './resource-state.js'
+import type {RollbackRestore} from './rollback-command.js'
+
 import {pluralize} from '../utils/pluralize.js'
-import {type AppManifest} from './app-manifest.js'
-import {type ResourceState} from './diff-state.js'
 import {isRecord} from './narrow.js'
-import {type ResourceStateProvider} from './resource-state.js'
-import {type RollbackRestore} from './rollback-command.js'
 import {listSnapshots, readSnapshot, type Snapshot} from './snapshot-store.js'
 import {isNotFoundError, type WpClient} from './wp-client.js'
 

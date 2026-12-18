@@ -2,9 +2,10 @@ import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {join, resolve} from 'node:path'
 
+import type {ResourceState} from '../../../lib/diff-state.js'
+
 import {activateTheme} from '../../../lib/capabilities.js'
 import {CHILD_THEME_RESOURCE, cssBeforePush, cssHashState} from '../../../lib/child-theme-snapshot.js'
-import {type ResourceState} from '../../../lib/diff-state.js'
 import {hasExclusions, isExcluded} from '../../../lib/exclude.js'
 import {errorMessage} from '../../../lib/narrow.js'
 import {logChanges, type PushChange, pushChanges, PushCommand} from '../../../lib/push-command.js'

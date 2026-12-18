@@ -1,4 +1,4 @@
-import {type DeclaredArgs} from './declared-type-format.js'
+import type {DeclaredArgs} from './declared-type-format.js'
 
 export type BrokenUrl = {path: string; reason: string}
 

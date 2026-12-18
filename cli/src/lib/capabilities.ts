@@ -1,4 +1,6 @@
-import {type ResourceDirKind} from '../utils/resource-dirs.js'
+import type {ResourceDirKind} from '../utils/resource-dirs.js'
+
+import {HOOK, PATTERN, ROUTE, SNIPPET} from '../resources/index.js'
 import {isNotFoundError, type WpClient} from './wp-client.js'
 
 // What `GET loopress/v1/capabilities` answers (the plugin's CapabilitiesController). Read before
@@ -144,7 +146,7 @@ export function integrationFix(missing: MissingIntegration, declared: string[]):
 // The command topics that act on one kind of resource the site may be unable to hold
 // (`lps hook push`, `lps acf list`...), so they can say so instead of surfacing the 404. `publish`
 // goes through the console, not the site. `scf` is the alias of `acf`.
-const TOPIC_KINDS: Record<string, ResourceDirKind> = {acf: 'acf', block: 'block', form: 'form', hook: 'hook', page: 'page', pattern: 'pattern', route: 'route', scf: 'acf', snippet: 'snippet'}
+const TOPIC_KINDS: Record<string, ResourceDirKind> = {acf: 'acf', block: 'block', form: 'form', [HOOK.id]: HOOK.id, page: 'page', [PATTERN.id]: PATTERN.id, [ROUTE.id]: ROUTE.id, scf: 'acf', [SNIPPET.id]: SNIPPET.id}
 
 export function commandResourceKind(commandId: string | undefined): ResourceDirKind | undefined {
   const [topic, action] = (commandId ?? '').split(':', 2)

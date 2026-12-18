@@ -4,7 +4,8 @@ import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
-import {type PlannedFile} from '../../core/pull-plan.js'
+import type {PlannedFile} from '../../core/pull-plan.js'
+
 import {LoopressCommand} from '../../lib/base.js'
 import {loadFiles} from '../../lib/load-files.js'
 import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../lib/wp-client.js'

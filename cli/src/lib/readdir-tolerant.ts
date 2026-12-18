@@ -1,4 +1,5 @@
-import {type Dirent} from 'node:fs'
+import type {Dirent} from 'node:fs'
+
 import {readdir, stat} from 'node:fs/promises'
 import {join, relative, resolve, sep} from 'node:path'
 

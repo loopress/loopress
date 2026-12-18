@@ -1,9 +1,10 @@
 import {existsSync, mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 
+import type {CurrentProjectPointer, EnvironmentConfig, LoopressConfig, ProjectConfig, TelemetryConfig} from '../types/config.js'
+
 import {isRecord} from '../lib/narrow.js'
 import {LOCAL_ENVIRONMENT_NAME} from '../lib/wp-client.js'
-import {type CurrentProjectPointer, type EnvironmentConfig, type LoopressConfig, type ProjectConfig, type TelemetryConfig} from '../types/config.js'
 import {toSlug} from '../utils/to-slug.js'
 import {readJsonFile, writeJsonFileAtomic} from './json-file.js'
 

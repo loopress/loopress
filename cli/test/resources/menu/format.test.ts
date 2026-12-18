@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {getMenuSlug, menuEndpoint} from '../../src/utils/menu-format.js'
+import {getMenuSlug, menuEndpoint} from '../../../src/resources/menu/format.js'
 
 describe('menu-format', () => {
   it('builds the per-menu endpoint with the slug URL-encoded', () => {

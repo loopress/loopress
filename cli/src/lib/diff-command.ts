@@ -3,11 +3,12 @@ import {join, resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
+import type {MissingIntegration} from './capabilities.js'
+
 import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../utils/api-namespace.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {LoopressCommand} from './base.js'
-import {type MissingIntegration} from './capabilities.js'
 import {sendCloudReport} from './cloud.js'
 import {compareStates, isEmptyDiff, type ResourceState, type StateChange, type StateDiff} from './diff-state.js'
 import {hasExclusions, isExcluded, withoutExclusions} from './exclude.js'

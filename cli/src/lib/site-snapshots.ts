@@ -1,6 +1,7 @@
 import {z} from 'zod'
 
-import {type ResourceState} from './diff-state.js'
+import type {ResourceState} from './diff-state.js'
+
 import {errorMessage} from './narrow.js'
 import {listSnapshots, readSnapshot, type Snapshot, type SnapshotSummary, stateToRecord} from './snapshot-store.js'
 import {isApplicative404, isNotFoundError, type WpClient} from './wp-client.js'

@@ -5,8 +5,9 @@ import {readdir} from 'node:fs/promises'
 import {extname, join, relative, resolve, sep} from 'node:path'
 import {z} from 'zod'
 
+import type {PageProblem} from './page-format.js'
+
 import {errorCode} from '../lib/narrow.js'
-import {type PageProblem} from './page-format.js'
 
 // theme/blocks/<namespace>/<block>.css, enqueued by the plugin with wp_enqueue_block_style(), so
 // only on pages that render that block. Bundled to the same path in the child theme.
