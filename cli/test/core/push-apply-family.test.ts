@@ -1,0 +1,178 @@
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {dirname, join} from 'node:path'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import AcfPush from '../../src/commands/acf/push.js'
+import BlockPush from '../../src/commands/block/push.js'
+import CptPush from '../../src/commands/cpt/push.js'
+import MenuPush from '../../src/commands/menu/push.js'
+import MetaPush from '../../src/commands/meta/push.js'
+import OptionPush from '../../src/commands/option/push.js'
+import PatternPush from '../../src/commands/pattern/push.js'
+import RolePush from '../../src/commands/role/push.js'
+import TaxonomyPush from '../../src/commands/taxonomy/push.js'
+import ThemeStylePush from '../../src/commands/theme/style/push.js'
+import {type ResourceState} from '../../src/lib/diff-state.js'
+import {readLastSeen, writeLastSeen} from '../../src/lib/last-seen.js'
+import {getResourceStateProvider} from '../../src/lib/resource-state.js'
+import {writeSnapshot} from '../../src/lib/snapshot-store.js'
+import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
+import {makeEnv} from '../helpers/project-fixtures.js'
+
+vi.mock('@inquirer/prompts', () => ({confirm: vi.fn().mockResolvedValue(false)}))
+vi.mock('../../src/lib/interactive.js', () => ({isInteractive: () => false}))
+vi.mock('../../src/lib/last-seen.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  readLastSeen: vi.fn(),
+  writeLastSeen: vi.fn(),
+}))
+vi.mock('../../src/lib/snapshot-store.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  writeSnapshot: vi.fn(),
+}))
+vi.mock('../../src/lib/site-snapshots.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  readSnapshotWithSite: vi.fn().mockRejectedValue(new Error('none')),
+  sendSiteSnapshot: vi.fn(),
+}))
+vi.mock('../../src/utils/theme-styles-format.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  getActiveThemeGlobalStyles: vi.fn().mockResolvedValue({id: 1, stylesheet: 'tt'}),
+}))
+
+type Runnable = new (argv: string[], config: typeof fakeOclifConfig) => {run(): Promise<unknown>}
+
+const blockJson = (slug: string) => `{"name":"loopress/${slug}"}`
+const blockFiles = (slug: string) => ({'block.json': blockJson(slug), 'render.php': '<?php\n'})
+
+// Every moved push writes through the one apply of PushCommand (applyPush): only the items the
+// plan does not find unchanged, after the read its rollback snapshot pairs with, then the snapshot,
+// then last-seen. A push that fails partway names what it wrote, what failed and the restore point.
+// Breaking one of those steps fails every resource here, not one. `changed`/`unchanged`: the ids
+// of two items in `files`, `match` finds the changed one in the write it causes.
+const PUSHES: Array<{
+  changed: string
+  Command: Runnable
+  files: Record<string, string>
+  match: string
+  resource: string
+  unchanged?: {id: string; site: unknown}
+}> = [
+  {changed: 'field-groups/group_aaa', Command: AcfPush, files: {'field-groups/group_aaa.json': '{"key":"group_aaa"}', 'field-groups/group_bbb.json': '{"key":"group_bbb"}'}, match: 'group_aaa', resource: 'acf', unchanged: {id: 'field-groups/group_bbb', site: 1}},
+  {changed: 'aaa', Command: BlockPush, files: {'aaa/block.json': blockJson('aaa'), 'aaa/render.php': '<?php\n', 'bbb/block.json': blockJson('bbb'), 'bbb/render.php': '<?php\n'}, match: 'aaa', resource: 'block', unchanged: {id: 'bbb', site: blockFiles('bbb')}},
+  {changed: 'aaa', Command: CptPush, files: {'aaa.json': '{}', 'bbb.json': '{}'}, match: 'aaa', resource: 'cpt', unchanged: {id: 'bbb', site: 1}},
+  {changed: 'menu/aaa', Command: MenuPush, files: {'aaa.json': '{"slug":"aaa","name":"A","items":[]}', 'bbb.json': '{"slug":"bbb","name":"B","items":[]}'}, match: 'aaa', resource: 'menu', unchanged: {id: 'menu/bbb', site: 1}},
+  {changed: 'aaa', Command: MetaPush, files: {'aaa.json': '{}', 'bbb.json': '{}'}, match: 'aaa', resource: 'meta', unchanged: {id: 'bbb', site: 1}},
+  {changed: 'aaa', Command: OptionPush, files: {'aaa.json': '{"name":"aaa","autoload":"yes","value":"x"}', 'bbb.json': '{"name":"bbb","autoload":"yes","value":"x"}'}, match: 'aaa', resource: 'option', unchanged: {id: 'bbb', site: 1}},
+  {changed: 'aaa', Command: PatternPush, files: {'aaa.html': '<p>a</p>\n', 'bbb.html': '<p>b</p>\n'}, match: 'aaa', resource: 'pattern', unchanged: {id: 'bbb', site: 1}},
+  {changed: 'aaa', Command: RolePush, files: {'aaa.json': '{}', 'bbb.json': '{}'}, match: 'aaa', resource: 'role', unchanged: {id: 'bbb', site: 1}},
+  {changed: 'aaa', Command: TaxonomyPush, files: {'aaa.json': '{}', 'bbb.json': '{}'}, match: 'aaa', resource: 'taxonomy', unchanged: {id: 'bbb', site: 1}},
+  {changed: 'tt', Command: ThemeStylePush, files: {'tt-global-styles.json': '{"settings":{},"styles":{}}'}, match: 'global-styles', resource: 'theme-style'},
+]
+
+let dir: string
+let events: string[]
+let siteWritten: boolean
+
+function write(failOn?: string) {
+  return async (path: string, body?: unknown) => {
+    if (path === 'loopress/v1/pushes') return {}
+    const call = `write ${path} ${JSON.stringify(body)}`
+    if (failOn !== undefined && call.includes(failOn)) throw new Error('boom')
+    events.push(call)
+    siteWritten = true
+    return {warnings: []}
+  }
+}
+
+function makeCommand(Command: Runnable, failOn?: string) {
+  const cmd = new Command([dir], fakeOclifConfig)
+  silenceLogs(cmd as never)
+  Object.assign(cmd, {
+    dryRun: false,
+    localConfig: {rootDir: dir},
+    overwrite: false,
+    siteConfig: makeEnv('staging', 'https://acme.com'),
+    wpClient: {delete: write(failOn), get: vi.fn().mockResolvedValue([]), post: write(failOn), put: write(failOn)},
+    yes: true,
+  })
+  return cmd
+}
+
+// The site holds an older `changed` and the same `unchanged`; after a write it holds the files.
+function stub(entry: (typeof PUSHES)[number]): void {
+  const local: ResourceState = new Map([[entry.changed, 1]])
+  const before: ResourceState = new Map([[entry.changed, 0]])
+  if (entry.unchanged) {
+    local.set(entry.unchanged.id, entry.unchanged.site)
+    before.set(entry.unchanged.id, entry.unchanged.site)
+  }
+
+  const provider = getResourceStateProvider(entry.resource)
+  vi.spyOn(provider, 'local').mockResolvedValue(local)
+  vi.spyOn(provider, 'remote').mockImplementation(async () => {
+    events.push('read')
+    return new Map(siteWritten ? local : before)
+  })
+  vi.mocked(readLastSeen).mockResolvedValue({keys: new Set(before.keys()), state: new Map(before), updatedAt: '2026-12-01T00:00:00.000Z'})
+}
+
+describe.each(PUSHES)('$resource push through the one apply', (entry) => {
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'push-apply-'))
+    for (const [name, text] of Object.entries(entry.files)) {
+      mkdirSync(dirname(join(dir, name)), {recursive: true})
+      writeFileSync(join(dir, name), text)
+    }
+
+    events = []
+    siteWritten = false
+    vi.mocked(writeSnapshot).mockImplementation(async () => {
+      events.push('snapshot')
+      return '42'
+    })
+    vi.mocked(writeLastSeen).mockImplementation(async () => {
+      events.push('last-seen')
+    })
+    stub(entry)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    resetFakeOclifConfig()
+    rmSync(dir, {force: true, recursive: true})
+  })
+
+  it('writes only what the plan changes, after the read, then the snapshot, then last-seen', async () => {
+    await makeCommand(entry.Command).run()
+
+    const writes = events.filter((event) => event.startsWith('write '))
+    expect(writes).toHaveLength(1)
+    const first = writes[0] ?? ''
+    expect(first).toContain(entry.match)
+    expect(events.indexOf('read')).toBeLessThan(events.indexOf(first))
+    expect(events.slice(events.indexOf(first) + 1)).toEqual(['read', 'snapshot', 'last-seen'])
+  })
+
+  it('reports what was written, what failed and the restore point when a write fails', async () => {
+    // Both items changed: the unchanged one fails, the other is written.
+    const failing = entry.unchanged
+    if (failing) {
+      const before = new Map([[entry.changed, 0], [failing.id, 0]])
+      vi.mocked(readLastSeen).mockResolvedValue({keys: new Set(before.keys()), state: before, updatedAt: '2026-12-01T00:00:00.000Z'})
+      vi.mocked(getResourceStateProvider(entry.resource).remote).mockImplementation(async () => {
+        events.push('read')
+        return new Map([[entry.changed, siteWritten ? 1 : 0], [failing.id, 0]])
+      })
+    }
+
+    const failingName = entry.resource === 'acf' ? 'group_bbb' : 'bbb'
+    const cmd = makeCommand(entry.Command, failing ? failingName : entry.match)
+    await expect(cmd.run()).rejects.toThrow()
+
+    const report = (cmd as unknown as {partialPush?: unknown}).partialPush
+    expect(report).toEqual(failing ? {failed: [failing.id], restorePoint: '42', written: [entry.changed]} : {failed: [entry.changed], restorePoint: null, written: []})
+    expect((cmd as unknown as {toErrorJson(error: unknown): unknown}).toErrorJson(new Error('x'))).toMatchObject({partialPush: report})
+  })
+})

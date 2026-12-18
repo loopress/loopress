@@ -18,7 +18,7 @@ import {findExecutable} from './executable.js'
 import {guardProductionPush} from './guard-production-push.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
-import {errorMessage} from './narrow.js'
+import {errorMessage, isRecord} from './narrow.js'
 import {type ResourceStateProvider} from './resource-state.js'
 import {readSnapshotWithSite, sendSiteSnapshot} from './site-snapshots.js'
 import {listSnapshots, recordToState, writeSnapshot} from './snapshot-store.js'
@@ -81,6 +81,25 @@ export async function postDeployment(environment: EnvironmentConfig, body: {comm
 // The plan's per-item statuses (core/push-plan.ts), re-exported for the push commands.
 export {type PushChange, pushChanges} from '../core/push-plan.js'
 
+// One list of items an apply writes (PushCommand.applyPush): how to name each one in the plan
+// (`id`) and how to write it. `write` resolves `false` for an item it left out without writing it
+// (an unreadable file). `label` runs the writes as a task list titled `Push <label>`; without it
+// they run in place, for a push that writes one file and prints its own lines. `plural` names the
+// items in the `<plural>: N unchanged` line; without it the unchanged ones are left out silently.
+export type PushBatch<T> = {
+  id: (item: T) => string
+  items: T[]
+  label?: (item: T) => string
+  plural?: string
+  write: (item: T, task?: {output: string}) => Promise<boolean | void>
+}
+
+// What a push that failed partway did: the ids it wrote, the ids that failed, and the rollback
+// snapshot it left (none when nothing changed on the site, or when it could not be saved).
+export type PartialPush = {failed: string[]; restorePoint: null | string; written: string[]}
+
+type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; written: string[]}
+
 export function logChanges(log: (message: string) => void, changes: Array<{id: string; status: string}>, prefix = ''): void {
   for (const change of changes) log(`[dry-run] ${change.status}: ${prefix}${change.id}`)
 }
@@ -99,18 +118,24 @@ export abstract class PushCommand extends LoopressCommand {
   static override honorsExclude = true
 
   protected failedCount = 0
+  // Set by a push that failed partway (applyPush), for the human report and the JSON error.
+  protected partialPush?: PartialPush
   // A dry run's per-item preview, set by captureBeforePushState: what the push would create,
   // change or leave as it is on the site.
   protected previewChanges: PushChange[] = []
   // Both sides those statuses were computed from, for a push that details a changed item.
   protected previewStates?: {local: ResourceState; remote: ResourceState}
 
+  // The apply running now, while its writes run (writePlanned).
+  private activeApply: ActiveApply | undefined
   // Files the push could not read (corrupted JSON, ...), by path. Warned
   // once per run however many readers meet them, and the run ends non-zero naming them.
   private readonly leftOutFiles = new Set<string>()
   // Refusals of the production guard never reach the site, so they must not pollute the
   // deployment history with failure records.
   private refusedByGuard = false
+  // The rollback snapshot writeAfterPushSnapshot saved, if any.
+  private restorePoint: string | undefined
   // What skipUnchanged kept (to write) and left out (already on the site), over every call.
   private readonly skipCounts = {changed: 0, unchanged: 0}
 
@@ -118,6 +143,46 @@ export abstract class PushCommand extends LoopressCommand {
   // as "Nothing to push".
   protected get inSync(): boolean {
     return !this.dryRun && this.skipCounts.changed === 0 && this.skipCounts.unchanged > 0
+  }
+
+  // The one apply of a push, once captureBeforePushState read the site and planned it: the plan's
+  // writes (`writes` calls writePlanned for each list of items), then the rollback snapshot paired
+  // with `beforeState` and the last-seen baseline (writeAfterPushSnapshot), then, when a write
+  // failed, the report of what was written, what failed and which restore point exists (rule 6:
+  // the push is not rolled back) and the resource's `failed` error, else the deployment record
+  // and the site's push log (recordSuccess, a no-op on a dry run). `changes`: the plan to skip
+  // unchanged items with, when the resource plans its writes from other inputs than the preview's.
+  // `leftOutFiles`: end the run non-zero when files could not be read (failOnLeftOutFiles).
+  protected async applyPush(
+    options: {
+      beforeState: ResourceState | undefined
+      changes?: PushChange[]
+      dir: string
+      failed: (count: number) => string
+      leftOutFiles?: boolean
+      provider: ResourceStateProvider
+    },
+    writes: () => Promise<void>,
+  ): Promise<void> {
+    const apply: ActiveApply = {changes: options.changes, failed: [], written: []}
+    this.activeApply = apply
+    this.restorePoint = undefined
+    try {
+      await writes()
+    } finally {
+      this.activeApply = undefined
+    }
+
+    await this.writeAfterPushSnapshot(options.provider, options.dir, options.beforeState)
+
+    if (apply.failed.length > 0 || this.failedCount > 0) {
+      this.reportPartialPush(options.provider, apply)
+      if (this.failedCount === 0) throw apply.firstError
+      this.error(options.failed(this.failedCount))
+    }
+
+    if (options.leftOutFiles) this.failOnLeftOutFiles()
+    if (!this.dryRun) await this.recordSuccess()
   }
 
   // Reads `provider`'s remote state right before a real push, for `writeAfterPushSnapshot` to
@@ -302,6 +367,19 @@ export abstract class PushCommand extends LoopressCommand {
     await this.reportPushToSite()
   }
 
+  // A push that failed partway is not rolled back: say what reached the site, what did not, and how
+  // to undo it. Kept for the JSON error (toErrorJson).
+  protected reportPartialPush(provider: ResourceStateProvider, apply: {failed: string[]; written: string[]}): void {
+    const restorePoint = this.restorePoint ?? null
+    this.partialPush = {failed: apply.failed, restorePoint, written: apply.written}
+    if (this.dryRun) return
+    const command = `lps ${(this.id ?? provider.resource).replace(/:push$/u, '').replaceAll(':', ' ')} rollback`
+    const undo = restorePoint === null ? 'No restore point was saved by this push.' : `Restore point: snapshot ${restorePoint}, undo with \`${command} --to ${restorePoint}\`.`
+    const written = apply.written.length > 0 ? apply.written.join(', ') : 'nothing'
+    const failed = apply.failed.length > 0 ? `, failed: ${apply.failed.join(', ')}` : ''
+    this.warn(`This push stopped partway and was not rolled back. Written: ${written}${failed}. ${undo}`)
+  }
+
   // Tells the plugin this push finished, for its Overview tab and the "managed by Loopress"
   // warnings in wp-admin: one record per command (`this.id`, e.g. `acf:push`), since a single push
   // sends one request per item. Best-effort like recordDeployment: a plugin older than the push
@@ -373,6 +451,12 @@ export abstract class PushCommand extends LoopressCommand {
     return write
   }
 
+  // The JSON error of a push that failed partway also carries what it did (reportPartialPush).
+  protected override toErrorJson(err: unknown): unknown {
+    const json: unknown = super.toErrorJson(err)
+    return this.partialPush && isRecord(json) ? {...json, partialPush: this.partialPush} : json
+  }
+
   // Absolute URLs to another environment of the project in what this push sends: warned about,
   // never rewritten, on a dry run too.
   protected warnEnvironmentUrls(items: ScannedItem[]): void {
@@ -436,7 +520,7 @@ export abstract class PushCommand extends LoopressCommand {
       // `rollback`'s default target, so none is stored. The baseline below is still refreshed.
       const changed = !isDeepStrictEqual(afterState, beforeState)
       if (changed) {
-        await writeSnapshot({
+        this.restorePoint = await writeSnapshot({
           afterState,
           beforeState,
           environment: this.siteConfig.name,
@@ -450,6 +534,52 @@ export abstract class PushCommand extends LoopressCommand {
     } catch (error) {
       this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
     }
+  }
+
+  // One list of the plan's writes, inside applyPush: on a real push, the items the site already
+  // holds as they are (the plan's `unchanged`) are left out and counted, like skipUnchanged; each
+  // other item is written by `batch.write`, its id recorded as written or failed for the report.
+  // Returns the ids written.
+  protected async writePlanned<T>(batch: PushBatch<T>): Promise<string[]> {
+    // Outside an apply (a resource's step run alone), nothing is recorded for a report.
+    const apply = this.activeApply ?? {changes: undefined, failed: [], written: []}
+    let {items} = batch
+    if (!this.dryRun) {
+      const {unchanged, write} = splitUnchanged(items, batch.id, apply.changes ?? this.previewChanges)
+      if (unchanged > 0 && batch.plural !== undefined) this.log(`${batch.plural}: ${unchanged} unchanged`)
+      this.countPush(write.length, unchanged)
+      items = write
+    }
+
+    const written: string[] = []
+    const writeOne = async (item: T, task?: {output: string}) => {
+      try {
+        if ((await batch.write(item, task)) === false) return
+      } catch (error) {
+        apply.failed.push(batch.id(item))
+        apply.firstError ??= error
+        throw error
+      }
+
+      written.push(batch.id(item))
+      apply.written.push(batch.id(item))
+    }
+
+    const {label} = batch
+    if (label) {
+      await this.runPushTasks(items, label, writeOne)
+    } else {
+      for (const item of items) {
+        try {
+          // eslint-disable-next-line no-await-in-loop -- one write after the other, like the task list
+          await writeOne(item)
+        } catch {
+          // recorded by writeOne, reported by applyPush
+        }
+      }
+    }
+
+    return written
   }
 
   // The outside-edit check for a machine with no baseline (CI, a fresh checkout): the site records

@@ -1,6 +1,6 @@
 import {Args} from '@oclif/core'
 
-import {pushChanges, splitUnchanged} from '../../core/push-plan.js'
+import {pushChanges} from '../../core/push-plan.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
@@ -49,25 +49,25 @@ export default class Push extends PushCommand {
 
     // Unchanged blocks are skipped: each one is a write of its whole folder.
     const local = new Map(blocks.map((block) => [block.slug, block.files]))
-    const {unchanged, write: changed} = splitUnchanged(blocks, (block) => block.slug, pushChanges(local, beforeState ?? new Map<string, unknown>()))
-    this.countPush(changed.length, unchanged)
-    await this.runPushTasks(
-      changed,
-      (block) => `loopress/${block.slug}`,
-      async (block, task) => {
-        try {
-          await this.wp.put(BLOCKS_ENDPOINT, {files: block.files, slug: block.slug})
-        } catch (error) {
-          this.reportTaskFailure(`${block.slug}: ${errorMessage(error)}`, error, task)
-        }
-      },
-    )
+    // The plan is made against the files this push sends (the site's copy of an excluded file).
+    let pushed: string[] = []
+    const changes = pushChanges(local, beforeState ?? new Map<string, unknown>())
+    await this.applyPush({beforeState, changes, dir: path, failed: (count) => `${pluralize(count, 'block')} failed to push.`, provider}, async () => {
+      pushed = await this.writePlanned({
+        id: (block) => block.slug,
+        items: blocks,
+        label: (block) => `loopress/${block.slug}`,
+        write: async (block, task) => {
+          try {
+            await this.wp.put(BLOCKS_ENDPOINT, {files: block.files, slug: block.slug})
+          } catch (error) {
+            this.reportTaskFailure(`${block.slug}: ${errorMessage(error)}`, error, task)
+          }
+        },
+      })
+    })
 
-    if (this.failedCount > 0) this.error(`${pluralize(this.failedCount, 'block')} failed to push.`)
-
-    await this.writeAfterPushSnapshot(provider, path, beforeState)
-    await this.recordSuccess()
-    this.log(changed.length === 0 ? 'All blocks already up to date.' : 'All blocks pushed.')
-    return {pushed: changed.map((block) => block.slug), status: 'success'}
+    this.log(pushed.length === 0 ? 'All blocks already up to date.' : 'All blocks pushed.')
+    return {pushed, status: 'success'}
   }
 }
