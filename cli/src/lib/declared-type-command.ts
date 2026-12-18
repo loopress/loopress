@@ -1,4 +1,3 @@
-import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
 
 import {type BrokenUrl, brokenUrlWarning, changedRewriteUrls, permalinkFront} from '../utils/broken-urls.js'
@@ -17,8 +16,6 @@ import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {LoopressCommand} from './base.js'
 import {basenameKey} from './find-orphaned-files.js'
-import {guardProductionPush} from './guard-production-push.js'
-import {isInteractive} from './interactive.js'
 import {loadFiles} from './load-files.js'
 import {errorMessage} from './narrow.js'
 import {type CommandClass} from './php-files-command.js'
@@ -254,31 +251,11 @@ export function declaredRmCommand(spec: DeclaredTypeSpec, description: string, k
       const {slug} = args
       const {url} = this.siteConfig
 
-      if (this.dryRun) {
-        this.log(`[dry-run] Would remove ${spec.noun} ${slug} from ${url}`)
-        return {removed: false, slug, status: 'dry-run'}
-      }
-
-      await guardProductionPush({
-        dryRun: this.dryRun,
-        error: (message) => this.error(message),
-        siteConfig: this.siteConfig,
-        verb: 'Remove from',
-        yes: this.yes,
-      })
-
-      if (!this.yes) {
-        if (!isInteractive()) this.error(`Removing ${spec.noun} ${slug} needs confirmation. Re-run with --yes.`)
-
-        const ok = await confirm({default: false, message: `Remove ${spec.noun} ${slug} from ${url}? ${keptNote}`})
-        if (!ok) {
-          this.log('Aborted.')
-          return {removed: false, slug, status: 'aborted'}
-        }
-      }
-
-      await this.removeWithSnapshot({
+      const {status} = await this.applyRm({
+        dryRun: `[dry-run] Would remove ${spec.noun} ${slug} from ${url}`,
         provider: getResourceStateProvider(spec.cliName),
+        question: `Remove ${spec.noun} ${slug} from ${url}? ${keptNote}`,
+        refusal: `Removing ${spec.noun} ${slug} needs confirmation. Re-run with --yes.`,
         removed: `Removed ${spec.noun} ${slug} from ${url}. ${keptNote}`,
         remove: async () => {
           try {
@@ -293,7 +270,7 @@ export function declaredRmCommand(spec: DeclaredTypeSpec, description: string, k
         },
       })
 
-      return {removed: true, slug, status: 'success'}
+      return {removed: status === 'success', slug, status}
     }
   }
 

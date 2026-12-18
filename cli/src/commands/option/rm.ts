@@ -1,11 +1,8 @@
-import {confirm} from '@inquirer/prompts'
 import {Args, Flags} from '@oclif/core'
 import {rm} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
-import {guardProductionPush} from '../../lib/guard-production-push.js'
-import {isInteractive} from '../../lib/interactive.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
@@ -44,32 +41,10 @@ export default class Remove extends LoopressCommand {
     const file = join(dir, optionFileName(name))
     const localOnly = flags['local-only']
 
-    if (this.dryRun) {
-      const andDelete = localOnly ? '' : ` and delete it from ${url}`
-      this.log(`[dry-run] Would untrack "${name}" locally${andDelete}`)
-      return {deletedRemote: false, name, status: 'dry-run'}
-    }
-
-    if (localOnly) {
+    if (localOnly && !this.dryRun) {
       await rm(file, {force: true})
       this.log(`Untracked "${name}" locally (left untouched on ${url})`)
       return {deletedRemote: false, name, status: 'success'}
-    }
-
-    await guardProductionPush({
-      dryRun: this.dryRun,
-      error: (message) => this.error(message),
-      siteConfig: this.siteConfig,
-      verb: 'Remove from',
-      yes: this.yes,
-    })
-
-    if (!this.yes && isInteractive()) {
-      const isProceed = await confirm({default: false, message: `Delete option "${name}" from ${url}? (local tracking also stops)`})
-      if (!isProceed) {
-        this.log('Aborted.')
-        return {deletedRemote: false, name, status: 'aborted'}
-      }
     }
 
     const provider = getResourceStateProvider('option')
@@ -89,8 +64,13 @@ export default class Remove extends LoopressCommand {
       return state
     }
 
-    const deletedRemote = await this.removeWithSnapshot({
+    const andDelete = localOnly ? '' : ` and delete it from ${url}`
+    const {removed: deletedRemote, status} = await this.applyRm({
+      dryRun: `[dry-run] Would untrack "${name}" locally${andDelete}`,
+      question: `Delete option "${name}" from ${url}? (local tracking also stops)`,
       read,
+      // Outside a TTY, an option is removed with no prompt.
+      refusal: undefined,
       provider,
       remove: async () => {
         try {
@@ -107,6 +87,7 @@ export default class Remove extends LoopressCommand {
       removed: `Removed "${name}" from ${url} and untracked it locally`,
     })
 
+    if (status !== 'success') return {deletedRemote, name, status}
     if (!deletedRemote) this.log(`"${name}" was already absent on ${url}; untracked it locally`)
     return {deletedRemote, name, status: 'success'}
   }
