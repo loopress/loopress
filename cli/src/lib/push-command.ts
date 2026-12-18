@@ -5,6 +5,7 @@ import {Listr} from 'listr2'
 import {resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 
+import {planPush, type PushChange, pushLogOverwrites, splitUnchanged} from '../core/push-plan.js'
 import {type EnvironmentConfig} from '../types/config.js'
 import {pinActive, pinVersion} from '../types/plugin.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -77,25 +78,8 @@ export async function postDeployment(environment: EnvironmentConfig, body: {comm
   await sendCloudReport({body: () => ({...body, ...gitState()}), environment, path: '/deployments', spinner: 'Recording the deployment'})
 }
 
-// One item of a dry run's preview, against the site's current state. `removed` only comes from a
-// push that mirrors the project (the child theme): every other push leaves site-only items alone.
-export type PushChange = {id: string; status: 'changed' | 'created' | 'removed' | 'unchanged'}
-
-export function pushChanges(local: ResourceState, remote: ResourceState, options: {mirror?: boolean; writes?: ((id: string) => boolean) | undefined} = {}): PushChange[] {
-  const changes: PushChange[] = local
-    .keys()
-    .filter((id) => options.writes?.(id) ?? true)
-    .map((id): PushChange => {
-      if (!remote.has(id)) return {id, status: 'created'}
-      return {id, status: isDeepStrictEqual(local.get(id), remote.get(id)) ? 'unchanged' : 'changed'}
-    })
-    .toArray()
-  if (options.mirror) {
-    for (const id of remote.keys()) if (!local.has(id)) changes.push({id, status: 'removed'})
-  }
-
-  return changes.toSorted((a, b) => a.id.localeCompare(b.id))
-}
+// The plan's per-item statuses (core/push-plan.ts), re-exported for the push commands.
+export {type PushChange, pushChanges} from '../core/push-plan.js'
 
 export function logChanges(log: (message: string) => void, changes: Array<{id: string; status: string}>, prefix = ''): void {
   for (const change of changes) log(`[dry-run] ${change.status}: ${prefix}${change.id}`)
@@ -155,7 +139,7 @@ export abstract class PushCommand extends LoopressCommand {
       try {
         const local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
         this.previewStates = {local, remote}
-        this.previewChanges = pushChanges(local, remote, {writes})
+        this.previewChanges = planPush({local, overwrite: this.overwrite, remote, writes}).changes
       } catch (error) {
         // The push reports the unreadable files itself, but an empty `changes` must not read as
         // "nothing changes".
@@ -205,7 +189,7 @@ export abstract class PushCommand extends LoopressCommand {
     try {
       const local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
       this.previewStates = {local, remote}
-      this.previewChanges = pushChanges(local, remote, {writes})
+      this.previewChanges = planPush({local, overwrite: this.overwrite, remote, writes}).changes
     } catch {
       this.previewChanges = []
     }
@@ -267,10 +251,6 @@ export abstract class PushCommand extends LoopressCommand {
   override async init(): Promise<void> {
     await super.init()
     await this.guardProductionPush()
-  }
-
-  protected isUnchanged(id: string): boolean {
-    return this.previewChanges.some((change) => change.id === id && change.status === 'unchanged')
   }
 
   // A dry run used to stay local, so it announced "pushed" for a resource the site would refuse
@@ -387,11 +367,10 @@ export abstract class PushCommand extends LoopressCommand {
   // which ones are unchanged.
   protected skipUnchanged<T>(items: T[], id: (item: T) => string, plural: string): T[] {
     if (this.dryRun) return items
-    const changed = items.filter((item) => !this.isUnchanged(id(item)))
-    const unchanged = items.length - changed.length
+    const {unchanged, write} = splitUnchanged(items, id, this.previewChanges)
     if (unchanged > 0) this.log(`${plural}: ${unchanged} unchanged`)
-    this.countPush(changed.length, unchanged)
-    return changed
+    this.countPush(write.length, unchanged)
+    return write
   }
 
   // Absolute URLs to another environment of the project in what this push sends: warned about,
@@ -503,8 +482,7 @@ export abstract class PushCommand extends LoopressCommand {
       this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
     }
 
-    const changing = local.keys().some((id) => (writes?.(id) ?? true) && !sameEntry(local, remote, id))
-    if (!changing) return
+    if (!pushLogOverwrites(local, remote, writes)) return
 
     const pushedAt = entry.lastPush?.at
     const by = entry.lastPush?.appPassword
@@ -577,16 +555,7 @@ export abstract class PushCommand extends LoopressCommand {
       this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
     }
 
-    const overwritten = local
-      .keys()
-      .filter(
-        (id) =>
-          (writes?.(id) ?? true) &&
-          remote.get(id) !== undefined &&
-          !sameEntry(remote, expected, id) &&
-          !sameEntry(local, remote, id),
-      )
-      .toArray()
+    const overwritten = planPush({baseline: expected, local, overwrite: this.overwrite, remote, writes}).refused.ids
     if (overwritten.length === 0) return
 
     const message =
@@ -650,8 +619,4 @@ function relativeAge(iso: string): string {
 
 function matchSite(provider: ResourceStateProvider, local: ResourceState, remote: ResourceState): ResourceState {
   return provider.matchSite ? provider.matchSite(local, remote) : local
-}
-
-function sameEntry(left: ResourceState, right: ResourceState, id: string): boolean {
-  return left.has(id) === right.has(id) && isDeepStrictEqual(left.get(id), right.get(id))
 }
