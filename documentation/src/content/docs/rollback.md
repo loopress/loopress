@@ -16,6 +16,16 @@ lps snippet rollback --to 1732000000000
 lps snippet rollback --dry-run  # show what would be restored
 ```
 
+## A push that fails partway
+
+A push is not atomic: when one item fails, the items written before it stay on the site, and nothing is rolled back for you. The push still saves its snapshot, then warns with what it wrote, what failed and the restore point, before its usual `N failed to push` error:
+
+```text
+This push stopped partway and was not rolled back. Written: book, failed: event. Restore point: snapshot 1732000000000, undo with `lps cpt rollback --env staging --to 1732000000000`.
+```
+
+"No restore point was saved by this push." means the site did not change (nothing was written) or the snapshot could not be saved. With `--json`, the error output also carries `partialPush`: `{"written": [...], "failed": [...], "restorePoint": "<snapshot id>" | null}`. A file that cannot be read is left out of the push and ends it with its own error, without this report: every other item was written. This covers ACF, blocks, custom post types, menus, options, patterns, post meta, roles, taxonomies and Global Styles.
+
 ## Which resources support it
 
 Every resource that has a `push` has a `rollback`: see the `rollback` column of [What each command covers](/workflow/#what-each-command-covers). The command is always `lps <resource> rollback`, with the exact name in that table.

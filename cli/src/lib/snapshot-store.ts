@@ -117,7 +117,13 @@ export async function writeSnapshot(options: {
 
   const id = await writeFree(Date.now())
 
-  await pruneSnapshots(rootDir, resource, environment, retain)
+  // The snapshot is saved: a failed cleanup of older ones must not report it as lost.
+  try {
+    await pruneSnapshots(rootDir, resource, environment, retain)
+  } catch {
+    // the next push prunes again
+  }
+
   return String(id)
 }
 

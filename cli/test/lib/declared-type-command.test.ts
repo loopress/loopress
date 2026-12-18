@@ -291,7 +291,7 @@ describe('declared type commands', () => {
       expect(logs.log).toHaveBeenCalledWith(`Path: ${dir}`)
       expect(logs.log).toHaveBeenCalledWith('Found 2 post types to push')
       expect(logs.log).not.toHaveBeenCalledWith('All post types pushed.')
-      expect(seams.writeAfterPushSnapshot).toHaveBeenCalledWith(expect.objectContaining({resource: 'cpt'}), dir, expect.any(Map))
+      expect(seams.writeAfterPushSnapshot).toHaveBeenCalledWith(expect.objectContaining({resource: 'cpt'}), dir, expect.any(Map), [])
       expect(seams.recordSuccess).not.toHaveBeenCalled()
     })
 
