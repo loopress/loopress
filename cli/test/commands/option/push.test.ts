@@ -187,8 +187,8 @@ describe('option push', () => {
       await expect(cmd.run()).rejects.toThrow(/1 file left out because they could not be read: .*broken\.json/u)
 
       expect(put).toHaveBeenCalledTimes(1)
-      expect(logs.warn).toHaveBeenCalledTimes(1)
-      expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('broken.json'))
+      const skipWarnings = logs.warn.mock.calls.filter(([message]) => String(message).includes('broken.json'))
+      expect(skipWarnings).toHaveLength(1)
     })
 
     it('reports a dry-run status and does not report success on a dry run', async () => {

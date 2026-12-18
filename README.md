@@ -135,7 +135,10 @@ cd documentation && pnpm dev      # docs site
 ## Testing
 
 - **Unit tests**: run inside each package (`pnpm test` in `cli/`, `composer test` in
-  `wordpress-plugin/`). No network, no WordPress instance needed.
+  `wordpress-plugin/`). No network, no WordPress instance needed. Tests run in a random order
+  (files and tests), so a test that leans on the one before it fails. A run prints its seed:
+  replay a failing order with `VITEST_SEED=<N> pnpm test` (Vitest, in `cli/`, `mcp/` and
+  `wordpress-plugin/`) or `composer test -- --random-order-seed <N>` (PHPUnit).
 - **E2E tests** (`e2e/`): the real CLI against a real, disposable WordPress instance. See
   [`e2e/README.md`](./e2e/README.md) for how to point them at one, locally or via the same Docker
   stack CI uses.

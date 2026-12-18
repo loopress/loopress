@@ -1,13 +1,19 @@
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest'
 
-import {withoutSpinner, withSpinner} from '../../src/lib/spinner.js'
+import type * as SpinnerModule from '../../src/lib/spinner.js'
 
 describe('withSpinner', () => {
   const originalIsTTY = process.stderr.isTTY
   const originalCI = process.env.CI
   let stderrWrite: Mock<(chunk: unknown) => boolean>
+  let withoutSpinner: typeof SpinnerModule.withoutSpinner
+  let withSpinner: typeof SpinnerModule.withSpinner
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // The spinner keeps its frame in module state: a fresh module per test, so a test that ticks
+    // it does not decide which frame the next one draws.
+    vi.resetModules()
+    ;({withoutSpinner, withSpinner} = await import('../../src/lib/spinner.js'))
     stderrWrite = vi.fn<(chunk: unknown) => boolean>(() => true)
     vi.spyOn(process.stderr, 'write').mockImplementation(stderrWrite)
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true)

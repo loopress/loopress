@@ -59,6 +59,7 @@ describe('plugin push', () => {
   let dir: string
 
   beforeEach(() => {
+    vi.mocked(confirmUninstall).mockReset().mockResolvedValue(true)
     requestPluginInfo.mockReset()
     requestPluginInfo.mockResolvedValue({version: '1.0.0'})
     dir = mkdtempSync(join(tmpdir(), 'lps-plugin-push-test-'))
