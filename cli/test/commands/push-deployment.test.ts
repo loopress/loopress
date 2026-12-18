@@ -17,7 +17,7 @@ import {makeEnv} from '../helpers/project-fixtures.js'
 vi.mock('node:child_process', () => ({execFileSync: vi.fn()}))
 vi.mock('got', () => ({default: {post: vi.fn()}}))
 
-const siteConfig = makeEnv('staging', 'https://staging.acme.com')
+const siteConfig = {...makeEnv('staging', 'https://staging.acme.com'), apiEnvironmentId: 'api-env-1'}
 
 // A step as `lps push` runs it in process: it records its own success through the real method.
 class Step extends PushCommand {
@@ -91,6 +91,17 @@ describe('push deployment record', () => {
     expect(ran).toEqual(['menu:push', 'option:push'])
     expect(options.json.steps.filter((step) => step.status === 'pushed').map((step) => step.command)).toEqual(ran)
     expect(options.json.steps.find((step) => step.command === 'plugin:push')).toEqual({command: 'plugin:push', status: 'skipped'})
+  })
+
+  it('posts nothing when the environment is not linked to Loopress', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async () => ({}))
+    const unlinked = {...siteConfig, apiEnvironmentId: undefined}
+    const cmd = make()
+    ;(cmd as unknown as {siteConfig: unknown}).siteConfig = unlinked
+
+    await cmd.run()
+
+    expect(got.post).not.toHaveBeenCalled()
   })
 
   it('posts a failure record ending at the failed step, the next ones absent', async () => {

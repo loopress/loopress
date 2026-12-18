@@ -73,7 +73,7 @@ function baselineGet(composerJson = '{}') {
 
 function make(argv: string[], get: ReturnType<typeof vi.fn>, capabilities = makeCapabilities()) {
   const cmd = new TestDiff(argv, fakeOclifConfig)
-  cmd.setup(makeEnv('staging', 'https://staging.acme.com'))
+  cmd.setup({...makeEnv('staging', 'https://staging.acme.com'), apiEnvironmentId: 'api-env-1'})
   const logs = silenceLogs(cmd)
   // ACF's normalize route, as a no-op: the files already hold what the site stores.
   const post = vi.fn(async (_path: string, body: {objects: unknown[]}) => body.objects)
@@ -511,18 +511,18 @@ describe('diff', () => {
       })
     })
 
-    it('warns with the link hint on a 404, and stays silent on a 500', async () => {
+    it('sends nothing for an environment not linked to Loopress, the result unchanged', async () => {
       process.env.LOOPRESS_TOKEN = 'tok'
+      addLocalSnippet()
       const warn = vi.spyOn(ux, 'warn').mockImplementation(() => {})
-      post.mockRejectedValueOnce(Object.assign(new Error('Not Found'), {response: {statusCode: 404}}))
-      await make([], baselineGet()).cmd.run()
-      expect(warn).toHaveBeenCalledOnce()
-      expect(warn.mock.calls[0]?.[0]).toContain('lps project link')
+      const {cmd} = make([], baselineGet())
+      cmd.setup(makeEnv('staging', 'https://staging.acme.com'))
 
-      warn.mockClear()
-      post.mockRejectedValueOnce(Object.assign(new Error('boom'), {response: {statusCode: 500}}))
-      await make([], baselineGet()).cmd.run()
-      expect(warn).not.toHaveBeenCalled()
+      const result = await cmd.run()
+
+      expect(result.drift).toBe(true)
+      expect(post).not.toHaveBeenCalled()
+      expect(warn.mock.calls.length).toBeLessThanOrEqual(1)
     })
 
     it('sends a clean report with no items', async () => {

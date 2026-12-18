@@ -100,7 +100,7 @@ Instead of (or next to) a webhook, the job can send each result to your Loopress
 
 1. Create an account token in the console and store it as a repository secret named `LOOPRESS_ACCOUNT_TOKEN`.
 2. Make sure the environment's URL in the console matches the `url` in your site credentials: the report is attached to the environment with that exact URL.
-3. Store the export as `LOOPRESS_CONFIG`, as above (`cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`).
+3. Store the export as `LOOPRESS_CONFIG`, as above, exported after `lps project link`, an environment that is not linked sends no report: `cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`.
 
 ```yaml
 name: Drift detection

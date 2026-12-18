@@ -1,12 +1,16 @@
 import {ux} from '@oclif/core'
 
-// Deployment records and drift reports are best effort and stay silent on failure, except for
-// one case worth telling: the account answers 404 when no environment matches the site URL,
-// which `lps project link` fixes.
-export function warnIfUnlinked(error: unknown, url: string): void {
-  if (typeof error !== 'object' || error === null || !('response' in error)) return
-  const {response} = error
-  if (typeof response !== 'object' || response === null || !('statusCode' in response) || response.statusCode !== 404) return
+// Deployment records, drift reports and plugin audit reports are sent only for an environment
+// linked to Loopress (`apiEnvironmentId`, set by `lps project link`). For any other site nothing
+// leaves, not even the URL: this only tells, locally, once per command.
+let hinted = false
 
-  ux.warn(`Not recorded on Loopress: no environment matches ${url}. Run \`lps project link\`.`)
+export function isLinked(environment: undefined | {apiEnvironmentId?: string | undefined}): boolean {
+  return Boolean(environment?.apiEnvironmentId)
+}
+
+export function hintUnlinked(url: string): void {
+  if (hinted) return
+  hinted = true
+  ux.warn(`Not recorded on Loopress: ${url} is not linked, so nothing was sent. Run \`lps project link\`.`)
 }
