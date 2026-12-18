@@ -66,11 +66,12 @@ export default class Pull extends LoopressCommand {
     })
     for (const option of refreshed) this.log(`Pulled: ${option.name}`)
 
-    await this.removeOrphanedFiles(dir, plan.orphans, `in ${dir} no longer present on WordPress`)
-    // The baseline of the next push's outside-edits guard: what this pull brought in, and the
-    // orphans it kept, so a later pull still removes them.
-    const kept = new Set(plan.kept)
-    this.recordPulledKeys('option', [...refreshed.map((option) => option.name), ...tracked.filter((option) => kept.has(optionFileName(option.name))).map((option) => option.name)])
+    const removed = await this.removeOrphanedFiles(dir, plan.orphans, `in ${dir} no longer present on WordPress`)
+    // The baseline of the next push's outside-edits guard: what this pull brought in. The keys it
+    // did not write stay recorded so a later pull still finds their orphans: the skipped options,
+    // the kept orphans, and the orphans whose removal was declined.
+    const refreshedNames = refreshed.map((option) => option.name)
+    this.recordPulledKeys('option', refreshedNames, [...plan.seenKeys, ...(removed ? [] : plan.orphanKeys)])
     await this.commitLastSeen(dir)
 
     this.log(`Pulled ${pluralize(refreshed.length, 'option')}`)

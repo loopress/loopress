@@ -43,6 +43,8 @@ export type PullPlan = {
   // Orphans that are protected (uncommitted, or any existing file outside Git): left on disk, the
   // pull goes on. --overwrite turns them back into orphans.
   kept: string[]
+  // The recorded keys of the orphans: kept in the baseline when their removal is declined.
+  orphanKeys: Set<string>
   // Recognized files whose key the site held and no longer does: deleted, once confirmed.
   orphans: string[]
   // The protected files this pull would change or delete, and the flag that accepts them.
@@ -92,6 +94,7 @@ export function planPull(input: PullPlanInput): PullPlan {
   // knows the site had it and removes it.
   const keptKeys = input.keyed.filter(({file}) => kept.includes(file)).map(({key}) => key)
   const seenKeys = new Set([...keep, ...keptKeys].map((key) => `${scope}${key}`))
+  const orphanKeys = new Set(input.keyed.filter(({file}) => orphans.includes(file)).map(({key}) => `${scope}${key}`))
 
   // Only the protected files this pull changes or deletes are refused (#625): one it leaves as it
   // is, or rewrites with the same bytes, never stops it.
@@ -99,5 +102,5 @@ export function planPull(input: PullPlanInput): PullPlan {
   const refusedNames = [...protectedNames].filter(([path]) => touched.has(path)).map(([, name]) => name)
   const refused = refusedNames.length === 0 ? undefined : {flag: '--overwrite' as const, names: refusedNames, outsideGit}
 
-  return {changes, guarded, kept, orphans, refused, removals, seenKeys, unpushed}
+  return {changes, guarded, kept, orphanKeys, orphans, refused, removals, seenKeys, unpushed}
 }

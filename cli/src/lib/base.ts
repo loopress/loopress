@@ -123,7 +123,10 @@ export abstract class LoopressCommand extends Command {
   // to show) and the content of every file under the guarded paths, to put back on a refusal.
   private localChanges: undefined | {dirty: Map<string, {before: Uint8Array | undefined; name: string; outsideGit?: boolean}>; roots: string[]; saved: Map<string, Uint8Array>}
   // Keys to record as last seen once the pull has written its files, per resource.
-  private readonly pendingSeen = new Map<string, {extraStateIds: Set<string>; keys: Set<string>; scope?: string}>()
+  // `seenOnly`: keys the site still has, or had, that this pull did not write (a declined orphan
+  // removal, a skipped option): kept in the recorded keys for orphan detection, never read back
+  // into the state baseline.
+  private readonly pendingSeen = new Map<string, {extraStateIds: Set<string>; keys: Set<string>; scope?: string; seenOnly?: Set<string>}>()
   // The `--env` the command ran with, for the undo line of an `rm`.
   private requestedEnv?: string | undefined
 
@@ -181,10 +184,10 @@ export abstract class LoopressCommand extends Command {
   protected async commitLastSeen(dir: string): Promise<void> {
     const rootDir = resolve(process.cwd(), this.rootDir)
     await Promise.all(
-      [...this.pendingSeen].map(async ([resource, {extraStateIds, keys, scope}]) => {
+      [...this.pendingSeen].map(async ([resource, {extraStateIds, keys, scope, seenOnly}]) => {
         try {
           const state = await this.writtenState(rootDir, resource, dir, {extraStateIds, keys, scope})
-          await writeLastSeen(rootDir, resource, this.siteConfig.name, {keys, state, ...(scope && {scope})})
+          await writeLastSeen(rootDir, resource, this.siteConfig.name, {keys: [...keys, ...(seenOnly ?? [])], state, ...(scope && {scope})})
         } catch (error) {
           this.warn(`Could not record what ${this.siteConfig.url} holds for ${resource}: ${error instanceof Error ? error.message : String(error)}`)
         }
@@ -408,8 +411,8 @@ export abstract class LoopressCommand extends Command {
 
     await Promise.all(extra.map(async ({path}) => write(path)))
     await Promise.all(plan.removals.map(async (path) => rm(join(dir, path), {force: true})))
-    await this.removeOrphanedFiles(dir, plan.orphans, options.orphanReason)
-    this.recordPullBaseline(resource, plan.seenKeys, scope)
+    const removed = await this.removeOrphanedFiles(dir, plan.orphans, options.orphanReason)
+    this.recordPullBaseline(resource, plan.seenKeys, scope, removed ? undefined : plan.orphanKeys)
     if (options.deferLastSeen !== true) await this.commitLastSeen(dir)
 
     this.log(options.pulledMessage)
@@ -454,13 +457,15 @@ export abstract class LoopressCommand extends Command {
   }
 
   // The keys a pull through pullDirectory wrote, with the scope they carry, for commitLastSeen.
-  protected recordPullBaseline(resource: string, keys: Set<string>, scope: string): void {
-    this.pendingSeen.set(resource, {extraStateIds: new Set(), keys, ...(scope && {scope})})
+  // `seenOnly`: the orphans whose removal was declined, still recognized as orphans next time.
+  protected recordPullBaseline(resource: string, keys: Set<string>, scope: string, seenOnly?: Set<string>): void {
+    this.pendingSeen.set(resource, {extraStateIds: new Set(), keys, ...(scope && {scope}), ...(seenOnly && {seenOnly})})
   }
 
-  // Records the keys a pull wrote outside pullDirectory, for commitLastSeen.
-  protected recordPulledKeys(resource: string, keys: Iterable<string>): void {
-    this.pendingSeen.set(resource, {extraStateIds: new Set(), keys: new Set(keys)})
+  // Records the keys a pull wrote outside pullDirectory, for commitLastSeen. `seenOnly`: keys it did
+  // not write that must stay recorded (see pendingSeen).
+  protected recordPulledKeys(resource: string, keys: Iterable<string>, seenOnly?: Iterable<string>): void {
+    this.pendingSeen.set(resource, {extraStateIds: new Set(), keys: new Set(keys), ...(seenOnly && {seenOnly: new Set(seenOnly)})})
   }
 
   // A state id the pull wrote without it being a file key (the menu locations): its written
@@ -472,9 +477,9 @@ export abstract class LoopressCommand extends Command {
   // Orphan cleanup shared by every pull command (see Push Deletion Rules in the product docs):
   // in a TTY the list is shown and confirmed first (Enter accepts), --yes skips the prompt, and
   // outside a TTY the files are removed with a warning, the behavior scripts relied on before
-  // the confirmation existed.
-  protected async removeOrphanedFiles(dir: string, orphans: string[], reason: string): Promise<void> {
-    if (orphans.length === 0) return
+  // the confirmation existed. Returns false when the removal was declined.
+  protected async removeOrphanedFiles(dir: string, orphans: string[], reason: string): Promise<boolean> {
+    if (orphans.length === 0) return true
 
     const description = `${pluralize(orphans.length, 'local file')} ${reason}: ${orphans.join(', ')}`
 
@@ -482,7 +487,7 @@ export abstract class LoopressCommand extends Command {
       const isProceed = await confirm({default: true, message: `Remove ${description}?`})
       if (!isProceed) {
         this.log(`Kept ${description}`)
-        return
+        return false
       }
     }
 
@@ -496,6 +501,8 @@ export abstract class LoopressCommand extends Command {
     } else {
       this.warn(`Removed ${description}`)
     }
+
+    return true
   }
 
   // Runs the deletion of an `rm` command (`remove`, which returns whether it deleted anything)

@@ -116,6 +116,26 @@ describe('option pull', () => {
       expect(existsSync(join(dir, 'ghost.json'))).toBe(false)
     })
 
+    // Still recorded, so the next pull offers them again: a declined removal, a skipped option.
+    it('keeps the keys of a declined orphan removal and of a skipped option in the baseline', async () => {
+      writeFileSync(join(dir, 'ghost.json'), JSON.stringify({autoload: 'yes', name: 'ghost', value: 'x'}))
+      writeFileSync(join(dir, 'page_on_front.json'), JSON.stringify({autoload: 'yes', name: 'page_on_front', value: 'home'}))
+      await writeLastSeen(dir, 'option', 'staging', {keys: new Set(['ghost', 'page_on_front']), state: new Map()})
+      const {cmd, internals} = makeCmd([dir])
+      internals.localConfig = {rootDir: dir}
+      const unprocessable = new Error('Unprocessable', {cause: {response: {body: JSON.stringify({error: 'gone'}), statusCode: 422}}})
+      internals.wpClient = {
+        get: vi.fn(async (url: string) => {
+          throw url.includes('ghost') ? notFoundError() : unprocessable
+        }),
+      }
+      vi.spyOn(cmd as unknown as {removeOrphanedFiles(): Promise<boolean>}, 'removeOrphanedFiles').mockResolvedValue(false)
+
+      await cmd.run()
+
+      expect(new Set((await readLastSeen(dir, 'option', 'staging'))?.keys)).toEqual(new Set(['ghost', 'page_on_front']))
+    })
+
     it('keeps the local file for a tracked option the site never had', async () => {
       writeFileSync(join(dir, 'ghost.json'), JSON.stringify({autoload: 'yes', name: 'ghost', value: 'x'}))
       const {cmd, internals, logs} = makeCmd([dir, '--yes'])
