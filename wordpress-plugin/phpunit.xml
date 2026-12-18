@@ -3,6 +3,7 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="tests/bootstrap.php"
          colors="true"
+         executionOrder="depends,random"
          testdox="true">
     <!-- error_log() defaults to stderr under the CLI SAPI. RouteLoader::log() (skip-on-collision,
          skip-on-parse-error) calls it deliberately and those tests pass, but Infection's
