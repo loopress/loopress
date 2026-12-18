@@ -146,3 +146,37 @@ test('a refused pull prints no line saying it wrote something', async ({projectD
   expect(output(refused)).not.toContain('Wrote')
   expect(output(refused)).not.toContain('Added')
 })
+
+// `lps pull` plans every resource before the first one writes: an uncommitted file of a late one
+// (options) stops the run before an earlier one (roles) rewrites anything.
+test('lps pull refused by one resource writes nothing for any other', async ({projectDir, request, runCli, wp}) => {
+  const slug = uniqueSlug('e2eall')
+  declared.push(slug)
+  const role = join(projectDir, 'roles', `${slug}.json`)
+  mkdirSync(join(projectDir, 'roles'), {recursive: true})
+  writeFileSync(role, JSON.stringify({capabilities: {read: true}, name: 'E2E all'}, null, 2) + '\n')
+  expect((await runCli(['role', 'push', '--overwrite'])).exitCode).toBe(0)
+  const name = `e2e_all_${Date.now()}`
+  options.push(name)
+  expect((await restPut(request, wp, `loopress/v1/options/${name}`, {autoload: 'yes', value: 'first'})).ok()).toBe(true)
+  expect((await runCli(['option', 'add', name])).exitCode).toBe(0)
+  expect((await runCli(['role', 'pull'])).exitCode).toBe(0)
+  git(projectDir, 'init', '-q')
+  git(projectDir, 'add', '.')
+  git(projectDir, 'commit', '-q', '-m', 'pulled')
+  const committedRole = readFileSync(role, 'utf8')
+
+  // The site moves on for both: the role through a push of a version put back afterwards.
+  writeFileSync(role, JSON.stringify({capabilities: {edit_posts: true, read: true}, name: 'E2E all'}, null, 2) + '\n')
+  expect((await runCli(['role', 'push', '--overwrite'])).exitCode).toBe(0)
+  git(projectDir, 'checkout', '--', '.')
+  expect((await restPut(request, wp, `loopress/v1/options/${name}`, {autoload: 'yes', value: 'site'})).ok()).toBe(true)
+  const option = join(projectDir, 'options', `${name}.json`)
+  writeFileSync(option, readFileSync(option, 'utf8').replace('"first"', '"mine"'))
+
+  const refused = await runCli(['pull', '--yes'])
+  expect(refused.exitCode, output(refused)).not.toBe(0)
+  expect(output(refused)).toContain(`options: Refusing to pull over 1 file with uncommitted changes: options/${name}.json`)
+  expect(readFileSync(role, 'utf8')).toBe(committedRole)
+  expect(readFileSync(option, 'utf8')).toContain('"mine"')
+})

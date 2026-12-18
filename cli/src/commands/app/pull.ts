@@ -1,15 +1,15 @@
-import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
 import {existsSync} from 'node:fs'
-import {mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises'
-import {dirname, join} from 'node:path'
+import {readdir, readFile} from 'node:fs/promises'
+import {join, resolve, sep} from 'node:path'
 import pMap from 'p-map'
 
+import {type PlannedFile, type PullPlan} from '../../core/pull-plan.js'
 import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, parseAppConfig} from '../../lib/app-manifest.js'
 import {LoopressCommand} from '../../lib/base.js'
-import {isInteractive} from '../../lib/interactive.js'
-import {errorCode} from '../../lib/narrow.js'
+import {writeLastSeen} from '../../lib/last-seen.js'
+import {errorCode, errorMessage} from '../../lib/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type RemoteManifest = {
@@ -58,9 +58,17 @@ export default class Pull extends LoopressCommand {
     const remoteApps = await this.wp.get<Array<{committed: boolean; name: string}>>('loopress/v1/apps')
     const pullable = remoteApps.filter((app) => app.committed)
 
-    const orphans = await this.findOrphanApps(path, new Set(pullable.map((app) => app.name)))
-
-    await this.guardLocalChanges([path])
+    // Every local app is an orphan candidate, a folder: only one the site had at the last pull
+    // from here is removed.
+    const keyed = (await this.localApps(path)).map((name) => ({file: name, key: name}))
+    const keep = new Set(pullable.map((app) => app.name))
+    const apps = this.dryRun ? [] : await pMap(pullable, async (app) => this.planApp(path, app.name), {concurrency: 1})
+    const plan = await this.pullFiles(path, {
+      files: this.dryRun ? undefined : apps.flatMap(({files}) => files),
+      noun: 'local app',
+      orphans: {keep, keyed, resource: 'app'},
+    })
+    const {orphans} = plan
 
     if (this.dryRun) {
       this.log(`[dry-run] Would pull ${pluralize(pullable.length, 'app')} to ${path}`)
@@ -71,15 +79,16 @@ export default class Pull extends LoopressCommand {
       return {orphans, pulled: pullable.map((app) => ({files: 0, name: app.name})), status: 'dry-run'}
     }
 
-    const pulled = await pMap(pullable, (app) => this.pullApp(path, app.name), {concurrency: 1})
+    for (const {buildId, count, name} of apps) this.log(`  ${name}: ${pluralize(count, 'file')} (build ${buildId})`)
+    const removed = await this.removeOrphanedFiles(path, orphans, 'no longer on WordPress', 'local app')
+    await this.recordApps(plan, removed)
 
-    await this.removeOrphanApps(path, orphans)
-
-    this.log(`Pulled ${pluralize(pulled.length, 'app')} to ${path}`)
-    return {orphans, pulled, status: 'success'}
+    this.log(`Pulled ${pluralize(apps.length, 'app')} to ${path}`)
+    return {orphans, pulled: apps.map(({count, name}) => ({files: count, name})), status: 'success'}
   }
 
-  private async findOrphanApps(path: string, keep: Set<string>): Promise<string[]> {
+  // The folders holding a loopress.app.json.
+  private async localApps(path: string): Promise<string[]> {
     let entries
     try {
       entries = await readdir(path, {withFileTypes: true})
@@ -88,13 +97,12 @@ export default class Pull extends LoopressCommand {
       throw error
     }
 
-    return entries
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .filter((name) => existsSync(join(path, name, APP_CONFIG_FILENAME)) && !keep.has(name))
+    return entries.filter((entry) => entry.isDirectory() && existsSync(join(path, entry.name, APP_CONFIG_FILENAME))).map((entry) => entry.name)
   }
 
-  private async pullApp(path: string, name: string): Promise<PulledApp> {
+  // The files of one app, relative to the apps directory. Its assets are only fetched to be
+  // written, one at a time: one the site has with the same SHA-256 is never downloaded.
+  private async planApp(path: string, name: string): Promise<{buildId: string; count: number; files: PlannedFile[]; name: string}> {
     const manifest = await this.wp.get<RemoteManifest>(`loopress/v1/apps/${name}/manifest`)
     const appDir = join(path, name)
     const configPath = join(appDir, APP_CONFIG_FILENAME)
@@ -103,57 +111,36 @@ export default class Pull extends LoopressCommand {
     // keep what the local config says, only refresh what the server is the source of truth for.
     const local = existsSync(configPath) ? parseAppConfig(await readFile(configPath, 'utf8'), appDir) : {}
     const assetsDir = local.assetsDir ?? 'dist'
-    const distDir = join(appDir, assetsDir)
-
-    // One asset at a time: an app can ship hundreds, not hundreds of requests at once on the site.
-    await pMap(manifest.files, async (file) => {
-      const {content} = await this.wp.get<{content: string}>(
-        `loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`,
-      )
-      const target = join(distDir, file.path)
-      await mkdir(dirname(target), {recursive: true})
-      await writeFile(target, Buffer.from(content, 'base64'))
-    }, {concurrency: 1})
-
-    await writeFile(
-      configPath,
-      JSON.stringify(
-        {
-          ...local,
-          assetsDir,
-          crossOrigin: manifest.crossOrigin ?? undefined, // dropped by JSON.stringify when unset
-          mountSelector: manifest.mountSelector,
-          name: manifest.name,
-          routing: manifest.routing,
-        },
-        null,
-        2,
-      ) + '\n',
-    )
-
-    this.log(`  ${name}: ${pluralize(manifest.files.length, 'file')} (build ${manifest.buildId})`)
-    return {files: manifest.files.length, name}
+    const {wp} = this
+    const assets = manifest.files.map((file): PlannedFile => ({
+      // Normalized ('./dist' is 'dist'): the plan matches it with Git's paths as they are.
+      path: join(name, assetsDir, file.path).split(sep).join('/'),
+      async read() {
+        const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`)
+        return Buffer.from(content, 'base64')
+      },
+      sha256: file.sha256,
+    }))
+    const config = {
+      ...local,
+      assetsDir,
+      crossOrigin: manifest.crossOrigin ?? undefined, // dropped by JSON.stringify when unset
+      mountSelector: manifest.mountSelector,
+      name: manifest.name,
+      routing: manifest.routing,
+    }
+    const files = [...assets, {content: Buffer.from(JSON.stringify(config, null, 2) + '\n'), path: `${name}/${APP_CONFIG_FILENAME}`}]
+    return {buildId: manifest.buildId, count: manifest.files.length, files, name}
   }
 
-  private async removeOrphanApps(path: string, orphans: string[]): Promise<void> {
-    if (orphans.length === 0) return
-
-    const description = `${pluralize(orphans.length, 'local app')} no longer on WordPress: ${orphans.join(', ')}`
-
-    if (!this.yes && isInteractive()) {
-      const isProceed = await confirm({default: true, message: `Remove ${description}?`})
-      if (!isProceed) {
-        this.log(`Kept ${description}`)
-        return
-      }
-    }
-
-    await Promise.all(orphans.map((name) => rm(join(path, name), {force: true, recursive: true})))
-
-    if (this.yes || isInteractive()) {
-      this.log(`Removed ${description}`)
-    } else {
-      this.warn(`Removed ${description}`)
+  // The apps the site holds, and the orphans whose removal was declined: the next pull's
+  // orphans. Apps have no outside-edits guard, so no state, only the keys. Best effort.
+  private async recordApps(plan: PullPlan, removed: boolean): Promise<void> {
+    if (this.planOnly) return
+    try {
+      await writeLastSeen(resolve(process.cwd(), this.rootDir), 'app', this.siteConfig.name, {keys: [...plan.seenKeys, ...(removed ? [] : plan.orphanKeys)]})
+    } catch (error) {
+      this.warn(`Could not record what ${this.siteConfig.url} holds for app: ${errorMessage(error)}`)
     }
   }
 }

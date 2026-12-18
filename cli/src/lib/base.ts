@@ -2,13 +2,14 @@ import {confirm} from '@inquirer/prompts'
 import {Command, Flags} from '@oclif/core'
 import {Listr} from 'listr2'
 import {Buffer} from 'node:buffer'
+import {createHash} from 'node:crypto'
 import {mkdir, realpath, rm, writeFile} from 'node:fs/promises'
 import {basename, dirname, join, relative, resolve, sep} from 'node:path'
-import {format} from 'node:util'
+import pMap from 'p-map'
 import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
-import {type PlannedFile, planPull, type PullPlan, type PullPlanInput} from '../core/pull-plan.js'
+import {type PlannedFile, type PlannedWrite, planPull, type PullPlan, type PullPlanInput} from '../core/pull-plan.js'
 import {type EnvironmentConfig} from '../types/config.js'
 import {isEnvironmentType} from '../types/environment-type.js'
 import {type LoopressLocalConfig, readLocalConfig} from '../utils/loopress-config.js'
@@ -19,7 +20,7 @@ import {isCi} from './ci.js'
 import {type ResourceState} from './diff-state.js'
 import {assertLocalTypeMatchesSite, environmentTypeMismatch} from './environment-type.js'
 import {activateExclusions} from './exclude.js'
-import {listFiles, readOptional, readTree, restoreTree, sameContent} from './file-tree.js'
+import {listFiles, readOptional} from './file-tree.js'
 import {keyedFiles, type OrphanMatcher} from './find-orphaned-files.js'
 import {isInteractive} from './interactive.js'
 import {readLastSeen, writeLastSeen} from './last-seen.js'
@@ -85,6 +86,15 @@ export abstract class LoopressCommand extends Command {
     }),
   }
 
+  // Set by `lps pull` around its first pass (LoopressCommand.checkPlans): every pull plans, writes
+  // nothing, prints nothing, and its refusal is collected here before it stops.
+  private static planCheck: undefined | {refusals: string[]}
+  // True once that first pass has run: what a later write of this run changes in loopress.json is
+  // the run's own, already planned over the file as it was.
+  private static planChecked = false
+  // Files the first pass planned successfully (a failed read in it plans nothing).
+  private static readonly plannedFirstPass = new Set<string>()
+
   // Opt-in on push, pull, diff and promote: a resource the project uses but the site can't hold
   // (see lib/capabilities.ts) is reported skipped, with a final warning, instead of failing the run.
   static skipUnsupportedFlag = {
@@ -100,7 +110,7 @@ export abstract class LoopressCommand extends Command {
   protected dryRun = false
 
   protected localConfig: LoopressLocalConfig = {}
-  // Set by --overwrite: PushCommand.guardOutsideEdits, and the local changes guard of every pull.
+  // Set by --overwrite: PushCommand.guardOutsideEdits, and the pull plan of every pull.
   protected overwrite = false
   // Set by PushCommand's hidden --production-confirmed, see there.
   protected productionConfirmed = false
@@ -109,19 +119,6 @@ export abstract class LoopressCommand extends Command {
   protected projectId!: string
   protected siteConfig!: EnvironmentConfig
   protected yes = false
-  // Rule 6: a pull rewrites files Git may not have, so it never changes a file under `paths`
-  // that holds uncommitted changes, unless --overwrite. Which files the pull changes is only known
-  // once it ran: the uncommitted files and everything under `paths` (and the last-seen records)
-  // are kept aside here, and when the run ends having changed one of those files, every file is
-  // put back and the pull is refused (settleLocalChanges). A pull that leaves them as they are
-  // (a file it keeps, or rewrites with the same content) goes on. A dry run lists them and
-  // refuses nothing. Outside a Git repository, see guardOutsideGit.
-  // What the command printed while the guard is armed: a refused pull must not have said it
-  // wrote or pulled anything, so it is shown only once the guard let the run through.
-  private heldLogs: string[] = []
-  // Set by guardLocalChanges: the uncommitted files (absolute path to their content and the name
-  // to show) and the content of every file under the guarded paths, to put back on a refusal.
-  private localChanges: undefined | {dirty: Map<string, {before: Uint8Array | undefined; name: string; outsideGit?: boolean}>; roots: string[]; saved: Map<string, Uint8Array>}
   // Keys to record as last seen once the pull has written its files, per resource.
   // `seenOnly`: keys the site still has, or had, that this pull did not write (a declined orphan
   // removal, a skipped option): kept in the recorded keys for orphan detection, never read back
@@ -133,6 +130,31 @@ export abstract class LoopressCommand extends Command {
   private typeChecked = false
 
   private wpClient?: WpClient
+
+  // `lps pull`'s first pass: runs `check` with every pull planning only, and returns the refusals
+  // they met, so that one refused target stops the run before any target writes.
+  protected static async checkPlans(check: (refusals: readonly string[]) => Promise<void>): Promise<void> {
+    const refusals: string[] = []
+    this.plannedFirstPass.clear()
+    LoopressCommand.planCheck = {refusals}
+    try {
+      await check(refusals)
+    } finally {
+      LoopressCommand.planCheck = undefined
+    }
+
+    LoopressCommand.planChecked = true
+  }
+
+  // The write pass of an `lps pull` whose first pass planned every file already.
+  protected get alreadyPlanned(): boolean {
+    return LoopressCommand.planChecked
+  }
+
+  // In the first pass of `lps pull` (checkPlans): plan, write and print nothing.
+  protected get planOnly(): boolean {
+    return LoopressCommand.planCheck !== undefined
+  }
 
   protected get rootDir(): string {
     return this.localConfig.rootDir ?? '.'
@@ -182,6 +204,11 @@ export abstract class LoopressCommand extends Command {
   // guard and the reference for which local files a later pull may delete. Best effort: a
   // failure only warns, the pull itself is done.
   protected async commitLastSeen(dir: string): Promise<void> {
+    if (this.planOnly) {
+      this.pendingSeen.clear()
+      return
+    }
+
     const rootDir = resolve(process.cwd(), this.rootDir)
     await Promise.all(
       [...this.pendingSeen].map(async ([resource, {extraStateIds, keys, scope, seenOnly}]) => {
@@ -197,48 +224,8 @@ export abstract class LoopressCommand extends Command {
     this.pendingSeen.clear()
   }
 
-  protected async guardLocalChanges(paths: string[]): Promise<void> {
-    if (this.overwrite) return
-
-    const {dirty, root, status} = findLocalChanges(paths)
-    if (status === 'no-git') {
-      await this.guardOutsideGit(paths)
-      return
-    }
-
-    if (root === undefined || dirty.length === 0) return
-
-    if (this.dryRun) {
-      this.log(`[dry-run] ${pluralize(dirty.length, 'file')} with uncommitted changes: ${dirty.join(', ')}. The pull is refused if it would change them. Commit or stash them, or pass --overwrite.`)
-      return
-    }
-
-    this.localChanges ??= {dirty: new Map(), roots: [], saved: new Map()}
-    const guard = this.localChanges
-    const roots = [...paths, join(this.rootDir, '.loopress', 'last-seen')].map((path) => resolve(path)).filter((path) => !guard.roots.includes(path))
-    for (const [file, content] of await readTree(roots)) {
-      if (!guard.saved.has(file)) guard.saved.set(file, content)
-    }
-
-    guard.roots.push(...roots)
-    const files = dirty.map((name) => ({file: resolve(root, name), name})).filter(({file}) => !guard.dirty.has(file))
-    for (const {before, file, name} of await Promise.all(files.map(async (entry) => ({...entry, before: await readOptional(entry.file)})))) {
-      guard.dirty.set(file, {before, name})
-    }
-  }
-
   override async init(): Promise<void> {
     await super.init()
-
-    // The local changes guard is settled once the command ran, whether it succeeded or not.
-    const run: () => Promise<unknown> = this.run.bind(this)
-    this.run = async (): Promise<unknown> => {
-      try {
-        return await run()
-      } finally {
-        await this.settleLocalChanges()
-      }
-    }
 
     const {ctor} = this
     const {flags: parsed} = await this.parse({
@@ -285,11 +272,7 @@ export abstract class LoopressCommand extends Command {
   }
 
   override log(message?: string, ...args: unknown[]): void {
-    if (this.localChanges) {
-      this.heldLogs.push(format(message ?? '', ...args))
-      return
-    }
-
+    if (this.planOnly) return
     super.log(message, ...args)
   }
 
@@ -304,6 +287,10 @@ export abstract class LoopressCommand extends Command {
     else this.log(message)
   }
 
+  protected markPlannedInFirstPass(file: string): void {
+    LoopressCommand.plannedFirstPass.add(file)
+  }
+
   // Silent, best-effort: a stale app password still works, so a failed rotation attempt
   // (offline, site down) just tries again on the next command instead of blocking this one.
   // `dryRun` is excluded since rotating writes a new credential, a real side effect a
@@ -312,7 +299,7 @@ export abstract class LoopressCommand extends Command {
   // CI is excluded too: rotating revokes the old password, but a runner's config.json (a CI
   // secret copy) is thrown away at the end of the job, so every later run would get a 401.
   protected async maybeAutoRotate(): Promise<void> {
-    if (this.dryRun) return
+    if (this.dryRun || this.planOnly) return
 
     const {appPassword} = this.siteConfig
     if (!appPassword || !isAppPasswordStale(this.siteConfig.addedAt)) return
@@ -335,6 +322,11 @@ export abstract class LoopressCommand extends Command {
     } catch {
       // swallowed: see comment above
     }
+  }
+
+  // Whether the first pass of `lps pull` planned this file: a write pass that did not plans it itself.
+  protected plannedInFirstPass(file: string): boolean {
+    return LoopressCommand.plannedFirstPass.has(file)
   }
 
   // Shared shape of every resource's directory pull, plan then apply (see core/pull-plan.ts for
@@ -382,17 +374,14 @@ export abstract class LoopressCommand extends Command {
       return {kept: plan.kept, orphans: plan.orphans}
     }
 
-    if (plan.refused) refusePull(plan.refused, (message) => this.error(message))
+    this.refuseOrGoOn(plan)
+    if (this.planOnly) return {kept: plan.kept, orphans: plan.orphans}
 
     if (options.alwaysCreateDir === true || items.length > 0) await mkdir(dir, {recursive: true})
-    const changed = new Map(plan.changes.map(({content, path}) => [path, content]))
+    const changed = new Map(plan.changes.map((change) => [change.path, change]))
     const write = async (path: string) => {
-      const content = changed.get(path)
-      if (content === undefined) return
-      const file = join(dir, path)
-      // A path can hold '/' (a nested route, invoice-pdf/[order_id].php).
-      await mkdir(dirname(file), {recursive: true})
-      await writeFile(file, content)
+      const change = changed.get(path)
+      if (change !== undefined) await writePlanned(dir, change)
     }
 
     await withoutSpinner(async () => {
@@ -427,31 +416,41 @@ export abstract class LoopressCommand extends Command {
   // logs what it wrote, removes `plan.orphans` and records its baseline. `only`: the files under
   // `dir` the pull is about (the project root holds far more than composer.json), every file
   // under `dir` by default. `files` left out (a dry run): only the guarded files are listed.
+  // `replace`: folders replaced as a whole (a block): a file under one that `files` does not hold
+  // is removed. Files whose content is read on demand are fetched and written one at a time.
   protected async pullFiles(
     dir: string,
     pull: {
       files: PlannedFile[] | undefined
+      // What the plan's notes call the orphans and unpushed entries ('local block'), 'local file'
+      // by default.
+      noun?: string
       only?: string[]
-      // The tracked files with their key, the keys the site holds and the resource whose
-      // last-seen record decides which of them are orphans. Left out: no orphans.
+      // The tracked files (or folders) with their key, the keys the site holds and the resource
+      // whose last-seen record decides which of them are orphans. Left out: no orphans.
       orphans?: {keep: Set<string>; keyed: Array<{file: string; key: string}>; resource: string}
+      replace?: string[]
     },
   ): Promise<PullPlan> {
     const plan = await this.planDirectoryPull(dir, {
       files: pull.files,
       scope: '',
       ...(pull.only && {only: pull.only}),
+      ...(pull.replace && {replace: pull.replace}),
       ...(pull.orphans && {keep: pull.orphans.keep, keyed: pull.orphans.keyed, resource: pull.orphans.resource}),
     })
-    this.logPlanNotes(plan)
+    this.logPlanNotes(plan, pull.noun)
     if (this.dryRun) return plan
 
-    if (plan.refused) refusePull(plan.refused, (message) => this.error(message))
-    await Promise.all(plan.changes.map(async ({content, path}) => {
-      const file = join(dir, path)
-      await mkdir(dirname(file), {recursive: true})
-      await writeFile(file, content)
-    }))
+    this.refuseOrGoOn(plan)
+    if (this.planOnly) return plan
+
+    // A replaced folder gets new files, never writes through a link that was there.
+    const replaced = (path: string) => pull.replace?.some((folder) => path.startsWith(`${folder}/`)) === true
+    await Promise.all(plan.changes.filter(({path}) => replaced(path)).map(async ({path}) => rm(join(dir, path), {force: true})))
+    const deferred = plan.changes.filter((change) => 'read' in change)
+    await Promise.all(plan.changes.filter((change) => !('read' in change)).map(async (change) => writePlanned(dir, change)))
+    await pMap(deferred, async (change) => writePlanned(dir, change), {concurrency: 1})
     await Promise.all(plan.removals.map(async (path) => rm(join(dir, path), {force: true})))
     return plan
   }
@@ -474,14 +473,25 @@ export abstract class LoopressCommand extends Command {
     this.pendingSeen.get(resource)?.extraStateIds.add(id)
   }
 
+  // A plan that would change protected files stops the pull before its first write. In the first
+  // pass of `lps pull`, the refusal is collected for it too.
+  protected refuseOrGoOn(plan: PullPlan): void {
+    if (!plan.refused) return
+    refusePull(plan.refused, (message) => {
+      LoopressCommand.planCheck?.refusals.push(message)
+      return this.error(message)
+    })
+  }
+
   // Orphan cleanup shared by every pull command (see Push Deletion Rules in the product docs):
   // in a TTY the list is shown and confirmed first (Enter accepts), --yes skips the prompt, and
   // outside a TTY the files are removed with a warning, the behavior scripts relied on before
-  // the confirmation existed. Returns false when the removal was declined.
-  protected async removeOrphanedFiles(dir: string, orphans: string[], reason: string): Promise<boolean> {
-    if (orphans.length === 0) return true
+  // the confirmation existed. Returns false when the removal was declined. An orphan can be a
+  // folder (`noun` 'local block'), removed with everything in it.
+  protected async removeOrphanedFiles(dir: string, orphans: string[], reason: string, noun = 'local file'): Promise<boolean> {
+    if (orphans.length === 0 || this.planOnly) return true
 
-    const description = `${pluralize(orphans.length, 'local file')} ${reason}: ${orphans.join(', ')}`
+    const description = `${pluralize(orphans.length, noun)} ${reason}: ${orphans.join(', ')}`
 
     if (!this.yes && isInteractive()) {
       const isProceed = await confirm({default: true, message: `Remove ${description}?`})
@@ -491,7 +501,7 @@ export abstract class LoopressCommand extends Command {
       }
     }
 
-    await Promise.all(orphans.map((file) => rm(join(dir, file), {force: true})))
+    await Promise.all(orphans.map((file) => rm(join(dir, file), {force: true, recursive: true})))
 
     // Non-interactive removals (no TTY, CI) keep the original warn so existing
     // scripts that parse stderr or check exit status are not broken. Confirmed
@@ -599,6 +609,11 @@ export abstract class LoopressCommand extends Command {
     return resolveResourceDir('theme-style', this.localConfig, override)
   }
 
+  override warn(input: Error | string): Error | string {
+    if (this.planOnly) return input
+    return super.warn(input)
+  }
+
   // A command on a single kind of resource (`lps hook push`) says what `lps push` says when the
   // site can't hold it, instead of failing on the 404. A site whose capabilities can't be read
   // (too old a plugin, unreachable) lets the command run and report its own error.
@@ -635,38 +650,11 @@ export abstract class LoopressCommand extends Command {
     return new Map(dirty.map((name) => [relative(realBase, resolve(realRoot, name)).split(sep).join('/'), name]))
   }
 
-  // Outside Git nothing can bring a file back, and nothing says whether it was edited: every
-  // existing file under `paths` is kept aside, and the pull is refused if it changes or deletes
-  // one. A file it creates, or rewrites with the same content, never stops it.
-  private async guardOutsideGit(paths: string[]): Promise<void> {
-    const existing = await readTree(paths)
-    if (this.dryRun) {
-      if (existing.size > 0) {
-        const names = existing.keys().map((file) => relative(process.cwd(), file)).toArray()
-        this.log(`[dry-run] Not in a Git repository (or git is missing): ${pluralize(existing.size, 'existing file')} ${names.join(', ')}. The pull is refused if it would change or delete them. Pass --overwrite to replace them.`)
-      }
-
-      return
-    }
-
-    this.localChanges ??= {dirty: new Map(), roots: [], saved: new Map()}
-    const guard = this.localChanges
-    const roots = [...paths, join(this.rootDir, '.loopress', 'last-seen')].map((path) => resolve(path)).filter((path) => !guard.roots.includes(path))
-    for (const [file, content] of await readTree(roots)) {
-      if (!guard.saved.has(file)) guard.saved.set(file, content)
-    }
-
-    guard.roots.push(...roots)
-    for (const [file, before] of existing) {
-      if (!guard.dirty.has(file)) guard.dirty.set(file, {before, name: relative(process.cwd(), file), outsideGit: true})
-    }
-  }
-
   // What a plan says before it is applied: the local files kept as not on the site yet, the
   // protected files of a dry run, and the orphans kept for their local changes.
-  private logPlanNotes(plan: PullPlan): void {
+  private logPlanNotes(plan: PullPlan, noun = 'local file'): void {
     if (plan.unpushed.length > 0) {
-      this.log(`Kept ${pluralize(plan.unpushed.length, 'local file')} not on the site yet: ${plan.unpushed.join(', ')}`)
+      this.log(`Kept ${pluralize(plan.unpushed.length, noun)} not on the site yet: ${plan.unpushed.join(', ')}`)
     }
 
     const prefix = this.dryRun ? '[dry-run] Would keep' : 'Kept'
@@ -698,7 +686,7 @@ export abstract class LoopressCommand extends Command {
     dir: string,
     // `only`: the files under `dir` the pull is about, the only ones protected. `keyed`: the orphan
     // candidates when the caller knows them (the tracked options), `matcher` finds them otherwise.
-    pull: {files: PlannedFile[] | undefined; keep?: Set<string>; keyed?: Array<{file: string; key: string}>; matcher?: OrphanMatcher; only?: string[]; resource?: string; scope: string},
+    pull: {files: PlannedFile[] | undefined; keep?: Set<string>; keyed?: Array<{file: string; key: string}>; matcher?: OrphanMatcher; only?: string[]; replace?: string[]; resource?: string; scope: string},
   ): Promise<PullPlan> {
     const base = resolve(dir)
     const relativeToDir = (file: string) => relative(base, file).split(sep).join('/')
@@ -707,11 +695,23 @@ export abstract class LoopressCommand extends Command {
     const listed = only === undefined
       ? (await listFiles([dir])).map((file) => relativeToDir(file))
       : (await Promise.all(only.map(async (path) => ((await readOptional(join(base, path))) === undefined ? [] : [path])))).flat()
+    // A replaced folder: every file under it the pull does not write must go.
+    const written = new Set((pull.files ?? []).map(({path}) => path))
+    const stale = pull.files === undefined || pull.replace === undefined
+      ? []
+      : listed.filter((path) => !written.has(path) && pull.replace?.some((folder) => path.startsWith(`${folder}/`))).map((path): PlannedFile => ({content: null, path}))
+    const files = pull.files && [...pull.files, ...stale]
     const onDisk = new Map<string, Uint8Array>()
-    await Promise.all((pull.files ?? []).map(async ({path}) => {
+    const onDiskSha256 = new Map<string, string>()
+    await Promise.all((files ?? []).filter((file) => !('read' in file)).map(async ({path}) => {
       const content = await readOptional(join(base, path))
       if (content !== undefined) onDisk.set(path, content)
     }))
+    // Hashed one at a time, never held: an app can ship hundreds of assets.
+    await pMap((files ?? []).filter((file) => 'read' in file), async ({path}) => {
+      const sha256 = await sha256Of(join(base, path))
+      if (sha256 !== undefined) onDiskSha256.set(path, sha256)
+    }, {concurrency: 1})
     const guardedPaths = only === undefined ? [dir] : only.map((path) => join(dir, path))
     const changes = this.overwrite ? {dirty: [], status: 'clean' as const} : findLocalChanges(guardedPaths)
     const git: PullPlanInput['git'] =
@@ -724,10 +724,11 @@ export abstract class LoopressCommand extends Command {
       keep: pull.keep ?? new Set(),
       keyed: pull.keyed ?? (pull.matcher ? await keyedFiles(dir, pull.matcher) : []),
       onDisk,
+      onDiskSha256,
       overwrite: this.overwrite,
       scope: pull.scope,
       seen: recorded,
-      ...(pull.files && {files: pull.files}),
+      ...(files && {files}),
     })
   }
 
@@ -762,28 +763,6 @@ export abstract class LoopressCommand extends Command {
 
   // Warn only, never block: WordPress answers "production" unless WP_ENVIRONMENT_TYPE is set, so a
   // local site configured as "local" usually disagrees.
-  // The end of guardLocalChanges: a pull that changed an uncommitted file is undone as a whole
-  // and refused, so neither that work nor the last-seen baseline moves.
-  private async settleLocalChanges(): Promise<void> {
-    const guard = this.localChanges
-    if (!guard) return
-    this.localChanges = undefined
-    const held = this.heldLogs
-    this.heldLogs = []
-
-    const checked = await Promise.all([...guard.dirty].map(async ([file, {before, name, outsideGit}]) => ({name, outsideGit: outsideGit === true, same: sameContent(before, await readOptional(file))})))
-    const changedFiles = checked.filter(({same}) => !same)
-    const changed = changedFiles.map(({name}) => name)
-
-    if (changed.length === 0) {
-      for (const line of held) super.log(line)
-      return
-    }
-
-    await restoreTree(guard.roots, guard.saved)
-    refusePull({names: changed, outsideGit: changedFiles.some(({outsideGit}) => outsideGit)}, (message) => this.error(message))
-  }
-
   private warnOnEnvironmentTypeMismatch({environmentType}: SiteCapabilities): void {
     const mismatch = environmentTypeMismatch(this.siteConfig.name, this.siteConfig.type, environmentType)
     if (mismatch) this.warn(mismatch)
@@ -826,14 +805,28 @@ export abstract class LoopressCommand extends Command {
   }
 }
 
-// The refusal of a pull that would change protected files, shared by the plan (pullDirectory) and
-// the write-then-undo guard the hand-written pulls still use (guardLocalChanges).
+// The refusal of a pull whose plan would change protected files (pullDirectory, pullFiles).
 function refusePull({names, outsideGit}: {names: string[]; outsideGit: boolean}, error: (message: string) => never): never {
   if (outsideGit) {
     error(`Not in a Git repository (or git is missing), so nothing can bring back what a pull overwrites or deletes. Refusing to pull over ${pluralize(names.length, 'existing file')}: ${names.join(', ')}. Nothing was changed. Pass --overwrite to replace them (outside Git, every pull that brings a change needs it), or run \`git init\` to get an undo.`)
   }
 
   error(`Refusing to pull over ${pluralize(names.length, 'file')} with uncommitted changes: ${names.join(', ')}. Nothing was changed. Commit or stash them, or pass --overwrite to replace them.`)
+}
+
+// Writes one change of a plan: a path can hold '/' (a nested route, invoice-pdf/[order_id].php,
+// an app asset), its parent directories are created.
+async function writePlanned(dir: string, change: PlannedWrite): Promise<void> {
+  const file = join(dir, change.path)
+  const content = 'read' in change ? await change.read() : change.content
+  await mkdir(dirname(file), {recursive: true})
+  await writeFile(file, content)
+}
+
+// The SHA-256 (hex) of a file, read alone. Undefined when there is no file.
+async function sha256Of(file: string): Promise<string | undefined> {
+  const content = await readOptional(file)
+  return content === undefined ? undefined : createHash('sha256').update(content).digest('hex')
 }
 
 // The real path of `path`, or when it does not exist (its directory was deleted) of its nearest

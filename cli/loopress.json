@@ -1,7 +1,6 @@
 {
-  "rootDir": "demo",
-  "snippetDir": "snippets",
-  "plugins": {
-    "code-snippets": "3.9.6"
+  "rootDir": "wp",
+  "api": {
+    "namespace": "my-api/v2"
   }
 }

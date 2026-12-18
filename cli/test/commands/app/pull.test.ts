@@ -6,6 +6,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Pull from '../../../src/commands/app/pull.js'
+import {writeLastSeen} from '../../../src/lib/last-seen.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
@@ -19,12 +20,17 @@ vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interact
 
 type PullInternals = {
   dryRun: boolean
-  findOrphanApps(path: string, keep: Set<string>): Promise<string[]>
+  localApps(path: string): Promise<string[]>
   localConfig: LoopressLocalConfig
+  overwrite: boolean
   siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>}
   yes: boolean
 }
+
+// The project root, where the last-seen apps are recorded. Outside Git: --overwrite, the pull
+// plan's protection is covered by test/core/pull-plan-family.test.ts.
+let root: string
 
 function b64(s: string): string {
   return Buffer.from(s).toString('base64')
@@ -62,8 +68,9 @@ function makeCmd(argv: string[], dryRun = false) {
   const logs = silenceLogs(cmd)
   const internals = cmd as unknown as PullInternals
   internals.dryRun = dryRun
+  internals.overwrite = true
   internals.yes = false
-  internals.localConfig = {}
+  internals.localConfig = {rootDir: root}
   internals.siteConfig = makeEnv('staging', 'https://staging.acme.com')
   return {cmd, internals, logs}
 }
@@ -75,37 +82,36 @@ describe('app pull', () => {
     interactive.value = false
     vi.mocked(confirm).mockReset()
     dir = mkdtempSync(join(tmpdir(), 'lps-app-pull-test-'))
+    root = mkdtempSync(join(tmpdir(), 'lps-app-pull-root-'))
   })
 
   afterEach(() => {
     rmSync(dir, {force: true, recursive: true})
+    rmSync(root, {force: true, recursive: true})
   })
 
-  describe('findOrphanApps', () => {
-    it('returns local app dirs that are not in the keep set', async () => {
-      mkdirSync(join(dir, 'gone'), {recursive: true})
-      writeFileSync(join(dir, 'gone', 'loopress.app.json'), '{}')
-      mkdirSync(join(dir, 'kept'), {recursive: true})
-      writeFileSync(join(dir, 'kept', 'loopress.app.json'), '{}')
+  // The apps the site had at the last pull from here: only those become orphans.
+  async function seen(...names: string[]): Promise<void> {
+    await writeLastSeen(root, 'app', 'staging', {keys: names})
+  }
 
-      const {internals} = makeCmd([dir])
-      const orphans = await internals.findOrphanApps(dir, new Set(['kept']))
+  describe('localApps', () => {
+    it('lists the local app dirs, the ones holding a loopress.app.json', async () => {
+      for (const name of ['gone', 'kept']) {
+        mkdirSync(join(dir, name), {recursive: true})
+        writeFileSync(join(dir, name, 'loopress.app.json'), '{}')
+      }
 
-      expect(orphans).toEqual(['gone'])
-    })
-
-    it('ignores a directory without a loopress.app.json', async () => {
       mkdirSync(join(dir, 'stray'), {recursive: true})
-
       const {internals} = makeCmd([dir])
 
-      expect(await internals.findOrphanApps(dir, new Set())).toEqual([])
+      expect((await internals.localApps(dir)).toSorted((a, b) => a.localeCompare(b))).toEqual(['gone', 'kept'])
     })
 
     it('returns an empty list when the apps directory does not exist', async () => {
       const {internals} = makeCmd([dir])
 
-      expect(await internals.findOrphanApps(join(dir, 'missing'), new Set())).toEqual([])
+      expect(await internals.localApps(join(dir, 'missing'))).toEqual([])
     })
   })
 
@@ -187,6 +193,7 @@ describe('app pull', () => {
     })
 
     it('removes a local app that no longer exists on the remote', async () => {
+      await seen('obsolete')
       mkdirSync(join(dir, 'obsolete'), {recursive: true})
       writeFileSync(join(dir, 'obsolete', 'loopress.app.json'), '{}')
       const {cmd, internals} = makeCmd([dir])
@@ -202,6 +209,7 @@ describe('app pull', () => {
     })
 
     it('reports the would-remove orphans line on a dry run, pluralized', async () => {
+      await seen('obsolete-a', 'obsolete-b')
       mkdirSync(join(dir, 'obsolete-a'), {recursive: true})
       writeFileSync(join(dir, 'obsolete-a', 'loopress.app.json'), '{}')
       mkdirSync(join(dir, 'obsolete-b'), {recursive: true})
@@ -224,6 +232,7 @@ describe('app pull', () => {
     })
 
     it('keeps the app when the interactive removal confirmation is declined', async () => {
+      await seen('obsolete')
       interactive.value = true
       vi.mocked(confirm).mockResolvedValueOnce(false)
       mkdirSync(join(dir, 'obsolete'), {recursive: true})
@@ -239,6 +248,7 @@ describe('app pull', () => {
     })
 
     it('removes the app and logs (not warns) when the interactive confirmation is accepted', async () => {
+      await seen('obsolete')
       interactive.value = true
       vi.mocked(confirm).mockResolvedValueOnce(true)
       mkdirSync(join(dir, 'obsolete'), {recursive: true})
@@ -254,6 +264,7 @@ describe('app pull', () => {
     })
 
     it('warns (not logs) when removing without a prompt outside a TTY', async () => {
+      await seen('obsolete')
       mkdirSync(join(dir, 'obsolete'), {recursive: true})
       writeFileSync(join(dir, 'obsolete', 'loopress.app.json'), '{}')
       const {cmd, internals, logs} = makeCmd([dir])
@@ -301,6 +312,52 @@ describe('app pull', () => {
       await expect(cmd.run()).rejects.toThrow(/ENOTDIR/u)
     })
 
+    it('keeps an app the site never had, listed as not on the site yet', async () => {
+      mkdirSync(join(dir, 'local-only'), {recursive: true})
+      writeFileSync(join(dir, 'local-only', 'loopress.app.json'), '{}')
+      await seen('search')
+      const {cmd, internals, logs} = makeCmd([dir])
+      internals.yes = true
+      internals.wpClient = {get: remote([], {})}
+
+      const result = await cmd.run()
+
+      expect(existsSync(join(dir, 'local-only'))).toBe(true)
+      expect(result.orphans).toEqual([])
+      expect(logs.log).toHaveBeenCalledWith('Kept 1 local app not on the site yet: local-only')
+    })
+
+    it('records the apps the site holds, the next pull\'s orphans', async () => {
+      const {cmd, internals} = makeCmd([dir])
+      internals.wpClient = {get: remote([{committed: true, name: 'search'}], {search: {'index.html': '<!doctype html>'}})}
+
+      await cmd.run()
+
+      expect(readJson(root, '.loopress', 'last-seen', 'app', 'staging.json')).toMatchObject({keys: ['search']})
+    })
+
+    it('fetches only the assets whose SHA-256 differs from the local file', async () => {
+      mkdirSync(join(dir, 'search', 'dist'), {recursive: true})
+      writeFileSync(join(dir, 'search', 'dist', 'index.html'), 'same')
+      writeFileSync(join(dir, 'search', 'loopress.app.json'), '{}')
+      const get = remote([{committed: true, name: 'search'}], {search: {'app.js': 'new', 'index.html': 'same'}})
+      const {cmd, internals} = makeCmd([dir])
+      internals.wpClient = {
+        get: vi.fn(async (path: string) => {
+          const answer = (await get(path)) as {files?: Array<{path: string; sha256: string}>}
+          // index.html as it is on disk: 'same'.
+          for (const file of answer.files ?? []) if (file.path === 'index.html') file.sha256 = '0967115f2813a3541eaef77de9d9d5773f1c0c04314b0bbfe4ff3b3b1c55b5d5'
+          return answer
+        }),
+      }
+
+      await cmd.run()
+
+      const assets = internals.wpClient.get.mock.calls.map(([path]) => String(path)).filter((path) => path.includes('/asset?'))
+      expect(assets).toEqual(['loopress/v1/apps/search/asset?path=app.js'])
+      expect(readFileSync(join(dir, 'search', 'dist', 'app.js'), 'utf8')).toBe('new')
+    })
+
     it('asks nothing when no local app is left over', async () => {
       interactive.value = true
       const {cmd, internals, logs} = makeCmd([dir])
@@ -313,6 +370,7 @@ describe('app pull', () => {
     })
 
     it('names every leftover app in the prompt, accepted by default', async () => {
+      await seen('old-a', 'old-b')
       interactive.value = true
       vi.mocked(confirm).mockResolvedValueOnce(true)
       for (const name of ['old-a', 'old-b']) {

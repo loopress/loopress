@@ -128,7 +128,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps block pull [path]` | Write the blocks Loopress manages to `blocks/<slug>/`. Local blocks no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps block pull [path]` | Write the blocks Loopress manages to `blocks/<slug>/`. Each block folder is replaced as a whole. A local block the site had at your last pull or push and no longer has is removed, one you created and never pushed is kept, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps block push [path]` | Create or update each block from `blocks/<slug>/`, each one replaced as a whole. Never deletes a block. Refused if the block changed on WordPress since your last push. |
 | `lps block list` | The blocks Loopress registers, with their load and render errors. |
 | `lps block diff [path]` | What differs between `blocks/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only block`). |

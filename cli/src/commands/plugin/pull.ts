@@ -20,7 +20,10 @@ export default class Pull extends LoopressCommand {
     'on this environment (cache, security, backups) stay out of the project.'
 
   static override enableJsonFlag = true
+
   static override examples = ['$ lps plugin pull', '$ lps plugin pull --env production --plugin query-monitor']
+  // The plugins ticked in the first pass of `lps pull`, for its pass that writes.
+  private static firstPassPicks: string[] | undefined
   static override flags = {
     ...LoopressCommand.dryRunFlag,
     ...LoopressCommand.overwriteFlag,
@@ -106,10 +109,13 @@ export default class Pull extends LoopressCommand {
     const candidates = installed.filter((p) => !selected.has(p.slug))
     if (yes || candidates.length === 0 || this.jsonEnabled() || !isInteractive()) return selected
 
-    const picked = await checkbox({
+    // `lps pull` asks once, in its first pass (which plans what the picks add to loopress.json):
+    // the pass that writes reuses the answer instead of asking again.
+    const picked = this.alreadyPlanned && Pull.firstPassPicks ? Pull.firstPassPicks : await checkbox({
       choices: candidates.map((p) => ({name: `${p.slug} ${p.version}${p.active ? '' : ' (inactive)'}`, value: p.slug})),
       message: 'Which of these plugins should the project track? Leave the ones that only belong on this environment unticked.',
     })
+    if (this.planOnly) Pull.firstPassPicks = picked
     for (const slug of picked) selected.add(slug)
 
     return selected
