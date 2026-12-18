@@ -412,6 +412,7 @@ describe('lps pull through the pull plans', () => {
   let root: string
   let composer: string
   let snippet: string
+  let previousCwd: string
 
   const TARGETS: Record<string, typeof ComposerPull | typeof SnippetPull> = {'composer:pull': ComposerPull, 'snippet:pull': SnippetPull}
 
@@ -426,7 +427,7 @@ describe('lps pull through the pull plans', () => {
     internals.dryRun = argv.includes('--dry-run')
     internals.overwrite = argv.includes('--overwrite')
     internals.yes = true
-    internals.localConfig = {rootDir: root}
+    internals.localConfig = {rootDir: '.'}
     internals.siteConfig = makeEnv('local', 'https://acme.com')
     internals.wpClient = {get: wp}
     silenceLogs(cmd as never)
@@ -434,8 +435,10 @@ describe('lps pull through the pull plans', () => {
 
   beforeEach(async () => {
     root = mkdtempSync(join(tmpdir(), 'lps-pull-plan-all-'))
-    // composer.json lives under `process.cwd()/rootDir`, every other path under rootDir alone.
-    vi.spyOn(process, 'cwd').mockReturnValue('/')
+    // composer.json lives under `process.cwd()/rootDir`, every other path under rootDir alone:
+    // run from the project, as `lps` does.
+    previousCwd = process.cwd()
+    process.chdir(root)
     composer = '{"require": {"acme/lib": "^1.0"}}\n'
     writeFileSync(join(root, 'composer.json'), composer)
     snippet = '<?php // site\n'
@@ -456,6 +459,7 @@ describe('lps pull through the pull plans', () => {
   })
 
   afterEach(() => {
+    process.chdir(previousCwd)
     vi.restoreAllMocks()
     vi.mocked(fakeOclifConfig.runCommand).mockReset()
     rmSync(root, {force: true, recursive: true})
