@@ -1,6 +1,6 @@
 import {Args} from '@oclif/core'
-import {isDeepStrictEqual} from 'node:util'
 
+import {pushChanges, splitUnchanged} from '../../core/push-plan.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
@@ -48,8 +48,9 @@ export default class Push extends PushCommand {
     if (this.dryRun) return {changes: this.previewChanges, pushed: blocks.map((block) => block.slug), status: 'dry-run'}
 
     // Unchanged blocks are skipped: each one is a write of its whole folder.
-    const changed = blocks.filter((block) => !isDeepStrictEqual(beforeState?.get(block.slug), block.files))
-    this.countPush(changed.length, blocks.length - changed.length)
+    const local = new Map(blocks.map((block) => [block.slug, block.files]))
+    const {unchanged, write: changed} = splitUnchanged(blocks, (block) => block.slug, pushChanges(local, beforeState ?? new Map<string, unknown>()))
+    this.countPush(changed.length, unchanged)
     await this.runPushTasks(
       changed,
       (block) => `loopress/${block.slug}`,

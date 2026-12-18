@@ -1,0 +1,62 @@
+import {describe, expect, it} from 'vitest'
+
+import {outsideEdits, planPush, pushLogOverwrites, splitUnchanged} from '../../src/core/push-plan.js'
+
+const state = (entries: Record<string, unknown>) => new Map(Object.entries(entries))
+
+describe('planPush()', () => {
+  it('sorts each local item into created, changed and unchanged, and leaves site-only items alone', () => {
+    const plan = planPush({local: state({a: 1, b: 2, c: 3}), overwrite: false, remote: state({b: 2, c: 4, site: 5})})
+    expect(plan.changes).toEqual([
+      {id: 'a', status: 'created'},
+      {id: 'b', status: 'unchanged'},
+      {id: 'c', status: 'changed'},
+    ])
+    expect(plan.refused).toEqual({flag: '--overwrite', ids: []})
+  })
+
+  it('removes site-only items when the push mirrors the project', () => {
+    expect(planPush({local: state({}), mirror: true, overwrite: false, remote: state({site: 1})}).changes).toEqual([{id: 'site', status: 'removed'}])
+  })
+
+  it('plans only the ids the push writes', () => {
+    expect(planPush({local: state({a: 1, b: 1}), overwrite: false, remote: state({}), writes: (id) => id === 'b'}).changes).toEqual([{id: 'b', status: 'created'}])
+  })
+
+  it('refuses an item changed on the site since the baseline that the push would overwrite, --overwrite accepts it', () => {
+    const input = {baseline: state({a: 'pushed'}), local: state({a: 'mine'}), remote: state({a: 'wp-admin'})}
+    expect(planPush({...input, overwrite: false}).refused).toEqual({flag: '--overwrite', ids: ['a']})
+    expect(planPush({...input, overwrite: true}).refused.ids).toEqual([])
+  })
+
+  it('refuses nothing without a baseline: the push log decides then', () => {
+    expect(planPush({local: state({a: 'mine'}), overwrite: false, remote: state({a: 'wp-admin'})}).refused.ids).toEqual([])
+  })
+})
+
+describe('outsideEdits()', () => {
+  it('ignores an edit the files already hold, a deletion on the site and an unreadable item', () => {
+    const baseline = state({deleted: 1, pulled: 1, unreadable: 1})
+    const remote = state({pulled: 2, unreadable: undefined})
+    expect(outsideEdits(state({deleted: 3, pulled: 2, unreadable: 3}), remote, baseline)).toEqual([])
+  })
+
+  it('ignores the ids the push does not write', () => {
+    expect(outsideEdits(state({a: 'mine'}), state({a: 'site'}), state({a: 'pushed'}), () => false)).toEqual([])
+  })
+})
+
+describe('pushLogOverwrites()', () => {
+  it('is true only when the push would change an item', () => {
+    expect(pushLogOverwrites(state({a: 1}), state({a: 1}))).toBe(false)
+    expect(pushLogOverwrites(state({a: 1}), state({a: 2}))).toBe(true)
+    expect(pushLogOverwrites(state({a: 1}), state({a: 2}), () => false)).toBe(false)
+  })
+})
+
+describe('splitUnchanged()', () => {
+  it('leaves out the items the plan found unchanged', () => {
+    const {changes} = planPush({local: state({a: 1, b: 2}), overwrite: false, remote: state({a: 1})})
+    expect(splitUnchanged(['a', 'b'], (id) => id, changes)).toEqual({unchanged: 1, write: ['b']})
+  })
+})
