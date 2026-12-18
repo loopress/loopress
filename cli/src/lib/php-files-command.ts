@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {join, relative, sep} from 'node:path'
 
 import {apiNamespaceProblem, DEFAULT_API_NAMESPACE, localApiNamespace} from '../utils/api-namespace.js'
-import {writeLocalConfig} from '../utils/loopress-config.js'
+import {serializeLocalConfig, writeLocalConfig} from '../utils/loopress-config.js'
 import {firstTopLevelSideEffect, startsWithStrictTypes} from '../utils/php-top-level.js'
 import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir, RESOURCE_DIR_DEFAULTS, type ResourceDirKind} from '../utils/resource-dirs.js'
@@ -539,14 +539,22 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       const {namespace} = await this.wp.get<{namespace: string}>(API_NAMESPACE_ENDPOINT)
       // An answer that is not a namespace (an older plugin) leaves loopress.json alone.
       // Not planned: `lps pull`'s first pass leaves loopress.json alone.
-      if (typeof namespace !== 'string' || namespace === localApiNamespace(this.localConfig) || this.planOnly) return
+      if (typeof namespace !== 'string' || namespace === localApiNamespace(this.localConfig)) return
 
       if (this.dryRun) {
         this.log(`[dry-run] Would set api.namespace to ${namespace} in loopress.json`)
         return
       }
 
-      await writeLocalConfig({...this.localConfig, api: {...this.localConfig.api, namespace}})
+      const config = {...this.localConfig, api: {...this.localConfig.api, namespace}}
+      // Planned like any pull: an uncommitted loopress.json is refused without --overwrite. In the
+      // write pass of `lps pull` the first pass already planned it.
+      if (!this.alreadyPlanned) {
+        await this.pullFiles(process.cwd(), {files: [{content: serializeLocalConfig(config), path: 'loopress.json'}], only: ['loopress.json']})
+        if (this.planOnly) return
+      }
+
+      await writeLocalConfig(config)
       this.log(`Set api.namespace to ${namespace} in loopress.json`)
     }
   }

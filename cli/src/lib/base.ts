@@ -89,6 +89,9 @@ export abstract class LoopressCommand extends Command {
   // Set by `lps pull` around its first pass (LoopressCommand.checkPlans): every pull plans, writes
   // nothing, prints nothing, and its refusal is collected here before it stops.
   private static planCheck: undefined | {refusals: string[]}
+  // True once that first pass has run: what a later write of this run changes in loopress.json is
+  // the run's own, already planned over the file as it was.
+  private static planChecked = false
 
   // Opt-in on push, pull, diff and promote: a resource the project uses but the site can't hold
   // (see lib/capabilities.ts) is reported skipped, with a final warning, instead of failing the run.
@@ -136,6 +139,13 @@ export abstract class LoopressCommand extends Command {
     } finally {
       LoopressCommand.planCheck = undefined
     }
+
+    LoopressCommand.planChecked = true
+  }
+
+  // The write pass of an `lps pull` whose first pass planned every file already.
+  protected get alreadyPlanned(): boolean {
+    return LoopressCommand.planChecked
   }
 
   // In the first pass of `lps pull` (checkPlans): plan, write and print nothing.
