@@ -74,16 +74,21 @@ export default class Push extends PushCommand {
     this.previewChanges = this.previewChanges.map((change): PushChange => (change.status === 'created' ? {...change, status: reset ? 'unchanged' : 'changed'} : change))
     if (this.dryRun) return {changes: this.previewChanges, file, status: 'dry-run'}
 
-    // A second Global Styles write of the same values still adds a revision on the site.
-    if (this.skipUnchanged([stylesheet], (name) => name, 'Global Styles').length > 0) {
-      await this.wp.post(globalStylesEndpoint(id), {settings: settings ?? {}, styles: styles ?? {}})
-      this.log(`Pushed: ${file}`)
-    }
+    // A second Global Styles write of the same values still adds a revision on the site (skipped
+    // as unchanged). Also after a no-op push: the last-seen baseline must follow the site, no
+    // snapshot is stored.
+    await this.applyPush({beforeState, dir, failed: () => 'Global Styles failed to push.', provider}, async () => {
+      await this.writePlanned({
+        id: (name) => name,
+        items: [stylesheet],
+        plural: 'Global Styles',
+        write: async () => {
+          await this.wp.post(globalStylesEndpoint(id), {settings: settings ?? {}, styles: styles ?? {}})
+          this.log(`Pushed: ${file}`)
+        },
+      })
+    })
 
-    // Also after a no-op push: the last-seen baseline must follow the site, no snapshot is stored.
-    await this.writeAfterPushSnapshot(provider, dir, beforeState)
-
-    await this.recordSuccess()
     return {file, status: 'success'}
   }
 }

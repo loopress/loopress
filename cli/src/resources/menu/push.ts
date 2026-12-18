@@ -54,20 +54,13 @@ export default class Push extends PushCommand {
     const provider = getResourceStateProvider('menu')
     const beforeState = await this.captureBeforePushState(provider, path)
 
-    await this.pushMenus(path)
-    await this.pushLocations(path)
-
-    await this.writeAfterPushSnapshot(provider, path, beforeState)
-
-    if (this.failedCount > 0) {
-      this.error(`${pluralize(this.failedCount, 'menu')} failed to push.`)
-    }
-
-    this.failOnLeftOutFiles()
+    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'menu')} failed to push.`, leftOutFiles: true, provider}, async () => {
+      await this.pushMenus(path)
+      await this.pushLocations(path)
+    })
 
     if (this.dryRun) return {changes: this.previewChanges, path, status: 'dry-run'}
 
-    await this.recordSuccess()
     this.log(this.inSync ? 'All nav menus already up to date.' : 'All nav menus pushed.')
     return {path, status: 'success'}
   }
@@ -93,13 +86,16 @@ export default class Push extends PushCommand {
       throw error
     }
 
+    // Same id as the menu state's (lib/resource-state.ts).
+    await this.writePlanned({id: () => 'menu-locations', items: [file], plural: 'menu locations', write: async () => this.pushLocationsFile(file, raw)})
+  }
+
+  // Written in place, not as a task: a failure is counted and warned about, and the menus' error ends the run.
+  private async pushLocationsFile(file: string, raw: string): Promise<boolean> {
     if (this.dryRun) {
       if (this.previewChanges.every((change) => change.id !== 'menu-locations')) this.log(`[dry-run] Would push: ${file}`)
-      return
+      return true
     }
-
-    // Same id as the menu state's (lib/resource-state.ts).
-    if (this.skipUnchanged([file], () => 'menu-locations', 'menu locations').length === 0) return
 
     try {
       const wanted = MENU_LOCATIONS.parse(JSON.parse(raw))
@@ -116,18 +112,20 @@ export default class Push extends PushCommand {
       if (unknown.length > 0) this.warn(`Skipping menu locations the active theme does not register: ${unknown.join(', ')}. They stay in ${file}.`)
       if (unknown.length > 0 && Object.keys(known).length === 0) {
         this.log(`Skipped: ${file} (no location in it is registered by the active theme)`)
-        return
+        return false
       }
 
       await this.wp.put(MENU_LOCATIONS_ENDPOINT, known)
       this.log(`Pushed: ${file}`)
+      return true
     } catch (error) {
       this.failedCount++
       this.warn(`Failed to push ${file}: ${errorMessage(error)}`)
+      throw error
     }
   }
 
-  private async pushMenuFile(filePath: string, task?: {output: string}): Promise<void> {
+  private async pushMenuFile(filePath: string, task?: {output: string}): Promise<boolean> {
     let slug: string
     let name: string
     let items: unknown[]
@@ -137,7 +135,7 @@ export default class Push extends PushCommand {
     } catch (error) {
       // A file that cannot be read is left out like in every other resource, not a failed push.
       this.skipFile(`Skipping "${filePath}": ${errorMessage(error)}`)
-      return
+      return false
     }
 
     // A file that reads but is not a valid menu is refused: a failure, shown and counted as one.
@@ -162,7 +160,7 @@ export default class Push extends PushCommand {
     if (this.dryRun) {
       this.wouldPush(filePath, task)
 
-      return
+      return true
     }
 
     try {
@@ -179,6 +177,8 @@ export default class Push extends PushCommand {
       if (task) {
         task.output = result.warnings.length > 0 ? `Pushed: ${slug} (warning: ${result.warnings.join('; ')})` : `Pushed: ${slug}`
       }
+
+      return true
     } catch (error) {
       this.reportTaskFailure(`Failed to push ${filePath}: ${errorMessage(error)}`, error, task)
     }
@@ -192,10 +192,12 @@ export default class Push extends PushCommand {
 
     // Unchanged menus are left alone: a menu push deletes and recreates every item (new ids).
     const ids = new Map(await Promise.all(files.map(async (file) => [file, await menuStateId(join(basePath, file))] as const)))
-    await this.runPushTasks(
-      this.skipUnchanged(files, (file) => ids.get(file) ?? '', 'menus'),
-      (file) => file,
-      async (file, task) => this.pushMenuFile(join(basePath, file), task),
-    )
+    await this.writePlanned({
+      id: (file) => ids.get(file) ?? `menu/local:${file}`,
+      items: files,
+      label: (file) => file,
+      plural: 'menus',
+      write: async (file, task) => this.pushMenuFile(join(basePath, file), task),
+    })
   }
 }

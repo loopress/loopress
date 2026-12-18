@@ -61,30 +61,21 @@ export default class Push extends PushCommand {
     this.log(`Found ${pluralize(writable.length, 'option')} to push`)
     this.warnEnvironmentUrls(writable.map((option) => ({id: `options/${option.name}`, value: option.value})))
 
-    const pushed: string[] = []
-
-    await this.runPushTasks(
-      this.skipUnchanged(writable, (option) => option.name, 'options'),
-      (option) => option.name,
-      async (option, task) => {
-        await this.pushOption(option, task)
-        pushed.push(option.name)
-      },
-    )
-
-    await this.writeAfterPushSnapshot(provider, dir, beforeState)
-
-    if (this.failedCount > 0) {
-      this.error(`${pluralize(this.failedCount, 'option')} failed to push.`)
-    }
+    let pushed: string[] = []
+    await this.applyPush({beforeState, dir, failed: (count) => `${pluralize(count, 'option')} failed to push.`, leftOutFiles: true, provider}, async () => {
+      pushed = await this.writePlanned({
+        id: (option) => option.name,
+        items: writable,
+        label: (option) => option.name,
+        plural: 'options',
+        write: async (option, task) => this.pushOption(option, task),
+      })
+    })
 
     const skippedNames = skipped.map((option) => option.name)
 
-    this.failOnLeftOutFiles()
-
     if (this.dryRun) return {changes: this.previewChanges, pushed, skipped: skippedNames, status: 'dry-run'}
 
-    await this.recordSuccess()
     this.log(this.inSync ? 'All options already up to date.' : 'All options pushed.')
     return {pushed, skipped: skippedNames, status: 'success'}
   }

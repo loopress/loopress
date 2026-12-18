@@ -85,27 +85,22 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       const brokenUrls = await this.findBrokenUrls(items)
       for (const broken of brokenUrls) this.warn(brokenUrlWarning(broken))
 
-      const pushed: string[] = []
-      await this.runPushTasks(
-        this.skipUnchanged(items, (item) => item.slug, spec.plural),
-        (item) => item.slug,
-        async (item, task) => {
-          await this.pushItem(item, task)
-          pushed.push(item.slug)
+      let pushed: string[] = []
+      await this.applyPush(
+        {beforeState, dir: path, failed: (count) => `${pluralize(count, spec.noun, spec.plural)} failed to push.`, leftOutFiles: true, provider},
+        async () => {
+          pushed = await this.writePlanned({
+            id: (item) => item.slug,
+            items,
+            label: (item) => item.slug,
+            plural: spec.plural,
+            write: async (item, task) => this.pushItem(item, task),
+          })
         },
       )
 
-      await this.writeAfterPushSnapshot(provider, path, beforeState)
-
-      if (this.failedCount > 0) {
-        this.error(`${pluralize(this.failedCount, spec.noun, spec.plural)} failed to push.`)
-      }
-
-      this.failOnLeftOutFiles()
-
       if (this.dryRun) return {...withBrokenUrls(brokenUrls), changes: this.previewChanges, path, pushed, status: 'dry-run'}
 
-      await this.recordSuccess()
       this.log(this.inSync ? `All ${spec.plural} already up to date.` : `All ${spec.plural} pushed.`)
       return {...withBrokenUrls(brokenUrls), path, pushed, status: 'success'}
     }

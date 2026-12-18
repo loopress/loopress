@@ -43,15 +43,9 @@ export default class Push extends PushCommand {
     // `--type` leaves the other types untouched: only the pushed ones count as overwritten.
     const beforeState = await this.captureBeforePushState(provider, path, (id) => types.some((type) => id.startsWith(`${type}/`)))
 
-    await pMap(types, (type) => this.pushType(type, path), {concurrency: 1})
-
-    await this.writeAfterPushSnapshot(provider, path, beforeState)
-
-    if (this.failedCount > 0) {
-      this.error(`${pluralize(this.failedCount, 'ACF object')} failed to push.`)
-    }
-
-    this.failOnLeftOutFiles()
+    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'ACF object')} failed to push.`, leftOutFiles: true, provider}, async () => {
+      await pMap(types, (type) => this.pushType(type, path), {concurrency: 1})
+    })
 
     if (this.dryRun) {
       const states = this.previewStates
@@ -62,7 +56,6 @@ export default class Push extends PushCommand {
       return {changes, path, status: 'dry-run', types}
     }
 
-    await this.recordSuccess()
     this.log(this.inSync ? 'All ACF objects already up to date.' : 'All ACF objects pushed.')
     return {path, status: 'success', types}
   }
@@ -127,10 +120,12 @@ export default class Push extends PushCommand {
 
     this.log(`Found ${objects.length} ${type} to push`)
 
-    await this.runPushTasks(
-      this.skipUnchanged(objects, (object) => `${type}/${getAcfKey(object)}`, type),
-      (object) => getAcfKey(object) ?? '(unknown)',
-      async (object, task) => this.pushObject(type, object, task),
-    )
+    await this.writePlanned({
+      id: (object) => `${type}/${getAcfKey(object)}`,
+      items: objects,
+      label: (object) => getAcfKey(object) ?? '(unknown)',
+      plural: type,
+      write: async (object, task) => this.pushObject(type, object, task),
+    })
   }
 }
