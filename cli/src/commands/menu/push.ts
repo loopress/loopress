@@ -193,7 +193,7 @@ export default class Push extends PushCommand {
     // Unchanged menus are left alone: a menu push deletes and recreates every item (new ids).
     const ids = new Map(await Promise.all(files.map(async (file) => [file, await menuStateId(join(basePath, file))] as const)))
     await this.writePlanned({
-      id: (file) => ids.get(file) ?? '',
+      id: (file) => ids.get(file) ?? `menu/local:${file}`,
       items: files,
       label: (file) => file,
       plural: 'menus',

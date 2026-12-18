@@ -98,7 +98,7 @@ export type PushBatch<T> = {
 // snapshot it left (none when nothing changed on the site, or when it could not be saved).
 export type PartialPush = {failed: string[]; restorePoint: null | string; written: string[]}
 
-type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; written: string[]}
+type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; skipped: string[]; written: string[]}
 
 export function logChanges(log: (message: string) => void, changes: Array<{id: string; status: string}>, prefix = ''): void {
   for (const change of changes) log(`[dry-run] ${change.status}: ${prefix}${change.id}`)
@@ -164,19 +164,28 @@ export abstract class PushCommand extends LoopressCommand {
     },
     writes: () => Promise<void>,
   ): Promise<void> {
-    const apply: ActiveApply = {changes: options.changes, failed: [], written: []}
+    const apply: ActiveApply = {changes: options.changes, failed: [], skipped: [], written: []}
     this.activeApply = apply
     this.restorePoint = undefined
+    // A step that throws between the writes (an unreadable locations file) still leaves what was
+    // written on the site: the snapshot and the report run before its error.
+    let aborted: undefined | {error: unknown}
     try {
       await writes()
+    } catch (error) {
+      aborted = {error}
     } finally {
       this.activeApply = undefined
     }
 
-    await this.writeAfterPushSnapshot(options.provider, options.dir, options.beforeState)
+    // The items left out as unchanged keep their before-state: an edit made to them meanwhile is
+    // someone else's, not part of this push.
+    await this.writeAfterPushSnapshot(options.provider, options.dir, options.beforeState, apply.skipped)
 
-    if (apply.failed.length > 0 || this.failedCount > 0) {
+    if (aborted !== undefined || apply.failed.length > 0 || this.failedCount > 0) {
+      if (aborted && apply.written.length === 0 && apply.failed.length === 0) throw aborted.error
       this.reportPartialPush(options.provider, apply)
+      if (aborted) throw aborted.error
       if (this.failedCount === 0) throw apply.firstError
       this.error(options.failed(this.failedCount))
     }
@@ -374,7 +383,8 @@ export abstract class PushCommand extends LoopressCommand {
     this.partialPush = {failed: apply.failed, restorePoint, written: apply.written}
     if (this.dryRun) return
     const command = `lps ${(this.id ?? provider.resource).replace(/:push$/u, '').replaceAll(':', ' ')} rollback`
-    const undo = restorePoint === null ? 'No restore point was saved by this push.' : `Restore point: snapshot ${restorePoint}, undo with \`${command} --to ${restorePoint}\`.`
+    const env = shellWord(this.siteConfig.name)
+    const undo = restorePoint === null ? 'No restore point was saved by this push.' : `Restore point: snapshot ${restorePoint}, undo with \`${command} --env ${env} --to ${restorePoint}\`.`
     const written = apply.written.length > 0 ? apply.written.join(', ') : 'nothing'
     const failed = apply.failed.length > 0 ? `, failed: ${apply.failed.join(', ')}` : ''
     this.warn(`This push stopped partway and was not rolled back. Written: ${written}${failed}. ${undo}`)
@@ -542,10 +552,11 @@ export abstract class PushCommand extends LoopressCommand {
   // Returns the ids written.
   protected async writePlanned<T>(batch: PushBatch<T>): Promise<string[]> {
     // Outside an apply (a resource's step run alone), nothing is recorded for a report.
-    const apply = this.activeApply ?? {changes: undefined, failed: [], written: []}
+    const apply = this.activeApply ?? {changes: undefined, failed: [], skipped: [], written: []}
     let {items} = batch
     if (!this.dryRun) {
       const {unchanged, write} = splitUnchanged(items, batch.id, apply.changes ?? this.previewChanges)
+      apply.skipped.push(...leftOut(items, write, batch.id))
       if (unchanged > 0 && batch.plural !== undefined) this.log(`${batch.plural}: ${unchanged} unchanged`)
       this.countPush(write.length, unchanged)
       items = write
@@ -736,6 +747,19 @@ export abstract class PushCommand extends LoopressCommand {
     if (message.startsWith('Skipping "')) this.skipFile(message)
     else this.warn(message)
   }
+}
+
+// The ids of `items` not in `kept`.
+function leftOut<T>(items: T[], kept: T[], id: (item: T) => string): string[] {
+  const written = new Set(kept)
+  return items.filter((item) => !written.has(item)).map((item) => id(item))
+}
+
+// An environment name as one shell word, for a command the user copies.
+function shellWord(value: string): string {
+  if (/^[\w.-]+$/u.test(value)) return value
+  const escaped = value.replaceAll("'", String.raw`'\''`)
+  return `'${escaped}'`
 }
 
 function relativeAge(iso: string): string {
