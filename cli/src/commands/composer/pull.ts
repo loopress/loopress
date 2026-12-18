@@ -1,5 +1,5 @@
+import {Buffer} from 'node:buffer'
 import {existsSync} from 'node:fs'
-import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
@@ -74,25 +74,20 @@ export default class ComposerPull extends LoopressCommand {
     }
 
     // Only the files this pull writes: with no lock on the site, the local one is left as is.
-    const composerFiles = [join(process.cwd(), this.rootDir, 'composer.json')]
-    if (composerLock !== undefined) composerFiles.push(join(process.cwd(), this.rootDir, 'composer.lock'))
-    await this.guardLocalChanges(composerFiles)
+    const files = [{content: Buffer.from(withoutWpackagist(composerJson)), path: 'composer.json'}]
+    if (composerLock !== undefined) files.push({content: Buffer.from(composerLock), path: 'composer.lock'})
+    await this.pullFiles(join(process.cwd(), this.rootDir), {files: this.dryRun ? undefined : files, only: files.map(({path}) => path)})
 
     if (this.dryRun) {
       this.log(composerLock ? '[dry-run] Would write composer.json and composer.lock' : '[dry-run] Would write composer.json')
       return {status: 'dry-run', wroteLock: composerLock !== undefined}
     }
 
-    const composerJsonPath = join(process.cwd(), this.rootDir, 'composer.json')
-    await writeFile(composerJsonPath, withoutWpackagist(composerJson), 'utf8')
-
     if (composerLock === undefined) {
       this.log('Wrote composer.json (no composer.lock on this site yet)')
       return {status: 'success', wroteLock: false}
     }
 
-    const lockPath = join(process.cwd(), this.rootDir, 'composer.lock')
-    await writeFile(lockPath, composerLock, 'utf8')
     this.log(`Wrote composer.json and composer.lock`)
 
     return {status: 'success', wroteLock: true}

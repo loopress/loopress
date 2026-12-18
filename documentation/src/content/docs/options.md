@@ -128,7 +128,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps option pull` | Refresh every tracked option from WordPress. Options you haven't added are never pulled. A tracked option that no longer exists on WordPress has its local file removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps option pull` | Refresh every tracked option from WordPress. Options you haven't added are never pulled. A tracked option the site held at your last pull or push (or `option add`) from this machine and no longer has has its local file removed. One the site never had is kept and listed as not on the site yet. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps option push` | Write every tracked, non-readonly option to WordPress. |
 | `lps option list` | List option names and their autoload flag, never their values. |
 | `lps option diff` | Show what differs for tracked options between your files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only option`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |

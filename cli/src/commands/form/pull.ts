@@ -6,7 +6,7 @@ import {FORM_ENDPOINT, getFormId, getFormTitle} from '../../utils/form-format.js
 import {pluralize} from '../../utils/pluralize.js'
 import {toSlug} from '../../utils/to-slug.js'
 
-type FormPullResult = {orphans: string[]; path: string; skipped: number; status: 'dry-run' | 'success'}
+type FormPullResult = {kept: string[]; orphans: string[]; path: string; skipped: number; status: 'dry-run' | 'success'}
 
 export default class Pull extends LoopressCommand {
   static override args = {
@@ -39,7 +39,7 @@ export default class Pull extends LoopressCommand {
 
     // Only matches files following the `<id>-<slug>.json` convention pull/push themselves
     // produce, same principle as `snippet pull`.
-    const orphans = await this.pullDirectory(path, withId, {
+    const {kept, orphans} = await this.pullDirectory(path, withId, {
       dryRunMessage: `Would pull ${pluralize(withId.length, 'form')} to ${path}`,
       files({form, id}) {
         const title = getFormTitle(form)
@@ -54,12 +54,12 @@ export default class Pull extends LoopressCommand {
       title: ({form}) => getFormTitle(form),
     })
 
-    if (this.dryRun) return {orphans, path, skipped, status: 'dry-run'}
+    if (this.dryRun) return {kept, orphans, path, skipped, status: 'dry-run'}
 
     if (skipped > 0) {
       this.warn(`${pluralize(skipped, 'form')} skipped because they have no id`)
     }
 
-    return {orphans, path, skipped, status: 'success'}
+    return {kept, orphans, path, skipped, status: 'success'}
   }
 }

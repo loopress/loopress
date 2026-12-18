@@ -78,8 +78,57 @@ describe('planPull', () => {
       seen: new Set(['gone']),
     }))
 
-    expect(plan.refused).toEqual({flag: '--overwrite', names: ['options/a.json', 'options/gone.json'], outsideGit: false})
+    expect(plan.refused).toEqual({flag: '--overwrite', names: ['options/a.json'], outsideGit: false})
     expect(plan.guarded).toEqual({names: ['options/a.json', 'options/gone.json'], outsideGit: false})
+  })
+
+  it('keeps an uncommitted orphan instead of refusing the pull, removes the committed ones', () => {
+    const plan = planPull(input({
+      git: {dirty: new Map([['mine.json', 'options/mine.json']]), status: 'repo'},
+      keyed: [{file: 'mine.json', key: 'mine'}, {file: 'gone.json', key: 'gone'}],
+      seen: new Set(['gone', 'mine']),
+    }))
+
+    expect(plan.refused).toBeUndefined()
+    expect(plan.kept).toEqual(['mine.json'])
+    expect(plan.orphans).toEqual(['gone.json'])
+    expect([...plan.seenKeys]).toEqual(['mine'])
+  })
+
+  it('keeps every orphan outside Git, removes it with --overwrite', () => {
+    const base = {keyed: [{file: 'gone.json', key: 'gone'}], seen: new Set(['gone'])}
+    const outside = planPull(input({...base, git: {names: new Map([['gone.json', 'options/gone.json']]), status: 'none'}}))
+    const overwritten = planPull(input({...base, git: {dirty: new Map([['gone.json', 'gone.json']]), status: 'repo'}, overwrite: true}))
+
+    expect(outside.refused).toBeUndefined()
+    expect(outside.kept).toEqual(['gone.json'])
+    expect(outside.orphans).toEqual([])
+    expect(overwritten.kept).toEqual([])
+    expect(overwritten.orphans).toEqual(['gone.json'])
+  })
+
+  // An option file is an orphan only when the site had its key at the last pull (last-seen).
+  it('lists a tracked option the site never had as unpushed, never as an orphan', () => {
+    const plan = planPull(input({
+      keep: new Set(['blogname']),
+      keyed: [{file: 'blogname.json', key: 'blogname'}, {file: 'my_plugin.json', key: 'my_plugin'}, {file: 'old.json', key: 'old'}],
+      seen: new Set(['blogname', 'old']),
+    }))
+
+    expect(plan.orphans).toEqual(['old.json'])
+    expect(plan.unpushed).toEqual(['my_plugin.json'])
+  })
+
+  it('plans files at the project root, outside any directory', () => {
+    const plan = planPull(input({
+      files: [{content: V2, path: 'composer.json'}, {content: SAME, path: 'composer.lock'}],
+      git: {dirty: new Map([['composer.lock', 'composer.lock']]), status: 'repo'},
+      onDisk: new Map([['composer.json', V1], ['composer.lock', SAME]]),
+    }))
+
+    expect(plan.changes.map(({path}) => path)).toEqual(['composer.json'])
+    expect(plan.refused).toBeUndefined()
+    expect(plan.orphans).toEqual([])
   })
 
   // #625: only the files the pull changes are refused.

@@ -1,12 +1,14 @@
 import {Args} from '@oclif/core'
+import {Buffer} from 'node:buffer'
 import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
+import {type PlannedFile} from '../../core/pull-plan.js'
 import {LoopressCommand} from '../../lib/base.js'
 import {loadFiles} from '../../lib/load-files.js'
 import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../lib/wp-client.js'
-import {asRecord, writeJsonFile} from '../../lib/write-json-file.js'
+import {asRecord, jsonFileContent} from '../../lib/write-json-file.js'
 import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption, toLocalOption} from '../../utils/option-format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
@@ -47,41 +49,41 @@ export default class Pull extends LoopressCommand {
       return []
     }
 
-    await this.guardLocalChanges([dir])
-
     if (this.dryRun) {
+      await this.pullFiles(dir, {files: undefined})
       this.log(`[dry-run] Would refresh ${pluralize(tracked.length, 'option')}: ${tracked.map((option) => option.name).join(', ')}`)
       return tracked
     }
 
-    const refreshed: LocalOption[] = []
-    const orphans: string[] = []
-
+    // Every site read first, then one plan: a refused pull writes nothing.
     const pulled = await pMap(tracked, async (option) => ({option, result: await this.pullOption(dir, option)}), {concurrency: SITE_REQUEST_CONCURRENCY})
-    for (const {option, result} of pulled) {
-      if (result === null) {
-        orphans.push(optionFileName(option.name))
-      } else if (result !== 'skipped') {
-        refreshed.push(result)
-        this.log(`Pulled: ${option.name}`)
-      }
-    }
+    const refreshed = pulled.flatMap(({result}) => (result === null || result === 'skipped' ? [] : [result.local]))
+    // An option skipped (422) is still on the site: never an orphan.
+    const onSite = new Set(pulled.filter(({result}) => result !== null).map(({option}) => option.name))
+    const plan = await this.pullFiles(dir, {
+      files: pulled.flatMap(({result}) => (result === null || result === 'skipped' ? [] : [result.file])),
+      orphans: {keep: onSite, keyed: tracked.map((option) => ({file: optionFileName(option.name), key: option.name})), resource: 'option'},
+    })
+    for (const option of refreshed) this.log(`Pulled: ${option.name}`)
 
-    await this.removeOrphanedFiles(dir, orphans, `in ${dir} no longer present on WordPress`)
-    // The baseline of the next push's outside-edits guard: what this pull brought in.
-    this.recordPulledKeys('option', refreshed.map((option) => option.name))
+    const removed = await this.removeOrphanedFiles(dir, plan.orphans, `in ${dir} no longer present on WordPress`)
+    // The baseline of the next push's outside-edits guard: what this pull brought in. The keys it
+    // did not write stay recorded so a later pull still finds their orphans: the skipped options,
+    // the kept orphans, and the orphans whose removal was declined.
+    const refreshedNames = refreshed.map((option) => option.name)
+    this.recordPulledKeys('option', refreshedNames, [...plan.seenKeys, ...(removed ? [] : plan.orphanKeys)])
     await this.commitLastSeen(dir)
 
     this.log(`Pulled ${pluralize(refreshed.length, 'option')}`)
     return refreshed
   }
 
-  // Returns the refreshed option (and writes it to disk), or null when the tracked name is a
-  // 404 on this environment: absent, not a failure (see the orphan reconciliation in run()).
+  // Returns the refreshed option and the file it becomes, or null when the tracked name is a 404
+  // on this environment: absent, an orphan if the site had it at the last pull (see run()).
   // readonly and refs are local declarations with no WordPress counterpart, always preserved
   // from the existing file rather than overwritten by the pulled value. 'skipped' when a page
   // reference can't be resolved (422): never written as a raw ID, and the other options still refresh.
-  private async pullOption(dir: string, option: LocalOption): Promise<'skipped' | LocalOption | null> {
+  private async pullOption(dir: string, option: LocalOption): Promise<'skipped' | null | {file: PlannedFile; local: LocalOption}> {
     const refs = option.refs ?? defaultRefsFor(option.name)
     let remote: RemoteOption
     try {
@@ -98,10 +100,11 @@ export default class Pull extends LoopressCommand {
     const local = {...toLocalOption(remote, option.readonly, refs), name: option.name}
     // A file that already says the same keeps its bytes, `revision` key included. Compared as JSON:
     // a key left undefined (`readonly`) is not in the file.
-    await writeJsonFile(join(dir, optionFileName(option.name)), local, (existing) => {
+    const path = optionFileName(option.name)
+    const content = await jsonFileContent(join(dir, path), local, (existing) => {
       const rest = Object.fromEntries(Object.entries(asRecord(existing)).filter(([key]) => key !== 'revision'))
       return isDeepStrictEqual(rest, Object.fromEntries(Object.entries(local).filter(([, value]) => value !== undefined)))
     })
-    return local
+    return {file: {content: typeof content === 'string' ? Buffer.from(content) : content, path}, local}
   }
 }

@@ -154,7 +154,7 @@ describe('api pull', () => {
       expect(titlesOf(0)).toEqual(['Pull hello', 'Pull invoice-pdf/[order_id]'])
       expect(outputsOf(0)).toEqual(['Pulled: hello', 'Pulled: invoice-pdf/[order_id]'])
       expect(logs.log).toHaveBeenCalledWith('Pulled 2 route files to ' + dir)
-      expect(result).toEqual({orphans: [], pulled: ['hello', 'invoice-pdf/[order_id]'], status: 'success'})
+      expect(result).toEqual({kept: [], orphans: [], pulled: ['hello', 'invoice-pdf/[order_id]'], status: 'success'})
       // Both files read back fine: no "skipped, server did not return its content" warning.
       expect(logs.warn).not.toHaveBeenCalled()
     })
@@ -173,7 +173,7 @@ describe('api pull', () => {
       // not overwritten, not deleted as an orphan
       expect(readFileSync(join(dir, 'too-big.php'), 'utf8')).toBe('<?php // existing local copy')
       expect(logs.warn).toHaveBeenCalledWith('Skipped too-big: file is 900000 bytes, over the 524288 byte limit')
-      expect(result).toEqual({orphans: [], pulled: ['hello'], status: 'success'})
+      expect(result).toEqual({kept: [], orphans: [], pulled: ['hello'], status: 'success'})
     })
 
     it('uses the singular "route file" wording for exactly one file', async () => {

@@ -4,7 +4,7 @@ import {Flags} from '@oclif/core'
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {type InstalledPlugin, type PluginManifest, type WpNativePlugin} from '../../types/plugin.js'
-import {writeLocalConfig} from '../../utils/loopress-config.js'
+import {serializeLocalConfig} from '../../utils/loopress-config.js'
 import {mergePluginManifest, type MergeResult, parseInstalledPlugins} from '../../utils/plugins.js'
 
 type PullResult = MergeResult & {
@@ -63,9 +63,8 @@ export default class Pull extends LoopressCommand {
       return {added, merged, status: 'success', untracked, updated}
     }
 
-    await this.guardLocalChanges(['loopress.json'])
-
     if (this.dryRun) {
+      await this.pullFiles(process.cwd(), {files: undefined, only: ['loopress.json']})
       this.log(`[dry-run] Would write ${Object.keys(merged).length} plugins to loopress.json`)
       if (added.length > 0) this.log(`  + ${added.join(', ')}`)
       for (const u of updated) this.log(`  ~ ${u.slug} (${u.from} → ${u.to})`)
@@ -79,7 +78,7 @@ export default class Pull extends LoopressCommand {
       return {added, merged, status: 'success', untracked, updated}
     }
 
-    await writeLocalConfig({...this.localConfig, plugins: merged})
+    await this.pullFiles(process.cwd(), {files: [{content: serializeLocalConfig({...this.localConfig, plugins: merged}), path: 'loopress.json'}], only: ['loopress.json']})
 
     this.log(`Wrote ${Object.keys(merged).length} plugins to loopress.json`)
     if (added.length > 0) this.log(`  + Added: ${added.join(', ')}`)

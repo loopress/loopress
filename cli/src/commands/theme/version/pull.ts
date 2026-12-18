@@ -1,5 +1,5 @@
 import {LoopressCommand} from '../../../lib/base.js'
-import {writeLocalConfig} from '../../../utils/loopress-config.js'
+import {serializeLocalConfig} from '../../../utils/loopress-config.js'
 import {mergePluginManifest} from '../../../utils/plugins.js'
 import {parseInstalledThemes, type WpNativeTheme} from '../../../utils/themes.js'
 
@@ -34,14 +34,14 @@ export default class Pull extends LoopressCommand {
 
     const {added, merged, updated} = mergePluginManifest(this.localConfig.themes ?? {}, incoming)
 
-    await this.guardLocalChanges(['loopress.json'])
+    const config = serializeLocalConfig({...this.localConfig, themes: merged})
+    await this.pullFiles(process.cwd(), {files: this.dryRun ? undefined : [{content: config, path: 'loopress.json'}], only: ['loopress.json']})
 
     if (this.dryRun) {
       this.log(`[dry-run] Would write ${Object.keys(merged).length} themes to loopress.json`)
       return {added, merged, status: 'dry-run', updated}
     }
 
-    await writeLocalConfig({...this.localConfig, themes: merged})
     this.log(`Wrote ${Object.keys(merged).length} themes to loopress.json`)
     if (added.length > 0) this.log(`  + Added: ${added.join(', ')}`)
     for (const u of updated) this.log(`  ~ Updated: ${u.slug} ${u.from} → ${u.to}`)

@@ -1,20 +1,26 @@
 import {spawnSync} from 'cross-spawn'
-import {mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import AcfPull from '../../src/commands/acf/pull.js'
+import ComposerPull from '../../src/commands/composer/pull.js'
 import CptPull from '../../src/commands/cpt/pull.js'
 import FormPull from '../../src/commands/form/pull.js'
 import HookPull from '../../src/commands/hook/pull.js'
 import MenuPull from '../../src/commands/menu/pull.js'
 import MetaPull from '../../src/commands/meta/pull.js'
+import OptionPull from '../../src/commands/option/pull.js'
 import PatternPull from '../../src/commands/pattern/pull.js'
+import PluginPull from '../../src/commands/plugin/pull.js'
 import RolePull from '../../src/commands/role/pull.js'
 import RoutePull from '../../src/commands/route/pull.js'
 import SnippetPull from '../../src/commands/snippet/pull.js'
 import TaxonomyPull from '../../src/commands/taxonomy/pull.js'
+import ThemeStylePull from '../../src/commands/theme/style/pull.js'
+import ThemeVersionPull from '../../src/commands/theme/version/pull.js'
+import {notFoundError} from '../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
@@ -43,7 +49,7 @@ const FAMILY = {
 // One item every resource can read: each takes the fields it knows.
 const ITEM = {args: {label: 'One'}, content: '<?php\n', filename: 'one', id: 1, items: [], key: 'group_one', name: 'One', settings: {form_title: 'One'}, slug: 'one', type: 'php', warnings: []}
 
-type Internals = {dryRun: boolean; localConfig: {rootDir: string}; overwrite: boolean; siteConfig: unknown; wpClient: unknown}
+type Internals = {dryRun: boolean; localConfig: Record<string, unknown>; overwrite: boolean; siteConfig: unknown; wpClient: unknown; yes: boolean}
 
 function git(cwd: string, ...args: string[]): void {
   const result = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {cwd, stdio: 'ignore'})
@@ -57,6 +63,7 @@ function filesUnder(dir: string): string[] {
 describe.each(Object.entries(FAMILY))('%s pull through the pull plan', (_name, Command) => {
   let root: string
   let dir: string
+  let site: unknown[]
 
   async function pull(): Promise<void> {
     const cmd = new Command([dir], fakeOclifConfig)
@@ -66,7 +73,7 @@ describe.each(Object.entries(FAMILY))('%s pull through the pull plan', (_name, C
     internals.localConfig = {rootDir: root}
     internals.siteConfig = makeEnv('local', 'https://acme.com')
     internals.wpClient = {
-      get: async () => [ITEM],
+      get: async () => site,
       post: async (_endpoint: string, body: {objects?: unknown}) => body.objects,
     }
     silenceLogs(cmd)
@@ -76,6 +83,7 @@ describe.each(Object.entries(FAMILY))('%s pull through the pull plan', (_name, C
   beforeEach(async () => {
     root = mkdtempSync(join(tmpdir(), 'lps-pull-plan-family-'))
     dir = join(root, 'resource')
+    site = [ITEM]
     git(root, 'init', '-q')
     git(root, 'commit', '-q', '--allow-empty', '-m', 'init')
     await pull()
@@ -121,5 +129,177 @@ describe.each(Object.entries(FAMILY))('%s pull through the pull plan', (_name, C
 
     await expect(pull()).resolves.not.toThrow()
     expect(readFileSync(notes, 'utf8')).toBe('mine\n')
+  })
+
+  it('keeps an uncommitted orphan and goes on', async () => {
+    // The menu locations file is rewritten, not an orphan: an uncommitted one is still refused.
+    const files = filesUnder(dir).filter((file) => !file.endsWith('menu-locations.json'))
+    for (const file of files) writeFileSync(file, 'edited\n')
+    site = []
+
+    await expect(pull()).resolves.not.toThrow()
+    for (const file of files) expect(readFileSync(file, 'utf8')).toBe('edited\n')
+
+    // Still in the baseline: once committed, the next pull removes it.
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'edited')
+    await pull()
+    for (const file of files) expect(existsSync(file)).toBe(false)
+  })
+})
+
+// The pulls that write named files (composer.json, loopress.json, one Global Styles file, the
+// tracked options) through the same plan, with pullFiles as their apply.
+const ACME_BLOCK_THEME = {_links: {'wp:user-global-styles': [{href: 'https://acme.com/wp-json/wp/v2/global-styles/7'}]}, status: 'active', stylesheet: 'acme', theme_supports: {'block-templates': true}}
+const STYLES = {settings: {color: {palette: []}}, styles: {color: {text: '#000'}}}
+const ROOT_FILES = {
+  composer: {
+    Command: ComposerPull,
+    get: (path: string) => (path.endsWith('/json') ? {composerJson: '{"require": {"acme/lib": "^1.0"}}\n'} : {composerLock: '{"packages": []}\n'}),
+    moved: (path: string) => (path.endsWith('/json') ? {composerJson: '{"require": {"acme/lib": "^2.0"}}\n'} : {composerLock: '{"packages": [1]}\n'}),
+    pulled: ['composer.json', 'composer.lock'],
+  },
+  option: {
+    Command: OptionPull,
+    get: () => ({autoload: 'yes', name: 'blogname', value: 'Acme'}),
+    moved: () => ({autoload: 'yes', name: 'blogname', value: 'Acme Inc'}),
+    pulled: ['options/blogname.json'],
+  },
+  plugin: {
+    Command: PluginPull,
+    get: () => [{name: 'Akismet', plugin: 'akismet/akismet', plugin_uri: '', status: 'active', version: '5.3.3'}],
+    moved: () => [{name: 'Akismet', plugin: 'akismet/akismet', plugin_uri: '', status: 'active', version: '5.4.0'}],
+    pulled: ['loopress.json'],
+  },
+  'theme style': {
+    Command: ThemeStylePull,
+    get: (path: string) => (path === 'wp/v2/themes' ? [ACME_BLOCK_THEME] : STYLES),
+    moved: (path: string) => (path === 'wp/v2/themes' ? [ACME_BLOCK_THEME] : {...STYLES, styles: {color: {text: '#fff'}}}),
+    pulled: ['theme/acme-global-styles.json'],
+  },
+  'theme version': {
+    Command: ThemeVersionPull,
+    get: () => [{status: 'active', stylesheet: 'acme', version: '1.0.0'}],
+    moved: () => [{status: 'active', stylesheet: 'acme', version: '1.1.0'}],
+    pulled: ['loopress.json'],
+  },
+}
+
+describe.each(Object.entries(ROOT_FILES))('%s pull through the pull plan', (_name, {Command, get, moved, pulled}) => {
+  let root: string
+  let site: (path: string) => unknown
+
+  async function pull(): Promise<void> {
+    const cmd = new Command([], fakeOclifConfig)
+    const internals = cmd as unknown as Internals
+    internals.dryRun = false
+    internals.overwrite = false
+    internals.yes = true
+    // Read back as `lps` does at startup: the plugins and themes pulls merge into it.
+    // composer.json is read under `process.cwd()/rootDir`, every other path under rootDir alone.
+    internals.localConfig = {...(JSON.parse(readFileSync(join(root, 'loopress.json'), 'utf8')) as Record<string, unknown>), rootDir: Command === ComposerPull ? '.' : root}
+    internals.siteConfig = makeEnv('local', 'https://acme.com')
+    internals.wpClient = {get: async (path: string) => site(path)}
+    silenceLogs(cmd)
+    await cmd.run()
+  }
+
+  beforeEach(async () => {
+    root = mkdtempSync(join(tmpdir(), 'lps-pull-plan-root-'))
+    vi.spyOn(process, 'cwd').mockReturnValue(root)
+    site = get
+    writeFileSync(join(root, 'loopress.json'), '{"plugins": {"akismet": "5.0.0"}}\n')
+    mkdirSync(join(root, 'options'))
+    writeFileSync(join(root, 'options', 'blogname.json'), '{"autoload": "yes", "name": "blogname", "value": "Old"}\n')
+    git(root, 'init', '-q')
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'init')
+    await pull()
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'pulled')
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(root, {force: true, recursive: true})
+  })
+
+  it('refuses to change an uncommitted file, and writes nothing', async () => {
+    // Still valid JSON saying the same, so still read as before: the site moved on, the pull rewrites it.
+    const edited = pulled.map((file) => `${readFileSync(join(root, file), 'utf8')} \n`)
+    for (const [index, file] of pulled.entries()) writeFileSync(join(root, file), edited[index] ?? '')
+    site = moved
+
+    await expect(pull()).rejects.toThrow(/Refusing to pull over \d+ files? with uncommitted changes: .*Nothing was changed/u)
+    expect(pulled.map((file) => readFileSync(join(root, file), 'utf8'))).toEqual(edited)
+  })
+
+  it('goes on when the uncommitted files are ones it leaves as they are', async () => {
+    // Untracked, so uncommitted, with the bytes the pull would write.
+    git(root, 'rm', '-q', '--cached', ...pulled)
+    const before = pulled.map((file) => readFileSync(join(root, file), 'utf8'))
+
+    await expect(pull()).resolves.not.toThrow()
+    expect(pulled.map((file) => readFileSync(join(root, file), 'utf8'))).toEqual(before)
+  })
+})
+
+describe('option pull orphans', () => {
+  let root: string
+  let site: (path: string) => unknown
+
+  async function pull(): Promise<void> {
+    const cmd = new OptionPull([], fakeOclifConfig)
+    const internals = cmd as unknown as Internals
+    internals.dryRun = false
+    internals.overwrite = false
+    internals.yes = true
+    internals.localConfig = {rootDir: root}
+    internals.siteConfig = makeEnv('local', 'https://acme.com')
+    internals.wpClient = {get: async (path: string) => site(path)}
+    silenceLogs(cmd)
+    await cmd.run()
+  }
+
+  const gone = async () => {
+    throw notFoundError()
+  }
+
+  beforeEach(async () => {
+    root = mkdtempSync(join(tmpdir(), 'lps-pull-plan-option-'))
+    vi.spyOn(process, 'cwd').mockReturnValue(root)
+    mkdirSync(join(root, 'options'))
+    for (const name of ['blogname', 'mine']) writeFileSync(join(root, 'options', `${name}.json`), `{"autoload": "yes", "name": "${name}", "value": "Old"}\n`)
+    git(root, 'init', '-q')
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'init')
+    site = (path) => ({autoload: 'yes', name: path.split('/').at(-1), value: 'Acme'})
+    await pull()
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'pulled')
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(root, {force: true, recursive: true})
+  })
+
+  it('removes an option the site had and no longer has, keeps one with uncommitted changes', async () => {
+    writeFileSync(join(root, 'options', 'mine.json'), '{"autoload": "yes", "name": "mine", "value": "edited"}\n')
+    site = gone
+
+    await expect(pull()).resolves.not.toThrow()
+    expect(existsSync(join(root, 'options', 'blogname.json'))).toBe(false)
+    expect(readFileSync(join(root, 'options', 'mine.json'), 'utf8')).toBe('{"autoload": "yes", "name": "mine", "value": "edited"}\n')
+  })
+
+  it('never removes an option the site never had', async () => {
+    writeFileSync(join(root, 'options', 'local_only.json'), '{"autoload": "yes", "name": "local_only", "value": "x"}\n')
+    git(root, 'add', '.')
+    git(root, 'commit', '-q', '-m', 'local')
+    site = async (path) => (path.includes('local_only') ? gone() : {autoload: 'yes', name: path.split('/').at(-1), value: 'Acme'})
+
+    await expect(pull()).resolves.not.toThrow()
+    expect(existsSync(join(root, 'options', 'local_only.json'))).toBe(true)
   })
 })

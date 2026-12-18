@@ -117,6 +117,18 @@ test('pull removes the local file of a tracked option deleted on WordPress', asy
   expect(existsSync(optionFile(projectDir, name))).toBe(false)
 })
 
+// Only an option the site had at the last pull or push is an orphan: one it never had stays.
+test('pull keeps the local file of a tracked option the site never had', async ({projectDir, runCli}) => {
+  const name = uniqueName()
+  writeOption(projectDir, {autoload: 'off', name, value: 'not pushed yet'})
+
+  const pull = await runCli(['option', 'pull', '--yes'])
+
+  expect(pull.exitCode, output(pull)).toBe(0)
+  expect(existsSync(optionFile(projectDir, name))).toBe(true)
+  expect(stripVTControlCharacters(pull.stdout)).toContain(`not on the site yet: ${name}.json`)
+})
+
 test('a readonly option is skipped by push, and the WordPress value stays untouched', async ({projectDir, request, runCli, wp}) => {
   const name = uniqueName()
   created.push(name)

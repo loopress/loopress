@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
@@ -105,6 +105,31 @@ test('an option goes through add, push, pull and push again with no refusal', as
   writeFileSync(file, readFileSync(file, 'utf8').replace('"from wp-admin"', '"from git again"'))
   const again = await runCli(['option', 'push'])
   expect(again.exitCode, output(again)).toBe(0)
+})
+
+// An orphan holding uncommitted work is kept, the rest of the pull goes on: nothing is lost.
+test('a pull keeps an uncommitted file the site no longer has, --overwrite removes it', async ({projectDir, request, runCli, wp}) => {
+  const name = `e2e_kept_${Date.now()}`
+  options.push(name)
+  expect((await restPut(request, wp, `loopress/v1/options/${name}`, {autoload: 'yes', value: 'first'})).ok()).toBe(true)
+  const file = join(projectDir, 'options', `${name}.json`)
+  git(projectDir, 'init', '-q')
+  const add = await runCli(['option', 'add', name])
+  expect(add.exitCode, output(add)).toBe(0)
+  git(projectDir, 'add', '.')
+  git(projectDir, 'commit', '-q', '-m', 'track')
+
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"first"', '"mine"'))
+  expect((await restDelete(request, wp, `loopress/v1/options/${name}`)).ok()).toBe(true)
+
+  const kept = await runCli(['option', 'pull', '--yes'])
+  expect(kept.exitCode, output(kept)).toBe(0)
+  expect(output(kept)).toContain(`Kept ${name}.json: uncommitted local changes, run with --overwrite to remove it.`)
+  expect(readFileSync(file, 'utf8')).toContain('"mine"')
+
+  const forced = await runCli(['option', 'pull', '--yes', '--overwrite'])
+  expect(forced.exitCode, output(forced)).toBe(0)
+  expect(existsSync(file)).toBe(false)
 })
 
 // A refused pull must not have said it wrote anything: the files are put back, so no line

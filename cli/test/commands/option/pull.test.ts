@@ -1,10 +1,11 @@
+import {Buffer} from 'node:buffer'
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Pull from '../../../src/commands/option/pull.js'
-import {readLastSeen} from '../../../src/lib/last-seen.js'
+import {readLastSeen, writeLastSeen} from '../../../src/lib/last-seen.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LocalOption} from '../../../src/utils/option-format.js'
 import {notFoundError} from '../../helpers/http-error.js'
@@ -15,7 +16,8 @@ import {readJson} from '../../helpers/read-json.js'
 type PullInternals = {
   dryRun: boolean
   localConfig: {rootDir?: string}
-  pullOption(dir: string, option: LocalOption): Promise<'skipped' | LocalOption | null>
+  overwrite: boolean
+  pullOption(dir: string, option: LocalOption): Promise<'skipped' | null | {file: {content: Uint8Array; path: string}; local: LocalOption}>
   siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>}
 }
@@ -25,6 +27,9 @@ function makeCmd(argv: string[]) {
   const logs = silenceLogs(cmd)
   const internals = cmd as unknown as PullInternals
   internals.siteConfig = makeEnv('staging', 'https://staging.acme.com')
+  // Outside Git every existing file is protected: these tests are about what the pull writes, the
+  // guard has its own in test/core/pull-plan-family.test.ts.
+  internals.overwrite = true
   return {cmd, internals, logs}
 }
 
@@ -48,8 +53,8 @@ describe('option pull', () => {
       const result = await internals.pullOption(dir, {autoload: 'no', name: 'wpseo_titles', readonly: true, value: {old: true}})
 
       expect(get).toHaveBeenCalledWith('loopress/v1/options/wpseo_titles')
-      expect(result).toMatchObject({autoload: 'yes', name: 'wpseo_titles', readonly: true, value: {new: true}})
-      const written = readJson(dir, 'wpseo_titles.json') as Record<string, unknown>
+      expect(result).toMatchObject({file: {path: 'wpseo_titles.json'}, local: {autoload: 'yes', name: 'wpseo_titles', readonly: true, value: {new: true}}})
+      const written = JSON.parse(Buffer.from(result !== null && result !== 'skipped' ? result.file.content : []).toString()) as Record<string, unknown>
       expect(written).toMatchObject({readonly: true, value: {new: true}})
     })
 
@@ -59,10 +64,10 @@ describe('option pull', () => {
       internals.wpClient = {get}
       const refs = {purchase_page: 'page'}
 
-      await internals.pullOption(dir, {autoload: 'yes', name: 'edd_settings', refs, value: {purchase_page: 'checkout'}})
+      const result = await internals.pullOption(dir, {autoload: 'yes', name: 'edd_settings', refs, value: {purchase_page: 'checkout'}})
 
       expect(get).toHaveBeenCalledWith(`loopress/v1/options/edd_settings?refs=${encodeURIComponent('{"purchase_page":"page"}')}`)
-      const written = readJson(dir, 'edd_settings.json') as Record<string, unknown>
+      const written = JSON.parse(Buffer.from(result !== null && result !== 'skipped' ? result.file.content : []).toString()) as Record<string, unknown>
       expect(written).toMatchObject({refs, value: {purchase_page: 'checkout'}})
     })
 
@@ -99,14 +104,47 @@ describe('option pull', () => {
       expect(logs.log).toHaveBeenCalledWith('Nothing tracked locally. Run `lps option add <name>` first.')
     })
 
-    it('removes the local file for a tracked option no longer found on WordPress', async () => {
+    it('removes the local file for a tracked option the site had and no longer has', async () => {
       writeFileSync(join(dir, 'ghost.json'), JSON.stringify({autoload: 'yes', name: 'ghost', value: 'x'}))
+      await writeLastSeen(dir, 'option', 'staging', {keys: new Set(['ghost']), state: new Map()})
       const {cmd, internals} = makeCmd([dir, '--yes'])
+      internals.localConfig = {rootDir: dir}
       internals.wpClient = {get: vi.fn().mockRejectedValueOnce(notFoundError())}
 
       await cmd.run()
 
       expect(existsSync(join(dir, 'ghost.json'))).toBe(false)
+    })
+
+    // Still recorded, so the next pull offers them again: a declined removal, a skipped option.
+    it('keeps the keys of a declined orphan removal and of a skipped option in the baseline', async () => {
+      writeFileSync(join(dir, 'ghost.json'), JSON.stringify({autoload: 'yes', name: 'ghost', value: 'x'}))
+      writeFileSync(join(dir, 'page_on_front.json'), JSON.stringify({autoload: 'yes', name: 'page_on_front', value: 'home'}))
+      await writeLastSeen(dir, 'option', 'staging', {keys: new Set(['ghost', 'page_on_front']), state: new Map()})
+      const {cmd, internals} = makeCmd([dir])
+      internals.localConfig = {rootDir: dir}
+      const unprocessable = new Error('Unprocessable', {cause: {response: {body: JSON.stringify({error: 'gone'}), statusCode: 422}}})
+      internals.wpClient = {
+        get: vi.fn(async (url: string) => {
+          throw url.includes('ghost') ? notFoundError() : unprocessable
+        }),
+      }
+      vi.spyOn(cmd as unknown as {removeOrphanedFiles(): Promise<boolean>}, 'removeOrphanedFiles').mockResolvedValue(false)
+
+      await cmd.run()
+
+      expect(new Set((await readLastSeen(dir, 'option', 'staging'))?.keys)).toEqual(new Set(['ghost', 'page_on_front']))
+    })
+
+    it('keeps the local file for a tracked option the site never had', async () => {
+      writeFileSync(join(dir, 'ghost.json'), JSON.stringify({autoload: 'yes', name: 'ghost', value: 'x'}))
+      const {cmd, internals, logs} = makeCmd([dir, '--yes'])
+      internals.wpClient = {get: vi.fn().mockRejectedValueOnce(notFoundError())}
+
+      await cmd.run()
+
+      expect(existsSync(join(dir, 'ghost.json'))).toBe(true)
+      expect(logs.log).toHaveBeenCalledWith('Kept 1 local file not on the site yet: ghost.json')
     })
 
     it('skips an option whose page reference is gone, warns with its name, and still pulls the others', async () => {
