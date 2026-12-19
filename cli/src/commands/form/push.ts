@@ -2,9 +2,11 @@ import {Args, Flags} from '@oclif/core'
 import {writeFile} from 'node:fs/promises'
 import {basename, dirname, join} from 'node:path'
 
+import type {ResourceState} from '../../lib/diff-state.js'
+
 import {loadFiles} from '../../lib/load-files.js'
 import {errorMessage, isRecord} from '../../lib/narrow.js'
-import {type PushChange, PushCommand} from '../../lib/push-command.js'
+import {planRefusals, type PushChange, PushCommand} from '../../lib/push-command.js'
 import {putOrCreate} from '../../lib/put-or-create.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
@@ -20,6 +22,11 @@ import {
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
 import {toSlug} from '../../utils/to-slug.js'
+
+type FormFile = {data: Record<string, unknown>; filePath: string}
+
+// Same ids as the form state's (lib/resource-state.ts).
+const formStateId = ({data, filePath}: FormFile) => String(getFormId(data) ?? `local:${basename(filePath, '.json')}`)
 
 type FormPushResult = {changes?: PushChange[]; path: string; status: 'dry-run' | 'success'}
 
@@ -69,27 +76,23 @@ export default class Push extends PushCommand {
     this.pendingFiles = files
     this.log(`Found ${pluralize(files.length, 'form')} to push`)
 
-    // A form whose content the site would strip is refused even when the site holds the stripped
-    // copy, so it never goes through the unchanged filter.
-    const refused = new Set(files.filter(({data}) => !this.overwrite && strippedStrings(data, this.allowNotifications).length > 0))
-    await this.runPushTasks(
-      // Same ids as the form state's (lib/resource-state.ts).
-      [...refused, ...this.skipUnchanged(files.filter((file) => !refused.has(file)), ({data, filePath}) => String(getFormId(data) ?? `local:${basename(filePath, '.json')}`), 'forms')],
-      ({data}) => getFormTitle(data),
-      async ({data, filePath}, task) => this.pushForm(filePath, data, task),
-    )
-
-    await this.writeAfterPushSnapshot(provider, path, beforeState)
-
-    if (this.failedCount > 0) {
-      this.error(`${pluralize(this.failedCount, 'form')} failed to push.`)
-    }
-
-    this.failOnLeftOutFiles()
+    const refused = planRefusals(files, formStateId, (file) => this.refusal(file, beforeState), this.overwrite)
+    // A form the site would strip is refused even when the site holds the stripped copy, and
+    // listed first.
+    const stripping = new Set(files.filter(({data}) => !this.overwrite && strippedStrings(data, this.allowNotifications).length > 0))
+    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'form')} failed to push.`, leftOutFiles: true, provider}, async () => {
+      await this.writePlanned({
+        id: formStateId,
+        items: [...files.filter((file) => stripping.has(file)), ...files.filter((file) => !stripping.has(file))],
+        label: ({data}) => getFormTitle(data),
+        plural: 'forms',
+        refused,
+        write: async ({data, filePath}, task) => this.pushForm(filePath, data, task),
+      })
+    })
 
     if (this.dryRun) return {changes: this.previewChanges, path, status: 'dry-run'}
 
-    await this.recordSuccess()
     this.log(this.inSync ? 'All forms already up to date.' : 'All forms pushed.')
     return {path, status: 'success'}
   }
@@ -129,8 +132,6 @@ export default class Push extends PushCommand {
     const title = getFormTitle(data)
 
     try {
-      this.refuseSilentStripping(data, title)
-
       if (this.dryRun) {
         this.wouldPush(title, task)
         return
@@ -152,8 +153,6 @@ export default class Push extends PushCommand {
       // this existed. Kept out of the POST fallback body (`postPayload`): it is a precondition
       // on an existing resource, meaningless (and never persisted) on a freshly created one.
       const current = id === null ? undefined : await this.currentForm(id)
-      this.refuseForeignId(filePath, id, current, title)
-
       const expectedRevision = current?.revision
       const putPayload = expectedRevision === undefined ? payload : {...payload, expectedRevision}
 
@@ -179,6 +178,24 @@ export default class Push extends PushCommand {
     }
   }
 
+  // Why this push must not write a form without --overwrite: the site strips active content from
+  // every string it stores, never silently (rule 6); and with no earlier push to this
+  // environment, an id whose form on the site has another title may come from another site.
+  // `remote`: the site's forms read before this push, none on a dry run (only stripping is checked).
+  private refusal({data, filePath}: FormFile, remote: ResourceState | undefined): string | undefined {
+    const title = getFormTitle(data)
+    const stripped = strippedStrings(data, this.allowNotifications)
+    if (stripped.length > 0) return `${formatStrippedStrings(title, stripped)}\nRemove it from the file, or pass --overwrite to push without it.`
+
+    const id = getFormId(data)
+    const current = id === null ? undefined : remote?.get(String(id))
+    if (id === null || !isRecord(current) || !this.idsUnverified || getFormTitle(current) === title) return undefined
+    return (
+      `${basename(filePath)} has id ${id}, but form ${id} on this site is "${getFormTitle(current)}", not "${title}": the id may come from another site. ` +
+      'Pass --overwrite to replace it anyway.'
+    )
+  }
+
   private refuseDuplicateIds(files: Array<{data: Record<string, unknown>; filePath: string}>): void {
     const seen = new Map<number, string>()
     for (const {data, filePath} of files) {
@@ -190,22 +207,6 @@ export default class Push extends PushCommand {
       }
 
       seen.set(id, filePath)
-    }
-  }
-
-  private refuseForeignId(filePath: string, id: null | number, current: RemoteForm | undefined, title: string): void {
-    if (id === null || current === undefined || !this.idsUnverified || getFormTitle(current) === title) return
-    throw new Error(
-      `${basename(filePath)} has id ${id}, but form ${id} on this site is "${getFormTitle(current)}", not "${title}": the id may come from another site. ` +
-        'Pass --overwrite to replace it anyway.',
-    )
-  }
-
-  // The site strips active content from every string it stores: never silently (rule 6).
-  private refuseSilentStripping(data: Record<string, unknown>, title: string): void {
-    const stripped = strippedStrings(data, this.allowNotifications)
-    if (stripped.length > 0 && !this.overwrite) {
-      throw new Error(`${formatStrippedStrings(title, stripped)}\nRemove it from the file, or pass --overwrite to push without it.`)
     }
   }
 

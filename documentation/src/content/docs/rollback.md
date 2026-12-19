@@ -24,7 +24,7 @@ A push is not atomic: when one item fails, the items written before it stay on t
 This push stopped partway and was not rolled back. Written: book, failed: event. Restore point: snapshot 1732000000000, undo with `lps cpt rollback --env staging --to 1732000000000`.
 ```
 
-"No restore point was saved by this push." means the site did not change (nothing was written) or the snapshot could not be saved. With `--json`, the error output also carries `partialPush`: `{"written": [...], "failed": [...], "restorePoint": "<snapshot id>" | null}`. A file that cannot be read is left out of the push and ends it with its own error, without this report: every other item was written. This covers ACF, blocks, custom post types, menus, options, patterns, post meta, roles, taxonomies and Global Styles.
+"No restore point was saved by this push." means the site did not change (nothing was written) or the snapshot could not be saved. With `--json`, the error output also carries `partialPush`: `{"written": [...], "failed": [...], "restorePoint": "<snapshot id>" | null}`. A file that cannot be read is left out of the push and ends it with its own error, without this report: every other item was written. So does an item the push refuses before writing it (a form the site would strip, an id that may come from another site, a page Loopress did not create): it is named as failed, the others are written. This covers ACF, blocks, custom post types, forms, menus, options, pages, patterns, post meta, roles, snippets, taxonomies and Global Styles.
 
 ## Which resources support it
 

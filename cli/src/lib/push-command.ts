@@ -9,7 +9,7 @@ import type {EnvironmentConfig} from '../types/config.js'
 import type {ResourceState} from './diff-state.js'
 import type {ResourceStateProvider} from './resource-state.js'
 
-import {planPush, type PushChange, pushLogOverwrites, splitUnchanged} from '../core/push-plan.js'
+import {planPush, type PushChange, pushLogOverwrites, type PushRefusal, splitUnchanged} from '../core/push-plan.js'
 import {pinActive, pinVersion} from '../types/plugin.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
@@ -80,18 +80,24 @@ export async function postDeployment(environment: EnvironmentConfig, body: {comm
 }
 
 // The plan's per-item statuses (core/push-plan.ts), re-exported for the push commands.
-export {type PushChange, pushChanges} from '../core/push-plan.js'
+export {planRefusals, type PushChange, pushChanges, type PushRefusal} from '../core/push-plan.js'
 
 // One list of items an apply writes (PushCommand.applyPush): how to name each one in the plan
 // (`id`) and how to write it. `write` resolves `false` for an item it left out without writing it
 // (an unreadable file). `label` runs the writes as a task list titled `Push <label>`; without it
 // they run in place, for a push that writes one file and prints its own lines. `plural` names the
 // items in the `<plural>: N unchanged` line; without it the unchanged ones are left out silently.
+// `refused`: the plan's refusals of these items (planRefusals), never written, each reported as
+// `Failed to push <label>: <reason>`. `alwaysWrite`: items written even when the plan finds them
+// unchanged, outside the unchanged count (the page `home`, whose write also restores the front
+// page setting the comparison does not see).
 export type PushBatch<T> = {
+  alwaysWrite?: (item: T) => boolean
   id: (item: T) => string
   items: T[]
   label?: (item: T) => string
   plural?: string
+  refused?: PushRefusal[]
   write: (item: T, task?: {output: string}) => Promise<boolean | void>
 }
 
@@ -99,7 +105,9 @@ export type PushBatch<T> = {
 // snapshot it left (none when nothing changed on the site, or when it could not be saved).
 export type PartialPush = {failed: string[]; restorePoint: null | string; written: string[]}
 
-type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; skipped: string[]; written: string[]}
+// `refused`: the ids the plan refused (or a step of the apply did, with refuseInApply). They count
+// as failed for the final error, never as a write that stopped partway.
+type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; refused: string[]; skipped: string[]; written: string[]}
 
 export function logChanges(log: (message: string) => void, changes: Array<{id: string; status: string}>, prefix = ''): void {
   for (const change of changes) log(`[dry-run] ${change.status}: ${prefix}${change.id}`)
@@ -165,7 +173,7 @@ export abstract class PushCommand extends LoopressCommand {
     },
     writes: () => Promise<void>,
   ): Promise<void> {
-    const apply: ActiveApply = {changes: options.changes, failed: [], skipped: [], written: []}
+    const apply: ActiveApply = {changes: options.changes, failed: [], refused: [], skipped: [], written: []}
     this.activeApply = apply
     this.restorePoint = undefined
     // A step that throws between the writes (an unreadable locations file) still leaves what was
@@ -183,13 +191,16 @@ export abstract class PushCommand extends LoopressCommand {
     // someone else's, not part of this push.
     await this.writeAfterPushSnapshot(options.provider, options.dir, options.beforeState, apply.skipped)
 
-    if (aborted !== undefined || apply.failed.length > 0 || this.failedCount > 0) {
+    if (aborted !== undefined || apply.failed.length > 0 || this.failedCount > apply.refused.length) {
       if (aborted && apply.written.length === 0 && apply.failed.length === 0) throw aborted.error
       this.reportPartialPush(options.provider, apply)
       if (aborted) throw aborted.error
       if (this.failedCount === 0) throw apply.firstError
       this.error(options.failed(this.failedCount))
     }
+
+    // Only refusals: nothing stopped partway, the push wrote everything else.
+    if (this.failedCount > 0) this.error(options.failed(this.failedCount))
 
     if (options.leftOutFiles) this.failOnLeftOutFiles()
     if (!this.dryRun) await this.recordSuccess()
@@ -377,6 +388,13 @@ export abstract class PushCommand extends LoopressCommand {
     await this.reportPushToSite()
   }
 
+  // A refusal only a step of the apply can find (a same-slug page the site says Loopress did not
+  // create, declined at the prompt): the items count as failed, not as writes that stopped partway.
+  protected refuseInApply(ids: string[]): void {
+    this.activeApply?.refused.push(...ids)
+    this.failedCount += ids.length
+  }
+
   // A push that failed partway is not rolled back: say what reached the site, what did not, and how
   // to undo it. Kept for the JSON error (toErrorJson).
   protected reportPartialPush(provider: ResourceStateProvider, apply: {failed: string[]; written: string[]}): void {
@@ -549,22 +567,32 @@ export abstract class PushCommand extends LoopressCommand {
 
   // One list of the plan's writes, inside applyPush: on a real push, the items the site already
   // holds as they are (the plan's `unchanged`) are left out and counted, like skipUnchanged; each
-  // other item is written by `batch.write`, its id recorded as written or failed for the report.
-  // Returns the ids written.
+  // item the plan refused fails with its reason; each other item is written by `batch.write`, its
+  // id recorded as written or failed for the report. Returns the ids written.
   protected async writePlanned<T>(batch: PushBatch<T>): Promise<string[]> {
     // Outside an apply (a resource's step run alone), nothing is recorded for a report.
-    const apply = this.activeApply ?? {changes: undefined, failed: [], skipped: [], written: []}
+    const apply = this.activeApply ?? {changes: undefined, failed: [], refused: [], skipped: [], written: []}
+    const refused = new Map((batch.refused ?? []).map((refusal) => [refusal.id, refusal.reason]))
+    const kept = (item: T) => refused.has(batch.id(item)) || (batch.alwaysWrite?.(item) ?? false)
     let {items} = batch
     if (!this.dryRun) {
-      const {unchanged, write} = splitUnchanged(items, batch.id, apply.changes ?? this.previewChanges)
-      apply.skipped.push(...leftOut(items, write, batch.id))
+      const planned = items.filter((item) => !kept(item))
+      const {unchanged, write} = splitUnchanged(planned, batch.id, apply.changes ?? this.previewChanges)
+      apply.skipped.push(...leftOut(planned, write, batch.id))
       if (unchanged > 0 && batch.plural !== undefined) this.log(`${batch.plural}: ${unchanged} unchanged`)
       this.countPush(write.length, unchanged)
-      items = write
+      const toWrite = new Set(write)
+      items = items.filter((item) => kept(item) || toWrite.has(item))
     }
 
     const written: string[] = []
     const writeOne = async (item: T, task?: {output: string}) => {
+      const reason = refused.get(batch.id(item))
+      if (reason !== undefined) {
+        apply.refused.push(batch.id(item))
+        this.reportTaskFailure(`Failed to push ${batch.label?.(item) ?? batch.id(item)}: ${reason}`, new Error(reason), task)
+      }
+
       try {
         if ((await batch.write(item, task)) === false) return
       } catch (error) {

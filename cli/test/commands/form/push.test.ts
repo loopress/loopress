@@ -272,9 +272,11 @@ describe('form push', () => {
       const get = vi.fn().mockResolvedValue({id: 9, revision: 'r1', settings: {form_title: 'Contact'}})
       const put = vi.fn().mockResolvedValue({id: 9})
       ;(cmd as unknown as PushWithPushForm).wpClient = {get, post: vi.fn(), put}
-      const task = {output: ''}
 
-      await expect((cmd as unknown as PushWithPushForm).pushForm(join(dir, '9-contact.json'), data, task)).rejects.toThrow('fields.3.code: <style>.x{}</style>')
+      // A plan refusal: decided before any write, never sent.
+      const refusal = (cmd as unknown as {refusal(file: {data: Record<string, unknown>; filePath: string}, remote: undefined): string | undefined}).refusal({data, filePath: join(dir, '9-contact.json')}, undefined)
+      expect(refusal).toContain('fields.3.code: <style>.x{}</style>')
+      expect(refusal).toContain('pass --overwrite to push without it')
       expect(put).not.toHaveBeenCalled()
 
       ;(cmd as unknown as {overwrite: boolean}).overwrite = true
@@ -432,6 +434,20 @@ describe('form push', () => {
 
       await expect(cmd.run()).rejects.toThrow('failed to push')
       expect(put).not.toHaveBeenCalled()
+    })
+
+    it('pushes the other forms around a refused one, then fails without a partial push report', async () => {
+      writeForm('3-mine.json', {id: 3, settings: {form_title: 'Mine'}})
+      writeForm('contact.json', {settings: {form_title: 'Contact'}})
+      const {cmd, logs, post, put} = makeRunCmd()
+      const other = {id: 3, revision: 'r', settings: {form_title: 'Newsletter'}}
+      ;(cmd as unknown as {wpClient: {get: unknown}}).wpClient.get = vi.fn(async (path: string): Promise<unknown> => (/\/forms\/?$/u.test(path) ? [other] : other))
+
+      await expect(cmd.run()).rejects.toThrow('1 form failed to push.')
+      expect(put).not.toHaveBeenCalled()
+      expect(post).toHaveBeenCalledWith('loopress/v1/forms', {settings: {form_title: 'Contact'}})
+      // A plan refusal is not a write that stopped partway.
+      expect(logs.warn.mock.calls.flat().join('\n')).not.toContain('stopped partway')
     })
 
     it('replaces that form with --overwrite', async () => {
