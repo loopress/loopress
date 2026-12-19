@@ -5,20 +5,23 @@
 // section on the server (ComposerService::renderComposerJson), so a package the push added is
 // uninstalled: these rollbacks mirror the snapshot.
 
+import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
-import type {InstalledPlugin, WpNativePlugin} from '../types/plugin.js'
 import type {ResourceState} from './diff-state.js'
 import type {RollbackDowngrades, RollbackRestore} from './rollback-command.js'
 
+import {type PushChange, pushChanges, type PushRefusal} from '../core/push-plan.js'
+import {type InstalledPlugin, pinActive, pinVersion, type PluginManifest, type WpNativePlugin} from '../types/plugin.js'
 import {parseComposerJson, toIntent} from '../utils/composer.js'
 import {isDowngrade, parseCollisions, SYNC_TIMEOUT_MS, type SyncIntent, type SyncResponse} from '../utils/plugin-sync.js'
-import {parseInstalledPlugins, preferredCopy} from '../utils/plugins.js'
+import {lockedWpackagistSlugs, parseInstalledPlugins, type PluginDiff, preferredCopy} from '../utils/plugins.js'
 import {pluralize} from '../utils/pluralize.js'
-import {parseInstalledThemes, type WpNativeTheme} from '../utils/themes.js'
+import {type InstalledTheme, parseInstalledThemes, type ThemeDiff, type ThemeManifest, type WpNativeTheme} from '../utils/themes.js'
+import {isExactVersion} from '../utils/version.js'
 import {assertLocalTypeMatchesSite} from './environment-type.js'
 import {errorMessage, isRecord} from './narrow.js'
-import {composerRemoteState, type ResourceStateProvider} from './resource-state.js'
+import {composerLocalState, composerRemoteState, normalizeComposerState, type ResourceStateProvider} from './resource-state.js'
 import {isLocalEnvironment, isNotFoundError, isTimeoutError, type WpClient} from './wp-client.js'
 
 // One installed plugin or theme. `locked`: the version in the site's composer.lock, present only
@@ -79,8 +82,12 @@ function entry(version: string, locked: string | undefined, active?: boolean): P
 }
 
 export async function pluginLockState(wp: WpClient): Promise<ResourceState> {
-  const installed = parseInstalledPlugins(await wp.get<WpNativePlugin[]>('wp/v2/plugins'))
-  const locked = lockedVersions(await fetchLock(wp), 'wpackagist-plugin/')
+  return pluginStateOf(parseInstalledPlugins(await wp.get<WpNativePlugin[]>('wp/v2/plugins')), await fetchLock(wp))
+}
+
+// The site's plugins from what it lists and its composer.lock, for a caller that already read both.
+export function pluginStateOf(installed: InstalledPlugin[], composerLock: null | string): ResourceState {
+  const locked = lockedVersions(composerLock, 'wpackagist-plugin/')
   const state: ResourceState = new Map()
   for (const slug of new Set(installed.map((plugin) => plugin.slug))) {
     const copy = preferredCopy(installed.filter((plugin) => plugin.slug === slug), slug)
@@ -91,8 +98,12 @@ export async function pluginLockState(wp: WpClient): Promise<ResourceState> {
 }
 
 export async function themeLockState(wp: WpClient): Promise<ResourceState> {
-  const installed = parseInstalledThemes(await wp.get<WpNativeTheme[]>('wp/v2/themes'))
-  const locked = lockedVersions(await fetchLock(wp), 'wpackagist-theme/')
+  return themeStateOf(parseInstalledThemes(await wp.get<WpNativeTheme[]>('wp/v2/themes')), await fetchLock(wp))
+}
+
+// The site's themes from what it lists and its composer.lock, for a caller that already read both.
+export function themeStateOf(installed: InstalledTheme[], composerLock: null | string): ResourceState {
+  const locked = lockedVersions(composerLock, 'wpackagist-theme/')
   return new Map(installed.map((theme) => [theme.slug, entry(theme.version, locked.get(theme.slug))]))
 }
 
@@ -101,7 +112,8 @@ function remoteOnly(title: string): ResourceStateProvider['local'] {
 }
 
 // Not in RESOURCE_STATE_PROVIDERS: `lps diff` compares no local directory for them. `dirKind`
-// only satisfies the type, the rollback reads no local file.
+// only satisfies the type, the rollback reads no local file. Their push plans with a provider
+// whose `local` reads loopress.json (pluginProvider, themeVersionProvider).
 export const pluginLockProvider: ResourceStateProvider = {
   dirKind: 'option',
   local: remoteOnly('Plugins'),
@@ -118,9 +130,136 @@ export const themeLockProvider: ResourceStateProvider = {
   title: 'Theme versions',
 }
 
+// loopress.json's themes as the site would hold them once pushed, to plan `lps theme version push`
+// against themeLockState: a theme the site has installed through Loopress (`managed`: in its
+// composer.lock) at the pinned version (any version for "latest") reads as the site's entry
+// (matchSite), any other pin as itself, with `locked` set so that no site entry equals it.
+export function themeVersionProvider(manifest: ThemeManifest, managed: Set<string>): ResourceStateProvider {
+  return {
+    ...themeLockProvider,
+    local: () => Promise.resolve(new Map(Object.entries(manifest).map(([slug, version]) => [slug, {locked: version, version}]))),
+    matchSite(local, remote) {
+      const matched: ResourceState = new Map()
+      for (const [slug, pin] of local) {
+        const site = entryOf(remote.get(slug))
+        const wanted = entryOf(pin)?.version
+        matched.set(slug, site !== undefined && managed.has(slug) && (wanted === 'latest' || site.version === wanted) ? remote.get(slug) : pin)
+      }
+
+      return matched
+    },
+  }
+}
+
+// A collision is never unchanged: the push still has to take the folder over.
+function markChanged(changes: PushChange[], ids: string[]): void {
+  for (const change of changes) if (ids.includes(change.id) && change.status === 'unchanged') change.status = 'changed'
+}
+
+// What `lps theme version push` does to each theme of loopress.json, and to each theme the site's
+// composer.lock manages (`managed`) that loopress.json no longer lists (`removed`). Installing over
+// a theme installed outside Loopress or downgrading one is refused unless --force. `remote`: the
+// site's state the plan compares with (themeStateOf), the push's rollback before-state.
+export async function planThemeVersions(manifest: ThemeManifest, installed: InstalledTheme[], composerLock: null | string, force: boolean): Promise<{changes: PushChange[]; diff: ThemeDiff; refused: PushRefusal[]; remote: ResourceState}> {
+  const remote = themeStateOf(installed, composerLock)
+  const managed = lockedWpackagistSlugs(composerLock, 'theme')
+  const provider = themeVersionProvider(manifest, managed)
+  const pins = await provider.local('', () => {/* reads no file */})
+  const local = provider.matchSite?.(pins, remote) ?? pins
+  const removed = [...managed].filter((slug) => !Object.hasOwn(manifest, slug))
+  const changes = [...pushChanges(local, remote), ...removed.map((id): PushChange => ({id, status: 'removed'}))]
+  const statusOf = new Map(changes.map((change) => [change.id, change.status]))
+  const diff: ThemeDiff = {collisions: [], inSync: [], toInstall: [], toPin: [], toRemove: removed}
+  for (const [slug, wanted] of Object.entries(manifest)) {
+    const site = entryOf(remote.get(slug))
+    const status = statusOf.get(slug)
+    if (status === 'created' || site === undefined) diff.toInstall.push({slug, version: wanted})
+    // Installed outside Loopress: a collision even when its version matches the pin.
+    else if (!managed.has(slug)) diff.collisions.push({installedVersion: site.version, slug})
+    else if (status === 'unchanged') diff.inSync.push(slug)
+    else diff.toPin.push({from: site.version, slug, to: wanted})
+  }
+
+  markChanged(changes, diff.collisions.map(({slug}) => slug))
+
+  const refused: PushRefusal[] = force
+    ? []
+    : [
+        ...diff.collisions.map(({slug}) => ({flag: '--force' as const, id: slug, reason: 'installed outside Loopress'})),
+        ...diff.toPin.filter((pin) => isDowngrade(pin.from, pin.to)).map(({slug}) => ({flag: '--force' as const, id: slug, reason: 'downgrade'})),
+      ]
+  return {changes: changes.toSorted((a, b) => a.id.localeCompare(b.id)), diff, refused, remote}
+}
+
+// loopress.json's plugins as the site would hold them once pushed, to plan `lps plugin push` against
+// pluginLockState, like themeVersionProvider: a plugin the site has installed through Loopress
+// (`managed`) at the pinned version (any version for a pin that is not exact) and in the pinned
+// active state reads as the site's entry, any other pin as itself.
+export function pluginProvider(manifest: PluginManifest, managed: Set<string>): ResourceStateProvider {
+  return {
+    ...pluginLockProvider,
+    local: () => Promise.resolve(new Map(Object.entries(manifest).map(([slug, pin]) => [slug, {active: pinActive(pin), locked: pinVersion(pin), version: pinVersion(pin)}]))),
+    matchSite(local, remote) {
+      const matched: ResourceState = new Map()
+      for (const [slug, pin] of local) {
+        const site = entryOf(remote.get(slug))
+        const wanted = entryOf(pin)
+        const same = site !== undefined && wanted !== undefined && managed.has(slug) && (!isExactVersion(wanted.version) || site.version === wanted.version) && site.active === wanted.active
+        matched.set(slug, same ? remote.get(slug) : pin)
+      }
+
+      return matched
+    },
+  }
+}
+
+// What `lps plugin push` does to each plugin of loopress.json, and to each plugin the site's
+// composer.lock manages (`managed`) that loopress.json no longer lists (`removed`), like
+// planThemeVersions. `diff.untrackedActive`: the active plugins --prune may deactivate.
+export async function planPlugins(manifest: PluginManifest, installed: InstalledPlugin[], composerLock: null | string, force: boolean): Promise<{changes: PushChange[]; diff: PluginDiff; refused: PushRefusal[]; remote: ResourceState}> {
+  const remote = pluginStateOf(installed, composerLock)
+  const managed = lockedWpackagistSlugs(composerLock, 'plugin')
+  const provider = pluginProvider(manifest, managed)
+  const pins = await provider.local('', () => {/* reads no file */})
+  const local = provider.matchSite?.(pins, remote) ?? pins
+  const removed = [...managed].filter((slug) => !Object.hasOwn(manifest, slug))
+  const changes = [...pushChanges(local, remote), ...removed.map((id): PushChange => ({id, status: 'removed'}))]
+  const statusOf = new Map(changes.map((change) => [change.id, change.status]))
+  const diff: PluginDiff = {collisions: [], inSync: [], toActivate: [], toDeactivate: [], toInstall: [], toPin: [], toRemove: removed, untrackedActive: []}
+  for (const [slug, pin] of Object.entries(manifest)) {
+    const wanted = pinVersion(pin)
+    const live = preferredCopy(installed.filter((plugin) => plugin.slug === slug), slug)
+    if (live === undefined) diff.toInstall.push({slug, version: wanted})
+    // Installed, but Loopress doesn't own the folder yet: nothing else can be done with it
+    // until `--force` lets Composer take it over, even when its version and state match.
+    else if (!managed.has(slug)) diff.collisions.push({installedVersion: live.version, slug})
+    else if (statusOf.get(slug) === 'unchanged') diff.inSync.push(slug)
+    else if (isExactVersion(wanted) && live.version !== wanted) diff.toPin.push({from: live.version, slug, to: wanted})
+    else (live.active ? diff.toDeactivate : diff.toActivate).push({file: live.file, slug})
+  }
+
+  markChanged(changes, diff.collisions.map(({slug}) => slug))
+  diff.untrackedActive = installed.filter((p) => p.active && !Object.hasOwn(manifest, p.slug) && !managed.has(p.slug)).map((p) => p.slug)
+  const refused: PushRefusal[] = force
+    ? []
+    : [
+        ...diff.collisions.map(({slug}) => ({flag: '--force' as const, id: slug, reason: 'installed outside Loopress'})),
+        ...diff.toPin.filter((pin) => isDowngrade(pin.from, pin.to)).map(({slug}) => ({flag: '--force' as const, id: slug, reason: 'downgrade'})),
+      ]
+  return {changes: changes.toSorted((a, b) => a.id.localeCompare(b.id)), diff, refused, remote}
+}
+
+// composer.json and composer.lock as the site would hold them once pushed, to plan `lps composer
+// push`: a file equal to the site's once both are normalized (the `lps diff` comparison) reads as
+// the site's.
 export const composerProvider: ResourceStateProvider = {
   dirKind: 'option',
-  local: remoteOnly('composer.json and composer.lock'),
+  local: async (dir) => composerLocalState(dir),
+  matchSite(local, remote) {
+    const site = normalizeComposerState(remote)
+    const files = normalizeComposerState(local)
+    return new Map(local.entries().map(([file, text]) => [file, isDeepStrictEqual(files.get(file), site.get(file)) ? remote.get(file) : text]))
+  },
   remote: async (wp) => composerRemoteState(wp),
   resource: 'composer',
   title: 'Composer dependencies',

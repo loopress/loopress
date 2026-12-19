@@ -3,13 +3,13 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 
-import {compareStates, isEmptyDiff, type ResourceState} from '../../lib/diff-state.js'
+import type {ResourceState} from '../../lib/diff-state.js'
+
 import {confirmUninstall} from '../../lib/interactive.js'
 import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT, type LibraryCollision} from '../../lib/library-collisions.js'
 import {composerProvider} from '../../lib/lockfile-rollback.js'
 import {errorMessage} from '../../lib/narrow.js'
-import {PushCommand} from '../../lib/push-command.js'
-import {composerLocalState, normalizeComposerState} from '../../lib/resource-state.js'
+import {type PushChange, pushChanges, PushCommand} from '../../lib/push-command.js'
 import {isLocalEnvironment, isTimeoutError} from '../../lib/wp-client.js'
 import {assertNoWpackagist, composerIntent, type ComposerJson, droppedLibraries, parseComposerJson, requireToInstall, siteLibraryCount} from '../../utils/composer.js'
 import {
@@ -82,47 +82,8 @@ export default class ComposerPush extends PushCommand {
     // The site already has this composer.json and composer.lock (the `lps diff` comparison):
     // running Composer again would only reinstall the same packages. --force still runs it, to
     // take over what was installed outside Loopress.
-    if (await this.alreadyOnSite(beforeState, force)) {
-      await this.recordSuccess()
-      return {collisions: [], hasLock, lockDrift: [], packageCount, removed, status: 'success'}
-    }
-
-    if (!(await confirmUninstall(removed, this.yes))) this.error('Aborted.')
-    this.log('Running Composer on the server, this can take a few minutes...')
-
-    const response = await this.runComposer({force, intent, lock})
-
-    if (response.output.trim()) this.log(response.output.trim())
-    this.log('Composer run completed on the server.')
-
-    const lockDrift = response.lockDrift ?? []
-    this.reportLockDrift(lockDrift)
-
-    // Read in a new request: the one that ran Composer still has the previous vendor/ loaded.
-    const collisions = (await fetchLibraryCollisions(this.wp)) ?? []
-    this.reportCollisions(collisions)
-
-    await this.writeAfterPushSnapshot(composerProvider, '', beforeState)
-    await this.recordSuccess()
-
-    return {collisions, hasLock, lockDrift, packageCount, removed, status: 'success'}
-  }
-
-  // Counts the step as written or in sync. Best effort: a local file that cannot be read only
-  // costs a Composer run.
-  private async alreadyOnSite(siteState: ResourceState | undefined, force: boolean): Promise<boolean> {
-    let inSync = false
-    if (!force && siteState) {
-      try {
-        const root = resolve(process.cwd(), this.rootDir)
-        const local = normalizeComposerState(await composerLocalState(root))
-        const site = normalizeComposerState(siteState)
-        inSync = isEmptyDiff(compareStates(site, local, {left: 'site', right: 'local'}))
-      } catch {
-        inSync = false
-      }
-    }
-
+    const changes = await this.plan(beforeState)
+    const inSync = !force && changes.length > 0 && changes.every((change) => change.status === 'unchanged')
     if (inSync) {
       this.countPush(0, 1)
       this.log('composer.json and composer.lock already match the site, Composer not run.')
@@ -130,7 +91,43 @@ export default class ComposerPush extends PushCommand {
       this.countPush(1)
     }
 
-    return inSync
+    if (!(await confirmUninstall(removed, this.yes))) this.error('Aborted.')
+
+    let collisions: LibraryCollision[] = []
+    let lockDrift: LockDriftEntry[] = []
+    await this.applyPush({beforeState, changes, dir: '', failed: (count) => `${pluralize(count, 'file')} failed to push.`, provider: composerProvider}, async () => {
+      await this.writePlannedAll(async () => {
+        this.log('Running Composer on the server, this can take a few minutes...')
+
+        const response = await this.runComposer({force, intent, lock})
+
+        if (response.output.trim()) this.log(response.output.trim())
+        this.log('Composer run completed on the server.')
+
+        lockDrift = response.lockDrift ?? []
+        this.reportLockDrift(lockDrift)
+
+        // Read in a new request: the one that ran Composer still has the previous vendor/ loaded.
+        collisions = (await fetchLibraryCollisions(this.wp)) ?? []
+        this.reportCollisions(collisions)
+      }, force)
+    })
+
+    return {collisions, hasLock, lockDrift, packageCount, removed, status: 'success'}
+  }
+
+  // The site's files against the local ones (composerProvider). Best effort: a local file that
+  // cannot be read plans nothing, and only costs a Composer run.
+  private async plan(siteState: ResourceState | undefined): Promise<PushChange[]> {
+    if (!siteState) return []
+    try {
+      const root = resolve(process.cwd(), this.rootDir)
+      const files = await composerProvider.local(root, () => {/* no progress output */})
+      const local = composerProvider.matchSite?.(files, siteState) ?? files
+      return pushChanges(local, siteState, {mirror: true})
+    } catch {
+      return []
+    }
   }
 
   // What this push removes from the site, read from its composer.json (a read, so the dry run

@@ -233,6 +233,7 @@ describe('theme push', () => {
         '  ~ astra 4.0.0 to 4.1.0',
         '  - twentytwenty',
         '  ! neve (take over)',
+        'Removing what the project no longer has: twentytwenty',
         'done',
         'Themes synced.',
       ])

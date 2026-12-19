@@ -1,3 +1,6 @@
+import {mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {describe, expect, it, vi} from 'vitest'
 
 import {type ResourceState} from '../../src/lib/diff-state.js'
@@ -98,7 +101,20 @@ describe('providers', () => {
     expect(composerProvider).toMatchObject({dirKind: 'option', resource: 'composer', title: 'Composer dependencies'})
     await expect(pluginLockProvider.local('', () => {})).rejects.toThrow('Plugins are only compared on the site.')
     await expect(themeLockProvider.local('', () => {})).rejects.toThrow('Theme versions are only compared on the site.')
-    await expect(composerProvider.local('', () => {})).rejects.toThrow('composer.json and composer.lock are only compared on the site.')
+  })
+
+  it('composer: reads the project files, as the site holds them when they only differ in form', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lps-composer-plan-'))
+    try {
+      await writeFile(join(root, 'composer.json'), '{"require": {"a/b": "^1.0"}}')
+      const files = await composerProvider.local(root, () => {})
+      expect(files.keys().toArray()).toEqual(['composer.json'])
+      const site = '{\n    "require": {\n        "a/b": "^1.0"\n    }\n}'
+      expect(composerProvider.matchSite?.(files, new Map([['composer.json', site]])).get('composer.json')).toBe(site)
+      expect(composerProvider.matchSite?.(files, new Map([['composer.json', '{"require": {}}']])).get('composer.json')).toBe(files.get('composer.json'))
+    } finally {
+      await rm(root, {force: true, recursive: true})
+    }
   })
 
   it('remote delegates to the lock readers', async () => {
