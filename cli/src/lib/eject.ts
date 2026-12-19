@@ -4,8 +4,9 @@ import {basename, join, resolve} from 'node:path'
 
 import type {LoopressLocalConfig} from '../utils/loopress-config.js'
 
+import {type LocalBlock, readLocalBlocks} from '../resources/block/format.js'
+import {readLocalPages} from '../resources/page/format.js'
 import {localApiNamespace} from '../utils/api-namespace.js'
-import {type LocalBlock, readLocalBlocks} from '../utils/block-format.js'
 import {COMPOSER_JSON} from '../utils/composer.js'
 import {
   CPT_SPEC,
@@ -18,7 +19,6 @@ import {
   ROLE_SPEC,
   TAXONOMY_SPEC,
 } from '../utils/declared-type-format.js'
-import {readLocalPages} from '../utils/page-format.js'
 import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir, resolveRouteDir, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {errorMessage, isRecord} from './narrow.js'

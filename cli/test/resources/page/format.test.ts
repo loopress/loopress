@@ -3,7 +3,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {formatPageProblems, frontPageNote, PAGE_SLUG_PATTERN, parsePageFile, type PushedPage, readLocalPages, titleFromSlug} from '../../src/utils/page-format.js'
+import {frontPageNote, PAGE_SLUG_PATTERN, parsePageFile, type PushedPage, readLocalPages} from '../../../src/resources/page/format.js'
+import {formatPageProblems, titleFromSlug} from '../../../src/utils/html-files.js'
 
 describe('PAGE_SLUG_PATTERN', () => {
   it('only accepts slugs sanitize_title() keeps as is', () => {

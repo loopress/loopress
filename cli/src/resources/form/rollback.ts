@@ -1,0 +1,14 @@
+import {join} from 'node:path'
+
+import {type Materializer, snapshotRecord, writeJson} from '../../lib/snapshot-files.js'
+import {toSlug} from '../../utils/to-slug.js'
+import {getFormId, getFormTitle} from './format.js'
+
+// value is the whole form JSON (minus `modified`/`modified_gmt`), the same shape `form pull`
+// writes verbatim; `form push` re-sends it as-is.
+export const materializeForm: Materializer = async (id, value, dir) => {
+  const data = snapshotRecord(id, value)
+  const formId = getFormId(data) ?? Number(id)
+  const slug = toSlug(getFormTitle(data), 'untitled')
+  await writeJson(join(dir, `${formId}-${slug}.json`), data)
+}

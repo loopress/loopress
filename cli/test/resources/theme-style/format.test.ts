@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
 
-import {type WpClient} from '../../src/lib/wp-client.js'
+import {type WpClient} from '../../../src/lib/wp-client.js'
 import {
   canonicalGlobalStyles,
   getActiveThemeGlobalStyles,
@@ -15,7 +15,7 @@ import {
   projectStylesheet,
   themeStylesFileName,
   type WpThemeSupportInfo,
-} from '../../src/utils/theme-styles-format.js'
+} from '../../../src/resources/theme-style/format.js'
 
 function fakeWp(themes: WpThemeSupportInfo[]): WpClient {
   return {

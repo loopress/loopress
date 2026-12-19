@@ -36,7 +36,7 @@ vi.mock('../../src/lib/site-snapshots.js', async (importOriginal) => ({
   readSnapshotWithSite: vi.fn().mockRejectedValue(new Error('none')),
   sendSiteSnapshot: vi.fn(),
 }))
-vi.mock('../../src/utils/theme-styles-format.js', async (importOriginal) => ({
+vi.mock('../../src/resources/theme-style/format.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getActiveThemeGlobalStyles: vi.fn().mockResolvedValue({id: 1, stylesheet: 'tt'}),
 }))

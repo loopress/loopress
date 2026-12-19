@@ -1,6 +1,6 @@
 import type {LoopressLocalConfig} from '../utils/loopress-config.js'
 
-import {CPT, HOOK, MENU, META, PATTERN, pushTarget, ROLE, ROUTE, SNIPPET, TAXONOMY} from '../resources/index.js'
+import {ACF, BLOCK, CPT, FORM, HOOK, MENU, META, OPTION, PAGE, PATTERN, pushTarget, ROLE, ROUTE, SNIPPET, TAXONOMY, THEME_STYLE} from '../resources/index.js'
 import {pinActive} from '../types/plugin.js'
 import {projectHasChildThemeFiles, projectUses, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from './capabilities.js'
@@ -18,15 +18,15 @@ export type SiteStep = {commandId: string; missing: MissingIntegration | undefin
 // Backed by a plugin the site may not have (ACF, a form or a snippet plugin): a project without
 // the resource's directory doesn't use it, and its push, dry run included, would only stop on the
 // site's 409 or the missing directory.
-const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', [SNIPPET.push.commandId]: SNIPPET.id}
+const PLUGIN_BACKED: Record<string, ResourceDirKind> = {[ACF.push.commandId]: ACF.id, [FORM.push.commandId]: FORM.id, [SNIPPET.push.commandId]: SNIPPET.id}
 
 // Features of Loopress Full only: on Light, skipped while the project doesn't use them, refused
 // upfront when it does. Like every other resource, skipped when the project doesn't use them.
-const FULL_ONLY: Record<string, ResourceDirKind> = {[ROUTE.push.commandId]: ROUTE.id, 'block:push': 'block', [HOOK.push.commandId]: HOOK.id, 'page:push': 'page', [PATTERN.push.commandId]: PATTERN.id}
+const FULL_ONLY: Record<string, ResourceDirKind> = {[ROUTE.push.commandId]: ROUTE.id, [BLOCK.push.commandId]: BLOCK.id, [HOOK.push.commandId]: HOOK.id, [PAGE.push.commandId]: PAGE.id, [PATTERN.push.commandId]: PATTERN.id}
 
 // Always available on the site: nothing to refuse, but a project without the resource's
 // directory has nothing to push, so the step is skipped instead of running on an empty directory.
-const CORE_BACKED: Record<string, ResourceDirKind> = {[CPT.push.commandId]: CPT.id, [MENU.push.commandId]: MENU.id, [META.push.commandId]: META.id, 'option:push': 'option', [ROLE.push.commandId]: ROLE.id, [TAXONOMY.push.commandId]: TAXONOMY.id}
+const CORE_BACKED: Record<string, ResourceDirKind> = {[CPT.push.commandId]: CPT.id, [MENU.push.commandId]: MENU.id, [META.push.commandId]: META.id, [OPTION.push.commandId]: OPTION.id, [ROLE.push.commandId]: ROLE.id, [TAXONOMY.push.commandId]: TAXONOMY.id}
 
 // Dependency-ish order: code first (plugins, composer), then the ACF definitions content
 // relies on, then content itself.
@@ -38,22 +38,22 @@ export const PUSH_TARGETS: PushTarget[] = [
   pushTarget(TAXONOMY),
   pushTarget(META),
   pushTarget(ROLE),
-  {commandId: 'acf:push', id: 'acf', label: 'ACF'},
+  pushTarget(ACF),
   pushTarget(ROUTE),
   pushTarget(HOOK),
   // Before templates and pages, which place them (`wp:loopress/<slug>`).
-  {commandId: 'block:push', id: 'block', label: 'dynamic blocks'},
-  {commandId: 'form:push', id: 'form', label: 'forms'},
+  pushTarget(BLOCK),
+  pushTarget(FORM),
   // Before templates and pages, which can reference them (`wp:pattern`).
   pushTarget(PATTERN),
   // Before pages: WordPress refuses a page whose `template` it doesn't know yet.
   {commandId: 'theme:child:push', id: 'template', label: 'templates and parts'},
   // Belong to whichever theme is active, so right after its templates. Theme versions stay out:
   // installing or removing themes is `lps theme push`'s call.
-  {commandId: 'theme:style:push', id: 'theme-style', label: 'Global Styles'},
-  {commandId: 'page:push', id: 'page', label: 'pages'},
+  pushTarget(THEME_STYLE),
+  pushTarget(PAGE),
   pushTarget(MENU),
-  {commandId: 'option:push', id: 'option', label: 'options'},
+  pushTarget(OPTION),
   pushTarget(SNIPPET),
 ]
 

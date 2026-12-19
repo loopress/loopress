@@ -10,6 +10,7 @@ import {planRefusals, type PushChange, PushCommand} from '../../lib/push-command
 import {putOrCreate} from '../../lib/put-or-create.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
+import {FORM} from '../../resources/form/descriptor.js'
 import {
   FORM_ENDPOINT,
   formatStrippedStrings,
@@ -18,9 +19,10 @@ import {
   getFormTitle,
   type RemoteForm,
   strippedStrings,
-} from '../../utils/form-format.js'
+} from '../../resources/form/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
+import {resolveResourceDir} from '../../utils/resource-dirs.js'
 import {toSlug} from '../../utils/to-slug.js'
 
 type FormFile = {data: Record<string, unknown>; filePath: string}
@@ -61,7 +63,7 @@ export default class Push extends PushCommand {
   async run(): Promise<FormPushResult> {
     const {args, flags} = await this.parse(Push)
     const {url} = this.siteConfig
-    const path = this.resolveFormPath(args.path)
+    const path = resolveResourceDir(FORM.id, this.localConfig, args.path)
     this.allowNotifications = flags['allow-notifications']
 
     this.log(`Pushing forms to ${url}`)

@@ -1,5 +1,5 @@
 import {LoopressCommand} from '../../lib/base.js'
-import {PAGES_ENDPOINT, type RemotePage} from '../../utils/page-format.js'
+import {PAGES_ENDPOINT, type RemotePage} from '../../resources/page/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class List extends LoopressCommand {

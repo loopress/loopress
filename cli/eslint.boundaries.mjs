@@ -20,7 +20,7 @@ const GROUPS = {
     // Per-resource modules still in lib/: the app, the child theme, the Composer lock (composer,
     // plugin, theme version).
     ...lib('app-build', 'app-manifest', 'app-snapshot', 'child-theme-snapshot', 'lockfile-rollback'),
-    ...utils('acf-format', 'api-namespace', 'block-format', 'broken-urls', 'composer', 'form-format', 'option-format', 'page-format', 'plugin-sync', 'plugins', 'template-format', 'theme-css', 'theme-styles-format', 'themes', 'wporg'),
+    ...utils('api-namespace', 'broken-urls', 'composer', 'plugin-sync', 'plugins', 'template-format', 'theme-css', 'themes', 'wporg'),
   ],
   // The generic use cases: pure plans over states.
   core: ['src/core/*.ts'],
@@ -37,7 +37,7 @@ const GROUPS = {
   state: lib('diff-state', 'json-state', 'last-seen', 'local-changes', 'resource-state-provider', 'site-snapshots', 'snapshot-store'),
   files: [
     ...lib('composer-install', 'exclude', 'executable', 'file-tree', 'find-orphaned-files', 'hook-warnings', 'load-files', 'readdir-tolerant', 'snapshot-files', 'validate-files', 'write-json-file'),
-    ...utils('loopress-config', 'resource-dirs'),
+    ...utils('html-files', 'loopress-config', 'resource-dirs'),
   ],
   ui: lib('browser-launch', 'local-callback-server', 'open-browser', 'spinner', 'tty-table'),
   utils: [...lib('ci', 'json-contract', 'narrow'), ...utils('php-top-level', 'pluralize', 'rename-retry', 'to-slug', 'version')],
@@ -74,7 +74,7 @@ const forbidden = (target, allowed) =>
 const zones = Object.entries(ALLOWED).flatMap(([target, allowed]) => forbidden(target, allowed))
 
 // A resource never imports another one.
-const DESCRIBED = ['declared-type', 'menu', 'php-files', 'snippet']
+const DESCRIBED = ['acf', 'block', 'declared-type', 'form', 'menu', 'option', 'page', 'php-files', 'snippet', 'theme-style']
 for (const id of DESCRIBED) {
   zones.push({
     from: DESCRIBED.filter((other) => other !== id).map((other) => `src/resources/${other}`),

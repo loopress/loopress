@@ -93,7 +93,7 @@ describe('content copy', () => {
     const {cmd, local} = make(['production'])
     const dir = mkdtempSync(join(tmpdir(), 'lps-copy-'))
     writeFileSync(join(dir, 'site_logo.json'), '{}')
-    ;(cmd as unknown as {resolveOptionsPath: () => string}).resolveOptionsPath = () => dir
+    ;(cmd as unknown as {localConfig: Record<string, unknown>}).localConfig = {optionDir: '.', rootDir: dir}
 
     await cmd.run()
 
@@ -418,7 +418,7 @@ describe('content copy', () => {
       const {cmd, local} = make(['production'])
       const dir = mkdtempSync(join(tmpdir(), 'lps-copy-'))
       writeFileSync(join(dir, 'site_icon.json'), '{}')
-      ;(cmd as unknown as {resolveOptionsPath: () => string}).resolveOptionsPath = () => dir
+      ;(cmd as unknown as {localConfig: Record<string, unknown>}).localConfig = {optionDir: '.', rootDir: dir}
 
       await cmd.run()
 

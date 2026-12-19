@@ -5,7 +5,9 @@ import {join} from 'node:path'
 import {errorCode, isRecord} from '../../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../../lib/push-command.js'
 import {getResourceStateProvider, type ResourceStateProvider} from '../../../lib/resource-state.js'
-import {canonicalGlobalStyles, getActiveThemeGlobalStyles, globalStylesEndpoint, globalStylesFileProblem, themeStylesFileName} from '../../../utils/theme-styles-format.js'
+import {THEME_STYLE} from '../../../resources/theme-style/descriptor.js'
+import {canonicalGlobalStyles, getActiveThemeGlobalStyles, globalStylesEndpoint, globalStylesFileProblem, themeStylesFileName} from '../../../resources/theme-style/format.js'
+import {resolveResourceDir} from '../../../utils/resource-dirs.js'
 
 type ThemeStylePushResult = {changes?: PushChange[]; file: string; status: 'dry-run' | 'success'}
 
@@ -27,7 +29,7 @@ export default class Push extends PushCommand {
   async run(): Promise<ThemeStylePushResult> {
     const {args} = await this.parse(Push)
     const {url} = this.siteConfig
-    const dir = this.resolveThemeStylesPath(args.path)
+    const dir = resolveResourceDir(THEME_STYLE.id, this.localConfig, args.path)
 
     this.log(`Pushing Global Styles to ${url}`)
 

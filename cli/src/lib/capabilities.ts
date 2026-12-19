@@ -1,6 +1,6 @@
 import type {ResourceDirKind} from '../utils/resource-dirs.js'
 
-import {HOOK, PATTERN, ROUTE, SNIPPET} from '../resources/index.js'
+import {ACF, BLOCK, FORM, HOOK, PAGE, PATTERN, ROUTE, SNIPPET, THEME_STYLE} from '../resources/index.js'
 import {isNotFoundError, type WpClient} from './wp-client.js'
 
 // What `GET loopress/v1/capabilities` answers (the plugin's CapabilitiesController). Read before
@@ -99,14 +99,14 @@ function missingAcf(version: null | string | undefined): MissingIntegration {
 // argument of needsModule/missingModule is the capability name the plugin returns in the site's
 // `resources` list (`hooks`, `snippets`...), a contract with installed sites: never rename it. Every other kind needs nothing from it.
 const INTEGRATION_CHECKS: Partial<Record<ResourceDirKind, IntegrationCheck>> = {
-  acf: ({integrations}) => (integrations.acf ? undefined : missingAcf(integrations.acfVersion)),
+  [ACF.id]: ({integrations}) => (integrations.acf ? undefined : missingAcf(integrations.acfVersion)),
   route: needsModule('api', 'REST routes'),
-  block: needsModule('blocks', 'dynamic blocks'),
+  [BLOCK.id]: needsModule('blocks', 'dynamic blocks'),
   blockCss: needsModule('pages', 'templates and parts'),
   css: needsModule('pages', 'templates and parts'),
-  form: ({integrations}) => (integrations.form ? undefined : {plugins: ['wpforms-lite'], reason: 'no supported form plugin is active'}),
+  [FORM.id]: ({integrations}) => (integrations.form ? undefined : {plugins: ['wpforms-lite'], reason: 'no supported form plugin is active'}),
   hook: needsModule('hooks', 'hooks'),
-  page: needsModule('pages', 'pages'),
+  [PAGE.id]: needsModule('pages', 'pages'),
   part: needsModule('pages', 'templates and parts'),
   pattern: needsModule('pages', 'block patterns'),
   snippet(capabilities) {
@@ -117,7 +117,7 @@ const INTEGRATION_CHECKS: Partial<Record<ResourceDirKind, IntegrationCheck>> = {
       : {plugins: ['code-snippets', 'insert-headers-and-footers'], reason: 'no supported snippet plugin is active'}
   },
   template: needsModule('pages', 'templates and parts'),
-  'theme-style': ({theme}) => (theme.isBlock ? undefined : {reason: `the active theme "${theme.active}" is a classic theme`}),
+  [THEME_STYLE.id]: ({theme}) => (theme.isBlock ? undefined : {reason: `the active theme "${theme.active}" is a classic theme`}),
 }
 
 // Why the site can't hold this kind of resource, or undefined when it can (or the kind needs
@@ -146,7 +146,7 @@ export function integrationFix(missing: MissingIntegration, declared: string[]):
 // The command topics that act on one kind of resource the site may be unable to hold
 // (`lps hook push`, `lps acf list`...), so they can say so instead of surfacing the 404. `publish`
 // goes through the console, not the site. `scf` is the alias of `acf`.
-const TOPIC_KINDS: Record<string, ResourceDirKind> = {acf: 'acf', block: 'block', form: 'form', [HOOK.id]: HOOK.id, page: 'page', [PATTERN.id]: PATTERN.id, [ROUTE.id]: ROUTE.id, scf: 'acf', [SNIPPET.id]: SNIPPET.id}
+const TOPIC_KINDS: Record<string, ResourceDirKind> = {[ACF.id]: ACF.id, [BLOCK.id]: BLOCK.id, [FORM.id]: FORM.id, [HOOK.id]: HOOK.id, [PAGE.id]: PAGE.id, [PATTERN.id]: PATTERN.id, [ROUTE.id]: ROUTE.id, scf: ACF.id, [SNIPPET.id]: SNIPPET.id}
 
 export function commandResourceKind(commandId: string | undefined): ResourceDirKind | undefined {
   const [topic, action] = (commandId ?? '').split(':', 2)

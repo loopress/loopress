@@ -3,25 +3,25 @@ import {join, resolve} from 'node:path'
 
 import type {LoopressLocalConfig} from './loopress-config.js'
 
-import {CPT, HOOK, MENU, META, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY} from '../resources/index.js'
+import {ACF, BLOCK, CPT, FORM, HOOK, MENU, META, OPTION, PAGE, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY, THEME_STYLE} from '../resources/index.js'
 
 // The kind of each resource is its id (`snippet`, `theme-style`...), except `blockCss`: it has no id
 // of its own, it belongs to `css` (a block's stylesheet in the theme).
 // The default subdirectory for each file-backed resource, relative to rootDir. Used whenever
 // loopress.json has no `<kind>Dir` key, which is the case for a fresh `lps init`.
 export const RESOURCE_DIR_DEFAULTS = {
-  acf: 'acf',
+  [ACF.id]: ACF.directory.default,
   app: 'apps',
-  block: 'blocks',
+  [BLOCK.id]: BLOCK.directory.default,
   blockCss: 'theme/blocks',
   [CPT.id]: CPT.directory.default,
   css: 'theme/css',
-  form: 'forms',
+  [FORM.id]: FORM.directory.default,
   [HOOK.id]: HOOK.directory.default,
   [MENU.id]: MENU.directory.default,
   [META.id]: META.directory.default,
-  option: 'options',
-  page: 'pages',
+  [OPTION.id]: OPTION.directory.default,
+  [PAGE.id]: PAGE.directory.default,
   part: 'theme/parts',
   [PATTERN.id]: PATTERN.directory.default,
   [ROLE.id]: ROLE.directory.default,
@@ -29,7 +29,7 @@ export const RESOURCE_DIR_DEFAULTS = {
   [SNIPPET.id]: SNIPPET.directory.default,
   [TAXONOMY.id]: TAXONOMY.directory.default,
   template: 'theme/templates',
-  'theme-style': 'theme',
+  [THEME_STYLE.id]: THEME_STYLE.directory.default,
 } as const
 
 export type ResourceDirKind = keyof typeof RESOURCE_DIR_DEFAULTS
@@ -42,18 +42,18 @@ function isResourceDirKind(key: string): key is ResourceDirKind {
 export const RESOURCE_DIR_KINDS: ResourceDirKind[] = Object.keys(RESOURCE_DIR_DEFAULTS).filter((key) => isResourceDirKind(key))
 
 const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
-  acf: 'acfDir',
+  [ACF.id]: ACF.directory.configKey,
   app: 'appDir',
-  block: 'blockDir',
+  [BLOCK.id]: BLOCK.directory.configKey,
   blockCss: 'blockCssDir',
   [CPT.id]: CPT.directory.configKey,
   css: 'cssDir',
-  form: 'formDir',
+  [FORM.id]: FORM.directory.configKey,
   [HOOK.id]: HOOK.directory.configKey,
   [MENU.id]: MENU.directory.configKey,
   [META.id]: META.directory.configKey,
-  option: 'optionDir',
-  page: 'pageDir',
+  [OPTION.id]: OPTION.directory.configKey,
+  [PAGE.id]: PAGE.directory.configKey,
   part: 'partDir',
   [PATTERN.id]: PATTERN.directory.configKey,
   [ROLE.id]: ROLE.directory.configKey,
@@ -61,7 +61,7 @@ const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   [SNIPPET.id]: SNIPPET.directory.configKey,
   [TAXONOMY.id]: TAXONOMY.directory.configKey,
   template: 'templateDir',
-  'theme-style': 'themeStyleDir',
+  [THEME_STYLE.id]: THEME_STYLE.directory.configKey,
 }
 
 const warned = new Set<string>()

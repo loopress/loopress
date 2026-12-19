@@ -5,7 +5,7 @@ import {readdir} from 'node:fs/promises'
 import {extname, join, relative, resolve, sep} from 'node:path'
 import {z} from 'zod'
 
-import type {PageProblem} from './page-format.js'
+import type {PageProblem} from './html-files.js'
 
 import {errorCode} from '../lib/narrow.js'
 

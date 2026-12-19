@@ -1,5 +1,5 @@
 import {LoopressCommand} from '../../lib/base.js'
-import {FORM_ENDPOINT, getFormId, getFormTitle} from '../../utils/form-format.js'
+import {FORM_ENDPOINT, getFormId, getFormTitle} from '../../resources/form/format.js'
 
 export default class List extends LoopressCommand {
   static override description = 'List forms currently on WordPress'

@@ -4,10 +4,10 @@ import {LoopressCommand} from '../lib/base.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../lib/capabilities.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
 import {errorMessage} from '../lib/narrow.js'
+import {globalStylesSkipNote} from '../resources/theme-style/format.js'
 import {serializeLocalConfig} from '../utils/loopress-config.js'
 import {pluralize} from '../utils/pluralize.js'
 import {projectUses, resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
-import {globalStylesSkipNote} from '../utils/theme-styles-format.js'
 
 // `supportsYes` marks the commands that prompt before deleting orphaned local files and so
 // accept `--yes` to skip it. `composer:pull` and `plugin:pull` never delete anything and do

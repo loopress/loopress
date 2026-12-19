@@ -2,6 +2,7 @@ import {Args} from '@oclif/core'
 
 import type {CommandClass} from './php-files-command.js'
 
+import {optionEndpoint} from '../resources/option/format.js'
 import {type BrokenUrl, brokenUrlWarning, changedRewriteUrls, permalinkFront} from '../utils/broken-urls.js'
 import {
   type DeclaredArgs,
@@ -13,7 +14,6 @@ import {
   type RegisteredItem,
   type RemoteDeclaredType,
 } from '../utils/declared-type-format.js'
-import {optionEndpoint} from '../utils/option-format.js'
 import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {LoopressCommand} from './base.js'

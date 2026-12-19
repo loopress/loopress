@@ -7,8 +7,8 @@ import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget} from '../li
 import {parseSelectionFlag, RESOURCE_IDS, selectionFlags, selectResources} from '../lib/resource-selection.js'
 import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../lib/resource-state.js'
 import {SITE_REQUEST_CONCURRENCY, type WpClient} from '../lib/wp-client.js'
+import {globalStylesFiles} from '../resources/theme-style/format.js'
 import {projectUses, resolveResourceDir} from '../utils/resource-dirs.js'
-import {globalStylesFiles} from '../utils/theme-styles-format.js'
 
 // Everything `lps diff` can compare, in report order: the push order, RESOURCE_IDS. Composer isn't
 // a directory-backed provider (see resource-state.ts), it is named here explicitly.

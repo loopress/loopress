@@ -5,8 +5,10 @@ import {errorMessage} from '../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {type LocalOption, optionEndpoint, parseLocalOption, partitionByReadonly, type RemoteOption} from '../../utils/option-format.js'
+import {OPTION} from '../../resources/option/descriptor.js'
+import {type LocalOption, optionEndpoint, parseLocalOption, partitionByReadonly, type RemoteOption} from '../../resources/option/format.js'
 import {pluralize} from '../../utils/pluralize.js'
+import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type PushResult = {
   changes?: PushChange[]
@@ -33,7 +35,7 @@ export default class Push extends PushCommand {
 
   async run(): Promise<PushResult> {
     const {args} = await this.parse(Push)
-    const dir = this.resolveOptionsPath(args.path)
+    const dir = resolveResourceDir(OPTION.id, this.localConfig, args.path)
     const {url} = this.siteConfig
 
     this.log(`Pushing tracked options to ${url}`)

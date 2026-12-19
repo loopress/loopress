@@ -6,7 +6,7 @@ import {LoopressCommand} from '../../lib/base.js'
 import {readdirTolerant} from '../../lib/readdir-tolerant.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isApplicative404} from '../../lib/wp-client.js'
-import {BLOCK_SLUG, BLOCKS_ENDPOINT} from '../../utils/block-format.js'
+import {BLOCK_SLUG, BLOCKS_ENDPOINT} from '../../resources/block/format.js'
 import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type RmResult = {

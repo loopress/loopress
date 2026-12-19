@@ -10,8 +10,10 @@ import {LoopressCommand} from '../../lib/base.js'
 import {loadFiles} from '../../lib/load-files.js'
 import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../lib/wp-client.js'
 import {asRecord, jsonFileContent} from '../../lib/write-json-file.js'
-import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption, toLocalOption} from '../../utils/option-format.js'
+import {OPTION} from '../../resources/option/descriptor.js'
+import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption, toLocalOption} from '../../resources/option/format.js'
 import {pluralize} from '../../utils/pluralize.js'
+import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 export default class Pull extends LoopressCommand {
   static override args = {
@@ -31,7 +33,7 @@ export default class Pull extends LoopressCommand {
 
   async run(): Promise<LocalOption[]> {
     const {args} = await this.parse(Pull)
-    const dir = this.resolveOptionsPath(args.path)
+    const dir = resolveResourceDir(OPTION.id, this.localConfig, args.path)
     const {url} = this.siteConfig
 
     this.log(`Pulling tracked options from ${url}`)

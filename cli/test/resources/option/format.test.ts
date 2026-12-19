@@ -9,7 +9,7 @@ import {
   parseLocalOption,
   partitionByReadonly,
   READONLY_BY_DEFAULT_OPTION_NAMES,
-} from '../../src/utils/option-format.js'
+} from '../../../src/resources/option/format.js'
 
 describe('option-format', () => {
   it('builds the option endpoint, encoding the name', () => {

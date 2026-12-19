@@ -3,7 +3,7 @@ import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {SITE_REQUEST_CONCURRENCY} from '../../lib/wp-client.js'
-import {ACF_OBJECT_TYPES, acfEndpoint, getAcfKey} from '../../utils/acf-format.js'
+import {ACF_OBJECT_TYPES, acfEndpoint, getAcfKey} from '../../resources/acf/format.js'
 
 export default class List extends LoopressCommand {
   static override aliases = ['scf:list']

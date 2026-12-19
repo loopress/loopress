@@ -2,8 +2,10 @@ import {Args} from '@oclif/core'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
-import {FORM_ENDPOINT, getFormId, getFormTitle} from '../../utils/form-format.js'
+import {FORM} from '../../resources/form/descriptor.js'
+import {FORM_ENDPOINT, getFormId, getFormTitle} from '../../resources/form/format.js'
 import {pluralize} from '../../utils/pluralize.js'
+import {resolveResourceDir} from '../../utils/resource-dirs.js'
 import {toSlug} from '../../utils/to-slug.js'
 
 type FormPullResult = {kept: string[]; orphans: string[]; path: string; skipped: number; status: 'dry-run' | 'success'}
@@ -25,7 +27,7 @@ export default class Pull extends LoopressCommand {
   async run(): Promise<FormPullResult> {
     const {args} = await this.parse(Pull)
     const {url} = this.siteConfig
-    const path = this.resolveFormPath(args.path)
+    const path = resolveResourceDir(FORM.id, this.localConfig, args.path)
 
     this.log(`Pulling forms from ${url}`)
     this.log(`Forms path: ${path}`)
@@ -43,7 +45,7 @@ export default class Pull extends LoopressCommand {
       dryRunMessage: `Would pull ${pluralize(withId.length, 'form')} to ${path}`,
       files({form, id}) {
         const title = getFormTitle(form)
-        // `revision` is server bookkeeping (see RemoteForm in form-format.ts), never part of
+        // `revision` is server bookkeeping (see RemoteForm in resources/form/format.ts), never part of
         // the tracked configuration: never persisted locally.
         const local = Object.fromEntries(Object.entries(form).filter(([key]) => key !== 'revision'))
         return [{content: JSON.stringify(local, null, 2) + '\n', path: `${id}-${toSlug(title, 'untitled')}.json`}]

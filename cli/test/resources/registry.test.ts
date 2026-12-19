@@ -14,17 +14,11 @@ import {resolveResourceDir, RESOURCE_DIR_DEFAULTS} from '../../src/utils/resourc
 // The resources whose registry entries are still written by hand. Shrinks to empty as each one
 // gets a descriptor: a new resource must land in one list or the other, or the test below fails.
 const NOT_YET_DESCRIBED = [
-  'acf',
-  'block',
   'composer',
   'css',
-  'form',
-  'option',
-  'page',
   'part',
   'plugin',
   'template',
-  'theme-style',
 ]
 
 const COMMANDS = join(dirname(fileURLToPath(import.meta.url)), '../../src/commands')

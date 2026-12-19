@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {LoopressCommand} from '../../lib/base.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isApplicative404} from '../../lib/wp-client.js'
-import {PAGE_SLUG_PATTERN, PAGES_ENDPOINT, type RemotePage} from '../../utils/page-format.js'
+import {PAGE_SLUG_PATTERN, PAGES_ENDPOINT, type RemotePage} from '../../resources/page/format.js'
 import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type RmResult = {removed: boolean; slug: string; status: 'aborted' | 'dry-run' | 'success'}

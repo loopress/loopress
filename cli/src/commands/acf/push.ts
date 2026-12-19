@@ -7,8 +7,10 @@ import {errorMessage, isRecord} from '../../lib/narrow.js'
 import {type PushChange, PushCommand} from '../../lib/push-command.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {ACF_OBJECT_TYPES, acfEndpoint, acfFieldChanges, acfObjectEndpoint, type AcfObjectType, getAcfKey} from '../../utils/acf-format.js'
+import {ACF} from '../../resources/acf/descriptor.js'
+import {ACF_OBJECT_TYPES, acfEndpoint, acfFieldChanges, acfObjectEndpoint, type AcfObjectType, getAcfKey} from '../../resources/acf/format.js'
 import {pluralize} from '../../utils/pluralize.js'
+import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 // A changed field group also names its fields that the push adds, removes or changes.
 type AcfChange = PushChange & {fields?: ReturnType<typeof acfFieldChanges>}
@@ -33,7 +35,7 @@ export default class Push extends PushCommand {
   async run(): Promise<AcfPushResult> {
     const {args, flags} = await this.parse(Push)
     const {url} = this.siteConfig
-    const path = this.resolveAcfPath(args.path)
+    const path = resolveResourceDir(ACF.id, this.localConfig, args.path)
     const types = flags.type && flags.type.length > 0 ? flags.type : [...ACF_OBJECT_TYPES]
 
     this.log(`Pushing ACF configuration to ${url}`)

@@ -6,16 +6,12 @@ import {configManager} from '../config/project-config.manager.js'
 import {RESOURCE_BEHAVIORS} from '../resources/behaviors.js'
 import {pinProblem} from '../types/plugin.js'
 import {apiNamespaceProblem} from '../utils/api-namespace.js'
-import {readLocalBlocks} from '../utils/block-format.js'
 import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
-import {parseLocalOption} from '../utils/option-format.js'
-import {readLocalPages} from '../utils/page-format.js'
 import {configuredResourceDir, resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
 import {readLocalTemplates} from '../utils/template-format.js'
-import {globalStylesFileProblem, THEME_STYLES_FILE_SUFFIX} from '../utils/theme-styles-format.js'
 import {globToRegExp, matchesAny} from './exclude.js'
 import {errorCode, errorMessage, isRecord} from './narrow.js'
-import {checkJsonDir, fileProblem, JSON_OBJECT, type Problem} from './validate-files.js'
+import {JSON_OBJECT, type Problem} from './validate-files.js'
 
 export type {Problem} from './validate-files.js'
 
@@ -28,22 +24,22 @@ export type ValidateResult = {
 }
 
 const DEFAULT_DIR = {
-  acfDir: 'acf',
+  acfDir: RESOURCE_DIR_DEFAULTS.acf,
   blockDir: RESOURCE_DIR_DEFAULTS.block,
   cptDir: RESOURCE_DIR_DEFAULTS.cpt,
-  formDir: 'forms',
+  formDir: RESOURCE_DIR_DEFAULTS.form,
   hookDir: RESOURCE_DIR_DEFAULTS.hook,
   menuDir: RESOURCE_DIR_DEFAULTS.menu,
   metaDir: RESOURCE_DIR_DEFAULTS.meta,
-  optionDir: 'options',
-  pageDir: 'pages',
+  optionDir: RESOURCE_DIR_DEFAULTS.option,
+  pageDir: RESOURCE_DIR_DEFAULTS.page,
   partDir: RESOURCE_DIR_DEFAULTS.part,
   patternDir: RESOURCE_DIR_DEFAULTS.pattern,
   roleDir: RESOURCE_DIR_DEFAULTS.role,
   snippetDir: RESOURCE_DIR_DEFAULTS.snippet,
   taxonomyDir: RESOURCE_DIR_DEFAULTS.taxonomy,
   templateDir: RESOURCE_DIR_DEFAULTS.template,
-  themeStyleDir: 'theme',
+  themeStyleDir: RESOURCE_DIR_DEFAULTS['theme-style'],
 }
 
 // Inspects the local tracked files under `cwd` without contacting WordPress: JSON files parse
@@ -71,36 +67,25 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   checked += await RESOURCE_BEHAVIORS.taxonomy.validate(resolve('taxonomyDir'), problems)
   checked += await RESOURCE_BEHAVIORS.meta.validate(resolve('metaDir'), problems)
   checked += await RESOURCE_BEHAVIORS.role.validate(resolve('roleDir'), problems)
-  checked += await checkJsonDir(resolve('acfDir'), problems)
+  checked += await RESOURCE_BEHAVIORS.acf.validate(resolve('acfDir'), problems)
   checked += await RESOURCE_BEHAVIORS.route.validate(join(cwd, rootDir, resolveRouteDir(localConfig, rootDir, cwd)), problems)
   checked += await RESOURCE_BEHAVIORS.hook.validate(resolve('hookDir'), problems)
 
-  const blocks = await readLocalBlocks(resolve('blockDir'))
-  checked += blocks.blocks.length
-  problems.push(...blocks.problems)
-
-  checked += await checkJsonDir(resolve('formDir'), problems)
+  checked += await RESOURCE_BEHAVIORS.block.validate(resolve('blockDir'), problems)
+  checked += await RESOURCE_BEHAVIORS.form.validate(resolve('formDir'), problems)
   checked += await RESOURCE_BEHAVIORS.pattern.validate(resolve('patternDir'), problems)
 
   const templates = await readLocalTemplates(resolve('templateDir'), resolve('partDir'))
   checked += templates.templates.length + templates.parts.length + templates.problems.length
   problems.push(...templates.problems)
 
-  checked += await checkJsonDir(resolve('themeStyleDir'), problems, (raw, filePath) => {
-    if (!filePath.endsWith(THEME_STYLES_FILE_SUFFIX)) return
-    const problem = fileProblem(globalStylesFileProblem, raw)
-    if (problem !== null) throw new Error(problem)
-  })
+  checked += await RESOURCE_BEHAVIORS['theme-style'].validate(resolve('themeStyleDir'), problems)
 
-  const pages = await readLocalPages(resolve('pageDir'))
-  checked += pages.pages.length + pages.problems.length
-  problems.push(...pages.problems)
+  checked += await RESOURCE_BEHAVIORS.page.validate(resolve('pageDir'), problems)
 
   checked += await RESOURCE_BEHAVIORS.menu.validate(resolve('menuDir'), problems)
 
-  // Same reader `option push` uses: a file missing "name", "autoload" or "value" is skipped
-  // there with a warning, so it's a problem here.
-  checked += await checkJsonDir(resolve('optionDir'), problems, parseLocalOption)
+  checked += await RESOURCE_BEHAVIORS.option.validate(resolve('optionDir'), problems)
   checked += await RESOURCE_BEHAVIORS.snippet.validate(resolve('snippetDir'), problems)
 
   const warnings = await checkExcludes(localConfig, join(cwd, rootDir), problems)
