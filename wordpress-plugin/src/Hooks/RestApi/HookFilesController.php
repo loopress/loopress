@@ -7,8 +7,8 @@ namespace Loopress\Hooks\RestApi;
 use Loopress\Hooks\Infrastructure\HookAttributeScanner;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Hooks\Infrastructure\SecurityHooks;
-use Loopress\Infrastructure\AbstractFilesController;
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\AbstractFilesController;
+use Loopress\Shared\Narrow;
 
 /**
  * Management endpoint used by `lps hook push`/`pull`/`list`. Behaviour lives in

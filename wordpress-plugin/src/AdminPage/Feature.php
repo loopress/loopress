@@ -6,7 +6,6 @@ namespace Loopress\AdminPage;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\AdminPage\Module\AdminPageModule;
 
 /**
  * The Loopress admin screen and its admin bar node.

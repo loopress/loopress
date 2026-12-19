@@ -71,8 +71,8 @@
          given endpoint doesn't read any params. Mirrors the same suppression already
          applied to this directory in psalm.xml (PossiblyUnusedParam). -->
     <rule ref="Generic.CodeAnalysis.UnusedFunctionParameter">
-        <exclude-pattern>src/Acf/RestApi/*</exclude-pattern>
-        <exclude-pattern>src/Snippets/RestApi/*</exclude-pattern>
+        <exclude-pattern>src/Acf/AcfController.php</exclude-pattern>
+        <exclude-pattern>src/Snippets/SnippetController.php</exclude-pattern>
         <!-- AppShortcode::render()'s trailing $content and $tag complete the do_shortcode
              callback contract; this shortcode reads neither. Mirrors psalm.xml. -->
         <exclude-pattern>src/Apps/Frontend/AppShortcode.php</exclude-pattern>
@@ -80,7 +80,7 @@
              format argument), even where a given method doesn't need every parameter. -->
         <exclude-pattern>tests/Stubs/*</exclude-pattern>
         <!-- These fixtures' permission() mirrors the real api/ route file contract
-             (permission(WP_REST_Request $request): bool), same reasoning as the RestApi/*
+             (permission(WP_REST_Request $request): bool), same reasoning as the controller
              excludes above, just for user-authored api/ files instead of this plugin's own. -->
         <exclude-pattern>tests/Unit/Api/RestApi/RouteLoaderTestFixture*</exclude-pattern>
     </rule>

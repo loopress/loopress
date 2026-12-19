@@ -6,7 +6,6 @@ namespace Loopress\Acf;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Acf\Module\AcfModule;
 
 /**
  * ACF field groups as JSON files (`lps acf`).

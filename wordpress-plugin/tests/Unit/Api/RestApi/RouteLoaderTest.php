@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Api\RestApi;
 
-use Loopress\Infrastructure\Narrow;
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\ApiNamespace;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Api\RestApi\RouteLoader;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
+use Loopress\Shared\Narrow;
+use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use WP_REST_Request;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 // A global-namespace class (see TestLoaderCollisionFixtureClass.php), can't be PSR-4
 // autoloaded: required explicitly so it already exists by the time

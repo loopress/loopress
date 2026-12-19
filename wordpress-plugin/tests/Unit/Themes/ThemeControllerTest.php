@@ -6,9 +6,9 @@ namespace Loopress\Tests\Unit\Themes;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Loopress\Themes\RestApi\ThemeController;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Stubs\UserGlobalStyles;
+use Loopress\Themes\ThemeController;
 use PHPUnit\Framework\TestCase;
 
 class ThemeControllerTest extends TestCase

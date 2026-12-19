@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Loopress\Options\Service;
 
-use Loopress\Infrastructure\PostByPath;
 use Loopress\Options\Exception\UnresolvedOptionReferenceException;
+use Loopress\Shared\PostByPath;
 
 /**
  * Post IDs stored inside an option (EDD's `edd_settings.purchase_page`, WooCommerce's

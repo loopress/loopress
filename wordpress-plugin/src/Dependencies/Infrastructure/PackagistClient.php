@@ -6,7 +6,7 @@ namespace Loopress\Dependencies\Infrastructure;
 
 use Composer\Semver\Semver;
 use Loopress\Dependencies\Exception\ComposerException;
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 use Nyholm\Psr7\Request;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;

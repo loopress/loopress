@@ -6,7 +6,6 @@ namespace Loopress\Settings;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Settings\Module\SettingsModule;
 
 /**
  * Entry point of the "reset all Loopress settings" feature: one button in the frontend

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Apps\Infrastructure;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 /**
  * The `loopress_apps` option: the source of truth for what the front end should mount, kept

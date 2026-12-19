@@ -6,7 +6,6 @@ namespace Loopress\RestCache;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\RestCache\Module\RestCacheModule;
 
 /**
  * Keeps page caches off the Loopress REST routes.

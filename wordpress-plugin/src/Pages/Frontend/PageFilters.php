@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Loopress\Pages\Frontend;
 
-use Loopress\Infrastructure\Narrow;
 use Loopress\Pages\ManagedPage;
+use Loopress\Shared\Narrow;
 use WP_Post;
 
 /**

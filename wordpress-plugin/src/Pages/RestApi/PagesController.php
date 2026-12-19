@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Pages\RestApi;
 
-use Loopress\Infrastructure\AbstractFilesDirectory;
-use Loopress\Infrastructure\Filters;
-use Loopress\Infrastructure\Narrow;
-use Loopress\Pages\Exception\PageNotFoundException;
 use Loopress\Pages\ManagedPage;
-use Loopress\RestApi\RequiresManageOptionsCapability;
+use Loopress\Pages\PageNotFoundException;
+use Loopress\Shared\AbstractFilesDirectory;
+use Loopress\Shared\Filters;
+use Loopress\Shared\Narrow;
+use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;

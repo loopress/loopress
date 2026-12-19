@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Loopress\PostTypes\Service;
 
-use Loopress\Infrastructure\Narrow;
-use Loopress\PostTypes\Exception\InvalidDeclarationException;
+use Loopress\PostTypes\InvalidDeclarationException;
+use Loopress\Shared\Narrow;
 use WP_Role;
 use WP_Roles;
 

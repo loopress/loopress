@@ -6,11 +6,12 @@ namespace Loopress\Tests\Unit\Options\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Loopress\Infrastructure\StaleRevisionException;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
 use Loopress\Options\Exception\UnsupportedOptionValueException;
+use Loopress\Options\Service\OptionOwnerGuesser;
 use Loopress\Options\Service\OptionsService;
+use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Stubs\FakeOptionsWpdb;
 use PHPUnit\Framework\TestCase;
 
@@ -30,7 +31,7 @@ class OptionsServiceTest extends TestCase
         // WordPress load; a plain json_encode() delegate is exactly what it does for the
         // JSON-safe values assertJsonSafe() already guarantees reach this point.
         Functions\when('wp_json_encode')->alias(static fn (mixed $value): string|false => json_encode($value));
-        $this->service = new OptionsService();
+        $this->service = new OptionsService(new OptionOwnerGuesser());
         $this->wpdb    = new FakeOptionsWpdb();
         $GLOBALS['wpdb'] = $this->wpdb;
     }

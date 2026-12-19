@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Update\RestApi;
 
-use Loopress\RestApi\RequiresManageOptionsCapability;
+use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use WP_REST_Response;
 

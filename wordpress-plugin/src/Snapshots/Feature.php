@@ -6,7 +6,6 @@ namespace Loopress\Snapshots;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Snapshots\Module\SnapshotsModule;
 
 /**
  * Snapshots the CLI takes around a push, read back for a rollback and the outside-edit guard.

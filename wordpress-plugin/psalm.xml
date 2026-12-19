@@ -55,14 +55,14 @@
         </MixedArgumentTypeCoercion>
         <UnusedParam>
             <errorLevel type="suppress">
-                <directory name="src/Acf/RestApi" />
-                <directory name="src/Dependencies/RestApi" />
+                <file name="src/Acf/AcfController.php" />
+                <file name="src/Dependencies/ComposerController.php" />
                 <directory name="src/Update/RestApi" />
-                <directory name="src/Snippets/RestApi" />
-                <directory name="src/Form/RestApi" />
+                <file name="src/Snippets/SnippetController.php" />
+                <file name="src/Form/FormController.php" />
                 <!-- list_options() keeps $request for the register_rest_route() callback contract
                      even though its only remaining use (the removed ?quick_source flag) is gone. -->
-                <directory name="src/Options/RestApi" />
+                <file name="src/Options/OptionsController.php" />
                 <!-- $result in RouteLoader::applyHeaders() is part of the rest_pre_serve_request
                      filter signature (served, result, request, server), unused here but required
                      to keep positional args aligned with the ones actually needed. -->
@@ -71,7 +71,7 @@
                      signature; this shortcode reads neither. -->
                 <directory name="src/Apps/Frontend" />
                 <!-- BlockLoader::filterAssetUrl()'s $path completes the plugins_url filter signature. -->
-                <directory name="src/Blocks/Frontend" />
+                <file name="src/Blocks/BlockLoader.php" />
                 <!-- PageFilters::blockEditing()'s $userId completes the map_meta_cap signature. -->
                 <directory name="src/Pages/Frontend" />
             </errorLevel>
@@ -80,7 +80,7 @@
         <!-- BlockLoader::render()'s template closure: its params are read by the included render.php. -->
         <UnusedClosureParam>
             <errorLevel type="suppress">
-                <file name="src/Blocks/Frontend/BlockLoader.php" />
+                <file name="src/Blocks/BlockLoader.php" />
             </errorLevel>
         </UnusedClosureParam>
 
@@ -111,19 +111,19 @@
              are real. PHPStan's WordPress extension already types it that way. -->
         <DocblockTypeContradiction>
             <errorLevel type="suppress">
-                <file name="src/Apps/RestApi/AppsController.php" />
-                <file name="src/Content/RestApi/ContentController.php" />
-                <file name="src/Form/RestApi/FormController.php" />
-                <file name="src/Menu/RestApi/MenuController.php" />
-                <file name="src/Options/RestApi/OptionsController.php" />
-                <file name="src/PostTypes/RestApi/DeclaredTypesController.php" />
-                <file name="src/Snapshots/RestApi/SnapshotsController.php" />
+                <file name="src/Apps/AppsController.php" />
+                <file name="src/Content/ContentController.php" />
+                <file name="src/Form/FormController.php" />
+                <file name="src/Menu/MenuController.php" />
+                <file name="src/Options/OptionsController.php" />
+                <file name="src/PostTypes/DeclaredTypesController.php" />
+                <file name="src/Snapshots/SnapshotsController.php" />
             </errorLevel>
         </DocblockTypeContradiction>
         <RedundantConditionGivenDocblockType>
             <errorLevel type="suppress">
-                <file name="src/Content/RestApi/ContentController.php" />
-                <file name="src/Snapshots/RestApi/SnapshotsController.php" />
+                <file name="src/Content/ContentController.php" />
+                <file name="src/Snapshots/SnapshotsController.php" />
             </errorLevel>
         </RedundantConditionGivenDocblockType>
 
@@ -131,27 +131,27 @@
              other class is final. -->
         <ClassMustBeFinal>
             <errorLevel type="suppress">
-                <file name="src/Acf/Service/AcfService.php" />
+                <file name="src/Acf/AcfService.php" />
                 <file name="src/Api/Infrastructure/ApiDirectory.php" />
                 <file name="src/Apps/Infrastructure/AppStore.php" />
                 <file name="src/Apps/Infrastructure/AppsDirectory.php" />
-                <file name="src/Apps/Service/AppsDiagnostics.php" />
+                <file name="src/Apps/AppsDiagnostics.php" />
                 <file name="src/Dependencies/Infrastructure/ComposerRunner.php" />
                 <file name="src/Dependencies/Infrastructure/LoopressEnvironment.php" />
                 <file name="src/Dependencies/Infrastructure/PackagistClient.php" />
                 <file name="src/Dependencies/Service/ComposerService.php" />
-                <file name="src/Form/Service/FormService.php" />
+                <file name="src/Form/FormService.php" />
                 <file name="src/Hooks/Infrastructure/HooksDirectory.php" />
-                <file name="src/Menu/Service/MenuService.php" />
+                <file name="src/Menu/MenuService.php" />
                 <file name="src/Options/Service/OptionsService.php" />
                 <file name="src/PostTypes/Service/PostTypeService.php" />
                 <file name="src/Pushes/PushLog.php" />
                 <file name="src/Snapshots/SnapshotStore.php" />
-                <file name="src/Snippets/Service/SnippetService.php" />
+                <file name="src/Snippets/SnippetService.php" />
                 <file name="src/Update/Infrastructure/GithubReleaseChecker.php" />
                 <file name="src/Update/Infrastructure/UsagePing.php" />
                 <!-- Stubbed in SiteTokenControllerTest. -->
-                <file name="src/SiteReport/Service/ReportPayload.php" />
+                <file name="src/SiteReport/ReportPayload.php" />
             </errorLevel>
         </ClassMustBeFinal>
 
@@ -163,8 +163,8 @@
                 <file name="src/Api/Infrastructure/PermissionScanner.php" />
                 <file name="src/Api/RestApi/RouteLoader.php" />
                 <file name="src/Hooks/Infrastructure/HookAttributeScanner.php" />
-                <file name="src/Infrastructure/FileWriter.php" />
-                <file name="src/Options/Service/OptionsService.php" />
+                <file name="src/Shared/FileWriter.php" />
+                <file name="src/Options/Service/OptionOwnerGuesser.php" />
             </errorLevel>
         </PossiblyUndefinedIntArrayOffset>
         <!-- shortcode_atts() always returns every default key, which PHPStan's WordPress
@@ -179,7 +179,7 @@
              it throws, not its tokens. -->
         <UnusedFunctionCall>
             <errorLevel type="suppress">
-                <file name="src/Infrastructure/AbstractFilesController.php" />
+                <file name="src/Shared/AbstractFilesController.php" />
             </errorLevel>
         </UnusedFunctionCall>
     </issueHandlers>

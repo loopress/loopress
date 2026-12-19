@@ -6,7 +6,6 @@ namespace Loopress\Sentry;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Sentry\Module\SentryModule;
 
 /**
  * Entry point of the error-monitoring feature. Everything under src/Sentry/ ships only in

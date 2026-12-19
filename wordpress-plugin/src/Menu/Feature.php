@@ -6,7 +6,6 @@ namespace Loopress\Menu;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Menu\Module\MenuModule;
 
 /**
  * Navigation menus (`lps menu`).

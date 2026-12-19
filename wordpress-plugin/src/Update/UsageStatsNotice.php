@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Update;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 /**
  * Asks for consent to the usage ping in wp-admin right after activation, instead of leaving it

@@ -6,12 +6,12 @@ namespace Loopress\Tests\Unit\Pages;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Loopress\Pages\Service\PatternService;
-use Loopress\PostTypes\Exception\InvalidDeclarationException;
+use Loopress\Pages\PatternService;
+use Loopress\PostTypes\InvalidDeclarationException;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WP_Block_Patterns_Registry;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 // The shared behaviour (revisions, conflicts, a throwing entry) is covered once, in
 // PostTypeServiceTest; this covers what is specific to patterns.

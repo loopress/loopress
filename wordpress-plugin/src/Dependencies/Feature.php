@@ -8,9 +8,8 @@ use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Dependencies\Infrastructure\PackagistClient;
-use Loopress\Dependencies\Module\ComposerModule;
 use Loopress\Dependencies\Service\ComposerService;
-use Loopress\Infrastructure\WpHttpClient;
+use Loopress\Shared\WpHttpClient;
 
 use function DI\autowire;
 use function DI\factory;

@@ -60,7 +60,7 @@ return RectorConfig::configure()
         RemoveConcatAutocastRector::class,
         // Psalm types an `(object)` array cast as `object`, so a `\stdClass` return type fails
         // MoreSpecificReturnType there.
-        NarrowObjectReturnTypeRector::class => [__DIR__ . '/src/Menu/RestApi/MenuController.php'],
+        NarrowObjectReturnTypeRector::class => [__DIR__ . '/src/Menu/MenuController.php'],
         // Fixtures are read through reflection (attributes, verb methods): an "unused" or
         // empty method there is the whole point of the fixture.
         __DIR__ . '/tests/Unit/*/RestApi/*Fixture*.php',

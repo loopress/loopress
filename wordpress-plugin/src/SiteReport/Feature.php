@@ -6,7 +6,6 @@ namespace Loopress\SiteReport;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\SiteReport\Module\SiteReportModule;
 
 /**
  * Entry point of the site reports feature: with an environment token pasted in the Settings tab, the

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Apps\Frontend;
 
 use Loopress\Apps\Infrastructure\AppStore;
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 /**
  * Turns a committed app record into `wp_enqueue_script`/`wp_enqueue_style` calls. The entry

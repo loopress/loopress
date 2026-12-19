@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit;
 
 use Brain\Monkey\Functions;
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 // Records what a controller's register_routes() hands to register_rest_route(), so a test can
 // assert the routes, their methods, who may call them and how their arguments are validated.

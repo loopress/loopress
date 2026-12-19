@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Stubs;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 // In-memory stand-in for the $wpdb calls SnapshotStore makes: rows kept in an array, the SQL
 // matched by its shape rather than run.

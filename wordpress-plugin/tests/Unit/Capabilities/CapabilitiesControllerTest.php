@@ -7,9 +7,9 @@ namespace Loopress\Tests\Unit\Capabilities;
 use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
-use Loopress\Acf\Service\AcfService;
-use Loopress\Capabilities\RestApi\CapabilitiesController;
-use Loopress\Form\Service\FormService;
+use Loopress\Acf\AcfService;
+use Loopress\Capabilities\CapabilitiesController;
+use Loopress\Form\FormService;
 use PHPUnit\Framework\TestCase;
 
 class CapabilitiesControllerTest extends TestCase

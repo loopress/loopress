@@ -92,4 +92,4 @@ parameters:
 
         # checkSyntax() calls token_get_all() for the ParseError it throws, not its tokens.
         - identifier: function.resultUnused
-          path: src/Infrastructure/AbstractFilesController.php
+          path: src/Shared/AbstractFilesController.php

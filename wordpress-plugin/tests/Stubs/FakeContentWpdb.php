@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Stubs;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 // Stand-in for $wpdb around the content copy: SELECTs answer with the rows a test queued (in
 // call order), every write and delete is recorded so a test can assert what reached the tables.

@@ -9,8 +9,8 @@ use Loopress\Hooks\Attribute\Action;
 use Loopress\Hooks\Attribute\Cron;
 use Loopress\Hooks\Attribute\Filter;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
-use Loopress\Infrastructure\AbstractFileLoader;
-use Loopress\Infrastructure\FileWriter;
+use Loopress\Shared\AbstractFileLoader;
+use Loopress\Shared\FileWriter;
 
 /**
  * Scans wp-content/loopress/hooks/*.php, requires each file, and binds what its class

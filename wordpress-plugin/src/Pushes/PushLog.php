@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Pushes;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 use WP_REST_Request;
 
 /**

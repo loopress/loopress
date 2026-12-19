@@ -8,9 +8,9 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Apps\Infrastructure\AppsDirectory;
-use Loopress\Blocks\Infrastructure\BlocksDirectory;
+use Loopress\Blocks\BlocksDirectory;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
-use Loopress\Uninstall\Module\UninstallNoticeModule;
+use Loopress\Uninstall\UninstallNoticeModule;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 

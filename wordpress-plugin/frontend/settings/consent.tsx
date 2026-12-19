@@ -5,7 +5,7 @@ import { __ } from '@wordpress/i18n';
 // the same thing (rule 8: what is sent is listed where the admin decides). Keep each line in step
 // with the code that builds the payload, named next to it.
 
-// src/Sentry/Module/SentryModule.php, scrub().
+// src/Sentry/SentryModule.php, scrub().
 export const CRASH_REPORT_CONTENTS = __(
     "Errors from Loopress's own code are sent to Loopress so we can fix bugs faster. Each report contains only: the error message and its stack trace (function names, line numbers and file paths relative to the WordPress folder, never source lines or argument values), the Loopress version, whether WP_DEBUG is on, and the request method and path (without the host, query string or fragment). Never request bodies, headers, cookies, user or visitor data, the server name, or errors from your theme or other plugins.",
     'loopress',
@@ -17,7 +17,7 @@ export const USAGE_STATS_CONTENTS = __(
     'loopress',
 );
 
-// src/SiteReport/Service/ReportPayload.php.
+// src/SiteReport/ReportPayload.php.
 export const SITE_REPORT_CONTENTS = __(
     'Twice a day, this site sends the Loopress console: its URL, the WordPress, PHP and Loopress versions, a pending WordPress update, the active theme and every plugin with their versions, active state and pending updates, the Site Health counts (good, recommended, critical), and for each resource the CLI pushed, the date of its last push and whether it changed since. Never your content or user data.',
     'loopress',

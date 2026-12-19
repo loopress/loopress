@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Loopress\Dependencies\Infrastructure;
 
+use Composer\Composer;
 use Loopress\Dependencies\Exception\ComposerException;
 use Loopress\Dependencies\Exception\ConcurrentOperationException;
-use Composer\Composer;
-use Loopress\Infrastructure\DirectoryGuard;
+use Loopress\Shared\DirectoryGuard;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 

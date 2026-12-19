@@ -6,7 +6,6 @@ namespace Loopress\Capabilities;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Capabilities\Module\CapabilitiesModule;
 
 /**
  * What the plugin offers, read by the CLI (`loopress/v1/capabilities`).

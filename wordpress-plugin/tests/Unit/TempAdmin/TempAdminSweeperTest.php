@@ -6,8 +6,8 @@ namespace Loopress\Tests\Unit\TempAdmin;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Loopress\TempAdmin\Infrastructure\TempAdminSweeper;
-use Loopress\TempAdmin\Module\TempAdminModule;
+use Loopress\TempAdmin\TempAdminModule;
+use Loopress\TempAdmin\TempAdminSweeper;
 use PHPUnit\Framework\TestCase;
 
 class TempAdminSweeperTest extends TestCase

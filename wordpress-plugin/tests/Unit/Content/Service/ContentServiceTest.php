@@ -6,8 +6,8 @@ namespace Loopress\Tests\Unit\Content\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Loopress\Content\Exception\InvalidContentRowException;
-use Loopress\Content\Exception\NotLocalEnvironmentException;
+use Loopress\Content\InvalidContentRowException;
+use Loopress\Content\NotLocalEnvironmentException;
 use Loopress\Content\Service\ContentService;
 use Loopress\Tests\Stubs\FakeContentWpdb;
 use PHPUnit\Framework\TestCase;

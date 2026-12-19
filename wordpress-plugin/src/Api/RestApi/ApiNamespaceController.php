@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Loopress\Api\RestApi;
 
 use Loopress\Api\ApiNamespace;
-use Loopress\Infrastructure\InvalidRequestException;
-use Loopress\Infrastructure\Narrow;
-use Loopress\RestApi\MapsServiceExceptions;
-use Loopress\RestApi\RequiresCodeCapability;
-use Loopress\RestApi\RequiresManageOptionsCapability;
+use Loopress\Shared\InvalidRequestException;
+use Loopress\Shared\Narrow;
+use Loopress\Shared\RestApi\MapsServiceExceptions;
+use Loopress\Shared\RestApi\RequiresCodeCapability;
+use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 

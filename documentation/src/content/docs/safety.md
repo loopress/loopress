@@ -24,7 +24,7 @@ A hook or REST route file that does not parse is refused at push with a 400, and
 
 The check uses PHP's own parser in-process (`token_get_all()` with `TOKEN_PARSE`), so it works on managed hosts that disable `exec`. Where `exec` and a `php` binary are available, `php -l` runs as well.
 
-- Code: [`AbstractFilesController.php`](https://github.com/loopress/loopress/blob/main/wordpress-plugin/src/Infrastructure/AbstractFilesController.php), `checkSyntax()`
+- Code: [`AbstractFilesController.php`](https://github.com/loopress/loopress/blob/main/wordpress-plugin/src/Shared/AbstractFilesController.php), `checkSyntax()`
 - Tests: `test_push_file_returns_400_when_content_has_invalid_php_syntax` in `tests/Unit/Hooks/RestApi/HookFilesControllerTest.php` and `tests/Unit/Api/RestApi/ApiFilesControllerTest.php` (both assert nothing is written), and the end-to-end specs `hook-push.spec.ts` and `api-routes-sync.spec.ts` ("rejects a ... file with invalid PHP syntax")
 
 ### A hook that throws

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Loopress\Apps;
 
-use Loopress\Apps\Module\AppsModule;
-use Loopress\Apps\Service\AppsDiagnostics;
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Infrastructure\WpHttpClient;
+use Loopress\Shared\WpHttpClient;
 
 use function DI\autowire;
 use function DI\factory;

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Snippets\Infrastructure;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Contract\SnippetProvider;
 use Loopress\Snippets\Contract\SnippetType;
-use Loopress\Snippets\Exception\SnippetProviderRequestException;
-use Loopress\Snippets\Exception\UnsupportedLocationException;
+use Loopress\Snippets\SnippetProviderRequestException;
+use Loopress\Snippets\UnsupportedLocationException;
 
 final class WPCodeSnippetProvider implements SnippetProvider
 {
