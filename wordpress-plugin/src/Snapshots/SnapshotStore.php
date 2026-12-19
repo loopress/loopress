@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Snapshots;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery -- the snapshots live in a table of their own: there is no WordPress API for it, and a restore point must never be served from a cache.
 

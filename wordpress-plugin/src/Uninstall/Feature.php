@@ -6,7 +6,6 @@ namespace Loopress\Uninstall;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Uninstall\Module\UninstallNoticeModule;
 
 /**
  * What uninstall.php deletes, listed on the Plugins screen before anyone deletes the plugin.

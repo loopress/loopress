@@ -6,7 +6,6 @@ namespace Loopress\Pages;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Pages\Module\PagesModule;
 
 /**
  * Entry point of the static pages feature (`lps page push`): a versioned pages/ folder of

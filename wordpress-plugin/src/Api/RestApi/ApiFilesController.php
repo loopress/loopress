@@ -6,7 +6,7 @@ namespace Loopress\Api\RestApi;
 
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Api\Infrastructure\PermissionScanner;
-use Loopress\Infrastructure\AbstractFilesController;
+use Loopress\Shared\AbstractFilesController;
 
 /**
  * Management endpoint used by `lps api push`/`pull`/`list`, distinct from the custom routes a

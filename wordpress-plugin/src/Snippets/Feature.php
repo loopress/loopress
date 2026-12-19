@@ -8,8 +8,6 @@ use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
 use Loopress\Snippets\Infrastructure\CodeSnippetsSnippetProvider;
 use Loopress\Snippets\Infrastructure\WPCodeSnippetProvider;
-use Loopress\Snippets\Module\SnippetModule;
-use Loopress\Snippets\Service\SnippetService;
 
 use function DI\factory;
 

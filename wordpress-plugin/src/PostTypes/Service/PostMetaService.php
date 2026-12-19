@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Loopress\PostTypes\Service;
 
-use Loopress\Infrastructure\Narrow;
-use Loopress\PostTypes\Exception\InvalidDeclarationException;
+use Loopress\PostTypes\InvalidDeclarationException;
+use Loopress\Shared\Narrow;
 
 // Post meta keys declared in `meta/<post-type>.json` (`lps meta push`), see
 // AbstractDeclaredTypeService. The slug is the post type the keys belong to (`post` and `page`

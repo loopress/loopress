@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Loopress\Dependencies\Infrastructure;
 
 use Loopress\Dependencies\Exception\ComposerException;
-use Loopress\Infrastructure\DirectoryGuard;
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\DirectoryGuard;
+use Loopress\Shared\Narrow;
 use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use Symfony\Component\Filesystem\Filesystem;
 

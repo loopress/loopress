@@ -7,10 +7,10 @@ namespace Loopress\Tests\Unit\Dependencies\Infrastructure;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 class LoopressEnvironmentTest extends TestCase
 {

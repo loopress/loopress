@@ -6,7 +6,6 @@ namespace Loopress\Themes;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Themes\Module\ThemesModule;
 
 /**
  * Switching the active theme (`lps theme activate`).

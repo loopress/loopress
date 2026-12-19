@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Dependencies\Infrastructure;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 /**
  * After a Composer run, the folders of the packages it dropped from composer.lock that are still

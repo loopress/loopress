@@ -6,7 +6,6 @@ namespace Loopress\TempAdmin;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\TempAdmin\Module\TempAdminModule;
 
 /**
  * Cleans up the temporary administrator `lps project config` creates to install Loopress

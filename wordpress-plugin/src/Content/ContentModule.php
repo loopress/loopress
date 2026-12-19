@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\Content;
+
+use Loopress\Content\Service\RemoteUploads;
+use Loopress\Contract\Module;
+
+final readonly class ContentModule implements Module
+{
+    /** @psalm-api built by the DI container */
+    public function __construct(private ContentController $controller, private RemoteUploads $uploads) {}
+
+    public function boot(): void
+    {
+        add_action('rest_api_init', function (): void {
+            $this->controller->register_routes();
+        });
+
+        add_filter('wp_get_attachment_url', [$this->uploads, 'attachmentUrl']);
+        add_filter('wp_calculate_image_srcset', [$this->uploads, 'srcset']);
+    }
+}

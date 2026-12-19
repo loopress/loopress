@@ -7,11 +7,11 @@ namespace Loopress\Tests\Unit\AdminPage;
 use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
-use Loopress\AdminPage\Module\AdminPageModule;
+use Loopress\AdminPage\AdminPageModule;
 use Loopress\Pushes\PushLog;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\TestCase;
 use WP_Admin_Bar;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 class AdminPageModuleTest extends TestCase
 {

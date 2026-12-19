@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Loopress\PostTypes\Service;
 
-use Loopress\Infrastructure\Narrow;
-use Loopress\Infrastructure\Revision;
-use Loopress\Infrastructure\StaleRevisionException;
-use Loopress\PostTypes\Exception\InvalidDeclarationException;
+use Loopress\PostTypes\InvalidDeclarationException;
+use Loopress\Shared\Narrow;
+use Loopress\Shared\Revision;
+use Loopress\Shared\StaleRevisionException;
 
 // A WordPress object type declared in the project's files (`cpt/<slug>.json`,
 // `taxonomies/<slug>.json`): the plain arguments of its `register_*()` call, stored as data in one

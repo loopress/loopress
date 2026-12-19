@@ -6,9 +6,6 @@ namespace Loopress\Form;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Form\Infrastructure\WPFormsProvider;
-use Loopress\Form\Module\FormModule;
-use Loopress\Form\Service\FormService;
 
 use function DI\factory;
 

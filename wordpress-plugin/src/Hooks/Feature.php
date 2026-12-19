@@ -6,7 +6,6 @@ namespace Loopress\Hooks;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Hooks\Module\HooksModule;
 
 use function DI\autowire;
 

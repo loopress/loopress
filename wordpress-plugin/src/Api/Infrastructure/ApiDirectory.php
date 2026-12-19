@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Api\Infrastructure;
 
-use Loopress\Infrastructure\AbstractFilesDirectory;
+use Loopress\Shared\AbstractFilesDirectory;
 
 /**
  * wp-content/loopress/api/: where custom route files live on the filesystem. See

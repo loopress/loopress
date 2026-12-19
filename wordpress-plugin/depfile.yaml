@@ -8,10 +8,6 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^Loopress\\Contract\\Module$#'
-        # Same exact-FQCN carve-out as Contract\Module above: the manage_options permission
-        # check every REST controller uses, not the whole Loopress\RestApi namespace.
-        - type: classNameRegex
-          value: '#^Loopress\\RestApi\\RequiresManageOptionsCapability$#'
         # The DI composition root (Plugin.php builds a container from it) and the Feature
         # contract Full features implement: both are legitimately depended on from Light
         # (Plugin.php) and Full (each Feature.php) alike.
@@ -19,18 +15,17 @@ deptrac:
           value: '#^Loopress\\ContainerFactory$#'
         - type: classNameRegex
           value: '#^Loopress\\Contract\\FeatureProvider$#'
-        # The PSR-18 HTTP client adapter: currently only Full (Dependencies, Update)
-        # calls it, but it carries nothing feature-specific, so a future Light feature
-        # needing HTTP could depend on it too.
+        # src/Shared/: code both editions use (REST exceptions and permission traits, the HTTP
+        # client, file machinery, helpers), nothing feature-specific in it.
         - type: classNameRegex
-          value: '#^Loopress\\Infrastructure\\.+$#'
-        # The declared-type base (`lps cpt`, `lps role`... in Light) that `lps pattern` (Pages, Full)
-        # extends: generic, nothing Light-specific in it.
+          value: '#^Loopress\\Shared\\.+$#'
         # The push log (Light and Full alike): the site report reads its drift summary.
         - type: classNameRegex
           value: '#^Loopress\\Pushes\\PushLog$#'
+        # The declared-type base (`lps cpt`, `lps role`... in Light) that `lps pattern` (Pages, Full)
+        # extends: generic, nothing Light-specific in it.
         - type: classNameRegex
-          value: '#^Loopress\\PostTypes\\(Service\\AbstractDeclaredTypeService|RestApi\\DeclaredTypesController|Exception\\.+)$#'
+          value: '#^Loopress\\PostTypes\\(Service\\AbstractDeclaredTypeService|DeclaredTypesController|InvalidDeclarationException)$#'
 
     - name: Light
       collectors:
@@ -49,7 +44,7 @@ deptrac:
         - type: classNameRegex
           value: '#^Loopress\\Content\\.+$#'
         - type: classNameRegex
-          value: '#^Loopress\\PostTypes\\(?!Service\\AbstractDeclaredTypeService$|RestApi\\DeclaredTypesController$|Exception\\).+$#'
+          value: '#^Loopress\\PostTypes\\(?!Service\\AbstractDeclaredTypeService$|DeclaredTypesController$|InvalidDeclarationException$).+$#'
         - type: classNameRegex
           value: '#^Loopress\\Plugin$#'
 

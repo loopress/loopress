@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Stubs;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 // Minimal in-memory stand-in for $wpdb, used only by OptionsServiceTest for the raw SQL
 // OptionsService issues to read autoload and enumerate option names (get_option()/update_

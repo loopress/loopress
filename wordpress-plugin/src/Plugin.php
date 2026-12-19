@@ -6,7 +6,7 @@ namespace Loopress;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Infrastructure\AutoloadedOptions;
+use Loopress\Shared\AutoloadedOptions;
 
 final class Plugin
 {

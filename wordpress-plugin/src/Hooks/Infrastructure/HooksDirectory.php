@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Hooks\Infrastructure;
 
-use Loopress\Infrastructure\AbstractFilesDirectory;
+use Loopress\Shared\AbstractFilesDirectory;
 
 /**
  * wp-content/loopress/hooks/: where custom action/filter/cron files live on the filesystem.

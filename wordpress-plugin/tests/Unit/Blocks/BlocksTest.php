@@ -6,9 +6,9 @@ namespace Loopress\Tests\Unit\Blocks;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Loopress\Blocks\Frontend\BlockLoader;
-use Loopress\Blocks\Infrastructure\BlocksDirectory;
-use Loopress\Blocks\RestApi\BlockFilesController;
+use Loopress\Blocks\BlockFilesController;
+use Loopress\Blocks\BlockLoader;
+use Loopress\Blocks\BlocksDirectory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 

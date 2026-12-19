@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Pages;
 
-use Loopress\Infrastructure\Narrow;
-use Loopress\Tests\Stubs\FakeLockWpdb;
-use Loopress\Tests\Stubs\RestRequest;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Pages\ManagedPage;
 use Loopress\Pages\RestApi\PagesController;
+use Loopress\Shared\Narrow;
+use Loopress\Tests\Stubs\FakeLockWpdb;
+use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
-use Loopress\Tests\Unit\DigsIntoArrays;
 
 class PagesControllerTest extends TestCase
 {

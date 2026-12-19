@@ -6,9 +6,8 @@ namespace Loopress\Update;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Infrastructure\WpHttpClient;
+use Loopress\Shared\WpHttpClient;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
-use Loopress\Update\Module\UpdateCheckModule;
 
 use function DI\autowire;
 use function DI\factory;

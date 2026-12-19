@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Loopress\Content\Service;
 
-use Loopress\Content\Exception\ContentWriteException;
-use Loopress\Content\Exception\InvalidContentRowException;
-use Loopress\Content\Exception\NotLocalEnvironmentException;
-use Loopress\Infrastructure\Narrow;
+use Loopress\Content\ContentWriteException;
+use Loopress\Content\InvalidContentRowException;
+use Loopress\Content\NotLocalEnvironmentException;
+use Loopress\Shared\Narrow;
 
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- every IN list is either %s placeholders passed to prepare(), or integers from (int)/intval.
 

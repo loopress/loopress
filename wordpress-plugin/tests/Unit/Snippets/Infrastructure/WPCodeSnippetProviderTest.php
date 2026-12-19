@@ -8,9 +8,9 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Contract\SnippetType;
-use Loopress\Snippets\Exception\SnippetProviderRequestException;
-use Loopress\Snippets\Exception\UnsupportedLocationException;
 use Loopress\Snippets\Infrastructure\WPCodeSnippetProvider;
+use Loopress\Snippets\SnippetProviderRequestException;
+use Loopress\Snippets\UnsupportedLocationException;
 use PHPUnit\Framework\TestCase;
 use WP_Post;
 

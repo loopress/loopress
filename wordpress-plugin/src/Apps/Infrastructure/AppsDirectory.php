@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Loopress\Apps\Infrastructure;
 
-use Loopress\Infrastructure\DirectoryGuard;
-use Loopress\Infrastructure\FileWriteException;
+use Loopress\Shared\DirectoryGuard;
+use Loopress\Shared\FileWriteException;
 use Symfony\Component\Filesystem\Exception\IOExceptionInterface;
 use Symfony\Component\Filesystem\Filesystem;
 

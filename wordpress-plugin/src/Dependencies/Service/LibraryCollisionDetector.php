@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Dependencies\Service;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 /**
  * Finds the site's libraries (wp-content/loopress/vendor/) whose classes are served by another

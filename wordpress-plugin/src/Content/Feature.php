@@ -6,7 +6,6 @@ namespace Loopress\Content;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Content\Module\ContentModule;
 
 /**
  * Content read page by page, and replaced on a local site only (`lps content`).

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Stubs;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 
 // Minimal stand-in for $wpdb around a MySQL named lock (GET_LOCK/RELEASE_LOCK): granted unless
 // a test sets $lockResult to '0', every query recorded. Used by PagesControllerTest and

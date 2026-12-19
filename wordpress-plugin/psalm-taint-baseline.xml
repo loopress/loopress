@@ -5,28 +5,28 @@
       <code><![CDATA[$absPath]]></code>
     </TaintedFile>
   </file>
-  <file src="src/Blocks/Frontend/BlockLoader.php">
+  <file src="src/Blocks/BlockLoader.php">
     <TaintedFile>
       <code><![CDATA[$this->directory->blockPath($slug) . 'block.json']]></code>
     </TaintedFile>
   </file>
-  <file src="src/Blocks/Infrastructure/BlocksDirectory.php">
+  <file src="src/Blocks/BlocksDirectory.php">
     <TaintedFile>
       <code><![CDATA[$path]]></code>
     </TaintedFile>
   </file>
-  <file src="src/Infrastructure/AbstractFileLoader.php">
+  <file src="src/Shared/AbstractFileLoader.php">
     <TaintedInclude>
       <code><![CDATA[$this->directory()->filePath($slug)]]></code>
     </TaintedInclude>
   </file>
-  <file src="src/Infrastructure/AbstractFilesDirectory.php">
+  <file src="src/Shared/AbstractFilesDirectory.php">
     <TaintedFile>
       <code><![CDATA[$path]]></code>
       <code><![CDATA[$path]]></code>
     </TaintedFile>
   </file>
-  <file src="src/Infrastructure/DirectoryGuard.php">
+  <file src="src/Shared/DirectoryGuard.php">
     <TaintedFile>
       <code><![CDATA[$htaccess]]></code>
     </TaintedFile>

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Api;
 
-use Loopress\Api\Module\ApiModule;
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
 

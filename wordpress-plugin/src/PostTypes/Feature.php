@@ -6,7 +6,6 @@ namespace Loopress\PostTypes;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\PostTypes\Module\PostTypesModule;
 
 /**
  * Post types, taxonomies, post meta keys and roles declared as JSON files (`lps cpt`, `lps taxonomy`, `lps meta`, `lps role`).

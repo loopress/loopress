@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Pages\RestApi;
 
-use Loopress\Infrastructure\AbstractFilesDirectory;
-use Loopress\Infrastructure\FileWriteException;
-use Loopress\Infrastructure\Filters;
-use Loopress\Infrastructure\Narrow;
-use Loopress\Infrastructure\OpcacheInvalidator;
 use Loopress\Pages\Frontend\ChildThemeStyles;
-use Loopress\RestApi\RequiresCodeCapability;
-use Loopress\RestApi\RequiresManageOptionsCapability;
+use Loopress\Shared\AbstractFilesDirectory;
+use Loopress\Shared\FileWriteException;
+use Loopress\Shared\Filters;
+use Loopress\Shared\Narrow;
+use Loopress\Shared\OpcacheInvalidator;
+use Loopress\Shared\RestApi\RequiresCodeCapability;
+use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use Symfony\Component\Filesystem\Filesystem;
 use WP_REST_Request;
 use WP_REST_Response;

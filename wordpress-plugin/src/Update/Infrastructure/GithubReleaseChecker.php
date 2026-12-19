@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Update\Infrastructure;
 
-use Loopress\Infrastructure\Narrow;
+use Loopress\Shared\Narrow;
 use Nyholm\Psr7\Request;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;

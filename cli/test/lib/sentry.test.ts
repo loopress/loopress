@@ -216,6 +216,7 @@ describe('sentry', () => {
 
   describe('isTelemetryDisabled edge cases', () => {
     it('only treats LOOPRESS_TELEMETRY_DISABLED=1 as disabling', () => {
+      configManager.setTelemetryDisabled(false)
       process.env.LOOPRESS_TELEMETRY_DISABLED = 'true'
 
       expect(isTelemetryDisabled()).toBe(false)

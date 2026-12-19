@@ -6,6 +6,7 @@ namespace Loopress\Tests\Unit\Options\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Options\Service\OptionOwnerGuesser;
 use Loopress\Options\Service\OptionsService;
 use Loopress\Tests\Stubs\FakeOptionsWpdb;
 use PHPUnit\Framework\TestCase;
@@ -25,7 +26,7 @@ class OptionsServiceSourceScanTest extends TestCase
         parent::setUp();
         Monkey\setUp();
 
-        $this->service = new OptionsService();
+        $this->service = new OptionsService(new OptionOwnerGuesser());
         $this->wpdb    = new FakeOptionsWpdb();
         $GLOBALS['wpdb'] = $this->wpdb;
 

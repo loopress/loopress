@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Blocks;
 
-use Loopress\Blocks\Module\BlocksModule;
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
 

@@ -6,7 +6,6 @@ namespace Loopress\Pushes;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Pushes\Module\PushesModule;
 
 /**
  * The push log: the pushes the CLI reports, shown in the admin's Overview tab.

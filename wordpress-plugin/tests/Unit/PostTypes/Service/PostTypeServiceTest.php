@@ -6,9 +6,9 @@ namespace Loopress\Tests\Unit\PostTypes\Service;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Loopress\Infrastructure\StaleRevisionException;
-use Loopress\PostTypes\Exception\InvalidDeclarationException;
+use Loopress\PostTypes\InvalidDeclarationException;
 use Loopress\PostTypes\Service\PostTypeService;
+use Loopress\Shared\StaleRevisionException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

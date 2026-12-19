@@ -9,8 +9,8 @@ use Loopress\Api\Attribute\Hidden;
 use Loopress\Api\Attribute\Permission;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
-use Loopress\Infrastructure\AbstractFileLoader;
-use Loopress\RestApi\RequiresManageOptionsCapability;
+use Loopress\Shared\AbstractFileLoader;
+use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 
 /**

@@ -6,7 +6,7 @@ namespace Loopress;
 
 use DI\Container;
 use DI\ContainerBuilder;
-use Loopress\Infrastructure\DirectoryGuard;
+use Loopress\Shared\DirectoryGuard;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**

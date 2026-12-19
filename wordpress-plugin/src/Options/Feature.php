@@ -6,7 +6,6 @@ namespace Loopress\Options;
 
 use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
-use Loopress\Options\Module\OptionsModule;
 
 /**
  * WordPress options (`lps option`).

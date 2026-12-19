@@ -33,7 +33,7 @@ export function getFormTitle(data: Record<string, unknown>): string {
   return typeof title === 'string' && title.trim() !== '' ? title : '(untitled)'
 }
 
-// Mirrors SyncSanitizer::stripActiveContent (wordpress-plugin/src/RestApi/SyncSanitizer.php):
+// Mirrors SyncSanitizer::stripActiveContent (wordpress-plugin/src/Shared/RestApi/SyncSanitizer.php):
 // the plugin strips these from every string of a pushed form, since WPForms renders them on the
 // public form. Kept here so `form diff` shows what a push would remove and `form push` refuses
 // before writing (the plugin refuses too, this is the early and readable copy of that check).
