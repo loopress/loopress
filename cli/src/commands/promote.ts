@@ -74,7 +74,7 @@ export default class Promote extends Command {
       }
 
       this.log(`\n=== Pushing to ${to.name} (${to.url}) ===`)
-      await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand('push', [...this.delegateArgv(to.name, dryRun, skipUnsupported), ...(overwrite ? ['--overwrite'] : [])]))
+      await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand('push', [...this.delegateArgv(to.name, dryRun, skipUnsupported), ...(overwrite ? ['--overwrite'] : []), '--skip', 'app']))
     } finally {
       if (scratch) {
         if (previousNoRotate === undefined) delete process.env.LOOPRESS_NO_AUTO_ROTATE

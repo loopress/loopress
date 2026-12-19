@@ -62,6 +62,7 @@ export default class Push extends PushCommand {
   private build = true
   // What `lps app rollback` needs from this push (see writeAppSnapshot): the apps it created,
   // the bundles it sent, the ones it replaced, and why a replaced one has no copy.
+  private readonly buildFailures: string[] = []
   private readonly createdApps: string[] = []
   // Every app on the site before this push, committed or not: the others are the ones it creates.
   private readonly existingApps = new Set<string>()
@@ -96,7 +97,9 @@ export default class Push extends PushCommand {
     if (this.beforeState) await this.writeAppSnapshot(this.beforeState)
 
     if (this.failedCount > 0) {
-      this.error(`${pluralize(this.failedCount, 'app')} failed to push.`)
+      // The build failure text rides along so `lps push` can tell how to go on without building.
+      const details = this.buildFailures.length > 0 ? `\n${this.buildFailures.join('\n')}` : ''
+      this.error(`${pluralize(this.failedCount, 'app')} failed to push.${details}`)
     }
 
     if (this.dryRun) return {pushed, status: 'dry-run'}
@@ -139,6 +142,17 @@ export default class Push extends PushCommand {
     return names
   }
 
+  private async buildOrRecord(appDir: string, dirName: string, task?: {output: string}): Promise<void> {
+    try {
+      await buildApp(appDir, (command) => {
+        if (task) task.output = `${dirName}: building (${command})`
+      })
+    } catch (error) {
+      this.buildFailures.push(`${dirName}: ${errorMessage(error)}`)
+      throw error
+    }
+  }
+
   // Once its commit succeeded: what this push sent, and whether it created the app.
   private async keepBundle(distDir: string, manifest: AppManifest): Promise<void> {
     if (this.beforeState && !this.existingApps.has(manifest.name)) this.createdApps.push(manifest.name)
@@ -178,9 +192,7 @@ export default class Push extends PushCommand {
     try {
       // Built on dry runs too: the preview diffs dist/, so a stale one would make it lie.
       if (this.build) {
-        await buildApp(appDir, (command) => {
-          if (task) task.output = `${dirName}: building (${command})`
-        })
+        await this.buildOrRecord(appDir, dirName, task)
       }
 
       ;({distDir, manifest} = await loadAppManifest(appDir, dirName))

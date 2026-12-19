@@ -189,6 +189,12 @@ export function parseAppConfig(raw: string, appDir: string): AppConfigFile {
   return config
 }
 
+export const APP_NAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/u
+
+export function invalidAppNameMessage(name: string): string {
+  return `Invalid app name "${name}": lowercase letters, digits and hyphens only, no leading or trailing hyphen`
+}
+
 // Assembles the full manifest for one app directory: reads loopress.app.json, hashes the
 // dist directory, derives the entry from index.html (or takes it from the config), computes
 // the build id.
@@ -200,8 +206,8 @@ export async function loadAppManifest(
   const config = parseAppConfig(await readFile(configPath, 'utf8'), appDir)
 
   const name = config.name ?? dirName
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/u.test(name)) {
-    throw new Error(`Invalid app name "${name}": lowercase letters, digits and hyphens only, no leading or trailing hyphen`)
+  if (!APP_NAME_PATTERN.test(name)) {
+    throw new Error(invalidAppNameMessage(name))
   }
 
   const distDir = join(appDir, config.assetsDir ?? DEFAULT_ASSETS_DIR)

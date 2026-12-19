@@ -4,8 +4,8 @@ import {join} from 'node:path'
 import type {ResourceValidator} from '../../adapters/files/validate-files.js'
 
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
-import {errorMessage} from '../../utils/narrow.js'
-import {APP_CONFIG_FILENAME, parseAppConfig} from './manifest.js'
+import {errorCode, errorMessage} from '../../utils/narrow.js'
+import {APP_CONFIG_FILENAME, APP_NAME_PATTERN, invalidAppNameMessage, parseAppConfig} from './manifest.js'
 
 // Each `<apps dir>/<name>/loopress.app.json` must parse. The build output is not checked: CI
 // validates before it builds, and `lps push` builds the app itself.
@@ -18,12 +18,17 @@ export const validateApps: ResourceValidator = async (dir, problems) => {
       let raw: string
       try {
         raw = await readFile(configPath, 'utf8')
-      } catch {
-        return 0
+      } catch (error) {
+        // Only a directory with no config is not an app: any other read error is a problem.
+        if (errorCode(error) === 'ENOENT') return 0
+        problems.push({file: configPath, message: errorMessage(error)})
+        return 1
       }
 
       try {
-        parseAppConfig(raw, join(dir, entry.name))
+        const config = parseAppConfig(raw, join(dir, entry.name))
+        const name = config.name ?? entry.name
+        if (!APP_NAME_PATTERN.test(name)) throw new Error(invalidAppNameMessage(name))
       } catch (error) {
         problems.push({file: configPath, message: errorMessage(error)})
       }

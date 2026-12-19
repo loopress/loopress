@@ -360,6 +360,16 @@ describe('push', () => {
     await expect(cmd.run()).rejects.toThrow(/apps failed to push: search: `npm run build` failed[\s\S]*--skip app/u)
   })
 
+  it('keeps the build failure in the error app:push throws after its task list', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => {
+      if (id === 'app:push') throw new Error('1 app failed to push.\nsearch: `npm run build` failed (exit code 1):\nsh: vite: not found')
+      return {}
+    })
+    const {cmd} = make()
+
+    await expect(cmd.run()).rejects.toThrow(/--skip app/u)
+  })
+
   it('still runs the snippet step when the last push or pull to this site saw snippets and the directory is gone', async () => {
     rmSync(join(projectDir, 'snippets'), {recursive: true})
     await writeLastSeen(projectDir, 'snippet', 'staging', {keys: ['7']})
