@@ -38,7 +38,7 @@ final readonly class PushesModule implements Module
             '<div class="notice notice-warning"><p>%s</p></div>',
             esc_html(sprintf(
                 /* translators: %s: how long ago, e.g. "2 hours". */
-                __('Your developer deploys the settings of this screen from the site\'s code (last time %s ago). A change made here is shown to them at their next deployment, which stops until they decide to keep it or replace it.', 'loopress'),
+                __('Your developer deploys the settings of this screen from the site\'s code (last time %s ago). A change made here to an existing item is shown to them at their next deployment, which stops until they decide to keep it or replace it. An item deleted here is recreated by the next deployment.', 'loopress'),
                 human_time_diff($at === false ? time() : $at),
             )),
         );
