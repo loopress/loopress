@@ -17,7 +17,7 @@ import {basenameKey} from './find-orphaned-files.js'
 import {isInteractive} from './interactive.js'
 import {loadFiles as loadDirectoryFiles} from './load-files.js'
 import {errorMessage} from './narrow.js'
-import {type PushChange, PushCommand} from './push-command.js'
+import {type PushChange, pushChanges, PushCommand} from './push-command.js'
 import {getResourceStateProvider} from './resource-state.js'
 import {isApplicative404} from './wp-client.js'
 
@@ -127,6 +127,13 @@ function expectedRevisionFor(beforeState: ResourceState | undefined, filename: s
   return typeof content === 'string' ? createHash('sha256').update(content, 'utf8').digest('hex') : undefined
 }
 
+// The plan of the files about to be sent, not of an earlier read of the directory: a file edited
+// in between is compared as it will be sent. Without the site's state, every file is written.
+function plannedChanges(files: PhpFile[], site: ResourceState | undefined): PushChange[] {
+  if (site === undefined) return []
+  return pushChanges(new Map(files.map((file) => [file.filename, file.content])), site)
+}
+
 function pathArg(pathNoun: string) {
   return {path: Args.string({description: `Path to ${pathNoun} (overrides project config)`})}
 }
@@ -217,7 +224,14 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       // a concurrent edit would become a rollback target. An in-sync push only refreshes the baseline.
       const idle = files.length === 0 && pruneList.length === 0
       await this.applyPush(
-        {beforeState: idle ? undefined : beforeState, dir: path, failed: (count) => `${pluralize(count, spec.noun)} failed to push.`, leftOutFiles: true, provider},
+        {
+          beforeState: idle ? undefined : beforeState,
+          changes: plannedChanges(files, beforeState),
+          dir: path,
+          failed: (count) => `${pluralize(count, spec.noun)} failed to push.`,
+          leftOutFiles: true,
+          provider,
+        },
         async () => {
           await this.writePlannedBatch({
             id: (file) => file.filename,

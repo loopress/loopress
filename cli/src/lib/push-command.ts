@@ -476,9 +476,10 @@ export abstract class PushCommand extends LoopressCommand {
   // statuses captureBeforePushState computed, the same comparison as `lps diff`) and counts them
   // in one line instead of listing them. A dry run keeps every item: its preview already says
   // which ones are unchanged.
-  protected skipUnchanged<T>(items: T[], id: (item: T) => string, plural: string): T[] {
+  // `changes`: the plan to skip with, when the resource plans its writes from other inputs.
+  protected skipUnchanged<T>(items: T[], id: (item: T) => string, plural: string, changes = this.previewChanges): T[] {
     if (this.dryRun) return items
-    const {unchanged, write} = splitUnchanged(items, id, this.previewChanges)
+    const {unchanged, write} = splitUnchanged(items, id, changes)
     if (unchanged > 0) this.log(`${plural}: ${unchanged} unchanged`)
     this.countPush(write.length, unchanged)
     return write
@@ -636,7 +637,7 @@ export abstract class PushCommand extends LoopressCommand {
   // nothing.
   protected async writePlannedBatch<T>(batch: {id: (item: T) => string; items: T[]; plural: string; write: (items: T[]) => Promise<void>}): Promise<void> {
     const apply = this.activeApply
-    const write = this.skipUnchanged(batch.items, batch.id, batch.plural)
+    const write = this.skipUnchanged(batch.items, batch.id, batch.plural, apply?.changes ?? this.previewChanges)
     apply?.skipped.push(...leftOut(batch.items, write, batch.id))
     if (this.dryRun) return
     try {

@@ -327,6 +327,25 @@ describe('hook push', () => {
       expect(result).toEqual({pruned: [], pushed: [], status: 'success'})
     })
 
+    it('sends a file edited after the site was compared, planning from the content it sends', async () => {
+      const php = (name: string) => `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${name} {}\n`
+      writeFileSync(join(dir, 'a.php'), php('A1'))
+      const {cmd, get, post} = make([dir])
+      get.mockResolvedValue([{content: php('A1'), filename: 'a'}])
+      const compare = Object.getPrototypeOf(Object.getPrototypeOf(cmd)) as {compareBeforePush: (...args: unknown[]) => Promise<void>}
+      const original = compare.compareBeforePush
+      vi.spyOn(cmd as unknown as typeof compare, 'compareBeforePush').mockImplementation(async function (this: unknown, ...args: unknown[]) {
+        await original.apply(this, args)
+        writeFileSync(join(dir, 'a.php'), php('A2'))
+      })
+      post.mockResolvedValue({files: [{filename: 'a'}], pruned: []})
+
+      await cmd.run()
+
+      const sent = expect.objectContaining({content: php('A2'), filename: 'a'})
+      expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({files: [sent]}))
+    })
+
     it('stops before any write when the remote state cannot be read', async () => {
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
       const {cmd, get, post} = make([dir])
