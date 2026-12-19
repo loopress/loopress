@@ -3,16 +3,16 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../../src/adapters/files/loopress-config.js'
+import {confirmUninstall} from '../../../../src/adapters/prompts/interactive.js'
 import Push from '../../../../src/commands/theme/version/push.js'
-import {confirmUninstall} from '../../../../src/lib/interactive.js'
 import {type EnvironmentConfig} from '../../../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../../../src/utils/loopress-config.js'
 import {lockManaging} from '../../../helpers/composer-lock.js'
 import {notFoundError} from '../../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
 
-vi.mock('../../../../src/lib/interactive.js', () => ({confirmUninstall: vi.fn().mockResolvedValue(true)}))
+vi.mock('../../../../src/adapters/prompts/interactive.js', () => ({confirmUninstall: vi.fn().mockResolvedValue(true)}))
 
 const SYNC_OK = {composerJson: '{}', composerLock: null, message: 'ok', output: 'Nothing to install', removed: []}
 

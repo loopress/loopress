@@ -2,10 +2,10 @@ import {ux} from '@oclif/core'
 import {afterEach, assert, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import List from '../../../src/commands/option/list.js'
-import {withSpinner} from '../../../src/lib/spinner.js'
+import {withSpinner} from '../../../src/render/spinner.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 
-vi.mock('../../../src/lib/spinner.js', () => ({
+vi.mock('../../../src/render/spinner.js', () => ({
   withSpinner: vi.fn(async (_message: string, work: () => Promise<unknown>) => work()),
 }))
 

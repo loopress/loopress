@@ -3,9 +3,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {activateExclusions} from '../../../src/adapters/files/exclude.js'
 import Push from '../../../src/commands/route/push.js'
-import {type ResourceState} from '../../../src/lib/diff-state.js'
-import {activateExclusions} from '../../../src/lib/exclude.js'
+import {type ResourceState} from '../../../src/core/diff-state.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -15,7 +15,7 @@ const {confirm} = vi.hoisted(() => ({confirm: vi.fn()}))
 vi.mock('@inquirer/prompts', () => ({confirm}))
 
 const interactive = vi.hoisted(() => ({value: true}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => interactive.value}))
 
 type ApiFile = {
   content: string

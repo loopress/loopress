@@ -1,13 +1,13 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {rotateAppPassword} from '../../../src/adapters/wordpress/rotate-app-password.js'
 import Rotate from '../../../src/commands/project/rotate.js'
 import {configManager} from '../../../src/config/project-config.manager.js'
-import {rotateAppPassword} from '../../../src/lib/rotate-app-password.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv, withoutToken} from '../../helpers/project-fixtures.js'
 
-vi.mock('../../../src/lib/rotate-app-password.js', () => ({rotateAppPassword: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/rotate-app-password.js', () => ({rotateAppPassword: vi.fn()}))
 
 class TestRotate extends Rotate {
   setup(siteConfig: EnvironmentConfig, projectId: string) {

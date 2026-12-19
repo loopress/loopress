@@ -1,4 +1,4 @@
-import {LoopressCommand} from '../../lib/base.js'
+import {LoopressCommand} from '../../core/base.js'
 import {FORM_ENDPOINT, getFormId, getFormTitle} from '../../resources/form/format.js'
 
 export default class List extends LoopressCommand {

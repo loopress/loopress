@@ -1,9 +1,9 @@
 import {readFile} from 'node:fs/promises'
 import {join, relative, sep} from 'node:path'
 
-import type {ResourceValidator} from '../../lib/validate-files.js'
+import type {ResourceValidator} from '../../adapters/files/validate-files.js'
 
-import {readdirTolerant} from '../../lib/readdir-tolerant.js'
+import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {phpFileProblems, type PhpFilesResource} from './spec.js'
 
 // Recursive: both routes/ and hooks/ files can live in a nested path-segment directory

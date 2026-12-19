@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 
-import {type Materializer, snapshotRecord, writeJson} from '../../lib/snapshot-files.js'
+import {type Materializer, snapshotRecord, writeJson} from '../../adapters/files/snapshot-files.js'
 import {getMenuSlug} from './format.js'
 
 // ids are 'menu-locations' or `menu/<slug>` (see resource-state.ts's menuProvider).

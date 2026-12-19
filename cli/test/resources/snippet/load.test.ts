@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {activateExclusions} from '../../../src/lib/exclude.js'
+import {activateExclusions} from '../../../src/adapters/files/exclude.js'
 import {buildMetaFile} from '../../../src/resources/snippet/format.js'
 import {loadSnippets} from '../../../src/resources/snippet/load.js'
 

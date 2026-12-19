@@ -1,4 +1,4 @@
-import {checkJsonDir, type ResourceValidator} from '../../lib/validate-files.js'
+import {checkJsonDir, type ResourceValidator} from '../../adapters/files/validate-files.js'
 import {parseLocalOption} from './format.js'
 
 // Same reader `option push` uses: a file missing "name", "autoload" or "value" is skipped there

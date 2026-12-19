@@ -2,11 +2,11 @@ import {Args} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 import {extname, join} from 'node:path'
 
-import {errorCode, errorMessage, isRecord} from '../../lib/narrow.js'
-import {type PushChange, PushCommand} from '../../lib/push-command.js'
-import {readdirTolerant} from '../../lib/readdir-tolerant.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {type PushChange, PushCommand} from '../../core/push-command.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
+import {errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, menuFileProblem, type MenuLocations} from './format.js'
 
@@ -86,7 +86,7 @@ export default class Push extends PushCommand {
       throw error
     }
 
-    // Same id as the menu state's (lib/resource-state.ts).
+    // Same id as the menu state's (core/resource-state.ts).
     await this.writePlanned({id: () => 'menu-locations', items: [file], plural: 'menu locations', write: async () => this.pushLocationsFile(file, raw)})
   }
 

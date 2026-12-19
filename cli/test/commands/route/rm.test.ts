@@ -1,17 +1,17 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Rm from '../../../src/commands/route/rm.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
 const {confirm} = vi.hoisted(() => ({confirm: vi.fn()}))
 vi.mock('@inquirer/prompts', () => ({confirm}))
-vi.mock('../../../src/lib/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
+vi.mock('../../../src/adapters/state/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
 
 const interactive = vi.hoisted(() => ({value: true}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => interactive.value}))
 
 type RmInternals = {
   dryRun: boolean

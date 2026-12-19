@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 
-import {type Materializer, snapshotRecord, writeJson} from '../../lib/snapshot-files.js'
+import {type Materializer, snapshotRecord, writeJson} from '../../adapters/files/snapshot-files.js'
 import {getAcfKey} from './format.js'
 
 // id is `<type>/<key>` (see resources/acf/state.ts); value is the whole ACF export object (minus

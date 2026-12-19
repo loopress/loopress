@@ -1,13 +1,13 @@
-import type {SiteCapabilities} from '../lib/capabilities.js'
+import type {SiteCapabilities} from '../adapters/wordpress/capabilities.js'
 
+import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT} from '../adapters/wordpress/library-collisions.js'
+import {findTempAdmins} from '../adapters/wordpress/temp-admin.js'
+import {isApplicationPasswordsDisabled, isFirewallBlock, isForbiddenError, isNotFoundError} from '../adapters/wordpress/wp-client.js'
+import {diagnoseWpSite} from '../adapters/wordpress/wp-site-diagnostic.js'
 import {configManager} from '../config/project-config.manager.js'
-import {LoopressCommand} from '../lib/base.js'
-import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT} from '../lib/library-collisions.js'
-import {errorMessage} from '../lib/narrow.js'
-import {formatRuntimeError, HOOK_FILES_RESOURCE, type RuntimeError} from '../lib/php-files-command.js'
-import {findTempAdmins} from '../lib/temp-admin.js'
-import {isApplicationPasswordsDisabled, isFirewallBlock, isForbiddenError, isNotFoundError} from '../lib/wp-client.js'
-import {diagnoseWpSite} from '../lib/wp-site-diagnostic.js'
+import {LoopressCommand} from '../core/base.js'
+import {formatRuntimeError, HOOK_FILES_RESOURCE, type RuntimeError} from '../core/php-files-command.js'
+import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 
 export type DoctorCheck = {message?: string; ok: boolean; title: string; warning?: boolean}

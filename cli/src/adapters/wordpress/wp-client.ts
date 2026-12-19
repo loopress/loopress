@@ -1,0 +1,338 @@
+import got, {type Got} from 'got'
+import {Buffer} from 'node:buffer'
+
+import {withSpinner} from '../../render/spinner.js'
+import {parseResponseBody} from '../../utils/json-contract.js'
+import {causeOf, errorCode, isRecord} from '../../utils/narrow.js'
+
+export const REQUEST_TIMEOUT_MS = 30_000
+// Most independent requests in flight at once to one site: a loop over every tracked option must not flood a live site.
+export const SITE_REQUEST_CONCURRENCY = 6
+
+type HttpMethod = 'delete' | 'get' | 'post' | 'put'
+
+// The environments allowed to talk plain HTTP are the ones of type "local" (the same type
+// `lps dev` targets), never decided by the environment's name nor by the URL's host. Locality is
+// a property of the configured environment's type, not of a hostname or a label, so a real remote
+// site can never opt into cleartext just by resolving to a `.local`/loopback-looking name.
+export const LOCAL_ENVIRONMENT_NAME = 'local'
+
+export function isLocalEnvironment(environment: undefined | {type?: string}): boolean {
+  return environment?.type === 'local'
+}
+
+// Hosts that look local: loopback, private ranges, a single-label host (a Docker service name)
+// and the suffixes local tools serve sites on. Plain HTTP also needs a type "local" (below), this
+// is the part decided before any request, whatever the config says.
+const LOCAL_SUFFIXES = ['.localhost', '.test', '.local', '.internal', '.lan', '.home.arpa', '.ddev.site', '.lndo.site']
+
+export function isLocalHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replaceAll(/^\[|\]$/gu, '').replace(/\.$/u, '')
+  if (host === '' ) return false
+  if (host === '::1') return true
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/u.exec(host)
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])]
+    return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+  }
+
+  if (host.includes(':')) return false
+  if (!host.includes('.')) return true
+  return host === 'localhost' || LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix))
+}
+
+export const PLAIN_HTTP_HOST_MESSAGE =
+  'Plain HTTP is allowed only for a local host (localhost, a private IP, a single-label name, or a .test, .local, .internal, .lan, .home.arpa, .ddev.site or .lndo.site name). Use HTTPS, or a local host name.'
+
+// Throws when a URL would send credentials in cleartext: http:// for any environment not of type
+// "local", or any host that does not look local. The trust boundary is here, at the client, so a hand-edited config.json or
+// loopress.json cannot bypass the check the interactive prompt also applies.
+export function assertSecureSiteUrl(siteUrl: string, environment: undefined | {name?: string; type?: string}): void {
+  let parsed: URL
+  try {
+    parsed = new URL(siteUrl)
+  } catch {
+    throw new Error(`Invalid site URL: ${siteUrl}`)
+  }
+
+  if (parsed.protocol === 'http:' && isLocalEnvironment(environment) && !isLocalHost(parsed.hostname)) {
+    throw new Error(`Refusing to send credentials over plain HTTP to ${parsed.hostname}: the Application Password would travel in cleartext. ${PLAIN_HTTP_HOST_MESSAGE}`)
+  }
+
+  if (parsed.protocol === 'http:' && !isLocalEnvironment(environment)) {
+    throw new Error(
+      `Refusing to send credentials over plain HTTP for the "${environment?.name ?? 'unknown'}" environment: the Application Password would travel in cleartext. Use HTTPS. Plain HTTP is allowed only for an environment of type "local".`,
+    )
+  }
+}
+
+/**
+ * HTTP client for a WordPress site's REST API.
+ * Paths are relative to `<site>/wp-json/`, e.g. `loopress/v1/snippets` or `wp/v2/plugins`.
+ */
+export class WpClient {
+  private readonly client: Got
+  private readonly siteUrl: string
+
+  constructor(
+    siteUrl: string,
+    token: string,
+    environment?: {name?: string; type?: string},
+  ) {
+    assertSecureSiteUrl(siteUrl, environment)
+    this.siteUrl = siteUrl
+    this.client = got.extend({
+      headers: {Authorization: `Basic ${Buffer.from(token).toString('base64')}`},
+      prefixUrl: `${siteUrl}/wp-json`,
+      timeout: {request: REQUEST_TIMEOUT_MS},
+    })
+  }
+
+  async delete<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>('delete', path, undefined, options)
+  }
+
+  async get<T>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>('get', path, undefined, options)
+  }
+
+  // Fetches every page of a paginated WP REST collection by walking `?page=N`, stopping on the
+  // first short page or on WordPress core's 400 "rest_post_invalid_page_number" past the last
+  // one. `path` may already carry query params. Use for `wp/v2/*` list endpoints, which cap at
+  // 100 items per request.
+  async getAll<T>(path: string, options?: RequestOptions & {perPage?: number}): Promise<T[]> {
+    const perPage = options?.perPage ?? 100
+    const separator = path.includes('?') ? '&' : '?'
+    const from = async (page: number): Promise<T[]> => {
+      let batch: T[]
+      try {
+        batch = await this.get<T[]>(`${path}${separator}per_page=${perPage}&page=${page}`, options)
+      } catch (error) {
+        if (isInvalidPageNumber(error)) return []
+        throw error
+      }
+
+      if (!Array.isArray(batch) || batch.length === 0) return []
+      return batch.length < perPage ? batch : [...batch, ...(await from(page + 1))]
+    }
+
+    return from(1)
+  }
+
+  async post<T = unknown>(path: string, json?: Record<string, unknown>, options?: RequestOptions): Promise<T> {
+    return this.request<T>('post', path, json, options)
+  }
+
+  async put<T = unknown>(path: string, json?: Record<string, unknown>, options?: RequestOptions): Promise<T> {
+    return this.request<T>('put', path, json, options)
+  }
+
+  private async request<T>(
+    method: HttpMethod,
+    path: string,
+    json?: Record<string, unknown>,
+    options?: RequestOptions,
+  ): Promise<T> {
+    const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS
+    try {
+      const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
+        this.client(path, {json, method, timeout: {request: timeoutMs}}),
+      )
+      return parseResponseBody<T>(response.body)
+    } catch (error) {
+      throw new Error(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs), {cause: error})
+    }
+  }
+}
+
+type RequestOptions = {
+  timeoutMs?: number
+}
+
+export function isNotFoundError(error: unknown): boolean {
+  return responseOf(causeOf(error)).statusCode === 404
+}
+
+// Authenticated but missing the capability the endpoint needs (e.g. `list_users`).
+export function isForbiddenError(error: unknown): boolean {
+  return responseOf(causeOf(error)).statusCode === 403
+}
+
+// A 403 whose body is not a WordPress JSON error (`code`/`message`) nor a Loopress `error`
+// refusal: the answer of a firewall (ModSecurity, Imunify360, Wordfence...) in front of PHP.
+export function isFirewallBlock(error: unknown): boolean {
+  return isFirewallResponse(responseOf(causeOf(error)))
+}
+
+function isFirewallResponse({body, statusCode}: {body?: string | undefined; statusCode?: number | undefined}): boolean {
+  if (statusCode !== 403) return false
+  const parsed = parseBody(body)
+  return typeof parsed.code !== 'string' && typeof parsed.message !== 'string' && typeof parsed.error !== 'string'
+}
+
+// WordPress core answers the authenticated request with this `code` when Application
+// Passwords are turned off for the user (a security plugin, `wp_is_application_passwords_available`
+// filter or the user's role), as opposed to `incorrect_password`/`invalid_username` for bad credentials.
+export function isApplicationPasswordsDisabled(error: unknown): boolean {
+  return parseBody(responseOf(causeOf(error)).body).code === 'application_passwords_disabled_for_user'
+}
+
+// A 404 a Loopress controller raises on purpose, identified by its JSON body's `error` field
+// (e.g. `{"error": "composer.lock not found"}` from ComposerController). Narrower than
+// isNotFoundError: a bare 404 also covers the route being absent because the plugin isn't
+// installed or predates the feature, which callers must still surface normally.
+export function isApplicative404(error: unknown, marker: string): boolean {
+  return isNotFoundError(error) && parseBody(responseOf(causeOf(error)).body).error === marker
+}
+
+// A 409 a Loopress controller tags with a `code`, for a refusal the CLI can act on (e.g.
+// `loopress_page_not_managed`, which `lps page push` offers to take over).
+export function isConflictCode(error: unknown, code: string): boolean {
+  const {body, statusCode} = responseOf(causeOf(error))
+  return statusCode === 409 && parseBody(body).code === code
+}
+
+// A 422 a Loopress controller raises with an `error` message (e.g. an option reference that
+// points at a post missing on this environment): the message, or undefined for any other error.
+export function unprocessableReason(error: unknown): string | undefined {
+  const {body, statusCode} = responseOf(causeOf(error))
+  const reason = parseBody(body).error
+  return statusCode === 422 && typeof reason === 'string' ? reason : undefined
+}
+
+export function isTimeoutError(error: unknown): boolean {
+  const cause = causeOf(error)
+  return isRecord(cause) && cause.name === 'TimeoutError'
+}
+
+// WordPress core answers 400 with this `code` when `?page=N` is past the last page of a
+// collection, which is how `WpClient.getAll` knows it has walked them all.
+export function isInvalidPageNumber(error: unknown): boolean {
+  return parseBody(responseOf(causeOf(error)).body).code === 'rest_post_invalid_page_number'
+}
+
+// The HTTP response a got error carries, read structurally so a mocked error reads the same.
+export function responseOf(error: unknown): {body?: string | undefined; statusCode?: number | undefined} {
+  const response = isRecord(error) ? error.response : undefined
+  if (!isRecord(response)) return {}
+  return {
+    body: typeof response.body === 'string' ? response.body : undefined,
+    statusCode: typeof response.statusCode === 'number' ? response.statusCode : undefined,
+  }
+}
+
+// A response body's top-level JSON fields, or none when it isn't JSON.
+export function parseBody(body: string | undefined): Record<string, unknown> {
+  if (!body) return {}
+  try {
+    const parsed: unknown = JSON.parse(body)
+    return isRecord(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export function formatWpError(error: unknown, url: string, timeoutMs: number = REQUEST_TIMEOUT_MS): string {
+  const {body, statusCode: status} = responseOf(error)
+
+  if (status === 401 || status === 403) return formatAuthError(status, body, url)
+
+  if (status === 404) {
+    const reason = extractServerErrorMessage(body)
+    return reason
+      ? `Request failed (404) on ${url}: ${reason}`
+      : `Endpoint not found (404) on ${url}. Is the required plugin installed and up to date on the site?`
+  }
+
+  if (status !== undefined) {
+    const reason = extractServerErrorMessage(body)
+    return reason ? `Request failed (${status}) on ${url}: ${reason}` : `Request failed (${status}) on ${url}.`
+  }
+
+  if (isRecord(error) && error.name === 'TimeoutError') {
+    return `Request timed out after ${timeoutMs / 1000}s on ${url}. Is the site reachable?`
+  }
+
+  const code = errorCode(error)
+  const reason = code ? NETWORK_ERROR_HINTS[code] : undefined
+  // The site, not the endpoint: every resource fails the same way when the site is down, so
+  // `lps diff` can print it once (see DiffCommand.report).
+  if (reason) return `Could not reach ${new URL(url).origin}: ${reason}. Run \`lps doctor\` to check the environment.`
+
+  // Node leaves `message` empty on some network errors (an AggregateError over IPv4 + IPv6):
+  // fall back to the error code so the reason is never blank.
+  const message = isRecord(error) && typeof error.message === 'string' ? error.message : ''
+  return `Request to ${url} failed: ${message || (code ?? String(error))}`
+}
+
+function formatAuthError(status: number, body: string | undefined, url: string): string {
+  if (isFirewallResponse({body, statusCode: status})) return firewallMessage(url)
+
+  // A Loopress controller's own `{"error": ...}` on a 403 is a deliberate refusal of this one
+  // request (e.g. OptionsController protecting a secret-looking option), not bad credentials:
+  // pointing at `lps project config` there sends the user the wrong way. WordPress core's own
+  // auth failures use `{code, message}` instead and keep the credentials hint.
+  const refusal = extractLoopressError(body)
+  if (refusal) return `Request refused (${status}) on ${url}: ${refusal}`
+
+  return `Authentication failed (${status}) on ${url}. Check your credentials with \`lps project config\`.`
+}
+
+// A 403 that is not a WordPress JSON error never came from WordPress: a web application
+// firewall answered before PHP ran, and no credential change will fix it.
+function firewallMessage(url: string): string {
+  return `Request blocked (403) on ${url}: the response is not a WordPress error, so a firewall or security plugin (ModSecurity, Imunify360, Wordfence) probably blocked the request. Allow-list the request or your IP in the firewall, then retry.`
+}
+
+const NETWORK_ERROR_HINTS: Record<string, string> = {
+  ECONNREFUSED: 'connection refused, the site may be down',
+  ECONNRESET: 'connection reset by the server',
+  ENOTFOUND: 'host not found, check the URL',
+  ETIMEDOUT: 'connection timed out',
+}
+
+// Also a refusal from a Loopress permission check, a WP_Error with a `loopress_` code
+// (`{code, message}`): e.g. a code route on a multisite network, which needs a super admin.
+function extractLoopressError(body: string | undefined): string | undefined {
+  const {code, error, message} = parseBody(body)
+  const refusal = typeof code === 'string' && code.startsWith('loopress_') ? message : error
+  return typeof refusal === 'string' && refusal.trim() ? decodeEntities(refusal) : undefined
+}
+
+// Plugin exception messages go through esc_html() (WordPress coding standards require it for
+// anything thrown), so quotes and ampersands reach the JSON body as entities. They're meant for
+// a terminal here, not an HTML page. `&amp;` last, so "&amp;quot;" stays a literal "&quot;".
+function decodeEntities(text: string): string {
+  return text
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#039;', "'")
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&')
+}
+
+// The Loopress plugin's own controllers reply with `{"error": "..."}`; a WP_Error-based
+// core response (e.g. an uncaught fatal formatted by WordPress itself) uses `{"message": "..."}`.
+// Surfacing this is what makes a deliberately clear server-side error (e.g. "Multiple snippet
+// plugins are active...") actually reach the user instead of a bare, unhelpful status code.
+//
+// Some controllers (ComposerController::sync(), notably) pair a short, generic `error` (e.g.
+// "Sync failed.") with the real detail in a separate `output` field (the raw Composer trace),
+// specifically so a caller that only reads `error` doesn't see it, which is exactly what this
+// function used to do, hiding the one piece of text that actually explains the failure.
+function extractServerErrorMessage(body: string | undefined): string | undefined {
+  const parsed = parseBody(body)
+
+  // WP core's own generic body for a route it never registered (e.g. a plugin too old to
+  // expose this endpoint yet) is never more useful than the "is the plugin up to date?"
+  // fallback below; surfacing it verbatim buries a version-skew mismatch behind text that
+  // reads like the endpoint doesn't exist at all, pointing the user in the wrong direction.
+  if (parsed.code === 'rest_no_route') return undefined
+
+  const reason = parsed.error ?? parsed.message
+  const summary = typeof reason === 'string' && reason.trim() ? decodeEntities(reason) : undefined
+  const detail = typeof parsed.output === 'string' && parsed.output.trim() ? parsed.output.trim() : undefined
+
+  if (summary && detail) return `${summary}\n${detail}`
+  return summary ?? detail
+}

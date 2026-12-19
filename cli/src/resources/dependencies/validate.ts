@@ -1,9 +1,9 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import {errorMessage} from '../../lib/narrow.js'
-import {type ConfigValidator, JSON_OBJECT,type Problem} from '../../lib/validate-files.js'
+import {type ConfigValidator, JSON_OBJECT,type Problem} from '../../adapters/files/validate-files.js'
 import {pinProblem} from '../../types/plugin.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {COMPOSER_JSON, wpackagistProblem} from './composer.js'
 
 // loopress.json's `plugins`: each slug pinned to a version string or {version, active}. Counted

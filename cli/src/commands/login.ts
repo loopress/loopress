@@ -1,7 +1,7 @@
 import {Command} from '@oclif/core'
 
+import {renderResultPage, waitForLocalCallback} from '../adapters/browser/local-callback-server.js'
 import {authManager} from '../config/auth.manager.js'
-import {renderResultPage, waitForLocalCallback} from '../lib/local-callback-server.js'
 
 // What logging in consents to. One source: the console shows the same text on its authorize page.
 const CLOUD_REPORTS_NOTICE =

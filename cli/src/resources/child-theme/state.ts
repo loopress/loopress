@@ -1,9 +1,9 @@
-import type {ResourceState} from '../../lib/diff-state.js'
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
-import type {WpClient} from '../../lib/wp-client.js'
+import type {WpClient} from '../../adapters/wordpress/wp-client.js'
+import type {ResourceState} from '../../core/diff-state.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {isRecord} from '../../lib/narrow.js'
-import {formatPageProblems, readLocalHtmlFiles} from '../../utils/html-files.js'
+import {formatPageProblems, readLocalHtmlFiles} from '../../adapters/files/html-files.js'
+import {isRecord} from '../../utils/narrow.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme, parsePartFile, parseTemplateFile, type Part, type Template, TEMPLATE_SLUG_RULE} from './format.js'
 
 

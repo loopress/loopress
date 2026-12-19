@@ -3,18 +3,18 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Pull from '../../../src/commands/form/pull.js'
-import {findOrphanedFiles as findOrphanedFilesLib, numericPrefixKey} from '../../../src/lib/find-orphaned-files.js'
+import {findOrphanedFiles as findOrphanedFilesLib, numericPrefixKey} from '../../../src/core/find-orphaned-files.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {outputsOf, resetListrInstances, titlesOf} from '../../helpers/listr.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
 
 // Every key counts as held by the site at the last pull: these tests are about the deletion
-// itself, the last-seen rules have their own tests (test/lib/last-seen.test.ts).
-vi.mock('../../../src/lib/last-seen.js', () => ({
+// itself, the last-seen rules have their own tests (test/adapters/state/last-seen.test.ts).
+vi.mock('../../../src/adapters/state/last-seen.js', () => ({
   readLastSeen: async () => ({keys: {has: () => true}, updatedAt: ''}),
   async writeLastSeen() {},
 }))

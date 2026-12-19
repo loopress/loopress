@@ -1,4 +1,4 @@
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
 import {blockFilesToPush, BLOCKS_ENDPOINT, excludedBlockFiles, formatBlockProblems, readLocalBlocks, type RemoteBlock} from './format.js'
 

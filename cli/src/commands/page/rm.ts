@@ -2,11 +2,11 @@ import {Args} from '@oclif/core'
 import {rm} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
-import {isApplicative404} from '../../lib/wp-client.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {isApplicative404} from '../../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
 import {PAGE_SLUG_PATTERN, PAGES_ENDPOINT, type RemotePage} from '../../resources/page/format.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type RmResult = {removed: boolean; slug: string; status: 'aborted' | 'dry-run' | 'success'}
 

@@ -1,12 +1,12 @@
 import {join} from 'node:path'
 import pMap from 'p-map'
 
-import type {ResourceState} from '../../lib/diff-state.js'
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceState} from '../../core/diff-state.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {omit, readJson} from '../../lib/json-state.js'
-import {loadFiles} from '../../lib/load-files.js'
-import {isNotFoundError, SITE_REQUEST_CONCURRENCY, type WpClient} from '../../lib/wp-client.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {omit, readJson} from '../../adapters/state/json-state.js'
+import {isNotFoundError, SITE_REQUEST_CONCURRENCY, type WpClient} from '../../adapters/wordpress/wp-client.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, acfNormalizeEndpoint, type AcfObjectType, getAcfKey, withDefaultBindings} from './format.js'
 
 // ACF's export JSON carries `modified` (a unix timestamp bumped on every save in wp-admin).

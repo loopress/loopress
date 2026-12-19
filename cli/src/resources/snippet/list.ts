@@ -1,4 +1,4 @@
-import {LoopressCommand} from '../../lib/base.js'
+import {LoopressCommand} from '../../core/base.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {type NormalizedSnippet, normalizeSnippet, SNIPPETS_ENDPOINT} from './format.js'
 

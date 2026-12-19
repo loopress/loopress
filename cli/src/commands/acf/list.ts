@@ -1,8 +1,8 @@
 import {Flags} from '@oclif/core'
 import pMap from 'p-map'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {SITE_REQUEST_CONCURRENCY} from '../../lib/wp-client.js'
+import {SITE_REQUEST_CONCURRENCY} from '../../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, getAcfKey} from '../../resources/acf/format.js'
 
 export default class List extends LoopressCommand {

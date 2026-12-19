@@ -1,4 +1,4 @@
-import {compareStates, isEmptyDiff, type ResourceState, type StateDiff} from '../lib/diff-state.js'
+import {compareStates, isEmptyDiff, type ResourceState, type StateDiff} from './diff-state.js'
 
 // What an `lps <resource> rollback` does, decided before anything is written (rule 6): the changes
 // made on the site since the snapshot's push (the drift) and whether they stop it, what the

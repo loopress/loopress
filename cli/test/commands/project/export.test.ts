@@ -9,7 +9,7 @@ import {type LoopressConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig} from '../../helpers/oclif.js'
 import {makeEnv, withoutToken} from '../../helpers/project-fixtures.js'
 
-vi.mock('../../../src/utils/loopress-config.js', () => ({
+vi.mock('../../../src/adapters/files/loopress-config.js', () => ({
   readLocalConfig: vi.fn().mockResolvedValue({projectId: 'acme'}),
 }))
 

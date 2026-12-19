@@ -6,9 +6,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Push from '../../../src/commands/form/push.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -42,7 +42,7 @@ async function loadFiles(dir: string): Promise<Array<{data: Record<string, unkno
   return (cmd as unknown as PushWithLoadFiles).loadFiles(dir)
 }
 
-// Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
+// Mirrors WpClient.isNotFoundError()'s expected shape (see adapters/wordpress/wp-client.ts).
 describe('form push', () => {
   let dir: string
 

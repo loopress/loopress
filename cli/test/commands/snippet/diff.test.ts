@@ -5,8 +5,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Diff from '../../../src/commands/snippet/diff.js'
 import {configManager} from '../../../src/config/project-config.manager.js'
-import {type DiffCommand, type DiffJson} from '../../../src/lib/diff-command.js'
-import {type CommandClass} from '../../../src/lib/php-files-command.js'
+import {type DiffCommand, type DiffJson} from '../../../src/core/diff-command.js'
+import {type CommandClass} from '../../../src/core/php-files-command.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -103,7 +103,7 @@ describe('snippet diff', () => {
     const {cmd} = make(['--against', 'production'], vi.fn(async () => []))
 
     // The against-side WpClient is real; stub its transport so no request leaves the test.
-    const {WpClient} = await import('../../../src/lib/wp-client.js')
+    const {WpClient} = await import('../../../src/adapters/wordpress/wp-client.js')
     vi.spyOn(WpClient.prototype, 'get').mockResolvedValue([])
 
     const result = await cmd.run()

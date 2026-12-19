@@ -2,9 +2,9 @@ import {confirm, input, select} from '@inquirer/prompts'
 import {existsSync} from 'node:fs'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {ensureLfGitattributes, writeLocalConfig} from '../../src/adapters/files/loopress-config.js'
 import Init from '../../src/commands/init.js'
 import {configManager} from '../../src/config/project-config.manager.js'
-import {ensureLfGitattributes, writeLocalConfig} from '../../src/utils/loopress-config.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeListedProject} from '../helpers/project-fixtures.js'
 
@@ -17,7 +17,7 @@ vi.mock('@inquirer/prompts', () => ({
 // Tests run without a TTY; default to interactive so the prompt-driven flows stay testable,
 // and flip to false in the tests that cover the non-interactive policy.
 const interactive = vi.hoisted(() => ({value: true}))
-vi.mock('../../src/lib/interactive.js', () => ({
+vi.mock('../../src/adapters/prompts/interactive.js', () => ({
   isInteractive: () => interactive.value,
 }))
 
@@ -25,7 +25,7 @@ vi.mock('node:fs', () => ({
   existsSync: vi.fn(() => false),
 }))
 
-vi.mock('../../src/utils/loopress-config.js', () => ({
+vi.mock('../../src/adapters/files/loopress-config.js', () => ({
   ensureLfGitattributes: vi.fn(),
   writeLocalConfig: vi.fn(),
 }))

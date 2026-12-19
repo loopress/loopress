@@ -2,8 +2,8 @@ import {Buffer} from 'node:buffer'
 import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {isApplicative404} from '../../lib/wp-client.js'
+import {isApplicative404} from '../../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
 import {isWpackagist, parseComposerJson, withoutWpackagist} from '../../resources/dependencies/composer.js'
 
 type ComposerJsonResponse = {

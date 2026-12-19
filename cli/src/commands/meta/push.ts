@@ -1,5 +1,5 @@
-import {declaredPushCommand} from '../../lib/declared-type-command.js'
-import {META_SPEC} from '../../utils/declared-type-format.js'
+import {declaredPushCommand} from '../../core/declared-type-command.js'
+import {META_SPEC} from '../../core/declared-type-format.js'
 
 export default declaredPushCommand(
   META_SPEC,

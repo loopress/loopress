@@ -1,4 +1,4 @@
-import {LoopressCommand} from '../../lib/base.js'
+import {LoopressCommand} from '../../core/base.js'
 import {type Menu, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT, type MenuItem, type MenuLocations} from './format.js'
 
 type ListResult = {

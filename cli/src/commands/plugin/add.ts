@@ -1,9 +1,9 @@
 import {Args, Flags} from '@oclif/core'
 import got from 'got'
 
-import {LoopressCommand} from '../../lib/base.js'
+import {writeLocalConfig} from '../../adapters/files/loopress-config.js'
+import {LoopressCommand} from '../../core/base.js'
 import {pinActive, pinVersion, type PluginPin} from '../../types/plugin.js'
-import {writeLocalConfig} from '../../utils/loopress-config.js'
 import {isExactVersion} from '../../utils/version.js'
 
 type AddResult = {

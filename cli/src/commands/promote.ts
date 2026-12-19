@@ -6,15 +6,15 @@ import {basename, isAbsolute, join, relative, resolve} from 'node:path'
 
 import type {EnvironmentConfig} from '../types/config.js'
 
+import {readLocalConfig} from '../adapters/files/loopress-config.js'
+import {resolveResourceDir, RESOURCE_DIR_KINDS} from '../adapters/files/resource-dirs.js'
+import {isInteractive} from '../adapters/prompts/interactive.js'
 import {configManager} from '../config/project-config.manager.js'
-import {LoopressCommand} from '../lib/base.js'
-import {productionRefusal} from '../lib/guard-production-push.js'
-import {isInteractive} from '../lib/interactive.js'
-import {stdoutToStderr} from '../lib/json-delegation.js'
-import {errorMessage} from '../lib/narrow.js'
-import {PushCommand} from '../lib/push-command.js'
-import {readLocalConfig} from '../utils/loopress-config.js'
-import {resolveResourceDir, RESOURCE_DIR_KINDS} from '../utils/resource-dirs.js'
+import {LoopressCommand} from '../core/base.js'
+import {productionRefusal} from '../core/guard-production-push.js'
+import {stdoutToStderr} from '../core/json-delegation.js'
+import {PushCommand} from '../core/push-command.js'
+import {errorMessage} from '../utils/narrow.js'
 
 type PromoteResult = {from: string; status: 'dry-run' | 'promoted'; to: string}
 

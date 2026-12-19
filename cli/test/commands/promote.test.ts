@@ -4,9 +4,9 @@ import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {afterEach, assert, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {readLocalConfig} from '../../src/adapters/files/loopress-config.js'
 import Promote from '../../src/commands/promote.js'
 import {configManager} from '../../src/config/project-config.manager.js'
-import {readLocalConfig} from '../../src/utils/loopress-config.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv, makeListedProject} from '../helpers/project-fixtures.js'
 
@@ -14,17 +14,17 @@ vi.mock('@inquirer/prompts', () => ({
   confirm: vi.fn(),
 }))
 
-vi.mock('../../src/utils/loopress-config.js', () => ({
+vi.mock('../../src/adapters/files/loopress-config.js', () => ({
   readLocalConfig: vi.fn(),
 }))
 
 const interactive = vi.hoisted(() => ({value: false}))
-vi.mock('../../src/lib/interactive.js', () => ({
+vi.mock('../../src/adapters/prompts/interactive.js', () => ({
   isInteractive: () => interactive.value,
 }))
 
 const ci = vi.hoisted(() => ({provider: true}))
-vi.mock('../../src/lib/ci.js', () => ({isCi: () => ci.provider, isKnownCiProvider: () => ci.provider}))
+vi.mock('../../src/utils/ci.js', () => ({isCi: () => ci.provider, isKnownCiProvider: () => ci.provider}))
 
 const PROJECT = makeListedProject(
   'id-acme',

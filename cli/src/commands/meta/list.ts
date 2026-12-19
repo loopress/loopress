@@ -1,5 +1,5 @@
-import {LoopressCommand} from '../../lib/base.js'
-import {META_SPEC} from '../../utils/declared-type-format.js'
+import {LoopressCommand} from '../../core/base.js'
+import {META_SPEC} from '../../core/declared-type-format.js'
 
 // Mirrors the plugin's PostMetaService::registered(): one row per key, not per post type.
 type RegisteredMetaKey = {

@@ -9,7 +9,7 @@ import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../help
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
-vi.mock('../../src/utils/loopress-config.js', () => ({
+vi.mock('../../src/adapters/files/loopress-config.js', () => ({
   readLocalConfig: vi.fn().mockResolvedValue({}),
   serializeLocalConfig: (config: unknown) => new TextEncoder().encode(`${JSON.stringify(config, null, 2)}\n`),
 }))

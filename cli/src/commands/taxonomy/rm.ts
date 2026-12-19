@@ -1,5 +1,5 @@
-import {declaredRmCommand} from '../../lib/declared-type-command.js'
-import {TAXONOMY_SPEC} from '../../utils/declared-type-format.js'
+import {declaredRmCommand} from '../../core/declared-type-command.js'
+import {TAXONOMY_SPEC} from '../../core/declared-type-format.js'
 
 export default declaredRmCommand(
   TAXONOMY_SPEC,

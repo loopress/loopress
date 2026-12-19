@@ -5,10 +5,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
+import {writeLastSeen} from '../../../src/adapters/state/last-seen.js'
 import Pull from '../../../src/commands/app/pull.js'
-import {writeLastSeen} from '../../../src/lib/last-seen.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
@@ -16,7 +16,7 @@ import {readJson} from '../../helpers/read-json.js'
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
 
 const interactive = vi.hoisted(() => ({value: false}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => interactive.value}))
 
 type PullInternals = {
   dryRun: boolean

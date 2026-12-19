@@ -1,6 +1,6 @@
 import {Command} from '@oclif/core'
 
-import {validateLocal, type ValidateResult} from '../lib/validate-local.js'
+import {validateLocal, type ValidateResult} from '../core/validate-local.js'
 
 export default class Validate extends Command {
   static override description = 'Check local tracked files are well formed and push-ready, without contacting WordPress'

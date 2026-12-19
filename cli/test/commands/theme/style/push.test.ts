@@ -3,10 +3,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../../src/adapters/files/loopress-config.js'
+import {writeLastSeen} from '../../../../src/adapters/state/last-seen.js'
 import Push from '../../../../src/commands/theme/style/push.js'
-import {writeLastSeen} from '../../../../src/lib/last-seen.js'
 import {type EnvironmentConfig} from '../../../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
 

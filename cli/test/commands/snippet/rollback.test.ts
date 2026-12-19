@@ -5,11 +5,11 @@ import {join} from 'node:path'
 import {stripVTControlCharacters} from 'node:util'
 import {afterEach, assert, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {listSnapshots, writeSnapshot} from '../../../src/adapters/state/snapshot-store.js'
 import Rollback from '../../../src/commands/snippet/rollback.js'
-import {type LoopressCommand} from '../../../src/lib/base.js'
-import {type CommandClass} from '../../../src/lib/php-files-command.js'
-import {type RollbackResult} from '../../../src/lib/rollback-command.js'
-import {listSnapshots, writeSnapshot} from '../../../src/lib/snapshot-store.js'
+import {type LoopressCommand} from '../../../src/core/base.js'
+import {type CommandClass} from '../../../src/core/php-files-command.js'
+import {type RollbackResult} from '../../../src/core/rollback-command.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -18,9 +18,9 @@ vi.mock('@inquirer/prompts', () => ({
   confirm: vi.fn(),
 }))
 
-// Tests run without a TTY; same convention as test/lib/push-command.test.ts.
+// Tests run without a TTY; same convention as test/core/push-command.test.ts.
 const interactive = vi.hoisted(() => ({value: false}))
-vi.mock('../../../src/lib/interactive.js', () => ({
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({
   isInteractive: () => interactive.value,
 }))
 

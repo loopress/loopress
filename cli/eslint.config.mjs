@@ -94,7 +94,7 @@ export default defineConfig([
       // to the call site.
       '@typescript-eslint/no-unnecessary-type-parameters': 'error',
       // A cast is a claim the compiler can't check: narrow at the boundary instead (zod for a
-      // parsed document, src/lib/narrow.ts for a caught error or an unknown record).
+      // parsed document, src/utils/narrow.ts for a caught error or an unknown record).
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
       // Strings may be tested for truthiness: `if (!flags.name)` meaning "absent or empty" is
       // this codebase's idiom. Numbers and any may not, `0` is too easy to treat as missing.
@@ -119,24 +119,24 @@ export default defineConfig([
     },
   },
   {
-    // The cloud is an adapter reached through one module (principles 3 and 8): lib/cloud.ts for a
+    // The cloud is an adapter reached through one module (principles 3 and 8): adapters/cloud/cloud.ts for a
     // report sent after a command's own work, plus the few places that are the cloud by nature.
     files: ['src/**/*.ts'],
-    ignores: ['src/lib/cloud.ts', 'src/commands/plugin/audit.ts', 'src/commands/project/link.ts', 'src/hooks/prerun.ts', 'src/hooks/finally.ts'],
+    ignores: ['src/adapters/cloud/cloud.ts', 'src/commands/plugin/audit.ts', 'src/commands/project/link.ts', 'src/hooks/prerun.ts', 'src/hooks/finally.ts'],
     rules: {
       'import-x/no-restricted-paths': [
         'error',
         {
           zones: [
             ...['account-token', 'api-client', 'cloud-budget', 'unlinked-report', 'telemetry-consent', 'sentry'].map((name) => ({
-              from: `./src/lib/${name}.ts`,
-              message: 'Reach the cloud through lib/cloud.ts (sendCloudReport), see eslint.config.mjs.',
+              from: `./src/adapters/cloud/${name}.ts`,
+              message: 'Reach the cloud through adapters/cloud/cloud.ts (sendCloudReport), see eslint.config.mjs.',
               target: './src/**/*.ts',
             })),
             // The list of resources and their descriptors are pure data: loading them loads no
             // behavior (state, validation, rollback), so no module they reach can import them back.
             {
-              from: ['./src/commands/**', './src/config/**', './src/core/**', './src/hooks/**', './src/lib/**', './src/utils/**', './src/resources/behavior*.ts', './src/resources/*/!(descriptor).ts'],
+              from: ['./src/commands/**', './src/config/**', './src/core/**', './src/hooks/**', './src/adapters/**', './src/ports/**', './src/render/**', './src/utils/**', './src/resources/!(index|descriptor).ts', './src/resources/*/!(descriptor).ts'],
               message: 'A descriptor is pure data: import other descriptors and types from src/types/ only.',
               target: ['./src/resources/index.ts', './src/resources/descriptor.ts', './src/resources/*/descriptor.ts'],
             },
@@ -150,18 +150,18 @@ export default defineConfig([
   {
     // The one unchecked cast of a REST response body, and tty-table's CJS-flavored typings:
     // each isolated in its own file.
-    files: ['src/lib/json-contract.ts', 'src/lib/tty-table.ts'],
+    files: ['src/utils/json-contract.ts', 'src/render/tty-table.ts'],
     rules: {'@typescript-eslint/no-unnecessary-type-parameters': 'off', '@typescript-eslint/no-unsafe-type-assertion': 'off'},
   },
   {
     // This file writes PHP: `{$name}` is PHP string interpolation, not a mistyped `${name}`.
-    files: ['src/lib/eject.ts'],
+    files: ['src/core/eject.ts'],
     rules: {'unicorn/no-incorrect-template-string-interpolation': 'off'},
   },
   {
     // These tests exercise the plain http handling itself (refused unless the environment is
     // local): prefer-https would autofix their http:// URLs into https://, testing nothing.
-    files: ['test/lib/wp-client.test.ts', 'test/commands/project/config.test.ts'],
+    files: ['test/adapters/wordpress/wp-client.test.ts', 'test/commands/project/config.test.ts'],
     rules: {'sonarjs/no-clear-text-protocols': 'off', 'unicorn/prefer-https': 'off'},
   },
   {
@@ -182,8 +182,8 @@ export default defineConfig([
     rules: {'@typescript-eslint/no-import-type-side-effects': 'error'},
   },
   {
-    // No import cycle through resources/, however long: the dispatching modules (lib/resource-state.ts,
-    // lib/validate-local.ts, lib/rollback-materialize.ts) load every behavior, so a behavior that
+    // No import cycle through resources/, however long: the dispatching modules (core/resource-state.ts,
+    // core/validate-local.ts, core/rollback-materialize.ts) load every behavior, so a behavior that
     // reached one of them back would load half-initialized.
     files: ['src/resources/**/*.ts'],
     rules: {'import-x/no-cycle': ['error', {ignoreExternal: true, maxDepth: Infinity}]},

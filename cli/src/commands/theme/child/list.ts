@@ -1,4 +1,4 @@
-import {LoopressCommand} from '../../../lib/base.js'
+import {LoopressCommand} from '../../../core/base.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../../../resources/child-theme/format.js'
 import {pluralize} from '../../../utils/pluralize.js'
 

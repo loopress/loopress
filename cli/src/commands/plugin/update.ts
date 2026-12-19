@@ -1,10 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {withSpinner} from '../../lib/spinner.js'
+import {writeLocalConfig} from '../../adapters/files/loopress-config.js'
+import {LoopressCommand} from '../../core/base.js'
+import {withSpinner} from '../../render/spinner.js'
 import {requestPluginInfo} from '../../resources/dependencies/wporg.js'
 import {pinVersion} from '../../types/plugin.js'
-import {writeLocalConfig} from '../../utils/loopress-config.js'
 import {compareVersions, isExactVersion, type VersionJump, versionJump} from '../../utils/version.js'
 
 export type PluginChange = {from: string; jump: VersionJump; slug: string; to: string}

@@ -3,9 +3,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {WpClient} from '../../../src/adapters/wordpress/wp-client.js'
 import Copy from '../../../src/commands/content/copy.js'
 import {configManager} from '../../../src/config/project-config.manager.js'
-import {WpClient} from '../../../src/lib/wp-client.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {makeCapabilities} from '../../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
@@ -15,7 +15,7 @@ const {confirm} = vi.hoisted(() => ({confirm: vi.fn()}))
 vi.mock('@inquirer/prompts', () => ({confirm}))
 
 const interactive = vi.hoisted(() => ({value: true}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => interactive.value}))
 
 const PAGES: Record<string, unknown> = {
   'loopress/v1/content': {home: 'https://acme.com', icon: 13, logo: 12, uploadsUrl: 'https://acme.com/wp-content/uploads'},

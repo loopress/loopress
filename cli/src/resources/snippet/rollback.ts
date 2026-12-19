@@ -1,7 +1,7 @@
 import {mkdir, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import {type Materializer, snapshotRecord} from '../../lib/snapshot-files.js'
+import {type Materializer, snapshotRecord} from '../../adapters/files/snapshot-files.js'
 import {toSlug} from '../../utils/to-slug.js'
 import {buildMetaFile, buildSnippetFile, type NormalizedSnippet, normalizeSnippet, type SnippetType} from './format.js'
 

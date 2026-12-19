@@ -4,9 +4,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import ComposerInit from '../../../src/commands/composer/init.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
@@ -18,7 +18,7 @@ vi.mock('@inquirer/prompts', () => ({
 // Tests run without a TTY; default to interactive so the confirm-driven flows stay testable,
 // and flip to false in the tests that cover the non-interactive policy.
 const interactive = vi.hoisted(() => ({value: true}))
-vi.mock('../../../src/lib/interactive.js', () => ({
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({
   isInteractive: () => interactive.value,
 }))
 

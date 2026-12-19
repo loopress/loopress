@@ -5,8 +5,8 @@ import {join} from 'node:path'
 
 import type {ComposerJson} from '../../resources/dependencies/composer.js'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {isInteractive} from '../../lib/interactive.js'
+import {isInteractive} from '../../adapters/prompts/interactive.js'
+import {LoopressCommand} from '../../core/base.js'
 
 export default class ComposerInit extends LoopressCommand {
   static override description = 'Create a composer.json for the PHP libraries of the site'

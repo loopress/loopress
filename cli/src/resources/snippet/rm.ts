@@ -1,8 +1,8 @@
 import {Args} from '@oclif/core'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
 import {SNIPPETS_ENDPOINT} from './format.js'
 
 type RmResult = {id: number; removed: boolean; status: 'aborted' | 'dry-run' | 'success'}

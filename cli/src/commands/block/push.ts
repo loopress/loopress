@@ -1,12 +1,12 @@
 import {Args} from '@oclif/core'
 
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {type PushChange, PushCommand} from '../../core/push-command.js'
 import {pushChanges} from '../../core/push-plan.js'
-import {errorMessage} from '../../lib/narrow.js'
-import {type PushChange, PushCommand} from '../../lib/push-command.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
 import {blockFilesToPush, BLOCKS_ENDPOINT, excludedBlockFiles, formatBlockProblems, readLocalBlocks, type RemoteBlock} from '../../resources/block/format.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type PushResult = {
   changes?: PushChange[]

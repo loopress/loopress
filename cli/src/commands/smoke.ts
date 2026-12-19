@@ -1,10 +1,10 @@
 import pMap from 'p-map'
 
-import {LoopressCommand} from '../lib/base.js'
-import {errorMessage} from '../lib/narrow.js'
-import {formatRuntimeError, HOOK_FILES_RESOURCE, type RuntimeError} from '../lib/php-files-command.js'
-import {isForbiddenError, isNotFoundError} from '../lib/wp-client.js'
+import {isForbiddenError, isNotFoundError} from '../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../core/base.js'
+import {formatRuntimeError, HOOK_FILES_RESOURCE, type RuntimeError} from '../core/php-files-command.js'
 import {PAGES_ENDPOINT, type RemotePage} from '../resources/page/format.js'
+import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 
 export type SmokeCheck = {message?: string; ok: boolean; status?: number; target: string}

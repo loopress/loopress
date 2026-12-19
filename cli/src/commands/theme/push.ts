@@ -1,14 +1,14 @@
 import {Flags} from '@oclif/core'
 import pMap from 'p-map'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {guardProductionPush} from '../../lib/guard-production-push.js'
-import {stdoutToStderr} from '../../lib/json-delegation.js'
-import {errorMessage} from '../../lib/narrow.js'
-import {PushCommand} from '../../lib/push-command.js'
+import {projectHasChildThemeFiles, resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {LoopressCommand} from '../../core/base.js'
+import {guardProductionPush} from '../../core/guard-production-push.js'
+import {stdoutToStderr} from '../../core/json-delegation.js'
+import {PushCommand} from '../../core/push-command.js'
 import {globalStylesSkipNote} from '../../resources/theme-style/format.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {projectHasChildThemeFiles, resolveResourceDir} from '../../utils/resource-dirs.js'
 
 // `result`: the step's own JSON result, e.g. a dry run's per-item `changes`.
 type PushTargetResult = {error?: string; label: string; note?: string; result?: unknown; status: 'failed' | 'pushed' | 'skipped'}

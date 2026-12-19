@@ -6,8 +6,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {LoopressProjectConfiguration} from '../../../src/types/project-config.generated.js'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Add from '../../../src/commands/plugin/add.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {readJson} from '../../helpers/read-json.js'
 

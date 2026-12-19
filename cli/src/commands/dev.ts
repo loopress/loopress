@@ -3,12 +3,12 @@ import {watch as watchFiles} from 'chokidar'
 import {basename} from 'node:path'
 import pMap from 'p-map'
 
+import {disableExclusions} from '../adapters/files/exclude.js'
+import {readLocalConfig} from '../adapters/files/loopress-config.js'
 import {configManager} from '../config/project-config.manager.js'
-import {buildWatchTargets, createDebouncedBatcher, resolveResourceTypes, RESOURCE_TYPES, type ResourceType, resourceTypeForPath, type WatchTarget} from '../lib/dev-watch.js'
-import {disableExclusions} from '../lib/exclude.js'
-import {errorMessage, isOneOf} from '../lib/narrow.js'
-import {parseSelectionFlag, selectionFlags} from '../lib/resource-selection.js'
-import {readLocalConfig} from '../utils/loopress-config.js'
+import {buildWatchTargets, createDebouncedBatcher, resolveResourceTypes, RESOURCE_TYPES, type ResourceType, resourceTypeForPath, type WatchTarget} from '../core/dev-watch.js'
+import {parseSelectionFlag, selectionFlags} from '../core/resource-selection.js'
+import {errorMessage, isOneOf} from '../utils/narrow.js'
 
 const DEBOUNCE_MS = 400
 // Noise no one wants pushed: VCS internals, deps, and editor/OS droppings.

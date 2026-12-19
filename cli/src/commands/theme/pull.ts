@@ -1,9 +1,9 @@
 import pMap from 'p-map'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {stdoutToStderr} from '../../lib/json-delegation.js'
-import {errorMessage} from '../../lib/narrow.js'
+import {LoopressCommand} from '../../core/base.js'
+import {stdoutToStderr} from '../../core/json-delegation.js'
 import {activeThemeStylesNote} from '../../resources/theme-style/format.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PullTargetResult = {error?: string; label: string; note?: string; status: 'failed' | 'pulled' | 'skipped'}

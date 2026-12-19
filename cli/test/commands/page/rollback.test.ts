@@ -3,15 +3,15 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {writeSnapshot} from '../../../src/adapters/state/snapshot-store.js'
 import Rollback from '../../../src/commands/page/rollback.js'
-import {type LoopressCommand} from '../../../src/lib/base.js'
-import {type CommandClass} from '../../../src/lib/php-files-command.js'
-import {type RollbackResult} from '../../../src/lib/rollback-command.js'
-import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
+import {type LoopressCommand} from '../../../src/core/base.js'
+import {type CommandClass} from '../../../src/core/php-files-command.js'
+import {type RollbackResult} from '../../../src/core/rollback-command.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => false}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => false}))
 
 const ConcreteRollback = Rollback as unknown as CommandClass<Omit<LoopressCommand, 'run'> & {run(): Promise<RollbackResult>}>
 

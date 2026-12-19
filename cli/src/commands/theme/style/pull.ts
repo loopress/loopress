@@ -3,8 +3,9 @@ import {Buffer} from 'node:buffer'
 import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 
-import {LoopressCommand} from '../../../lib/base.js'
-import {asRecord, jsonFileContent} from '../../../lib/write-json-file.js'
+import {resolveResourceDir} from '../../../adapters/files/resource-dirs.js'
+import {asRecord, jsonFileContent} from '../../../adapters/files/write-json-file.js'
+import {LoopressCommand} from '../../../core/base.js'
 import {THEME_STYLE} from '../../../resources/theme-style/descriptor.js'
 import {
   canonicalGlobalStyles,
@@ -13,7 +14,6 @@ import {
   type GlobalStylesRecord,
   themeStylesFileName,
 } from '../../../resources/theme-style/format.js'
-import {resolveResourceDir} from '../../../utils/resource-dirs.js'
 
 type ThemeStylePullResult = {file: string; status: 'dry-run' | 'success'}
 

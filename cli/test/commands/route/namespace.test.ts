@@ -6,7 +6,7 @@ import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
 const {writeLocalConfig} = vi.hoisted(() => ({writeLocalConfig: vi.fn()}))
-vi.mock('../../../src/utils/loopress-config.js', async (importOriginal) => ({
+vi.mock('../../../src/adapters/files/loopress-config.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   writeLocalConfig,
 }))

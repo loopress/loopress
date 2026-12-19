@@ -2,7 +2,7 @@ import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {describe, expect, it, vi} from 'vitest'
 
-import {type Snapshot} from '../../../src/lib/snapshot-store.js'
+import {type Snapshot} from '../../../src/adapters/state/snapshot-store.js'
 import {CHILD_THEME_ENDPOINT} from '../../../src/resources/child-theme/format.js'
 import {cssBeforePush, cssHashState, restoreChildTheme, sha256} from '../../../src/resources/child-theme/rollback.js'
 

@@ -3,14 +3,14 @@ import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {basenameKey} from '../../lib/find-orphaned-files.js'
-import {omit} from '../../lib/resource-state.js'
-import {asRecord, jsonFileContent} from '../../lib/write-json-file.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {asRecord, jsonFileContent} from '../../adapters/files/write-json-file.js'
+import {LoopressCommand} from '../../core/base.js'
+import {basenameKey} from '../../core/find-orphaned-files.js'
+import {omit} from '../../core/resource-state.js'
 import {ACF} from '../../resources/acf/descriptor.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey} from '../../resources/acf/format.js'
 import {ACF_VOLATILE_KEYS, normalizeAcf} from '../../resources/acf/state.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type AcfPullResult = {path: string; status: 'dry-run' | 'success'; types: AcfObjectType[]}
 

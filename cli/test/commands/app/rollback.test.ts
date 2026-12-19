@@ -6,15 +6,15 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../../src/commands/app/push.js'
 import Rollback from '../../../src/commands/app/rollback.js'
-import {type LoopressCommand} from '../../../src/lib/base.js'
-import {type CommandClass} from '../../../src/lib/php-files-command.js'
-import {type RollbackResult} from '../../../src/lib/rollback-command.js'
+import {type LoopressCommand} from '../../../src/core/base.js'
+import {type CommandClass} from '../../../src/core/php-files-command.js'
+import {type RollbackResult} from '../../../src/core/rollback-command.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {sha256} from '../../helpers/sha256.js'
 
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => false}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => false}))
 
 type Manifest = {buildId: string; files: Array<{path: string; sha256: string; size: number}>; name: string}
 type Site = {disk: Record<string, Record<string, string>>; records: Record<string, Manifest & {committed?: false; previous: string[]}>}

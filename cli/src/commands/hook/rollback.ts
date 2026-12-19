@@ -1,5 +1,5 @@
-import {HOOK_FILES_RESOURCE, restorePhpFiles} from '../../lib/php-files-command.js'
-import {resourceRollbackCommand} from '../../lib/rollback-command.js'
+import {HOOK_FILES_RESOURCE, restorePhpFiles} from '../../core/php-files-command.js'
+import {resourceRollbackCommand} from '../../core/rollback-command.js'
 
 export default resourceRollbackCommand('hook', {
   description:

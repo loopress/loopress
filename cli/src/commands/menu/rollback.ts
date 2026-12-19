@@ -1,4 +1,4 @@
-import {resourceRollbackCommand} from '../../lib/rollback-command.js'
+import {resourceRollbackCommand} from '../../core/rollback-command.js'
 
 export default resourceRollbackCommand('menu', {
   description: 'Restore nav menus and menu locations to a snapshot taken automatically before an earlier `lps menu push`',

@@ -1,15 +1,15 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {readLocalConfig} from '../../src/adapters/files/loopress-config.js'
+import * as capabilitiesLib from '../../src/adapters/wordpress/capabilities.js'
 import Status from '../../src/commands/status.js'
 import {configManager} from '../../src/config/project-config.manager.js'
-import * as capabilitiesLib from '../../src/lib/capabilities.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
-import {readLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv, makeListedProject} from '../helpers/project-fixtures.js'
 
-vi.mock('../../src/utils/loopress-config.js', () => ({
+vi.mock('../../src/adapters/files/loopress-config.js', () => ({
   readLocalConfig: vi.fn(),
 }))
 

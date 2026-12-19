@@ -1,6 +1,6 @@
 import type {Hook} from '@oclif/core'
 
-import {askTelemetryConsent} from '../lib/telemetry-consent.js'
+import {askTelemetryConsent} from '../adapters/cloud/telemetry-consent.js'
 
 const hook: Hook.Prerun = async function ({argv, Command}) {
   // `lps api ...` became `lps route ...`: the old topic still runs through a hidden alias.

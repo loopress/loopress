@@ -1,6 +1,6 @@
 import type {ResourceDescriptor} from '../descriptor.js'
 
-// Backed by ACF or Secure Custom Fields, see `acf` in lib/capabilities.ts.
+// Backed by ACF or Secure Custom Fields, see `acf` in adapters/wordpress/capabilities.ts.
 export const ACF = {
   availability: 'plugin',
   directory: {configKey: 'acfDir', default: 'acf'},

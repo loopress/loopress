@@ -3,9 +3,9 @@ import {existsSync} from 'node:fs'
 import {mkdir, rm, writeFile} from 'node:fs/promises'
 import {basename, dirname, join, resolve} from 'node:path'
 
-import {COMPOSER_INSTALL_COMMAND, runComposerInstall} from '../lib/composer-install.js'
-import {COMPOSER_NOTE, planEject} from '../lib/eject.js'
-import {readLocalConfig} from '../utils/loopress-config.js'
+import {COMPOSER_INSTALL_COMMAND, runComposerInstall} from '../adapters/files/composer-install.js'
+import {readLocalConfig} from '../adapters/files/loopress-config.js'
+import {COMPOSER_NOTE, planEject} from '../core/eject.js'
 import {toSlug} from '../utils/to-slug.js'
 
 export default class Eject extends Command {

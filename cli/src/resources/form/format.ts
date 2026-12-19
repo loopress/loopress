@@ -1,4 +1,4 @@
-import {isRecord} from '../../lib/narrow.js'
+import {isRecord} from '../../utils/narrow.js'
 
 export const FORM_ENDPOINT = 'loopress/v1/forms'
 

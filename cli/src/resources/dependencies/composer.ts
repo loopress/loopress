@@ -5,7 +5,7 @@ import {z} from 'zod'
 
 import type {SyncIntent} from './sync.js'
 
-import {errorMessage} from '../../lib/narrow.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {isExactVersion} from '../../utils/version.js'
 
 // Only the sections the CLI reads are checked: the rest is Composer's own business, and goes

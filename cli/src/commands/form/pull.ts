@@ -1,11 +1,11 @@
 import {Args} from '@oclif/core'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {LoopressCommand} from '../../core/base.js'
+import {numericPrefixKey} from '../../core/find-orphaned-files.js'
 import {FORM} from '../../resources/form/descriptor.js'
 import {FORM_ENDPOINT, getFormId, getFormTitle} from '../../resources/form/format.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 import {toSlug} from '../../utils/to-slug.js'
 
 type FormPullResult = {kept: string[]; orphans: string[]; path: string; skipped: number; status: 'dry-run' | 'success'}

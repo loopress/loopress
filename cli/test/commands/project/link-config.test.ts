@@ -16,7 +16,7 @@ import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 
 const {get, post} = vi.hoisted(() => ({get: vi.fn(), post: vi.fn()}))
 
-vi.mock('../../../src/lib/api-client.js', () => ({
+vi.mock('../../../src/adapters/cloud/api-client.js', () => ({
   ApiClient: vi.fn().mockImplementation(function (this: {get: typeof get; post: typeof post}) {
     this.get = get
     this.post = post
@@ -24,7 +24,7 @@ vi.mock('../../../src/lib/api-client.js', () => ({
 }))
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
 const interactive = vi.hoisted(() => ({value: false}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => interactive.value}))
 vi.mock('listr2', async () => {
   const {createListrMock} = await import('../../helpers/listr.js')
   return createListrMock()

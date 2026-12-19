@@ -2,13 +2,13 @@ import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import pMap from 'p-map'
 
-import {getCapabilities, integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../lib/capabilities.js'
-import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget} from '../lib/diff-command.js'
-import {parseSelectionFlag, RESOURCE_IDS, selectionFlags, selectResources} from '../lib/resource-selection.js'
-import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../lib/resource-state.js'
-import {SITE_REQUEST_CONCURRENCY, type WpClient} from '../lib/wp-client.js'
+import {projectUses, resolveResourceDir} from '../adapters/files/resource-dirs.js'
+import {getCapabilities, integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../adapters/wordpress/capabilities.js'
+import {SITE_REQUEST_CONCURRENCY, type WpClient} from '../adapters/wordpress/wp-client.js'
+import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget} from '../core/diff-command.js'
+import {parseSelectionFlag, RESOURCE_IDS, selectionFlags, selectResources} from '../core/resource-selection.js'
+import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../core/resource-state.js'
 import {globalStylesFiles} from '../resources/theme-style/format.js'
-import {projectUses, resolveResourceDir} from '../utils/resource-dirs.js'
 
 // Everything `lps diff` can compare, in report order: the push order, RESOURCE_IDS. Composer isn't
 // a directory-backed provider (see resource-state.ts), it is named here explicitly.

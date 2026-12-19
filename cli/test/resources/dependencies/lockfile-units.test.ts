@@ -3,9 +3,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {describe, expect, it, vi} from 'vitest'
 
-import {type ResourceState} from '../../../src/lib/diff-state.js'
-import {type RollbackRestore} from '../../../src/lib/rollback-command.js'
-import {type Snapshot} from '../../../src/lib/snapshot-store.js'
+import {type Snapshot} from '../../../src/adapters/state/snapshot-store.js'
+import {type ResourceState} from '../../../src/core/diff-state.js'
+import {type RollbackRestore} from '../../../src/core/rollback-command.js'
 import {
   composerDowngrades,
   composerProvider,

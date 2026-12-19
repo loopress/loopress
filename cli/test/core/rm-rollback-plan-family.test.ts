@@ -1,5 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {readSnapshotWithSite} from '../../src/adapters/state/site-snapshots.js'
+import {writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
 import AcfRollback from '../../src/commands/acf/rollback.js'
 import AppRm from '../../src/commands/app/rm.js'
 import AppRollback from '../../src/commands/app/rollback.js'
@@ -32,10 +34,8 @@ import TaxonomyRollback from '../../src/commands/taxonomy/rollback.js'
 import ChildThemeRollback from '../../src/commands/theme/child/rollback.js'
 import ThemeStyleRollback from '../../src/commands/theme/style/rollback.js'
 import ThemeVersionRollback from '../../src/commands/theme/version/rollback.js'
-import {type ResourceState} from '../../src/lib/diff-state.js'
-import {getResourceStateProvider, type ResourceStateProvider} from '../../src/lib/resource-state.js'
-import {readSnapshotWithSite} from '../../src/lib/site-snapshots.js'
-import {writeSnapshot} from '../../src/lib/snapshot-store.js'
+import {type ResourceState} from '../../src/core/diff-state.js'
+import {getResourceStateProvider, type ResourceStateProvider} from '../../src/core/resource-state.js'
 import {appProvider} from '../../src/resources/app/snapshot.js'
 import {childThemeProvider} from '../../src/resources/child-theme/state.js'
 import {composerProvider, pluginLockProvider, themeLockProvider} from '../../src/resources/dependencies/lockfile.js'
@@ -44,12 +44,12 @@ import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/ocl
 import {makeEnv} from '../helpers/project-fixtures.js'
 
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn().mockResolvedValue(true)}))
-vi.mock('../../src/lib/interactive.js', () => ({isInteractive: () => false}))
-vi.mock('../../src/lib/snapshot-store.js', async (importOriginal) => ({
+vi.mock('../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => false}))
+vi.mock('../../src/adapters/state/snapshot-store.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   writeSnapshot: vi.fn().mockResolvedValue('1'),
 }))
-vi.mock('../../src/lib/site-snapshots.js', async (importOriginal) => ({
+vi.mock('../../src/adapters/state/site-snapshots.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readSnapshotWithSite: vi.fn(),
 }))

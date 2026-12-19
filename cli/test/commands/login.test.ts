@@ -1,12 +1,12 @@
 import got from 'got'
 import {assert, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {openBrowser} from '../../src/adapters/browser/open-browser.js'
 import Login from '../../src/commands/login.js'
 import {authManager} from '../../src/config/auth.manager.js'
-import {openBrowser} from '../../src/lib/open-browser.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 
-vi.mock('../../src/lib/open-browser.js', () => ({openBrowser: vi.fn()}))
+vi.mock('../../src/adapters/browser/open-browser.js', () => ({openBrowser: vi.fn()}))
 
 async function relayCallbackUrl(): Promise<string> {
   await vi.waitFor(() => {

@@ -6,14 +6,14 @@ import pMap from 'p-map'
 
 import type {PlannedFile} from '../../core/pull-plan.js'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {loadFiles} from '../../lib/load-files.js'
-import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../lib/wp-client.js'
-import {asRecord, jsonFileContent} from '../../lib/write-json-file.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {asRecord, jsonFileContent} from '../../adapters/files/write-json-file.js'
+import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption, toLocalOption} from '../../resources/option/format.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 export default class Pull extends LoopressCommand {
   static override args = {

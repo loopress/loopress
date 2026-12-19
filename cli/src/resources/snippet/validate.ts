@@ -1,10 +1,10 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import type {ResourceValidator} from '../../lib/validate-files.js'
+import type {ResourceValidator} from '../../adapters/files/validate-files.js'
 
-import {errorMessage, isRecord} from '../../lib/narrow.js'
-import {readdirTolerant} from '../../lib/readdir-tolerant.js'
+import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
+import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {parseType} from './format.js'
 import {loadSnippets} from './load.js'
 

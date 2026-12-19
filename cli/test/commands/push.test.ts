@@ -5,25 +5,25 @@ import {join} from 'node:path'
 import pMap from 'p-map'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../src/adapters/files/loopress-config.js'
+import {writeLastSeen} from '../../src/adapters/state/last-seen.js'
 import Push from '../../src/commands/push.js'
-import {writeLastSeen} from '../../src/lib/last-seen.js'
-import {PruneRefusedError} from '../../src/lib/php-files-command.js'
-import {collectInSyncStep} from '../../src/lib/push-command.js'
+import {PruneRefusedError} from '../../src/core/php-files-command.js'
+import {collectInSyncStep} from '../../src/core/push-command.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../src/utils/loopress-config.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
-vi.mock('../../src/lib/ci.js', () => ({isCi: () => Boolean(process.env.CI), isKnownCiProvider: () => true}))
+vi.mock('../../src/utils/ci.js', () => ({isCi: () => Boolean(process.env.CI), isKnownCiProvider: () => true}))
 vi.mock('@inquirer/prompts', () => ({
   confirm: vi.fn(),
 }))
 
 // Tests run without a TTY; keep that default and flip to true only in the tests that cover
-// the interactive confirmation path (same convention as test/lib/push-command.test.ts).
+// the interactive confirmation path (same convention as test/core/push-command.test.ts).
 const interactive = vi.hoisted(() => ({value: false}))
-vi.mock('../../src/lib/interactive.js', () => ({
+vi.mock('../../src/adapters/prompts/interactive.js', () => ({
   isInteractive: () => interactive.value,
 }))
 

@@ -6,17 +6,17 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {LoopressProjectConfiguration} from '../../../src/types/project-config.generated.js'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Pull from '../../../src/commands/plugin/pull.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type WpNativePlugin} from '../../../src/types/plugin.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
 
 const prompts = vi.hoisted(() => ({checkbox: vi.fn(), interactive: false}))
 vi.mock('@inquirer/prompts', () => ({checkbox: prompts.checkbox}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => prompts.interactive}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => prompts.interactive}))
 
 type PullInternals = {
   dryRun: boolean

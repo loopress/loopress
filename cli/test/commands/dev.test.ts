@@ -3,13 +3,13 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {readLocalConfig} from '../../src/adapters/files/loopress-config.js'
 import Dev from '../../src/commands/dev.js'
 import {configManager} from '../../src/config/project-config.manager.js'
-import {type WatchTarget} from '../../src/lib/dev-watch.js'
-import {readLocalConfig} from '../../src/utils/loopress-config.js'
+import {type WatchTarget} from '../../src/core/dev-watch.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 
-vi.mock('../../src/utils/loopress-config.js', () => ({
+vi.mock('../../src/adapters/files/loopress-config.js', () => ({
   readLocalConfig: vi.fn(),
 }))
 

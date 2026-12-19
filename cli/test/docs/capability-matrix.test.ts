@@ -4,7 +4,7 @@ import {dirname, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
 
-import {RESOURCE_TYPES} from '../../src/lib/dev-watch.js'
+import {RESOURCE_TYPES} from '../../src/core/dev-watch.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cliRoot = resolve(here, '../..')
@@ -19,11 +19,11 @@ const {deriveFullOnlyFeatures} = createRequire(import.meta.url)(join(pluginRoot,
 type Column = 'diff' | 'pull' | 'push' | 'rollback'
 
 type Spec = {
-  // The resource's `dev` watch types (cli/src/lib/dev-watch.ts).
+  // The resource's `dev` watch types (cli/src/core/dev-watch.ts).
   dev?: string[]
   // Directory of cli/src/commands holding the resource's own pull/push/diff/rollback files.
   dir: string
-  // Substring of cli/src/lib/eject.ts naming the resource, for the rows that eject refuses.
+  // Substring of cli/src/core/eject.ts naming the resource, for the rows that eject refuses.
   ejectLabel?: string
   // The plugin src/ directory providing it, Full when it is in the Full-only list.
   module: string
@@ -158,7 +158,7 @@ describe('resource capability matrix (workflow.md)', () => {
 
   it('agrees with the commands, the plugin editions and eject', () => {
     const fullOnly = deriveFullOnlyFeatures(pluginRoot)
-    const ejectSource = readFileSync(join(cliRoot, 'src/lib/eject.ts'), 'utf8')
+    const ejectSource = readFileSync(join(cliRoot, 'src/core/eject.ts'), 'utf8')
     const problems = rows.flatMap((row) => {
       const spec = RESOURCES[row.name]
 

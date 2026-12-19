@@ -1,7 +1,7 @@
 import type {ResourceDescriptor} from '../descriptor.js'
 
 // The declared-type family: one file per `register_*()` call. Its spec (`DeclaredTypeSpec`,
-// utils/declared-type-format.ts) takes its id and directory from here.
+// core/declared-type-format.ts) takes its id and directory from here.
 function declaredTypeDescriptor<const Id extends string>(
   id: Id,
   directory: NonNullable<ResourceDescriptor['directory']>,

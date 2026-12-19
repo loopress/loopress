@@ -1,7 +1,7 @@
 import {join} from 'node:path'
 import {z} from 'zod'
 
-import {type Materializer, writeJson} from '../../lib/snapshot-files.js'
+import {type Materializer, writeJson} from '../../adapters/files/snapshot-files.js'
 import {defaultReadonlyFor, type LocalOption, optionFileName} from './format.js'
 
 const SNAPSHOT_OPTION = z.object({autoload: z.string(), value: z.unknown()})

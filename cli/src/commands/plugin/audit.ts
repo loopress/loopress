@@ -3,14 +3,14 @@ import pMap from 'p-map'
 
 import type {EnvironmentConfig} from '../../types/config.js'
 
-import {resolveAccountToken} from '../../lib/account-token.js'
-import {API_URL} from '../../lib/api-client.js'
-import {LoopressCommand} from '../../lib/base.js'
-import {errorMessage, isRecord} from '../../lib/narrow.js'
-import {withSpinner} from '../../lib/spinner.js'
-import {hintUnlinked, isLinked} from '../../lib/unlinked-report.js'
+import {resolveAccountToken} from '../../adapters/cloud/account-token.js'
+import {API_URL} from '../../adapters/cloud/api-client.js'
+import {hintUnlinked, isLinked} from '../../adapters/cloud/unlinked-report.js'
+import {LoopressCommand} from '../../core/base.js'
+import {withSpinner} from '../../render/spinner.js'
 import {fetchPluginInfo} from '../../resources/dependencies/wporg.js'
 import {pinVersion, type PluginPin} from '../../types/plugin.js'
+import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {compareVersions} from '../../utils/version.js'
 
 type Advisory = {
