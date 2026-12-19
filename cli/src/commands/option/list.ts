@@ -5,7 +5,7 @@ import {Flags, ux} from '@oclif/core'
 import {LoopressCommand} from '../../lib/base.js'
 import {withSpinner} from '../../lib/spinner.js'
 import {ttyTable} from '../../lib/tty-table.js'
-import {type ListedOption, OPTIONS_ENDPOINT} from '../../utils/option-format.js'
+import {type ListedOption, OPTIONS_ENDPOINT} from '../../resources/option/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 

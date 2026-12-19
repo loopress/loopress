@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {FORM_ENDPOINT, formEndpoint, getFormId, getFormTitle, sanitizeForm, stripActiveContent, strippedStrings} from '../../src/utils/form-format.js'
+import {FORM_ENDPOINT, formEndpoint, getFormId, getFormTitle, sanitizeForm, stripActiveContent, strippedStrings} from '../../../src/resources/form/format.js'
 
 describe('form-format', () => {
   it('exposes the forms REST endpoint', () => {

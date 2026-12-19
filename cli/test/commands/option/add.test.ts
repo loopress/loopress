@@ -94,7 +94,7 @@ describe('option add', () => {
     expect(written).not.toHaveProperty('revision')
   })
 
-  // siteurl is environment-owned (see option-format.ts's READONLY_BY_DEFAULT_OPTION_NAMES):
+  // siteurl is environment-owned (see resources/option/format.ts's READONLY_BY_DEFAULT_OPTION_NAMES):
   // pushing a value copied from another environment would repoint the target site's own URL.
   it('defaults readonly to true for an environment-owned option like siteurl', async () => {
     const {cmd, internals} = makeCmd(['siteurl', '--path', dir])

@@ -1,8 +1,8 @@
 import {resolve} from 'node:path'
 
-import type {WpClient} from '../lib/wp-client.js'
+import type {WpClient} from '../../lib/wp-client.js'
 
-import {readdirTolerant} from '../lib/readdir-tolerant.js'
+import {readdirTolerant} from '../../lib/readdir-tolerant.js'
 
 // Global Styles are the user's customizations from the Site Editor's "Styles" screen (colors,
 // typography, spacing), stored by WordPress core in a `wp_global_styles` post, one per theme.

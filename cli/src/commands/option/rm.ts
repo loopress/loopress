@@ -6,7 +6,9 @@ import {LoopressCommand} from '../../lib/base.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {optionEndpoint, optionFileName, type RemoteOption} from '../../utils/option-format.js'
+import {OPTION} from '../../resources/option/descriptor.js'
+import {optionEndpoint, optionFileName, type RemoteOption} from '../../resources/option/format.js'
+import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type RemoveResult = {
   deletedRemote: boolean
@@ -36,7 +38,7 @@ export default class Remove extends LoopressCommand {
   async run(): Promise<RemoveResult> {
     const {args, flags} = await this.parse(Remove)
     const {name} = args
-    const dir = this.resolveOptionsPath(flags.path)
+    const dir = resolveResourceDir(OPTION.id, this.localConfig, flags.path)
     const {url} = this.siteConfig
     const file = join(dir, optionFileName(name))
     const localOnly = flags['local-only']

@@ -8,6 +8,7 @@ import {errorMessage} from '../../lib/narrow.js'
 import {readSnapshotWithSite} from '../../lib/site-snapshots.js'
 import {recordToState} from '../../lib/snapshot-store.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
+import {OPTION} from '../../resources/option/descriptor.js'
 import {
   defaultReadonlyFor,
   defaultRefsFor,
@@ -17,7 +18,8 @@ import {
   optionFileName,
   type RemoteOption,
   toLocalOption,
-} from '../../utils/option-format.js'
+} from '../../resources/option/format.js'
+import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type AddResult = LocalOption | {error: string; name: string}
 
@@ -49,7 +51,7 @@ export default class Add extends LoopressCommand {
   async run(): Promise<AddResult[]> {
     const {argv, flags} = await this.parse(Add)
     const names = [...new Set(argv.map(String))]
-    const dir = this.resolveOptionsPath(flags.path)
+    const dir = resolveResourceDir(OPTION.id, this.localConfig, flags.path)
 
     const [only] = names
     if (only !== undefined && names.length === 1) return [await this.addOne(only, dir)]

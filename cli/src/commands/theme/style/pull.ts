@@ -5,13 +5,15 @@ import {isDeepStrictEqual} from 'node:util'
 
 import {LoopressCommand} from '../../../lib/base.js'
 import {asRecord, jsonFileContent} from '../../../lib/write-json-file.js'
+import {THEME_STYLE} from '../../../resources/theme-style/descriptor.js'
 import {
   canonicalGlobalStyles,
   getActiveThemeGlobalStyles,
   globalStylesEndpoint,
   type GlobalStylesRecord,
   themeStylesFileName,
-} from '../../../utils/theme-styles-format.js'
+} from '../../../resources/theme-style/format.js'
+import {resolveResourceDir} from '../../../utils/resource-dirs.js'
 
 type ThemeStylePullResult = {file: string; status: 'dry-run' | 'success'}
 
@@ -33,7 +35,7 @@ export default class Pull extends LoopressCommand {
   async run(): Promise<ThemeStylePullResult> {
     const {args} = await this.parse(Pull)
     const {url} = this.siteConfig
-    const dir = this.resolveThemeStylesPath(args.path)
+    const dir = resolveResourceDir(THEME_STYLE.id, this.localConfig, args.path)
 
     this.log(`Pulling Global Styles from ${url}`)
 

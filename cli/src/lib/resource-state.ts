@@ -1,197 +1,18 @@
 import {readFile} from 'node:fs/promises'
-import {basename, join} from 'node:path'
-import pMap from 'p-map'
+import {join} from 'node:path'
 
 import type {ResourceState} from './diff-state.js'
 import type {ResourceStateProvider} from './resource-state-provider.js'
 
 import {RESOURCE_BEHAVIORS} from '../resources/behaviors.js'
-import {ACF_OBJECT_TYPES, acfEndpoint, acfNormalizeEndpoint, type AcfObjectType, getAcfKey, withDefaultBindings} from '../utils/acf-format.js'
-import {blockFilesToPush, BLOCKS_ENDPOINT, excludedBlockFiles, formatBlockProblems, readLocalBlocks, type RemoteBlock} from '../utils/block-format.js'
 import {isWpackagist} from '../utils/composer.js'
-import {FORM_ENDPOINT, formatStrippedStrings, getFormId, getFormTitle, sanitizeForm, strippedStrings} from '../utils/form-format.js'
-import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from '../utils/option-format.js'
-import {formatPageProblems, type Page, PAGES_ENDPOINT, readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
+import {formatPageProblems, readLocalHtmlFiles} from '../utils/html-files.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme, parsePartFile, parseTemplateFile, type Part, type Template, TEMPLATE_SLUG_RULE} from '../utils/template-format.js'
-import {
-  canonicalGlobalStyles,
-  getActiveThemeGlobalStyles,
-  globalStylesEndpoint,
-  type GlobalStylesRecord,
-  THEME_STYLES_FILE_SUFFIX,
-} from '../utils/theme-styles-format.js'
-import {omit, readJson} from './json-state.js'
-import {loadFiles} from './load-files.js'
 import {errorCode, isRecord} from './narrow.js'
-import {isApplicative404, isNotFoundError, SITE_REQUEST_CONCURRENCY, type WpClient} from './wp-client.js'
+import {isApplicative404, type WpClient} from './wp-client.js'
 
 export {omit} from './json-state.js'
 export {type ResourceStateProvider} from './resource-state-provider.js'
-
-// ACF's export JSON carries `modified` (a unix timestamp bumped on every save in wp-admin).
-export const ACF_VOLATILE_KEYS = ['modified'] as const
-// A WPForms form is a WP post; `modified`/`modified_gmt` move on every edit.
-const FORM_VOLATILE_KEYS = ['modified', 'modified_gmt'] as const
-
-// ---- forms -------------------------------------------------------------------------------
-
-// The form plugin's own JSON (WPForms today) round-trips untouched through pull/push, so
-// (minus save timestamps) the whole object is the compared value, same "deliberately loose"
-// stance as form-format.ts.
-const formProvider: ResourceStateProvider = {
-  dirKind: 'form',
-  fileExtension: '.json',
-  async local(dir, onWarn) {
-    const entries = await loadFiles<{file: string; value: Record<string, unknown>}>(dir, {
-      extension: '.json',
-      onSkip: onWarn,
-      parse: (raw, filePath) => ({file: basename(filePath, '.json'), value: readJson(raw)}),
-    })
-    const state: ResourceState = new Map()
-    for (const {file, value} of entries) {
-      const formId = getFormId(value)
-      state.set(formId === null ? `local:${file}` : String(formId), omit(value, FORM_VOLATILE_KEYS))
-      // Said even when the site already holds the stripped copy (no drift): `form push` refuses
-      // this file without --overwrite.
-      const stripped = strippedStrings(value)
-      if (stripped.length > 0) onWarn(`A push would strip active content: ${formatStrippedStrings(getFormTitle(value), stripped)}`)
-    }
-
-    return state
-  },
-  // The site strips active content (`<script>`, `<style>`, `on*=`) from every pushed string, so a
-  // file holding some is compared as what the site would store: `form diff` and the push preview
-  // show what a push would remove from the site. `local` warns about the file either way.
-  matchSite(local) {
-    return new Map([...local].map(([id, value]) => [id, isRecord(value) ? sanitizeForm(value) : value]))
-  },
-  async remote(wp) {
-    const raw = await wp.get<Array<Record<string, unknown>>>(FORM_ENDPOINT)
-    const state: ResourceState = new Map()
-    for (const form of raw) {
-      const formId = getFormId(form)
-      if (formId !== null) state.set(String(formId), omit(form, FORM_VOLATILE_KEYS))
-    }
-
-    return state
-  },
-  resource: 'form',
-  title: 'Forms',
-}
-
-// ---- ACF --------------------------------------------------------------------------------
-
-// ACF's export JSON is large, deeply nested, and versioned by ACF itself; `key` is the stable
-// identity and the whole object (minus the `modified` timestamp) is compared. Ids are
-// namespaced by object type (`field-groups/group_x`) since keys are only unique within a type.
-// The site stores every setting, defaults included, while a hand- or agent-written file holds
-// only what its author wrote: given the site, the local side is what the site would store
-// (ACF's own normalization, nothing saved), or every such file would read as drift forever.
-export async function normalizeAcf(wp: WpClient, type: AcfObjectType, objects: Array<Record<string, unknown>>): Promise<Array<Record<string, unknown>>> {
-  try {
-    return await wp.post<Array<Record<string, unknown>>>(acfNormalizeEndpoint(type), {objects})
-  } catch (error) {
-    // A plugin older than the route: compared as written, as before it existed.
-    if (isNotFoundError(error)) return objects
-    throw error
-  }
-}
-
-const acfProvider: ResourceStateProvider = {
-  dirKind: 'acf',
-  fileExtension: '.json',
-  async local(dir, onWarn, wp) {
-    const state: ResourceState = new Map()
-    // One type after another: the warnings come out grouped by type.
-    await pMap(ACF_OBJECT_TYPES, async (type) => {
-      const files = await loadFiles<Record<string, unknown>>(join(dir, type), {
-        extension: '.json',
-        onSkip: onWarn,
-        parse: readJson,
-      })
-      const objects = wp && files.length > 0 ? await normalizeAcf(wp, type, files) : files
-      for (const object of objects) {
-        const key = getAcfKey(object)
-        if (key !== null) state.set(`${type}/${key}`, withDefaultBindings(omit(object, ACF_VOLATILE_KEYS)))
-      }
-    }, {concurrency: 1})
-
-    return state
-  },
-  async remote(wp) {
-    const state: ResourceState = new Map()
-    const lists = await pMap(ACF_OBJECT_TYPES, async (type) => ({objects: await wp.get<Array<Record<string, unknown>>>(acfEndpoint(type)), type}), {concurrency: SITE_REQUEST_CONCURRENCY})
-    for (const {objects, type} of lists) {
-      for (const object of objects) {
-        const key = getAcfKey(object)
-        if (key !== null) state.set(`${type}/${key}`, withDefaultBindings(omit(object, ACF_VOLATILE_KEYS)))
-      }
-    }
-
-    return state
-  },
-  resource: 'acf',
-  title: 'ACF',
-}
-
-// ---- Dynamic blocks -------------------------------------------------------------------
-
-// Keyed by slug, compared on the whole folder (file name => text). A local problem fails the
-// resource, the same stance as pages: pushing would stop on it anyway.
-const blockProvider: ResourceStateProvider = {
-  dirKind: 'block',
-  // A block is a folder: only the bare `blocks/<slug>` path names a site-only block.
-  fileExtension: '',
-  // A file the environment excludes inside a block folder keeps the site's copy, as the push
-  // sends it back: without `wp`, that file is just left out.
-  async local(dir, _onWarn, wp) {
-    const {blocks, problems} = await readLocalBlocks(dir)
-    if (problems.length > 0) throw new Error(formatBlockProblems(problems))
-    const withExcluded = wp !== undefined && blocks.some((block) => excludedBlockFiles(dir, block.slug).length > 0)
-    const site = withExcluded ? new Map((await wp.get<RemoteBlock[]>(BLOCKS_ENDPOINT)).map((block) => [block.slug, block.files])) : undefined
-    return new Map(blocks.map((block) => [block.slug, site ? blockFilesToPush(dir, block, site.get(block.slug)) : block.files]))
-  },
-  async remote(wp) {
-    const blocks = await wp.get<RemoteBlock[]>(BLOCKS_ENDPOINT)
-    return new Map(blocks.map((block) => [block.slug, block.files]))
-  },
-  resource: 'block',
-  title: 'Dynamic blocks',
-}
-
-// ---- Pages ------------------------------------------------------------------------------
-
-// Keyed by slug (the page's identity on both sides). `link` is server-derived and never
-// compared. A local problem (a `.php` in pages/, a bad header) fails the whole resource rather
-// than hiding that page, the same stop-everything stance as `page push`.
-// The header fields are compared too, so a rollback puts them back, but only when they differ
-// from the header's defaults: a page with the default header reads the same as in a snapshot
-// written before they were compared.
-function canonicalPage(page: Page): Record<string, unknown> {
-  return {
-    ...(page.fullWidth && {fullWidth: true}),
-    ...(page.hideTitle && {hideTitle: true}),
-    html: page.html,
-    status: page.status,
-    ...(page.template && {template: page.template}),
-    title: page.title,
-  }
-}
-
-const pageProvider: ResourceStateProvider = {
-  dirKind: 'page',
-  async local(dir) {
-    const {pages, problems} = await readLocalPages(dir)
-    if (problems.length > 0) throw new Error(formatPageProblems(problems))
-    return new Map(pages.map((page) => [page.slug, canonicalPage(page)]))
-  },
-  async remote(wp) {
-    const pages = await wp.get<Page[]>(PAGES_ENDPOINT)
-    return new Map(pages.map((page) => [page.slug, canonicalPage(page)]))
-  },
-  resource: 'page',
-  title: 'Pages',
-}
 
 // ---- Templates and parts ---------------------------------------------------------------
 
@@ -269,140 +90,24 @@ const partProvider: ResourceStateProvider = {
   title: 'Template parts',
 }
 
-// ---- Options ------------------------------------------------------------------------------
-
-// Unlike every provider above, remote() has no "everything" endpoint to read: GET /options only
-// lists names, never values (by design, see OptionsController), so both sides compare exactly
-// the locally tracked set, read from `dir` on the remote side too (see ResourceStateProvider's
-// docstring). `readonly` is a local policy flag with no WordPress counterpart, left out of both
-// sides so it can never itself show up as drift.
-const WORDPRESS_DECIDED_AUTOLOAD = new Set(['auto', 'auto-off', 'auto-on'])
-
-const optionsProvider: ResourceStateProvider = {
-  dirKind: 'option',
-  fileExtension: '.json',
-  async local(dir, onWarn) {
-    const entries = await loadFiles<{autoload: string; name: string; value: unknown}>(dir, {
-      extension: '.json',
-      onSkip: onWarn,
-      parse(raw) {
-        const option = parseLocalOption(raw)
-        return {autoload: option.autoload, name: option.name, value: option.value}
-      },
-    })
-
-    const state: ResourceState = new Map()
-    for (const {autoload, name, value} of entries) state.set(name, {autoload, value})
-    return state
-  },
-  // "auto" spellings mean WordPress decides, and reports what it decided: equal to the site's value
-  // by design, but only against the site (remote() keeps the raw value for snapshots and diffs
-  // between two sites).
-  matchSite(local, remote) {
-    return new Map(
-      [...local].map(([name, entry]) => {
-        const siteEntry = remote.get(name)
-        if (!isRecord(entry) || !isRecord(siteEntry) || typeof entry.autoload !== 'string' || !WORDPRESS_DECIDED_AUTOLOAD.has(entry.autoload)) return [name, entry]
-        return [name, {...entry, autoload: siteEntry.autoload}]
-      }),
-    )
-  },
-  async remote(wp, onWarn, dir) {
-    const tracked = await loadFiles<LocalOption>(dir, {
-      extension: '.json',
-      onSkip: onWarn,
-      parse: parseLocalOption,
-    })
-
-    const options = await pMap(
-      tracked,
-      async ({name, refs}) => {
-        try {
-          // With the file's refs, so post references compare as paths on both sides.
-          const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
-          return [name, {autoload: option.autoload, value: option.value}] as const
-        } catch (error) {
-          if (!isNotFoundError(error)) throw error
-          // Absent on this environment (never pushed here, or deleted there): left out of the
-          // map, which reads as "removed" on this side, exactly the right signal.
-          return null
-        }
-      },
-      {concurrency: SITE_REQUEST_CONCURRENCY},
-    )
-
-    return new Map(options.filter((option) => option !== null))
-  },
-  resource: 'option',
-  title: 'Options',
-}
-
-// ---- Theme styles (Global Styles) ----------------------------------------------------------
-
-function isEmptyCustomization(canonical: Record<string, unknown>): boolean {
-  return Object.values(canonical).every((part) => typeof part === 'object' && part !== null && Object.keys(part).length === 0)
-}
-
-// Local files are named `<stylesheet>-global-styles.json`, keyed by stylesheet so a directory
-// that has accumulated files from more than one previously-active theme still compares each one
-// individually rather than colliding on a single key.
-const themeStylesProvider: ResourceStateProvider = {
-  dirKind: 'theme-style',
-  fileExtension: '.json',
-  fileName: (stylesheet) => `${stylesheet}${THEME_STYLES_FILE_SUFFIX}`,
-  async local(dir, onWarn) {
-    const entries = await loadFiles<{stylesheet: string; value: Record<string, unknown>}>(dir, {
-      extension: '.json',
-      onSkip: onWarn,
-      parse(raw, filePath) {
-        const name = basename(filePath)
-        const stylesheet = name.endsWith(THEME_STYLES_FILE_SUFFIX) ? name.slice(0, -THEME_STYLES_FILE_SUFFIX.length) : basename(filePath, '.json')
-        return {stylesheet, value: readJson(raw)}
-      },
-    })
-
-    const state: ResourceState = new Map()
-    for (const {stylesheet, value} of entries) {
-      const canonical = canonicalGlobalStyles(value)
-      if (!isEmptyCustomization(canonical)) state.set(stylesheet, canonical)
-    }
-
-    return state
-  },
-  // Only the active theme's Global Styles are compared (see theme-styles-format.ts): a classic
-  // active theme has no Styles screen at all, surfaced here as a normal provider error, the same
-  // "inconclusive for this resource" treatment DiffCommand gives any other fetch failure.
-  async remote(wp) {
-    const {id, stylesheet} = await getActiveThemeGlobalStyles(wp)
-    const item = await wp.get<GlobalStylesRecord>(globalStylesEndpoint(id))
-
-    // A theme never customized in the Site Editor has no Global Styles to track: no entry, so the
-    // diff of a project that tracks none is not "removed".
-    const canonical = canonicalGlobalStyles(item)
-    return isEmptyCustomization(canonical) ? new Map() : new Map([[stylesheet, canonical]])
-  },
-  resource: 'theme-style',
-  title: 'Theme styles',
-}
-
 export const RESOURCE_STATE_PROVIDERS: ResourceStateProvider[] = [
   RESOURCE_BEHAVIORS.snippet.state,
-  formProvider,
-  acfProvider,
+  RESOURCE_BEHAVIORS.form.state,
+  RESOURCE_BEHAVIORS.acf.state,
   RESOURCE_BEHAVIORS.route.state,
   RESOURCE_BEHAVIORS.hook.state,
-  blockProvider,
+  RESOURCE_BEHAVIORS.block.state,
   templateProvider,
   partProvider,
-  pageProvider,
+  RESOURCE_BEHAVIORS.page.state,
   RESOURCE_BEHAVIORS.menu.state,
   RESOURCE_BEHAVIORS.cpt.state,
   RESOURCE_BEHAVIORS.taxonomy.state,
   RESOURCE_BEHAVIORS.meta.state,
   RESOURCE_BEHAVIORS.role.state,
   RESOURCE_BEHAVIORS.pattern.state,
-  optionsProvider,
-  themeStylesProvider,
+  RESOURCE_BEHAVIORS.option.state,
+  RESOURCE_BEHAVIORS['theme-style'].state,
 ]
 
 export function getResourceStateProvider(resource: string): ResourceStateProvider {

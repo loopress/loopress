@@ -5,9 +5,12 @@ import pMap from 'p-map'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {basenameKey} from '../../lib/find-orphaned-files.js'
-import {ACF_VOLATILE_KEYS, normalizeAcf, omit} from '../../lib/resource-state.js'
+import {omit} from '../../lib/resource-state.js'
 import {asRecord, jsonFileContent} from '../../lib/write-json-file.js'
-import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey} from '../../utils/acf-format.js'
+import {ACF} from '../../resources/acf/descriptor.js'
+import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey} from '../../resources/acf/format.js'
+import {ACF_VOLATILE_KEYS, normalizeAcf} from '../../resources/acf/state.js'
+import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type AcfPullResult = {path: string; status: 'dry-run' | 'success'; types: AcfObjectType[]}
 
@@ -30,7 +33,7 @@ export default class Pull extends LoopressCommand {
   async run(): Promise<AcfPullResult> {
     const {args, flags} = await this.parse(Pull)
     const {url} = this.siteConfig
-    const path = this.resolveAcfPath(args.path)
+    const path = resolveResourceDir(ACF.id, this.localConfig, args.path)
     const types = flags.type && flags.type.length > 0 ? flags.type : [...ACF_OBJECT_TYPES]
 
     this.log(`Pulling ACF configuration from ${url}`)

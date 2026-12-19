@@ -6,7 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../../src/commands/page/push.js'
 import {isInteractive} from '../../../src/lib/interactive.js'
-import {type Page} from '../../../src/utils/page-format.js'
+import {type Page} from '../../../src/resources/page/format.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 

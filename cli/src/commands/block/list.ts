@@ -1,5 +1,5 @@
 import {LoopressCommand} from '../../lib/base.js'
-import {BLOCKS_ENDPOINT, type RemoteBlock} from '../../utils/block-format.js'
+import {BLOCKS_ENDPOINT, type RemoteBlock} from '../../resources/block/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class List extends LoopressCommand {

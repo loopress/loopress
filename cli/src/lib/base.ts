@@ -620,32 +620,16 @@ export abstract class LoopressCommand extends Command {
     return true
   }
 
-  protected resolveAcfPath(override?: string): string {
-    return resolveResourceDir('acf', this.localConfig, override)
-  }
-
   protected resolveAppsPath(override?: string): string {
     return resolveResourceDir('app', this.localConfig, override)
-  }
-
-  protected resolveFormPath(override?: string): string {
-    return resolveResourceDir('form', this.localConfig, override)
   }
 
   protected resolveMenuPath(override?: string): string {
     return resolveResourceDir('menu', this.localConfig, override)
   }
 
-  protected resolveOptionsPath(override?: string): string {
-    return resolveResourceDir('option', this.localConfig, override)
-  }
-
   protected resolveSnippetsPath(override?: string): string {
     return resolveResourceDir('snippet', this.localConfig, override)
-  }
-
-  protected resolveThemeStylesPath(override?: string): string {
-    return resolveResourceDir('theme-style', this.localConfig, override)
   }
 
   override warn(input: Error | string): Error | string {

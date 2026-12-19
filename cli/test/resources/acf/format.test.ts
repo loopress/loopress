@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {acfEndpoint, acfFieldChanges, acfObjectEndpoint, getAcfKey, withDefaultBindings} from '../../src/utils/acf-format.js'
+import {acfEndpoint, acfFieldChanges, acfObjectEndpoint, getAcfKey, withDefaultBindings} from '../../../src/resources/acf/format.js'
 
 describe('acf-format', () => {
   describe('withDefaultBindings', () => {

@@ -3,11 +3,11 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {activateExclusions, heldBackPaths} from '../../src/lib/exclude.js'
-import {getResourceStateProvider} from '../../src/lib/resource-state.js'
-import {materializeSnapshot} from '../../src/lib/rollback-materialize.js'
-import {type WpClient} from '../../src/lib/wp-client.js'
-import {assertSafeBlock, blockFilesToPush, blockProblems, formatBlockProblems, readLocalBlocks, writeBlock} from '../../src/utils/block-format.js'
+import {activateExclusions, heldBackPaths} from '../../../src/lib/exclude.js'
+import {getResourceStateProvider} from '../../../src/lib/resource-state.js'
+import {materializeSnapshot} from '../../../src/lib/rollback-materialize.js'
+import {type WpClient} from '../../../src/lib/wp-client.js'
+import {assertSafeBlock, blockFilesToPush, blockProblems, formatBlockProblems, readLocalBlocks, writeBlock} from '../../../src/resources/block/format.js'
 
 const BLOCK_JSON = JSON.stringify({apiVersion: 3, name: 'loopress/hero', style: 'file:./style.css', viewScriptModule: ['file:./view.js']})
 

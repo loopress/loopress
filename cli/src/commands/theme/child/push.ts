@@ -12,7 +12,7 @@ import {logChanges, type PushChange, pushChanges, PushCommand} from '../../../li
 import {childThemeProvider, childThemeSnapshotState} from '../../../lib/resource-state.js'
 import {sendSiteSnapshot} from '../../../lib/site-snapshots.js'
 import {readSnapshot, writeSnapshot} from '../../../lib/snapshot-store.js'
-import {formatPageProblems} from '../../../utils/page-format.js'
+import {formatPageProblems} from '../../../utils/html-files.js'
 import {pluralize} from '../../../utils/pluralize.js'
 import {projectHasChildThemeFiles, resolveResourceDir} from '../../../utils/resource-dirs.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme, type Part, readLocalTemplates, type Template} from '../../../utils/template-format.js'

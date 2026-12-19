@@ -10,7 +10,7 @@ import {makeEnv} from '../../helpers/project-fixtures.js'
 
 // Whether Global Styles are tracked for the active theme is decided against the site: stubbed.
 const stylesNote = vi.hoisted(() => vi.fn<() => Promise<string | undefined>>())
-vi.mock('../../../src/utils/theme-styles-format.js', async (importOriginal) => ({
+vi.mock('../../../src/resources/theme-style/format.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   globalStylesSkipNote: stylesNote,
   activeThemeStylesNote: stylesNote,

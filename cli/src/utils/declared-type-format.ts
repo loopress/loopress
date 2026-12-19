@@ -4,7 +4,7 @@ import {z} from 'zod'
 import type {ResourceDirKind} from './resource-dirs.js'
 
 import {CPT, META, PATTERN, ROLE, TAXONOMY} from '../resources/declared-type/descriptor.js'
-import {parseHtmlHeader, titleFromSlug} from './page-format.js'
+import {parseHtmlHeader, titleFromSlug} from './html-files.js'
 
 // A WordPress object type declared as one file per item: post types (`lps cpt`, cpt/), taxonomies
 // (`lps taxonomy`, taxonomies/), post meta keys (`lps meta`, meta/) and roles (`lps role`, roles/)

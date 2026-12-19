@@ -8,7 +8,8 @@ import type {ResourceValidator} from '../lib/validate-files.js'
 // skips, the outside-edit guard, the snapshot first) is decided in core/, once for every resource.
 export type ResourceBehavior = {
   // Writes a snapshot entry back to files, for `lps rollback` (lib/rollback-materialize.ts).
-  rollback: Materializer
+  // Absent when its rollback command writes the snapshot back to the site itself (page).
+  rollback?: Materializer
   // How `lps diff`, the push preview and the snapshots read it (lib/resource-state.ts).
   state: ResourceStateProvider
   // Its part of `lps validate` (lib/validate-local.ts).

@@ -1,6 +1,6 @@
 import {isDeepStrictEqual} from 'node:util'
 
-import {isRecord} from '../lib/narrow.js'
+import {isRecord} from '../../lib/narrow.js'
 
 export const ACF_OBJECT_TYPES = ['field-groups', 'post-types', 'taxonomies', 'options-pages'] as const
 export type AcfObjectType = (typeof ACF_OBJECT_TYPES)[number]
@@ -17,7 +17,7 @@ export function acfObjectEndpoint(type: AcfObjectType, key: string): string {
 }
 
 // POST route returning local objects the way the site would store them, defaults filled in,
-// nothing saved (see resource-state.ts's acfProvider).
+// nothing saved (see state.ts's acfStateProvider).
 export function acfNormalizeEndpoint(type: AcfObjectType): string {
   return `loopress/v1/acf/normalize/${type}`
 }
