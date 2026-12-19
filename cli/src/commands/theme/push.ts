@@ -5,6 +5,7 @@ import {LoopressCommand} from '../../lib/base.js'
 import {guardProductionPush} from '../../lib/guard-production-push.js'
 import {stdoutToStderr} from '../../lib/json-delegation.js'
 import {errorMessage} from '../../lib/narrow.js'
+import {PushCommand} from '../../lib/push-command.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {projectHasChildThemeFiles, resolveResourceDir} from '../../utils/resource-dirs.js'
 import {globalStylesSkipNote} from '../../utils/theme-styles-format.js'
@@ -30,6 +31,7 @@ export default class Push extends LoopressCommand {
     ...LoopressCommand.dryRunFlag,
     ...LoopressCommand.yesFlag,
     force: Flags.boolean({default: false, description: 'Passed to `lps theme version push`'}),
+    overwrite: PushCommand.baseFlags.overwrite,
   }
 
   async run(): Promise<PushResult> {
@@ -58,6 +60,8 @@ export default class Push extends LoopressCommand {
       const argv = ['--env', this.siteConfig.name, '--production-confirmed']
       if (this.yes) argv.push('--yes')
       if (this.dryRun) argv.push('--dry-run')
+      // Not implied by --yes, like `lps push`: overwriting changes made outside Loopress is its own decision.
+      if (this.overwrite) argv.push('--overwrite')
       if (flags.force && target.commandId === 'theme:version:push') argv.push('--force')
 
       const note = target.commandId === 'theme:style:push' ? await this.stylesNote() : undefined

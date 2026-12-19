@@ -112,6 +112,38 @@ describe('template push', () => {
     expect(put).toHaveBeenCalledTimes(1)
   })
 
+  it('lists the files the push removes from the child theme before it writes', async () => {
+    writeFileSync(join(dir, 'theme', 'templates', 'single.html'), '<!-- wp:post-content /-->')
+    const order: string[] = []
+    const put = vi.fn().mockImplementation(async () => {
+      order.push('put')
+      return child
+    })
+    const cmd = makeCommand(put)
+    const log = (cmd as unknown as {logSpy: ReturnType<typeof vi.fn>}).logSpy
+    log.mockImplementation((message: string) => {
+      if (message.startsWith('Removing')) order.push(message)
+    })
+    cmd.wpClient.get = vi.fn().mockResolvedValue({
+      ...child,
+      css: {'blocks/core/button.css': sha256('a{}')},
+      parts: [{area: 'footer', html: '<p>f</p>', slug: 'footer', title: 'Footer'}],
+      templates: [{html: '<!-- wp:post-content /-->', slug: 'single'}, {html: '<p>old</p>', slug: 'old'}],
+    })
+
+    await cmd.run()
+
+    expect(order).toEqual(['Removing what the project no longer has: templates/old, parts/footer, css/blocks/core/button.css', 'put'])
+  })
+
+  it('fails with the site error as it is when the write fails, nothing to report as partial', async () => {
+    writeFileSync(join(dir, 'theme', 'templates', 'single.html'), '<!-- wp:post-content /-->')
+    const cmd = makeCommand(vi.fn().mockRejectedValue(new Error('HTTP 500')))
+
+    await expect(cmd.run()).rejects.toThrow('HTTP 500')
+    expect(cmd.warn).not.toHaveBeenCalledWith(expect.stringContaining('stopped partway'))
+  })
+
   describe('with an exclude for this environment in loopress.json', () => {
     const exclude = (): void => {
       activateExclusions({config: {environments: {local: {exclude: ['theme/templates/*-games.html']}}, rootDir: dir}, cwd: dir, envName: 'local', honors: true})

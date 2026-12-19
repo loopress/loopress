@@ -161,7 +161,10 @@ export abstract class PushCommand extends LoopressCommand {
   // the push is not rolled back) and the resource's `failed` error, else the deployment record
   // and the site's push log (recordSuccess, a no-op on a dry run). `changes`: the plan to skip
   // unchanged items with, when the resource plans its writes from other inputs than the preview's.
-  // `leftOutFiles`: end the run non-zero when files could not be read (failOnLeftOutFiles).
+  // Its `removed` ids (a mirroring push, the child theme) are listed before any write (rule 6:
+  // every deletion is shown before it happens, the rollback snapshot undoes it); `writes` removes
+  // them with its own write. `leftOutFiles`: end the run non-zero when files could not be read
+  // (failOnLeftOutFiles).
   protected async applyPush(
     options: {
       beforeState: ResourceState | undefined
@@ -174,6 +177,8 @@ export abstract class PushCommand extends LoopressCommand {
     writes: () => Promise<void>,
   ): Promise<void> {
     const apply: ActiveApply = {changes: options.changes, failed: [], refused: [], skipped: [], written: []}
+    const removed = (options.changes ?? []).filter((change) => change.status === 'removed').map((change) => change.id)
+    if (!this.dryRun && removed.length > 0) this.log(`Removing what the project no longer has: ${removed.join(', ')}`)
     this.activeApply = apply
     this.restorePoint = undefined
     // A step that throws between the writes (an unreadable locations file) still leaves what was

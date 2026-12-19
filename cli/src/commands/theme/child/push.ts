@@ -9,7 +9,7 @@ import {CHILD_THEME_RESOURCE, cssBeforePush, cssHashState} from '../../../lib/ch
 import {hasExclusions, isExcluded} from '../../../lib/exclude.js'
 import {errorMessage} from '../../../lib/narrow.js'
 import {logChanges, type PushChange, pushChanges, PushCommand} from '../../../lib/push-command.js'
-import {childThemeSnapshotState} from '../../../lib/resource-state.js'
+import {childThemeProvider, childThemeSnapshotState} from '../../../lib/resource-state.js'
 import {sendSiteSnapshot} from '../../../lib/site-snapshots.js'
 import {readSnapshot, writeSnapshot} from '../../../lib/snapshot-store.js'
 import {formatPageProblems} from '../../../utils/page-format.js'
@@ -24,12 +24,14 @@ type CssChange = {id: string; status: 'unknown' | PushChange['status']}
 type KeptFiles = {parts: Part[]; templates: Template[]}
 type LocalChildTheme = {css: ThemeCss; parts: Part[]; templates: Template[]}
 
+type ChildThemeChanges = {css: CssChange[]; parts: PushChange[]; templates: PushChange[]}
+
 type PushResult = {
   active?: boolean
   blockStyles: string[]
   // Dry run only, against the child theme on the site. The child mirrors the project, so a file
   // it has and the project doesn't is `removed`.
-  changes?: {css: CssChange[]; parts: PushChange[]; templates: PushChange[]}
+  changes?: ChildThemeChanges
   customized?: string[]
   parts: string[]
   status: 'dry-run' | 'success'
@@ -103,19 +105,7 @@ export default class Push extends PushCommand {
       return {...names, changes, status: 'dry-run'}
     }
 
-    const child = await this.writeChildTheme({css, parts, templates}, kept)
-
-    // Activated only when the project asks for it: a theme switch changes every per-theme setting.
-    let {active} = child
-    if (!active && this.localConfig.activateChildTheme) {
-      const activation = await activateTheme(this.wp, child.stylesheet)
-      this.countPush(1)
-      active = true
-      this.log(`Activated ${child.stylesheet} (was ${activation.previous}), as loopress.json's activateChildTheme asks.`)
-    }
-
-    // After the activation, which counts as a change for `lps push`'s "Nothing to push".
-    await this.recordSuccess()
+    const {active, child} = await this.applyChildTheme({css, parts, templates}, kept, templatesPath)
 
     if (!active) {
       this.warn(
@@ -147,6 +137,36 @@ export default class Push extends PushCommand {
       stylesheet: child.stylesheet,
       unknownBlocks,
     }
+  }
+
+  // The plan is the dry run's comparison against the child theme on the site, its `removed`
+  // files listed by the apply before the one PUT that writes and removes them all. The apply's
+  // own snapshot is left out (no beforeState): writeChildThemeSnapshot stores this push's, with
+  // the CSS its rollback needs.
+  private async applyChildTheme(local: LocalChildTheme, kept: KeptFiles, templatesPath: string): Promise<{active: boolean; child: ChildTheme}> {
+    const before = await this.childThemeBeforePush()
+    const changes = before && childThemeChanges(before, local, kept)
+    // Set by the apply's writes, which threw otherwise.
+    const pushed: {active?: boolean; child?: ChildTheme} = {}
+    await this.applyPush(
+      {beforeState: undefined, ...(changes && {changes: planChanges(changes)}), dir: templatesPath, failed: () => 'The child theme failed to push.', provider: childThemeProvider},
+      async () => {
+        const written = await this.writeChildTheme(before, changes, local, kept)
+        pushed.child = written
+        pushed.active = written.active
+        // Activated only when the project asks for it: a theme switch changes every per-theme
+        // setting. Before the apply records the push, as it counts as a change for `lps push`'s
+        // "Nothing to push".
+        if (!written.active && this.localConfig.activateChildTheme) {
+          const activation = await activateTheme(this.wp, written.stylesheet)
+          this.countPush(1)
+          pushed.active = true
+          this.log(`Activated ${written.stylesheet} (was ${activation.previous}), as loopress.json's activateChildTheme asks.`)
+        }
+      },
+    )
+    if (!pushed.child) throw new Error('The child theme push wrote nothing.')
+    return {active: pushed.active === true, child: pushed.child}
   }
 
   // The child theme right before the push, for its rollback snapshot. Best effort, like
@@ -183,10 +203,9 @@ export default class Push extends PushCommand {
   }
 
   // Writes the child theme and its rollback snapshot, unless the site's child theme already holds
-  // every file as it is here (the dry run's comparison). CSS the site cannot hash counts as changed.
-  private async writeChildTheme(local: LocalChildTheme, kept: KeptFiles): Promise<ChildTheme> {
-    const before = await this.childThemeBeforePush()
-    if (before?.exists && before.generatedCurrent === true && sameAssets(before.assets, local.css.assets) && isUpToDate(childThemeChanges(before, local, kept))) {
+  // every file as it is here (the plan). CSS the site cannot hash counts as changed.
+  private async writeChildTheme(before: ChildTheme | undefined, changes: ChildThemeChanges | undefined, local: LocalChildTheme, kept: KeptFiles): Promise<ChildTheme> {
+    if (changes && before?.exists && before.generatedCurrent === true && sameAssets(before.assets, local.css.assets) && isUpToDate(changes)) {
       this.countPush(0, 1)
       this.log(`Child theme ${before.stylesheet} already up to date.`)
       return before
@@ -234,7 +253,7 @@ export default class Push extends PushCommand {
 
 // The site's child theme against the project, file by file. Kept files are held back, they are
 // neither changes nor removals.
-function childThemeChanges(child: ChildTheme, {css, parts, templates}: LocalChildTheme, kept: KeptFiles): NonNullable<PushResult['changes']> {
+function childThemeChanges(child: ChildTheme, {css, parts, templates}: LocalChildTheme, kept: KeptFiles): ChildThemeChanges {
   const localCss: ResourceState = new Map([...cssHashState(css)].map(([id, hash]) => [id.slice('css/'.length), hash]))
   const cssChanges: CssChange[] = child.css
     ? pushChanges(localCss, new Map(Object.entries(child.css)), {mirror: true})
@@ -254,8 +273,18 @@ function sameAssets(remote: Record<string, string> | undefined, local: ThemeCss[
   return Object.keys(remote).length === hashes.size && Object.entries(remote).every(([path, hash]) => hashes.get(path) === hash)
 }
 
-function isUpToDate(changes: NonNullable<PushResult['changes']>): boolean {
+function isUpToDate(changes: ChildThemeChanges): boolean {
   return [...changes.css, ...changes.parts, ...changes.templates].every((change) => change.status === 'unchanged')
+}
+
+// The plan as one list, under the ids of the child theme's snapshot state (childThemeSnapshotState).
+// CSS the site cannot hash would be written: changed.
+function planChanges(changes: ChildThemeChanges): PushChange[] {
+  return [
+    ...changes.templates.map((change) => ({...change, id: `templates/${change.id}`})),
+    ...changes.parts.map((change) => ({...change, id: `parts/${change.id}`})),
+    ...changes.css.map((change): PushChange => ({id: `css/${change.id}`, status: change.status === 'unknown' ? 'changed' : change.status})),
+  ]
 }
 
 function bySlug(files: Array<Part | Template>): ResourceState {
