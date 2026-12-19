@@ -118,6 +118,187 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
         $this->assertSame('other-tool', $result['counter_orders_version']['guess']);
     }
 
+    // A dot can separate a name's parts too: 'cache.' . $group . '.' . $id ("cache.conf.ttl").
+    public function test_guesses_a_dot_separated_name_built_by_concatenation(): void
+    {
+        $this->scaffoldPlugin('speed-tool', 'a.php', "<?php\nreturn 'fastcache.' . \$group . '.' . \$id;\n");
+        Functions\when('get_option')->justReturn(['speed-tool/speed-tool.php']);
+        $this->wpdb->rows = ['fastcache.conf.ttl' => 'yes'];
+
+        $result = $this->service->listOptionNames();
+
+        $this->assertSame('speed-tool', $result[0]['guess']);
+        $this->assertFalse($result[0]['confirmed']);
+    }
+
+    // A hook pushed by Loopress writes its own options: wp-content/loopress/ is scanned like a plugin.
+    public function test_finds_an_option_referenced_in_wp_content_loopress(): void
+    {
+        if (!defined('WP_CONTENT_DIR')) {
+            define('WP_CONTENT_DIR', $this->tmpDir);
+        }
+        $hooks = WP_CONTENT_DIR . '/loopress/hooks';
+        $created = !is_dir(WP_CONTENT_DIR . '/loopress');
+        if (!is_dir($hooks)) {
+            mkdir($hooks, 0755, true);
+        }
+        file_put_contents($hooks . '/games.php', "<?php\nupdate_option( 'site_games_rules', 2 );\n");
+        Functions\when('get_option')->justReturn([]);
+        $this->wpdb->rows = ['site_games_rules' => 'yes'];
+
+        try {
+            $result = $this->service->listOptionNames();
+        } finally {
+            unlink($hooks . '/games.php');
+            if ($created) {
+                $this->rrmdir(WP_CONTENT_DIR . '/loopress');
+            }
+        }
+
+        $this->assertSame('wp-content/loopress', $result[0]['guess']);
+        $this->assertTrue($result[0]['confirmed']);
+    }
+
+    // A deactivated plugin leaves its options behind: they still get its name.
+    public function test_attributes_an_option_to_an_inactive_plugin(): void
+    {
+        $this->scaffoldPlugin('old-forms', 'old-forms.php', "<?php\n/*\nPlugin Name: Old Forms\n*/\nget_option( 'legacy_forms_settings' );\nget_option( 'old_forms_' . \$key );\n");
+        Functions\when('get_option')->justReturn([]);
+        Functions\when('get_file_data')->alias(
+            static fn(string $file): array => ['Name' => str_contains((string) file_get_contents($file), 'Plugin Name: Old Forms') ? 'Old Forms' : ''],
+        );
+        $this->wpdb->rows = ['legacy_forms_settings' => 'yes', 'old_forms_version' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('old-forms', $result['legacy_forms_settings']['guess']);
+        $this->assertTrue($result['legacy_forms_settings']['confirmed']);
+        $this->assertSame('Old Forms', $result['legacy_forms_settings']['pluginName']);
+        $this->assertSame('old-forms', $result['old_forms_version']['guess']);
+    }
+
+    // An inactive plugin naming the same option (an importer, an old copy) does not make an
+    // active plugin's option ambiguous.
+    public function test_an_active_plugin_wins_over_an_inactive_one(): void
+    {
+        $this->scaffoldPlugin('seo-new', 'a.php', "<?php\nget_option( 'meta_titles' );\n");
+        $this->scaffoldPlugin('seo-importer', 'b.php', "<?php\nget_option( 'meta_titles' );\n");
+        Functions\when('get_option')->justReturn(['seo-new/seo-new.php']);
+        $this->wpdb->rows = ['meta_titles' => 'yes'];
+
+        $result = $this->service->listOptionNames();
+
+        $this->assertSame('seo-new', $result[0]['guess']);
+    }
+
+    // Two plugins each holding one name of a prefix that is neither's (a deleted plugin's
+    // options, read by a logger and written by an installer): neither is shown as the owner.
+    public function test_drops_scan_hits_on_a_prefix_no_plugin_clearly_owns(): void
+    {
+        $this->scaffoldPlugin('activity-log', 'a.php', "<?php\nget_option( 'forms_settings' );\n");
+        $this->scaffoldPlugin('mail-tool', 'b.php', "<?php\nupdate_option( 'forms_installation_source', 'mail' );\n");
+        Functions\when('get_option')->justReturn(['activity-log/activity-log.php', 'mail-tool/mail-tool.php']);
+        $this->wpdb->rows = ['forms_settings' => 'yes', 'forms_installation_source' => 'yes', 'forms_version' => 'yes'];
+
+        foreach ($this->service->listOptionNames() as $option) {
+            $this->assertNull($option['guess'], $option['name']);
+            $this->assertFalse($option['confirmed'], $option['name']);
+        }
+    }
+
+    // "easy-digital-downloads" yields the folder prefix "easy_", which also fits another
+    // plugin's easy_fancybox_date: with no option of that group in its code, the prefix is
+    // dropped and the scan decides. One option of the group in its code keeps the whole group.
+    public function test_a_folder_prefix_needs_an_option_of_its_group_in_the_plugins_code(): void
+    {
+        $this->scaffoldPlugin('easy-digital-downloads', 'edd.php', "<?php\nget_option( 'edd_settings' );\n");
+        $this->scaffoldPlugin('easy-fancybox', 'fancybox.php', "<?php\nget_option( 'easy_fancybox_date' );\n");
+        $this->scaffoldPlugin('shop', 'shop.php', "<?php\nget_option( 'shop_settings' );\n");
+        Functions\when('get_option')->justReturn(['easy-digital-downloads/edd.php', 'shop/shop.php']);
+        Functions\when('get_file_data')->justReturn(['Name' => '']);
+        $this->wpdb->rows = ['easy_fancybox_date' => 'yes', 'shop_settings' => 'yes', 'shop_cart_version' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('easy-fancybox', $result['easy_fancybox_date']['guess']);
+        $this->assertTrue($result['shop_settings']['confirmed']);
+        $this->assertSame('shop', $result['shop_cart_version']['guess']);
+        $this->assertFalse($result['shop_cart_version']['confirmed']);
+    }
+
+    public function test_a_numeric_hole_only_fits_a_number(): void
+    {
+        $this->scaffoldPlugin('fields', 'a.php', "<?php\n\$k = sprintf( 'sites_%d', \$id );\n\$b = \"blogs_\$blog_id\";\n");
+        Functions\when('get_option')->justReturn(['fields/fields.php']);
+        $this->wpdb->rows = ['sites_12' => 'yes', 'sites_reviews' => 'yes', 'blogs_7' => 'yes', 'blogs_reviews' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('fields', $result['sites_12']['guess']);
+        $this->assertNull($result['sites_reviews']['guess']);
+        // A variable named as an ID is a number too.
+        $this->assertSame('fields', $result['blogs_7']['guess']);
+        $this->assertNull($result['blogs_reviews']['guess']);
+    }
+
+    // An unreadable plugin folder is skipped: the listing never fails for an optional guess.
+    public function test_skips_an_unreadable_plugin_folder(): void
+    {
+        $this->scaffoldPlugin('locked', 'a.php', "<?php\nget_option( 'locked_settings' );\n");
+        $this->scaffoldPlugin('open', 'b.php', "<?php\nget_option( 'open_settings' );\n");
+        chmod(WP_PLUGIN_DIR . '/locked', 0000);
+        Functions\when('get_option')->justReturn([]);
+        Functions\when('get_file_data')->justReturn(['Name' => '']);
+        $this->wpdb->rows = ['open_settings' => 'yes', 'other_value' => 'yes'];
+
+        try {
+            $result = array_column($this->service->listOptionNames(), null, 'name');
+        } finally {
+            // Owner only: enough for tearDown() to delete it.
+            chmod(WP_PLUGIN_DIR . '/locked', 0700);
+        }
+
+        $this->assertSame('open', $result['open_settings']['guess']);
+    }
+
+    // A template's own guesses never teach a prefix it would not fit itself.
+    public function test_a_template_fit_does_not_teach_a_prefix(): void
+    {
+        $this->scaffoldPlugin('fields', 'a.php', "<?php\n\$k = sprintf( 'sites_%d', \$id );\n\$b = 'blogs.' . \$blog_id;\n");
+        Functions\when('get_option')->justReturn(['fields/fields.php']);
+        $this->wpdb->rows = [
+            'sites_12' => 'yes', 'sites_13' => 'yes', 'sites_14' => 'yes', 'sites_reviews' => 'yes',
+            'blogs.3' => 'yes', 'blogs.reviews' => 'yes',
+        ];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('fields', $result['sites_12']['guess']);
+        $this->assertNull($result['sites_reviews']['guess']);
+        // A concatenated ID variable is a number too.
+        $this->assertSame('fields', $result['blogs.3']['guess']);
+        $this->assertNull($result['blogs.reviews']['guess']);
+    }
+
+    // An active plugin naming an option outranks an inactive plugin's folder name; an active
+    // plugin's folder name stands against another active plugin merely naming it.
+    public function test_an_active_literal_outranks_an_inactive_folder_guess(): void
+    {
+        $this->scaffoldPlugin('legacy-forms', 'a.php', "<?php\nget_option( 'legacy_forms_version' );\n");
+        $this->scaffoldPlugin('new-forms', 'b.php', "<?php\nget_option( 'legacy_forms_settings' );\n");
+        $this->scaffoldPlugin('shop', 'c.php', "<?php\nget_option( 'shop_settings' );\n");
+        $this->scaffoldPlugin('logger', 'd.php', "<?php\nget_option( 'shop_settings' );\n");
+        Functions\when('get_option')->justReturn(['new-forms/new-forms.php', 'shop/shop.php', 'logger/logger.php']);
+        Functions\when('get_file_data')->justReturn(['Name' => '']);
+        $this->wpdb->rows = ['legacy_forms_settings' => 'yes', 'legacy_forms_version' => 'yes', 'shop_settings' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('new-forms', $result['legacy_forms_settings']['guess']);
+        $this->assertSame('legacy-forms', $result['legacy_forms_version']['guess']);
+        $this->assertSame('shop', $result['shop_settings']['guess']);
+    }
+
     public function test_ignores_templates_that_are_not_option_names(): void
     {
         $this->scaffoldPlugin('some-plugin', 'file.php', "<?php\nprintf( 'Hello %s, welcome', \$n );\n\$k = '%s_version';\n");
@@ -160,7 +341,7 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
         Functions\when('get_option')->justReturn(['shop/shop.php']);
         $this->wpdb->rows = [
             'shop_a' => 'yes', 'shop_b' => 'yes', 'shop_c' => 'yes',
-            'wpdb_shop_orders_version' => 'yes',
+            'wpdb_shop_orders_version' => 'yes', 'reviews_engine_wp_shop_posts' => 'yes',
             'widget_shop_cart' => 'yes', 'widget_archives' => 'yes',
             'theme_mods_storefront-shop' => 'yes',
         ];
@@ -169,12 +350,44 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
 
         $this->assertSame('shop', $result['wpdb_shop_orders_version']['guess']);
         $this->assertFalse($result['wpdb_shop_orders_version']['confirmed']);
+        // Past the second segment, "shop" is part of someone else's name (a table prefix).
+        $this->assertNull($result['reviews_engine_wp_shop_posts']['guess']);
         // widget_shop_cart is matched on its "shop" segment, but "widget" is never learned (a
         // core prefix) even with widget_shop_cart attributed, so widget_archives stays blank.
         $this->assertSame('shop', $result['widget_shop_cart']['guess']);
         $this->assertNull($result['widget_archives']['guess']);
         // A theme's name, never a plugin prefix, even when it holds one.
         $this->assertNull($result['theme_mods_storefront-shop']['guess']);
+    }
+
+    // An add-on shares its parent's prefix ("shop_recurring_*" next to "shop_*"): the plugin
+    // holding three quarters of the prefix's options still owns it, an even split owns nothing.
+    public function test_learns_a_prefix_held_by_three_quarters_of_its_options(): void
+    {
+        Functions\when('get_option')->justReturn(['shop/shop.php', 'shop-recurring/shop-recurring.php']);
+        $this->wpdb->rows = [
+            'shop_a' => 'yes', 'shop_b' => 'yes', 'shop_c' => 'yes', 'shop_recurring_version' => 'yes',
+            'wpdb_shop_orders_version' => 'yes',
+        ];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('shop-recurring', $result['shop_recurring_version']['guess']);
+        $this->assertSame('shop', $result['wpdb_shop_orders_version']['guess']);
+    }
+
+    public function test_does_not_learn_a_prefix_shared_without_a_clear_owner(): void
+    {
+        Functions\when('get_option')->justReturn(['shop/shop.php', 'shop-recurring/shop-recurring.php']);
+        $this->wpdb->rows = [
+            'shop_a' => 'yes', 'shop_b' => 'yes', 'shop_c' => 'yes',
+            'shop_recurring_a' => 'yes', 'shop_recurring_b' => 'yes',
+            'wpdb_shop_orders_version' => 'yes',
+        ];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertNull($result['wpdb_shop_orders_version']['guess']);
     }
 
     public function test_a_learned_prefix_never_resolves_a_name_found_in_several_plugins(): void
@@ -262,7 +475,7 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
 
     public function test_attaches_the_guessed_plugins_declared_name(): void
     {
-        $this->scaffoldPlugin('my-plugin', 'my-plugin.php', "<?php\n/**\n * Plugin Name: My Cool Plugin\n */\n");
+        $this->scaffoldPlugin('my-plugin', 'my-plugin.php', "<?php\n/**\n * Plugin Name: My Cool Plugin\n */\nget_option( 'my_plugin_setting' );\n");
         Functions\when('get_option')->justReturn(['my-plugin/my-plugin.php']);
         $this->wpdb->rows = ['my_plugin_setting' => 'yes']; // guessed via the my-plugin/ slug prefix
         // Regression coverage (found live): the real WP header label is "Plugin Name", not "Name"

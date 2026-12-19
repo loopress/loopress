@@ -133,7 +133,7 @@ export default class List extends LoopressCommand {
   static override description =
     'List WordPress option names currently on the site (names and autoload only, never values). ' +
     'CORE flags a WordPress-native default (certain); SOURCE? is a best-effort guessed plugin slug, found by name or by ' +
-    'scanning active plugins\' own PHP source (uncertain unless confirmed, occasionally wrong or blank, never trust it over CORE); ' +
+    'scanning installed plugins\' own PHP source (active or not) and wp-content/loopress/ (uncertain unless confirmed, occasionally wrong or blank, never trust it over CORE); ' +
     'PLUGIN is that slug\'s own declared display name, a label only, no confidence of its own. ' +
     'Use this to find the name of the option you want, then `lps option add <name>` to track it.'
 
@@ -156,7 +156,7 @@ export default class List extends LoopressCommand {
   async run(): Promise<ListedOption[]> {
     const {flags} = await this.parse(List)
 
-    // Every call scans active plugins' own PHP source for names the naming guess missed (not
+    // Every call scans installed plugins' own PHP source for names the naming guess missed (not
     // opt-in, roughly 0.3-0.5s on a real site once vendor/tests/languages are pruned from the scan;
     // see OptionsService::listOptionNames() server-side), hence the spinner unconditionally.
     let options = await withSpinner('Fetching and verifying options', async () =>
