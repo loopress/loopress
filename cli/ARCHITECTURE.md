@@ -7,7 +7,7 @@ common changes: a new resource and a new write policy.
 
 ```
 src/
-  commands/          oclif entry points: flags in, a use case called, a result rendered
+  commands/          oclif entry points, one folder per resource: flags in, a result returned
   core/              the generic use cases: pull, push, diff, rollback, rm, validate, eject
     *-plan.ts        pure plans: local state + site state + last-seen -> what changes, what is refused
     diff-state.ts    the state comparison the plans work on (pure)
@@ -16,7 +16,7 @@ src/
     descriptor.ts    the ResourceDescriptor type
     behavior.ts      the ResourceBehavior type: read, compare, validate, roll back one item
     behaviors.ts     RESOURCE_BEHAVIORS: the behavior of each resource, by id
-    <id>/            descriptor.ts, behavior.ts, format, state, validate, rollback, the commands
+    <id>/            descriptor.ts, behavior.ts, format, state, validate, rollback
   ports/             the contracts the core and the resources code against
   adapters/
     wordpress/       the REST client, capabilities, site connection and credentials
@@ -62,19 +62,35 @@ Dependencies point inward: the plans are pure, input and output sit at the edge.
 `pnpm lint` enforces all of it: the zones are built in `eslint.boundaries.mjs` from folder globs and
 used by `eslint.config.mjs`. A new file in one of these folders is covered without editing them.
 
-Today `core/` and `resources/` still use the WordPress client and the file adapters directly:
-`ports/` holds the two contracts already split out (`ResourceStateProvider`, `CommandContext`).
+`core/` and `resources/` call the WordPress client and the file adapters directly, on purpose:
+there is one site backend, an interface in front of it would have one implementation. `ports/`
+holds the contracts that do have several: `ResourceStateProvider` (one per resource) and
+`CommandContext`.
+
+## Where a resource lives
+
+Two folders, both named after the resource id:
+
+- `src/commands/<id>/`: the command classes (`list`, `pull`, `push`, `rm`), where oclif finds them.
+  Flags, the calls to the `core/` factories and to the resource's own code, the result `--json`
+  returns. `diff.ts` and `rollback.ts` are one call to a `core/` factory.
+- `src/resources/<id>/`: everything else about it, what `core/` dispatches to: its descriptor,
+  its file format, how to read its state, validate its files and roll it back.
+
+Anything that names one resource lives in one of these two folders. `core/` never tests a
+resource id: a difference between resources is a field of its descriptor or of its behavior.
 
 ## Add a resource
 
 1. `src/resources/<id>/descriptor.ts`: id, availability, directory, push command, label. Pure data.
 2. `src/resources/index.ts`: export it and add it to `RESOURCES`, at its place in the push order.
 3. `src/resources/<id>/`: its format, `state.ts` (a `ResourceStateProvider`), `validate.ts`,
-   `rollback.ts`, and the command classes (`list.ts`, `pull.ts`, `push.ts`) built on the `core/`
-   factories, then `behavior.ts` to collect them.
-4. `src/resources/behaviors.ts`: add its behavior to `RESOURCE_BEHAVIORS`.
-5. `src/commands/<id>/*.ts`: one-line re-exports of the command classes, and `diff.ts` /
-   `rollback.ts` from the `core/` factories.
+   `rollback.ts`, then `behavior.ts` to collect them.
+4. `src/resources/behaviors.ts`: add its behavior to `RESOURCE_BEHAVIORS`. With a state, `lps diff`
+   and the push preview compare it from there (`RESOURCE_STATE_PROVIDERS` is derived).
+5. `src/commands/<id>/`: the command classes (`list.ts`, `pull.ts`, `push.ts`, `rm.ts`), its
+   directory from `resolveResourceDir('<id>', ...)`, and `diff.ts` / `rollback.ts` from the
+   `core/` factories.
 6. If it is backed by a plugin: its capability in `src/adapters/wordpress/capabilities.ts`.
 7. `test/resources/registry.test.ts` checks the descriptor against the registry. Add its tests
    under `test/resources/<id>/` and `test/commands/<id>/`, its MCP tools in `mcp/` (see
