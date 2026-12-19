@@ -51,7 +51,7 @@ No global "current site" to switch and forget to switch back. `cd acme-corp` is 
 cd ~/clients/acme-corp
 lps diff --env production          # what does their production run vs. this repo?
 lps hook push --env staging        # try a change on their staging
-lps promote staging production     # ship it
+lps push --env production          # ship the same commit
 ```
 
 That's the whole mental model: the repository says what the site should be, `--env` says which copy of the site you're talking to.

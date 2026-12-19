@@ -32,10 +32,9 @@ export interface MutatingToolResult {
 // files, right before applying: if the command's own preview output hasn't changed, whatever it
 // inspects on the remote side hasn't moved either, and applying is safe; if it has, the confirm
 // is refused rather than silently overwriting whatever changed in between (see #232).
-// The environment a call names: `--env <name>` (resource push/rm/rollback) or promote's destination
-// positional (`promote <from> <to>`). Undefined when the call leaves it to the project's default.
+// The environment a call names: `--env <name>` (resource push/rm/rollback). Undefined when the call
+// leaves it to the project's default.
 function namedEnvironment(args: string[]): string | undefined {
-  if (args[0] === 'promote') return args[2]
   const envIndex = args.indexOf('--env')
   return envIndex === -1 ? undefined : args[envIndex + 1]
 }
@@ -55,8 +54,7 @@ const PRODUCTION_BLOCKED: MutatingToolResult = {
 // lps targets the project's default environment ("local", or its only one), which can be production:
 // it is pinned as `--env <name>`, so the refusal also covers the implicit case (otherwise `--yes` on
 // rm/rollback/prune would reach production unconfirmed) and the confirmed call hits the environment
-// that was previewed, even if the configuration changes in between. promote names both environments,
-// so it never needs the pin.
+// that was previewed, even if the configuration changes in between.
 async function resolveTarget(
   args: string[],
 ): Promise<{args: string[]; isProduction: boolean; ok: true} | {error: LpsError; ok: false}> {
@@ -89,7 +87,7 @@ async function resolveTarget(
     }
   }
 
-  const pinned = named !== undefined || args[0] === 'promote' ? args : [...args, '--env', environment]
+  const pinned = named === undefined ? [...args, '--env', environment] : args
   return {args: pinned, isProduction: environmentType === 'production', ok: true}
 }
 
@@ -101,7 +99,7 @@ export async function runMutatingTool(
 ): Promise<MutatingToolResult> {
   // Production (an environment of type "production") is CLI-only. The confirmation handshake
   // protects against drift, not against an autonomous or prompt-injected agent replaying its own token, and `--yes` (which resource
-  // rm/rollback/prune and promote pass) otherwise bypasses the CLI's production confirmation
+  // rm/rollback/prune pass) otherwise bypasses the CLI's production confirmation
   // entirely. Refuse any production-targeting mutation here so a human must run it via `lps`,
   // where the change is confirmed interactively. Non-production environments are unaffected.
   return confirmation ? applyConfirmed(tool, confirmation, options) : preview(tool, args, options)

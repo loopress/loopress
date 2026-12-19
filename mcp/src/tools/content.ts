@@ -6,7 +6,7 @@ import {confirmationFlag, PREVIEW_SUFFIX, skipUnsupportedFlag} from '../lib/reso
 import {toCallToolResult} from '../lib/tool-result.js'
 
 // Pages through every post and term of the source, then runs a full `lps push`: the same
-// generous ceiling as promote.
+// generous ceiling as push and pull.
 const CONTENT_COPY_TIMEOUT_MS = 600_000
 
 export function registerContentTools(server: McpServer): void {
@@ -24,7 +24,7 @@ export function registerContentTools(server: McpServer): void {
     },
     async ({confirmation, from, skipUnsupported}) =>
       // --yes: the command refuses outside a TTY without it, the confirmation handshake is the
-      // actual approval gate, same as promote.
+      // actual approval gate.
       toCallToolResult(
         await runMutatingTool('content_copy', ['content', 'copy', from, '--yes', ...(skipUnsupported ? ['--skip-unsupported'] : [])], confirmation, {
           timeoutMs: CONTENT_COPY_TIMEOUT_MS,

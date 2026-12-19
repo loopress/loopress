@@ -56,7 +56,7 @@ const RESOURCES: Record<string, Spec> = {
   Themes: {dir: 'theme', module: 'Update', unchecked: ['rollback']},
 }
 
-const HEADERS = ['Resource', 'Edition', 'pull', 'push', 'diff', 'promote', 'rollback', 'dev', 'Eject']
+const HEADERS = ['Resource', 'Edition', 'pull', 'push', 'diff', 'rollback', 'dev', 'Eject']
 const COLUMNS = ['pull', 'push', 'diff'] as const
 
 type Row = {cells: Record<string, string>; name: string}
@@ -124,9 +124,6 @@ function checkRow(row: Row, spec: Spec, fullOnly: string[], ejectSource: string)
   if (!existsSync(join(pluginRoot, 'src', spec.module))) problems.push(`${row.name}: plugin src/${spec.module} does not exist`)
   const edition = fullOnly.includes(spec.module) ? 'Full' : 'Light'
   if (row.cells.Edition !== edition) problems.push(`${row.name} Edition is "${row.cells.Edition}", the plugin makes ${spec.module} ${edition}`)
-
-  const both = row.cells.pull === '✓' && row.cells.push === '✓'
-  if (row.cells.promote !== (both ? '✓' : '')) problems.push(`${row.name} promote must be ${both ? '✓' : 'empty'}: it is a pull then a push`)
 
   return [...problems, ...checkDev(row, spec), ...checkEject(row, spec, ejectSource)]
 }

@@ -66,7 +66,7 @@ export abstract class LoopressCommand extends Command {
   // Files the first pass planned successfully (a failed read in it plans nothing).
   private static readonly plannedFirstPass = new Set<string>()
 
-  // Opt-in on push, pull, diff and promote: a resource the project uses but the site can't hold
+  // Opt-in on push, pull and diff: a resource the project uses but the site can't hold
   // (see adapters/wordpress/capabilities.ts) is reported skipped, with a final warning, instead of failing the run.
   static skipUnsupportedFlag = {
     'skip-unsupported': Flags.boolean({

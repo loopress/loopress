@@ -141,7 +141,7 @@ How it works:
 
 ## Staging then production from the same commit
 
-To ship one reviewed commit to staging, then to production after approval, deploy the same commit twice, one job per environment. Do not use [`lps promote`](/promote/) here: it pulls the source environment first, so it pushes what staging holds at that moment, not what was committed and reviewed.
+To ship one reviewed commit to staging, then to production after approval, deploy the same commit twice, one job per environment. Both jobs push what was committed and reviewed, never what staging holds at that moment.
 
 Export one secret per environment, each holding that environment's `config.json`. Run `lps project export --env <name>` for each one and store the output as its own secret, for example `LOOPRESS_CONFIG_STAGING` and `LOOPRESS_CONFIG_PRODUCTION` (same command as in [Test and deploy workflow](#test-and-deploy-workflow), once per environment).
 
@@ -182,8 +182,6 @@ jobs:
 ```
 
 Both jobs deploy from the same commit. The resulting site state can still differ, since environment exclusions can hold resources back and a push leaves existing resources in place. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `token`, `cli-version`) are the ones used above.
-
-Use `lps promote` when you built a state on staging by hand and want to copy it to production from your machine. It does not fit CI.
 
 ## Preview what a pull request will change
 

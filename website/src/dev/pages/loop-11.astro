@@ -101,9 +101,9 @@ class VatNotice
   {
     stage: "Ship", when: "Tuesday 14:00", site: "bakery",
     ask: "The client approved staging.",
-    body: "Push what you reviewed, then promote staging to production. Every push takes a snapshot first.",
+    body: "Push what you reviewed to staging, then the same commit to production. Every push takes a snapshot first.",
     code: `$ lps push --env staging
-$ lps promote staging production`,
+$ lps push --env production`,
     note: "same two commands on every site.",
   },
   {

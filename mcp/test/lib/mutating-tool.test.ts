@@ -156,26 +156,6 @@ describe('runMutatingTool', () => {
     expect(mockedCreateSnapshot).not.toHaveBeenCalled()
   })
 
-  it('refuses a promote whose destination is of type production', async () => {
-    statusReply = {data: {environment: 'live', environmentType: 'production'}, ok: true}
-
-    const result = await runMutatingTool('promote', ['promote', 'staging', 'live', '--yes'])
-
-    expect(result.status).toBe('error')
-    expect(result.error?.name).toBe('PRODUCTION_BLOCKED')
-    expect(mockedRunLps).toHaveBeenCalledOnce()
-    expect(mockedRunLps).toHaveBeenCalledWith(['status', '--env', 'live'])
-  })
-
-  it('allows a promote whose destination is not production', async () => {
-    queued.push({data: {status: 'dry-run'}, ok: true})
-
-    const result = await runMutatingTool('promote', ['promote', 'production', 'staging', '--yes'])
-
-    expect(result.status).toBe('dryRun')
-    expect(mockedRunLps).toHaveBeenCalledWith(['status', '--env', 'staging'])
-  })
-
   it('surfaces a preview failure as an error result, minting no token and dropping the snapshot', async () => {
     queued.push({error: {message: 'No credentials configured', name: 'Error'}, ok: false})
 

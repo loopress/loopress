@@ -71,9 +71,6 @@ export async function autoRotate(ctx: {
   const {appPassword} = ctx.siteConfig
   if (!appPassword || !isAppPasswordStale(ctx.siteConfig.addedAt)) return
 
-  // Set by `lps promote --dry-run` around its delegated pull: a preview must not revoke anything.
-  if (process.env.LOOPRESS_NO_AUTO_ROTATE) return
-
   if (isCi()) {
     ctx.warn(
       `The app password for "${ctx.siteConfig.name}" is older than 90 days. Auto-rotation is skipped in CI, run \`lps project rotate\` where this config.json lives, then update the CI secret.`,

@@ -82,12 +82,12 @@ export default defineConfig({
 					description:
 						"Loopress puts the configuration and code of a WordPress site (hooks, REST routes, ACF, options, menus, themes, plugins) in Git: pull, diff, push and roll back with the lps CLI, on the site you already have.",
 					details:
-						"Site: https://loopress.dev/. Sections of these docs: Start, Understand (concepts, safety, leaving Loopress), How-to (rollback, promote, CI), Resources (one guide per resource: hooks, routes, acf, options, menus, themes, plugins, ...), Reference (CLI, loopress.json, WordPress plugin), Cookbook (recipes) and Blog.",
+						"Site: https://loopress.dev/. Sections of these docs: Start, Understand (concepts, safety, leaving Loopress), How-to (rollback, CI), Resources (one guide per resource: hooks, routes, acf, options, menus, themes, plugins, ...), Reference (CLI, loopress.json, WordPress plugin), Cookbook (recipes) and Blog.",
 					customSets: [
 						{
 							label: "Core concepts",
 							description: "getting started, concepts, workflow and project layout",
-							paths: ["getting-started", "existing-site", "concepts", "workflow", "promote", "loopress-json", "rollback", "safety", "which-one"],
+							paths: ["getting-started", "existing-site", "concepts", "workflow", "loopress-json", "rollback", "safety", "which-one"],
 						},
 						{
 							label: "CLI reference",
@@ -162,7 +162,6 @@ export default defineConfig({
 						"pages",
 						"plugins",
 						"post-meta",
-						"promote",
 						"releases",
 						"roles",
 						"cli/eject",
@@ -213,7 +212,6 @@ export default defineConfig({
 									label: "How-to",
 									items: [
 										{ label: "Undo a Deploy (Rollback)", slug: "rollback" },
-										{ label: "Promote an Environment", slug: "promote" },
 										{
 											label: "Deploy from CI",
 											items: [

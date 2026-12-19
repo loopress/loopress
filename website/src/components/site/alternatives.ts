@@ -218,7 +218,7 @@ export const alternatives: Alternative[] = [
       },
       {
         q: "Can Loopress clone a site to staging?",
-        a: "Not as a copy of files and database. lps promote staging production copies every tracked resource from one environment to another, and lps content copy brings posts, pages and terms down to your local site only. Content never goes up.",
+        a: "Not as a copy of files and database. The same commit goes to each environment with lps push --env production, from your machine or a CI job, and lps content copy brings posts, pages and terms down to your local site only. Content never goes up.",
       },
       {
         q: "What happens to orders placed while I work on staging?",

@@ -142,7 +142,7 @@ public function notice(string $html): string
           <ol class="mt-10 divide-y divide-border border-y border-border font-mono text-sm">
             {[
               ["lps push --env staging", "only what changed is applied"],
-              ["lps promote staging production", "copy every tracked resource across"],
+              ["lps push --env production", "same commit, one command"],
               ["lps hook rollback --env production", "every push is snapshotted, undo is one command"],
             ].map(([cmd, body]) => (
               <li class="flex flex-wrap items-baseline justify-between gap-2 py-4">

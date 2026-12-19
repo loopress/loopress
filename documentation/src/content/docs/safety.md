@@ -69,14 +69,15 @@ A route is closed by default: only a user with the `manage_options` capability (
 
 Fatal errors that are not exceptions still stop the request: memory exhaustion, a timeout, or a method declared twice in a class. PHP's parser accepts that last one, so on a host where `php -l` cannot run it passes the push check, then stops every request that loads the file. These are not `Throwable`, so no `try`/`catch` in the plugin sees them.
 
-Test on staging first, then ship what staging ran:
+Test on staging first, then push the same commit to production:
 
 ```bash
 lps push --env staging
-lps promote staging production
+# check the staging site, then:
+lps push --env production
 ```
 
-See [`lps promote`](/promote/).
+See [staging then production from the same commit](/ci/github-actions/#staging-then-production-from-the-same-commit).
 
 ## When the site changed without you
 

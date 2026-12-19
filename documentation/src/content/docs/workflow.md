@@ -11,7 +11,6 @@ Each resource has its own `pull`/`push`/`diff` commands. The commands on this pa
 | [`lps pull`](#lps-pull) | Pull every resource from WordPress |
 | [`lps push`](#lps-push) | Push every resource to WordPress |
 | [`lps diff`](#lps-diff) | Compare local files with an environment, or two environments |
-| [`lps promote`](/promote/) | Copy every tracked resource from one environment to another |
 | [`lps content copy`](#lps-content-copy) | Replace the local site's content with an environment's |
 | [`lps validate`](#lps-validate) | Check local files are push-ready, without contacting WordPress |
 | [`lps dev`](#lps-dev) | Watch files and push each change to the `local` environment |
@@ -24,34 +23,33 @@ Not every resource takes part in every command. This is the one place that lists
 
 - **Edition**: the plugin edition that provides the resource. Light is on WordPress.org, Full adds everything that deploys or installs code, see [Light vs Full](/wordpress-plugin/#feature-comparison).
 - **`pull`, `push`, `diff`**: ✓ means the aggregate `lps pull`, `lps push` and `lps diff` cover it. A command name means the resource has its own command only, `no pull` means there is none.
-- **`promote`**: ✓ when the resource has both a `pull` and a `push`, since [`lps promote`](/promote/) is a pull followed by a push.
 - **`rollback`**: the resource's [`rollback`](/rollback/) command.
 - **`dev`**: ✓ when [`lps dev`](#lps-dev) watches it.
 - **Eject**: what [`lps eject`](/cli/eject/) does with it. `generated` is turned into plain WordPress code, `native` needs nothing (already plain WordPress data or files), `left out` is skipped with a note because it only runs under Loopress, `refused` makes the command stop, see [leaving Loopress](/leaving-loopress/) for what survives.
 
-| Resource | Edition | `pull` | `push` | `diff` | `promote` | `rollback` | `dev` | Eject |
-|----------|:---:|:---:|:---:|:---:|:---:|:---|:---:|:---:|
-| [ACF](/acf/) | Light | ✓ | ✓ | ✓ | ✓ | `lps acf rollback` | | native |
-| [Forms](/forms/) | Light | ✓ | ✓ | ✓ | ✓ | `lps form rollback` | | native |
-| [Menus](/menus/) | Light | ✓ | ✓ | ✓ | ✓ | `lps menu rollback` | | native |
-| [Custom post types](/custom-post-types/) | Light | ✓ | ✓ | ✓ | ✓ | `lps cpt rollback` | | generated |
-| [Taxonomies](/taxonomies/) | Light | ✓ | ✓ | ✓ | ✓ | `lps taxonomy rollback` | | generated |
-| [Post meta](/post-meta/) | Light | ✓ | ✓ | ✓ | ✓ | `lps meta rollback` | | generated |
-| [Roles](/roles/) | Light | ✓ | ✓ | ✓ | ✓ | `lps role rollback` | | generated |
-| [Options](/options/) | Light | ✓ | ✓ | ✓ | ✓ | `lps option rollback` | | native |
-| [Theme Styles](/themes/#global-styles) | Light | ✓ | ✓ | ✓ | ✓ | `lps theme style rollback` | | native |
-| [Snippets](/snippets/) | Full | ✓ | ✓ | ✓ | ✓ | `lps snippet rollback` | ✓ | native |
-| [REST routes](/routes/#commands) | Full | ✓ | ✓ | ✓ | ✓ | `lps route rollback` | ✓ | refused |
-| [Hooks](/hooks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps hook rollback` | ✓ | generated |
-| [Dynamic blocks](/dynamic-blocks/) | Full | ✓ | ✓ | ✓ | ✓ | `lps block rollback` | ✓ | generated |
-| [Block patterns](/block-patterns/) | Full | ✓ | ✓ | ✓ | ✓ | `lps pattern rollback` | | generated |
-| [Templates and parts](/themes/#templates-and-parts) | Full | no pull | ✓ | ✓ | | [`lps theme child rollback`](/themes/#behavior) | ✓ | native |
-| [Theme CSS](/themes/#theme-css) | Full | no pull | ✓ | | | [`lps theme child rollback`](/themes/#behavior) | ✓ | generated |
-| [Pages](/pages/) | Full | no pull | ✓ | ✓ | | [`lps page rollback`](/pages/#lps-page-rollback) | ✓ | generated |
-| [Plugins](/plugins/) | Full | ✓ | ✓ | `lps plugin status` | ✓ | [`lps plugin rollback`](/plugins/#commands) | ✓ | native |
-| [Themes](/themes/) | Full | `lps theme pull` | `lps theme push` | `lps theme status` | | [`lps theme version rollback`](/themes/#behavior) | | native |
-| [Composer](/composer/cli/) | Full | ✓ | ✓ | ✓ | ✓ | [`lps composer rollback`](/composer/cli/#lps-composer-rollback) | | refused |
-| [Single-Page Apps](/apps/) | Full | `lps app pull` | ✓ | ✓ | | [`lps app rollback`](/apps/#lps-app-rollback) | | left out |
+| Resource | Edition | `pull` | `push` | `diff` | `rollback` | `dev` | Eject |
+|----------|:---:|:---:|:---:|:---:|:---|:---:|:---:|
+| [ACF](/acf/) | Light | ✓ | ✓ | ✓ | `lps acf rollback` | | native |
+| [Forms](/forms/) | Light | ✓ | ✓ | ✓ | `lps form rollback` | | native |
+| [Menus](/menus/) | Light | ✓ | ✓ | ✓ | `lps menu rollback` | | native |
+| [Custom post types](/custom-post-types/) | Light | ✓ | ✓ | ✓ | `lps cpt rollback` | | generated |
+| [Taxonomies](/taxonomies/) | Light | ✓ | ✓ | ✓ | `lps taxonomy rollback` | | generated |
+| [Post meta](/post-meta/) | Light | ✓ | ✓ | ✓ | `lps meta rollback` | | generated |
+| [Roles](/roles/) | Light | ✓ | ✓ | ✓ | `lps role rollback` | | generated |
+| [Options](/options/) | Light | ✓ | ✓ | ✓ | `lps option rollback` | | native |
+| [Theme Styles](/themes/#global-styles) | Light | ✓ | ✓ | ✓ | `lps theme style rollback` | | native |
+| [Snippets](/snippets/) | Full | ✓ | ✓ | ✓ | `lps snippet rollback` | ✓ | native |
+| [REST routes](/routes/#commands) | Full | ✓ | ✓ | ✓ | `lps route rollback` | ✓ | refused |
+| [Hooks](/hooks/) | Full | ✓ | ✓ | ✓ | `lps hook rollback` | ✓ | generated |
+| [Dynamic blocks](/dynamic-blocks/) | Full | ✓ | ✓ | ✓ | `lps block rollback` | ✓ | generated |
+| [Block patterns](/block-patterns/) | Full | ✓ | ✓ | ✓ | `lps pattern rollback` | | generated |
+| [Templates and parts](/themes/#templates-and-parts) | Full | no pull | ✓ | ✓ | [`lps theme child rollback`](/themes/#behavior) | ✓ | native |
+| [Theme CSS](/themes/#theme-css) | Full | no pull | ✓ | | [`lps theme child rollback`](/themes/#behavior) | ✓ | generated |
+| [Pages](/pages/) | Full | no pull | ✓ | ✓ | [`lps page rollback`](/pages/#lps-page-rollback) | ✓ | generated |
+| [Plugins](/plugins/) | Full | ✓ | ✓ | `lps plugin status` | [`lps plugin rollback`](/plugins/#commands) | ✓ | native |
+| [Themes](/themes/) | Full | `lps theme pull` | `lps theme push` | `lps theme status` | [`lps theme version rollback`](/themes/#behavior) | | native |
+| [Composer](/composer/cli/) | Full | ✓ | ✓ | ✓ | [`lps composer rollback`](/composer/cli/#lps-composer-rollback) | | refused |
+| [Single-Page Apps](/apps/) | Full | `lps app pull` | ✓ | ✓ | [`lps app rollback`](/apps/#lps-app-rollback) | | left out |
 
 Global Styles take part only once the project tracks them (a `*-global-styles.json` file, see [Theme Styles](/themes/#global-styles)) and only when the site's active theme is a block theme. Otherwise they're skipped with a one-line note, so a run never breaks on a classic theme. `lps push` also needs the file of the active theme itself. Theme versions stay out of `lps push` and `lps pull`: installing or removing themes is [`lps theme push` / `lps theme pull`](/themes/#commands)'s call. Apps are part of `lps push` (built first, like [`lps app push`](/apps/#lps-app-push)) and `lps diff`, and are pulled with `lps app pull`.
 
@@ -84,7 +82,17 @@ lps pull --overwrite
 
 Plugins are written to `loopress.json` and left out of the pulled `composer.json`, so the order of the two does not matter. ACF, forms and snippets are skipped, not failed, when the site lacks their plugin and the project has no directory for them. On Loopress Light, Composer is always skipped, and the Full-only resources (REST routes, hooks, patterns, snippets) are skipped the same way when the project has no directory for them, and fail when it does. A failing resource doesn't stop the others: the command reports each one, then exits non-zero with every failure's reason.
 
-With `--skip-unsupported`, a resource the project uses but the site can't hold is reported `skipped` with its reason instead of failing, and the run exits `0`. Without it, the refusal ends with a hint to pass the flag. See [skipping what a site can't hold](/promote/#skipping-what-a-site-cant-hold).
+With `--skip-unsupported`, a resource the project uses but the site can't hold is reported `skipped` with its reason instead of failing, and the run exits `0`. Without it, the refusal ends with a hint to pass the flag. See [skipping what a site can't hold](#skipping-what-a-site-cant-hold).
+
+## Skipping what a site can't hold
+
+By default, a project that uses something the site can't hold (ACF inactive, no form or snippet plugin, a Full feature on Loopress Light) is refused: `lps push` pushes nothing, `lps pull` fails that resource. That is deliberate, since pushing the rest can leave a site that looks fine and is broken.
+
+For a quick setup of a site that lacks some of it, pass `--skip-unsupported` to `lps push`, `lps pull`, or `lps diff`. Each such resource is reported as skipped with its reason (`ACF is not active, skipped (--skip-unsupported)`), skipping a resource does not set a failure exit code by itself, and a final warning lists every skipped resource with how to fix it. With `--json`, the entry has `status: "skipped"` and a `reason`. Nothing else changes: without the flag the behavior is the one above.
+
+The commands of a single resource (`lps hook push`, `lps acf list`, `lps block pull`, ...) read the site the same way: on a site that can't hold the resource, they stop before any request with `Not supported by <environment>: <reason>. <fix>.`, instead of a raw 404. They have no `--skip-unsupported`, since there is nothing else to run.
+
+The skipped resources may be needed by the others: a page that places a dynamic block, or code that calls a hook, won't work on the site until that resource is pushed. For a lasting, per-environment choice, hold the feature back with [`exclude`](/concepts/#holding-a-feature-back-from-an-environment) instead.
 
 ## `lps push`
 
@@ -142,7 +150,7 @@ A resource your project does not use (no `composer.json`, no `menus/` directory,
 | `--against <env>` | Compare the target environment with this second environment instead of local files |
 | `--only <resources>` | Only compare these resources. Comma-separated or repeated |
 | `--skip <resources>` | Compare every resource except these. Comma-separated or repeated |
-| `--skip-unsupported` | Skip, instead of reporting it as failed with the reason (`Not supported by <site>: ...`), a resource the project uses but a site can't hold, see [below](/promote/#skipping-what-a-site-cant-hold) |
+| `--skip-unsupported` | Skip, instead of reporting it as failed with the reason (`Not supported by <site>: ...`), a resource the project uses but a site can't hold, see [below](#skipping-what-a-site-cant-hold) |
 
 Resource names: `snippet`, `form`, `acf`, `route`, `hook`, `page`, `template`, `part`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`, `theme-style`, `composer`, `app`.
 

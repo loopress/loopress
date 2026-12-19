@@ -3246,64 +3246,6 @@ exports[`command metadata > project/switch.ts 1`] = `
 }
 `;
 
-exports[`command metadata > promote.ts 1`] = `
-{
-  "aliases": [],
-  "args": {
-    "from": {
-      "description": "Environment to pull from",
-      "input": [],
-      "parse": "[fn]",
-      "required": true,
-      "type": "option",
-    },
-    "to": {
-      "description": "Environment to push to",
-      "input": [],
-      "parse": "[fn]",
-      "required": true,
-      "type": "option",
-    },
-  },
-  "description": "Pull every tracked resource from <from>, then push it to <to>. Local tracked files are overwritten with <from> in the process. With --dry-run, <from> is pulled into a throwaway copy of the project instead, and the push is only previewed.",
-  "examples": [
-    "$ lps promote staging production",
-    "$ lps promote production staging --dry-run",
-    "$ lps promote staging production --skip-unsupported",
-  ],
-  "flags": {
-    "dry-run": {
-      "allowNo": false,
-      "char": "d",
-      "description": "Show what would change without making changes",
-      "parse": "[fn]",
-      "type": "boolean",
-    },
-    "overwrite": {
-      "allowNo": false,
-      "description": "Push even over changes made on the site outside Loopress since your last push. Pages: also take over a same-slug page Loopress did not create",
-      "parse": "[fn]",
-      "type": "boolean",
-    },
-    "skip-unsupported": {
-      "allowNo": false,
-      "description": "Skip the resources the project uses but this site can't hold (a missing plugin, a Full resource on Light) instead of failing, and warn about each",
-      "parse": "[fn]",
-      "type": "boolean",
-    },
-    "yes": {
-      "allowNo": false,
-      "char": "y",
-      "description": "Answer yes to confirmation prompts",
-      "parse": "[fn]",
-      "type": "boolean",
-    },
-  },
-  "hidden": undefined,
-  "summary": undefined,
-}
-`;
-
 exports[`command metadata > pull.ts 1`] = `
 {
   "aliases": [],

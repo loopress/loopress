@@ -63,7 +63,7 @@ type SourcePage = {count: number; rows: Record<string, unknown>}
 // Code goes up, content comes down: the content of <from> replaces the local environment's, IDs
 // unchanged, never the reverse and never into the repo. Not a `pull`: nothing is written to
 // local files. The target is always "local", so there is no --env (this.wp is the local site),
-// <from> names the source like `lps promote`. Terms go first, so the post batches can attach
+// <from> names the source environment. Terms go first, so the post batches can attach
 // their term relationships. The plugin refuses the import on any site whose environment type is
 // not "local", whatever this command is pointed at.
 export default class Copy extends LoopressCommand {
