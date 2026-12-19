@@ -1,8 +1,8 @@
 import pMap from 'p-map'
 
-import type {RollbackRestore} from '../../lib/rollback-command.js'
+import type {RollbackRestore} from '../../core/rollback-command.js'
 
-import {isRecord} from '../../lib/narrow.js'
+import {isRecord} from '../../utils/narrow.js'
 import {PAGES_ENDPOINT} from './format.js'
 
 // `page push` takes a slug, not a directory, so the snapshot is written back page by page with

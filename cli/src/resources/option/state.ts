@@ -1,11 +1,11 @@
 import pMap from 'p-map'
 
-import type {ResourceState} from '../../lib/diff-state.js'
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceState} from '../../core/diff-state.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {loadFiles} from '../../lib/load-files.js'
-import {isRecord} from '../../lib/narrow.js'
-import {isNotFoundError, SITE_REQUEST_CONCURRENCY} from '../../lib/wp-client.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {isNotFoundError, SITE_REQUEST_CONCURRENCY} from '../../adapters/wordpress/wp-client.js'
+import {isRecord} from '../../utils/narrow.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from './format.js'
 
 // Unlike most providers, remote() has no "everything" endpoint to read: GET /options only

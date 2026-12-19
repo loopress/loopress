@@ -1,6 +1,6 @@
 import type {ResourceBehavior} from '../behavior.js'
 
-import {CPT_SPEC, type DeclaredTypeSpec, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../../utils/declared-type-format.js'
+import {CPT_SPEC, type DeclaredTypeSpec, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../../core/declared-type-format.js'
 import {declaredTypeMaterializer} from './rollback.js'
 import {declaredTypeStateProvider} from './state.js'
 import {declaredTypeValidator} from './validate.js'

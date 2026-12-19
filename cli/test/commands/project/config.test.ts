@@ -1,15 +1,15 @@
 import {confirm, input, password as passwordPrompt, select} from '@inquirer/prompts'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {bootstrapLoopressFull} from '../../../src/adapters/wordpress/bootstrap-full-install.js'
+import {isLoopressFullActive} from '../../../src/adapters/wordpress/plugin-detection.js'
+import {sweepTempAdmins} from '../../../src/adapters/wordpress/temp-admin.js'
+import {authorizeWithBrowser} from '../../../src/adapters/wordpress/wp-authorize-flow.js'
+import {diagnoseWpSite} from '../../../src/adapters/wordpress/wp-site-diagnostic.js'
 import Config from '../../../src/commands/project/config.js'
 import Link from '../../../src/commands/project/link.js'
 import {authManager} from '../../../src/config/auth.manager.js'
 import {configManager} from '../../../src/config/project-config.manager.js'
-import {bootstrapLoopressFull} from '../../../src/lib/bootstrap-full-install.js'
-import {isLoopressFullActive} from '../../../src/lib/plugin-detection.js'
-import {sweepTempAdmins} from '../../../src/lib/temp-admin.js'
-import {authorizeWithBrowser} from '../../../src/lib/wp-authorize-flow.js'
-import {diagnoseWpSite} from '../../../src/lib/wp-site-diagnostic.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv, makeListedProject} from '../../helpers/project-fixtures.js'
 
@@ -26,13 +26,13 @@ vi.mock('../../../src/commands/project/link.js', () => ({
     this.linkProjects = linkProjects
   }),
 }))
-vi.mock('../../../src/lib/wp-authorize-flow.js', () => ({authorizeWithBrowser: vi.fn()}))
-vi.mock('../../../src/lib/wp-site-diagnostic.js', () => ({diagnoseWpSite: vi.fn()}))
-vi.mock('../../../src/lib/plugin-detection.js', () => ({isLoopressFullActive: vi.fn()}))
-vi.mock('../../../src/lib/bootstrap-full-install.js', () => ({bootstrapLoopressFull: vi.fn()}))
-vi.mock('../../../src/lib/temp-admin.js', () => ({sweepTempAdmins: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/wp-authorize-flow.js', () => ({authorizeWithBrowser: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/wp-site-diagnostic.js', () => ({diagnoseWpSite: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/plugin-detection.js', () => ({isLoopressFullActive: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/bootstrap-full-install.js', () => ({bootstrapLoopressFull: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/temp-admin.js', () => ({sweepTempAdmins: vi.fn()}))
 const {spinnerLabels} = vi.hoisted(() => ({spinnerLabels: [] as string[]}))
-vi.mock('../../../src/lib/spinner.js', () => ({
+vi.mock('../../../src/render/spinner.js', () => ({
   async withSpinner<T>(label: string, work: () => Promise<T>): Promise<T> {
     spinnerLabels.push(label)
     return work()
@@ -42,7 +42,7 @@ vi.mock('../../../src/lib/spinner.js', () => ({
 // Tests run without a TTY; default to interactive so the prompt-driven flows stay testable,
 // and flip to false in the tests that cover the non-interactive policy.
 const interactive = vi.hoisted(() => ({value: true}))
-vi.mock('../../../src/lib/interactive.js', () => ({
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({
   isInteractive: () => interactive.value,
 }))
 

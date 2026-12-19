@@ -2,9 +2,9 @@ import {settings} from '@oclif/core'
 import {RequestError} from 'got'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {scrubEvent, SENTRY_DSN} from '../../src/adapters/cloud/sentry.js'
 import {configManager} from '../../src/config/project-config.manager.js'
 import hook from '../../src/hooks/finally.js'
-import {scrubEvent, SENTRY_DSN} from '../../src/lib/sentry.js'
 
 const sentry = vi.hoisted(() => ({
   captureException: vi.fn(),

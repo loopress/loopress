@@ -1,9 +1,9 @@
 import {describe, expect, it, vi} from 'vitest'
 
+import {askTelemetryConsent} from '../../src/adapters/cloud/telemetry-consent.js'
 import hook from '../../src/hooks/prerun.js'
-import {askTelemetryConsent} from '../../src/lib/telemetry-consent.js'
 
-vi.mock('../../src/lib/telemetry-consent.js', () => ({askTelemetryConsent: vi.fn()}))
+vi.mock('../../src/adapters/cloud/telemetry-consent.js', () => ({askTelemetryConsent: vi.fn()}))
 
 function run(id: string, argv: string[] = [], argv2?: string) {
   const context = {exit: vi.fn(), warn: vi.fn()}

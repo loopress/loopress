@@ -1,6 +1,6 @@
 import type {ResourceDescriptor} from '../descriptor.js'
 
-// Backed by Code Snippets or WPCode, see `snippet` in lib/capabilities.ts.
+// Backed by Code Snippets or WPCode, see `snippet` in adapters/wordpress/capabilities.ts.
 export const SNIPPET = {
   availability: 'plugin',
   directory: {configKey: 'snippetDir', default: 'snippets'},

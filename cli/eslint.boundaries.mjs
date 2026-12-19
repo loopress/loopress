@@ -1,92 +1,64 @@
-// The folder boundaries of the target structure (obsidian CLI Architecture) as an import rule,
-// measured against today's files (lib/ is not split yet, so each target folder is a list of file
-// names). Not part of `pnpm lint` until it reaches 0: it lists the violations the refactor still
-// has to remove. Run with `pnpm lint:boundaries`, which prints the count per boundary.
-import oclif from 'eslint-config-oclif'
-import {defineConfig, globalIgnores} from 'eslint/config'
+// The folder boundaries of cli/src (cli/ARCHITECTURE.md) as `import-x/no-restricted-paths` zones,
+// one per forbidden (folder, folder) pair. Used by eslint.config.mjs, so `pnpm lint` enforces it.
+import {readdirSync} from 'node:fs'
 
-// `[t]s`: a glob, so import-x accepts a file list mixed with globs.
-const lib = (...names) => names.map((name) => `src/lib/${name}.[t]s`)
-const utils = (...names) => names.map((name) => `src/utils/${name}.[t]s`)
-
-// Today's file -> target folder. A file not listed here (commands/, config/, hooks/) is free.
+// Each folder of src/. A file in none of them (commands/, config/, hooks/) is free.
 const GROUPS = {
   // The registry of descriptors: pure data, imports nothing but descriptors.
   registry: ['src/resources/index.[t]s', 'src/resources/descriptor.[t]s', 'src/resources/*/descriptor.ts'],
-  resources: [
-    'src/resources/behavior.[t]s',
-    'src/resources/*/!(descriptor).ts',
-    // The domain helpers still in utils/, shared by a framework factory and its resources.
-    ...utils('api-namespace', 'broken-urls'),
-  ],
-  // The generic use cases: pure plans over states.
-  core: ['src/core/*.ts'],
-  framework: [
-    ...lib('base', 'command-context', 'declared-type-command', 'dev-watch', 'diff-command', 'guard-production-push', 'hidden-aliases', 'interactive', 'json-delegation', 'php-files-command', 'push-command', 'pull-apply', 'pull-baseline', 'push-site-steps', 'resource-selection', 'rm-apply', 'rollback-command'),
-    // The per-resource switches: they dispatch over every resource, so they sit above resources/.
-    ...lib('eject', 'resource-state', 'rollback-materialize', 'validate-local'),
-    'src/resources/behaviors.[t]s',
-    // A family spec, next to its factory.
-    ...utils('declared-type-format'),
-  ],
-  cloud: lib('account-token', 'api-client', 'cloud', 'cloud-budget', 'sentry', 'telemetry-consent', 'unlinked-report'),
-  site: lib('app-password-name', 'bootstrap-full-install', 'capabilities', 'environment-type', 'environment-urls', 'github-release', 'library-collisions', 'plugin-detection', 'put-or-create', 'rotate-app-password', 'site-connection', 'temp-admin', 'wp-authorize-flow', 'wp-client', 'wp-site-diagnostic'),
-  state: lib('diff-state', 'json-state', 'last-seen', 'local-changes', 'resource-state-provider', 'site-snapshots', 'snapshot-store'),
-  files: [
-    ...lib('composer-install', 'exclude', 'executable', 'file-tree', 'find-orphaned-files', 'hook-warnings', 'load-files', 'readdir-tolerant', 'snapshot-files', 'validate-files', 'write-json-file'),
-    ...utils('html-files', 'loopress-config', 'resource-dirs'),
-  ],
-  ui: lib('browser-launch', 'local-callback-server', 'open-browser', 'spinner', 'tty-table'),
-  utils: [...lib('ci', 'json-contract', 'narrow'), ...utils('php-top-level', 'pluralize', 'rename-retry', 'to-slug', 'version')],
+  // One folder per resource, and the domain helpers shared by a core factory and its resources.
+  resources: ['src/resources/!(index|descriptor|behaviors).ts', 'src/resources/*/!(descriptor).ts'],
+  // The pure plans and the state comparison they work on.
+  plan: ['src/core/*-plan.ts', 'src/core/diff-state.[t]s'],
+  // The generic use cases: the command factories and the apply steps. The per-resource switches
+  // (resources/behaviors.ts) dispatch over every resource, so they sit here, above resources/.
+  core: ['src/core/!(*-plan|diff-state).ts', 'src/resources/behaviors.[t]s'],
+  ports: ['src/ports/*.ts'],
+  cloud: ['src/adapters/cloud/*.ts'],
+  adapters: ['src/adapters/!(cloud)/*.ts'],
+  render: ['src/render/*.ts'],
+  utils: ['src/utils/*.ts'],
   types: ['src/types/*.ts'],
 }
 
 // What each folder may import, besides itself. Every folder may import the registry (pure data).
+// `cloud-facade`: adapters/cloud/cloud.ts only, where every call runs under withCloudBudget.
 const ALLOWED = {
   registry: ['types'],
-  resources: ['registry', 'framework', 'site', 'state', 'files', 'ui', 'utils', 'types'],
-  core: ['registry', 'state', 'utils', 'types'],
-  framework: ['registry', 'core', 'resources', 'site', 'state', 'files', 'ui', 'utils', 'types', 'cloud-facade'],
-  cloud: ['registry', 'ui', 'utils', 'types'],
-  site: ['registry', 'ui', 'utils', 'types'],
-  state: ['registry', 'site', 'files', 'utils', 'types'],
-  files: ['registry', 'utils', 'types'],
-  ui: ['registry', 'utils'],
+  resources: ['registry', 'core', 'plan', 'ports', 'adapters', 'render', 'utils', 'types'],
+  plan: ['registry', 'utils', 'types'],
+  core: ['registry', 'plan', 'resources', 'ports', 'adapters', 'render', 'utils', 'types', 'cloud-facade'],
+  ports: ['registry', 'plan', 'adapters', 'utils', 'types'],
+  cloud: ['registry', 'adapters', 'render', 'utils', 'types'],
+  adapters: ['registry', 'plan', 'ports', 'render', 'utils', 'types'],
+  render: ['registry', 'utils'],
   utils: ['registry', 'types'],
   types: ['registry', 'utils'],
 }
 
-// The one cloud module framework/ may import: every call in it runs under withCloudBudget.
-const CLOUD_FACADE = lib('cloud')
-
-// One zone per forbidden (folder, folder) pair, so the count reads per boundary.
 const forbidden = (target, allowed) =>
   Object.entries(GROUPS)
     .filter(([group]) => group !== target && !allowed.includes(group))
-    .map(([group, files]) => ({
-      from: group === 'cloud' && allowed.includes('cloud-facade') ? files.filter((file) => !CLOUD_FACADE.includes(file)) : files,
-      message: `[${target} -> ${group}]`,
-      target: GROUPS[target],
-    }))
-const zones = Object.entries(ALLOWED).flatMap(([target, allowed]) => forbidden(target, allowed))
+    .map(([group, files]) => {
+      const message = `Folder boundary [${target} -> ${group}], see cli/ARCHITECTURE.md.`
+      // `except` needs a single directory in `from`, its paths relative to it.
+      if (group === 'cloud' && allowed.includes('cloud-facade')) {
+        return {except: ['./cloud.ts'], from: 'src/adapters/cloud', message, target: GROUPS[target]}
+      }
+
+      return {from: files, message, target: GROUPS[target]}
+    })
 
 // A resource never imports another one.
-const DESCRIBED = ['acf', 'app', 'block', 'child-theme', 'declared-type', 'dependencies', 'form', 'menu', 'option', 'page', 'php-files', 'snippet', 'theme-style']
-for (const id of DESCRIBED) {
-  zones.push({
-    from: DESCRIBED.filter((other) => other !== id).map((other) => `src/resources/${other}`),
-    message: '[resource -> resource]',
-    target: `src/resources/${id}`,
-  })
-}
+const RESOURCE_DIRS = readdirSync(new URL('src/resources', import.meta.url), {withFileTypes: true})
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
 
-export default defineConfig([
-  globalIgnores(['dist/**', 'src/types/*.generated.ts']),
-  // Only the parser, the import plugin and its resolver from eslint-config-oclif, no rule.
-  ...oclif.filter((config) => config.name !== 'mocha/recommended').map(({rules: _rules, ...config}) => config),
-  {
-    files: ['src/**/*.ts'],
-    linterOptions: {reportUnusedDisableDirectives: 'off'},
-    rules: {'import-x/no-restricted-paths': ['error', {zones}]},
-  },
-])
+export const boundaryZones = [
+  ...Object.entries(ALLOWED).flatMap(([target, allowed]) => forbidden(target, allowed)),
+  ...RESOURCE_DIRS.map((id) => ({
+    from: RESOURCE_DIRS.filter((other) => other !== id).map((other) => `src/resources/${other}`),
+    message: 'A resource never imports another one, see cli/ARCHITECTURE.md.',
+    target: `src/resources/${id}`,
+  })),
+]

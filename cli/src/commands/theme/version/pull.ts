@@ -1,7 +1,7 @@
-import {LoopressCommand} from '../../../lib/base.js'
+import {serializeLocalConfig} from '../../../adapters/files/loopress-config.js'
+import {LoopressCommand} from '../../../core/base.js'
 import {mergePluginManifest} from '../../../resources/dependencies/plugins.js'
 import {parseInstalledThemes, type WpNativeTheme} from '../../../resources/dependencies/themes.js'
-import {serializeLocalConfig} from '../../../utils/loopress-config.js'
 
 type PullResult = {
   added: string[]

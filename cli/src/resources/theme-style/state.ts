@@ -1,10 +1,10 @@
 import {basename} from 'node:path'
 
-import type {ResourceState} from '../../lib/diff-state.js'
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceState} from '../../core/diff-state.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {readJson} from '../../lib/json-state.js'
-import {loadFiles} from '../../lib/load-files.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {readJson} from '../../adapters/state/json-state.js'
 import {canonicalGlobalStyles, getActiveThemeGlobalStyles, globalStylesEndpoint, type GlobalStylesRecord, THEME_STYLES_FILE_SUFFIX} from './format.js'
 
 function isEmptyCustomization(canonical: Record<string, unknown>): boolean {

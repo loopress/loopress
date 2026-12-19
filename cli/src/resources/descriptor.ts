@@ -5,7 +5,7 @@ import type {LoopressProjectConfiguration} from '../types/project-config.generat
 // (behavior.ts), which only the modules dispatching over every resource load.
 export type ResourceDescriptor = {
   // What the site needs to hold it: `core` always can, `plugin` needs a plugin the site may lack,
-  // `full` needs Loopress Full (both checked in lib/capabilities.ts under its id).
+  // `full` needs Loopress Full (both checked in adapters/wordpress/capabilities.ts under its id).
   availability: 'core' | 'full' | 'plugin'
   // Its directory: `default` under rootDir, unless loopress.json sets `configKey`. Its key in the
   // directory registries (`ResourceDirKind`) is its id. Absent when it is no directory: `plugin`

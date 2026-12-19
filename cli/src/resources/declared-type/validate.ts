@@ -1,8 +1,8 @@
 import {join} from 'node:path'
 
-import {checkJsonDir, type ResourceValidator} from '../../lib/validate-files.js'
-import {declaredFileChecker, type DeclaredTypeSpec, fileExtension} from '../../utils/declared-type-format.js'
-import {readLocalHtmlFiles} from '../../utils/html-files.js'
+import {readLocalHtmlFiles} from '../../adapters/files/html-files.js'
+import {checkJsonDir, type ResourceValidator} from '../../adapters/files/validate-files.js'
+import {declaredFileChecker, type DeclaredTypeSpec, fileExtension} from '../../core/declared-type-format.js'
 
 // A JSON file is checked like every JSON directory, then by the spec. A file in its own format
 // (patterns: HTML) follows the same directory rules as pages (flat, .html only), then the same

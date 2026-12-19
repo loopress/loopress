@@ -1,4 +1,4 @@
-import {checkJsonDir, fileProblem, type ResourceValidator} from '../../lib/validate-files.js'
+import {checkJsonDir, fileProblem, type ResourceValidator} from '../../adapters/files/validate-files.js'
 import {globalStylesFileProblem, THEME_STYLES_FILE_SUFFIX} from './format.js'
 
 export const validateThemeStyles: ResourceValidator = (dir, problems) =>

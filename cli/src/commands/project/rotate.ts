@@ -1,6 +1,6 @@
+import {rotateAppPassword} from '../../adapters/wordpress/rotate-app-password.js'
 import {configManager} from '../../config/project-config.manager.js'
-import {LoopressCommand} from '../../lib/base.js'
-import {rotateAppPassword} from '../../lib/rotate-app-password.js'
+import {LoopressCommand} from '../../core/base.js'
 
 export default class Rotate extends LoopressCommand {
   static override description = 'Rotate the WordPress application password for the current (or --env) environment'

@@ -1,7 +1,7 @@
 import {Args} from '@oclif/core'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
+import {LoopressCommand} from '../../core/base.js'
+import {numericPrefixKey} from '../../core/find-orphaned-files.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {toSlug} from '../../utils/to-slug.js'
 import {buildMetaFile, buildSnippetFile, normalizeSnippet, SNIPPETS_ENDPOINT, type SnippetType, unsupportedLocation} from './format.js'

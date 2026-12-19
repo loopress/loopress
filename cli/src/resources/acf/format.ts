@@ -1,6 +1,6 @@
 import {isDeepStrictEqual} from 'node:util'
 
-import {isRecord} from '../../lib/narrow.js'
+import {isRecord} from '../../utils/narrow.js'
 
 export const ACF_OBJECT_TYPES = ['field-groups', 'post-types', 'taxonomies', 'options-pages'] as const
 export type AcfObjectType = (typeof ACF_OBJECT_TYPES)[number]

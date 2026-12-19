@@ -2,11 +2,11 @@ import {Command, Flags, ux} from '@oclif/core'
 
 import type {EnvironmentConfig} from '../types/config.js'
 
+import {readLocalConfig} from '../adapters/files/loopress-config.js'
+import {getCapabilities, siteRuntime} from '../adapters/wordpress/capabilities.js'
+import {WpClient} from '../adapters/wordpress/wp-client.js'
 import {configManager} from '../config/project-config.manager.js'
-import {getCapabilities, siteRuntime} from '../lib/capabilities.js'
-import {WpClient} from '../lib/wp-client.js'
 import {isEnvironmentType} from '../types/environment-type.js'
-import {readLocalConfig} from '../utils/loopress-config.js'
 
 const c = ux.colorize
 

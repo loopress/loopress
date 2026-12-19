@@ -1,15 +1,15 @@
 import {confirm} from '@inquirer/prompts'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {isInteractive} from '../../../src/adapters/prompts/interactive.js'
 import Rm from '../../../src/commands/snippet/rm.js'
-import {isInteractive} from '../../../src/lib/interactive.js'
 import {SNIPPETS_ENDPOINT} from '../../../src/resources/snippet/format.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
-vi.mock('../../../src/lib/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
+vi.mock('../../../src/adapters/state/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
 
 function make(argv: string[], del: ReturnType<typeof vi.fn>, type = 'staging') {
   const cmd = new Rm(argv.filter((a) => !a.startsWith('--')), fakeOclifConfig)

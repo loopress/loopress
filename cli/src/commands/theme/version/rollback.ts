@@ -1,4 +1,4 @@
-import {resourceRollbackCommand} from '../../../lib/rollback-command.js'
+import {resourceRollbackCommand} from '../../../core/rollback-command.js'
 import {packageDowngrades, restoreThemes, themeLockProvider} from '../../../resources/dependencies/lockfile.js'
 
 export default resourceRollbackCommand('theme-version', {

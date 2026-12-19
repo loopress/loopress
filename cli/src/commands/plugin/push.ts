@@ -2,10 +2,9 @@ import {Flags} from '@oclif/core'
 import {join} from 'node:path'
 import pMap from 'p-map'
 
-import {confirmUninstall} from '../../lib/interactive.js'
-import {causeOf, errorMessage, isRecord} from '../../lib/narrow.js'
-import {PushCommand, type PushRefusal} from '../../lib/push-command.js'
-import {isNotFoundError, parseBody, responseOf} from '../../lib/wp-client.js'
+import {confirmUninstall} from '../../adapters/prompts/interactive.js'
+import {isNotFoundError, parseBody, responseOf} from '../../adapters/wordpress/wp-client.js'
+import {PushCommand, type PushRefusal} from '../../core/push-command.js'
 import {assertNoWpackagist} from '../../resources/dependencies/composer.js'
 import {planPlugins, pluginLockProvider} from '../../resources/dependencies/lockfile.js'
 import {
@@ -29,6 +28,7 @@ import {
   type PluginManifest,
   type WpNativePlugin,
 } from '../../types/plugin.js'
+import {causeOf, errorMessage, isRecord} from '../../utils/narrow.js'
 import {isExactVersion} from '../../utils/version.js'
 
 type PushResult = {

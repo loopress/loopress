@@ -2,13 +2,13 @@ import {Args, Flags} from '@oclif/core'
 import {rm} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {errorMessage} from '../../lib/narrow.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {optionEndpoint, optionFileName, type RemoteOption} from '../../resources/option/format.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
+import {errorMessage} from '../../utils/narrow.js'
 
 type RemoveResult = {
   deletedRemote: boolean

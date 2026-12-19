@@ -8,7 +8,7 @@ import {
   runtimeContext,
   scrubEvent,
   SENTRY_DSN,
-} from '../lib/sentry.js'
+} from '../adapters/cloud/sentry.js'
 
 // oclif has no `command_error` hook (checked @oclif/core@4.11.11's hooks.d.ts). `finally`
 // is the closest equivalent: it always runs at the end of the CLI lifecycle and carries

@@ -1,4 +1,4 @@
-import {resourceRollbackCommand} from '../../lib/rollback-command.js'
+import {resourceRollbackCommand} from '../../core/rollback-command.js'
 import {PLUGIN_BEHAVIOR} from '../../resources/dependencies/behavior.js'
 
 export default resourceRollbackCommand('plugin', {

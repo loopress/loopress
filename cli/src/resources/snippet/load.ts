@@ -1,10 +1,10 @@
 import {readdir, readFile} from 'node:fs/promises'
 import {basename, extname, join} from 'node:path'
 
-import type {Snippet} from '../../types/snippet.js'
+import type {Snippet} from './types.js'
 
-import {withoutExcluded} from '../../lib/exclude.js'
-import {errorCode, errorMessage, isRecord} from '../../lib/narrow.js'
+import {withoutExcluded} from '../../adapters/files/exclude.js'
+import {errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {
   defaultLocationForType,
   parseInsertMethod,

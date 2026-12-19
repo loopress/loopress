@@ -1,0 +1,94 @@
+# CLI architecture
+
+How `cli/src` is laid out, which folder may import which, and the files to touch for the two
+common changes: a new resource and a new write policy.
+
+## Folder map
+
+```
+src/
+  commands/          oclif entry points: flags in, a use case called, a result rendered
+  core/              the generic use cases: pull, push, diff, rollback, rm, validate, eject
+    *-plan.ts        pure plans: local state + site state + last-seen -> what changes, what is refused
+    diff-state.ts    the state comparison the plans work on (pure)
+  resources/         one folder per resource, and the registry
+    index.ts         RESOURCES: every descriptor, in push order (pure data)
+    descriptor.ts    the ResourceDescriptor type
+    behavior.ts      the ResourceBehavior type: read, compare, validate, roll back one item
+    behaviors.ts     RESOURCE_BEHAVIORS: the behavior of each resource, by id
+    <id>/            descriptor.ts, behavior.ts, format, state, validate, rollback, the commands
+  ports/             the contracts the core and the resources code against
+  adapters/
+    wordpress/       the REST client, capabilities, site connection and credentials
+    files/           the project files: loopress.json, resource directories, excludes, loading
+    state/           last-seen, local changes, snapshots
+    cloud/           the Loopress API, telemetry, crash reports (cloud.ts is the facade)
+    browser/         opening a browser and the local callback server
+    prompts/         interactive confirmations
+  render/            terminal output: spinner, tables
+  utils/             pure helpers: narrowing, JSON contract, pluralize, slugs, versions
+  config/            the machine config and the account token
+  hooks/             oclif hooks (init, prerun, finally)
+  types/             shared types and the types generated from the JSON schemas
+```
+
+Tests mirror this layout under `test/`.
+
+## Dependency rule
+
+Dependencies point inward: the plans are pure, input and output sit at the edge.
+
+| Folder | May import |
+|--------|-----------|
+| `resources/index.ts`, `descriptor.ts`, `*/descriptor.ts` (the registry) | other descriptors, `types/` |
+| `core/*-plan.ts`, `core/diff-state.ts` | registry, `utils/`, `types/` |
+| `core/`, `resources/behaviors.ts` | everything but the cloud, except `adapters/cloud/cloud.ts` |
+| `resources/` | registry, `core/`, `ports/`, `adapters/` (not the cloud), `render/`, `utils/`, `types/` |
+| `ports/` | registry, the plans, `adapters/` (for their types), `utils/`, `types/` |
+| `adapters/cloud/` | registry, other adapters, `render/`, `utils/`, `types/` |
+| `adapters/*` | registry, the plans, `ports/`, `render/`, `utils/`, `types/`, each other |
+| `render/` | registry, `utils/` |
+| `utils/` | registry, `types/` |
+| `types/` | registry, `utils/` |
+
+`commands/`, `config/` and `hooks/` are free. On top of the table:
+
+- A resource never imports another resource (`resources/<a>/` never imports `resources/<b>/`).
+- The cloud is reached through one module, `adapters/cloud/cloud.ts`, which runs every call under
+  the cloud budget and swallows its errors. Only `commands/plugin/audit.ts`,
+  `commands/project/link.ts` and the `prerun`/`finally` hooks import the rest of `adapters/cloud/`.
+- No import cycle through `resources/`.
+
+`pnpm lint` enforces all of it: the zones are built in `eslint.boundaries.mjs` from folder globs and
+used by `eslint.config.mjs`. A new file in one of these folders is covered without editing them.
+
+Today `core/` and `resources/` still use the WordPress client and the file adapters directly:
+`ports/` holds the two contracts already split out (`ResourceStateProvider`, `CommandContext`).
+
+## Add a resource
+
+1. `src/resources/<id>/descriptor.ts`: id, availability, directory, push command, label. Pure data.
+2. `src/resources/index.ts`: export it and add it to `RESOURCES`, at its place in the push order.
+3. `src/resources/<id>/`: its format, `state.ts` (a `ResourceStateProvider`), `validate.ts`,
+   `rollback.ts`, and the command classes (`list.ts`, `pull.ts`, `push.ts`) built on the `core/`
+   factories, then `behavior.ts` to collect them.
+4. `src/resources/behaviors.ts`: add its behavior to `RESOURCE_BEHAVIORS`.
+5. `src/commands/<id>/*.ts`: one-line re-exports of the command classes, and `diff.ts` /
+   `rollback.ts` from the `core/` factories.
+6. If it is backed by a plugin: its capability in `src/adapters/wordpress/capabilities.ts`.
+7. `test/resources/registry.test.ts` checks the descriptor against the registry. Add its tests
+   under `test/resources/<id>/` and `test/commands/<id>/`, its MCP tools in `mcp/` (see
+   `mcp/test/cli-parity.test.ts`), and its documentation page.
+
+## Add a policy
+
+A rule on what a write may do (a refusal, a flag that unlocks it, a snapshot first) goes in the
+plan of that write, once, for every resource:
+
+- pull: `src/core/pull-plan.ts` (applied by `src/core/pull-apply.ts`)
+- push: `src/core/push-plan.ts` (applied by `src/core/push-command.ts`)
+- rm: `src/core/rm-plan.ts` (applied by `src/core/rm-apply.ts`)
+- rollback: `src/core/rollback-plan.ts` (applied by `src/core/rollback-command.ts`)
+
+The plans are pure: their tests in `test/core/` need no site and no files. A resource only says how
+to read, compare and write one item, never whether it may.

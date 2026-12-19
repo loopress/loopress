@@ -1,14 +1,14 @@
 import {Flags} from '@oclif/core'
 import {join} from 'node:path'
 
-import {confirmUninstall} from '../../../lib/interactive.js'
-import {errorMessage} from '../../../lib/narrow.js'
-import {PushCommand, type PushRefusal} from '../../../lib/push-command.js'
-import {isNotFoundError} from '../../../lib/wp-client.js'
+import {confirmUninstall} from '../../../adapters/prompts/interactive.js'
+import {isNotFoundError} from '../../../adapters/wordpress/wp-client.js'
+import {PushCommand, type PushRefusal} from '../../../core/push-command.js'
 import {assertNoWpackagist} from '../../../resources/dependencies/composer.js'
 import {planThemeVersions, themeLockProvider} from '../../../resources/dependencies/lockfile.js'
 import {parseCollisions, SYNC_TIMEOUT_MS, type SyncResponse} from '../../../resources/dependencies/sync.js'
 import {parseInstalledThemes, type ThemeDiff, type WpNativeTheme} from '../../../resources/dependencies/themes.js'
+import {errorMessage} from '../../../utils/narrow.js'
 import {pluralize} from '../../../utils/pluralize.js'
 
 type PushResult = {

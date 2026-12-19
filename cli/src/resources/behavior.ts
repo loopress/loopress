@@ -1,10 +1,10 @@
-import type {ResourceStateProvider} from '../lib/resource-state-provider.js'
-import type {RollbackDowngrades, RollbackRestore} from '../lib/rollback-command.js'
-import type {Materializer} from '../lib/snapshot-files.js'
-import type {ConfigValidator, ResourceValidator} from '../lib/validate-files.js'
+import type {Materializer} from '../adapters/files/snapshot-files.js'
+import type {ConfigValidator, ResourceValidator} from '../adapters/files/validate-files.js'
+import type {RollbackDowngrades, RollbackRestore} from '../core/rollback-command.js'
+import type {ResourceStateProvider} from '../ports/resource-state-provider.js'
 
 // How `lps <resource> rollback` writes a snapshot back. `materialize`: to files, in the layout its
-// pull writes, then its own push runs on them (lib/rollback-materialize.ts). `restore`: straight
+// pull writes, then its own push runs on them (core/rollback-materialize.ts). `restore`: straight
 // to the site, for a push that takes no directory (pages push by slug, the child theme in one
 // PUT, plugins and Composer through the site's Composer); `downgrades` names the versions a
 // restore would downgrade, for the ones installing packages.
@@ -18,10 +18,10 @@ export type ResourceBehavior = {
   // Absent for `part` and `css`: they have no snapshot of their own, template's child theme
   // snapshot holds them, and `lps theme child rollback` restores the three at once.
   rollback?: ResourceRollback
-  // How `lps diff`, the push preview and the snapshots read it (lib/resource-state.ts). Absent for
+  // How `lps diff`, the push preview and the snapshots read it (core/resource-state.ts). Absent for
   // `css`: nothing reads it back from the local files, the child theme snapshot keeps its hashes.
   state?: ResourceStateProvider
-  // Its part of `lps validate` (lib/validate-local.ts), on the files of its directory. Absent for
+  // Its part of `lps validate` (core/validate-local.ts), on the files of its directory. Absent for
   // `part`, checked with the templates by template's, and `css`, which `lps validate` never read.
   validate?: ResourceValidator
   // Its part of `lps validate` for a resource kept outside a directory: `plugin` (loopress.json's

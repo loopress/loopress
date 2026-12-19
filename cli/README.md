@@ -40,6 +40,10 @@ A crash report has the command name, its flag names (never their values or argum
 your Node.js version, OS, and the error message with site URLs removed. WordPress
 credentials are never included.
 
+# Contributing
+
+How `src/` is laid out and which folder may import which: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 # Commands
 
 <!-- commands -->

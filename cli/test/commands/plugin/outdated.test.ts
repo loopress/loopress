@@ -1,14 +1,14 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Outdated from '../../../src/commands/plugin/outdated.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {versionJump} from '../../../src/utils/version.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 
 const {gotFn, spinnerLabels} = vi.hoisted(() => ({gotFn: vi.fn(), spinnerLabels: [] as string[]}))
 
 vi.mock('got', () => ({default: gotFn}))
-vi.mock('../../../src/lib/spinner.js', () => ({
+vi.mock('../../../src/render/spinner.js', () => ({
   async withSpinner<T>(label: string, work: () => Promise<T>): Promise<T> {
     spinnerLabels.push(label)
     return work()

@@ -1,5 +1,5 @@
-import {declaredPullCommand} from '../../lib/declared-type-command.js'
-import {TAXONOMY_SPEC} from '../../utils/declared-type-format.js'
+import {declaredPullCommand} from '../../core/declared-type-command.js'
+import {TAXONOMY_SPEC} from '../../core/declared-type-format.js'
 
 export default declaredPullCommand(
   TAXONOMY_SPEC,

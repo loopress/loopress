@@ -5,7 +5,7 @@
 // (PushCommand). The production guard is not part of it: it runs before anything is read.
 import {isDeepStrictEqual} from 'node:util'
 
-import type {ResourceState} from '../lib/diff-state.js'
+import type {ResourceState} from './diff-state.js'
 
 // One item of the plan, against the site's current state. `removed` only comes from a push that
 // mirrors the project (the child theme): every other push leaves site-only items alone.

@@ -1,6 +1,6 @@
-import type {ResourceDirKind} from '../../utils/resource-dirs.js'
+import type {ResourceDirKind} from '../../adapters/files/resource-dirs.js'
 
-import {securityHookWarnings} from '../../lib/hook-warnings.js'
+import {securityHookWarnings} from '../../adapters/files/hook-warnings.js'
 import {firstTopLevelSideEffect, startsWithStrictTypes} from '../../utils/php-top-level.js'
 import {HOOK, ROUTE} from './descriptor.js'
 

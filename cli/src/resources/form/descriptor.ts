@@ -1,6 +1,6 @@
 import type {ResourceDescriptor} from '../descriptor.js'
 
-// Backed by WPForms, see `form` in lib/capabilities.ts.
+// Backed by WPForms, see `form` in adapters/wordpress/capabilities.ts.
 export const FORM = {
   availability: 'plugin',
   directory: {configKey: 'formDir', default: 'forms'},

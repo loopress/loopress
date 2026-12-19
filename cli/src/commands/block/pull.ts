@@ -1,11 +1,11 @@
 import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {errorMessage} from '../../lib/narrow.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {LoopressCommand} from '../../core/base.js'
 import {assertSafeBlock, BLOCKS_ENDPOINT, readLocalBlocks, type RemoteBlock} from '../../resources/block/format.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type PullResult = {
   orphans: string[]

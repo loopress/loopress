@@ -5,21 +5,21 @@ import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {writeLastSeen} from '../../../src/adapters/state/last-seen.js'
 import List from '../../../src/commands/block/list.js'
 import Pull from '../../../src/commands/block/pull.js'
 import Push from '../../../src/commands/block/push.js'
 import Rm from '../../../src/commands/block/rm.js'
-import {writeLastSeen} from '../../../src/lib/last-seen.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
-vi.mock('../../../src/lib/ci.js', () => ({isCi: () => Boolean(process.env.CI), isKnownCiProvider: () => true}))
+vi.mock('../../../src/utils/ci.js', () => ({isCi: () => Boolean(process.env.CI), isKnownCiProvider: () => true}))
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
-vi.mock('../../../src/lib/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
+vi.mock('../../../src/adapters/state/snapshot-store.js', async (importOriginal) => ({...(await importOriginal<Record<string, unknown>>()), writeSnapshot: vi.fn().mockResolvedValue('1')}))
 
 const interactive = vi.hoisted(() => ({value: false}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => interactive.value}))
 
 type Internals = {
   dryRun: boolean

@@ -3,10 +3,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Push from '../../../src/commands/option/push.js'
 import {type LocalOption} from '../../../src/resources/option/format.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -24,7 +24,7 @@ function makeCmd(): {cmd: PushInternals} {
   return {cmd: cmd as unknown as PushInternals}
 }
 
-// Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
+// Mirrors WpClient.isNotFoundError()'s expected shape (see adapters/wordpress/wp-client.ts).
 describe('option push', () => {
   describe('pushOption', () => {
     it('reads the option’s current revision first, then PUTs the value, autoload, and that revision as a precondition (#234)', async () => {

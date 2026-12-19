@@ -1,9 +1,9 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {API_URL} from '../../../src/adapters/cloud/api-client.js'
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Audit from '../../../src/commands/plugin/audit.js'
 import {authManager} from '../../../src/config/auth.manager.js'
-import {API_URL} from '../../../src/lib/api-client.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 
 const {gotFn} = vi.hoisted(() => {
@@ -13,7 +13,7 @@ const {gotFn} = vi.hoisted(() => {
 
 vi.mock('got', () => ({default: gotFn}))
 const {spinnerLabels} = vi.hoisted(() => ({spinnerLabels: [] as string[]}))
-vi.mock('../../../src/lib/spinner.js', () => ({
+vi.mock('../../../src/render/spinner.js', () => ({
   async withSpinner<T>(label: string, work: () => Promise<T>): Promise<T> {
     spinnerLabels.push(label)
     return work()

@@ -1,10 +1,10 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Validate from '../../src/commands/validate.js'
-import {validateLocal} from '../../src/lib/validate-local.js'
+import {validateLocal} from '../../src/core/validate-local.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 
-vi.mock('../../src/lib/validate-local.js', () => ({
+vi.mock('../../src/core/validate-local.js', () => ({
   validateLocal: vi.fn(),
 }))
 

@@ -1,5 +1,5 @@
-import {declaredRmCommand} from '../../lib/declared-type-command.js'
-import {CPT_SPEC} from '../../utils/declared-type-format.js'
+import {declaredRmCommand} from '../../core/declared-type-command.js'
+import {CPT_SPEC} from '../../core/declared-type-format.js'
 
 export default declaredRmCommand(
   CPT_SPEC,

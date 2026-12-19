@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {extname, join} from 'node:path'
 
-import {walkFiles} from '../../lib/readdir-tolerant.js'
+import {walkFiles} from '../../adapters/files/readdir-tolerant.js'
 
 // Shared contract between `lps app push`/`pull` and the WordPress plugin's AppsController.
 // A "manifest" is the whole description of one committed build; the plugin stores it verbatim

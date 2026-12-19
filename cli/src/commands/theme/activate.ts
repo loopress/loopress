@@ -1,8 +1,8 @@
 import {Args} from '@oclif/core'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {activateTheme, type SiteCapabilities} from '../../lib/capabilities.js'
-import {guardProductionPush} from '../../lib/guard-production-push.js'
+import {activateTheme, type SiteCapabilities} from '../../adapters/wordpress/capabilities.js'
+import {LoopressCommand} from '../../core/base.js'
+import {guardProductionPush} from '../../core/guard-production-push.js'
 
 type ActivateResult = {active: string; previous: string; status: 'activated' | 'dry-run' | 'unchanged'}
 

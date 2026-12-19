@@ -1,11 +1,11 @@
 import {basename} from 'node:path'
 
-import type {ResourceState} from '../../lib/diff-state.js'
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceState} from '../../core/diff-state.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {omit, readJson} from '../../lib/json-state.js'
-import {loadFiles} from '../../lib/load-files.js'
-import {isRecord} from '../../lib/narrow.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {omit, readJson} from '../../adapters/state/json-state.js'
+import {isRecord} from '../../utils/narrow.js'
 import {FORM_ENDPOINT, formatStrippedStrings, getFormId, getFormTitle, sanitizeForm, strippedStrings} from './format.js'
 
 // A WPForms form is a WP post; `modified`/`modified_gmt` move on every edit.

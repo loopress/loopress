@@ -1,10 +1,10 @@
 import {relative, sep} from 'node:path'
 
-import type {ResourceState} from '../../lib/diff-state.js'
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceState} from '../../core/diff-state.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 import type {PhpFilesResource} from './spec.js'
 
-import {loadFiles} from '../../lib/load-files.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
 
 function filesToState(files: Array<{content: string; filename: string}>): ResourceState {
   const state: ResourceState = new Map()

@@ -1,4 +1,3 @@
-import {isRecord} from '../../lib/narrow.js'
 import {
   type InstalledPlugin,
   pinActive,
@@ -7,6 +6,7 @@ import {
   type PluginPin,
   type WpNativePlugin,
 } from '../../types/plugin.js'
+import {isRecord} from '../../utils/narrow.js'
 import {isExactVersion} from '../../utils/version.js'
 
 export type PluginDiff = {

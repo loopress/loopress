@@ -1,3 +1,3 @@
-import {HOOK_FILES_RESOURCE, resourcePullCommand} from '../../lib/php-files-command.js'
+import {HOOK_FILES_RESOURCE, resourcePullCommand} from '../../core/php-files-command.js'
 
 export default resourcePullCommand(HOOK_FILES_RESOURCE)

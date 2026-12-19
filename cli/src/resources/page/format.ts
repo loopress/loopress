@@ -1,5 +1,5 @@
-import {isOneOf} from '../../lib/narrow.js'
-import {type PageProblem, parseHtmlHeader, readLocalHtmlFiles, type SlugRule, titleFromSlug} from '../../utils/html-files.js'
+import {type PageProblem, parseHtmlHeader, readLocalHtmlFiles, type SlugRule, titleFromSlug} from '../../adapters/files/html-files.js'
+import {isOneOf} from '../../utils/narrow.js'
 
 export const PAGES_ENDPOINT = 'loopress/v1/pages'
 

@@ -1,6 +1,6 @@
 import {basename} from 'node:path'
 
-import {checkJsonDir, fileProblem, type ResourceValidator} from '../../lib/validate-files.js'
+import {checkJsonDir, fileProblem, type ResourceValidator} from '../../adapters/files/validate-files.js'
 import {menuFileProblem} from './format.js'
 
 // `menu-locations.json` sits in the menus directory and is not a menu.

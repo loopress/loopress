@@ -6,17 +6,17 @@ import {describe, expect, it} from 'vitest'
 import type {ResourceBehavior} from '../../src/resources/behavior.js'
 import type {ResourceDescriptor} from '../../src/resources/descriptor.js'
 
-import {commandNeedsCapabilities} from '../../src/lib/capabilities.js'
-import {PUSH_TARGETS} from '../../src/lib/push-site-steps.js'
-import {RESOURCE_IDS} from '../../src/lib/resource-selection.js'
-import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS} from '../../src/lib/resource-state.js'
+import {resolveResourceDir, RESOURCE_DIR_DEFAULTS, type ResourceDirKind} from '../../src/adapters/files/resource-dirs.js'
+import {commandNeedsCapabilities} from '../../src/adapters/wordpress/capabilities.js'
+import {PUSH_TARGETS} from '../../src/core/push-site-steps.js'
+import {RESOURCE_IDS} from '../../src/core/resource-selection.js'
+import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS} from '../../src/core/resource-state.js'
 import {RESOURCE_BEHAVIORS} from '../../src/resources/behaviors.js'
 import {RESOURCES} from '../../src/resources/index.js'
-import {resolveResourceDir, RESOURCE_DIR_DEFAULTS, type ResourceDirKind} from '../../src/utils/resource-dirs.js'
 
 const COMMANDS = join(dirname(fileURLToPath(import.meta.url)), '../../src/commands')
 
-// Not compared by `lps diff`: composer is compared on its own (lib/diff-command.ts), plugins are
+// Not compared by `lps diff`: composer is compared on its own (core/diff-command.ts), plugins are
 // not, css only has its hashes in the child theme snapshot.
 const NOT_DIFFED = ['plugin', 'composer', 'css']
 

@@ -1,15 +1,15 @@
 import {confirm} from '@inquirer/prompts'
 import {Args} from '@oclif/core'
 
-import {isInteractive} from '../../lib/interactive.js'
-import {errorMessage} from '../../lib/narrow.js'
-import {type PushChange, PushCommand} from '../../lib/push-command.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
-import {isConflictCode} from '../../lib/wp-client.js'
+import {formatPageProblems} from '../../adapters/files/html-files.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {isInteractive} from '../../adapters/prompts/interactive.js'
+import {isConflictCode} from '../../adapters/wordpress/wp-client.js'
+import {type PushChange, PushCommand} from '../../core/push-command.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
 import {frontPageNote, type Page, PAGES_ENDPOINT, type PushedPage, readLocalPages} from '../../resources/page/format.js'
-import {formatPageProblems} from '../../utils/html-files.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type PushResult = {
   changes?: PushChange[]

@@ -2,14 +2,14 @@ import {Args, Flags} from '@oclif/core'
 import {writeFile} from 'node:fs/promises'
 import {basename, dirname, join} from 'node:path'
 
-import type {ResourceState} from '../../lib/diff-state.js'
+import type {ResourceState} from '../../core/diff-state.js'
 
-import {loadFiles} from '../../lib/load-files.js'
-import {errorMessage, isRecord} from '../../lib/narrow.js'
-import {planRefusals, type PushChange, PushCommand} from '../../lib/push-command.js'
-import {putOrCreate} from '../../lib/put-or-create.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {putOrCreate} from '../../adapters/wordpress/put-or-create.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {planRefusals, type PushChange, PushCommand} from '../../core/push-command.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
 import {FORM} from '../../resources/form/descriptor.js'
 import {
   FORM_ENDPOINT,
@@ -20,14 +20,14 @@ import {
   type RemoteForm,
   strippedStrings,
 } from '../../resources/form/format.js'
+import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 import {toSlug} from '../../utils/to-slug.js'
 
 type FormFile = {data: Record<string, unknown>; filePath: string}
 
-// Same ids as the form state's (lib/resource-state.ts).
+// Same ids as the form state's (core/resource-state.ts).
 const formStateId = ({data, filePath}: FormFile) => String(getFormId(data) ?? `local:${basename(filePath, '.json')}`)
 
 type FormPushResult = {changes?: PushChange[]; path: string; status: 'dry-run' | 'success'}
@@ -117,7 +117,7 @@ export default class Push extends PushCommand {
     if (filePath !== canonicalPath) await renameWithRetry(filePath, canonicalPath)
   }
 
-  // A corrupted or hand-broken JSON file only skips that form (see lib/load-files.ts).
+  // A corrupted or hand-broken JSON file only skips that form (see adapters/files/load-files.ts).
   private async loadFiles(dir: string): Promise<Array<{data: Record<string, unknown>; filePath: string}>> {
     return loadFiles(dir, {
       extension: '.json',

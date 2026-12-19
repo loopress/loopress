@@ -7,21 +7,21 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {activateExclusions} from '../../../src/adapters/files/exclude.js'
+import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
+import {isInteractive} from '../../../src/adapters/prompts/interactive.js'
+import {writeSnapshot} from '../../../src/adapters/state/snapshot-store.js'
 import Push from '../../../src/commands/snippet/push.js'
-import {activateExclusions} from '../../../src/lib/exclude.js'
-import {isInteractive} from '../../../src/lib/interactive.js'
-import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
 import {SNIPPETS_ENDPOINT} from '../../../src/resources/snippet/format.js'
+import {type Snippet} from '../../../src/resources/snippet/types.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
-import {type Snippet} from '../../../src/types/snippet.js'
-import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
 
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof FsPromises>()
@@ -41,7 +41,7 @@ type PushWithPushSnippet = {
   wpClient: {get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
 }
 
-// Mirrors WpClient.isNotFoundError()'s expected shape (see lib/wp-client.ts).
+// Mirrors WpClient.isNotFoundError()'s expected shape (see adapters/wordpress/wp-client.ts).
 function byName(a: string, b: string): number {
   return a.localeCompare(b)
 }

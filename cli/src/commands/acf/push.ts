@@ -2,15 +2,15 @@ import {Args, Flags} from '@oclif/core'
 import {join} from 'node:path'
 import pMap from 'p-map'
 
-import {loadFiles} from '../../lib/load-files.js'
-import {errorMessage, isRecord} from '../../lib/narrow.js'
-import {type PushChange, PushCommand} from '../../lib/push-command.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {type PushChange, PushCommand} from '../../core/push-command.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
 import {ACF} from '../../resources/acf/descriptor.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, acfFieldChanges, acfObjectEndpoint, type AcfObjectType, getAcfKey} from '../../resources/acf/format.js'
+import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 // A changed field group also names its fields that the push adds, removes or changes.
 type AcfChange = PushChange & {fields?: ReturnType<typeof acfFieldChanges>}

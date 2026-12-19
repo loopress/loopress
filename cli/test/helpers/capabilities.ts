@@ -1,4 +1,4 @@
-import {type SiteCapabilities} from '../../src/lib/capabilities.js'
+import {type SiteCapabilities} from '../../src/adapters/wordpress/capabilities.js'
 
 type Overrides = Partial<Omit<SiteCapabilities, 'integrations' | 'theme'>> & {
   integrations?: Partial<SiteCapabilities['integrations']>

@@ -3,10 +3,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {beforeEach} from 'vitest'
 
+import {resetCloudBudget} from '../src/adapters/cloud/cloud-budget.js'
+import {resetSiteSnapshotWarning} from '../src/adapters/state/site-snapshots.js'
 import {authManager} from '../src/config/auth.manager.js'
 import {configManager} from '../src/config/project-config.manager.js'
-import {resetCloudBudget} from '../src/lib/cloud-budget.js'
-import {resetSiteSnapshotWarning} from '../src/lib/site-snapshots.js'
 
 // Real CLI runs get their directories from the `init` hook (src/hooks/init.ts), which reads
 // oclif's native `config.configDir`/`config.dataDir`. Tests instantiate commands directly and

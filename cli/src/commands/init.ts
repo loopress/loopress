@@ -3,9 +3,9 @@ import {Command} from '@oclif/core'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 
+import {ensureLfGitattributes, type LoopressLocalConfig, writeLocalConfig} from '../adapters/files/loopress-config.js'
+import {isInteractive} from '../adapters/prompts/interactive.js'
 import {configManager} from '../config/project-config.manager.js'
-import {isInteractive} from '../lib/interactive.js'
-import {ensureLfGitattributes, type LoopressLocalConfig, writeLocalConfig} from '../utils/loopress-config.js'
 
 export default class Init extends Command {
   static override description = 'Create loopress.json in the current directory'
@@ -41,7 +41,7 @@ export default class Init extends Command {
     })
 
     // Resource directories are left out on purpose: every command falls back to its default
-    // (utils/resource-dirs.ts), and a custom name is a one-line edit in loopress.json.
+    // (adapters/files/resource-dirs.ts), and a custom name is a one-line edit in loopress.json.
     const config: LoopressLocalConfig = {projectId, rootDir}
 
     await writeLocalConfig(config)

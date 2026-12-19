@@ -1,4 +1,4 @@
-import {resourceRollbackCommand} from '../../lib/rollback-command.js'
+import {resourceRollbackCommand} from '../../core/rollback-command.js'
 import {APP_RESOURCE, appProvider, createdApps, restoreApps} from '../../resources/app/snapshot.js'
 
 export default resourceRollbackCommand(APP_RESOURCE, {

@@ -3,13 +3,12 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 
-import type {ResourceState} from '../../lib/diff-state.js'
+import type {ResourceState} from '../../core/diff-state.js'
 
-import {confirmUninstall} from '../../lib/interactive.js'
-import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT, type LibraryCollision} from '../../lib/library-collisions.js'
-import {errorMessage} from '../../lib/narrow.js'
-import {type PushChange, pushChanges, PushCommand} from '../../lib/push-command.js'
-import {isLocalEnvironment, isTimeoutError} from '../../lib/wp-client.js'
+import {confirmUninstall} from '../../adapters/prompts/interactive.js'
+import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT, type LibraryCollision} from '../../adapters/wordpress/library-collisions.js'
+import {isLocalEnvironment, isTimeoutError} from '../../adapters/wordpress/wp-client.js'
+import {type PushChange, pushChanges, PushCommand} from '../../core/push-command.js'
 import {assertNoWpackagist, composerIntent, type ComposerJson, droppedLibraries, parseComposerJson, requireToInstall, siteLibraryCount} from '../../resources/dependencies/composer.js'
 import {composerProvider} from '../../resources/dependencies/lockfile.js'
 import {
@@ -19,6 +18,7 @@ import {
   type SyncIntent,
   type SyncResponse,
 } from '../../resources/dependencies/sync.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PushResult = {

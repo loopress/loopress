@@ -1,10 +1,10 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import type {ResourceState} from '../../lib/diff-state.js'
+import type {ResourceState} from '../../core/diff-state.js'
 
-import {errorCode} from '../../lib/narrow.js'
-import {isApplicative404, type WpClient} from '../../lib/wp-client.js'
+import {isApplicative404, type WpClient} from '../../adapters/wordpress/wp-client.js'
+import {errorCode} from '../../utils/narrow.js'
 import {isWpackagist} from './composer.js'
 
 

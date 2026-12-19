@@ -2,9 +2,9 @@ import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
 import {join} from 'node:path'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {basenameKey} from '../../lib/find-orphaned-files.js'
-import {jsonFileContent} from '../../lib/write-json-file.js'
+import {jsonFileContent} from '../../adapters/files/write-json-file.js'
+import {LoopressCommand} from '../../core/base.js'
+import {basenameKey} from '../../core/find-orphaned-files.js'
 import {type Menu, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT, type MenuLocations} from './format.js'
 
 // The reserved local filename for menu locations (see pullMenus()): a menu genuinely slugged

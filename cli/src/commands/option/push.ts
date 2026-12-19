@@ -1,14 +1,14 @@
 import {Args} from '@oclif/core'
 
-import {loadFiles} from '../../lib/load-files.js'
-import {errorMessage} from '../../lib/narrow.js'
-import {type PushChange, PushCommand} from '../../lib/push-command.js'
-import {getResourceStateProvider} from '../../lib/resource-state.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {type PushChange, PushCommand} from '../../core/push-command.js'
+import {getResourceStateProvider} from '../../core/resource-state.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, partitionByReadonly, type RemoteOption} from '../../resources/option/format.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 type PushResult = {
   changes?: PushChange[]

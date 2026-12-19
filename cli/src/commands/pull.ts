@@ -1,13 +1,13 @@
 import pMap from 'p-map'
 
-import {LoopressCommand} from '../lib/base.js'
-import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../lib/capabilities.js'
-import {stdoutToStderr} from '../lib/json-delegation.js'
-import {errorMessage} from '../lib/narrow.js'
+import {serializeLocalConfig} from '../adapters/files/loopress-config.js'
+import {projectUses, resolveResourceDir, type ResourceDirKind} from '../adapters/files/resource-dirs.js'
+import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../adapters/wordpress/capabilities.js'
+import {LoopressCommand} from '../core/base.js'
+import {stdoutToStderr} from '../core/json-delegation.js'
 import {globalStylesSkipNote} from '../resources/theme-style/format.js'
-import {serializeLocalConfig} from '../utils/loopress-config.js'
+import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
-import {projectUses, resolveResourceDir, type ResourceDirKind} from '../utils/resource-dirs.js'
 
 // `supportsYes` marks the commands that prompt before deleting orphaned local files and so
 // accept `--yes` to skip it. `composer:pull` and `plugin:pull` never delete anything and do

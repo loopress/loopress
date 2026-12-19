@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 
-import {type Materializer, snapshotRecord, writeJson} from '../../lib/snapshot-files.js'
+import {type Materializer, snapshotRecord, writeJson} from '../../adapters/files/snapshot-files.js'
 import {toSlug} from '../../utils/to-slug.js'
 import {getFormId, getFormTitle} from './format.js'
 

@@ -1,6 +1,6 @@
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {formatPageProblems} from '../../utils/html-files.js'
+import {formatPageProblems} from '../../adapters/files/html-files.js'
 import {type Page, PAGES_ENDPOINT, readLocalPages} from './format.js'
 
 // Keyed by slug (the page's identity on both sides). `link` is server-derived and never

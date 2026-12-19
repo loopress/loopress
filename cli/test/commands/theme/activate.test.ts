@@ -1,13 +1,13 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {type SiteCapabilities} from '../../../src/adapters/wordpress/capabilities.js'
 import Activate from '../../../src/commands/theme/activate.js'
-import {type SiteCapabilities} from '../../../src/lib/capabilities.js'
 import {makeCapabilities, stubCapabilities} from '../../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
 const interactive = vi.hoisted(() => ({value: false}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => interactive.value}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => interactive.value}))
 
 function make(argv: string[], capabilities: SiteCapabilities, options: {dryRun?: boolean; env?: string; yes?: boolean} = {}) {
   const cmd = new Activate(argv, fakeOclifConfig)

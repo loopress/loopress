@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 
-import {type Materializer, writeJson} from '../../lib/snapshot-files.js'
+import {type Materializer, writeJson} from '../../adapters/files/snapshot-files.js'
 import {themeStylesFileName} from './format.js'
 
 // id is the stylesheet slug; value is `{settings, styles}` (canonicalGlobalStyles' shape).

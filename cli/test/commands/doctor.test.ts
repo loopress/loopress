@@ -1,14 +1,14 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {diagnoseWpSite} from '../../src/adapters/wordpress/wp-site-diagnostic.js'
 import Doctor from '../../src/commands/doctor.js'
 import {configManager} from '../../src/config/project-config.manager.js'
-import {diagnoseWpSite} from '../../src/lib/wp-site-diagnostic.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv, makeListedProject, withoutToken} from '../helpers/project-fixtures.js'
 
-vi.mock('../../src/lib/wp-site-diagnostic.js', () => ({diagnoseWpSite: vi.fn()}))
+vi.mock('../../src/adapters/wordpress/wp-site-diagnostic.js', () => ({diagnoseWpSite: vi.fn()}))
 
 class TestDoctor extends Doctor {
   setup(siteConfig: EnvironmentConfig) {

@@ -1,17 +1,17 @@
 import {confirm} from '@inquirer/prompts'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {ApiClient} from '../../../src/adapters/cloud/api-client.js'
 import Link from '../../../src/commands/project/link.js'
 import {authManager} from '../../../src/config/auth.manager.js'
 import {configManager} from '../../../src/config/project-config.manager.js'
-import {ApiClient} from '../../../src/lib/api-client.js'
 import {listrInstances, outputsOf, resetListrInstances, titlesOf} from '../../helpers/listr.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeListedEnv, makeListedProject, withoutToken} from '../../helpers/project-fixtures.js'
 
 const {get, post, put} = vi.hoisted(() => ({get: vi.fn(), post: vi.fn(), put: vi.fn()}))
 
-vi.mock('../../../src/lib/api-client.js', () => ({
+vi.mock('../../../src/adapters/cloud/api-client.js', () => ({
   ApiClient: vi.fn().mockImplementation(function (this: {get: typeof get; post: typeof post; put: typeof put}) {
     this.get = get
     this.post = post
@@ -26,7 +26,7 @@ vi.mock('@inquirer/prompts', () => ({
 // Tests run without a TTY; default to interactive so the confirm-driven flows stay testable,
 // and flip to false in the tests that cover the non-interactive policy.
 const interactive = vi.hoisted(() => ({value: true}))
-vi.mock('../../../src/lib/interactive.js', () => ({
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({
   isInteractive: () => interactive.value,
 }))
 

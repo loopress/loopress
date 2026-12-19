@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {type CliResult, expect, output, test, type WpCredentials} from './helpers/environment.js'
 import {restDelete, restGet, uniqueSlug} from './helpers/rest.js'
 
-// Every `rm` saves a snapshot of the site before deleting (removeWithSnapshot in lib/base.ts), so
+// Every `rm` saves a snapshot of the site before deleting (removeWithSnapshot in core/base.ts), so
 // `lps <resource> rollback` puts back what it deleted. This is the undo the rm prompt promises,
 // and the only way back for an object whose file is already gone from the repo: each test deletes
 // the local file before the rollback, then checks the object is live on WordPress again, read from

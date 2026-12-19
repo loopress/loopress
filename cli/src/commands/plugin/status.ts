@@ -1,7 +1,7 @@
 import type {WpNativePlugin} from '../../types/plugin.js'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
 import {diffPlugins, lockedWpackagistSlugs, parseInstalledPlugins} from '../../resources/dependencies/plugins.js'
 
 type StatusResult = {

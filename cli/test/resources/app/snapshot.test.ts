@@ -5,8 +5,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
-import {type WpClient} from '../../../src/lib/wp-client.js'
+import {writeSnapshot} from '../../../src/adapters/state/snapshot-store.js'
+import {type WpClient} from '../../../src/adapters/wordpress/wp-client.js'
 import {
   APP_RESOURCE,
   APP_SNAPSHOT_MAX_BYTES,

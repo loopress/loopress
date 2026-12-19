@@ -1,5 +1,5 @@
-import {DiffCommand, type DiffJson} from '../../../lib/diff-command.js'
-import {getResourceStateProvider} from '../../../lib/resource-state.js'
+import {DiffCommand, type DiffJson} from '../../../core/diff-command.js'
+import {getResourceStateProvider} from '../../../core/resource-state.js'
 
 export default class Diff extends DiffCommand {
   static override description =

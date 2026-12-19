@@ -3,17 +3,17 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {readSnapshot} from '../../../../src/adapters/state/snapshot-store.js'
 import Push from '../../../../src/commands/theme/child/push.js'
 import Rollback from '../../../../src/commands/theme/child/rollback.js'
-import {type LoopressCommand} from '../../../../src/lib/base.js'
-import {type CommandClass} from '../../../../src/lib/php-files-command.js'
-import {type RollbackResult} from '../../../../src/lib/rollback-command.js'
-import {readSnapshot} from '../../../../src/lib/snapshot-store.js'
+import {type LoopressCommand} from '../../../../src/core/base.js'
+import {type CommandClass} from '../../../../src/core/php-files-command.js'
+import {type RollbackResult} from '../../../../src/core/rollback-command.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
 import {sha256} from '../../../helpers/sha256.js'
 
-vi.mock('../../../../src/lib/interactive.js', () => ({isInteractive: () => false}))
+vi.mock('../../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => false}))
 
 type ChildFile = {html: string; slug: string}
 type Site = {css: Record<string, string>; parts: ChildFile[]; templates: ChildFile[]}

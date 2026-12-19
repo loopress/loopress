@@ -1,4 +1,4 @@
-import {type Materializer, snapshotRecord} from '../../lib/snapshot-files.js'
+import {type Materializer, snapshotRecord} from '../../adapters/files/snapshot-files.js'
 import {writeBlock} from './format.js'
 
 // id is the slug, value the folder's files (file name => text).

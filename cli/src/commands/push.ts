@@ -2,18 +2,18 @@ import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import pMap from 'p-map'
 
-import {LoopressCommand} from '../lib/base.js'
-import {guardProductionPush} from '../lib/guard-production-push.js'
-import {stdoutToStderr} from '../lib/json-delegation.js'
-import {readLastSeen} from '../lib/last-seen.js'
-import {errorMessage} from '../lib/narrow.js'
-import {PruneRefusedError} from '../lib/php-files-command.js'
-import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../lib/push-command.js'
-import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps, type Skip, unsupportedLine} from '../lib/push-site-steps.js'
-import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
+import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
+import {readLastSeen} from '../adapters/state/last-seen.js'
+import {LoopressCommand} from '../core/base.js'
+import {guardProductionPush} from '../core/guard-production-push.js'
+import {stdoutToStderr} from '../core/json-delegation.js'
+import {PruneRefusedError} from '../core/php-files-command.js'
+import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../core/push-command.js'
+import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps, type Skip, unsupportedLine} from '../core/push-site-steps.js'
+import {parseSelectionFlag, selectionFlags, selectResources} from '../core/resource-selection.js'
 import {assertNoWpackagist} from '../resources/dependencies/composer.js'
 import {globalStylesSkipNote} from '../resources/theme-style/format.js'
-import {resolveResourceDir} from '../utils/resource-dirs.js'
+import {errorMessage} from '../utils/narrow.js'
 
 // `result`: the step's own JSON result, e.g. a dry run's per-item `changes`.
 type PushTargetResult = {error?: string; label: string; reason?: string; result?: unknown; status: 'failed' | 'pushed' | 'skipped'}
@@ -166,7 +166,7 @@ export default class Push extends LoopressCommand {
     }
   }
 
-  // Guards once here (shared with PushCommand, lib/push-command.ts) rather than once per
+  // Guards once here (shared with PushCommand, core/push-command.ts) rather than once per
   // delegated command.
   private async guardProductionPush(): Promise<void> {
     await guardProductionPush({

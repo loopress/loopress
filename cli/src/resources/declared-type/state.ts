@@ -1,7 +1,7 @@
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {loadFiles} from '../../lib/load-files.js'
-import {type DeclaredTypeSpec, fileExtension, parseDeclaredFile, type RemoteDeclaredType} from '../../utils/declared-type-format.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {type DeclaredTypeSpec, fileExtension, parseDeclaredFile, type RemoteDeclaredType} from '../../core/declared-type-format.js'
 
 // Keyed by slug (the local file name), compared on the bare arguments: `revision` is push
 // bookkeeping, never part of the file.

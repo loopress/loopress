@@ -1,11 +1,11 @@
 import {basename} from 'node:path'
 
-import type {ResourceState} from '../../lib/diff-state.js'
-import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {ResourceState} from '../../core/diff-state.js'
+import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {omit, readJson} from '../../lib/json-state.js'
-import {loadFiles} from '../../lib/load-files.js'
-import {isRecord} from '../../lib/narrow.js'
+import {loadFiles} from '../../adapters/files/load-files.js'
+import {omit, readJson} from '../../adapters/state/json-state.js'
+import {isRecord} from '../../utils/narrow.js'
 import {getMenuSlug, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT} from './format.js'
 
 // Every item's post_type/taxonomy target is already resolved to `object`/`objectSlug` by the

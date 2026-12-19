@@ -4,14 +4,14 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {isInteractive} from '../../../src/adapters/prompts/interactive.js'
 import Push from '../../../src/commands/page/push.js'
-import {isInteractive} from '../../../src/lib/interactive.js'
 import {type Page} from '../../../src/resources/page/format.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
-vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
+vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
 
 type PushInternals = {
   dryRun: boolean

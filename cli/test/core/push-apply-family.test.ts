@@ -3,6 +3,8 @@ import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {readLastSeen, writeLastSeen} from '../../src/adapters/state/last-seen.js'
+import {writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
 import AcfPush from '../../src/commands/acf/push.js'
 import BlockPush from '../../src/commands/block/push.js'
 import CptPush from '../../src/commands/cpt/push.js'
@@ -13,25 +15,23 @@ import PatternPush from '../../src/commands/pattern/push.js'
 import RolePush from '../../src/commands/role/push.js'
 import TaxonomyPush from '../../src/commands/taxonomy/push.js'
 import ThemeStylePush from '../../src/commands/theme/style/push.js'
-import {type ResourceState} from '../../src/lib/diff-state.js'
-import {readLastSeen, writeLastSeen} from '../../src/lib/last-seen.js'
-import {getResourceStateProvider} from '../../src/lib/resource-state.js'
-import {writeSnapshot} from '../../src/lib/snapshot-store.js'
+import {type ResourceState} from '../../src/core/diff-state.js'
+import {getResourceStateProvider} from '../../src/core/resource-state.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn().mockResolvedValue(false)}))
-vi.mock('../../src/lib/interactive.js', () => ({isInteractive: () => false}))
-vi.mock('../../src/lib/last-seen.js', async (importOriginal) => ({
+vi.mock('../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => false}))
+vi.mock('../../src/adapters/state/last-seen.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readLastSeen: vi.fn(),
   writeLastSeen: vi.fn(),
 }))
-vi.mock('../../src/lib/snapshot-store.js', async (importOriginal) => ({
+vi.mock('../../src/adapters/state/snapshot-store.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   writeSnapshot: vi.fn(),
 }))
-vi.mock('../../src/lib/site-snapshots.js', async (importOriginal) => ({
+vi.mock('../../src/adapters/state/site-snapshots.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   readSnapshotWithSite: vi.fn().mockRejectedValue(new Error('none')),
   sendSiteSnapshot: vi.fn(),

@@ -1,4 +1,4 @@
-import type {ResourceValidator} from '../../lib/validate-files.js'
+import type {ResourceValidator} from '../../adapters/files/validate-files.js'
 
 import {readLocalBlocks} from './format.js'
 

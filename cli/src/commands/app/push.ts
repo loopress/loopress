@@ -4,13 +4,12 @@ import {readdir, readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 import pMap from 'p-map'
 
-import type {ResourceState} from '../../lib/diff-state.js'
+import type {ResourceState} from '../../core/diff-state.js'
 
-import {withoutExcluded} from '../../lib/exclude.js'
-import {errorCode, errorMessage} from '../../lib/narrow.js'
-import {PushCommand} from '../../lib/push-command.js'
-import {writeSnapshot} from '../../lib/snapshot-store.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {withoutExcluded} from '../../adapters/files/exclude.js'
+import {writeSnapshot} from '../../adapters/state/snapshot-store.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {PushCommand} from '../../core/push-command.js'
 import {buildApp} from '../../resources/app/build.js'
 import {
   APP_CONFIG_FILENAME,
@@ -22,6 +21,7 @@ import {
   type RemoteAppManifest,
 } from '../../resources/app/manifest.js'
 import {APP_RESOURCE, APP_SNAPSHOT_MAX_BYTES, type AppBundle, type AppBundles, appSnapshotPayload, appsState, megabytes, readBundle, replacedBundle} from '../../resources/app/snapshot.js'
+import {errorCode, errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PushedApp = {

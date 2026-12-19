@@ -2,12 +2,12 @@ import {Args} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import {errorCode, isRecord} from '../../../lib/narrow.js'
-import {type PushChange, PushCommand} from '../../../lib/push-command.js'
-import {getResourceStateProvider, type ResourceStateProvider} from '../../../lib/resource-state.js'
+import {resolveResourceDir} from '../../../adapters/files/resource-dirs.js'
+import {type PushChange, PushCommand} from '../../../core/push-command.js'
+import {getResourceStateProvider, type ResourceStateProvider} from '../../../core/resource-state.js'
 import {THEME_STYLE} from '../../../resources/theme-style/descriptor.js'
 import {canonicalGlobalStyles, getActiveThemeGlobalStyles, globalStylesEndpoint, globalStylesFileProblem, themeStylesFileName} from '../../../resources/theme-style/format.js'
-import {resolveResourceDir} from '../../../utils/resource-dirs.js'
+import {errorCode, isRecord} from '../../../utils/narrow.js'
 
 type ThemeStylePushResult = {changes?: PushChange[]; file: string; status: 'dry-run' | 'success'}
 

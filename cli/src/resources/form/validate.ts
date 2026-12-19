@@ -1,3 +1,3 @@
-import {checkJsonDir, type ResourceValidator} from '../../lib/validate-files.js'
+import {checkJsonDir, type ResourceValidator} from '../../adapters/files/validate-files.js'
 
 export const validateForms: ResourceValidator = (dir, problems) => checkJsonDir(dir, problems)

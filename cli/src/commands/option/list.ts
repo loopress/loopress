@@ -2,9 +2,9 @@ import type {Header} from 'tty-table'
 
 import {Flags, ux} from '@oclif/core'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {withSpinner} from '../../lib/spinner.js'
-import {ttyTable} from '../../lib/tty-table.js'
+import {LoopressCommand} from '../../core/base.js'
+import {withSpinner} from '../../render/spinner.js'
+import {ttyTable} from '../../render/tty-table.js'
 import {type ListedOption, OPTIONS_ENDPOINT} from '../../resources/option/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 

@@ -1,7 +1,7 @@
 import type {ResourceDescriptor} from '../descriptor.js'
 
 // Pushed through the site's Composer, which needs the dependencies module of Loopress Full
-// (lib/capabilities.ts). Neither is a directory (see ResourceDescriptor.directory).
+// (adapters/wordpress/capabilities.ts). Neither is a directory (see ResourceDescriptor.directory).
 export const PLUGIN = {
   availability: 'full',
   id: 'plugin',

@@ -6,19 +6,19 @@ import pMap from 'p-map'
 
 import type {InstalledPlugin, WpNativePlugin} from '../../types/plugin.js'
 
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
+import {isInteractive} from '../../adapters/prompts/interactive.js'
+import {activateTheme, getCapabilities, type SiteCapabilities} from '../../adapters/wordpress/capabilities.js'
+import {isLocalEnvironment, WpClient} from '../../adapters/wordpress/wp-client.js'
 import {configManager} from '../../config/project-config.manager.js'
-import {LoopressCommand} from '../../lib/base.js'
-import {activateTheme, getCapabilities, type SiteCapabilities} from '../../lib/capabilities.js'
-import {isInteractive} from '../../lib/interactive.js'
-import {stdoutToStderr} from '../../lib/json-delegation.js'
-import {blockerLines, refusalMessage, siteSteps} from '../../lib/push-site-steps.js'
-import {isLocalEnvironment, WpClient} from '../../lib/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
+import {stdoutToStderr} from '../../core/json-delegation.js'
+import {blockerLines, refusalMessage, siteSteps} from '../../core/push-site-steps.js'
 import {parseInstalledPlugins} from '../../resources/dependencies/plugins.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {optionFileName} from '../../resources/option/format.js'
 import {CHILD_THEME_SUFFIX, type WpThemeSupportInfo} from '../../resources/theme-style/format.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {resolveResourceDir} from '../../utils/resource-dirs.js'
 
 // logo and icon: attachment IDs, 0 for none, absent from a plugin older than the logo copy.
 type ContentInfo = {home: string; icon?: number; logo?: number; uploadsUrl: string}

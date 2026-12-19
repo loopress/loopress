@@ -1,4 +1,4 @@
-import {resourceRollbackCommand} from '../../lib/rollback-command.js'
+import {resourceRollbackCommand} from '../../core/rollback-command.js'
 import {PAGE_BEHAVIOR} from '../../resources/page/behavior.js'
 
 export default resourceRollbackCommand('page', {

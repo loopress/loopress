@@ -3,10 +3,10 @@ import {Flags} from '@oclif/core'
 
 import type {InstalledPlugin, PluginManifest, WpNativePlugin} from '../../types/plugin.js'
 
-import {LoopressCommand} from '../../lib/base.js'
-import {isInteractive} from '../../lib/interactive.js'
+import {serializeLocalConfig} from '../../adapters/files/loopress-config.js'
+import {isInteractive} from '../../adapters/prompts/interactive.js'
+import {LoopressCommand} from '../../core/base.js'
 import {mergePluginManifest, type MergeResult, parseInstalledPlugins} from '../../resources/dependencies/plugins.js'
-import {serializeLocalConfig} from '../../utils/loopress-config.js'
 
 type PullResult = MergeResult & {
   status: 'dry-run' | 'success'

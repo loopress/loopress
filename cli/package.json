@@ -190,7 +190,6 @@
     "build": "shx rm -rf dist && pnpm run schema:types && tsc -b",
     "prelint": "pnpm run schema:types",
     "lint": "eslint",
-    "lint:boundaries": "eslint -c eslint.boundaries.mjs --format ./scripts/boundary-count.mjs src",
     "pretest": "pnpm run schema:types",
     "posttest": "pnpm run lint",
     "schema:types": "tsx scripts/generate-config-types.ts",

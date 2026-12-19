@@ -1,4 +1,4 @@
-import {LoopressCommand} from '../../lib/base.js'
+import {LoopressCommand} from '../../core/base.js'
 import {PAGES_ENDPOINT, type RemotePage} from '../../resources/page/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 

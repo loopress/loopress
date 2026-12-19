@@ -1,5 +1,5 @@
-import {LoopressCommand} from '../../lib/base.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
+import {LoopressCommand} from '../../core/base.js'
 import {lockedWpackagistSlugs} from '../../resources/dependencies/plugins.js'
 import {diffThemes, parseInstalledThemes, type WpNativeTheme} from '../../resources/dependencies/themes.js'
 
