@@ -1,5 +1,17 @@
 # @loopress/wordpress-plugin
 
+## 2026.25.0
+
+### Minor Changes
+
+- c07514d: Prepares the move to PHP 8.3. A site still on PHP 8.2 now sees a warning on the Loopress admin page: from its first release of January 2027, the plugin needs PHP 8.3 or newer, since PHP 8.2 gets no security fixes after December 31, 2026. Nothing changes on such a site until then. From that release on, it keeps the version installed and stops receiving updates until it moves to PHP 8.3: Loopress Full now tells WordPress the minimum PHP of each release, so WordPress does not offer or auto-install a release the server cannot run, Loopress Full refuses to download one whatever starts the update, its admin page asks for a PHP upgrade instead of offering it, and a release whose minimum cannot be read is not offered. `loopress.php` declares `Requires PHP`, and below that version the plugin stays inactive with an admin notice instead of a fatal error.
+
+### Patch Changes
+
+- 38b4b24: Internal layout of the plugin's PHP code: a feature keeps its files at its root unless several of one kind share a folder, the code both editions use moves to `src/Shared/`, and the guessing of which plugin owns an option moves out of `OptionsService` into its own class. No behavior change.
+- caddd74: Internal cleanup, no behavior change: every module now gets its dependencies from the plugin's container, every feature (Light included) is plugged in through its own `Feature.php`, and code comments no longer refer to past issue numbers.
+- af3d4dc: The admin screens use the Loopress vocabulary: "Unchanged" instead of "In sync" and "Changed outside Loopress" on the Overview, "pushed" instead of "deployed" for apps, "coded pages", "environment token" on the Settings tab, and no more "sync" in the plugin description.
+
 ## 2026.24.0
 
 ### Minor Changes
