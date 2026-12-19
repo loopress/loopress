@@ -2,17 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Loopress\Tests\Unit\Pages;
+namespace Loopress\Tests\Unit\Pages\RestApi;
 
 use Loopress\Tests\Stubs\RestRequest;
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Pages\RestApi\ChildThemeController;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use Loopress\Tests\Unit\DigsIntoArrays;
 
-class ChildThemeControllerTest extends TestCase
+class ChildThemeControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -27,7 +26,6 @@ class ChildThemeControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->root = sys_get_temp_dir() . '/lps-child-theme-' . uniqid();
         (new Filesystem())->dumpFile("{$this->root}/twentytwentyfive/theme.json", (string) json_encode([
@@ -54,7 +52,6 @@ class ChildThemeControllerTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove($this->root);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

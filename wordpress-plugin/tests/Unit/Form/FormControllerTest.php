@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Form;
 
-use Brain\Monkey;
 use Loopress\Form\Exception\FormNotificationException;
 use Loopress\Form\Exception\NoActiveFormPluginException;
 use Loopress\Form\FormController;
 use Loopress\Form\FormService;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 use WP_REST_Request;
 
-class FormControllerTest extends TestCase
+class FormControllerTest extends BrainMonkeyTestCase
 {
     private FormController $controller;
     private FormService&MockObject $formService;
@@ -23,17 +22,10 @@ class FormControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->formService = $this->createMock(FormService::class);
         $this->formService->method('isActive')->willReturn(true);
         $this->controller  = new FormController($this->formService);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     /**

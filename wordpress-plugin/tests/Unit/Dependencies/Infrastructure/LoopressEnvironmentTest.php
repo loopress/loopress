@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Dependencies\Infrastructure;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Shared\Narrow;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
-class LoopressEnvironmentTest extends TestCase
+class LoopressEnvironmentTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -21,7 +20,6 @@ class LoopressEnvironmentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         // File modifications allowed by default; the DISALLOW_FILE_MODS case overrides this.
         Functions\when('wp_is_file_mod_allowed')->justReturn(true);
 
@@ -40,7 +38,6 @@ class LoopressEnvironmentTest extends TestCase
         // Always wipe the dx dir to prevent composer.json leaking between tests.
         $this->rrmdir(WP_CONTENT_DIR . '/loopress');
         $this->rrmdir($this->tmpDir);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

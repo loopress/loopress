@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Apps\Frontend;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Apps\Frontend\AppAssetEnqueuer;
 use Loopress\Apps\Infrastructure\AppStore;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class AppAssetEnqueuerTest extends TestCase
+class AppAssetEnqueuerTest extends BrainMonkeyTestCase
 {
     private const TAG        = '<script src="a.js"></script>';
     private const MODULE_TAG = '<script type="module" src="a.js"></script>';
@@ -28,7 +27,6 @@ class AppAssetEnqueuerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->store    = $this->createMock(AppStore::class);
         $this->enqueuer = new AppAssetEnqueuer($this->store);
 
@@ -45,12 +43,6 @@ class AppAssetEnqueuerTest extends TestCase
         Functions\when('wp_localize_script')->alias(function (string $handle, string $name, array $data): void {
             $this->localized[] = [$handle, $name, $data];
         });
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_an_uncommitted_app_enqueues_nothing(): void

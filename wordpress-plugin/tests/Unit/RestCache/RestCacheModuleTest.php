@@ -4,21 +4,19 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\RestCache;
 
-use Brain\Monkey;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 use Loopress\RestCache\RestCacheModule;
 use Loopress\Tests\Stubs\RestRequest;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use WP_REST_Response;
 use WP_REST_Server;
 
-class RestCacheModuleTest extends TestCase
+class RestCacheModuleTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('sanitize_text_field')->returnArg();
         Functions\when('wp_unslash')->returnArg();
     }
@@ -26,7 +24,6 @@ class RestCacheModuleTest extends TestCase
     protected function tearDown(): void
     {
         unset($_SERVER['REQUEST_URI']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

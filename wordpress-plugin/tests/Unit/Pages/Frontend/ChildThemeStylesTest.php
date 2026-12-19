@@ -2,15 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Loopress\Tests\Unit\Pages;
+namespace Loopress\Tests\Unit\Pages\Frontend;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Pages\Frontend\ChildThemeStyles;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
-class ChildThemeStylesTest extends TestCase
+class ChildThemeStylesTest extends BrainMonkeyTestCase
 {
     private string $dir;
     private string $stylesheet = 'twentytwentyfive-loopress';
@@ -18,7 +17,6 @@ class ChildThemeStylesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->dir = sys_get_temp_dir() . '/lps-child-styles-' . uniqid();
         $filesystem = new Filesystem();
@@ -36,7 +34,6 @@ class ChildThemeStylesTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove($this->dir);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

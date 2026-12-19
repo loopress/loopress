@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Options;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
@@ -12,12 +11,12 @@ use Loopress\Options\OptionsController;
 use Loopress\Options\Service\OptionsService;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 use WP_Post;
 
-class OptionsControllerTest extends TestCase
+class OptionsControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -27,18 +26,11 @@ class OptionsControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->optionsService = $this->createMock(OptionsService::class);
         $this->controller     = new OptionsController($this->optionsService);
         Functions\when('is_post_type_hierarchical')->justReturn(true);
         Functions\when('get_page_uri')->alias(static fn (WP_Post $post): string => $post->post_name);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── list ─────────────────────────────────────────────────────────────────

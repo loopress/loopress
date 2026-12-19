@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Pages;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Pages\PatternService;
 use Loopress\PostTypes\InvalidDeclarationException;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use WP_Block_Patterns_Registry;
 
 // The shared behaviour (revisions, conflicts, a throwing entry) is covered once, in
 // PostTypeServiceTest; this covers what is specific to patterns.
-class PatternServiceTest extends TestCase
+class PatternServiceTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -27,7 +26,6 @@ class PatternServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         WP_Block_Patterns_Registry::reset();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
@@ -44,12 +42,6 @@ class PatternServiceTest extends TestCase
         });
 
         $this->service = new PatternService();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_a_pattern_is_registered_under_the_loopress_namespace(): void

@@ -4,25 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Sentry;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Sentry\Consent;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class ConsentTest extends TestCase
+class ConsentTest extends BrainMonkeyTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Monkey\setUp();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
-    }
-
     public function test_status_is_null_when_the_admin_has_never_decided(): void
     {
         Functions\when('get_option')->justReturn(null);

@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\AdminPage;
 
-use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Loopress\AdminPage\AdminPageModule;
 use Loopress\Pushes\PushLog;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 use WP_Admin_Bar;
 
-class AdminPageModuleTest extends TestCase
+class AdminPageModuleTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -23,7 +22,6 @@ class AdminPageModuleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\stubTranslationFunctions();
 
         Functions\when('current_user_can')->justReturn(true);
@@ -32,12 +30,6 @@ class AdminPageModuleTest extends TestCase
         Functions\when('human_time_diff')->justReturn('5 mins');
         Functions\when('esc_url')->returnArg();
         Functions\when('is_admin')->justReturn(true);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_admin_bar_links_to_loopress_and_shows_site_state_on_hover(): void

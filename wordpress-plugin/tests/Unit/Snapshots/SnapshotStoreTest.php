@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Snapshots;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Snapshots\SnapshotStore;
 use Loopress\Snapshots\SnapshotTooLargeException;
 use Loopress\Tests\Stubs\FakeSnapshotsWpdb;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class SnapshotStoreTest extends TestCase
+class SnapshotStoreTest extends BrainMonkeyTestCase
 {
     private FakeSnapshotsWpdb $wpdb;
     private SnapshotStore $store;
@@ -20,7 +19,6 @@ class SnapshotStoreTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->wpdb      = new FakeSnapshotsWpdb();
         $GLOBALS['wpdb'] = $this->wpdb;
         $this->store     = new SnapshotStore();
@@ -33,7 +31,6 @@ class SnapshotStoreTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['wpdb']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

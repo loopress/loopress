@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\SiteReport;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Pushes\PushLog;
 use Loopress\SiteReport\ReportPayload;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class ReportPayloadTest extends TestCase
+class ReportPayloadTest extends BrainMonkeyTestCase
 {
     /** @var array<string, mixed> */
     private array $siteTransients = [];
@@ -26,7 +25,6 @@ class ReportPayloadTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('home_url')->justReturn('https://example.com');
         Functions\when('get_bloginfo')->justReturn('6.8.3');
         Functions\when('get_site_transient')->alias(fn(string $name): mixed => $this->siteTransients[$name] ?? false);
@@ -44,12 +42,6 @@ class ReportPayloadTest extends TestCase
                 return $header === 'Version' ? '1.3' : '';
             }
         });
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_reports_nulls_when_wordpress_knows_no_update_and_site_health_never_ran(): void

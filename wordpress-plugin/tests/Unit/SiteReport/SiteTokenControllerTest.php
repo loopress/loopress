@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\SiteReport;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\SiteReport\ReportPayload;
 use Loopress\SiteReport\ReportSender;
@@ -12,10 +11,10 @@ use Loopress\SiteReport\SiteReportModule;
 use Loopress\SiteReport\SiteToken;
 use Loopress\SiteReport\SiteTokenController;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 
-class SiteTokenControllerTest extends TestCase
+class SiteTokenControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -35,7 +34,6 @@ class SiteTokenControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('home_url')->justReturn('https://example.com');
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
@@ -70,12 +68,6 @@ class SiteTokenControllerTest extends TestCase
 
             return 1;
         });
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function controller(): SiteTokenController

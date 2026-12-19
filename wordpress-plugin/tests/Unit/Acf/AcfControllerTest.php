@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Acf;
 
-use Brain\Monkey;
 use Loopress\Acf\AcfController;
 use Loopress\Acf\AcfService;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 use WP_REST_Request;
 
-class AcfControllerTest extends TestCase
+class AcfControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -24,16 +23,9 @@ class AcfControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->acfService = $this->createMock(AcfService::class);
         $this->controller = new AcfController($this->acfService);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function invokePrivate(string $method, mixed ...$args): mixed

@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\PostTypes\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\PostTypes\InvalidDeclarationException;
 use Loopress\PostTypes\Service\RoleService;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use WP_Role;
 use WP_Roles;
 
 // The shared behaviour (revisions, conflicts, a throwing entry) is covered once, in
 // PostTypeServiceTest; this covers what is specific to roles: in memory, never in the database.
-class RoleServiceTest extends TestCase
+class RoleServiceTest extends BrainMonkeyTestCase
 {
     /** @var array<string, mixed> In-memory wp_options. */
     private array $options = [];
@@ -27,7 +26,6 @@ class RoleServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
@@ -43,12 +41,6 @@ class RoleServiceTest extends TestCase
         $this->roles->role_names['editor']   = 'Editor';
 
         $this->service = new RoleService();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_a_declared_role_is_added_in_memory_without_writing_the_roles_option(): void

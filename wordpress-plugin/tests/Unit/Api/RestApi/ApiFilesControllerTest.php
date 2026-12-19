@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Api\RestApi;
 
 use Loopress\Tests\Stubs\RestRequest;
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Api\RestApi\ApiFilesController;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class ApiFilesControllerTest extends TestCase
+class ApiFilesControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -24,7 +23,6 @@ class ApiFilesControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->directory = $this->createMock(ApiDirectory::class);
         // The lock itself is AbstractFilesDirectory's concern (see ApiDirectoryTest); here it just runs the work.
@@ -35,12 +33,6 @@ class ApiFilesControllerTest extends TestCase
         // list_files() reads RouteLoader's boot-time load-error option (US-5); no errors by
         // default, overridden per-test below where the error-badge behavior is under test.
         Functions\when('get_option')->justReturn([]);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── isValidFilename ──────────────────────────────────────────────────────

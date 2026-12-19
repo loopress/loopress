@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Pushes;
 
-use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Loopress\Pushes\PushLog;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use WP_REST_Request;
 use WP_REST_Response;
 
-class PushLogTest extends TestCase
+class PushLogTest extends BrainMonkeyTestCase
 {
     /** @var array<string, mixed> In-memory wp_options. */
     private array $options = [];
@@ -29,7 +28,6 @@ class PushLogTest extends TestCase
     {
         parent::setUp();
         $this->lockPath = sys_get_temp_dir() . '/loopress-push-log-test-' . getmypid() . '.lock';
-        Monkey\setUp();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
@@ -52,7 +50,6 @@ class PushLogTest extends TestCase
         if (is_file($this->lockPath)) {
             unlink($this->lockPath);
         }
-        Monkey\tearDown();
         parent::tearDown();
     }
 

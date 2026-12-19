@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Menu;
 
-use Brain\Monkey;
 use Loopress\Menu\MenuController;
 use Loopress\Menu\MenuService;
 use Loopress\Menu\MenuTargetNotFoundException;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class MenuControllerTest extends TestCase
+class MenuControllerTest extends BrainMonkeyTestCase
 {
     private MenuController $controller;
     private MenuService&MockObject $menuService;
@@ -21,16 +20,9 @@ class MenuControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->menuService = $this->createMock(MenuService::class);
         $this->controller  = new MenuController($this->menuService);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── menus ───────────────────────────────────────────────────────────────

@@ -4,29 +4,21 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Shared\SiteHealth;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 
-class SiteHealthTest extends TestCase
+class SiteHealthTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\stubTranslationFunctions();
         Functions\when('esc_url')->returnArg();
         Functions\when('admin_url')->alias(static fn (string $path): string => 'https://example.test/wp-admin/' . $path);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_no_issues_is_a_good_result(): void

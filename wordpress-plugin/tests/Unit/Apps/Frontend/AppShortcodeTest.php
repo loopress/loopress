@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Apps\Frontend;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Apps\Frontend\AppAssetEnqueuer;
 use Loopress\Apps\Frontend\AppShortcode;
 use Loopress\Apps\Infrastructure\AppStore;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class AppShortcodeTest extends TestCase
+class AppShortcodeTest extends BrainMonkeyTestCase
 {
     private AppStore&MockObject $store;
     private AppShortcode $shortcode;
@@ -22,7 +21,6 @@ class AppShortcodeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->store = $this->createMock(AppStore::class);
 
         $enqueueStore = $this->createMock(AppStore::class);
@@ -36,12 +34,6 @@ class AppShortcodeTest extends TestCase
         Functions\when('shortcode_atts')->alias(static fn(array $defaults, array $atts): array => array_merge($defaults, array_intersect_key($atts, $defaults)));
         Functions\when('sanitize_key')->alias(static fn(string $key): string => strtolower((string) preg_replace('/[^a-zA-Z0-9_\-]/', '', $key)));
         Functions\when('esc_attr')->returnArg();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_a_committed_app_prints_its_mount_point_and_enqueues_its_assets(): void

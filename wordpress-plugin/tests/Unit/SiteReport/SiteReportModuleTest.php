@@ -4,29 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\SiteReport;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\SiteReport\SiteReportModule;
 use Loopress\SiteReport\SiteToken;
 use Loopress\SiteReport\SiteTokenController;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 
-class SiteReportModuleTest extends TestCase
+class SiteReportModuleTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Monkey\setUp();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
-    }
 
     public function test_boot_never_reads_the_token(): void
     {

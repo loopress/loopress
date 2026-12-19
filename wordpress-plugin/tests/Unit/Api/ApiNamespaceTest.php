@@ -4,26 +4,13 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Api;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\ApiNamespace;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 
-class ApiNamespaceTest extends TestCase
+class ApiNamespaceTest extends BrainMonkeyTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Monkey\setUp();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
-    }
-
     public function test_current_returns_the_default_when_never_configured(): void
     {
         Functions\when('get_option')->justReturn(ApiNamespace::DEFAULT);

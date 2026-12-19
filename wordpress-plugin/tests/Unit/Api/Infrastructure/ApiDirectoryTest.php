@@ -4,22 +4,20 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Api\Infrastructure;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Tests\Stubs\FixtureException;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
-class ApiDirectoryTest extends TestCase
+class ApiDirectoryTest extends BrainMonkeyTestCase
 {
     private string $tmpDir;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         // Default: filters are a passthrough, so maxFileBytes()/maxTotalBytes() return their
         // constants. The size-limit tests below override this.
@@ -37,7 +35,6 @@ class ApiDirectoryTest extends TestCase
     {
         $this->rrmdir(WP_CONTENT_DIR . '/loopress');
         $this->rrmdir($this->tmpDir);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

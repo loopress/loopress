@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Contract\FeatureProvider;
 use Loopress\Plugin;
-use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
-class PluginTest extends TestCase
+class PluginTest extends BrainMonkeyTestCase
 {
     use CapturesRoutes;
     use RecordsHooks;
@@ -21,7 +19,6 @@ class PluginTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         if (!defined('WP_CONTENT_DIR')) {
             define('WP_CONTENT_DIR', sys_get_temp_dir() . '/loopress-plugin-test-' . getmypid());
         }
@@ -66,7 +63,6 @@ class PluginTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove(WP_CONTENT_DIR . '/loopress');
-        Monkey\tearDown();
         parent::tearDown();
     }
 

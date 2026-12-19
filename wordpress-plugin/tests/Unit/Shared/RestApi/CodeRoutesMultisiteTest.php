@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared\RestApi;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Api\RestApi\ApiFilesController;
@@ -21,32 +20,25 @@ use Loopress\Hooks\RestApi\HookFilesController;
 use Loopress\Pages\RestApi\ChildThemeController;
 use Loopress\Snippets\SnippetController;
 use Loopress\Snippets\SnippetService;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\CapturesRoutes;
 use Loopress\Themes\ThemeController;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use WP_Error;
 
 // Every route that writes code or files outside the database (or switches the theme) needs a
 // super admin on a multisite network, and only the usual capability on a single site. The
 // routes that only read keep the usual capability on both.
-class CodeRoutesMultisiteTest extends TestCase
+class CodeRoutesMultisiteTest extends BrainMonkeyTestCase
 {
     use CapturesRoutes;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->captureRoutes();
         Functions\when('wp_is_file_mod_allowed')->justReturn(true);
         Functions\when('wp_get_environment_type')->justReturn('local');
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     /** @return array<string, array{string, list<string>, list<string>}> controller, code routes, read routes */

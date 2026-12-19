@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared\RestApi;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Acf\AcfController;
 use Loopress\Api\RestApi\ApiNamespaceController;
@@ -20,27 +19,20 @@ use Loopress\Pushes\PushesController;
 use Loopress\Sentry\SentryConsentController;
 use Loopress\Settings\SettingsController;
 use Loopress\SiteReport\SiteTokenController;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\CapturesRoutes;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use Loopress\Update\RestApi\UpdateController;
 use Loopress\Update\RestApi\UsageStatsController;
-use PHPUnit\Framework\TestCase;
 
-class RouteRegistrationTest extends TestCase
+class RouteRegistrationTest extends BrainMonkeyTestCase
 {
     use CapturesRoutes;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->captureRoutes();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_api_namespace_routes_validate_the_namespace_before_it_is_stored(): void
