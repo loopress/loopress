@@ -40,17 +40,16 @@ Both environments are read live and compared resource by resource: snippets, ACF
 ## Then pull, review, commit, push
 
 ```bash
-lps pull --env staging
-git diff
-git commit -am "Sync staging: case studies, footer menu"
-lps push --env production
+lps pull --env staging && git add -A && git diff --staged \
+  && git commit -m "Sync staging: case studies, footer menu" \
+  && lps push --env production
 ```
 
 `lps pull` brings staging's state into your working tree, `git diff` shows exactly what changed, and the commit is what you review. `lps push --env production` then sends that commit, not whatever staging holds at that moment. Production asks for confirmation (`--yes` in CI), and `--dry-run` previews the push first.
 
 Two behaviours make it safe to use without thinking too hard:
 
-- **A failed pull stops everything.** Run the steps one after the other: if staging can't be read completely, you have nothing to commit and production isn't touched.
+- **A failed pull stops the chain.** The `&&` keeps the commit and the push from running, but a pull that fails on one resource can still have updated the others in your working tree. Run `git status`, then keep what you want or `git restore .` and `git clean -fd` to discard it before retrying.
 - **Every push is snapshotted.** Each resource push saves what it replaced, so `lps acf rollback --env production` (or `menu`, `option`, `snippet`...) undoes that resource if the push was a mistake.
 
 ## What it carries, and what it doesn't
@@ -65,7 +64,7 @@ The aggregate `lps pull` and `lps push` handle WordPress.org plugins (pinned in 
 
 ## Surgical, when you need it
 
-The aggregate commands are all-or-nothing by design. When only one thing should move, every resource has its own pull and push:
+The aggregate commands go through every resource and report each failure, but they are not transactional: if a push fails halfway, the resources already pushed stay on the site (undo them with their `rollback`), and a failed pull leaves the successful ones in your working tree. When only one thing should move, every resource has its own pull and push:
 
 ```bash
 lps menu pull --env staging
@@ -82,7 +81,7 @@ Staging becomes where configuration is built and tested, production is where con
 ```bash
 lps diff --env staging --against production   # what's about to move
 lps pull --env staging                        # bring it down
-git commit -am "Sync staging: case studies, footer menu"
+git add -A && git commit -m "Sync staging: case studies, footer menu"
 lps push --env production                     # move it
 ```
 

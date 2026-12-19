@@ -50,7 +50,7 @@ No global "current site" to switch and forget to switch back. `cd acme-corp` is 
 ```bash
 cd ~/clients/acme-corp
 lps diff --env production          # what does their production run vs. this repo?
-lps hook push --env staging        # try a change on their staging
+lps push --env staging             # try the change on their staging
 lps push --env production          # ship the same commit
 ```
 

@@ -56,6 +56,11 @@
       "permanent": true
     },
     {
+      "source": "/promote",
+      "destination": "/workflow/",
+      "permanent": true
+    },
+    {
       "source": "/seo",
       "destination": "/options/",
       "permanent": true
