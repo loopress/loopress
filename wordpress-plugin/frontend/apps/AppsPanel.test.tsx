@@ -39,9 +39,9 @@ describe('AppsPanel', () => {
         apiFetchMock.mockReset();
     });
 
-    test('renders "No apps deployed yet" when the list is empty', () => {
+    test('renders "No apps pushed yet" when the list is empty', () => {
         render(<AppsPanel />, { wrapper: wrapperWithApps([]) });
-        expect(screen.getByText(/No apps deployed yet/i)).toBeInTheDocument();
+        expect(screen.getByText(/No apps pushed yet/i)).toBeInTheDocument();
     });
 
     test('renders one row per app with its build, size and shortcode', () => {

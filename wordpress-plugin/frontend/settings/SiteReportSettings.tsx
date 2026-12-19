@@ -46,19 +46,19 @@ export function SiteReportSettings() {
                 <>
                     <p style={{ marginTop: 0 }}>
                         {createInterpolateElement(
-                            /* translators: 1: the connected token, shown as code, 2: what a site report contains. */
+                            /* translators: 1: the connected environment token, shown as code, 2: what a site report contains. */
                             sprintf(__('Connected with <code>%1$s</code>. %2$s', 'loopress'), data.token ?? '', SITE_REPORT_CONTENTS),
                             { code: <code /> },
                         )}
                     </p>
                     {connect.data?.result === 'unreachable' && (
                         <Notice status="warning" isDismissible={false}>
-                            {__('Token saved, but the Loopress console could not be reached. The next report will retry.', 'loopress')}
+                            {__('Environment token saved, but the Loopress console could not be reached. The next report will retry.', 'loopress')}
                         </Notice>
                     )}
                     {cloned && (
                         <Notice status="warning" isDismissible={false}>
-                            {/* translators: %s: the URL the token was connected from. */ sprintf(__('This token was connected from %s. The console rejects reports from this site: generate a token for this environment and paste it here.', 'loopress'), data.connectedUrl ?? '')}
+                            {/* translators: %s: the URL the environment token was connected from. */ sprintf(__('This environment token was connected from %s. The console rejects reports from this site: generate an environment token for this environment and paste it here.', 'loopress'), data.connectedUrl ?? '')}
                         </Notice>
                     )}
                     <Button
@@ -76,7 +76,7 @@ export function SiteReportSettings() {
                 <>
                     <p style={{ marginTop: 0 }}>
                         <strong>{__('Send site reports to the Loopress console?', 'loopress')}</strong>{' '}
-                        {/* translators: %s: what a site report contains. */ sprintf(__('Nothing is sent until you connect with a token. %s', 'loopress'), SITE_REPORT_CONTENTS)}
+                        {/* translators: %s: what a site report contains. */ sprintf(__('Nothing is sent until you connect with an environment token. %s', 'loopress'), SITE_REPORT_CONTENTS)}
                     </p>
                     <TextControl
                         label={__('Environment token', 'loopress')}

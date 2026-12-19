@@ -385,7 +385,7 @@ export function ConfigPanel() {
     return (
         <>
             <p style={{ color: MUTED, fontSize: 13, marginTop: 0 }}>
-                {__('Configuration stored in WordPress and synced with the Loopress CLI, listed read-only.', 'loopress')}
+                {__('Configuration stored in WordPress, pushed and pulled with the Loopress CLI, listed read-only.', 'loopress')}
             </p>
             <AcfSection />
             <MenusSection />

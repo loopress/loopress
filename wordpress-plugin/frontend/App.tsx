@@ -47,7 +47,7 @@ function repairNotice(
         return {
             status: 'error',
             /* translators: %s: the error that stopped the dependencies from loading. */
-            message: sprintf(__('%s. Dependencies cannot be repaired from wp-admin on this site, run composer install from your deployment instead.', 'loopress'), autoloadError ?? ''),
+            message: sprintf(__('%s. Dependencies cannot be repaired from wp-admin on this site, run composer install on the server instead.', 'loopress'), autoloadError ?? ''),
         };
     }
     if (repairing) return { status: 'warning', message: __('Repairing dependencies...', 'loopress') };

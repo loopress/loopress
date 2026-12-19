@@ -19,8 +19,8 @@ function Status({ resource }: Readonly<{ resource: PushedResource }>) {
         return <Pill title={NOT_TRACKED}>{__('Not tracked', 'loopress')}</Pill>;
     }
     return resource.drift
-        ? <Pill tone="warning" title={__('Changed outside the CLI since the last push', 'loopress')}>{__('Changed since', 'loopress')}</Pill>
-        : <Pill>{__('In sync', 'loopress')}</Pill>;
+        ? <Pill tone="warning" title={__('Changed outside Loopress since the last push', 'loopress')}>{__('Changed since', 'loopress')}</Pill>
+        : <Pill>{__('Unchanged', 'loopress')}</Pill>;
 }
 
 // Shown until the first push: the commands to get there, with this site's URL ready to paste.
@@ -43,7 +43,7 @@ function ConnectCli() {
                 </pre>
                 <p style={{ fontSize: 13, marginBottom: 0 }}>
                     {createInterpolateElement(
-                        __('<code>lps pull</code> also lists the installed plugins, so the user it connects as needs the permission to view them (<code>activate_plugins</code>, which administrators have). Without it, the pull is refused with a 403 even when the credentials are right.', 'loopress'),
+                        __('<code>lps pull</code> also lists the installed plugins, so the WordPress user it connects as needs the permission to view them (<code>activate_plugins</code>, which administrators have). Without it, the pull is refused with a 403 even when the credentials are right.', 'loopress'),
                         { code: <code /> },
                     )}
                 </p>
