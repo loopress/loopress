@@ -1,29 +1,22 @@
 import type {ResourceStateProvider} from '../ports/resource-state-provider.js'
+import type {ResourceBehavior} from '../resources/behavior.js'
 
 import {RESOURCE_BEHAVIORS} from '../resources/behaviors.js'
+import {RESOURCES} from '../resources/index.js'
 
 export {omit} from '../adapters/state/json-state.js'
 export {type ResourceStateProvider} from '../ports/resource-state-provider.js'
 
-export const RESOURCE_STATE_PROVIDERS: ResourceStateProvider[] = [
-  RESOURCE_BEHAVIORS.snippet.state,
-  RESOURCE_BEHAVIORS.form.state,
-  RESOURCE_BEHAVIORS.acf.state,
-  RESOURCE_BEHAVIORS.route.state,
-  RESOURCE_BEHAVIORS.hook.state,
-  RESOURCE_BEHAVIORS.block.state,
-  RESOURCE_BEHAVIORS.template.state,
-  RESOURCE_BEHAVIORS.part.state,
-  RESOURCE_BEHAVIORS.page.state,
-  RESOURCE_BEHAVIORS.menu.state,
-  RESOURCE_BEHAVIORS.cpt.state,
-  RESOURCE_BEHAVIORS.taxonomy.state,
-  RESOURCE_BEHAVIORS.meta.state,
-  RESOURCE_BEHAVIORS.role.state,
-  RESOURCE_BEHAVIORS.pattern.state,
-  RESOURCE_BEHAVIORS.option.state,
-  RESOURCE_BEHAVIORS['theme-style'].state,
-]
+// Plugins and Composer have a state, but only for their rollback to compare (the lockfile): `lps
+// diff` compares composer.json on its own and has nothing to compare for plugins.
+const ROLLBACK_ONLY_STATE: ReadonlySet<string> = new Set(['composer', 'plugin'])
+
+// What `lps diff`, the push preview and the snapshots read: every resource whose behavior has a
+// state, so a new resource is compared as soon as its behavior is registered.
+export const RESOURCE_STATE_PROVIDERS: ResourceStateProvider[] = RESOURCES.flatMap(({id}) => {
+  const {state}: ResourceBehavior = RESOURCE_BEHAVIORS[id]
+  return state && !ROLLBACK_ONLY_STATE.has(id) ? [state] : []
+})
 
 export function getResourceStateProvider(resource: string): ResourceStateProvider {
   const provider = RESOURCE_STATE_PROVIDERS.find((candidate) => candidate.resource === resource)

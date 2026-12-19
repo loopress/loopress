@@ -12,16 +12,28 @@ describe('resource state providers', () => {
     ).toMatchInlineSnapshot(`
       [
         {
-          "dirKind": "snippet",
-          "fileExtension": undefined,
-          "resource": "snippet",
-          "title": "Snippets",
+          "dirKind": "cpt",
+          "fileExtension": ".json",
+          "resource": "cpt",
+          "title": "Post types",
         },
         {
-          "dirKind": "form",
+          "dirKind": "taxonomy",
           "fileExtension": ".json",
-          "resource": "form",
-          "title": "Forms",
+          "resource": "taxonomy",
+          "title": "Taxonomies",
+        },
+        {
+          "dirKind": "meta",
+          "fileExtension": ".json",
+          "resource": "meta",
+          "title": "Post meta",
+        },
+        {
+          "dirKind": "role",
+          "fileExtension": ".json",
+          "resource": "role",
+          "title": "Roles",
         },
         {
           "dirKind": "acf",
@@ -48,6 +60,18 @@ describe('resource state providers', () => {
           "title": "Dynamic blocks",
         },
         {
+          "dirKind": "form",
+          "fileExtension": ".json",
+          "resource": "form",
+          "title": "Forms",
+        },
+        {
+          "dirKind": "pattern",
+          "fileExtension": ".html",
+          "resource": "pattern",
+          "title": "Patterns",
+        },
+        {
           "dirKind": "template",
           "fileExtension": ".html",
           "resource": "template",
@@ -58,6 +82,12 @@ describe('resource state providers', () => {
           "fileExtension": ".html",
           "resource": "part",
           "title": "Template parts",
+        },
+        {
+          "dirKind": "theme-style",
+          "fileExtension": ".json",
+          "resource": "theme-style",
+          "title": "Theme styles",
         },
         {
           "dirKind": "page",
@@ -72,46 +102,16 @@ describe('resource state providers', () => {
           "title": "Menus",
         },
         {
-          "dirKind": "cpt",
-          "fileExtension": ".json",
-          "resource": "cpt",
-          "title": "Post types",
-        },
-        {
-          "dirKind": "taxonomy",
-          "fileExtension": ".json",
-          "resource": "taxonomy",
-          "title": "Taxonomies",
-        },
-        {
-          "dirKind": "meta",
-          "fileExtension": ".json",
-          "resource": "meta",
-          "title": "Post meta",
-        },
-        {
-          "dirKind": "role",
-          "fileExtension": ".json",
-          "resource": "role",
-          "title": "Roles",
-        },
-        {
-          "dirKind": "pattern",
-          "fileExtension": ".html",
-          "resource": "pattern",
-          "title": "Patterns",
-        },
-        {
           "dirKind": "option",
           "fileExtension": ".json",
           "resource": "option",
           "title": "Options",
         },
         {
-          "dirKind": "theme-style",
-          "fileExtension": ".json",
-          "resource": "theme-style",
-          "title": "Theme styles",
+          "dirKind": "snippet",
+          "fileExtension": undefined,
+          "resource": "snippet",
+          "title": "Snippets",
         },
       ]
     `)

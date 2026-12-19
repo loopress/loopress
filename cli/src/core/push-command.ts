@@ -821,8 +821,7 @@ export abstract class PushCommand extends LoopressCommand {
   }
 
   private async refreshLastSeen(provider: ResourceStateProvider, state: ResourceState): Promise<void> {
-    // A menu's state keys are `menu/<slug>`, a pull matches its files by the bare slug.
-    const keys = state.keys().map((key) => (provider.resource === 'menu' && key.startsWith('menu/') ? key.slice('menu/'.length) : key)).toArray()
+    const keys = state.keys().map((key) => provider.lastSeenKey?.(key) ?? key).toArray()
     await writeLastSeen(resolve(process.cwd(), this.rootDir), provider.resource, this.siteConfig.name, {keys, state})
   }
 

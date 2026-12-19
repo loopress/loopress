@@ -5,24 +5,9 @@ import prettier from 'eslint-config-prettier'
 import {defineConfig, globalIgnores, includeIgnoreFile} from 'eslint/config'
 import {fileURLToPath} from 'node:url'
 
-import {boundaryZones} from './eslint.boundaries.mjs'
+import {boundariesConfig} from './eslint.boundaries.mjs'
 
 const gitignorePath = fileURLToPath(new URL('.gitignore', import.meta.url))
-
-// The files that are the cloud by nature, exempt from the one-cloud-module rule.
-const CLOUD_EXCEPTIONS = ['src/adapters/cloud/cloud.ts', 'src/commands/plugin/audit.ts', 'src/commands/project/link.ts', 'src/hooks/prerun.ts', 'src/hooks/finally.ts']
-
-// The import rules of every source file: the descriptors are pure data, then the folder boundaries.
-const sourceZones = [
-  // The list of resources and their descriptors are pure data: loading them loads no
-  // behavior (state, validation, rollback), so no module they reach can import them back.
-  {
-    from: ['./src/commands/**', './src/config/**', './src/core/**', './src/hooks/**', './src/adapters/**', './src/ports/**', './src/render/**', './src/utils/**', './src/resources/!(index|descriptor).ts', './src/resources/*/!(descriptor).ts'],
-    message: 'A descriptor is pure data: import other descriptors and types from src/types/ only.',
-    target: ['./src/resources/index.ts', './src/resources/descriptor.ts', './src/resources/*/descriptor.ts'],
-  },
-  ...boundaryZones,
-]
 
 export default defineConfig([
   includeIgnoreFile(gitignorePath),
@@ -135,31 +120,8 @@ export default defineConfig([
       'unicorn/require-array-sort-compare': 'error',
     },
   },
-  {
-    // The cloud is an adapter reached through one module (principles 3 and 8): adapters/cloud/cloud.ts for a
-    // report sent after a command's own work, plus the few places that are the cloud by nature.
-    files: ['src/**/*.ts'],
-    ignores: CLOUD_EXCEPTIONS,
-    rules: {
-      'import-x/no-restricted-paths': [
-        'error',
-        {
-          zones: [
-            ...['account-token', 'api-client', 'cloud-budget', 'unlinked-report', 'telemetry-consent', 'sentry'].map((name) => ({
-              from: `./src/adapters/cloud/${name}.ts`,
-              message: 'Reach the cloud through adapters/cloud/cloud.ts (sendCloudReport), see eslint.config.mjs.',
-              target: './src/**/*.ts',
-            })),
-            ...sourceZones,
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: CLOUD_EXCEPTIONS,
-    rules: {'import-x/no-restricted-paths': ['error', {zones: sourceZones}]},
-  },
+  // The folder boundaries and the one cloud facade (principles 3 and 8), see cli/ARCHITECTURE.md.
+  boundariesConfig,
   // Reviewed exceptions. No eslint-disable comment in the code: a rule that does not fit some
   // code is turned off here, for the fewest files, saying why.
   {

@@ -1,64 +1,94 @@
-// The folder boundaries of cli/src (cli/ARCHITECTURE.md) as `import-x/no-restricted-paths` zones,
-// one per forbidden (folder, folder) pair. Used by eslint.config.mjs, so `pnpm lint` enforces it.
-import {readdirSync} from 'node:fs'
+// The folder boundaries of cli/src (cli/ARCHITECTURE.md), checked by eslint-plugin-boundaries.
+// Used by eslint.config.mjs, so `pnpm lint` enforces it.
+import boundaries from 'eslint-plugin-boundaries'
+import {fileURLToPath} from 'node:url'
 
-// Each folder of src/. A file in none of them (commands/, config/, hooks/) is free.
-const GROUPS = {
-  // The registry of descriptors: pure data, imports nothing but descriptors.
-  registry: ['src/resources/index.[t]s', 'src/resources/descriptor.[t]s', 'src/resources/*/descriptor.ts'],
-  // One folder per resource, and the domain helpers shared by a core factory and its resources.
-  resources: ['src/resources/!(index|descriptor|behaviors).ts', 'src/resources/*/!(descriptor).ts'],
+// Each kind of file in src/, as file descriptors. A file can match several: its kind is the first
+// one in this list, so the most specific comes first. (No `!(name)` globs: picomatch's capture mode
+// matches them unreliably.) `boundaries/no-unknown-files` fails on a file that matches none.
+const FILES = [
+  // The registry of descriptors: pure data, loading it loads no behavior.
+  {category: 'registry', pattern: ['src/resources/index.ts', 'src/resources/descriptor.ts', 'src/resources/*/descriptor.ts']},
+  // The per-resource switches dispatch over every resource, so they sit with core, above resources/.
+  {category: 'core', pattern: 'src/resources/behaviors.ts'},
+  // One folder per resource, captured by id: a resource never imports another one.
+  {capture: ['id'], category: 'resource', pattern: 'src/resources/*/*.ts'},
+  // The domain helpers shared by a core factory and its resources.
+  {category: 'resource-shared', pattern: 'src/resources/*.ts'},
   // The pure plans and the state comparison they work on.
-  plan: ['src/core/*-plan.ts', 'src/core/diff-state.[t]s'],
-  // The generic use cases: the command factories and the apply steps. The per-resource switches
-  // (resources/behaviors.ts) dispatch over every resource, so they sit here, above resources/.
-  core: ['src/core/!(*-plan|diff-state).ts', 'src/resources/behaviors.[t]s'],
-  ports: ['src/ports/*.ts'],
-  cloud: ['src/adapters/cloud/*.ts'],
-  adapters: ['src/adapters/!(cloud)/*.ts'],
-  render: ['src/render/*.ts'],
-  utils: ['src/utils/*.ts'],
-  types: ['src/types/*.ts'],
-}
+  {category: 'plan', pattern: ['src/core/*-plan.ts', 'src/core/diff-state.ts']},
+  {category: 'core', pattern: 'src/core/*.ts'},
+  {category: 'ports', pattern: 'src/ports/*.ts'},
+  // The one module through which a command reaches the cloud, under the cloud budget.
+  {category: 'cloud-facade', pattern: 'src/adapters/cloud/cloud.ts'},
+  {category: 'cloud', pattern: 'src/adapters/cloud/*.ts'},
+  {category: 'adapters', pattern: 'src/adapters/*/*.ts'},
+  {category: 'render', pattern: 'src/render/*.ts'},
+  {category: 'utils', pattern: 'src/utils/*.ts'},
+  {category: 'types', pattern: 'src/types/*.ts'},
+  // The machine config and the account token: read from every layer.
+  {category: 'config', pattern: 'src/config/*.ts'},
+  // The commands and hooks that exist for the cloud: they may fail when the API is down.
+  {category: 'cloud-client', pattern: ['src/commands/plugin/audit.ts', 'src/commands/project/link.ts', 'src/hooks/prerun.ts', 'src/hooks/finally.ts']},
+  // The edge: free, but the cloud only through the facade.
+  {category: 'edge', pattern: ['src/*.ts', 'src/hooks/*.ts', 'src/commands/**/*.ts']},
+]
 
-// What each folder may import, besides itself. Every folder may import the registry (pure data).
-// `cloud-facade`: adapters/cloud/cloud.ts only, where every call runs under withCloudBudget.
+const RESOURCES = ['resource', 'resource-shared']
+const EVERYTHING_BUT_THE_CLOUD = ['registry', 'core', ...RESOURCES, 'plan', 'ports', 'cloud-facade', 'adapters', 'render', 'utils', 'types', 'config', 'edge']
+
+// What each kind may import, besides itself. Every kind may import the registry (pure data) and
+// the machine config.
 const ALLOWED = {
   registry: ['types'],
-  resources: ['registry', 'core', 'plan', 'ports', 'adapters', 'render', 'utils', 'types'],
-  plan: ['registry', 'utils', 'types'],
-  core: ['registry', 'plan', 'resources', 'ports', 'adapters', 'render', 'utils', 'types', 'cloud-facade'],
-  ports: ['registry', 'plan', 'adapters', 'utils', 'types'],
-  cloud: ['registry', 'adapters', 'render', 'utils', 'types'],
-  adapters: ['registry', 'plan', 'ports', 'render', 'utils', 'types'],
-  render: ['registry', 'utils'],
-  utils: ['registry', 'types'],
-  types: ['registry', 'utils'],
+  'resource-shared': ['resource', 'core', 'plan', 'ports', 'adapters', 'render', 'utils', 'types'],
+  plan: ['utils', 'types'],
+  core: [...RESOURCES, 'plan', 'ports', 'adapters', 'render', 'utils', 'types', 'cloud-facade'],
+  ports: ['plan', 'adapters', 'utils', 'types'],
+  'cloud-facade': ['cloud', 'adapters', 'render', 'utils', 'types'],
+  cloud: ['adapters', 'render', 'utils', 'types'],
+  adapters: ['plan', 'ports', 'render', 'utils', 'types'],
+  render: ['utils'],
+  utils: ['types'],
+  types: ['utils'],
+  'cloud-client': [...EVERYTHING_BUT_THE_CLOUD, 'cloud', 'cloud-client'],
+  config: EVERYTHING_BUT_THE_CLOUD,
+  // A command may reuse a cloud command (`project config` runs `project link`).
+  edge: [...EVERYTHING_BUT_THE_CLOUD, 'cloud-client'],
 }
 
-const forbidden = (target, allowed) =>
-  Object.entries(GROUPS)
-    .filter(([group]) => group !== target && !allowed.includes(group))
-    .map(([group, files]) => {
-      const message = `Folder boundary [${target} -> ${group}], see cli/ARCHITECTURE.md.`
-      // `except` needs a single directory in `from`, its paths relative to it.
-      if (group === 'cloud' && allowed.includes('cloud-facade')) {
-        return {except: ['./cloud.ts'], from: 'src/adapters/cloud', message, target: GROUPS[target]}
-      }
+// A file's kind is its first category (see FILES).
+const kind = (kinds) => ({categories: {atIndex: {index: 0, matches: kinds}}})
+const allow = (from, to) => ({allow: {to: {file: kind(to)}}, from: {file: kind([from])}})
 
-      return {from: files, message, target: GROUPS[target]}
-    })
-
-// A resource never imports another one.
-const RESOURCE_DIRS = readdirSync(new URL('src/resources', import.meta.url), {withFileTypes: true})
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name)
-
-export const boundaryZones = [
-  ...Object.entries(ALLOWED).flatMap(([target, allowed]) => forbidden(target, allowed)),
-  ...RESOURCE_DIRS.map((id) => ({
-    from: RESOURCE_DIRS.filter((other) => other !== id).map((other) => `src/resources/${other}`),
-    message: 'A resource never imports another one, see cli/ARCHITECTURE.md.',
-    target: `src/resources/${id}`,
-  })),
-]
+export const boundariesConfig = {
+  files: ['src/**/*.ts'],
+  plugins: {boundaries},
+  rules: {
+    'boundaries/dependencies': [
+      'error',
+      {
+        default: 'disallow',
+        message: 'Folder boundary [{{ from.file.categories.[0] }} -> {{ to.file.categories.[0] }}], see cli/ARCHITECTURE.md.',
+        policies: [
+          // cloud/ modules never import each other: only the facade combines them.
+          ...Object.entries(ALLOWED).map(([from, to]) => allow(from, [...(from === 'cloud' ? [] : [from]), 'registry', 'config', ...to])),
+          // A resource imports its own folder, never another resource's.
+          {
+            allow: {to: {file: {...kind(['resource']), captured: {id: '{{ from.file.captured.id }}'}}}},
+            from: {file: kind(['resource'])},
+          },
+          allow('resource', ['registry', 'config', 'resource-shared', 'core', 'plan', 'ports', 'adapters', 'render', 'utils', 'types']),
+        ],
+      },
+    ],
+    // Every file of src/ is one of the kinds above.
+    'boundaries/no-unknown-files': 'error',
+  },
+  settings: {
+    'boundaries/files': FILES,
+    'boundaries/legacy-templates': false,
+    'boundaries/root-path': fileURLToPath(new URL('.', import.meta.url)),
+    'import/resolver': {typescript: {alwaysTryTypes: true}},
+  },
+}

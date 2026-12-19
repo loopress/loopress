@@ -7,6 +7,7 @@ import pMap from 'p-map'
 
 import type {PlannedFile, PullPlan} from '../../core/pull-plan.js'
 
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {writeLastSeen} from '../../adapters/state/last-seen.js'
 import {LoopressCommand} from '../../core/base.js'
 import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, parseAppConfig} from '../../resources/app/manifest.js'
@@ -51,7 +52,7 @@ export default class Pull extends LoopressCommand {
   async run(): Promise<PullResult> {
     const {args} = await this.parse(Pull)
     const {url} = this.siteConfig
-    const path = this.resolveAppsPath(args.path)
+    const path = resolveResourceDir('app', this.localConfig, args.path)
 
     this.log(`Pulling apps from ${url}`)
     this.log(`Apps path: ${path}`)
