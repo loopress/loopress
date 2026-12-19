@@ -14,7 +14,7 @@ function humanBytes(bytes: number): string {
     return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
-// Read-only view of the single-page apps deployed to this site, same lane as the REST routes
+// Read-only view of the single-page apps pushed to this site, same lane as the REST routes
 // section: the CLI (`lps app push`) is the source of truth, this panel just reports what landed.
 export function AppsPanel() {
     const query = useQuery<RemoteApp[]>({
@@ -32,9 +32,9 @@ export function AppsPanel() {
             onRetry={() => void query.refetch()}
             isEmpty={apps.length === 0}
             errorText={__('Failed to load apps.', 'loopress')}
-            empty={createInterpolateElement(__('No apps deployed yet. Push a built bundle with <code>lps app push</code>.', 'loopress'), { code: <code /> })}
+            empty={createInterpolateElement(__('No apps pushed yet. Push a built bundle with <code>lps app push</code>.', 'loopress'), { code: <code /> })}
         >
-            <Table columns={[__('App', 'loopress'), __('Build', 'loopress'), __('Files', 'loopress'), __('Deployed', 'loopress')]}>
+            <Table columns={[__('App', 'loopress'), __('Build', 'loopress'), __('Files', 'loopress'), __('Pushed', 'loopress')]}>
                 {apps.map((app) => {
                     const shortcode = `[loopress_app name="${app.name}"]`;
                     return (

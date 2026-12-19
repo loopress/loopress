@@ -62,7 +62,7 @@ describe('SiteReportSettings', () => {
         render(<SiteReportSettings />, { wrapper });
         await paste();
 
-        expect(await screen.findByText(/Token saved, but the Loopress console could not be reached/)).toBeInTheDocument();
+        expect(await screen.findByText(/Environment token saved, but the Loopress console could not be reached/)).toBeInTheDocument();
     });
 
     test('a rejected token shows the api message', async () => {
@@ -83,7 +83,7 @@ describe('SiteReportSettings', () => {
 
         render(<SiteReportSettings />, { wrapper });
 
-        expect(await screen.findByText(/This token was connected from https:\/\/prod.example.com/)).toBeInTheDocument();
+        expect(await screen.findByText(/This environment token was connected from https:\/\/prod.example.com/)).toBeInTheDocument();
     });
 
     test('disconnect clears it', async () => {

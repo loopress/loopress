@@ -50,7 +50,7 @@ describe('Overview', () => {
 
         expect(screen.getByText('lps acf push')).toBeInTheDocument();
         expect(screen.getAllByText('by Site Admin (CI)').length).toBeGreaterThan(0);
-        expect(screen.getByText('In sync')).toBeInTheDocument();
+        expect(screen.getByText('Unchanged')).toBeInTheDocument();
         expect(screen.getByText('Not tracked')).toHaveAttribute('title', NOT_TRACKED);
         expect(screen.getByText('lps acf rollback')).toBeInTheDocument();
         expect(screen.getByText('lps option rollback')).toBeInTheDocument();

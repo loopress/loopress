@@ -22,7 +22,7 @@ export default function LightApp() {
         <AppShell edition="Light" tabs={TABS} activeTab={activeTab}>
             <p style={{ maxWidth: 600, fontSize: 13, marginTop: 0 }}>
                 {createInterpolateElement(
-                    __("Loopress Light syncs this site's ACF field groups, menus, WPForms forms, and the post types, taxonomies, post meta keys and roles declared in your project, all listed in the Config tab, and the <a>options</a> your project tracks, with the Loopress CLI, so all of it can live in Git: history, diffs, code review, rollbacks, and moves between environments.", 'loopress'),
+                    __("Loopress Light pushes and pulls this site's ACF field groups, menus, WPForms forms, and the post types, taxonomies, post meta keys and roles declared in your project, all listed in the Config tab, and the <a>options</a> your project tracks, with the Loopress CLI, so all of it can live in Git: history, diffs, code review, rollbacks, and moves between environments.", 'loopress'),
                     { a: <a href="https://docs.loopress.dev/options/" target="_blank" rel="noreferrer" /> },
                 )}
             </p>
@@ -34,7 +34,7 @@ export default function LightApp() {
             </div>
 
             <p style={{ color: MUTED, fontSize: 13, marginTop: 32 }}>
-                {__('Loopress Full adds hooks, REST routes, dynamic blocks, single-page apps, static pages, block templates and patterns, snippets and Composer packages, free, from loopress.dev instead of wordpress.org.', 'loopress')}{' '}
+                {__('Loopress Full adds hooks, REST routes, dynamic blocks, single-page apps, coded pages, block templates and patterns, snippets and Composer packages, free, from loopress.dev instead of wordpress.org.', 'loopress')}{' '}
                 <Button variant="link" href="https://docs.loopress.dev/wordpress-plugin/" target="_blank" rel="noreferrer">
                     {__('Get Loopress Full', 'loopress')}
                 </Button>
