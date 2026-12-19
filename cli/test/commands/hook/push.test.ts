@@ -327,6 +327,25 @@ describe('hook push', () => {
       expect(result).toEqual({pruned: [], pushed: [], status: 'success'})
     })
 
+    it('sends a file edited after the site was compared, planning from the content it sends', async () => {
+      const php = (name: string) => `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${name} {}\n`
+      writeFileSync(join(dir, 'a.php'), php('A1'))
+      const {cmd, get, post} = make([dir])
+      get.mockResolvedValue([{content: php('A1'), filename: 'a'}])
+      const compare = Object.getPrototypeOf(Object.getPrototypeOf(cmd)) as {compareBeforePush: (...args: unknown[]) => Promise<void>}
+      const original = compare.compareBeforePush
+      vi.spyOn(cmd as unknown as typeof compare, 'compareBeforePush').mockImplementation(async function (this: unknown, ...args: unknown[]) {
+        await original.apply(this, args)
+        writeFileSync(join(dir, 'a.php'), php('A2'))
+      })
+      post.mockResolvedValue({files: [{filename: 'a'}], pruned: []})
+
+      await cmd.run()
+
+      const sent = expect.objectContaining({content: php('A2'), filename: 'a'})
+      expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({files: [sent]}))
+    })
+
     it('stops before any write when the remote state cannot be read', async () => {
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
       const {cmd, get, post} = make([dir])
@@ -362,6 +381,19 @@ describe('hook push', () => {
       post.mockRejectedValue(new Error('boom'))
 
       await expect(cmd.run()).rejects.toThrow('Push failed, nothing was changed on https://acme.com: boom')
+    })
+
+    it('saves no snapshot and reports no partial push when the site refuses the batch', async () => {
+      writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
+      const {cmd, get, logs, post} = make([dir])
+      get.mockResolvedValue([])
+      post.mockRejectedValue(new Error('boom'))
+
+      await expect(cmd.run()).rejects.toThrow('Push failed, nothing was changed on https://acme.com: boom')
+
+      // Read before the push only: no after-push read for a snapshot.
+      expect(get.mock.calls.map(([path]) => String(path))).toEqual(['loopress/v1/hook-files', 'loopress/v1/snapshots?resource=hook', 'loopress/v1/hook-files'])
+      expect(logs.warn).not.toHaveBeenCalledWith(expect.stringContaining('stopped partway'))
     })
 
     it('does not push anything on a dry run, and reports dry-run status', async () => {
