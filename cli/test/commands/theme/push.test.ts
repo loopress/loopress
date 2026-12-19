@@ -64,6 +64,16 @@ describe('theme push', () => {
     ])
   })
 
+  it('forwards --overwrite to every step, not implied by --yes', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const {cmd} = makePush({argv: ['--overwrite'], dryRun: true, yes: true})
+    ;(cmd as unknown as {overwrite: boolean}).overwrite = true
+
+    await cmd.run()
+
+    for (const [, argv] of vi.mocked(fakeOclifConfig.runCommand).mock.calls) expect(argv).toContain('--overwrite')
+  })
+
   it('skips Global Styles with a note when none is tracked for the active theme', async () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
     stylesNote.mockResolvedValue('no file for the active theme "astra", skipped')
