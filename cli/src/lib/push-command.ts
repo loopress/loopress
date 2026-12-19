@@ -178,8 +178,7 @@ export abstract class PushCommand extends LoopressCommand {
     writes: () => Promise<void>,
   ): Promise<void> {
     const apply: ActiveApply = {changes: options.changes, failed: [], refused: [], skipped: [], written: []}
-    const removed = (options.changes ?? []).filter((change) => change.status === 'removed').map((change) => change.id)
-    if (!this.dryRun && removed.length > 0) this.log(`Removing what the project no longer has: ${removed.join(', ')}`)
+    this.logRemovals(options.changes)
     this.activeApply = apply
     this.restorePoint = undefined
     // A step that throws between the writes (an unreadable locations file) still leaves what was
@@ -792,6 +791,12 @@ export abstract class PushCommand extends LoopressCommand {
 
     this.warn(message)
     if (!(await confirm({default: false, message: 'Overwrite those changes?'}))) this.error('Aborted.')
+  }
+
+  // applyPush lists the plan's removals before any write (rule 6), not on a dry run.
+  private logRemovals(changes: PushChange[] = []): void {
+    const removed = changes.filter((change) => change.status === 'removed').map((change) => change.id)
+    if (!this.dryRun && removed.length > 0) this.log(`Removing what the project no longer has: ${removed.join(', ')}`)
   }
 
   // The plugin inventory of a landed `plugin:push` (a full `lps push` runs it as a step), read from
