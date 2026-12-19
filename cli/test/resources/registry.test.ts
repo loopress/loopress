@@ -57,7 +57,8 @@ describe.each(cases)('%s descriptor', (id, resource, behavior) => {
   it.runIf(resource.directory)('resolves its directory from the default and from loopress.json', () => {
     const kind = id as ResourceDirKind
     expect(RESOURCE_DIR_DEFAULTS).toHaveProperty(id, resource.directory?.default)
-    expect(resolveResourceDir(kind, {})).toBe(resource.directory?.default)
+    // join(): `theme/templates` resolves to `theme\\templates` on Windows.
+    expect(resolveResourceDir(kind, {})).toBe(join(resource.directory?.default ?? ''))
     expect(resolveResourceDir(kind, {[resource.directory?.configKey ?? '']: 'custom'})).toBe('custom')
   })
 
