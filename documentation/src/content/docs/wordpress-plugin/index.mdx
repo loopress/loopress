@@ -172,7 +172,7 @@ Every successful `lps <resource> push` (not a dry run) tells the plugin it happe
 
 The last 50 pushes are kept. Before the first push, the tab shows how to connect the CLI, from installing it to a first `lps pull`, with this site's URL ready to copy.
 
-Once a resource has been pushed to a site, its own WordPress screens (ACF field groups, post types and taxonomies, **Appearance → Menus**, WPForms, Code Snippets or WPCode) show a **Managed by Loopress** notice: changes made there are overwritten by the next push, so make them in the repository instead.
+Once a resource has been pushed to a site, its own WordPress screens (ACF field groups, post types and taxonomies, **Appearance → Menus**, WPForms, Code Snippets or WPCode) show a notice saying the developer deploys that screen's settings from the site's code: a change made there to an existing item is shown to them at their next deployment, which stops until they decide to keep it or replace it. An item deleted there is recreated by the next deployment.
 
 A CLI older than this feature simply doesn't report its pushes; the rest of the plugin works the same.
 
