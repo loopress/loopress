@@ -53,14 +53,16 @@ export default class Push extends PushCommand {
     }),
   }
 
+  // The site's snippet at each sidecar id, read by planRefusals: its revision, or the read's error.
+  // IDs created by this push, with the name each was created under.
+  private readonly createdNames = new Map<number, string>()
+
   // True when the environment has no earlier snapshot: a sidecar id can then come from another
   // site (same WordPress post ids), so it is checked against the site's snippet at that id.
   private idsUnverified = false
 
   // No snippets directory at all: the run only reports, see `loadSnippets`.
   private noDirectory = false
-
-  // The site's snippet at each sidecar id, read by planRefusals: its revision, or the read's error.
   private readonly siteRevisions = new Map<Snippet, {error?: Error; revision?: string | undefined}>()
   // Local files that could not be read: their snippets are unknown, so nothing is pruned.
   private skippedFiles = 0
@@ -107,7 +109,7 @@ export default class Push extends PushCommand {
       const keep = new Set<number>(loaded.flatMap((snippet) => (snippet.id === undefined ? [] : [snippet.id])))
       for (const snippet of pushed) if (snippet.id !== undefined) keep.add(snippet.id)
       pruned = flags.prune ? await this.pruneRemote(path, keep, loaded.length) : []
-      if (pruned.length > 0) this.countPush(pruned.length)
+      if (this.dryRun && pruned.length > 0) this.countPush(pruned.length)
       if (!flags.prune) await this.reportSiteOnly(path, keep)
     })
 
@@ -265,6 +267,8 @@ export default class Push extends PushCommand {
     // One DELETE at a time: a failure stops the run with the rest untouched.
     const done = await pMap(orphans, async (orphan) => {
       await this.wp.delete(`${SNIPPETS_ENDPOINT}/${orphan.id}`)
+      // Counted as it happens: a later failure still leaves this deletion in the report and the snapshot.
+      this.countPush(1)
       return orphan
     }, {concurrency: 1})
 
@@ -292,6 +296,11 @@ export default class Push extends PushCommand {
       if (snippet.id !== undefined) {
         const site = this.siteRevisions.get(snippet)
         if (site?.error !== undefined) throw site.error
+        const createdName = this.createdNames.get(snippet.id)
+        if (createdName !== undefined && this.idsUnverified && createdName !== snippet.name) {
+          throw new Error(`snippet ${snippet.id} was created earlier in this push as "${createdName}"`)
+        }
+
         const {revision} = site ?? {}
         if (revision !== undefined) putPayload = {...payload, expectedRevision: revision}
       }
@@ -310,6 +319,7 @@ export default class Push extends PushCommand {
       if (created) {
         const createdSnippet = normalizeSnippet(body)
         id = createdSnippet.id
+        this.createdNames.set(createdSnippet.id, createdSnippet.name)
         await this.ensureCanonicalFilename(snippet, createdSnippet.id, createdSnippet.name)
       } else if (id !== undefined) {
         await this.ensureCanonicalFilename(snippet, id, snippet.name)

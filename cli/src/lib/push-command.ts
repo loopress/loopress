@@ -580,7 +580,10 @@ export abstract class PushCommand extends LoopressCommand {
       const {unchanged, write} = splitUnchanged(planned, batch.id, apply.changes ?? this.previewChanges)
       apply.skipped.push(...leftOut(planned, write, batch.id))
       if (unchanged > 0 && batch.plural !== undefined) this.log(`${batch.plural}: ${unchanged} unchanged`)
-      this.countPush(write.length, unchanged)
+      const changes = apply.changes ?? this.previewChanges
+      // A kept item the plan sees as changed is written too (an alwaysWrite one, e.g. `home`).
+      const keptChanged = items.filter((item) => kept(item) && !refused.has(batch.id(item)) && changes.some((change) => change.id === batch.id(item) && change.status !== 'unchanged')).length
+      this.countPush(write.length + keptChanged, unchanged)
       const toWrite = new Set(write)
       items = items.filter((item) => kept(item) || toWrite.has(item))
     }

@@ -153,6 +153,12 @@ export default class Push extends PushCommand {
       // this existed. Kept out of the POST fallback body (`postPayload`): it is a precondition
       // on an existing resource, meaningless (and never persisted) on a freshly created one.
       const current = id === null ? undefined : await this.currentForm(id)
+      // The form read for the write is the one overwritten: an id whose form is titled differently
+      // (created since planning, or from another site) is refused unless --overwrite.
+      if (current !== undefined && this.idsUnverified && !this.overwrite && getFormTitle(current) !== title) {
+        throw new Error(`form ${id} on this site is "${getFormTitle(current)}", not "${title}": the id may come from another site. Pass --overwrite to replace it anyway.`)
+      }
+
       const expectedRevision = current?.revision
       const putPayload = expectedRevision === undefined ? payload : {...payload, expectedRevision}
 
