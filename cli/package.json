@@ -45,6 +45,7 @@
     "eslint": "^10.16.0",
     "eslint-config-oclif": "^7.1.11",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-boundaries": "^7.4.5",
     "json-schema-to-typescript": "^16.0.0",
     "oclif": "^6.0.19",
     "prettier": "3.10.2",

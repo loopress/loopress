@@ -59,8 +59,11 @@ Dependencies point inward: the plans are pure, input and output sit at the edge.
   `commands/project/link.ts` and the `prerun`/`finally` hooks import the rest of `adapters/cloud/`.
 - No import cycle through `resources/`.
 
-`pnpm lint` enforces all of it: the zones are built in `eslint.boundaries.mjs` from folder globs and
-used by `eslint.config.mjs`. A new file in one of these folders is covered without editing them.
+`pnpm lint` enforces all of it with `eslint-plugin-boundaries`: `eslint.boundaries.mjs` gives each
+file of `src/` its kind (the first glob that matches) and lists what each kind may import, every
+other import fails. A new file in one of these folders is covered without editing it, a file in a
+new folder fails `boundaries/no-unknown-files` until it gets a kind. `config/` (the machine config
+and the account token) may be imported from every folder.
 
 `core/` and `resources/` call the WordPress client and the file adapters directly, on purpose:
 there is one site backend, an interface in front of it would have one implementation. `ports/`
