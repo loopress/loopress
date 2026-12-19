@@ -236,7 +236,7 @@ $ lps plugin status --env staging`,
     {
       stage: "Ship", when: "Wednesday 9:00", site: "shop",
       ask: "Staging ran the new version for a day, all good.",
-      body: "Install the lockfile on staging, then push the same lockfile to production: Composer installs the versions you reviewed on the site, no SSH.",
+      body: "Install the lockfile on staging, then push the same lockfile to production: Composer installs the versions you reviewed on the site, no SSH. Pin every entry to an exact version, a latest entry can resolve differently on each push.",
       code: `$ lps plugin push --env staging
 $ lps plugin push --env production`,
       note: "same plugins, same versions, everywhere.",
@@ -482,7 +482,7 @@ $ lps theme pull --env production`,
             <p class="limit-title">What it can't catch.</p>
             <p>
               Fatal errors that are not exceptions, like memory exhaustion or a method declared twice,
-              still stop the request. Test on staging first: then <code class="mono">lps push --env production</code> ships the same commit.
+              still stop the request. Test on staging first: then <code class="mono">lps push --env production</code> ships the same files from your checkout.
             </p>
           </div>
           <p class="mt-10"><a href="https://docs.loopress.dev/safety/" class="mono underline">Safe by default, the details →</a></p>

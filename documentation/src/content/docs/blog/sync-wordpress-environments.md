@@ -80,9 +80,11 @@ Staging becomes where configuration is built and tested, production is where con
 
 ```bash
 lps diff --env staging --against production   # what's about to move
-lps pull --env staging                        # bring it down
-git add -A && git commit -m "Sync staging: case studies, footer menu"
-lps push --env production                     # move it
+lps pull --env staging \
+  && git add -A && git status                 # bring it down, see what changed
+git diff --staged                             # review it, stop here if it is wrong
+git commit -m "Sync staging: case studies, footer menu" \
+  && lps push --env production                # move it
 ```
 
 No dump, no search-replace on URLs, no content lost. And the next time someone asks what changed on production last Tuesday, the answer is a commit.
