@@ -9,6 +9,7 @@ import {listSnapshots, writeSnapshot} from '../../src/adapters/state/snapshot-st
 import {type ResourceState} from '../../src/core/diff-state.js'
 import {pushChanges, PushCommand} from '../../src/core/push-command.js'
 import {type ResourceStateProvider} from '../../src/core/resource-state.js'
+import {menuStateProvider} from '../../src/resources/menu/state.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
 
 vi.mock('../../src/utils/ci.js', () => ({isCi: () => Boolean(process.env.CI), isKnownCiProvider: () => true}))
@@ -661,10 +662,10 @@ describe('PushCommand', () => {
       expect(snapshot?.environment).toBe('test')
     })
 
-    it('writeAfterPushSnapshot records a menu by its bare slug, every other resource by its id', async () => {
+    it('writeAfterPushSnapshot records each item under its provider\'s last-seen key, else its id', async () => {
       const cmd = makeWithClient(false, SITE)
       const after = new Map<string, unknown>([['location/primary', {}], ['menu/main', {}]])
-      const menu = {...fakeProvider({remote: async () => after}), resource: 'menu'}
+      const menu: ResourceStateProvider = {...menuStateProvider, remote: async () => after}
       await cmd.testWriteAfterPushSnapshot(menu, rootDir, new Map())
       expect((await readLastSeen(rootDir, 'menu', 'test'))?.keys).toEqual(new Set(['location/primary', 'main']))
 
