@@ -90,12 +90,17 @@ resource id: a difference between resources is a field of its descriptor or of i
 3. `src/resources/<id>/`: its format, `state.ts` (a `ResourceStateProvider`), `validate.ts`,
    `rollback.ts`, then `behavior.ts` to collect them.
 4. `src/resources/behaviors.ts`: add its behavior to `RESOURCE_BEHAVIORS`. With a state, `lps diff`
-   and the push preview compare it from there (`RESOURCE_STATE_PROVIDERS` is derived).
-5. `src/commands/<id>/`: the command classes (`list.ts`, `pull.ts`, `push.ts`, `rm.ts`), its
+   and the push preview compare it from there (`RESOURCE_STATE_PROVIDERS` is derived). A state
+   kept only for its rollback (`plugin` and `composer` compare their lockfile) goes in
+   `ROLLBACK_ONLY_STATE` in `src/core/resource-state.ts`, or `lps diff` compares it too.
+5. With a directory: its `<id>Dir` key in the `loopress.json` schema (then `pnpm run schema:types`),
+   and its entries in `RESOURCE_DIR_DEFAULTS` and `CONFIG_KEY` in
+   `src/adapters/files/resource-dirs.ts`, read from its descriptor.
+6. `src/commands/<id>/`: the command classes (`list.ts`, `pull.ts`, `push.ts`, `rm.ts`), its
    directory from `resolveResourceDir('<id>', ...)`, and `diff.ts` / `rollback.ts` from the
    `core/` factories.
-6. If it is backed by a plugin: its capability in `src/adapters/wordpress/capabilities.ts`.
-7. `test/resources/registry.test.ts` checks the descriptor against the registry. Add its tests
+7. If it is backed by a plugin: its capability in `src/adapters/wordpress/capabilities.ts`.
+8. `test/resources/registry.test.ts` checks the descriptor against the registry. Add its tests
    under `test/resources/<id>/` and `test/commands/<id>/`, its MCP tools in `mcp/` (see
    `mcp/test/cli-parity.test.ts`), and its documentation page.
 

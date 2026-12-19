@@ -79,6 +79,13 @@ export const boundariesConfig = {
             from: {file: kind(['resource'])},
           },
           allow('resource', ['registry', 'config', 'resource-shared', 'core', 'plan', 'ports', 'adapters', 'render', 'utils', 'types']),
+          // Last, so it overrides the allowances above: no file of resources/<a>/, its descriptor
+          // included, imports a file of resources/<b>/, whatever the kind of either.
+          {
+            disallow: {to: {file: {captured: {id: '!{{ from.file.captured.id }}'}, categories: {anyOf: ['resource']}}}},
+            from: {file: {categories: {anyOf: ['resource']}}},
+            message: 'A resource never imports another one, see cli/ARCHITECTURE.md.',
+          },
         ],
       },
     ],
