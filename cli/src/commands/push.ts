@@ -11,8 +11,8 @@ import {PruneRefusedError} from '../lib/php-files-command.js'
 import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../lib/push-command.js'
 import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps, type Skip, unsupportedLine} from '../lib/push-site-steps.js'
 import {parseSelectionFlag, selectionFlags, selectResources} from '../lib/resource-selection.js'
+import {assertNoWpackagist} from '../resources/dependencies/composer.js'
 import {globalStylesSkipNote} from '../resources/theme-style/format.js'
-import {assertNoWpackagist} from '../utils/composer.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 
 // `result`: the step's own JSON result, e.g. a dry run's per-item `changes`.

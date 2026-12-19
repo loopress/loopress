@@ -10,7 +10,7 @@ import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 const forceFlag = z.boolean().optional().describe('Allow downgrades and take over plugins/themes installed outside Loopress')
 
 // The server-side Composer run triggered by `lps composer push` can legitimately run for
-// minutes (see cli's own SYNC_TIMEOUT_MS in utils/plugin-sync.ts); the default runLps timeout
+// minutes (see cli's own SYNC_TIMEOUT_MS in resources/dependencies/sync.ts); the default runLps timeout
 // would kill it long before that ceiling is reached.
 const COMPOSER_PUSH_TIMEOUT_MS = 620_000
 

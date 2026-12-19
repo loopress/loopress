@@ -14,7 +14,7 @@ import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
 const {requestPluginInfo} = vi.hoisted(() => ({requestPluginInfo: vi.fn()}))
-vi.mock('../../../src/utils/wporg.js', () => ({requestPluginInfo}))
+vi.mock('../../../src/resources/dependencies/wporg.js', () => ({requestPluginInfo}))
 vi.mock('../../../src/lib/interactive.js', () => ({confirmUninstall: vi.fn(async () => true)}))
 
 const SYNC_OK = {composerJson: '{}', composerLock: null, message: 'ok', output: 'Nothing to install', removed: []}

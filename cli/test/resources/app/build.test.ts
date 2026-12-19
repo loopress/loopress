@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {buildApp, detectPackageManager} from '../../src/lib/app-build.js'
+import {buildApp, detectPackageManager} from '../../../src/resources/app/build.js'
 
 describe('app-build', () => {
   let dir: string

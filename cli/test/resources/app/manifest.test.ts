@@ -11,7 +11,7 @@ import {
   isCommitted,
   loadAppManifest,
   parseAppConfig,
-} from '../../src/lib/app-manifest.js'
+} from '../../../src/resources/app/manifest.js'
 
 describe('app-manifest', () => {
   let dir: string

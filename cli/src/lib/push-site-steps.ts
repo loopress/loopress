@@ -1,6 +1,6 @@
 import type {LoopressLocalConfig} from '../utils/loopress-config.js'
 
-import {ACF, BLOCK, CPT, FORM, HOOK, MENU, META, OPTION, PAGE, PATTERN, pushTarget, ROLE, ROUTE, SNIPPET, TAXONOMY, THEME_STYLE} from '../resources/index.js'
+import {ACF, BLOCK, COMPOSER, CPT, FORM, HOOK, MENU, META, OPTION, PAGE, PATTERN, PLUGIN, pushTarget, RESOURCES, ROLE, ROUTE, SNIPPET, TAXONOMY, TEMPLATE} from '../resources/index.js'
 import {pinActive} from '../types/plugin.js'
 import {projectHasChildThemeFiles, projectUses, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from './capabilities.js'
@@ -28,34 +28,8 @@ const FULL_ONLY: Record<string, ResourceDirKind> = {[ROUTE.push.commandId]: ROUT
 // directory has nothing to push, so the step is skipped instead of running on an empty directory.
 const CORE_BACKED: Record<string, ResourceDirKind> = {[CPT.push.commandId]: CPT.id, [MENU.push.commandId]: MENU.id, [META.push.commandId]: META.id, [OPTION.push.commandId]: OPTION.id, [ROLE.push.commandId]: ROLE.id, [TAXONOMY.push.commandId]: TAXONOMY.id}
 
-// Dependency-ish order: code first (plugins, composer), then the ACF definitions content
-// relies on, then content itself.
-export const PUSH_TARGETS: PushTarget[] = [
-  {commandId: 'plugin:push', id: 'plugin', label: 'plugins'},
-  {commandId: 'composer:push', id: 'composer', label: 'composer'},
-  // Before ACF: a field group's location rule can target a Loopress post type or taxonomy.
-  pushTarget(CPT),
-  pushTarget(TAXONOMY),
-  pushTarget(META),
-  pushTarget(ROLE),
-  pushTarget(ACF),
-  pushTarget(ROUTE),
-  pushTarget(HOOK),
-  // Before templates and pages, which place them (`wp:loopress/<slug>`).
-  pushTarget(BLOCK),
-  pushTarget(FORM),
-  // Before templates and pages, which can reference them (`wp:pattern`).
-  pushTarget(PATTERN),
-  // Before pages: WordPress refuses a page whose `template` it doesn't know yet.
-  {commandId: 'theme:child:push', id: 'template', label: 'templates and parts'},
-  // Belong to whichever theme is active, so right after its templates. Theme versions stay out:
-  // installing or removing themes is `lps theme push`'s call.
-  pushTarget(THEME_STYLE),
-  pushTarget(PAGE),
-  pushTarget(MENU),
-  pushTarget(OPTION),
-  pushTarget(SNIPPET),
-]
+// The `lps push` steps, in push order (RESOURCES). `template` covers templates, parts and CSS.
+export const PUSH_TARGETS: PushTarget[] = RESOURCES.flatMap((resource) => pushTarget(resource))
 
 
 // What `lps push` checks about a site before pushing anything: shared with `lps content copy`,
@@ -70,8 +44,8 @@ export function siteSteps({capabilities, config, dryRun, hasComposerJson, plugin
 }): SiteStep[] {
   const notConfigured = {note: 'not configured, skipped', status: 'skipped'} as const
   const declaredPlugins = Object.keys(config.plugins ?? {})
-  if (!hasComposerJson) skips.set('composer:push', notConfigured)
-  if (declaredPlugins.length === 0) skips.set('plugin:push', notConfigured)
+  if (!hasComposerJson) skips.set(COMPOSER.push.commandId, notConfigured)
+  if (declaredPlugins.length === 0) skips.set(PLUGIN.push.commandId, notConfigured)
 
   // Installed and activated by this run's first step, before the steps that need them: a fresh
   // site (CI, a new staging) gets ACF from loopress.json and its field groups in one push.
@@ -80,7 +54,7 @@ export function siteSteps({capabilities, config, dryRun, hasComposerJson, plugin
   const missingDependencies = missingModule('dependencies', 'plugins and Composer', capabilities)
   const activatedByPush = pluginPushSelected && !missingDependencies ? declaredPlugins.filter((slug) => pinActive(config.plugins?.[slug])) : []
   return [
-    ...['plugin:push', 'composer:push'].map((commandId) => ({commandId, missing: missingDependencies, skipUnused: false, used: !skips.has(commandId)})),
+    ...[PLUGIN.push.commandId, COMPOSER.push.commandId].map((commandId) => ({commandId, missing: missingDependencies, skipUnused: false, used: !skips.has(commandId)})),
     ...Object.entries(PLUGIN_BACKED).map(([commandId, kind]) => {
       const missing = missingIntegration(kind, capabilities)
       // Not missing when one of the plugins that would provide it is activated earlier in the run.
@@ -93,7 +67,7 @@ export function siteSteps({capabilities, config, dryRun, hasComposerJson, plugin
     ...Object.entries(FULL_ONLY).map(([commandId, kind]) => ({commandId, missing: missingIntegration(kind, capabilities), skipUnused: true, used: projectUses(kind, config)})),
     ...Object.entries(CORE_BACKED).map(([commandId, kind]) => ({commandId, missing: undefined, skipUnused: true, used: projectUses(kind, config)})),
     // Without templates, parts or CSS, the step would only write an empty child theme.
-    {commandId: 'theme:child:push', missing: missingIntegration('template', capabilities), skipUnused: true, used: projectHasChildThemeFiles(config)},
+    {commandId: TEMPLATE.push.commandId, missing: missingIntegration(TEMPLATE.id, capabilities), skipUnused: true, used: projectHasChildThemeFiles(config)},
   ]
 }
 

@@ -2,9 +2,9 @@ import {describe, expect, it} from 'vitest'
 
 import type {InstalledPlugin, PluginManifest} from '../../src/types/plugin.js'
 
-import {planPlugins, planThemeVersions} from '../../src/lib/lockfile-rollback.js'
-import {diffPlugins} from '../../src/utils/plugins.js'
-import {diffThemes, type InstalledTheme} from '../../src/utils/themes.js'
+import {planPlugins, planThemeVersions} from '../../src/resources/dependencies/lockfile.js'
+import {diffPlugins} from '../../src/resources/dependencies/plugins.js'
+import {diffThemes, type InstalledTheme} from '../../src/resources/dependencies/themes.js'
 import {lockManaging} from '../helpers/composer-lock.js'
 
 const plugin = (slug: string, version: string, active = true, file = `${slug}/${slug}.php`): InstalledPlugin => ({active, file, name: slug, slug, version})

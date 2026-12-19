@@ -2,6 +2,8 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
 
+import type {ResourceDirKind} from '../utils/resource-dirs.js'
+
 import {errorMessage, isRecord} from './narrow.js'
 import {readdirTolerant} from './readdir-tolerant.js'
 
@@ -12,8 +14,12 @@ import {readdirTolerant} from './readdir-tolerant.js'
 export type Problem = {file: string; message: string}
 
 // A resource's part of `lps validate`: checks the files in `dir`, pushes what is wrong to
-// `problems`, returns how many files it checked.
-export type ResourceValidator = (dir: string, problems: Problem[]) => Promise<number>
+// `problems`, returns how many files it checked. `dirOf` resolves another directory it also owns
+// (template reads the parts with the templates).
+export type ResourceValidator = (dir: string, problems: Problem[], dirOf: (kind: ResourceDirKind) => string) => Promise<number>
+
+// The same for a resource kept in loopress.json (`localConfig`) or in root files under `cwd`.
+export type ConfigValidator = (localConfig: Record<string, unknown>, problems: Problem[], cwd: string) => Promise<number>
 
 export const JSON_OBJECT = z.record(z.string(), z.unknown())
 

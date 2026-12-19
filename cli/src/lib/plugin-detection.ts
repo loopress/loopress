@@ -5,7 +5,7 @@ const FULL_PLUGIN_PREFIX = 'loopress-full/'
 
 /**
  * Checks `wp/v2/plugins` directly rather than through `parseInstalledPlugins`
- * (`src/utils/plugins.ts`), which deliberately filters Loopress's own plugin slugs out of its
+ * (`src/resources/dependencies/plugins.ts`), which deliberately filters Loopress's own plugin slugs out of its
  * result so `plugin push` never tries to manage itself. This is the one place that needs to
  * see Loopress Full itself.
  */

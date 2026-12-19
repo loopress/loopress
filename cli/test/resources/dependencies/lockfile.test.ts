@@ -3,18 +3,18 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import ComposerRollback from '../../src/commands/composer/rollback.js'
-import PluginRollback from '../../src/commands/plugin/rollback.js'
-import ThemeVersionRollback from '../../src/commands/theme/version/rollback.js'
-import {type LoopressCommand} from '../../src/lib/base.js'
-import {lockedVersions} from '../../src/lib/lockfile-rollback.js'
-import {type CommandClass} from '../../src/lib/php-files-command.js'
-import {type RollbackResult} from '../../src/lib/rollback-command.js'
-import {writeSnapshot} from '../../src/lib/snapshot-store.js'
-import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
-import {makeEnv} from '../helpers/project-fixtures.js'
+import ComposerRollback from '../../../src/commands/composer/rollback.js'
+import PluginRollback from '../../../src/commands/plugin/rollback.js'
+import ThemeVersionRollback from '../../../src/commands/theme/version/rollback.js'
+import {type LoopressCommand} from '../../../src/lib/base.js'
+import {type CommandClass} from '../../../src/lib/php-files-command.js'
+import {type RollbackResult} from '../../../src/lib/rollback-command.js'
+import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
+import {lockedVersions} from '../../../src/resources/dependencies/lockfile.js'
+import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
+import {makeEnv} from '../../helpers/project-fixtures.js'
 
-vi.mock('../../src/lib/interactive.js', () => ({isInteractive: () => false}))
+vi.mock('../../../src/lib/interactive.js', () => ({isInteractive: () => false}))
 
 type Rollback = CommandClass<Omit<LoopressCommand, 'run'> & {run(): Promise<RollbackResult>}>
 

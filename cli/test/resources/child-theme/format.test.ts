@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {parsePartFile, parseTemplateFile, readLocalTemplates} from '../../src/utils/template-format.js'
+import {parsePartFile, parseTemplateFile, readLocalTemplates} from '../../../src/resources/child-theme/format.js'
 
 describe('parseTemplateFile', () => {
   it('reads title and postTypes from the header and strips it', () => {

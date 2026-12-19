@@ -16,11 +16,8 @@ const GROUPS = {
   resources: [
     'src/resources/behavior.[t]s',
     'src/resources/*/!(descriptor).ts',
-    // The formats and domain helpers still in utils/, each going to its resources/<id>/.
-    // Per-resource modules still in lib/: the app, the child theme, the Composer lock (composer,
-    // plugin, theme version).
-    ...lib('app-build', 'app-manifest', 'app-snapshot', 'child-theme-snapshot', 'lockfile-rollback'),
-    ...utils('api-namespace', 'broken-urls', 'composer', 'plugin-sync', 'plugins', 'template-format', 'theme-css', 'themes', 'wporg'),
+    // The domain helpers still in utils/, shared by a framework factory and its resources.
+    ...utils('api-namespace', 'broken-urls'),
   ],
   // The generic use cases: pure plans over states.
   core: ['src/core/*.ts'],
@@ -74,7 +71,7 @@ const forbidden = (target, allowed) =>
 const zones = Object.entries(ALLOWED).flatMap(([target, allowed]) => forbidden(target, allowed))
 
 // A resource never imports another one.
-const DESCRIBED = ['acf', 'block', 'declared-type', 'form', 'menu', 'option', 'page', 'php-files', 'snippet', 'theme-style']
+const DESCRIBED = ['acf', 'app', 'block', 'child-theme', 'declared-type', 'dependencies', 'form', 'menu', 'option', 'page', 'php-files', 'snippet', 'theme-style']
 for (const id of DESCRIBED) {
   zones.push({
     from: DESCRIBED.filter((other) => other !== id).map((other) => `src/resources/${other}`),

@@ -1,12 +1,13 @@
 import {mkdir} from 'node:fs/promises'
 import pMap from 'p-map'
 
+import type {ResourceBehavior} from '../resources/behavior.js'
 import type {Materializer} from './snapshot-files.js'
 
 import {RESOURCE_BEHAVIORS} from '../resources/behaviors.js'
 
 const MATERIALIZERS: Record<string, Materializer> = Object.fromEntries(
-  Object.entries(RESOURCE_BEHAVIORS).flatMap(([id, behavior]) => ('rollback' in behavior ? [[id, behavior.rollback]] : [])),
+  Object.entries<ResourceBehavior>(RESOURCE_BEHAVIORS).flatMap(([id, {rollback}]) => (rollback && 'materialize' in rollback ? [[id, rollback.materialize]] : [])),
 )
 
 // Writes a snapshot's state back to `dir` in the exact on-disk layout `<resource> pull` would

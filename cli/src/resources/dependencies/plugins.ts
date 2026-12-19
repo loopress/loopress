@@ -1,4 +1,4 @@
-import {isRecord} from '../lib/narrow.js'
+import {isRecord} from '../../lib/narrow.js'
 import {
   type InstalledPlugin,
   pinActive,
@@ -6,8 +6,8 @@ import {
   type PluginManifest,
   type PluginPin,
   type WpNativePlugin,
-} from '../types/plugin.js'
-import {isExactVersion} from './version.js'
+} from '../../types/plugin.js'
+import {isExactVersion} from '../../utils/version.js'
 
 export type PluginDiff = {
   // In the manifest and installed, but the folder isn't tracked in composer.lock: it was

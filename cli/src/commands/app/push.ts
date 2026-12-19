@@ -6,7 +6,12 @@ import pMap from 'p-map'
 
 import type {ResourceState} from '../../lib/diff-state.js'
 
-import {buildApp} from '../../lib/app-build.js'
+import {withoutExcluded} from '../../lib/exclude.js'
+import {errorCode, errorMessage} from '../../lib/narrow.js'
+import {PushCommand} from '../../lib/push-command.js'
+import {writeSnapshot} from '../../lib/snapshot-store.js'
+import {isNotFoundError} from '../../lib/wp-client.js'
+import {buildApp} from '../../resources/app/build.js'
 import {
   APP_CONFIG_FILENAME,
   type AppFile,
@@ -15,13 +20,8 @@ import {
   isCommitted,
   loadAppManifest,
   type RemoteAppManifest,
-} from '../../lib/app-manifest.js'
-import {APP_RESOURCE, APP_SNAPSHOT_MAX_BYTES, type AppBundle, type AppBundles, appSnapshotPayload, appsState, megabytes, readBundle, replacedBundle} from '../../lib/app-snapshot.js'
-import {withoutExcluded} from '../../lib/exclude.js'
-import {errorCode, errorMessage} from '../../lib/narrow.js'
-import {PushCommand} from '../../lib/push-command.js'
-import {writeSnapshot} from '../../lib/snapshot-store.js'
-import {isNotFoundError} from '../../lib/wp-client.js'
+} from '../../resources/app/manifest.js'
+import {APP_RESOURCE, APP_SNAPSHOT_MAX_BYTES, type AppBundle, type AppBundles, appSnapshotPayload, appsState, megabytes, readBundle, replacedBundle} from '../../resources/app/snapshot.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PushedApp = {

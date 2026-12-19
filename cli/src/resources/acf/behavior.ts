@@ -5,7 +5,7 @@ import {acfStateProvider} from './state.js'
 import {validateAcf} from './validate.js'
 
 export const ACF_BEHAVIOR = {
-  rollback: materializeAcf,
+  rollback: {materialize: materializeAcf},
   state: acfStateProvider,
   validate: validateAcf,
 } as const satisfies ResourceBehavior

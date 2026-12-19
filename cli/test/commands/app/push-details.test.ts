@@ -4,15 +4,15 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Push from '../../../src/commands/app/push.js'
-import {buildApp} from '../../../src/lib/app-build.js'
+import {buildApp} from '../../../src/resources/app/build.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
-// The build step itself is covered in test/lib/app-build.test.ts: here it only reports its command.
-vi.mock('../../../src/lib/app-build.js', () => ({
+// The build step itself is covered in test/resources/app/build.test.ts: here it only reports its command.
+vi.mock('../../../src/resources/app/build.js', () => ({
   buildApp: vi.fn(async (_appDir: string, onStart?: (command: string) => void) => {
     onStart?.('npm run build')
     return 'npm run build'

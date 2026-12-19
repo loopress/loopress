@@ -1,7 +1,7 @@
 import {LoopressCommand} from '../../lib/base.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {lockedWpackagistSlugs} from '../../utils/plugins.js'
-import {diffThemes, parseInstalledThemes, type WpNativeTheme} from '../../utils/themes.js'
+import {lockedWpackagistSlugs} from '../../resources/dependencies/plugins.js'
+import {diffThemes, parseInstalledThemes, type WpNativeTheme} from '../../resources/dependencies/themes.js'
 
 type StatusResult = {
   drift: boolean

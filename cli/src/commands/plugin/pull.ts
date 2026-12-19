@@ -5,8 +5,8 @@ import type {InstalledPlugin, PluginManifest, WpNativePlugin} from '../../types/
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'
+import {mergePluginManifest, type MergeResult, parseInstalledPlugins} from '../../resources/dependencies/plugins.js'
 import {serializeLocalConfig} from '../../utils/loopress-config.js'
-import {mergePluginManifest, type MergeResult, parseInstalledPlugins} from '../../utils/plugins.js'
 
 type PullResult = MergeResult & {
   status: 'dry-run' | 'success'

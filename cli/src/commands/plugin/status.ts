@@ -2,7 +2,7 @@ import type {WpNativePlugin} from '../../types/plugin.js'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
-import {diffPlugins, lockedWpackagistSlugs, parseInstalledPlugins} from '../../utils/plugins.js'
+import {diffPlugins, lockedWpackagistSlugs, parseInstalledPlugins} from '../../resources/dependencies/plugins.js'
 
 type StatusResult = {
   drift: boolean

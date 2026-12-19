@@ -1,4 +1,4 @@
-import {type PageProblem, parseHtmlHeader, readLocalHtmlFiles, type SlugRule, titleFromSlug} from './html-files.js'
+import {type PageProblem, parseHtmlHeader, readLocalHtmlFiles, type SlugRule, titleFromSlug} from '../../utils/html-files.js'
 
 export const CHILD_THEME_ENDPOINT = 'loopress/v1/child-theme'
 

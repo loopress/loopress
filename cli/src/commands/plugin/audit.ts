@@ -9,9 +9,9 @@ import {LoopressCommand} from '../../lib/base.js'
 import {errorMessage, isRecord} from '../../lib/narrow.js'
 import {withSpinner} from '../../lib/spinner.js'
 import {hintUnlinked, isLinked} from '../../lib/unlinked-report.js'
+import {fetchPluginInfo} from '../../resources/dependencies/wporg.js'
 import {pinVersion, type PluginPin} from '../../types/plugin.js'
 import {compareVersions} from '../../utils/version.js'
-import {fetchPluginInfo} from '../../utils/wporg.js'
 
 type Advisory = {
   cve?: string | undefined

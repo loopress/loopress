@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {bundleThemeCss} from '../../src/utils/theme-css.js'
+import {bundleThemeCss} from '../../../src/resources/child-theme/css.js'
 
 describe('bundleThemeCss', () => {
   let root: string

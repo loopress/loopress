@@ -1,6 +1,6 @@
 import {LoopressCommand} from '../../../lib/base.js'
+import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../../../resources/child-theme/format.js'
 import {pluralize} from '../../../utils/pluralize.js'
-import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../../../utils/template-format.js'
 
 type ListResult = Omit<ChildTheme, 'parts' | 'templates'> & {parts: string[]; templates: string[]}
 

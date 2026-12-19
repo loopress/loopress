@@ -1,7 +1,7 @@
 import {Args} from '@oclif/core'
 
-import {appProvider, removedAppPayload} from '../../lib/app-snapshot.js'
 import {LoopressCommand} from '../../lib/base.js'
+import {appProvider, removedAppPayload} from '../../resources/app/snapshot.js'
 
 type RemoveResult = {
   deleted: boolean
