@@ -1,5 +1,5 @@
 import {existsSync} from 'node:fs'
-import {join, resolve} from 'node:path'
+import {resolve} from 'node:path'
 import pMap from 'p-map'
 
 import {LoopressCommand} from '../lib/base.js'
@@ -147,7 +147,7 @@ export default class Push extends LoopressCommand {
   }
 
   private composerJsonPath(): string {
-    return join(process.cwd(), this.rootDir, 'composer.json')
+    return resolve(process.cwd(), this.rootDir, 'composer.json')
   }
 
   // A run narrowed by --only / --skip must not read as a full push. Unused resources skipped
