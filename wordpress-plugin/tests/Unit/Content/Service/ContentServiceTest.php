@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Content\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Content\InvalidContentRowException;
 use Loopress\Content\NotLocalEnvironmentException;
 use Loopress\Content\Service\ContentService;
 use Loopress\Tests\Stubs\FakeContentWpdb;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class ContentServiceTest extends TestCase
+class ContentServiceTest extends BrainMonkeyTestCase
 {
     private FakeContentWpdb $wpdb;
     private ContentService $service;
@@ -20,7 +19,6 @@ class ContentServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->wpdb         = new FakeContentWpdb();
         $GLOBALS['wpdb']    = $this->wpdb;
         $this->service      = new ContentService();
@@ -43,7 +41,6 @@ class ContentServiceTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['wpdb']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

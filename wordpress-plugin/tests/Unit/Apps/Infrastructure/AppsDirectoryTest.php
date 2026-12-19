@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Loopress\Tests\Unit\Apps;
+namespace Loopress\Tests\Unit\Apps\Infrastructure;
 
 use Loopress\Apps\Infrastructure\AppsDirectory;
 use PHPUnit\Framework\TestCase;

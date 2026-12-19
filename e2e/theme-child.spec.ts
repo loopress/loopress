@@ -119,7 +119,10 @@ test.describe('theme child sync (block theme)', () => {
     expect((await runCli(['theme', 'child', 'push'])).exitCode).toBe(0)
 
     rmSync(archive)
-    expect((await runCli(['theme', 'child', 'push'])).exitCode).toBe(0)
+    const push = await runCli(['theme', 'child', 'push'])
+    expect(push.exitCode).toBe(0)
+    // Shown before it happens (rule 6).
+    expect(push.stdout).toContain('Removing what the project no longer has: templates/archive')
 
     const list = await runCli(['theme', 'child', 'list', '--json'])
     expect((JSON.parse(list.stdout) as {templates: string[]}).templates).toEqual(['single'])

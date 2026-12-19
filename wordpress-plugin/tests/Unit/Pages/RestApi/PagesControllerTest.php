@@ -2,20 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Loopress\Tests\Unit\Pages;
+namespace Loopress\Tests\Unit\Pages\RestApi;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Pages\ManagedPage;
 use Loopress\Pages\RestApi\PagesController;
 use Loopress\Shared\Narrow;
 use Loopress\Tests\Stubs\FakeLockWpdb;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 use WP_Post;
 
-class PagesControllerTest extends TestCase
+class PagesControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -41,7 +40,6 @@ class PagesControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->controller = new PagesController();
 
         // put_page()'s named lock: granted unless a test says otherwise, every query recorded.
@@ -129,7 +127,6 @@ class PagesControllerTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['wpdb']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

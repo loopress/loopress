@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Content\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Content\Service\RemoteUploads;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 
-class RemoteUploadsTest extends TestCase
+class RemoteUploadsTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -19,7 +18,6 @@ class RemoteUploadsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->basedir = sys_get_temp_dir() . '/loopress-uploads-' . uniqid();
         mkdir($this->basedir);
         touch($this->basedir . '/local.png');
@@ -30,7 +28,6 @@ class RemoteUploadsTest extends TestCase
     {
         unlink($this->basedir . '/local.png');
         rmdir($this->basedir);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Apps;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Apps\AppsDiagnostics;
 use Loopress\Apps\Infrastructure\AppsDirectory;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 
-class AppsDiagnosticsTest extends TestCase
+class AppsDiagnosticsTest extends BrainMonkeyTestCase
 {
     private ClientInterface&MockObject $httpClient;
     private AppsDirectory&MockObject $directory;
@@ -23,7 +22,6 @@ class AppsDiagnosticsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->httpClient = $this->createMock(ClientInterface::class);
         $this->directory  = $this->createMock(AppsDirectory::class);
@@ -33,12 +31,6 @@ class AppsDiagnosticsTest extends TestCase
         Functions\when('get_transient')->justReturn(false);
         Functions\when('set_transient')->justReturn(true);
         Functions\when('content_url')->alias(static fn (string $path): string => 'https://example.test/wp-content/' . $path);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function withOneDeployedAsset(): void

@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Blocks;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Blocks\BlockFilesController;
 use Loopress\Blocks\BlocksDirectory;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
-class BlockFilesControllerTest extends TestCase
+class BlockFilesControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -28,7 +27,6 @@ class BlockFilesControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->tmpDir = sys_get_temp_dir() . '/loopress-blockfiles-test-' . uniqid();
         mkdir($this->tmpDir, 0755, true);
@@ -49,7 +47,6 @@ class BlockFilesControllerTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove([WP_CONTENT_DIR . '/loopress', $this->tmpDir]);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

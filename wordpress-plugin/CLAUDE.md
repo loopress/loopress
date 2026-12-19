@@ -35,7 +35,7 @@ Code both editions use lives outside the features: `src/Contract/` (the module a
 
 ## Errors
 
-A REST handler or a service throws, it does not build an error response: `InvalidRequestException` (400), `NotFoundException` (404), `StaleRevisionException` (412), `TooLargeException` (413) from `src/Shared/`, turned into `{"error": ...}` by `Shared\RestApi\MapsServiceExceptions`. A feature's own exception gets its status in its controller's `mapServiceExceptions()` call (`FormController`: `FormNotificationException` to 422). Messages and statuses are read by the CLI and the e2e suite: never change their wording.
+A REST handler or a service throws, it does not build an error response: `InvalidRequestException` (400), `NotFoundException` (404), `StaleRevisionException` (412), `TooLargeException` (413) from `src/Shared/`, turned into `{"error": ...}` by `Shared\RestApi\MapsServiceExceptions`. A feature's own exception gets its status in its controller's `mapServiceExceptions()` call (`FormController`: `FormNotificationException` to 422). Messages and statuses are read by the CLI and the e2e suite: never change their wording. `Revision::expected()` reads an `expectedRevision`, `Revision::of()` computes one.
 
 ## Comments
 

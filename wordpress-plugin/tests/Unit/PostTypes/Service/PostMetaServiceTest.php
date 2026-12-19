@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\PostTypes\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\PostTypes\InvalidDeclarationException;
 use Loopress\PostTypes\Service\AbstractDeclaredTypeService;
 use Loopress\PostTypes\Service\PostMetaService;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 
 // The shared behaviour (revisions, a throwing entry) is covered once, in PostTypeServiceTest;
 // this covers what is specific to post meta: per-key arguments and per-key conflicts.
-class PostMetaServiceTest extends TestCase
+class PostMetaServiceTest extends BrainMonkeyTestCase
 {
     /** @var array<string, mixed> In-memory wp_options. */
     private array $options = [];
@@ -27,7 +26,6 @@ class PostMetaServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
@@ -44,12 +42,6 @@ class PostMetaServiceTest extends TestCase
         Functions\when('get_registered_meta_keys')->alias(fn (string $type, string $postType): array => $this->wpMeta[$postType] ?? []);
 
         $this->service = new PostMetaService();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_each_key_is_registered_on_the_post_type_without_a_rewrite_flush(): void

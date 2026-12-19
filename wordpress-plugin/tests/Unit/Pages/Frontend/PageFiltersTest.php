@@ -2,23 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Loopress\Tests\Unit\Pages;
+namespace Loopress\Tests\Unit\Pages\Frontend;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Pages\Frontend\PageFilters;
 use Loopress\Pages\ManagedPage;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use WP_Post;
 
-class PageFiltersTest extends TestCase
+class PageFiltersTest extends BrainMonkeyTestCase
 {
     private PageFilters $filters;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->filters = new PageFilters();
 
         // Post 5 is a managed page, anything else is a regular post.
@@ -37,12 +35,6 @@ class PageFiltersTest extends TestCase
     private function inContentRuns(int $count): void
     {
         $GLOBALS['wp_current_filter'] = array_fill(0, $count, 'the_content');
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_renders_the_meta_html_and_unhooks_wpautop_until_the_end_of_the_run(): void

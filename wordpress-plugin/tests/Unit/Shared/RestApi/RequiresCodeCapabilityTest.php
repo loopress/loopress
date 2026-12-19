@@ -4,25 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared\RestApi;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use WP_Error;
 
-class RequiresCodeCapabilityTest extends TestCase
+class RequiresCodeCapabilityTest extends BrainMonkeyTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Monkey\setUp();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
-    }
-
     public function test_single_site_only_needs_the_capability(): void
     {
         Functions\when('is_multisite')->justReturn(false);

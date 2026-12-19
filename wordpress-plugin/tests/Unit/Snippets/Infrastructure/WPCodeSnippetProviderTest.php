@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Snippets\Infrastructure;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Contract\SnippetType;
 use Loopress\Snippets\Infrastructure\WPCodeSnippetProvider;
 use Loopress\Snippets\SnippetProviderRequestException;
 use Loopress\Snippets\UnsupportedLocationException;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use WP_Post;
 
-class WPCodeSnippetProviderTest extends TestCase
+class WPCodeSnippetProviderTest extends BrainMonkeyTestCase
 {
     private WPCodeSnippetProvider $service;
 
@@ -23,7 +22,6 @@ class WPCodeSnippetProviderTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->service       = new WPCodeSnippetProvider();
         $this->cacheRebuilds = 0;
 
@@ -39,12 +37,6 @@ class WPCodeSnippetProviderTest extends TestCase
             }
         };
         Functions\when('wpcode')->justReturn((object) ['cache' => $cache]);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── saveMeta (via updateSnippet) ─────────────────────────────────────────

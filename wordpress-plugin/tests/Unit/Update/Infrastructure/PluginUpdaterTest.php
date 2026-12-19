@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Update\Infrastructure;
 
 use Brain\Monkey;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use Loopress\Update\Infrastructure\PluginUpdater;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 use stdClass;
 
-class PluginUpdaterTest extends TestCase
+class PluginUpdaterTest extends BrainMonkeyTestCase
 {
     private GithubReleaseChecker&MockObject $checker;
     private PluginUpdater $updater;
@@ -19,16 +19,9 @@ class PluginUpdaterTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->checker = $this->createMock(GithubReleaseChecker::class);
         $this->updater = new PluginUpdater($this->checker);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_ignores_a_non_object_transient(): void

@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Pushes;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Pushes\PushLog;
 use Loopress\Pushes\PushesController;
 use Loopress\Pushes\PushesModule;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class PushesModuleTest extends TestCase
+class PushesModuleTest extends BrainMonkeyTestCase
 {
     private PushLog&MockObject $log;
     private PushesModule $module;
@@ -20,18 +19,11 @@ class PushesModuleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\stubTranslationFunctions();
         Functions\when('apply_filters')->alias(static fn(string $hook, mixed $value = null): mixed => $value);
         Functions\when('human_time_diff')->justReturn('2 hours');
         $this->log    = $this->createMock(PushLog::class);
         $this->module = new PushesModule(new PushesController($this->log), $this->log);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function onScreen(?string $id): void

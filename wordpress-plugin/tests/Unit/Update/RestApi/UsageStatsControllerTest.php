@@ -5,27 +5,19 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Update\RestApi;
 
 use Loopress\Tests\Stubs\RestRequest;
-use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Update\RestApi\UsageStatsController;
 use Loopress\Update\UsageStats;
-use PHPUnit\Framework\TestCase;
 
-class UsageStatsControllerTest extends TestCase
+class UsageStatsControllerTest extends BrainMonkeyTestCase
 {
     private UsageStatsController $controller;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->controller = new UsageStatsController();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_get_consent_defaults_to_disabled(): void

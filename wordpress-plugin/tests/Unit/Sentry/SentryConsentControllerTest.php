@@ -4,28 +4,20 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Sentry;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Sentry\Consent;
 use Loopress\Sentry\SentryConsentController;
 use Loopress\Tests\Stubs\RestRequest;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class SentryConsentControllerTest extends TestCase
+class SentryConsentControllerTest extends BrainMonkeyTestCase
 {
     private SentryConsentController $controller;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->controller = new SentryConsentController();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_get_consent_reports_null_when_never_decided(): void

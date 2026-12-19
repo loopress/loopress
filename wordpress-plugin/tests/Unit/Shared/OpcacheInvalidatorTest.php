@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared;
 
-use Brain\Monkey;
 use Loopress\Blocks\BlocksDirectory;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Shared\OpcacheInvalidator;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
-class OpcacheInvalidatorTest extends TestCase
+class OpcacheInvalidatorTest extends BrainMonkeyTestCase
 {
     private string $tmpDir;
 
@@ -21,7 +20,6 @@ class OpcacheInvalidatorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->tmpDir = sys_get_temp_dir() . '/loopress-opcache-test-' . uniqid();
         mkdir($this->tmpDir, 0755, true);
@@ -39,7 +37,6 @@ class OpcacheInvalidatorTest extends TestCase
     {
         OpcacheInvalidator::recordWith(null);
         (new Filesystem())->remove([WP_CONTENT_DIR . '/loopress', $this->tmpDir]);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

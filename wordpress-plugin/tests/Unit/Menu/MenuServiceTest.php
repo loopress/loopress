@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Menu;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Menu\MenuService;
 use Loopress\Shared\StaleRevisionException;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\TestCase;
 use WP_Post;
 use WP_Term;
 
-class MenuServiceTest extends TestCase
+class MenuServiceTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -22,7 +21,6 @@ class MenuServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->service = new MenuService();
 
         Functions\when('is_wp_error')->alias(fn(mixed $thing): bool => $thing instanceof \WP_Error);
@@ -36,12 +34,6 @@ class MenuServiceTest extends TestCase
         Functions\when('is_post_type_hierarchical')->alias(static fn (string $type): bool => $type === 'page');
         Functions\when('get_page_uri')->alias(static fn (WP_Post $post): string => $post->post_name);
         Functions\when('get_posts')->justReturn([]);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── export (read) ──────────────────────────────────────────────────────

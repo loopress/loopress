@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Update\RestApi;
 
 use Brain\Monkey;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use Loopress\Update\RestApi\UpdateController;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class UpdateControllerTest extends TestCase
+class UpdateControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -21,16 +21,9 @@ class UpdateControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->checker   = $this->createMock(GithubReleaseChecker::class);
         $this->controller = new UpdateController($this->checker);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_reports_no_update_available_when_already_on_latest(): void

@@ -4,28 +4,20 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Options\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Options\Exception\UnresolvedOptionReferenceException;
 use Loopress\Options\Service\OptionReferences;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use WP_Post;
 
-class OptionReferencesTest extends TestCase
+class OptionReferencesTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('is_post_type_hierarchical')->alias(static fn (string $type): bool => $type === 'page');
         Functions\when('get_page_uri')->alias(static fn (WP_Post $post): string => $post->ID === 7 ? 'account/checkout' : $post->post_name);
         Functions\when('get_posts')->justReturn([]);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // The EDD case: page IDs as keys of one serialized settings array.

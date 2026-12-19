@@ -4,24 +4,11 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared\RestApi;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class RequiresManageOptionsCapabilityTest extends TestCase
+class RequiresManageOptionsCapabilityTest extends BrainMonkeyTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Monkey\setUp();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
-    }
-
     public function test_permission_callback_grants_access_when_the_current_user_can_manage_options(): void
     {
         Functions\expect('current_user_can')->once()->with('manage_options')->andReturn(true);

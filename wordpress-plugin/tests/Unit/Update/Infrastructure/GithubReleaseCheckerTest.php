@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Update\Infrastructure;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Tests\Stubs\FakeClientException;
 use Loopress\Tests\Stubs\FakeHttpClient;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use Loopress\Update\Infrastructure\UsagePing;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class GithubReleaseCheckerTest extends TestCase
+class GithubReleaseCheckerTest extends BrainMonkeyTestCase
 {
     private FakeHttpClient $httpClient;
     private GithubReleaseChecker $checker;
@@ -24,16 +23,9 @@ class GithubReleaseCheckerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->httpClient = new FakeHttpClient();
         $this->usagePing  = $this->createMock(UsagePing::class);
         $this->checker    = new GithubReleaseChecker($this->httpClient, $this->usagePing);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     /** @param array<int, array<string, mixed>> $releases */

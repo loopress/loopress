@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Options\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Options\Service\OptionOwnerGuesser;
 use Loopress\Options\Service\OptionsService;
 use Loopress\Tests\Stubs\FakeOptionsWpdb;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
 // Exercises listOptionNames() end to end against a real (throwaway) filesystem
 // tree: scanActivePluginSourceForOptions()/phpFilesIn() are private, and the whole point of this
 // feature is real file traversal, so a fake wpdb isn't enough here the way it is for
 // OptionsServiceTest. Mirrors ApiDirectoryTest's WP_PLUGIN_DIR-via-a-throwaway-tmp-dir convention.
-class OptionsServiceSourceScanTest extends TestCase
+class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
 {
     private OptionsService $service;
     private FakeOptionsWpdb $wpdb;
@@ -24,7 +23,6 @@ class OptionsServiceSourceScanTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->service = new OptionsService(new OptionOwnerGuesser());
         $this->wpdb    = new FakeOptionsWpdb();
@@ -46,7 +44,6 @@ class OptionsServiceSourceScanTest extends TestCase
 
         $this->rrmdir($this->tmpDir);
         unset($GLOBALS['wpdb']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

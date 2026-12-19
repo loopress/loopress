@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Update;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Update\UsageStats;
 use Loopress\Update\UsageStatsNotice;
-use PHPUnit\Framework\TestCase;
 
-class UsageStatsNoticeTest extends TestCase
+class UsageStatsNoticeTest extends BrainMonkeyTestCase
 {
     /** @var array<string, mixed> */
     private array $options = [];
@@ -20,7 +19,6 @@ class UsageStatsNoticeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $_GET          = [];
         $this->notice  = new UsageStatsNotice();
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
@@ -43,7 +41,6 @@ class UsageStatsNoticeTest extends TestCase
     protected function tearDown(): void
     {
         $_GET = [];
-        Monkey\tearDown();
         parent::tearDown();
     }
 

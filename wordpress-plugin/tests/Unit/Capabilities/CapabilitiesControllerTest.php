@@ -4,32 +4,24 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Capabilities;
 
-use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Loopress\Acf\AcfService;
 use Loopress\Capabilities\CapabilitiesController;
 use Loopress\Form\FormService;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class CapabilitiesControllerTest extends TestCase
+class CapabilitiesControllerTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('get_bloginfo')->justReturn('6.8.3');
         Functions\when('wp_get_environment_type')->justReturn('local');
         Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
         Functions\when('get_template')->justReturn('twentytwentyfive');
         Functions\when('wp_is_block_theme')->justReturn(true);
         Functions\when('is_multisite')->justReturn(false);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function controller(bool $acf, bool $form, ?string $acfVersion = null): CapabilitiesController

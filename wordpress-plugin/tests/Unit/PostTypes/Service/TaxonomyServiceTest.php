@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\PostTypes\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\PostTypes\InvalidDeclarationException;
 use Loopress\PostTypes\Service\TaxonomyService;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 
 // The shared behaviour (revisions, flush, conflicts, a throwing entry) is covered once, in
 // PostTypeServiceTest; this covers what is specific to taxonomies.
-class TaxonomyServiceTest extends TestCase
+class TaxonomyServiceTest extends BrainMonkeyTestCase
 {
     /** @var array<string, mixed> In-memory wp_options. */
     private array $options = [];
@@ -29,7 +28,6 @@ class TaxonomyServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
@@ -49,12 +47,6 @@ class TaxonomyServiceTest extends TestCase
         });
 
         $this->service = new TaxonomyService();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_object_type_is_stored_with_the_args_but_passed_as_the_second_parameter(): void

@@ -4681,6 +4681,12 @@ exports[`command metadata > theme/push.ts 1`] = `
       "parse": "[fn]",
       "type": "boolean",
     },
+    "overwrite": {
+      "allowNo": false,
+      "description": "Push even over changes made on the site outside Loopress since your last push. Pages: also take over a same-slug page Loopress did not create",
+      "parse": "[fn]",
+      "type": "boolean",
+    },
     "yes": {
       "allowNo": false,
       "char": "y",

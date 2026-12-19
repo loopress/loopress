@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Pushes;
 
-use Brain\Monkey;
 use Loopress\Pushes\PushLog;
 use Loopress\Pushes\PushesController;
 use Loopress\Tests\Stubs\FakeLockWpdb;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class PushesControllerTest extends TestCase
+class PushesControllerTest extends BrainMonkeyTestCase
 {
     private PushLog&MockObject $log;
     private PushesController $controller;
@@ -21,7 +20,6 @@ class PushesControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->log        = $this->createMock(PushLog::class);
         $this->controller = new PushesController($this->log);
 
@@ -33,7 +31,6 @@ class PushesControllerTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['wpdb']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 
