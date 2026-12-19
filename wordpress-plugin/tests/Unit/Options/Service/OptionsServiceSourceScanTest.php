@@ -241,6 +241,63 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
         $this->assertNull($result['blogs_reviews']['guess']);
     }
 
+    // An unreadable plugin folder is skipped: the listing never fails for an optional guess.
+    public function test_skips_an_unreadable_plugin_folder(): void
+    {
+        $this->scaffoldPlugin('locked', 'a.php', "<?php\nget_option( 'locked_settings' );\n");
+        $this->scaffoldPlugin('open', 'b.php', "<?php\nget_option( 'open_settings' );\n");
+        chmod(WP_PLUGIN_DIR . '/locked', 0000);
+        Functions\when('get_option')->justReturn([]);
+        Functions\when('get_file_data')->justReturn(['Name' => '']);
+        $this->wpdb->rows = ['open_settings' => 'yes', 'other_value' => 'yes'];
+
+        try {
+            $result = array_column($this->service->listOptionNames(), null, 'name');
+        } finally {
+            chmod(WP_PLUGIN_DIR . '/locked', 0755);
+        }
+
+        $this->assertSame('open', $result['open_settings']['guess']);
+    }
+
+    // A template's own guesses never teach a prefix it would not fit itself.
+    public function test_a_template_fit_does_not_teach_a_prefix(): void
+    {
+        $this->scaffoldPlugin('fields', 'a.php', "<?php\n\$k = sprintf( 'sites_%d', \$id );\n\$b = 'blogs.' . \$blog_id;\n");
+        Functions\when('get_option')->justReturn(['fields/fields.php']);
+        $this->wpdb->rows = [
+            'sites_12' => 'yes', 'sites_13' => 'yes', 'sites_14' => 'yes', 'sites_reviews' => 'yes',
+            'blogs.3' => 'yes', 'blogs.reviews' => 'yes',
+        ];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('fields', $result['sites_12']['guess']);
+        $this->assertNull($result['sites_reviews']['guess']);
+        // A concatenated ID variable is a number too.
+        $this->assertSame('fields', $result['blogs.3']['guess']);
+        $this->assertNull($result['blogs.reviews']['guess']);
+    }
+
+    // An active plugin naming an option outranks an inactive plugin's folder name; an active
+    // plugin's folder name stands against another active plugin merely naming it.
+    public function test_an_active_literal_outranks_an_inactive_folder_guess(): void
+    {
+        $this->scaffoldPlugin('legacy-forms', 'a.php', "<?php\nget_option( 'legacy_forms_version' );\n");
+        $this->scaffoldPlugin('new-forms', 'b.php', "<?php\nget_option( 'legacy_forms_settings' );\n");
+        $this->scaffoldPlugin('shop', 'c.php', "<?php\nget_option( 'shop_settings' );\n");
+        $this->scaffoldPlugin('logger', 'd.php', "<?php\nget_option( 'shop_settings' );\n");
+        Functions\when('get_option')->justReturn(['new-forms/new-forms.php', 'shop/shop.php', 'logger/logger.php']);
+        Functions\when('get_file_data')->justReturn(['Name' => '']);
+        $this->wpdb->rows = ['legacy_forms_settings' => 'yes', 'legacy_forms_version' => 'yes', 'shop_settings' => 'yes'];
+
+        $result = array_column($this->service->listOptionNames(), null, 'name');
+
+        $this->assertSame('new-forms', $result['legacy_forms_settings']['guess']);
+        $this->assertSame('legacy-forms', $result['legacy_forms_version']['guess']);
+        $this->assertSame('shop', $result['shop_settings']['guess']);
+    }
+
     public function test_ignores_templates_that_are_not_option_names(): void
     {
         $this->scaffoldPlugin('some-plugin', 'file.php', "<?php\nprintf( 'Hello %s, welcome', \$n );\n\$k = '%s_version';\n");

@@ -185,18 +185,7 @@ final class OptionOwnerGuesser
         ));
 
         ['exact' => $exactHits, 'dynamic' => $dynamicHits] = $this->scanPluginSourceForOptions($nonCore);
-        $kept    = $this->keptNamingGuesses($options, $namingPrefixes, $exactHits, $dynamicHits);
-        $options = array_map(static function (array $option) use ($kept, $exactHits): array {
-            if (isset($kept[$option['name']])) {
-                // The plugin's own code names it too: confirmed.
-                $option['confirmed'] = in_array($option['guess'], $exactHits[$option['name']] ?? [], true);
-            } else {
-                $option['guess'] = null;
-            }
-
-            return $option;
-        }, $options);
-        $unresolved = array_values(array_diff($nonCore, array_keys($kept)));
+        $kept = $this->keptNamingGuesses($options, $namingPrefixes, $exactHits, $dynamicHits);
 
         // A name an active plugin's code holds is that plugin's business: an inactive one also
         // holding it (an old copy, an importer from a rival) only counts when no active one does.
@@ -204,35 +193,98 @@ final class OptionOwnerGuesser
         $exactHits   = $this->preferActive($exactHits, $active);
         $dynamicHits = $this->preferActive($dynamicHits, $active);
 
-        $options = array_map(static function (array $option) use ($exactHits, $dynamicHits, $kept): array {
-            if (isset($kept[$option['name']])) {
-                return $option;
+        $kept    = $this->outrankedGuessesRemoved($options, $kept, $exactHits, $active);
+        $options = array_map(static function (array $option) use ($kept, $exactHits, $dynamicHits): array {
+            if (!isset($kept[$option['name']])) {
+                return self::withScanGuess($option, $exactHits, $dynamicHits);
             }
-
-            $exact = $exactHits[$option['name']] ?? [];
-            // Found in more than one plugin's code (a linter/scanner referencing a name it
-            // checks for, without owning it, is the common real cause): honestly "don't know"
-            // beats picking one of several candidates or listing all of them as if equally likely.
-            if (count($exact) === 1) {
-                $option['guess']     = $exact[0];
-                // A real scan hit, not just a naming pattern: confirmed outright.
-                $option['confirmed'] = true;
-            } elseif ($exact === [] && !self::isCoreDynamicName($option['name'])) {
-                $dynamic = $dynamicHits[$option['name']] ?? [];
-                // Only a template the name fits ('prefix_%s', 'prefix_' . $x): code evidence, but
-                // weaker than the literal name, so it stays a guess.
-                if (count($dynamic) === 1) {
-                    $option['guess'] = $dynamic[0];
-                }
-            }
+            // The plugin's own code names it too: confirmed.
+            $option['confirmed'] = in_array($option['guess'], $exactHits[$option['name']] ?? [], true);
 
             return $option;
         }, $options);
+        $unresolved = array_values(array_diff($nonCore, array_keys($kept)));
 
         $scanGuesses = array_column($options, 'guess', 'name');
         $options     = $this->dropContestedScanHits($options, array_flip($unresolved));
 
-        return $this->applyLearnedPrefixes($options, $this->ambiguousNames($options, $scanGuesses, $exactHits, $dynamicHits));
+        return $this->applyLearnedPrefixes(
+            $options,
+            $this->ambiguousNames($options, $scanGuesses, $exactHits, $dynamicHits),
+            $this->templateOnlyNames($options, array_flip($unresolved)),
+        );
+    }
+
+    // An inactive plugin's folder name loses to an active plugin naming the option. An active
+    // one's does not: a logger reading wpforms_settings is not WPForms.
+    /**
+     * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @param array<string, true> $kept
+     * @param array<string, list<string>> $exactHits active sources first (see preferActive())
+     * @param array<string, string> $active
+     * @return array<string, true>
+     */
+    private function outrankedGuessesRemoved(array $options, array $kept, array $exactHits, array $active): array
+    {
+        foreach ($options as $option) {
+            $exact = $exactHits[$option['name']] ?? [];
+            if (
+                isset($kept[$option['name']]) && !isset($active[(string) $option['guess']])
+                && $exact !== [] && isset($active[$exact[0]])
+            ) {
+                unset($kept[$option['name']]);
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * @param array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null} $option
+     * @param array<string, list<string>> $exactHits
+     * @param array<string, list<string>> $dynamicHits
+     * @return array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}
+     */
+    private static function withScanGuess(array $option, array $exactHits, array $dynamicHits): array
+    {
+        $option['guess'] = null;
+        $exact           = $exactHits[$option['name']] ?? [];
+        // Found in more than one plugin's code (a linter/scanner referencing a name it checks
+        // for, without owning it, is the common real cause): honestly "don't know" beats picking
+        // one of several candidates or listing all of them as if equally likely.
+        if (count($exact) === 1) {
+            $option['guess']     = $exact[0];
+            // A real scan hit, not just a naming pattern: confirmed outright.
+            $option['confirmed'] = true;
+        } elseif ($exact === [] && !self::isCoreDynamicName($option['name'])) {
+            $dynamic = $dynamicHits[$option['name']] ?? [];
+            // Only a template the name fits ('prefix_%s', 'prefix_' . $x): code evidence, but
+            // weaker than the literal name, so it stays a guess.
+            if (count($dynamic) === 1) {
+                $option['guess'] = $dynamic[0];
+            }
+        }
+
+        return $option;
+    }
+
+    // A template's own guesses never teach a prefix: 'site_%d' fitting site_12, site_13 and
+    // site_14 must not then claim site_reviews, which the template itself rejected.
+    /**
+     * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @param array<string, int> $scanned
+     * @return array<string, true>
+     */
+    private function templateOnlyNames(array $options, array $scanned): array
+    {
+        $templateOnly = [];
+        foreach ($options as $option) {
+            if ($option['guess'] !== null && !$option['confirmed'] && isset($scanned[$option['name']])) {
+                $templateOnly[$option['name']] = true;
+            }
+        }
+
+        return $templateOnly;
     }
 
     // A folder name is only a hint: "easy-digital-downloads" yields "easy_", which fits Easy
@@ -371,11 +423,12 @@ final class OptionOwnerGuesser
     /**
      * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
      * @param array<string, true> $ambiguous names left unattributed on purpose
+     * @param array<string, true> $templateOnly names attributed only by a template fit
      * @return array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}>
      */
-    private function applyLearnedPrefixes(array $options, array $ambiguous): array
+    private function applyLearnedPrefixes(array $options, array $ambiguous, array $templateOnly): array
     {
-        $learned = $this->learnedPrefixes($options);
+        $learned = $this->learnedPrefixes($options, $templateOnly);
 
         return array_map(function (array $option) use ($learned, $ambiguous): array {
             // What follows theme_mods_ is a theme's name, never a plugin's prefix
@@ -403,9 +456,10 @@ final class OptionOwnerGuesser
 
     /**
      * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @param array<string, true> $templateOnly names attributed only by a template fit
      * @return array<string, string> lowercased first segment => the one plugin slug owning it
      */
-    private function learnedPrefixes(array $options): array
+    private function learnedPrefixes(array $options, array $templateOnly): array
     {
         $coreSegments = [];
         foreach ([...self::CORE_DEFAULT_OPTION_NAMES, ...self::OTHER_KNOWN_CORE_OPTION_NAMES] as $coreName) {
@@ -415,7 +469,7 @@ final class OptionOwnerGuesser
         /** @var array<string, array<string, int>> $counts segment => plugin slug => options */
         $counts = [];
         foreach ($options as $option) {
-            if ($option['guess'] !== null) {
+            if ($option['guess'] !== null && !isset($templateOnly[$option['name']])) {
                 $first = strtolower($this->segmentsOf($option['name'])[0]);
                 $counts[$first][$option['guess']] = ($counts[$first][$option['guess']] ?? 0) + 1;
             }
@@ -582,8 +636,8 @@ final class OptionOwnerGuesser
             }
         }
 
-        foreach ($this->concatenatedPrefixesIn($content) as $prefix) {
-            $templates['/^' . preg_quote($prefix, '/') . '.+$/'] = true;
+        foreach ($this->concatenatedTemplatesIn($content) as $regex) {
+            $templates[$regex] = true;
         }
 
         foreach ($odd as $name) {
@@ -597,22 +651,24 @@ final class OptionOwnerGuesser
 
     // 'slimstat_acquisition_' . md5(...) or 'litespeed.' . $name: a literal ending on a
     // separator (_, - or .), then a concatenation, is the start of a name finished at run time.
-    /** @return list<string> */
-    private function concatenatedPrefixesIn(string $content): array
+    /** @return list<non-empty-string> */
+    private function concatenatedTemplatesIn(string $content): array
     {
-        $count = preg_match_all('/([\'"])([\w\-:.]+[_\-.])\1\s*\.(?!\d)/', $content, $matches);
+        $count = preg_match_all('/([\'"])([\w\-:.]+[_\-.])\1\s*\.(?!\d)\s*(\$\w+(?:->\w+|\[[^\]]*\])*)?/', $content, $matches);
         if ($count === false || $count === 0) {
             return [];
         }
 
-        $prefixes = [];
-        foreach ($matches[2] as $prefix) {
+        $regexes = [];
+        foreach ($matches[2] as $i => $prefix) {
             if (strlen($prefix) >= self::MIN_TEMPLATE_PREFIX_LENGTH) {
-                $prefixes[] = $prefix;
+                // 'blogs.' . $blog_id is a number, like "blogs.$blog_id" (see isNumericHole()).
+                $numeric   = $this->isNumericHole($matches[3][$i]);
+                $regexes[] = '/^' . preg_quote($prefix, '/') . ($numeric ? '\d' : '.+$') . '/';
             }
         }
 
-        return $prefixes;
+        return $regexes;
     }
 
     /**
@@ -711,6 +767,12 @@ final class OptionOwnerGuesser
     /** @return \Generator<string> */
     private function phpFilesIn(string $dir): \Generator
     {
+        // A guess is optional: an unreadable folder (root or below) is skipped, never allowed to
+        // fail the whole option listing. CATCH_GET_CHILD skips an unreadable subfolder.
+        if (!is_readable($dir)) {
+            return;
+        }
+
         $filter = new \RecursiveCallbackFilterIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
             static function (mixed $current): bool {
@@ -721,10 +783,10 @@ final class OptionOwnerGuesser
                 return !$current->isDir() || !in_array($current->getFilename(), self::SKIPPED_DIR_NAMES, true);
             },
         );
-        $iterator = new \RecursiveIteratorIterator($filter);
+        $iterator = new \RecursiveIteratorIterator($filter, \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD);
 
         foreach ($iterator as $file) {
-            if ($file instanceof \SplFileInfo && $file->isFile() && $file->getExtension() === 'php') {
+            if ($file instanceof \SplFileInfo && $file->isFile() && $file->isReadable() && $file->getExtension() === 'php') {
                 yield $file->getPathname();
             }
         }
