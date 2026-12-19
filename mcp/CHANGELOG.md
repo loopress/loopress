@@ -1,5 +1,31 @@
 # @loopress/mcp
 
+## 0.41.0
+
+### Patch Changes
+
+- Updated dependencies [793d91a]
+- Updated dependencies [b92026a]
+- Updated dependencies [89cad9d]
+- Updated dependencies [d370717]
+- Updated dependencies [116410b]
+- Updated dependencies [0fc56b3]
+- Updated dependencies [0bf7bab]
+- Updated dependencies [2aa2a51]
+- Updated dependencies [9c5558c]
+- Updated dependencies [064db47]
+- Updated dependencies [b201405]
+- Updated dependencies [c3db612]
+- Updated dependencies [e9fe4ee]
+- Updated dependencies [f478569]
+- Updated dependencies [4eb70e1]
+- Updated dependencies [bb381bd]
+- Updated dependencies [3001ee7]
+- Updated dependencies [549da1a]
+- Updated dependencies [06abd6b]
+- Updated dependencies [d749ec8]
+  - @loopress/cli@0.41.0
+
 ## 0.40.0
 
 ### Minor Changes
