@@ -2,12 +2,10 @@ import {Flags} from '@oclif/core'
 import {join} from 'node:path'
 import pMap from 'p-map'
 
-import type {ResourceState} from '../../lib/diff-state.js'
-
 import {confirmUninstall} from '../../lib/interactive.js'
-import {pluginLockProvider} from '../../lib/lockfile-rollback.js'
+import {planPlugins, pluginLockProvider} from '../../lib/lockfile-rollback.js'
 import {causeOf, errorMessage, isRecord} from '../../lib/narrow.js'
-import {PushCommand} from '../../lib/push-command.js'
+import {PushCommand, type PushRefusal} from '../../lib/push-command.js'
 import {isNotFoundError, parseBody, responseOf} from '../../lib/wp-client.js'
 import {
   type InstalledPlugin,
@@ -20,15 +18,12 @@ import {
 } from '../../types/plugin.js'
 import {assertNoWpackagist} from '../../utils/composer.js'
 import {
-  isDowngrade,
   parseCollisions,
   SYNC_TIMEOUT_MS,
   type SyncIntent,
   type SyncResponse,
 } from '../../utils/plugin-sync.js'
 import {
-  diffPlugins,
-  lockedWpackagistSlugs,
   parseInstalledPlugins,
   type PluginDiff,
   preferredCopy,
@@ -94,10 +89,9 @@ export default class Push extends PushCommand {
 
     const raw = await this.wp.get<WpNativePlugin[]>('wp/v2/plugins')
     const installed = parseInstalledPlugins(raw)
-    const managed = lockedWpackagistSlugs(await this.fetchInstanceLock(), 'plugin')
-    const diff = diffPlugins(source.manifest, installed, managed)
+    const {changes, diff, refused, remote: beforeState} = await planPlugins(source.manifest, installed, await this.fetchInstanceLock(), force)
 
-    this.guardForce(diff, force)
+    this.refuse(diff, refused)
 
     const {pruneSkipped, toPrune} = prune
       ? await this.splitPrunable(diff.untrackedActive)
@@ -120,52 +114,60 @@ export default class Push extends PushCommand {
     }
 
     if (!(await confirmUninstall(diff.toRemove, this.yes))) this.error('Aborted.')
-    const snapshots = await this.statesBeforePush()
-    const switchedOff = await this.deactivateEndangered(installed, diff, force)
-    // Plugins switched off for the file swap come back on, unless loopress.json wants them inactive.
-    const deactivated = switchedOff.filter(
-      (p) => !diff.toRemove.includes(p.slug) && pinActive(source.manifest[p.slug]),
+    let toActivate: Plugin[] = []
+    let removed = diff.toRemove
+    await this.applyPush(
+      {beforeState, changes, dir: '', failed: (count) => `${count} plugin(s) failed to push.`, provider: pluginLockProvider},
+      async () => {
+        // The whole manifest goes in one Composer sync, with the activations around it. Past the
+        // clean check above, something asks for it: a change, a prune or a floating pin.
+        await this.writePlannedAll(async () => {
+          const switchedOff = await this.deactivateEndangered(installed, diff, force)
+          // Plugins switched off for the file swap come back on, unless loopress.json wants them inactive.
+          const deactivated = switchedOff.filter(
+            (p) => !diff.toRemove.includes(p.slug) && pinActive(source.manifest[p.slug]),
+          )
+
+          let response: SyncResponse
+          try {
+            response = await this.sync(source.intent, force)
+          } catch (error) {
+            // The file swap never happened, so restore the plugins we defensively deactivated
+            // instead of leaving the site with them switched off.
+            await this.activate(deactivated)
+            throw error
+          }
+
+          const {newlyInstalled, takenOver} = await this.installedBySync(installed, diff, force)
+          // A re-pinned plugin that was inactive is not in diff.toActivate (the pin diff wins) and was
+          // not switched off by us, so it must be switched on here when its pin wants it active.
+          const repinnedInactive = installed.filter(
+            (p) => !p.active && diff.toPin.some((t) => t.slug === p.slug) && pinActive(source.manifest[p.slug]),
+          )
+          toActivate = [
+            ...deactivated.filter((p) => takenOver.every((t) => t.slug !== p.slug)),
+            ...diff.toActivate,
+            ...repinnedInactive,
+            ...[...newlyInstalled, ...takenOver].filter((p) => pinActive(source.manifest[p.slug])),
+          ]
+          const toDeactivate = [...diff.toDeactivate, ...installed.filter((p) => toPrune.includes(p.slug))]
+
+          await this.deactivate(toDeactivate)
+          await this.activate(toActivate)
+
+          if (response.output.trim()) this.log(response.output.trim())
+          this.log('Plugins synced.')
+          removed = response.removed ?? diff.toRemove
+        }, true)
+      },
     )
-
-    let response: SyncResponse
-    try {
-      response = await this.sync(source.intent, force)
-    } catch (error) {
-      // The file swap never happened, so restore the plugins we defensively deactivated
-      // instead of leaving the site with them switched off.
-      await this.activate(deactivated)
-      throw error
-    }
-
-    const activateNew = (slug: string) => pinActive(source.manifest[slug])
-    const {newlyInstalled, takenOver} = await this.installedBySync(installed, diff, force)
-    // A re-pinned plugin that was inactive is not in diff.toActivate (the pin diff wins) and was
-    // not switched off by us, so it must be switched on here when its pin wants it active.
-    const repinnedInactive = installed.filter(
-      (p) => !p.active && diff.toPin.some((t) => t.slug === p.slug) && pinActive(source.manifest[p.slug]),
-    )
-    const toActivate = [
-      ...deactivated.filter((p) => takenOver.every((t) => t.slug !== p.slug)),
-      ...diff.toActivate,
-      ...repinnedInactive,
-      ...[...newlyInstalled, ...takenOver].filter((p) => activateNew(p.slug)),
-    ]
-    const toDeactivate = [...diff.toDeactivate, ...installed.filter((p) => toPrune.includes(p.slug))]
-
-    await this.deactivate(toDeactivate)
-    await this.activate(toActivate)
-
-    if (response.output.trim()) this.log(response.output.trim())
-    this.log('Plugins synced.')
-    await this.writeAfterPushSnapshot(pluginLockProvider, '', snapshots.plugins)
-    await this.recordSuccess()
 
     return this.result(diff, {
       activated: toActivate.map((p) => p.slug),
       includeCollisions: force,
       pruneSkipped,
       pruned: toPrune,
-      removed: response.removed ?? diff.toRemove,
+      removed,
       status: 'success',
     })
   }
@@ -242,28 +244,6 @@ export default class Push extends PushCommand {
     }
   }
 
-  private guardForce(diff: PluginDiff, force: boolean): void {
-    if (force) return
-
-    if (diff.collisions.length > 0) {
-      const list = diff.collisions.map((c) => `${c.slug} (${c.installedVersion})`).join(', ')
-      this.error(
-        `${diff.collisions.length} plugin(s) are already installed outside Loopress: ${list}. ` +
-          'Re-run with `--force`, keeping the other flags you passed (such as `--env` and `--dry-run`), to let Loopress manage them (this replaces their files with the WPackagist build, ' +
-          `local modifications are lost), or remove them from loopress.json.`,
-      )
-    }
-
-    const downgrades = diff.toPin.filter((p) => isDowngrade(p.from, p.to))
-    if (downgrades.length > 0) {
-      const list = downgrades.map((p) => `${p.slug} ${p.from} to ${p.to}`).join(', ')
-      this.error(
-        `Refusing to downgrade: ${list}. A downgrade only replaces plugin files, it does not undo database ` +
-          `migrations the newer version ran, which can break the site. Re-run with \`--force\`, keeping the other flags you passed, or bump the version in loopress.json.`,
-      )
-    }
-  }
-
   // New and taken-over plugins only get their final WordPress id (folder/main-file) once
   // sync() has installed them: read it from the site. A taken-over plugin is activated from
   // the folder Composer installed, with no stale copy left beside it.
@@ -301,6 +281,30 @@ export default class Push extends PushCommand {
     return {
       intent: {plugins: pinVersions(manifest)},
       manifest,
+    }
+  }
+
+  // The plan's refusals (planPlugins), accepted by --force: the plugins go in one Composer sync,
+  // so one refused plugin stops the whole push before anything is written.
+  private refuse(diff: PluginDiff, refused: PushRefusal[]): void {
+    const ids = new Set(refused.map((refusal) => refusal.id))
+    const collisions = diff.collisions.filter((c) => ids.has(c.slug))
+    if (collisions.length > 0) {
+      const list = collisions.map((c) => `${c.slug} (${c.installedVersion})`).join(', ')
+      this.error(
+        `${collisions.length} plugin(s) are already installed outside Loopress: ${list}. ` +
+          'Re-run with `--force`, keeping the other flags you passed (such as `--env` and `--dry-run`), to let Loopress manage them (this replaces their files with the WPackagist build, ' +
+          `local modifications are lost), or remove them from loopress.json.`,
+      )
+    }
+
+    const downgrades = diff.toPin.filter((p) => ids.has(p.slug))
+    if (downgrades.length > 0) {
+      const list = downgrades.map((p) => `${p.slug} ${p.from} to ${p.to}`).join(', ')
+      this.error(
+        `Refusing to downgrade: ${list}. A downgrade only replaces plugin files, it does not undo database ` +
+          `migrations the newer version ran, which can break the site. Re-run with \`--force\`, keeping the other flags you passed, or bump the version in loopress.json.`,
+      )
     }
   }
 
@@ -393,11 +397,6 @@ export default class Push extends PushCommand {
     }
 
     return {pruneSkipped, toPrune}
-  }
-
-  // The rollback snapshot's before side.
-  private async statesBeforePush(): Promise<{plugins: ResourceState | undefined}> {
-    return {plugins: await this.readStateForSnapshot(pluginLockProvider)}
   }
 
   private async sync(intent: SyncIntent, force: boolean): Promise<SyncResponse> {

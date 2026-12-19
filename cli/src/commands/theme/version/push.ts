@@ -2,14 +2,14 @@ import {Flags} from '@oclif/core'
 import {join} from 'node:path'
 
 import {confirmUninstall} from '../../../lib/interactive.js'
-import {themeLockProvider} from '../../../lib/lockfile-rollback.js'
+import {planThemeVersions, themeLockProvider} from '../../../lib/lockfile-rollback.js'
 import {errorMessage} from '../../../lib/narrow.js'
-import {PushCommand} from '../../../lib/push-command.js'
+import {PushCommand, type PushRefusal} from '../../../lib/push-command.js'
 import {isNotFoundError} from '../../../lib/wp-client.js'
 import {assertNoWpackagist} from '../../../utils/composer.js'
-import {isDowngrade, parseCollisions, SYNC_TIMEOUT_MS, type SyncResponse} from '../../../utils/plugin-sync.js'
-import {lockedWpackagistSlugs} from '../../../utils/plugins.js'
-import {diffThemes, parseInstalledThemes, type ThemeDiff, type WpNativeTheme} from '../../../utils/themes.js'
+import {parseCollisions, SYNC_TIMEOUT_MS, type SyncResponse} from '../../../utils/plugin-sync.js'
+import {pluralize} from '../../../utils/pluralize.js'
+import {parseInstalledThemes, type ThemeDiff, type WpNativeTheme} from '../../../utils/themes.js'
 
 type PushResult = {
   installed: string[]
@@ -44,10 +44,9 @@ export default class Push extends PushCommand {
     this.log(`Pushing themes to ${this.siteConfig.url}`)
     const raw = await this.wp.get<WpNativeTheme[]>('wp/v2/themes')
     const installed = parseInstalledThemes(raw)
-    const managed = lockedWpackagistSlugs(await this.fetchInstanceLock(), 'theme')
-    const diff = diffThemes(manifest, installed, managed)
+    const {changes, diff, refused, remote: beforeState} = await planThemeVersions(manifest, installed, await this.fetchInstanceLock(), force)
 
-    this.guardForce(diff, force)
+    this.refuse(diff, refused)
 
     // Uninstalling the theme WordPress is currently rendering leaves the site with no active
     // theme, which is a hard fatal. --force does not override this: switch the active theme
@@ -84,14 +83,21 @@ export default class Push extends PushCommand {
 
     if (!(await confirmUninstall(diff.toRemove, this.yes))) this.error('Aborted.')
 
-    const beforeState = await this.readStateForSnapshot(themeLockProvider)
-    const response = await this.sync(manifest, force)
-    if (response.output.trim()) this.log(response.output.trim())
-    this.log('Themes synced.')
-    await this.writeAfterPushSnapshot(themeLockProvider, '', beforeState)
-    await this.recordSuccess()
+    let removed = diff.toRemove
+    await this.applyPush(
+      {beforeState, changes, dir: '', failed: (count) => `${pluralize(count, 'theme')} failed to push.`, provider: themeLockProvider},
+      async () => {
+        // The whole manifest goes in one Composer sync: a "latest" pin runs it even when nothing else changed.
+        await this.writePlannedAll(async () => {
+          const response = await this.sync(manifest, force)
+          if (response.output.trim()) this.log(response.output.trim())
+          this.log('Themes synced.')
+          removed = response.removed ?? diff.toRemove
+        }, hasLatestPin)
+      },
+    )
 
-    return result(diff, 'success', response.removed ?? diff.toRemove, force)
+    return result(diff, 'success', removed, force)
   }
 
   private async fetchInstanceLock(): Promise<null | string> {
@@ -104,15 +110,17 @@ export default class Push extends PushCommand {
     }
   }
 
-  private guardForce(diff: ThemeDiff, force: boolean): void {
-    if (force) return
-
-    if (diff.collisions.length > 0) {
-      const list = diff.collisions.map((c) => `${c.slug} (${c.installedVersion})`).join(', ')
+  // The plan's refusals (planThemeVersions), accepted by --force: the themes go in one Composer
+  // sync, so one refused theme stops the whole push before anything is written.
+  private refuse(diff: ThemeDiff, refused: PushRefusal[]): void {
+    const ids = new Set(refused.map((refusal) => refusal.id))
+    const collisions = diff.collisions.filter((c) => ids.has(c.slug))
+    if (collisions.length > 0) {
+      const list = collisions.map((c) => `${c.slug} (${c.installedVersion})`).join(', ')
       this.error(`${list} installed outside Loopress. Re-run with --force to take them over, or remove them from loopress.json.`)
     }
 
-    const downgrades = diff.toPin.filter((p) => isDowngrade(p.from, p.to))
+    const downgrades = diff.toPin.filter((p) => ids.has(p.slug))
     if (downgrades.length > 0) {
       const list = downgrades.map((p) => `${p.slug} ${p.from} to ${p.to}`).join(', ')
       this.error(`Refusing to downgrade: ${list}. Re-run with --force.`)

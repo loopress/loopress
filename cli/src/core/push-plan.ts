@@ -57,7 +57,7 @@ export function pushChanges(local: ResourceState, remote: ResourceState, options
 // site would strip, an id that may come from another site, a snippet a push would move out of its
 // location. `flag` accepts it. The apply writes the other items, reports each refused one as
 // failed with its reason, then fails the push.
-export type PushRefusal = {flag: '--overwrite'; id: string; reason: string}
+export type PushRefusal = {flag: '--force' | '--overwrite'; id: string; reason: string}
 
 // The refusals of `items` (`reason` returns undefined for an item it accepts). None with the flag
 // that accepts them.
