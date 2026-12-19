@@ -20,7 +20,7 @@ type Item = {composer: true} | {provider: ResourceStateProvider; target: DiffTar
 export default class Diff extends DiffCommand {
   static override description = [
     'Show what differs between your local tracked files and a WordPress environment, or between two environments.',
-    'Covers Composer, custom post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, block patterns, templates, template parts, theme styles, pages, menus, options, and snippets, in the order `lps push` acts. Plugins and themes have their own `lps plugin status` / `lps theme status`.',
+    'Covers Composer, custom post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, block patterns, templates, template parts, theme styles, single-page apps, pages, menus, options, and snippets, in the order `lps push` acts. Plugins and themes have their own `lps plugin status` / `lps theme status`.',
     'Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.',
   ].join(' ')
 

@@ -3,7 +3,7 @@ import {join, resolve} from 'node:path'
 
 import type {LoopressLocalConfig} from './loopress-config.js'
 
-import {ACF, BLOCK, CPT, CSS, FORM, HOOK, MENU, META, OPTION, PAGE, PART, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY, TEMPLATE, THEME_STYLE} from '../../resources/index.js'
+import {ACF, APP, BLOCK, CPT, CSS, FORM, HOOK, MENU, META, OPTION, PAGE, PART, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY, TEMPLATE, THEME_STYLE} from '../../resources/index.js'
 
 // The kind of each resource is its id (`snippet`, `theme-style`...), except `blockCss`: it has no id
 // of its own, it belongs to `css` (a block's stylesheet in the theme).
@@ -11,7 +11,7 @@ import {ACF, BLOCK, CPT, CSS, FORM, HOOK, MENU, META, OPTION, PAGE, PART, PATTER
 // loopress.json has no `<kind>Dir` key, which is the case for a fresh `lps init`.
 export const RESOURCE_DIR_DEFAULTS = {
   [ACF.id]: ACF.directory.default,
-  app: 'apps',
+  [APP.id]: APP.directory.default,
   [BLOCK.id]: BLOCK.directory.default,
   blockCss: 'theme/blocks',
   [CPT.id]: CPT.directory.default,
@@ -43,7 +43,7 @@ export const RESOURCE_DIR_KINDS: ResourceDirKind[] = Object.keys(RESOURCE_DIR_DE
 
 const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   [ACF.id]: ACF.directory.configKey,
-  app: 'appDir',
+  [APP.id]: APP.directory.configKey,
   [BLOCK.id]: BLOCK.directory.configKey,
   blockCss: 'blockCssDir',
   [CPT.id]: CPT.directory.configKey,

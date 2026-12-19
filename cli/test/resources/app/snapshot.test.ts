@@ -40,9 +40,30 @@ describe('app snapshot helpers', () => {
     expect(createdApps({} as never)).toEqual([])
   })
 
-  it('describes the provider and refuses a local comparison', async () => {
+  it('describes the provider and reads the local apps from their committed dist/', async () => {
     expect(appProvider).toMatchObject({dirKind: 'app', resource: 'app', title: 'Apps'})
-    await expect(appProvider.local('', () => {})).rejects.toThrow('Apps are only compared on the site.')
+    const root = mkdtempSync(join(tmpdir(), 'lps-app-local-'))
+    try {
+      mkdirSync(join(root, 'built', 'dist'), {recursive: true})
+      writeFileSync(join(root, 'built', 'loopress.app.json'), '{}')
+      writeFileSync(join(root, 'built', 'dist', 'index.html'), '<script type="module" src="app.js"></script>')
+      writeFileSync(join(root, 'built', 'dist', 'app.js'), 'x')
+      mkdirSync(join(root, 'unbuilt'))
+      writeFileSync(join(root, 'unbuilt', 'loopress.app.json'), '{}')
+      mkdirSync(join(root, 'not-an-app'))
+      const warnings: string[] = []
+      const state = await appProvider.local(root, (message) => {
+        warnings.push(message)
+      })
+      expect(state.size).toBe(1)
+      expect(state.has('built')).toBe(true)
+      expect(state.get('built')).toMatchObject({mountSelector: '#loopress-app-built', routing: 'hash'})
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toContain('unbuilt: No files in')
+      expect((await appProvider.local(join(root, 'missing'), () => {})).size).toBe(0)
+    } finally {
+      rmSync(root, {force: true, recursive: true})
+    }
   })
 })
 

@@ -42,6 +42,7 @@ const ALL_COMMAND_IDS = [
   'pattern:push',
   'theme:child:push',
   'theme:style:push',
+  'app:push',
   'page:push',
   'menu:push',
   'option:push',
@@ -53,7 +54,7 @@ const ALL_COMMAND_IDS = [
 const DELEGATED_IDS = ALL_COMMAND_IDS.filter((id) => id !== 'composer:push')
 
 // Directories of the resources every site can hold: a project without one skips its step.
-const CORE_DIRS = ['cpt', 'taxonomies', 'meta', 'roles', 'menus', 'options', 'routes', 'hooks', 'blocks', 'patterns', 'pages']
+const CORE_DIRS = ['cpt', 'taxonomies', 'meta', 'roles', 'menus', 'options', 'routes', 'hooks', 'blocks', 'patterns', 'pages', 'apps']
 
 // What `wp/v2/themes` answers: by default a block theme, matching the Global Styles file every
 // test project tracks.
@@ -172,7 +173,7 @@ describe('push', () => {
 
   it('--skip leaves a target out of the site checks so it cannot block the run', async () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-    const {cmd} = make({argv: ['--skip', 'plugin,template,api,hook,block,page,pattern', '--skip', 'snippet'], capabilities: makeLightCapabilities()})
+    const {cmd} = make({argv: ['--skip', 'plugin,template,api,hook,block,app,page,pattern', '--skip', 'snippet'], capabilities: makeLightCapabilities()})
 
     const {results} = await cmd.run()
 
@@ -330,6 +331,43 @@ describe('push', () => {
     const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
     expect(ran).not.toContain('snippet:push')
     expect(logs.log).toHaveBeenCalledWith('\n→ snippets: not configured, skipped')
+  })
+
+  it('skips apps when the project has no apps directory, and leaves them out with --skip app', async () => {
+    rmSync(join(projectDir, 'apps'), {recursive: true})
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const first = make()
+    await first.cmd.run()
+    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).not.toContain('app:push')
+    expect(first.logs.log).toHaveBeenCalledWith('\n→ apps: not configured, skipped')
+
+    vi.mocked(fakeOclifConfig.runCommand).mockClear()
+    mkdirSync(join(projectDir, 'apps'))
+    writeFileSync(join(projectDir, 'apps', 'placeholder.txt'), '')
+    const second = make({argv: ['--skip', 'app']})
+    await second.cmd.run()
+    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).not.toContain('app:push')
+    expect(second.logs.log).toHaveBeenCalledWith('\n→ apps: not selected, skipped')
+  })
+
+  it('tells a failed app build how to go on', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => {
+      if (id === 'app:push') throw new Error('search: `npm run build` failed (exit code 1):\nsh: vite: not found')
+      return {}
+    })
+    const {cmd} = make()
+
+    await expect(cmd.run()).rejects.toThrow(/apps failed to push: search: `npm run build` failed[\s\S]*--skip app/u)
+  })
+
+  it('keeps the build failure in the error app:push throws after its task list', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => {
+      if (id === 'app:push') throw new Error('1 app failed to push.\nsearch: `npm run build` failed (exit code 1):\nsh: vite: not found')
+      return {}
+    })
+    const {cmd} = make()
+
+    await expect(cmd.run()).rejects.toThrow(/--skip app/u)
   })
 
   it('still runs the snippet step when the last push or pull to this site saw snippets and the directory is gone', async () => {
@@ -499,7 +537,7 @@ describe('push', () => {
     })
 
     it('skips on Light what needs Full when the project does not use it', async () => {
-      for (const dir of ['snippets', 'theme/templates', 'routes', 'hooks', 'blocks', 'patterns', 'pages']) rmSync(join(projectDir, dir), {recursive: true})
+      for (const dir of ['snippets', 'theme/templates', 'routes', 'hooks', 'blocks', 'patterns', 'pages', 'apps']) rmSync(join(projectDir, dir), {recursive: true})
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
       const {cmd, logs} = make({capabilities: makeLightCapabilities(), localConfig: {}})
 
@@ -510,6 +548,7 @@ describe('push', () => {
       expect(logs.log).toHaveBeenCalledWith('\n→ hooks: hooks need Loopress Full, skipped')
       expect(logs.log).toHaveBeenCalledWith('\n→ REST routes: REST routes need Loopress Full, skipped')
       expect(logs.log).toHaveBeenCalledWith('\n→ snippets: snippets need Loopress Full, skipped')
+      expect(logs.log).toHaveBeenCalledWith('\n→ apps: apps need Loopress Full, skipped')
     })
   })
 
@@ -689,7 +728,7 @@ describe('push', () => {
   })
 
   it('skips a Full-only resource the project does not use on Light, with the reason', async () => {
-    for (const dir of ['acf', 'routes', 'blocks', 'forms', 'hooks', 'pages', 'patterns', 'snippets', 'theme']) rmSync(join(projectDir, dir), {recursive: true})
+    for (const dir of ['acf', 'routes', 'blocks', 'forms', 'hooks', 'pages', 'apps', 'patterns', 'snippets', 'theme']) rmSync(join(projectDir, dir), {recursive: true})
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
     const {cmd, logs} = make({capabilities: makeLightCapabilities(), localConfig: {}})
 
@@ -828,7 +867,7 @@ describe('push', () => {
 
     it('skips plugins and composer on Light when the project declares no plugin and has no composer.json', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
-      for (const dir of ['acf', 'forms', 'snippets', 'hooks', 'blocks', 'routes', 'patterns', 'pages', 'theme']) rmSync(join(projectDir, dir), {force: true, recursive: true})
+      for (const dir of ['acf', 'forms', 'snippets', 'hooks', 'blocks', 'routes', 'patterns', 'pages', 'apps', 'theme']) rmSync(join(projectDir, dir), {force: true, recursive: true})
       const {cmd, logs} = make({capabilities: makeLightCapabilities(), localConfig: {}})
 
       const {results} = await cmd.run()

@@ -2,6 +2,7 @@ import type {ResourceId} from '../core/resource-selection.js'
 import type {ResourceBehavior} from './behavior.js'
 
 import {ACF_BEHAVIOR} from './acf/behavior.js'
+import {APP_BEHAVIOR} from './app/behavior.js'
 import {BLOCK_BEHAVIOR} from './block/behavior.js'
 import {CSS_BEHAVIOR, PART_BEHAVIOR, TEMPLATE_BEHAVIOR} from './child-theme/behavior.js'
 import {CPT_BEHAVIOR, META_BEHAVIOR, PATTERN_BEHAVIOR, ROLE_BEHAVIOR, TAXONOMY_BEHAVIOR} from './declared-type/behavior.js'
@@ -19,6 +20,7 @@ import {THEME_STYLE_BEHAVIOR} from './theme-style/behavior.js'
 // and the descriptors never do, so listing the resources loads no state, validation or rollback code.
 export const RESOURCE_BEHAVIORS = {
   acf: ACF_BEHAVIOR,
+  app: APP_BEHAVIOR,
   block: BLOCK_BEHAVIOR,
   composer: COMPOSER_BEHAVIOR,
   cpt: CPT_BEHAVIOR,

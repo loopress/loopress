@@ -2,7 +2,7 @@ import type {LoopressLocalConfig} from '../adapters/files/loopress-config.js'
 
 import {projectHasChildThemeFiles, projectUses, type ResourceDirKind} from '../adapters/files/resource-dirs.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../adapters/wordpress/capabilities.js'
-import {ACF, BLOCK, COMPOSER, CPT, FORM, HOOK, MENU, META, OPTION, PAGE, PATTERN, PLUGIN, pushTarget, RESOURCES, ROLE, ROUTE, SNIPPET, TAXONOMY, TEMPLATE} from '../resources/index.js'
+import {ACF, APP, BLOCK, COMPOSER, CPT, FORM, HOOK, MENU, META, OPTION, PAGE, PATTERN, PLUGIN, pushTarget, RESOURCES, ROLE, ROUTE, SNIPPET, TAXONOMY, TEMPLATE} from '../resources/index.js'
 import {pinActive} from '../types/plugin.js'
 
 // `reason`: set when --skip-unsupported turned a refusal into a skip.
@@ -22,7 +22,7 @@ const PLUGIN_BACKED: Record<string, ResourceDirKind> = {[ACF.push.commandId]: AC
 
 // Features of Loopress Full only: on Light, skipped while the project doesn't use them, refused
 // upfront when it does. Like every other resource, skipped when the project doesn't use them.
-const FULL_ONLY: Record<string, ResourceDirKind> = {[ROUTE.push.commandId]: ROUTE.id, [BLOCK.push.commandId]: BLOCK.id, [HOOK.push.commandId]: HOOK.id, [PAGE.push.commandId]: PAGE.id, [PATTERN.push.commandId]: PATTERN.id}
+const FULL_ONLY: Record<string, ResourceDirKind> = {[ROUTE.push.commandId]: ROUTE.id, [BLOCK.push.commandId]: BLOCK.id, [HOOK.push.commandId]: HOOK.id, [APP.push.commandId]: APP.id, [PAGE.push.commandId]: PAGE.id, [PATTERN.push.commandId]: PATTERN.id}
 
 // Always available on the site: nothing to refuse, but a project without the resource's
 // directory has nothing to push, so the step is skipped instead of running on an empty directory.

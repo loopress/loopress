@@ -61,7 +61,7 @@ describe('promote', () => {
     const result = await cmd.run()
 
     expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(1, 'pull', ['--env', 'staging', '--yes'])
-    expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'push', ['--env', 'production', '--yes'])
+    expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'push', ['--env', 'production', '--yes', '--skip', 'app'])
     expect(result).toEqual({from: 'staging', status: 'promoted', to: 'production'})
   })
 
@@ -72,7 +72,7 @@ describe('promote', () => {
     await cmd.run()
 
     expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(1, 'pull', ['--env', 'staging', '--yes', '--skip-unsupported'])
-    expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'push', ['--env', 'production', '--yes', '--skip-unsupported'])
+    expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'push', ['--env', 'production', '--yes', '--skip-unsupported', '--skip', 'app'])
   })
 
   it('forwards --overwrite to the push only, never to the pull', async () => {
@@ -82,7 +82,7 @@ describe('promote', () => {
     await cmd.run()
 
     expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(1, 'pull', ['--env', 'staging', '--yes'])
-    expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'push', ['--env', 'production', '--yes', '--overwrite'])
+    expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'push', ['--env', 'production', '--yes', '--overwrite', '--skip', 'app'])
   })
 
   it('on --dry-run, really pulls into a scratch copy of the project and dry-runs the push from it', async () => {
@@ -111,7 +111,7 @@ describe('promote', () => {
 
       expect(confirm).not.toHaveBeenCalled()
       expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(1, 'pull', ['--env', 'staging', '--yes'])
-      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'push', ['--env', 'production', '--yes', '--dry-run'])
+      expect(fakeOclifConfig.runCommand).toHaveBeenNthCalledWith(2, 'push', ['--env', 'production', '--yes', '--dry-run', '--skip', 'app'])
       expect(result).toEqual({from: 'staging', status: 'dry-run', to: 'production'})
       expect(cwds[0]).not.toBe(project)
       expect(cwds[1]).toBe(cwds[0])

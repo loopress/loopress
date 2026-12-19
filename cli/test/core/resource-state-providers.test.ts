@@ -90,6 +90,12 @@ describe('resource state providers', () => {
           "title": "Theme styles",
         },
         {
+          "dirKind": "app",
+          "fileExtension": undefined,
+          "resource": "app",
+          "title": "Apps",
+        },
+        {
           "dirKind": "page",
           "fileExtension": undefined,
           "resource": "page",
@@ -157,6 +163,9 @@ describe('resource state providers', () => {
           "get loopress/v1/acf/post-types",
           "get loopress/v1/acf/taxonomies",
           "get loopress/v1/acf/options-pages",
+        ],
+        "app": [
+          "get loopress/v1/apps",
         ],
         "block": [
           "get loopress/v1/block-files",

@@ -1,6 +1,6 @@
 import type {ResourceDirKind} from '../files/resource-dirs.js'
 
-import {ACF, BLOCK, FORM, HOOK, PAGE, PATTERN, ROUTE, SNIPPET, THEME_STYLE} from '../../resources/index.js'
+import {ACF, APP, BLOCK, FORM, HOOK, PAGE, PATTERN, ROUTE, SNIPPET, THEME_STYLE} from '../../resources/index.js'
 import {isNotFoundError, type WpClient} from './wp-client.js'
 
 // What `GET loopress/v1/capabilities` answers (the plugin's CapabilitiesController). Read before
@@ -100,6 +100,7 @@ function missingAcf(version: null | string | undefined): MissingIntegration {
 // `resources` list (`hooks`, `snippets`...), a contract with installed sites: never rename it. Every other kind needs nothing from it.
 const INTEGRATION_CHECKS: Partial<Record<ResourceDirKind, IntegrationCheck>> = {
   [ACF.id]: ({integrations}) => (integrations.acf ? undefined : missingAcf(integrations.acfVersion)),
+  [APP.id]: needsModule('apps', 'apps'),
   route: needsModule('api', 'REST routes'),
   [BLOCK.id]: needsModule('blocks', 'dynamic blocks'),
   blockCss: needsModule('pages', 'templates and parts'),
@@ -146,7 +147,7 @@ export function integrationFix(missing: MissingIntegration, declared: string[]):
 // The command topics that act on one kind of resource the site may be unable to hold
 // (`lps hook push`, `lps acf list`...), so they can say so instead of surfacing the 404. `publish`
 // goes through the console, not the site. `scf` is the alias of `acf`.
-const TOPIC_KINDS: Record<string, ResourceDirKind> = {[ACF.id]: ACF.id, [BLOCK.id]: BLOCK.id, [FORM.id]: FORM.id, [HOOK.id]: HOOK.id, [PAGE.id]: PAGE.id, [PATTERN.id]: PATTERN.id, [ROUTE.id]: ROUTE.id, scf: ACF.id, [SNIPPET.id]: SNIPPET.id}
+const TOPIC_KINDS: Record<string, ResourceDirKind> = {[ACF.id]: ACF.id, [APP.id]: APP.id, [BLOCK.id]: BLOCK.id, [FORM.id]: FORM.id, [HOOK.id]: HOOK.id, [PAGE.id]: PAGE.id, [PATTERN.id]: PATTERN.id, [ROUTE.id]: ROUTE.id, scf: ACF.id, [SNIPPET.id]: SNIPPET.id}
 
 export function commandResourceKind(commandId: string | undefined): ResourceDirKind | undefined {
   const [topic, action] = (commandId ?? '').split(':', 2)
@@ -155,9 +156,8 @@ export function commandResourceKind(commandId: string | undefined): ResourceDirK
 }
 
 // The commands that need a Loopress Full feature though they act on no single kind of resource:
-// Composer, apps, plugin sync and block themes' templates.
+// Composer, plugin sync and block themes' templates.
 const COMMAND_MODULES: Record<string, [module: string, what: string]> = {
-  'app:list': ['apps', 'apps'],
   'composer:push': ['dependencies', 'Composer files'],
   'plugin:push': ['dependencies', 'Composer files'],
   'theme:child:diff': ['pages', 'templates and parts'],
