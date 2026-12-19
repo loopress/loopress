@@ -1,6 +1,6 @@
 import {Buffer} from 'node:buffer'
 import {existsSync} from 'node:fs'
-import {join} from 'node:path'
+import {resolve} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isApplicative404} from '../../lib/wp-client.js'
@@ -66,7 +66,7 @@ export default class ComposerPull extends LoopressCommand {
     const parsed = parseComposerJson(withoutWpackagist(composerJson))
     // The site's composer.json always exists and has a lock once plugins or themes are pinned (they go through
     // Composer): only libraries count, so `composer/installers` and the wpackagist entries alone mean unused.
-    const localFile = existsSync(join(process.cwd(), this.rootDir, 'composer.json'))
+    const localFile = existsSync(resolve(process.cwd(), this.rootDir, 'composer.json'))
     const unused = !localFile && libraries(parsed.require).length === 0 && libraries(parsed['require-dev']).length === 0
     if (unused) {
       this.log('This site has no Composer dependencies, nothing written')
@@ -76,7 +76,7 @@ export default class ComposerPull extends LoopressCommand {
     // Only the files this pull writes: with no lock on the site, the local one is left as is.
     const files = [{content: Buffer.from(withoutWpackagist(composerJson)), path: 'composer.json'}]
     if (composerLock !== undefined) files.push({content: Buffer.from(composerLock), path: 'composer.lock'})
-    await this.pullFiles(join(process.cwd(), this.rootDir), {files: this.dryRun ? undefined : files, only: files.map(({path}) => path)})
+    await this.pullFiles(resolve(process.cwd(), this.rootDir), {files: this.dryRun ? undefined : files, only: files.map(({path}) => path)})
 
     if (this.dryRun) {
       this.log(composerLock ? '[dry-run] Would write composer.json and composer.lock' : '[dry-run] Would write composer.json')

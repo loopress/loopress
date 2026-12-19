@@ -203,7 +203,8 @@ describe('loadSnippets', () => {
       }),
     ).toEqual([])
     expect(skipped.toSorted((a, b) => a.localeCompare(b))).toEqual([
-      `Skipping "${join(dir, 'dir.json')}": EISDIR: illegal operation on a directory, read`,
+      // Newer Node versions append the path to the EISDIR message.
+      expect.stringMatching(/^Skipping ".*dir\.json": EISDIR: illegal operation on a directory, read/u),
       `Skipping "${join(dir, 'list.json')}": not a JSON object`,
     ])
   })
