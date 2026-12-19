@@ -75,7 +75,7 @@ test("lps push runs every resource, pushing what's local and skipping what isn't
 	// Unconfigured is skipped, not failed: plugins and composer, ACF and forms without their
 	// directory, hooks without a hooks directory, Global Styles without a tracked file.
 	expect(push.exitCode).toBe(0);
-	for (const label of ["plugins", "composer", "ACF", "hooks", "forms", "Global Styles", "snippets"]) {
+	for (const label of ["plugins", "composer", "ACF", "hooks", "forms", "Global Styles", "snippets", "apps"]) {
 		expect(push.stdout).toContain(`→ ${label}: not configured, skipped`);
 	}
 

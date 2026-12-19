@@ -1,6 +1,7 @@
 import type {ResourceDescriptor} from './descriptor.js'
 
 import {ACF} from './acf/descriptor.js'
+import {APP} from './app/descriptor.js'
 import {BLOCK} from './block/descriptor.js'
 import {CSS, PART, TEMPLATE} from './child-theme/descriptor.js'
 import {CPT, META, PATTERN, ROLE, TAXONOMY} from './declared-type/descriptor.js'
@@ -14,6 +15,7 @@ import {SNIPPET} from './snippet/descriptor.js'
 import {THEME_STYLE} from './theme-style/descriptor.js'
 
 export {ACF} from './acf/descriptor.js'
+export {APP} from './app/descriptor.js'
 export {BLOCK} from './block/descriptor.js'
 export {CSS, PART, TEMPLATE} from './child-theme/descriptor.js'
 export {CPT, META, PATTERN, ROLE, TAXONOMY} from './declared-type/descriptor.js'
@@ -53,6 +55,9 @@ export const RESOURCES = [
   // Belong to whichever theme is active, so right after its templates. Theme versions stay out:
   // installing or removing themes is `lps theme push`'s call.
   THEME_STYLE,
+  // Before pages: a page embeds an app with a shortcode. The same step as `lps app push`, build
+  // included (`--skip app` for a CI that builds elsewhere).
+  APP,
   PAGE,
   MENU,
   OPTION,

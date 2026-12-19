@@ -1,5 +1,6 @@
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
+import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import pMap from 'p-map'
@@ -8,12 +9,13 @@ import {z} from 'zod'
 import type {ResourceState} from '../../core/diff-state.js'
 import type {RollbackRestore} from '../../core/rollback-command.js'
 import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
-import type {AppManifest} from './manifest.js'
 
+import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {listSnapshots, readSnapshot, type Snapshot} from '../../adapters/state/snapshot-store.js'
 import {isNotFoundError, type WpClient} from '../../adapters/wordpress/wp-client.js'
-import {isRecord} from '../../utils/narrow.js'
+import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
+import {APP_CONFIG_FILENAME, type AppManifest, loadAppManifest} from './manifest.js'
 
 // The snapshot resource of `lps app push`.
 export const APP_RESOURCE = 'app'
@@ -71,9 +73,30 @@ export async function appsState(wp: WpClient, names?: Set<string>): Promise<Reso
   return state
 }
 
+// The apps of the directory as `lps app push` would commit them, read from the committed dist/
+// (`lps diff` never runs a build). An app with no build there is left out, with a warning.
+async function localAppsState(dir: string, onWarn: (message: string) => void): Promise<ResourceState> {
+  const state: ResourceState = new Map()
+  const entries = await readdirTolerant(dir, {withFileTypes: true})
+  const names = entries.filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, APP_CONFIG_FILENAME))).map((entry) => entry.name)
+  const loaded = await Promise.all(
+    names.map(async (dirName) => {
+      try {
+        return (await loadAppManifest(join(dir, dirName), dirName)).manifest
+      } catch (error) {
+        onWarn(`${dirName}: ${errorMessage(error)}`)
+        return null
+      }
+    }),
+  )
+  for (const manifest of loaded) if (manifest) state.set(manifest.name, manifestState(manifest))
+
+  return state
+}
+
 export const appProvider: ResourceStateProvider = {
   dirKind: 'app',
-  local: () => Promise.reject(new Error('Apps are only compared on the site.')),
+  local: localAppsState,
   remote: async (wp) => appsState(wp),
   resource: APP_RESOURCE,
   title: 'Apps',

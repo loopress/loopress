@@ -190,3 +190,30 @@ test("rollback restores a build pushed from another machine byte for byte, and r
 
 	await runCli(["app", "remove", name, "--yes"]);
 });
+
+test("lps push ships the apps, lps diff sees them, --skip app leaves them out", async ({projectDir, request, runCli, wp}) => {
+	const name = `e2e-aggregate-${Date.now()}`;
+	scaffoldApp(projectDir, name, "export const v = 1");
+	const committed = async (): Promise<boolean | undefined> => {
+		const apps = await request.get(`${wp.url}/wp-json/loopress/v1/apps`, {headers: {Authorization: authHeader(wp)}});
+		return ((await apps.json()) as Array<{committed: boolean; name: string}>).find((app) => app.name === name)?.committed;
+	};
+
+	// Left out, the app stays off the site.
+	const skipped = await runCli(["push", "--only", "app", "--skip", "app"]);
+	expect(skipped.exitCode, skipped.stderr).toBe(0);
+	expect(await committed()).toBeUndefined();
+
+	const drift = await runCli(["diff", "--only", "app"]);
+	expect(drift.exitCode).toBe(1);
+
+	const push = await runCli(["push", "--only", "app"]);
+	expect(push.exitCode, push.stderr).toBe(0);
+	expect(push.stdout).toContain("✓ apps pushed");
+	expect(await committed()).toBe(true);
+
+	const inSync = await runCli(["diff", "--only", "app"]);
+	expect(inSync.exitCode, inSync.stdout).toBe(0);
+
+	await runCli(["app", "remove", name, "--yes"]);
+});

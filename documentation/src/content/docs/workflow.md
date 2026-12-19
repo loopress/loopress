@@ -51,9 +51,9 @@ Not every resource takes part in every command. This is the one place that lists
 | [Plugins](/plugins/) | Full | ✓ | ✓ | `lps plugin status` | ✓ | [`lps plugin rollback`](/plugins/#commands) | ✓ | native |
 | [Themes](/themes/) | Full | `lps theme pull` | `lps theme push` | `lps theme status` | | [`lps theme version rollback`](/themes/#behavior) | | native |
 | [Composer](/composer/cli/) | Full | ✓ | ✓ | ✓ | ✓ | [`lps composer rollback`](/composer/cli/#lps-composer-rollback) | | refused |
-| [Single-Page Apps](/apps/) | Full | `lps app pull` | `lps app push` | no diff | | [`lps app rollback`](/apps/#lps-app-rollback) | | left out |
+| [Single-Page Apps](/apps/) | Full | `lps app pull` | ✓ | ✓ | | [`lps app rollback`](/apps/#lps-app-rollback) | | left out |
 
-Global Styles take part only once the project tracks them (a `*-global-styles.json` file, see [Theme Styles](/themes/#global-styles)) and only when the site's active theme is a block theme. Otherwise they're skipped with a one-line note, so a run never breaks on a classic theme. `lps push` also needs the file of the active theme itself. Theme versions stay out of `lps push` and `lps pull`: installing or removing themes is [`lps theme push` / `lps theme pull`](/themes/#commands)'s call. Apps are pushed with [`lps app push`](/apps/#lps-app-push).
+Global Styles take part only once the project tracks them (a `*-global-styles.json` file, see [Theme Styles](/themes/#global-styles)) and only when the site's active theme is a block theme. Otherwise they're skipped with a one-line note, so a run never breaks on a classic theme. `lps push` also needs the file of the active theme itself. Theme versions stay out of `lps push` and `lps pull`: installing or removing themes is [`lps theme push` / `lps theme pull`](/themes/#commands)'s call. Apps are part of `lps push` (built first, like [`lps app push`](/apps/#lps-app-push)) and `lps diff`, and are pulled with `lps app pull`.
 
 ## `lps status`
 
@@ -88,7 +88,7 @@ With `--skip-unsupported`, a resource the project uses but the site can't hold i
 
 ## `lps push`
 
-Push every resource to WordPress, in dependency order: plugins and Composer first, then post types, taxonomies, post meta and roles (before ACF, whose location rules can target them), ACF, REST routes, hooks, forms, block patterns, templates and parts, Global Styles, pages, menus, options, and snippets last.
+Push every resource to WordPress, in dependency order: plugins and Composer first, then post types, taxonomies, post meta and roles (before ACF, whose location rules can target them), ACF, REST routes, hooks, forms, block patterns, templates and parts, Global Styles, single-page apps (built first, see [Apps](/apps/#lps-app-push)), pages, menus, options, and snippets last.
 
 ```bash
 lps push
@@ -99,7 +99,7 @@ lps push --skip plugin --skip composer
 lps push --skip-unsupported
 ```
 
-`--only` and `--skip` take the singular resource ids below, comma-separated or repeated. `--only` narrows the run, `--skip` then removes from it, and the order stays the push order whatever order you wrote. A resource left out is reported `skipped` and never checked against the site, so it can't block the run (an unsupported or missing integration only matters for what you push). Ids: `plugin`, `composer`, `cpt`, `taxonomy`, `meta`, `role`, `acf`, `api`, `hook`, `block`, `form`, `pattern`, `template` (templates, parts and CSS), `theme-style`, `page`, `menu`, `option`, `snippet`.
+`--only` and `--skip` take the singular resource ids below, comma-separated or repeated. `--only` narrows the run, `--skip` then removes from it, and the order stays the push order whatever order you wrote. A resource left out is reported `skipped` and never checked against the site, so it can't block the run (an unsupported or missing integration only matters for what you push). Ids: `plugin`, `composer`, `cpt`, `taxonomy`, `meta`, `role`, `acf`, `api`, `hook`, `block`, `form`, `pattern`, `template` (templates, parts and CSS), `theme-style`, `app`, `page`, `menu`, `option`, `snippet`.
 
 `lps diff` and `lps dev` use the same singular ids, each for the resources it covers: `lps dev` takes `snippet`, `template`, `part`, `css`, `block`, `page`, `route`, `hook`, `plugin`, and `lps diff` takes the [resource names listed below](#lps-diff).
 
@@ -131,9 +131,9 @@ lps diff --only snippet --only acf
 lps diff --skip composer
 ```
 
-Apps, the child theme, plugins and themes are only compared on the site: `lps diff` reports what the site holds for them, not a comparison with your local files.
+The child theme, plugins and themes are only compared on the site: `lps diff` reports what the site holds for them, not a comparison with your local files.
 
-The messages are "Apps are only compared on the site.", "The child theme is only compared on the site, see `lps diff --only template --only part`." and "Plugins are only compared on the site." (or "Themes"): they mean the resource has no local side to compare, not that something failed. A `[PATH]` argument limits the comparison to local files, so it cannot be combined with `--against`: `lps diff` then fails with "A [PATH] argument cannot be combined with --against: --against compares two environments, not local files." Drop the path, or filter with `--only`.
+The messages are "The child theme is only compared on the site, see `lps diff --only template --only part`." and "Plugins are only compared on the site." (or "Themes"): they mean the resource has no local side to compare, not that something failed. A `[PATH]` argument limits the comparison to local files, so it cannot be combined with `--against`: `lps diff` then fails with "A [PATH] argument cannot be combined with --against: --against compares two environments, not local files." Drop the path, or filter with `--only`.
 
 A resource your project does not use (no `composer.json`, no `menus/` directory, and so on) is reported as `not configured, skipped`, like `lps push` does, and is never drift: what the site holds for it is not compared. Compared with `--against`, nothing is skipped this way. `composer.json` is compared without its `wpackagist-*` entries, like `lps pull` writes it.
 
@@ -144,7 +144,7 @@ A resource your project does not use (no `composer.json`, no `menus/` directory,
 | `--skip <resources>` | Compare every resource except these. Comma-separated or repeated |
 | `--skip-unsupported` | Skip, instead of reporting it as failed with the reason (`Not supported by <site>: ...`), a resource the project uses but a site can't hold, see [below](/promote/#skipping-what-a-site-cant-hold) |
 
-Resource names: `snippet`, `form`, `acf`, `route`, `hook`, `page`, `template`, `part`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`, `theme-style`, `composer`.
+Resource names: `snippet`, `form`, `acf`, `route`, `hook`, `page`, `template`, `part`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`, `theme-style`, `composer`, `app`.
 
 The exit code makes it a CI drift gate: `0` in sync, `1` on drift, `2` when a resource could not be compared. A resource the project doesn't use (no `acf/`, `forms/` or `snippets/` directory, no Global Styles file) is reported as skipped, not as a failure, when the site lacks its plugin, runs a classic theme, or runs Loopress Light for a feature of Full. A project that uses only what Light holds exits `0` on it. Every feature also has its own `diff` subcommand (`lps snippet diff`, `lps acf diff`, ...) with the same `--against` flag and exit codes.
 

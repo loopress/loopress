@@ -24,7 +24,7 @@ const PUSH_IDS = PUSH_TARGETS.map((target) => target.id)
 
 export default class Push extends LoopressCommand {
   static override description =
-    'Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, pages, menus, options, and snippets'
+    'Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, single-page apps (built first), pages, menus, options, and snippets'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps push', '$ lps push --env staging', '$ lps push --dry-run', '$ lps push --only acf,page', '$ lps push --skip plugin --skip composer']
@@ -78,7 +78,7 @@ export default class Push extends LoopressCommand {
         this.log(this.dryRun ? `✓ ${target.label} would push` : `✓ ${target.label} pushed`)
         results.push({label: target.label, result, status: 'pushed'})
       } catch (error) {
-        const message = forceHintForPush(errorMessage(error), target.commandId)
+        const message = appBuildHintForPush(forceHintForPush(errorMessage(error), target.commandId), target.commandId)
         this.log(`✗ ${target.label} failed: ${message}`)
         results.push({error: message, label: target.label, status: 'failed'})
         // The prune guard changed nothing on the site: carry on, report the step at the end.
@@ -234,6 +234,13 @@ export default class Push extends LoopressCommand {
       this.warn(`Skipped with --skip-unsupported, this site can't hold them:\n  ${this.unsupported.join('\n  ')}\nResources that depend on them (a page placing a block, code calling a hook) may not work until they are pushed.`)
     }
   }
+}
+
+// A failed app build in `lps push` (the step builds like `lps app push`): say how to go on when
+// this machine can't build, a CI that builds elsewhere or has no dependencies installed.
+function appBuildHintForPush(message: string, commandId: string): string {
+  if (commandId !== 'app:push' || !/`[^`]+ run build` failed/u.test(message)) return message
+  return `${message}\nInstall the app's dependencies, or pass \`--skip app\` to leave the apps out of this push.`
 }
 
 // `lps push` has no --force: a step's "Re-run with --force" names the step's own command instead.

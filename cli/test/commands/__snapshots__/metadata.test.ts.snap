@@ -1144,7 +1144,7 @@ exports[`command metadata > diff.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers Composer, custom post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, block patterns, templates, template parts, theme styles, pages, menus, options, and snippets, in the order \`lps push\` acts. Plugins and themes have their own \`lps plugin status\` / \`lps theme status\`. Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.",
+  "description": "Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers Composer, custom post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, block patterns, templates, template parts, theme styles, single-page apps, pages, menus, options, and snippets, in the order \`lps push\` acts. Plugins and themes have their own \`lps plugin status\` / \`lps theme status\`. Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.",
   "examples": [
     "$ lps diff",
     "$ lps diff --env staging",
@@ -1161,7 +1161,7 @@ exports[`command metadata > diff.ts 1`] = `
       "type": "option",
     },
     "only": {
-      "description": "Only compare these resources (comma-separated or repeated): composer, cpt, taxonomy, meta, role, acf, route, hook, block, form, pattern, template, part, theme-style, page, menu, option, snippet",
+      "description": "Only compare these resources (comma-separated or repeated): composer, cpt, taxonomy, meta, role, acf, route, hook, block, form, pattern, template, part, theme-style, app, page, menu, option, snippet",
       "input": [],
       "multiple": true,
       "parse": "[fn]",
@@ -3351,7 +3351,7 @@ exports[`command metadata > push.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, pages, menus, options, and snippets",
+  "description": "Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, single-page apps (built first), pages, menus, options, and snippets",
   "examples": [
     "$ lps push",
     "$ lps push --env staging",
@@ -3368,7 +3368,7 @@ exports[`command metadata > push.ts 1`] = `
       "type": "boolean",
     },
     "only": {
-      "description": "Only push these resources (comma-separated or repeated): plugin, composer, cpt, taxonomy, meta, role, acf, route, hook, block, form, pattern, template, theme-style, page, menu, option, snippet",
+      "description": "Only push these resources (comma-separated or repeated): plugin, composer, cpt, taxonomy, meta, role, acf, route, hook, block, form, pattern, template, theme-style, app, page, menu, option, snippet",
       "input": [],
       "multiple": true,
       "parse": "[fn]",
