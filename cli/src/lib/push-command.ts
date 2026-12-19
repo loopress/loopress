@@ -630,6 +630,24 @@ export abstract class PushCommand extends LoopressCommand {
     return written
   }
 
+  // One write that sends every item of the plan at once (a Composer sync replaces its whole
+  // section), inside applyPush: left out, its items kept at their before-state, when the plan leaves
+  // every item unchanged and nothing else asks for it (`force`). A failed write changed nothing on
+  // the site, so its error is the push's, with no partial report. Returns whether it ran.
+  protected async writePlannedAll(write: () => Promise<void>, force = false): Promise<boolean> {
+    const apply = this.activeApply ?? {changes: undefined, failed: [], refused: [], skipped: [], written: []}
+    const changes = apply.changes ?? this.previewChanges
+    const changed = changes.filter((change) => change.status !== 'unchanged').map((change) => change.id)
+    if (!force && changes.length > 0 && changed.length === 0) {
+      apply.skipped.push(...changes.map((change) => change.id))
+      return false
+    }
+
+    await write()
+    apply.written.push(...changed)
+    return true
+  }
+
   // The plan's writes of a resource that sends them all in one request (route, hook): on a real push,
   // the items the site already holds are left out and counted (skipUnchanged), the others handed to
   // `write` together. `write` throws only when the site refused the whole request, which leaves the
@@ -648,24 +666,6 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     apply?.written.push(...write.map((item) => batch.id(item)))
-  }
-
-  // One write that sends every item of the plan at once (a Composer sync replaces its whole
-  // section), inside applyPush: left out, its items kept at their before-state, when the plan leaves
-  // every item unchanged and nothing else asks for it (`force`). A failed write changed nothing on
-  // the site, so its error is the push's, with no partial report. Returns whether it ran.
-  protected async writePlannedAll(write: () => Promise<void>, force = false): Promise<boolean> {
-    const apply = this.activeApply ?? {changes: undefined, failed: [], refused: [], skipped: [], written: []}
-    const changes = apply.changes ?? this.previewChanges
-    const changed = changes.filter((change) => change.status !== 'unchanged').map((change) => change.id)
-    if (!force && changes.length > 0 && changed.length === 0) {
-      apply.skipped.push(...changes.map((change) => change.id))
-      return false
-    }
-
-    await write()
-    apply.written.push(...changed)
-    return true
   }
 
   // The outside-edit check for a machine with no baseline (CI, a fresh checkout): the site records
