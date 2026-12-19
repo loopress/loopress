@@ -254,7 +254,8 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
         try {
             $result = array_column($this->service->listOptionNames(), null, 'name');
         } finally {
-            chmod(WP_PLUGIN_DIR . '/locked', 0755);
+            // Owner only: enough for tearDown() to delete it.
+            chmod(WP_PLUGIN_DIR . '/locked', 0700);
         }
 
         $this->assertSame('open', $result['open_settings']['guess']);
