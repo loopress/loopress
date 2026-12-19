@@ -1,10 +1,11 @@
 import {Args} from '@oclif/core'
 
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {LoopressCommand} from '../../core/base.js'
 import {numericPrefixKey} from '../../core/find-orphaned-files.js'
+import {buildMetaFile, buildSnippetFile, normalizeSnippet, SNIPPETS_ENDPOINT, type SnippetType, unsupportedLocation} from '../../resources/snippet/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {toSlug} from '../../utils/to-slug.js'
-import {buildMetaFile, buildSnippetFile, normalizeSnippet, SNIPPETS_ENDPOINT, type SnippetType, unsupportedLocation} from '../../resources/snippet/format.js'
 
 const EXTENSIONS: Record<SnippetType, string> = {
   css: 'css',
@@ -45,7 +46,7 @@ export default class Pull extends LoopressCommand {
   async run(): Promise<PullResult> {
     const {args} = await this.parse(Pull)
     const {url} = this.siteConfig
-    const path = this.resolveSnippetsPath(args.path)
+    const path = resolveResourceDir('snippet', this.localConfig, args.path)
 
     this.log(`Pulling snippets from ${url}`)
     this.log(`Snippets path: ${path}`)

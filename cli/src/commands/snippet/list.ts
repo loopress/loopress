@@ -1,6 +1,6 @@
 import {LoopressCommand} from '../../core/base.js'
-import {pluralize} from '../../utils/pluralize.js'
 import {type NormalizedSnippet, normalizeSnippet, SNIPPETS_ENDPOINT} from '../../resources/snippet/format.js'
+import {pluralize} from '../../utils/pluralize.js'
 
 export default class List extends LoopressCommand {
   static override description = 'List snippets currently on WordPress'

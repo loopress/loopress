@@ -298,7 +298,7 @@ describe('app push', () => {
       }
     }
 
-    // resolveAppsPath() joins rootDir with the (default) "apps" subdirectory, so apps are
+    // resolveResourceDir('app', ...) joins rootDir with the (default) "apps" subdirectory, so apps are
     // scaffolded under <dir>/apps/<name> here, not directly under <dir> like the pushApp-level
     // tests above (those call pushApp() directly with an explicit appDir, bypassing resolution).
     let appsRoot: string

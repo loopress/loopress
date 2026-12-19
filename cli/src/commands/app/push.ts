@@ -7,6 +7,7 @@ import pMap from 'p-map'
 import type {ResourceState} from '../../core/diff-state.js'
 
 import {withoutExcluded} from '../../adapters/files/exclude.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {writeSnapshot} from '../../adapters/state/snapshot-store.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {PushCommand} from '../../core/push-command.js'
@@ -72,7 +73,7 @@ export default class Push extends PushCommand {
     const {args, flags} = await this.parse(Push)
     this.build = flags.build
     const {url} = this.siteConfig
-    const path = this.resolveAppsPath()
+    const path = resolveResourceDir('app', this.localConfig)
 
     this.log(`Pushing apps to ${url}`)
     this.log(`Apps path: ${path}`)

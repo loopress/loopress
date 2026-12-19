@@ -3,12 +3,13 @@ import {readFile} from 'node:fs/promises'
 import {extname, join} from 'node:path'
 
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
+import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, menuFileProblem, type MenuLocations} from '../../resources/menu/format.js'
 import {errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, menuFileProblem, type MenuLocations} from '../../resources/menu/format.js'
 
 // A menu literally slugged "menu-locations" would still collide, but that's far less likely
 // than the plain "locations" this used to be (WordPress's own menu-locations feature).
@@ -46,7 +47,7 @@ export default class Push extends PushCommand {
   async run(): Promise<MenuPushResult> {
     const {args} = await this.parse(Push)
     const {url} = this.siteConfig
-    const path = this.resolveMenuPath(args.path)
+    const path = resolveResourceDir('menu', this.localConfig, args.path)
 
     this.log(`Pushing nav menus to ${url}`)
     this.log(`Menus path: ${path}`)

@@ -8,7 +8,6 @@ import type {PullPlan} from './pull-plan.js'
 
 import {activateExclusions} from '../adapters/files/exclude.js'
 import {type LoopressLocalConfig, readLocalConfig} from '../adapters/files/loopress-config.js'
-import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {getCapabilities, type SiteCapabilities} from '../adapters/wordpress/capabilities.js'
 import {assertLocalTypeMatchesSite, environmentTypeMismatch} from '../adapters/wordpress/environment-type.js'
 import {assertSiteSupportsResource, autoRotate, ciRefreshHint, resolveEnvironment} from '../adapters/wordpress/site-connection.js'
@@ -381,18 +380,6 @@ export abstract class LoopressCommand extends Command {
   // See core/rm-apply.ts.
   protected async removeWithSnapshot(options: RemoveOptions): Promise<boolean> {
     return removeWithSnapshot(this.rmContext, options)
-  }
-
-  protected resolveAppsPath(override?: string): string {
-    return resolveResourceDir('app', this.localConfig, override)
-  }
-
-  protected resolveMenuPath(override?: string): string {
-    return resolveResourceDir('menu', this.localConfig, override)
-  }
-
-  protected resolveSnippetsPath(override?: string): string {
-    return resolveResourceDir('snippet', this.localConfig, override)
   }
 
   override warn(input: Error | string): Error | string {

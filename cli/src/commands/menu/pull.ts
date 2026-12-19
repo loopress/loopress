@@ -2,6 +2,7 @@ import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
 import {join} from 'node:path'
 
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {jsonFileContent} from '../../adapters/files/write-json-file.js'
 import {LoopressCommand} from '../../core/base.js'
 import {basenameKey} from '../../core/find-orphaned-files.js'
@@ -30,7 +31,7 @@ export default class Pull extends LoopressCommand {
   async run(): Promise<MenuPullResult> {
     const {args} = await this.parse(Pull)
     const {url} = this.siteConfig
-    const path = this.resolveMenuPath(args.path)
+    const path = resolveResourceDir('menu', this.localConfig, args.path)
 
     this.log(`Pulling nav menus from ${url}`)
     this.log(`Menus path: ${path}`)

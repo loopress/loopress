@@ -32,6 +32,7 @@ export const menuStateProvider: ResourceStateProvider = {
     if (id === MENU_LOCATIONS_FILE) return `${id}.json`
     return id.startsWith('menu/') ? `${id.slice('menu/'.length)}.json` : undefined
   },
+  lastSeenKey: (id) => (id.startsWith('menu/') ? id.slice('menu/'.length) : id),
   async local(dir, onWarn) {
     const state: ResourceState = new Map()
 

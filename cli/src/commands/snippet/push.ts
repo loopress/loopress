@@ -4,22 +4,23 @@ import {readdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {basename, dirname, extname, join} from 'node:path'
 import pMap from 'p-map'
 
-import type {LoopressSnippetMetadata} from '../../types/snippet.generated.js'
 import type {Snippet} from '../../resources/snippet/types.js'
+import type {LoopressSnippetMetadata} from '../../types/snippet.generated.js'
 
 import {isExcluded} from '../../adapters/files/exclude.js'
+import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isInteractive} from '../../adapters/prompts/interactive.js'
 import {putOrCreate} from '../../adapters/wordpress/put-or-create.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {numericPrefixKey} from '../../core/find-orphaned-files.js'
 import {planRefusals, type PushChange, PushCommand, type PushRefusal} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
+import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../../resources/snippet/format.js'
+import {loadSnippets as loadSnippetsFromDisk} from '../../resources/snippet/load.js'
 import {causeOf, errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
 import {toSlug} from '../../utils/to-slug.js'
-import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../../resources/snippet/format.js'
-import {loadSnippets as loadSnippetsFromDisk} from '../../resources/snippet/load.js'
 
 type PushedSnippet = {
   id?: number | undefined
@@ -70,7 +71,7 @@ export default class Push extends PushCommand {
   async run(): Promise<PushResult> {
     const {args, flags} = await this.parse(Push)
     const {url} = this.siteConfig
-    const path = this.resolveSnippetsPath(args.path)
+    const path = resolveResourceDir('snippet', this.localConfig, args.path)
 
     this.log(`Pushing snippets to ${url}`)
     this.log(`Snippets path: ${path}`)

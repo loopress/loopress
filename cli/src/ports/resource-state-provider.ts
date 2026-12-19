@@ -22,6 +22,9 @@ export type ResourceStateProvider = {
   // The file one item's id is read from, relative to the resource directory, when the id is not
   // that path without its extension (a menu's `menu/<slug>`). Undefined: no file can be told.
   fileName?(id: string): string | undefined
+  // The key a pull records in last-seen for one item, when it is not the id: a pull matches its
+  // files by name, so a menu's `menu/<slug>` is recorded as `<slug>`. Unset, the id itself.
+  lastSeenKey?(id: string): string
   local(dir: string, onWarn: (message: string) => void, wp?: WpClient): Promise<ResourceState>
   // Rewrites the local state so it reads like the site's where the files leave a decision to the
   // site (options: an "auto" autoload). Only for a comparison of the local files against the site
