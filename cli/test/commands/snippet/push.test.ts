@@ -36,6 +36,7 @@ type PushWithEnsureCanonicalFilename = {ensureCanonicalFilename(snippet: Snippet
 type PushWithPushSnippet = {
   dryRun: boolean
   failedCount: number
+  planRefusals(snippets: Snippet[], id: (snippet: Snippet) => string): Promise<Array<{flag: string; id: string; reason: string}>>
   pushSnippet(snippet: Snippet, task?: {output: string}): Promise<number | undefined>
   wpClient: {get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
 }
@@ -425,10 +426,11 @@ describe('snippet push', () => {
       const c = {...snippet, id: 10, path: join(dir, '10-other.php')}
       const d = {...snippet, id: 9, path: join(dir, '9-third.js')}
 
-      const kept = (cmd as unknown as {withoutDuplicateIds(s: Snippet[]): Snippet[]}).withoutDuplicateIds([a, b, c, d])
+      const {duplicates, snippets: kept} = (cmd as unknown as {withoutDuplicateIds(s: Snippet[]): {duplicates: string[]; snippets: Snippet[]}}).withoutDuplicateIds([a, b, c, d])
 
       expect(kept).toEqual([c])
-      expect((cmd as unknown as PushWithPushSnippet).failedCount).toBe(3)
+      // Refused in the apply (refuseInApply), each counted as failed there.
+      expect(duplicates).toEqual([a.path, b.path, d.path])
       expect(logs.warn.mock.calls).toEqual([
         [`Skipping "${a.path}": id 9 is also used by ${b.path}, ${d.path}.`],
         [`Skipping "${b.path}": id 9 is also used by ${a.path}, ${d.path}.`],
@@ -484,6 +486,8 @@ describe('snippet push', () => {
       const put = vi.fn().mockResolvedValueOnce({})
       cmd.wpClient = {get, post: vi.fn(), put}
 
+      // The plan reads it, the write sends it back.
+      await cmd.planRefusals([localSnippet], () => '8')
       await cmd.pushSnippet(localSnippet)
 
       expect(get).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/8`)
@@ -546,6 +550,7 @@ describe('snippet push', () => {
       cmd.wpClient = {get, post: vi.fn(), put}
       const task = {output: ''}
 
+      expect(await cmd.planRefusals([snippet], () => '8')).toEqual([])
       await expect(cmd.pushSnippet(snippet, task)).rejects.toThrow('server error')
 
       expect(put).not.toHaveBeenCalled()
@@ -580,20 +585,21 @@ describe('snippet push', () => {
     }
 
     it('names the file, the id and both names when refusing an id that may come from another site', async () => {
-      const {cmd, logs, put} = make(true)
+      const {cmd, put} = make(true)
 
-      const message =
+      const reason =
         '3-mine.php has id 3, but snippet 3 on this site is "Allow smilies", not "Mine": the id may come from another site. Pass --overwrite to replace it anyway.'
-      await expect(cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).rejects.toThrow(message)
+      expect(await cmd.planRefusals([{...mine, path: join(dir, '3-mine.php')}], () => '3')).toEqual([{flag: '--overwrite', id: '3', reason}])
 
       expect(put).not.toHaveBeenCalled()
-      expect(logs.warn).toHaveBeenCalledWith(`  Failed to push Mine: ${message}`)
     })
 
     it('writes over a differently named snippet when the id is known to come from this site', async () => {
       const {cmd, put} = make(false)
+      const local = {...mine, path: join(dir, '3-mine.php')}
 
-      expect(await cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).toBe(3)
+      expect(await cmd.planRefusals([local], () => '3')).toEqual([])
+      expect(await cmd.pushSnippet(local)).toBe(3)
       expect(put).toHaveBeenCalledWith(`${SNIPPETS_ENDPOINT}/3`, expect.objectContaining({expectedRevision: 'r', name: 'Mine'}))
     })
 
@@ -613,13 +619,20 @@ describe('snippet push', () => {
         revision: 'r',
       })
 
-      await expect(cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).rejects.toThrow(
-        '3-mine.php: snippet 3 is at "before_content" on this site, a location with no Loopress equivalent: pushing would move it to "everywhere". Pass --overwrite to move it anyway.',
-      )
+      const local = {...mine, path: join(dir, '3-mine.php')}
+      expect(await cmd.planRefusals([local], () => '3')).toEqual([
+        {
+          flag: '--overwrite',
+          id: '3',
+          reason:
+            '3-mine.php: snippet 3 is at "before_content" on this site, a location with no Loopress equivalent: pushing would move it to "everywhere". Pass --overwrite to move it anyway.',
+        },
+      ])
       expect(put).not.toHaveBeenCalled()
 
       Object.assign(cmd, {overwrite: true})
-      expect(await cmd.pushSnippet({...mine, path: join(dir, '3-mine.php')})).toBe(3)
+      expect(await cmd.planRefusals([local], () => '3')).toEqual([])
+      expect(await cmd.pushSnippet(local)).toBe(3)
       expect(put).toHaveBeenCalled()
     })
 

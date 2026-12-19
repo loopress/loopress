@@ -11,7 +11,7 @@ import {isExcluded} from '../../lib/exclude.js'
 import {numericPrefixKey} from '../../lib/find-orphaned-files.js'
 import {isInteractive} from '../../lib/interactive.js'
 import {causeOf, errorCode, errorMessage, isRecord} from '../../lib/narrow.js'
-import {type PushChange, PushCommand} from '../../lib/push-command.js'
+import {planRefusals, type PushChange, PushCommand, type PushRefusal} from '../../lib/push-command.js'
 import {putOrCreate} from '../../lib/put-or-create.js'
 import {getResourceStateProvider} from '../../lib/resource-state.js'
 import {isNotFoundError} from '../../lib/wp-client.js'
@@ -53,12 +53,17 @@ export default class Push extends PushCommand {
     }),
   }
 
+  // The site's snippet at each sidecar id, read by planRefusals: its revision, or the read's error.
+  // IDs created by this push, with the name each was created under.
+  private readonly createdNames = new Map<number, string>()
+
   // True when the environment has no earlier snapshot: a sidecar id can then come from another
   // site (same WordPress post ids), so it is checked against the site's snippet at that id.
   private idsUnverified = false
 
   // No snippets directory at all: the run only reports, see `loadSnippets`.
   private noDirectory = false
+  private readonly siteRevisions = new Map<Snippet, {error?: Error; revision?: string | undefined}>()
   // Local files that could not be read: their snippets are unknown, so nothing is pruned.
   private skippedFiles = 0
 
@@ -74,67 +79,44 @@ export default class Push extends PushCommand {
     const beforeState = await this.captureBeforePushState(provider, path)
 
     const loaded = await this.loadSnippets(path)
-    const snippets = this.withoutDuplicateIds(loaded)
+    const {duplicates, snippets} = this.withoutDuplicateIds(loaded)
     this.idsUnverified = await this.idsFromElsewhere('snippet')
     this.log(`Found ${pluralize(snippets.length, 'snippet')} to push`)
 
     const pushed: PushedSnippet[] = []
-
-    await this.runPushTasks(
-      this.skipUnchanged(snippets, (snippet) => (snippet.id === undefined ? `local:${basename(snippet.path)}` : String(snippet.id)), 'snippets'),
-      (snippet) => snippet.name,
-      async (snippet, task) => {
-        const id = await this.pushSnippet(snippet, task)
-        pushed.push({id, name: snippet.name})
-      },
-    )
-
-    if (this.failedCount > 0) {
-      await this.writeAfterPushSnapshot(provider, path, beforeState)
-      this.error(`${pluralize(this.failedCount, 'snippet')} failed to push.`)
-    }
-
-    const keep = new Set<number>(loaded.flatMap((snippet) => (snippet.id === undefined ? [] : [snippet.id])))
-    for (const {id} of pushed) if (id !== undefined) keep.add(id)
-    const pruned = flags.prune ? await this.pruneRemote(path, keep, loaded.length) : []
-    if (pruned.length > 0) this.countPush(pruned.length)
-    if (!flags.prune) await this.reportSiteOnly(path, keep)
+    let pruned: PushedSnippet[] = []
+    const id = (snippet: Snippet) => (snippet.id === undefined ? `local:${basename(snippet.path)}` : String(snippet.id))
+    const refused = await this.planRefusals(snippets, id)
 
     // Nothing was written from a missing directory: the drift baseline stays what the last real
     // push or pull recorded, so a site edit made since is still caught when the files come back.
-    if (!this.noDirectory) await this.writeAfterPushSnapshot(provider, path, beforeState)
+    const failed = (count: number) => `${pluralize(count, 'snippet')} failed to push.`
+    await this.applyPush({beforeState: this.noDirectory ? undefined : beforeState, dir: path, failed, leftOutFiles: true, provider}, async () => {
+      await this.writePlanned({
+        id,
+        items: snippets,
+        label: (snippet) => snippet.name,
+        plural: 'snippets',
+        refused,
+        write: async (snippet, task) => {
+          pushed.push({id: await this.pushSnippet(snippet, task), name: snippet.name})
+        },
+      })
+      this.refuseInApply(duplicates)
+      // A failed or refused snippet stops the push before any prune.
+      if (this.failedCount > 0) return
 
-    this.failOnLeftOutFiles()
+      const keep = new Set<number>(loaded.flatMap((snippet) => (snippet.id === undefined ? [] : [snippet.id])))
+      for (const snippet of pushed) if (snippet.id !== undefined) keep.add(snippet.id)
+      pruned = flags.prune ? await this.pruneRemote(path, keep, loaded.length) : []
+      if (this.dryRun && pruned.length > 0) this.countPush(pruned.length)
+      if (!flags.prune) await this.reportSiteOnly(path, keep)
+    })
 
     if (this.dryRun) return {changes: this.previewChanges, pruned, pushed, status: 'dry-run'}
 
-    await this.recordSuccess()
     this.log(this.inSync ? 'All snippets already up to date.' : 'All snippets pushed.')
     return {pruned, pushed, status: 'success'}
-  }
-
-  // The site's snippet at a sidecar id, checked before writing over it. Returns its revision.
-  private async checkSiteSnippet(snippet: Snippet, id: number): Promise<string | undefined> {
-    const raw = await this.currentSnippet(id)
-    const current = raw === undefined ? undefined : normalizeSnippet(raw)
-    // A location snippet pull refuses reads back as the type's default, so the drift check
-    // can't see it: refuse here rather than move the snippet out of it.
-    const siteLocation = raw === undefined ? null : unsupportedLocation(raw)
-    if (siteLocation !== null && !this.overwrite) {
-      throw new Error(
-        `${basename(snippet.path)}: snippet ${id} is at "${siteLocation}" on this site, a location with no Loopress equivalent: pushing would move it to "${snippet.location}". ` +
-          'Pass --overwrite to move it anyway.',
-      )
-    }
-
-    if (current !== undefined && this.idsUnverified && current.name !== snippet.name) {
-      throw new Error(
-        `${basename(snippet.path)} has id ${id}, but snippet ${id} on this site is "${current.name}", not "${snippet.name}": the id may come from another site. ` +
-          'Pass --overwrite to replace it anyway.',
-      )
-    }
-
-    return current?.revision
   }
 
   private async currentSnippet(id: number): Promise<Record<string, unknown> | undefined> {
@@ -212,6 +194,41 @@ export default class Push extends PushCommand {
     }
   }
 
+  // Why a real push must not write a snippet over the site's one at its sidecar id without
+  // --overwrite: a location `snippet pull` refuses reads back as the type's default, so the drift
+  // check can't see a move out of it; and with no earlier push to this environment, a snippet of
+  // another name at that id may come from another site. The site's snippet is read once per
+  // sidecar id, and its revision kept for the write (`expectedRevision`): WordPress refuses the
+  // write (412) if something else changed the snippet since (#234). A read that fails fails that
+  // snippet's write, not the plan.
+  private async planRefusals(snippets: Snippet[], id: (snippet: Snippet) => string): Promise<PushRefusal[]> {
+    if (this.dryRun) return []
+    // The plan leaves those out, and a snippet it would refuse is never one of them.
+    const unchanged = new Set(this.previewChanges.filter((change) => change.status === 'unchanged').map((change) => change.id))
+    const site = new Map<Snippet, Record<string, unknown> | undefined>()
+    for (const snippet of snippets) {
+      if (snippet.id === undefined || unchanged.has(id(snippet))) continue
+      try {
+        // eslint-disable-next-line no-await-in-loop -- one read after the other, like the writes
+        const raw = await this.currentSnippet(snippet.id)
+        site.set(snippet, raw)
+        this.siteRevisions.set(snippet, raw === undefined ? {} : {revision: normalizeSnippet(raw).revision})
+      } catch (error) {
+        this.siteRevisions.set(snippet, {error: error instanceof Error ? error : new Error(errorMessage(error))})
+      }
+    }
+
+    return planRefusals(
+      snippets,
+      id,
+      (snippet) => {
+        const raw = site.get(snippet)
+        return raw === undefined || snippet.id === undefined ? undefined : snippetRefusal(snippet, snippet.id, raw, this.idsUnverified)
+      },
+      this.overwrite,
+    )
+  }
+
   // `--prune`: a snippet on the site with no local file is deleted. Production asks first.
   private async pruneRemote(path: string, keep: Set<number>, localCount: number): Promise<PushedSnippet[]> {
     const orphans = await this.siteOnlySnippets(path, keep)
@@ -250,6 +267,8 @@ export default class Push extends PushCommand {
     // One DELETE at a time: a failure stops the run with the rest untouched.
     const done = await pMap(orphans, async (orphan) => {
       await this.wp.delete(`${SNIPPETS_ENDPOINT}/${orphan.id}`)
+      // Counted as it happens: a later failure still leaves this deletion in the report and the snapshot.
+      this.countPush(1)
       return orphan
     }, {concurrency: 1})
 
@@ -266,7 +285,7 @@ export default class Push extends PushCommand {
     try {
       const payload = this.toPayload(snippet)
 
-      // Read the snippet's current revision right before writing it, and send it back as
+      // The snippet's revision, read by planRefusals before the writes, sent back as
       // `expectedRevision`: WordPress refuses the write (412) if something else changed the
       // snippet in between, instead of this push silently overwriting it (#234). No revision to
       // condition on when there's no known remote id yet (a first push): putPayload then equals
@@ -275,7 +294,14 @@ export default class Push extends PushCommand {
       // create would be meaningless there.
       let putPayload: Record<string, unknown> = payload
       if (snippet.id !== undefined) {
-        const revision = await this.checkSiteSnippet(snippet, snippet.id)
+        const site = this.siteRevisions.get(snippet)
+        if (site?.error !== undefined) throw site.error
+        const createdName = this.createdNames.get(snippet.id)
+        if (createdName !== undefined && this.idsUnverified && createdName !== snippet.name) {
+          throw new Error(`snippet ${snippet.id} was created earlier in this push as "${createdName}"`)
+        }
+
+        const {revision} = site ?? {}
         if (revision !== undefined) putPayload = {...payload, expectedRevision: revision}
       }
 
@@ -293,6 +319,7 @@ export default class Push extends PushCommand {
       if (created) {
         const createdSnippet = normalizeSnippet(body)
         id = createdSnippet.id
+        this.createdNames.set(createdSnippet.id, createdSnippet.name)
         await this.ensureCanonicalFilename(snippet, createdSnippet.id, createdSnippet.name)
       } else if (id !== undefined) {
         await this.ensureCanonicalFilename(snippet, id, snippet.name)
@@ -350,19 +377,37 @@ export default class Push extends PushCommand {
 
   // Two files claiming the same id would each PUT over that id, the last one silently replacing
   // the other on the site (seen after switching snippet provider, whose ids restart). Neither is
-  // pushed, and the push fails, until the files are fixed by hand.
-  private withoutDuplicateIds(snippets: Snippet[]): Snippet[] {
+  // pushed, and the push fails, until the files are fixed by hand: `duplicates` are their paths.
+  private withoutDuplicateIds(snippets: Snippet[]): {duplicates: string[]; snippets: Snippet[]} {
     const pathsById = new Map<number, string[]>()
     for (const {id, path} of snippets) {
       if (id !== undefined) pathsById.set(id, [...(pathsById.get(id) ?? []), path])
     }
 
-    return snippets.filter((snippet) => {
+    const duplicates: string[] = []
+    const kept = snippets.filter((snippet) => {
       const paths = snippet.id === undefined ? [] : (pathsById.get(snippet.id) ?? [])
       if (paths.length < 2) return true
-      this.failedCount++
+      duplicates.push(snippet.path)
       this.warn(`Skipping "${snippet.path}": id ${snippet.id} is also used by ${paths.filter((p) => p !== snippet.path).join(', ')}.`)
       return false
     })
+    return {duplicates, snippets: kept}
   }
+}
+
+// See Push.planRefusals: the site's snippet at the sidecar id `id` is `raw`.
+function snippetRefusal(snippet: Snippet, id: number, raw: Record<string, unknown>, idsUnverified: boolean): string | undefined {
+  const siteLocation = unsupportedLocation(raw)
+  if (siteLocation !== null) {
+    return (
+      `${basename(snippet.path)}: snippet ${id} is at "${siteLocation}" on this site, a location with no Loopress equivalent: pushing would move it to "${snippet.location}". ` +
+      'Pass --overwrite to move it anyway.'
+    )
+  }
+
+  const {name} = normalizeSnippet(raw)
+  return idsUnverified && name !== snippet.name
+    ? `${basename(snippet.path)} has id ${id}, but snippet ${id} on this site is "${name}", not "${snippet.name}": the id may come from another site. Pass --overwrite to replace it anyway.`
+    : undefined
 }

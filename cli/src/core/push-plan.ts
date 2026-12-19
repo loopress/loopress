@@ -53,6 +53,22 @@ export function pushChanges(local: ResourceState, remote: ResourceState, options
   return changes.toSorted((a, b) => a.id.localeCompare(b.id))
 }
 
+// A resource's own reason not to write one item, decided before anything is written: a form the
+// site would strip, an id that may come from another site, a snippet a push would move out of its
+// location. `flag` accepts it. The apply writes the other items, reports each refused one as
+// failed with its reason, then fails the push.
+export type PushRefusal = {flag: '--overwrite'; id: string; reason: string}
+
+// The refusals of `items` (`reason` returns undefined for an item it accepts). None with the flag
+// that accepts them.
+export function planRefusals<T>(items: T[], id: (item: T) => string, reason: (item: T) => string | undefined, overwrite: boolean): PushRefusal[] {
+  if (overwrite) return []
+  return items.flatMap((item) => {
+    const refused = reason(item)
+    return refused === undefined ? [] : [{flag: '--overwrite' as const, id: id(item), reason: refused}]
+  })
+}
+
 // The items a real push leaves out because the site already holds them as they are in the files
 // (#649). A dry run keeps every item: its preview already says which ones are unchanged.
 export function splitUnchanged<T>(items: T[], id: (item: T) => string, changes: PushChange[]): {unchanged: number; write: T[]} {

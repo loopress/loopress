@@ -57,31 +57,31 @@ export default class Push extends PushCommand {
     const beforeState = await this.captureBeforePushState(provider, path, args.slug === undefined ? undefined : (id) => id === args.slug)
 
     const pushed: string[] = []
-    await this.runPushTasks(
-      // `home` is always written: its PUT also restores the front-page setting, which the page comparison does not see.
-      [...selected.filter((page) => page.slug === 'home'), ...this.skipUnchanged(selected.filter((page) => page.slug !== 'home'), (page) => page.slug, 'pages')],
-      (page) => page.slug,
-      async (page, task) => {
-        if (await this.pushPage(page, task)) pushed.push(page.slug)
-      },
-    )
-    await this.adoptUnmanaged(pushed)
-
-    await this.writeAfterPushSnapshot(provider, path, beforeState)
-
-    if (this.failedCount > 0) {
-      this.error(`${pluralize(this.failedCount, 'page')} failed to push.`)
-    }
+    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'page')} failed to push.`, provider}, async () => {
+      pushed.push(
+        ...(await this.writePlanned({
+          // `home` is always written, first: its PUT also restores the front-page setting, which the page comparison does not see.
+          alwaysWrite: (page) => page.slug === 'home',
+          id: (page) => page.slug,
+          items: [...selected.filter((page) => page.slug === 'home'), ...selected.filter((page) => page.slug !== 'home')],
+          label: (page) => page.slug,
+          plural: 'pages',
+          write: async (page, task) => this.pushPage(page, task),
+        })),
+      )
+      await this.adoptUnmanaged(pushed)
+    })
 
     if (this.dryRun) return {changes: this.previewChanges, pushed, status: 'dry-run'}
 
-    await this.recordSuccess()
     this.log(this.inSync ? 'All pages already up to date.' : 'All pages pushed.')
     return {pushed, status: 'success'}
   }
 
-  // One prompt for every page the first pass set aside, then a second pass that takes them over.
-  // Without a terminal to ask in, they count as failed: CI must opt in with --overwrite.
+  // A step of the apply: the site only tells which pages exist there without Loopress when the
+  // first pass writes them. One prompt for every page it set aside, then a second pass that takes
+  // them over. Declined, or without a terminal to ask in, they are refused: CI must opt in with
+  // --overwrite.
   private async adoptUnmanaged(pushed: string[]): Promise<void> {
     if (this.unmanaged.length === 0) return
 
@@ -93,16 +93,18 @@ export default class Push extends PushCommand {
     )
 
     if (!isInteractive() || !(await confirm({default: false, message: `Take over ${pluralize(slugs.length, 'page')}?`}))) {
-      this.failedCount += slugs.length
+      this.refuseInApply(slugs)
       return
     }
 
-    await this.runPushTasks(
-      this.unmanaged,
-      (page) => page.slug,
-      async (page, task) => {
-        if (await this.pushPage(page, task, true)) pushed.push(page.slug)
-      },
+    pushed.push(
+      ...(await this.writePlanned({
+        alwaysWrite: () => true,
+        id: (page) => page.slug,
+        items: this.unmanaged,
+        label: (page) => page.slug,
+        write: async (page, task) => this.pushPage(page, task, true),
+      })),
     )
   }
 
