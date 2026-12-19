@@ -106,8 +106,9 @@ export type PushBatch<T> = {
 export type PartialPush = {failed: string[]; restorePoint: null | string; written: string[]}
 
 // `refused`: the ids the plan refused (or a step of the apply did, with refuseInApply). They count
-// as failed for the final error, never as a write that stopped partway.
-type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; refused: string[]; skipped: string[]; written: string[]}
+// as failed for the final error, never as a write that stopped partway. `untouched`: a batch
+// request the site refused as a whole (writePlannedBatch), so nothing of it reached the site.
+type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; refused: string[]; skipped: string[]; untouched?: boolean; written: string[]}
 
 export function logChanges(log: (message: string) => void, changes: Array<{id: string; status: string}>, prefix = ''): void {
   for (const change of changes) log(`[dry-run] ${change.status}: ${prefix}${change.id}`)
@@ -186,6 +187,9 @@ export abstract class PushCommand extends LoopressCommand {
     } finally {
       this.activeApply = undefined
     }
+
+    // An atomic batch the site refused left it as it was: no snapshot, no partial report.
+    if (aborted && apply.untouched && apply.written.length === 0) throw aborted.error
 
     // The items left out as unchanged keep their before-state: an edit made to them meanwhile is
     // someone else's, not part of this push.
@@ -623,6 +627,26 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     return written
+  }
+
+  // The plan's writes of a resource that sends them all in one request (route, hook): on a real push,
+  // the items the site already holds are left out and counted (skipUnchanged), the others handed to
+  // `write` together. `write` throws only when the site refused the whole request, which leaves the
+  // site unchanged: nothing is recorded as written and applyPush saves no snapshot. A dry run writes
+  // nothing.
+  protected async writePlannedBatch<T>(batch: {id: (item: T) => string; items: T[]; plural: string; write: (items: T[]) => Promise<void>}): Promise<void> {
+    const apply = this.activeApply
+    const write = this.skipUnchanged(batch.items, batch.id, batch.plural)
+    apply?.skipped.push(...leftOut(batch.items, write, batch.id))
+    if (this.dryRun) return
+    try {
+      await batch.write(write)
+    } catch (error) {
+      if (apply) apply.untouched = true
+      throw error
+    }
+
+    apply?.written.push(...write.map((item) => batch.id(item)))
   }
 
   // The outside-edit check for a machine with no baseline (CI, a fresh checkout): the site records
