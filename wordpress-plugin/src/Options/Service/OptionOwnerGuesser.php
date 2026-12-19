@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Loopress\Options\Service;
 
 // Guesses which plugin owns each option of wp_options, for `lps option list`: WordPress records
-// no owner, so the answer comes from core's own option names, active plugins' slugs and their
-// PHP source. A guess is a hint shown to the developer, never used to decide a read or a write.
+// no owner, so the answer comes from core's own option names, installed plugins' slugs and their
+// PHP source, and the site's own code under wp-content/loopress/. A guess is a hint shown to the
+// developer, never used to decide a read or a write.
 final class OptionOwnerGuesser
 {
     // Every option name WordPress core itself creates on install, extracted verbatim from
@@ -44,14 +45,15 @@ final class OptionOwnerGuesser
     // of core option names to check other plugins don't misuse them, which makes it, and tools
     // like it, a predictable source of false attribution for exactly this class of name.
     private const OTHER_KNOWN_CORE_OPTION_NAMES = [
-        'can_compress_scripts', 'cron', 'finished_updating_comment_type', 'recently_activated', 'recovery_keys',
-        'sidebars_widgets', 'user_count', 'widget_block', 'wp_user_roles', 'WPLANG',
+        '_wp_suggested_policy_text_has_changed', 'can_compress_scripts', 'cron', 'finished_updating_comment_type', 'recently_activated', 'recovery_keys',
+        'sidebars_widgets', 'site_logo', 'user_count', 'widget_block', 'wp_calendar_block_has_published_posts',
+        'wp_random_base', 'wp_user_roles', 'WPLANG',
     ];
 
-    // Scans active plugins' own PHP source (see scanActivePluginSourceForOptions()/phpFilesIn())
+    // Scans installed plugins' own PHP source (see scanPluginSourceForOptions()/phpFilesIn())
     // for every option the (much cheaper) naming guess left unresolved, to find new guesses:
-    // roughly 0.3-0.5s on a real site, every active plugin's tree, once. `confirmed` is set for a
-    // scan hit (real code evidence), never for a naming-only match: a naming guess with no code
+    // every installed plugin's tree, once (about 1.3s for 981 options on a real site).
+    // `confirmed` is set for a scan hit (real code evidence), never for a naming-only match: a naming guess with no code
     // evidence for it stays honestly uncertain rather than being upgraded on weaker grounds.
     /**
      * @param list<array<mixed>> $rows wp_options rows (option_name, autoload)
@@ -59,28 +61,34 @@ final class OptionOwnerGuesser
      */
     public function annotate(array $rows): array
     {
-        $pluginPrefixes = $this->activePluginPrefixes();
+        $pluginPrefixes = $this->pluginPrefixes();
+        /** @var array<string, string> $namingPrefixes option name => the folder prefix it matched */
+        $namingPrefixes = [];
 
-        $options = array_map(function (array $row) use ($pluginPrefixes): array {
+        $options = array_map(function (array $row) use ($pluginPrefixes, &$namingPrefixes): array {
             $name     = $row['option_name'] ?? null;
             $name     = is_string($name) ? $name : '';
             $autoload = $row['autoload'] ?? null;
             $core = in_array($name, self::CORE_DEFAULT_OPTION_NAMES, true)
                 || in_array($name, self::OTHER_KNOWN_CORE_OPTION_NAMES, true);
+            // Never guessed for a name already confirmed core: pointless, and a plugin slug
+            // could coincidentally prefix-match one, muddying an otherwise certain answer.
+            $prefix = $core ? null : $this->namingPrefix($name, $pluginPrefixes);
+            if ($prefix !== null) {
+                $namingPrefixes[$name] = $prefix;
+            }
 
             return [
                 'name'       => $name,
                 'autoload'   => is_string($autoload) ? $autoload : '',
                 'core'       => $core,
-                // Never guessed for a name already confirmed core: pointless, and a plugin slug
-                // could coincidentally prefix-match one, muddying an otherwise certain answer.
-                'guess'      => $core ? null : $this->guessSource($name, $pluginPrefixes),
+                'guess'      => $prefix === null ? null : $pluginPrefixes[$prefix],
                 'confirmed'  => false,
                 'pluginName' => null,
             ];
         }, $rows);
 
-        return $this->attachPluginNames($this->applySourceScan($options));
+        return $this->attachPluginNames($this->applySourceScan($options, $namingPrefixes));
     }
 
     /**
@@ -113,7 +121,7 @@ final class OptionOwnerGuesser
     /**
      * @param array<int, string> $slugs
      * @return array<string, string> plugin slug => declared plugin Name (a slug missing its own
-     *         header, or no longer active, is simply absent from the result, decoration only)
+     *         header, or no longer installed, is simply absent from the result, decoration only)
      */
     private function pluginDisplayNames(array $slugs): array
     {
@@ -125,44 +133,84 @@ final class OptionOwnerGuesser
 
         $names = [];
         foreach ($slugs as $slug) {
-            $entry = $entries[$slug] ?? null;
-            $path = $entry === null ? null : WP_PLUGIN_DIR . '/' . $entry;
-            if ($path === null || !is_file($path)) {
-                continue;
-            }
-
-            // get_file_data() reads just the declared header fields (a small prefix of the
-            // file), the same lightweight mechanism this plugin's own loopress.php uses for its
-            // own Version header, not a full parse or execution of the plugin's code. The header
-            // label really is "Plugin Name:" (WP core's own get_plugin_data() searches for the
-            // same 'Plugin Name' string, "Name" alone never matches).
-            $name = get_file_data($path, ['Name' => 'Plugin Name'])['Name'] ?? '';
-            if ($name !== '') {
-                $names[$slug] = $name;
+            foreach ($this->mainFileCandidates($slug, $entries) as $path) {
+                // get_file_data() reads just the declared header fields (a small prefix of the
+                // file), the same lightweight mechanism this plugin's own loopress.php uses for its
+                // own Version header, not a full parse or execution of the plugin's code. The header
+                // label really is "Plugin Name:" (WP core's own get_plugin_data() searches for the
+                // same 'Plugin Name' string, "Name" alone never matches).
+                $name = is_file($path) ? get_file_data($path, ['Name' => 'Plugin Name'])['Name'] ?? '' : '';
+                if ($name !== '') {
+                    $names[$slug] = $name;
+                    break;
+                }
             }
         }
 
         return $names;
     }
 
+    // An inactive plugin has no active_plugins entry: its main file is the top-level PHP file
+    // carrying the header, as WordPress itself finds it.
+    /**
+     * @param array<string, string> $activeEntries
+     * @return list<string>
+     */
+    private function mainFileCandidates(string $slug, array $activeEntries): array
+    {
+        if (!defined('WP_PLUGIN_DIR')) {
+            return [];
+        }
+        if (isset($activeEntries[$slug])) {
+            return [WP_PLUGIN_DIR . '/' . $activeEntries[$slug]];
+        }
+
+        $files = glob(WP_PLUGIN_DIR . '/' . $slug . '/*.php');
+
+        return $files === false ? [] : $files;
+    }
+
     /**
      * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @param array<string, string> $namingPrefixes option name => the folder prefix it matched
      * @return array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}>
      */
-    private function applySourceScan(array $options): array
+    private function applySourceScan(array $options, array $namingPrefixes): array
     {
-        // Only what the cheap heuristic above left unresolved: no point re-scanning gigabytes of
-        // plugin source for a name already certain (core) or already guessed by name.
-        $unresolved = array_values(array_map(
+        // Every name but core's, the ones guessed by folder name too: their scan hits are what
+        // tells a real folder prefix from a coincidence (see keptNamingGuesses()).
+        $nonCore = array_values(array_map(
             static fn(array $option): string => $option['name'],
-            array_filter($options, static fn(array $option): bool => !$option['core'] && $option['guess'] === null),
+            array_filter($options, static fn(array $option): bool => !$option['core']),
         ));
 
-        ['exact' => $exactHits, 'dynamic' => $dynamicHits] = $this->scanActivePluginSourceForOptions($unresolved);
+        ['exact' => $exactHits, 'dynamic' => $dynamicHits] = $this->scanPluginSourceForOptions($nonCore);
+        $kept    = $this->keptNamingGuesses($options, $namingPrefixes, $exactHits, $dynamicHits);
+        $options = array_map(static function (array $option) use ($kept, $exactHits): array {
+            if (isset($kept[$option['name']])) {
+                // The plugin's own code names it too: confirmed.
+                $option['confirmed'] = in_array($option['guess'], $exactHits[$option['name']] ?? [], true);
+            } else {
+                $option['guess'] = null;
+            }
 
-        $options = array_map(static function (array $option) use ($exactHits, $dynamicHits): array {
+            return $option;
+        }, $options);
+        $unresolved = array_values(array_diff($nonCore, array_keys($kept)));
+
+        // A name an active plugin's code holds is that plugin's business: an inactive one also
+        // holding it (an old copy, an importer from a rival) only counts when no active one does.
+        $active      = $this->activePluginEntries() + [self::LOOPRESS_SOURCE => ''];
+        $exactHits   = $this->preferActive($exactHits, $active);
+        $dynamicHits = $this->preferActive($dynamicHits, $active);
+
+        $options = array_map(static function (array $option) use ($exactHits, $dynamicHits, $kept): array {
+            if (isset($kept[$option['name']])) {
+                return $option;
+            }
+
             $exact = $exactHits[$option['name']] ?? [];
-            // Found in more than one active plugin's code (a linter/scanner referencing a name it
+            // Found in more than one plugin's code (a linter/scanner referencing a name it
             // checks for, without owning it, is the common real cause): honestly "don't know"
             // beats picking one of several candidates or listing all of them as if equally likely.
             if (count($exact) === 1) {
@@ -181,9 +229,72 @@ final class OptionOwnerGuesser
             return $option;
         }, $options);
 
-        // A name found in several plugins, literally or by template, is known to be ambiguous:
-        // a learned prefix must not then pick one of them anyway.
+        $scanGuesses = array_column($options, 'guess', 'name');
+        $options     = $this->dropContestedScanHits($options, array_flip($unresolved));
+
+        return $this->applyLearnedPrefixes($options, $this->ambiguousNames($options, $scanGuesses, $exactHits, $dynamicHits));
+    }
+
+    // A folder name is only a hint: "easy-digital-downloads" yields "easy_", which fits Easy
+    // FancyBox's easy_fancybox_date as well. A folder prefix is kept when the plugin's own code
+    // holds at least one of the options it groups, literally or by template; otherwise the whole
+    // group is left to the source scan. A plugin whose folder can't be read keeps its guesses:
+    // no code means no evidence either way.
+    /**
+     * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @param array<string, string> $namingPrefixes
+     * @param array<string, list<string>> $exactHits
+     * @param array<string, list<string>> $dynamicHits
+     * @return array<string, true> names whose folder-name guess stands
+     */
+    private function keptNamingGuesses(array $options, array $namingPrefixes, array $exactHits, array $dynamicHits): array
+    {
+        $evidenced = [];
+        foreach ($options as $option) {
+            $name   = $option['name'];
+            $prefix = $namingPrefixes[$name] ?? null;
+            $slug   = $option['guess'];
+            if ($prefix === null || $slug === null) {
+                continue;
+            }
+            $evidenced[$prefix] ??= !$this->pluginDirReadable($slug);
+            if (in_array($slug, [...$exactHits[$name] ?? [], ...$dynamicHits[$name] ?? []], true)) {
+                $evidenced[$prefix] = true;
+            }
+        }
+
+        $kept = [];
+        foreach ($namingPrefixes as $name => $prefix) {
+            if ($evidenced[$prefix] ?? false) {
+                $kept[$name] = true;
+            }
+        }
+
+        return $kept;
+    }
+
+    private function pluginDirReadable(string $slug): bool
+    {
+        return defined('WP_PLUGIN_DIR') && is_dir(WP_PLUGIN_DIR . '/' . $slug);
+    }
+
+    // A name found in several plugins, literally or by template, is known to be ambiguous: a
+    // learned prefix must not then pick one of them anyway. Nor one dropped as contested.
+    /**
+     * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @param array<string, string|null> $scanGuesses name => guess before the contested drop
+     * @param array<string, list<string>> $exactHits
+     * @param array<string, list<string>> $dynamicHits
+     * @return array<string, true>
+     */
+    private function ambiguousNames(array $options, array $scanGuesses, array $exactHits, array $dynamicHits): array
+    {
         $ambiguous = [];
+        foreach ($options as $option) {
+            if ($option['guess'] === null && ($scanGuesses[$option['name']] ?? null) !== null) {
+                $ambiguous[$option['name']] = true;
+            }
+        }
         foreach ([$exactHits, $dynamicHits] as $hits) {
             foreach ($hits as $name => $slugs) {
                 if (count($slugs) > 1) {
@@ -192,16 +303,71 @@ final class OptionOwnerGuesser
             }
         }
 
-        return $this->applyLearnedPrefixes($options, $ambiguous);
+        return $ambiguous;
+    }
+
+    // Holding a name is not owning it: WP Activity Log reads wpforms_settings to log it, WP Mail
+    // SMTP writes wpforms_installation_source when it installs WPForms. When the options sharing a
+    // first segment are found in several plugins' code with no clear owner (three quarters, as
+    // for a learned prefix), the prefix belongs to someone else, often a plugin since deleted:
+    // those scan hits are dropped rather than shown as that someone's.
+    /**
+     * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
+     * @param array<string, int> $scanned names the source scan looked for
+     * @return array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}>
+     */
+    private function dropContestedScanHits(array $options, array $scanned): array
+    {
+        /** @var array<string, array<string, int>> $counts segment => plugin slug => options */
+        $counts = [];
+        foreach ($options as $option) {
+            if ($option['guess'] !== null && isset($scanned[$option['name']])) {
+                $first = strtolower($this->segmentsOf($option['name'])[0]);
+                $counts[$first][$option['guess']] = ($counts[$first][$option['guess']] ?? 0) + 1;
+            }
+        }
+
+        // Below 3 characters ("wp", "fs") a segment is no one's prefix, so it can't be contested.
+        $contested = array_filter(
+            $counts,
+            static fn(array $owners, string $segment): bool => strlen($segment) >= 3
+                && count($owners) > 1 && max($owners) * 4 < array_sum($owners) * 3,
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        return array_map(function (array $option) use ($scanned, $contested): array {
+            if (isset($scanned[$option['name']], $contested[strtolower($this->segmentsOf($option['name'])[0])])) {
+                $option['guess']     = null;
+                $option['confirmed'] = false;
+            }
+
+            return $option;
+        }, $options);
+    }
+
+    /**
+     * @param array<string, list<string>> $hits option name => sources holding it
+     * @param array<string, string> $active
+     * @return array<string, list<string>>
+     */
+    private function preferActive(array $hits, array $active): array
+    {
+        return array_map(static function (array $sources) use ($active): array {
+            $activeOnes = array_values(array_filter($sources, static fn(string $slug): bool => isset($active[$slug])));
+
+            return $activeOnes === [] ? $sources : $activeOnes;
+        }, $hits);
     }
 
     // Names assembled entirely at run time leave no template in the source either (EDD's
     // BerlinDB tables store "wpdb_edd_<table>_version", built by implode()). What is left is
     // the prefix itself: once at least MIN_LEARNED_PREFIX_OPTIONS options starting with
-    // "edd_" are attributed to one plugin and to no other, "edd" is that plugin's, and a name
-    // still unresolved holding "edd" as one of its _/- separated segments is guessed to be its
-    // too. A segment that starts a core option name ("widget", "theme"...) is never learned:
-    // plugins add widget_* options of their own, and core writes widget_* for everyone.
+    // "edd_" are attributed to one plugin, and at least three quarters of all those attributed
+    // (its add-ons share the prefix: "edd_recurring_*" is edd-recurring's), "edd" is that
+    // plugin's, and a name still unresolved holding "edd" as its first or second _/- separated
+    // segment is guessed to be its too. A segment that starts a core option name ("widget",
+    // "theme"...) is never learned: plugins add widget_* options of their own, and core writes
+    // widget_* for everyone.
     /**
      * @param array<int, array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null}> $options
      * @param array<string, true> $ambiguous names left unattributed on purpose
@@ -221,7 +387,9 @@ final class OptionOwnerGuesser
                 return $option;
             }
 
-            foreach ($this->segmentsOf($option['name']) as $segment) {
+            // A plugin's prefix opens the name, at most after one qualifier ("wpdb_edd_*"); further
+            // in, it is someone else's data ("glsr_engine_wp_nft_posts" is a table name).
+            foreach (array_slice($this->segmentsOf($option['name']), 0, 2) as $segment) {
                 $owner = $learned[strtolower($segment)] ?? null;
                 if ($owner !== null) {
                     $option['guess'] = $owner;
@@ -255,8 +423,10 @@ final class OptionOwnerGuesser
 
         $learned = [];
         foreach ($counts as $segment => $owners) {
+            arsort($owners);
+            $top = (int) current($owners);
             if (
-                count($owners) === 1 && current($owners) >= self::MIN_LEARNED_PREFIX_OPTIONS
+                $top >= self::MIN_LEARNED_PREFIX_OPTIONS && $top * 4 >= array_sum($owners) * 3
                 && strlen((string) $segment) >= 3 && !isset($coreSegments[$segment])
             ) {
                 $learned[(string) $segment] = (string) key($owners);
@@ -296,8 +466,12 @@ final class OptionOwnerGuesser
     // template opening on a placeholder, or on a couple of letters, would fit any name.
     private const MIN_TEMPLATE_PREFIX_LENGTH = 5;
 
+    // The guess for an option found in wp-content/loopress/: a path, so it never collides with a
+    // plugin slug (those hold no slash).
+    private const LOOPRESS_SOURCE = 'wp-content/loopress';
+
     /**
-     * One pass per active plugin file (not per option name): each file is read once, then tested
+     * One pass per plugin file (not per option name): each file is read once, then tested
      * against every still-unresolved option name in memory, rather than re-reading every file
      * once per name. Matches a quoted PHP string literal ('name' or "name"), not a raw substring,
      * to avoid a false hit from an unrelated word merely containing the option name.
@@ -313,20 +487,30 @@ final class OptionOwnerGuesser
      *         option name => plugin slugs whose source references it literally (exact) or holds
      *         a template it fits (dynamic)
      */
-    private function scanActivePluginSourceForOptions(array $unresolvedNames): array
+    private function scanPluginSourceForOptions(array $unresolvedNames): array
     {
         $hits = ['exact' => [], 'dynamic' => []];
-        if ($unresolvedNames === [] || !defined('WP_PLUGIN_DIR')) {
+        if ($unresolvedNames === []) {
             return $hits;
         }
 
-        foreach (array_keys($this->activePluginEntries()) as $slug) {
-            $pluginDir = WP_PLUGIN_DIR . '/' . $slug;
-            if (!is_dir($pluginDir)) {
+        $dirs = [];
+        if (defined('WP_PLUGIN_DIR')) {
+            foreach (array_keys($this->installedPluginEntries()) as $slug) {
+                $dirs[$slug] = WP_PLUGIN_DIR . '/' . $slug;
+            }
+        }
+        // The site's own code that Loopress pushes (hooks, apps, api, lib) writes options too.
+        if (defined('WP_CONTENT_DIR')) {
+            $dirs[self::LOOPRESS_SOURCE] = WP_CONTENT_DIR . '/loopress';
+        }
+
+        foreach ($dirs as $slug => $dir) {
+            if (!is_dir($dir)) {
                 continue;
             }
 
-            foreach ($this->namesReferencedIn($pluginDir, $unresolvedNames) as $kind => $names) {
+            foreach ($this->namesReferencedIn($dir, $unresolvedNames) as $kind => $names) {
                 foreach ($names as $name) {
                     $hits[$kind][$name][] = $slug;
                 }
@@ -411,12 +595,12 @@ final class OptionOwnerGuesser
         return [$found, $templates];
     }
 
-    // 'slimstat_acquisition_' . md5(...): a literal ending on a separator, then a concatenation,
-    // is the start of a name finished at run time.
+    // 'slimstat_acquisition_' . md5(...) or 'litespeed.' . $name: a literal ending on a
+    // separator (_, - or .), then a concatenation, is the start of a name finished at run time.
     /** @return list<string> */
     private function concatenatedPrefixesIn(string $content): array
     {
-        $count = preg_match_all('/([\'"])([\w\-:.]+[_\-])\1\s*\.(?!\d)/', $content, $matches);
+        $count = preg_match_all('/([\'"])([\w\-:.]+[_\-.])\1\s*\.(?!\d)/', $content, $matches);
         if ($count === false || $count === 0) {
             return [];
         }
@@ -467,17 +651,34 @@ final class OptionOwnerGuesser
             ? '/%(?:\d+\$)?[sd]|\{\$[^}]*\}|\$\w+(?:->\w+|\[[^\]]*\])*/'
             : '/%(?:\d+\$)?[sd]/';
         $parts = preg_split($holes, $literal);
-        if ($parts === false || count($parts) < 2 || strlen($parts[0]) < self::MIN_TEMPLATE_PREFIX_LENGTH) {
+        $count = preg_match_all($holes, $literal, $found);
+        if ($parts === false || $count === false || $count === 0 || strlen($parts[0]) < self::MIN_TEMPLATE_PREFIX_LENGTH) {
             return null;
         }
 
-        foreach ($parts as $part) {
+        // A numeric hole holds a number only: ACF's 'site_%d' must not claim "site_reviews".
+        $regex = '/^';
+        foreach ($parts as $i => $part) {
             if (preg_match('/^[\w\-:.]*$/', $part) !== 1) {
                 return null;
             }
+            $hole   = $found[0][$i] ?? null;
+            $regex .= preg_quote($part, '/') . match (true) {
+                $hole === null                                => '',
+                $this->isNumericHole($hole)                    => '\d+',
+                default                                       => '.+',
+            };
         }
 
-        return '/^' . implode('.+', array_map(static fn(string $part): string => preg_quote($part, '/'), $parts)) . '$/';
+        return $regex . '$/';
+    }
+
+    // %d, or a variable named as an ID ("site_$blog_id", "{$post->ID}"). The name is a naive
+    // hint (ponytail: an ID held as a slug would be missed, its name fits nothing then).
+    private function isNumericHole(string $hole): bool
+    {
+        return preg_match('/^%(?:\d+\$)?d$/', $hole) === 1
+            || preg_match('/(?:^|[^a-z])id\W*$/i', $hole) === 1;
     }
 
     // Every run between two identical quotes with no quote or line break inside, overlapping ones
@@ -529,6 +730,27 @@ final class OptionOwnerGuesser
         }
     }
 
+    // Every plugin folder, active ones first: a deactivated plugin often leaves its options
+    // behind, and they are worth naming too. Active ones first so they win a shared prefix.
+    /** @return array<string, string|null> plugin slug => active_plugins entry, null when inactive */
+    private function installedPluginEntries(): array
+    {
+        $entries = $this->activePluginEntries();
+        $root = defined('WP_PLUGIN_DIR') ? WP_PLUGIN_DIR . '/' : '';
+        if ($root === '' || !is_dir($root)) {
+            return $entries;
+        }
+
+        $dirs = scandir($root);
+        foreach ($dirs === false ? [] : $dirs as $dir) {
+            if ($dir[0] !== '.' && is_dir($root . $dir)) {
+                $entries[$dir] ??= null;
+            }
+        }
+
+        return $entries;
+    }
+
     /** @return array<string, string> plugin slug => active_plugins entry (slug/main-file.php) */
     private function activePluginEntries(): array
     {
@@ -557,7 +779,7 @@ final class OptionOwnerGuesser
     private const MIN_GUESS_SEGMENT_LENGTH = 4;
 
     // Best-effort only, unlike CORE_DEFAULT_OPTION_NAMES above: WordPress has no field linking an
-    // option row to whichever plugin created it, so this is a naive prefix match against active
+    // option row to whichever plugin created it, so this is a naive prefix match against installed
     // plugins' folder slugs (dashes to underscores), plus the slug's first hyphen-segment as a
     // fallback (WordPress.org marketing suffixes like "-lite"/"-pro" routinely don't appear in the
     // plugin's own option prefix: confirmed live, "wpforms-lite" only matches via "wpforms").
@@ -566,10 +788,10 @@ final class OptionOwnerGuesser
     // "rank_math_") and, in principle, could false-positive on an unrelated option that happens to
     // share a prefix; callers must treat a non-null result as a hint, never a fact.
     /** @return array<string, string> option-name prefix (with trailing underscore) => plugin slug */
-    private function activePluginPrefixes(): array
+    private function pluginPrefixes(): array
     {
         $prefixes = [];
-        foreach (array_keys($this->activePluginEntries()) as $slug) {
+        foreach (array_keys($this->installedPluginEntries()) as $slug) {
             $candidates = [$slug];
             $firstSegment = strstr($slug, '-', true);
             if ($firstSegment !== false && strlen($firstSegment) >= self::MIN_GUESS_SEGMENT_LENGTH) {
@@ -588,19 +810,21 @@ final class OptionOwnerGuesser
     }
 
     /** @param array<string, string> $pluginPrefixes */
-    private function guessSource(string $name, array $pluginPrefixes): ?string
+    private function namingPrefix(string $name, array $pluginPrefixes): ?string
     {
         // A leading underscore commonly marks "internal" data (WordPress's own convention for
         // protected postmeta, echoed by some plugins for options too, e.g. WPForms' transients);
         // stripped before matching so it doesn't defeat an otherwise-correct prefix guess.
         $normalized = ltrim($name, '_');
 
-        foreach ($pluginPrefixes as $prefix => $slug) {
-            if (str_starts_with($normalized, $prefix)) {
-                return $slug;
+        // The longest prefix wins: an add-on's "shop_recurring_" is more specific than "shop_".
+        $best = null;
+        foreach (array_keys($pluginPrefixes) as $prefix) {
+            if (str_starts_with($normalized, $prefix) && ($best === null || strlen($prefix) > strlen($best))) {
+                $best = $prefix;
             }
         }
 
-        return null;
+        return $best;
     }
 }
