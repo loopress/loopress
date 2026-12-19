@@ -124,7 +124,7 @@ Found 3 snippets:
 
 ## In wp-admin
 
-Snippets show in the snippet plugin's own list (Code Snippets or WPCode), with a **Managed by Loopress** notice once a push has reached the site: a change made there is overwritten by the next push, so make it in the repository instead. The Loopress admin page has no snippets section.
+Snippets show in the snippet plugin's own list (Code Snippets or WPCode), with a notice once a push has reached the site saying the developer deploys them from the site's code: a change made there is shown to them at their next deployment, which stops until they decide to keep it or replace it. The Loopress admin page has no snippets section.
 
 ## Related
 

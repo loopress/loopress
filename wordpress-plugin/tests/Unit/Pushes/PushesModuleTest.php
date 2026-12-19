@@ -39,7 +39,7 @@ class PushesModuleTest extends BrainMonkeyTestCase
         $this->assertNotFalse(has_action('admin_notices'));
     }
 
-    public function test_a_pushed_resource_screen_warns_that_edits_are_overwritten(): void
+    public function test_a_pushed_resource_screen_tells_the_developer_sees_edits_at_next_deployment(): void
     {
         $this->onScreen('nav-menus');
         $this->log->method('lastPush')->with('menu:push')->willReturn(['resource' => 'menu:push', 'label' => 'Menus', 'at' => '2026-01-01T00:00:00+00:00', 'user' => 'admin', 'appPassword' => null]);
@@ -49,8 +49,8 @@ class PushesModuleTest extends BrainMonkeyTestCase
         $html = (string) ob_get_clean();
 
         $this->assertStringContainsString('notice-warning', $html);
-        $this->assertStringContainsString('Managed by Loopress.', $html);
-        $this->assertStringContainsString('Last pushed 2 hours ago with &quot;lps menu push&quot;.', $html);
+        $this->assertStringContainsString('deploys the settings of this screen from the site&#039;s code (last time 2 hours ago)', $html);
+        $this->assertStringNotContainsString('overwritten', $html);
     }
 
     public function test_no_notice_without_a_screen_a_managed_screen_or_a_push(): void

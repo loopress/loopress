@@ -20,9 +20,10 @@ final readonly class PushesModule implements Module
         add_action('admin_notices', [$this, 'renderManagedNotice']);
     }
 
-    // Warns, on the screen itself, that an edit made there is temporary: the next push from the
-    // repository overwrites it. Only once the resource was actually pushed to this site, so a
-    // site that never syncs, say, its menus never sees the warning on the Menus screen.
+    // Tells, on the screen itself, that its settings are deployed from the site's code and that a
+    // change made here is shown to the developer at their next deployment (which stops until they
+    // decide). Only once the resource was actually pushed to this site, so a site that never syncs,
+    // say, its menus never sees the notice on the Menus screen.
     public function renderManagedNotice(): void
     {
         $screen   = get_current_screen();
@@ -34,13 +35,11 @@ final readonly class PushesModule implements Module
 
         $at = strtotime((string) $push['at']);
         printf(
-            '<div class="notice notice-warning"><p><strong>%s</strong> %s</p></div>',
-            esc_html__('Managed by Loopress.', 'loopress'),
+            '<div class="notice notice-warning"><p>%s</p></div>',
             esc_html(sprintf(
-                /* translators: 1: how long ago, e.g. "2 hours", 2: the CLI command without "lps", e.g. "menu push". */
-                __('Last pushed %1$s ago with "lps %2$s". Changes made here are overwritten by the next push: make them in your repository instead.', 'loopress'),
+                /* translators: %s: how long ago, e.g. "2 hours". */
+                __('Your developer deploys the settings of this screen from the site\'s code (last time %s ago). A change made here is shown to them at their next deployment, which stops until they decide to keep it or replace it.', 'loopress'),
                 human_time_diff($at === false ? time() : $at),
-                str_replace(':', ' ', $resource),
             )),
         );
     }
