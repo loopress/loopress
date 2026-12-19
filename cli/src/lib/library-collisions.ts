@@ -1,4 +1,4 @@
-import {type WpClient} from './wp-client.js'
+import type {WpClient} from './wp-client.js'
 
 // A library of the site's composer.json whose classes another copy serves (another plugin's
 // vendor/, most of the time), as reported by loopress/v1/composer/diagnostics.

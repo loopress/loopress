@@ -1,7 +1,8 @@
 import {existsSync} from 'node:fs'
 import {join, sep} from 'node:path'
 
-import {type LoopressLocalConfig} from '../utils/loopress-config.js'
+import type {LoopressLocalConfig} from '../utils/loopress-config.js'
+
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {selectResources} from './resource-selection.js'
 

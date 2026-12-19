@@ -1,9 +1,10 @@
 import {checkbox} from '@inquirer/prompts'
 import {Flags} from '@oclif/core'
 
+import type {InstalledPlugin, PluginManifest, WpNativePlugin} from '../../types/plugin.js'
+
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'
-import {type InstalledPlugin, type PluginManifest, type WpNativePlugin} from '../../types/plugin.js'
 import {serializeLocalConfig} from '../../utils/loopress-config.js'
 import {mergePluginManifest, type MergeResult, parseInstalledPlugins} from '../../utils/plugins.js'
 

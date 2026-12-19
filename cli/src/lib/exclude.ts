@@ -1,7 +1,7 @@
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {isAbsolute, relative, resolve, sep} from 'node:path'
 
-import {type LoopressLocalConfig} from '../utils/loopress-config.js'
+import type {LoopressLocalConfig} from '../utils/loopress-config.js'
 
 // `environments.<name>.exclude` in loopress.json: files (globs relative to rootDir) an environment
 // never receives. Excluded means "leave alone", not "absent": the listing layer hides them from a

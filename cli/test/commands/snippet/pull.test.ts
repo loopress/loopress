@@ -7,9 +7,9 @@ import type {LoopressSnippetMetadata} from '../../../src/types/snippet.generated
 
 import Pull from '../../../src/commands/snippet/pull.js'
 import {findOrphanedFiles as findOrphanedFilesLib, numericPrefixKey} from '../../../src/lib/find-orphaned-files.js'
+import {buildMetaFile, buildSnippetFile, type NormalizedSnippet} from '../../../src/resources/snippet/format.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {type LoopressLocalConfig} from '../../../src/utils/loopress-config.js'
-import {buildMetaFile, buildSnippetFile, type NormalizedSnippet} from '../../../src/utils/snippet-format.js'
 import {listrInstances, outputsOf, resetListrInstances, titlesOf} from '../../helpers/listr.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'

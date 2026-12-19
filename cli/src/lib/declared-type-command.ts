@@ -1,5 +1,7 @@
 import {Args} from '@oclif/core'
 
+import type {CommandClass} from './php-files-command.js'
+
 import {type BrokenUrl, brokenUrlWarning, changedRewriteUrls, permalinkFront} from '../utils/broken-urls.js'
 import {
   type DeclaredArgs,
@@ -18,7 +20,6 @@ import {LoopressCommand} from './base.js'
 import {basenameKey} from './find-orphaned-files.js'
 import {loadFiles} from './load-files.js'
 import {errorMessage} from './narrow.js'
-import {type CommandClass} from './php-files-command.js'
 import {type PushChange, PushCommand} from './push-command.js'
 import {getResourceStateProvider} from './resource-state.js'
 import {isApplicative404, isNotFoundError} from './wp-client.js'

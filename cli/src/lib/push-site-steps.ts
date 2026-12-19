@@ -1,5 +1,7 @@
+import type {LoopressLocalConfig} from '../utils/loopress-config.js'
+
+import {CPT, HOOK, MENU, META, PATTERN, pushTarget, ROLE, ROUTE, SNIPPET, TAXONOMY} from '../resources/index.js'
 import {pinActive} from '../types/plugin.js'
-import {type LoopressLocalConfig} from '../utils/loopress-config.js'
 import {projectHasChildThemeFiles, projectUses, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from './capabilities.js'
 
@@ -16,15 +18,15 @@ export type SiteStep = {commandId: string; missing: MissingIntegration | undefin
 // Backed by a plugin the site may not have (ACF, a form or a snippet plugin): a project without
 // the resource's directory doesn't use it, and its push, dry run included, would only stop on the
 // site's 409 or the missing directory.
-const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', 'snippet:push': 'snippet'}
+const PLUGIN_BACKED: Record<string, ResourceDirKind> = {'acf:push': 'acf', 'form:push': 'form', [SNIPPET.push.commandId]: SNIPPET.id}
 
 // Features of Loopress Full only: on Light, skipped while the project doesn't use them, refused
 // upfront when it does. Like every other resource, skipped when the project doesn't use them.
-const FULL_ONLY: Record<string, ResourceDirKind> = {'route:push': 'route', 'block:push': 'block', 'hook:push': 'hook', 'page:push': 'page', 'pattern:push': 'pattern'}
+const FULL_ONLY: Record<string, ResourceDirKind> = {[ROUTE.push.commandId]: ROUTE.id, 'block:push': 'block', [HOOK.push.commandId]: HOOK.id, 'page:push': 'page', [PATTERN.push.commandId]: PATTERN.id}
 
 // Always available on the site: nothing to refuse, but a project without the resource's
 // directory has nothing to push, so the step is skipped instead of running on an empty directory.
-const CORE_BACKED: Record<string, ResourceDirKind> = {'cpt:push': 'cpt', 'menu:push': 'menu', 'meta:push': 'meta', 'option:push': 'option', 'role:push': 'role', 'taxonomy:push': 'taxonomy'}
+const CORE_BACKED: Record<string, ResourceDirKind> = {[CPT.push.commandId]: CPT.id, [MENU.push.commandId]: MENU.id, [META.push.commandId]: META.id, 'option:push': 'option', [ROLE.push.commandId]: ROLE.id, [TAXONOMY.push.commandId]: TAXONOMY.id}
 
 // Dependency-ish order: code first (plugins, composer), then the ACF definitions content
 // relies on, then content itself.
@@ -32,27 +34,27 @@ export const PUSH_TARGETS: PushTarget[] = [
   {commandId: 'plugin:push', id: 'plugin', label: 'plugins'},
   {commandId: 'composer:push', id: 'composer', label: 'composer'},
   // Before ACF: a field group's location rule can target a Loopress post type or taxonomy.
-  {commandId: 'cpt:push', id: 'cpt', label: 'post types'},
-  {commandId: 'taxonomy:push', id: 'taxonomy', label: 'taxonomies'},
-  {commandId: 'meta:push', id: 'meta', label: 'post meta'},
-  {commandId: 'role:push', id: 'role', label: 'roles'},
+  pushTarget(CPT),
+  pushTarget(TAXONOMY),
+  pushTarget(META),
+  pushTarget(ROLE),
   {commandId: 'acf:push', id: 'acf', label: 'ACF'},
-  {commandId: 'route:push', id: 'route', label: 'REST routes'},
-  {commandId: 'hook:push', id: 'hook', label: 'hooks'},
+  pushTarget(ROUTE),
+  pushTarget(HOOK),
   // Before templates and pages, which place them (`wp:loopress/<slug>`).
   {commandId: 'block:push', id: 'block', label: 'dynamic blocks'},
   {commandId: 'form:push', id: 'form', label: 'forms'},
   // Before templates and pages, which can reference them (`wp:pattern`).
-  {commandId: 'pattern:push', id: 'pattern', label: 'patterns'},
+  pushTarget(PATTERN),
   // Before pages: WordPress refuses a page whose `template` it doesn't know yet.
   {commandId: 'theme:child:push', id: 'template', label: 'templates and parts'},
   // Belong to whichever theme is active, so right after its templates. Theme versions stay out:
   // installing or removing themes is `lps theme push`'s call.
   {commandId: 'theme:style:push', id: 'theme-style', label: 'Global Styles'},
   {commandId: 'page:push', id: 'page', label: 'pages'},
-  {commandId: 'menu:push', id: 'menu', label: 'menus'},
+  pushTarget(MENU),
   {commandId: 'option:push', id: 'option', label: 'options'},
-  {commandId: 'snippet:push', id: 'snippet', label: 'snippets'},
+  pushTarget(SNIPPET),
 ]
 
 

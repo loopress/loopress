@@ -1,6 +1,7 @@
+import type {SiteCapabilities} from '../lib/capabilities.js'
+
 import {configManager} from '../config/project-config.manager.js'
 import {LoopressCommand} from '../lib/base.js'
-import {type SiteCapabilities} from '../lib/capabilities.js'
 import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT} from '../lib/library-collisions.js'
 import {errorMessage} from '../lib/narrow.js'
 import {formatRuntimeError, HOOK_FILES_RESOURCE, type RuntimeError} from '../lib/php-files-command.js'

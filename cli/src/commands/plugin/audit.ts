@@ -1,13 +1,14 @@
 import got from 'got'
 import pMap from 'p-map'
 
+import type {EnvironmentConfig} from '../../types/config.js'
+
 import {resolveAccountToken} from '../../lib/account-token.js'
 import {API_URL} from '../../lib/api-client.js'
 import {LoopressCommand} from '../../lib/base.js'
 import {errorMessage, isRecord} from '../../lib/narrow.js'
 import {withSpinner} from '../../lib/spinner.js'
 import {hintUnlinked, isLinked} from '../../lib/unlinked-report.js'
-import {type EnvironmentConfig} from '../../types/config.js'
 import {pinVersion, type PluginPin} from '../../types/plugin.js'
 import {compareVersions} from '../../utils/version.js'
 import {fetchPluginInfo} from '../../utils/wporg.js'

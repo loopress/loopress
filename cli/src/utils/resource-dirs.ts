@@ -1,7 +1,9 @@
 import {existsSync, readdirSync} from 'node:fs'
 import {join, resolve} from 'node:path'
 
-import {type LoopressLocalConfig} from './loopress-config.js'
+import type {LoopressLocalConfig} from './loopress-config.js'
+
+import {CPT, HOOK, MENU, META, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY} from '../resources/index.js'
 
 // The kind of each resource is its id (`snippet`, `theme-style`...), except `blockCss`: it has no id
 // of its own, it belongs to `css` (a block's stylesheet in the theme).
@@ -12,20 +14,20 @@ export const RESOURCE_DIR_DEFAULTS = {
   app: 'apps',
   block: 'blocks',
   blockCss: 'theme/blocks',
-  cpt: 'cpt',
+  [CPT.id]: CPT.directory.default,
   css: 'theme/css',
   form: 'forms',
-  hook: 'hooks',
-  menu: 'menus',
-  meta: 'meta',
+  [HOOK.id]: HOOK.directory.default,
+  [MENU.id]: MENU.directory.default,
+  [META.id]: META.directory.default,
   option: 'options',
   page: 'pages',
   part: 'theme/parts',
-  pattern: 'patterns',
-  role: 'roles',
-  route: 'routes',
-  snippet: 'snippets',
-  taxonomy: 'taxonomies',
+  [PATTERN.id]: PATTERN.directory.default,
+  [ROLE.id]: ROLE.directory.default,
+  [ROUTE.id]: ROUTE.directory.default,
+  [SNIPPET.id]: SNIPPET.directory.default,
+  [TAXONOMY.id]: TAXONOMY.directory.default,
   template: 'theme/templates',
   'theme-style': 'theme',
 } as const
@@ -44,20 +46,20 @@ const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   app: 'appDir',
   block: 'blockDir',
   blockCss: 'blockCssDir',
-  cpt: 'cptDir',
+  [CPT.id]: CPT.directory.configKey,
   css: 'cssDir',
   form: 'formDir',
-  hook: 'hookDir',
-  menu: 'menuDir',
-  meta: 'metaDir',
+  [HOOK.id]: HOOK.directory.configKey,
+  [MENU.id]: MENU.directory.configKey,
+  [META.id]: META.directory.configKey,
   option: 'optionDir',
   page: 'pageDir',
   part: 'partDir',
-  pattern: 'patternDir',
-  role: 'roleDir',
-  route: 'routeDir',
-  snippet: 'snippetDir',
-  taxonomy: 'taxonomyDir',
+  [PATTERN.id]: PATTERN.directory.configKey,
+  [ROLE.id]: ROLE.directory.configKey,
+  [ROUTE.id]: ROUTE.directory.configKey,
+  [SNIPPET.id]: SNIPPET.directory.configKey,
+  [TAXONOMY.id]: TAXONOMY.directory.configKey,
   template: 'templateDir',
   'theme-style': 'themeStyleDir',
 }

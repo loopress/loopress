@@ -4,6 +4,8 @@ import {cp, mkdtemp, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {basename, isAbsolute, join, relative, resolve} from 'node:path'
 
+import type {EnvironmentConfig} from '../types/config.js'
+
 import {configManager} from '../config/project-config.manager.js'
 import {LoopressCommand} from '../lib/base.js'
 import {productionRefusal} from '../lib/guard-production-push.js'
@@ -11,7 +13,6 @@ import {isInteractive} from '../lib/interactive.js'
 import {stdoutToStderr} from '../lib/json-delegation.js'
 import {errorMessage} from '../lib/narrow.js'
 import {PushCommand} from '../lib/push-command.js'
-import {type EnvironmentConfig} from '../types/config.js'
 import {readLocalConfig} from '../utils/loopress-config.js'
 import {resolveResourceDir, RESOURCE_DIR_KINDS} from '../utils/resource-dirs.js'
 

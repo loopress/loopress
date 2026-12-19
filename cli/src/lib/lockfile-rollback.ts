@@ -7,17 +7,18 @@
 
 import pMap from 'p-map'
 
-import {type InstalledPlugin, type WpNativePlugin} from '../types/plugin.js'
+import type {InstalledPlugin, WpNativePlugin} from '../types/plugin.js'
+import type {ResourceState} from './diff-state.js'
+import type {RollbackDowngrades, RollbackRestore} from './rollback-command.js'
+
 import {parseComposerJson, toIntent} from '../utils/composer.js'
 import {isDowngrade, parseCollisions, SYNC_TIMEOUT_MS, type SyncIntent, type SyncResponse} from '../utils/plugin-sync.js'
 import {parseInstalledPlugins, preferredCopy} from '../utils/plugins.js'
 import {pluralize} from '../utils/pluralize.js'
 import {parseInstalledThemes, type WpNativeTheme} from '../utils/themes.js'
-import {type ResourceState} from './diff-state.js'
 import {assertLocalTypeMatchesSite} from './environment-type.js'
 import {errorMessage, isRecord} from './narrow.js'
 import {composerRemoteState, type ResourceStateProvider} from './resource-state.js'
-import {type RollbackDowngrades, type RollbackRestore} from './rollback-command.js'
 import {isLocalEnvironment, isNotFoundError, isTimeoutError, type WpClient} from './wp-client.js'
 
 // One installed plugin or theme. `locked`: the version in the site's composer.lock, present only

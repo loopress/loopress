@@ -34,6 +34,7 @@ describe('spec constants', () => {
       registerFunction: 'register_post_type()',
       slugMaxLength: 20,
       termArgs: [],
+      title: 'Post types',
     })
   })
 
@@ -51,6 +52,7 @@ describe('spec constants', () => {
       registerFunction: 'register_taxonomy()',
       slugMaxLength: 32,
       termArgs: ['default_term'],
+      title: 'Taxonomies',
     })
   })
 
@@ -69,6 +71,7 @@ describe('spec constants', () => {
       registerFunction: 'register_post_meta()',
       slugMaxLength: 20,
       termArgs: [],
+      title: 'Post meta',
     })
   })
 
@@ -87,6 +90,7 @@ describe('spec constants', () => {
       registerFunction: 'add_role()',
       slugMaxLength: 50,
       termArgs: [],
+      title: 'Roles',
     })
   })
 
@@ -106,6 +110,7 @@ describe('spec constants', () => {
       registerFunction: 'register_block_pattern()',
       slugMaxLength: 100,
       termArgs: [],
+      title: 'Patterns',
     })
   })
 })

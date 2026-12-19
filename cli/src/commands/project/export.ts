@@ -1,6 +1,7 @@
+import type {LoopressConfig} from '../../types/config.js'
+
 import {configManager} from '../../config/project-config.manager.js'
 import {LoopressCommand} from '../../lib/base.js'
-import {type LoopressConfig} from '../../types/config.js'
 
 export default class Export extends LoopressCommand {
   static override description =

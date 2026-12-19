@@ -1,27 +1,23 @@
 import {readdir, readFile} from 'node:fs/promises'
-import {basename, join, relative, sep} from 'node:path'
+import {join, relative, sep} from 'node:path'
 import {z} from 'zod'
 
 import {configManager} from '../config/project-config.manager.js'
+import {RESOURCE_BEHAVIORS} from '../resources/behaviors.js'
 import {pinProblem} from '../types/plugin.js'
 import {apiNamespaceProblem} from '../utils/api-namespace.js'
 import {readLocalBlocks} from '../utils/block-format.js'
 import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
-import {CPT_SPEC, declaredFileChecker, META_SPEC, PATTERN_SPEC, ROLE_SPEC, TAXONOMY_SPEC} from '../utils/declared-type-format.js'
-import {menuFileProblem} from '../utils/menu-format.js'
 import {parseLocalOption} from '../utils/option-format.js'
-import {readLocalHtmlFiles, readLocalPages} from '../utils/page-format.js'
+import {readLocalPages} from '../utils/page-format.js'
 import {configuredResourceDir, resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
-import {parseType} from '../utils/snippet-format.js'
 import {readLocalTemplates} from '../utils/template-format.js'
 import {globalStylesFileProblem, THEME_STYLES_FILE_SUFFIX} from '../utils/theme-styles-format.js'
 import {globToRegExp, matchesAny} from './exclude.js'
-import {loadSnippets} from './load-snippets.js'
 import {errorCode, errorMessage, isRecord} from './narrow.js'
-import {API_FILES_RESOURCE, HOOK_FILES_RESOURCE, phpFileProblems, type PhpFilesResource} from './php-files-command.js'
-import {readdirTolerant} from './readdir-tolerant.js'
+import {checkJsonDir, fileProblem, JSON_OBJECT, type Problem} from './validate-files.js'
 
-export type Problem = {file: string; message: string}
+export type {Problem} from './validate-files.js'
 
 export type ValidateResult = {
   checked: number
@@ -34,18 +30,18 @@ export type ValidateResult = {
 const DEFAULT_DIR = {
   acfDir: 'acf',
   blockDir: RESOURCE_DIR_DEFAULTS.block,
-  cptDir: 'cpt',
+  cptDir: RESOURCE_DIR_DEFAULTS.cpt,
   formDir: 'forms',
-  hookDir: 'hooks',
-  menuDir: 'menus',
-  metaDir: 'meta',
+  hookDir: RESOURCE_DIR_DEFAULTS.hook,
+  menuDir: RESOURCE_DIR_DEFAULTS.menu,
+  metaDir: RESOURCE_DIR_DEFAULTS.meta,
   optionDir: 'options',
   pageDir: 'pages',
   partDir: RESOURCE_DIR_DEFAULTS.part,
   patternDir: RESOURCE_DIR_DEFAULTS.pattern,
   roleDir: RESOURCE_DIR_DEFAULTS.role,
-  snippetDir: 'snippets',
-  taxonomyDir: 'taxonomies',
+  snippetDir: RESOURCE_DIR_DEFAULTS.snippet,
+  taxonomyDir: RESOURCE_DIR_DEFAULTS.taxonomy,
   templateDir: RESOURCE_DIR_DEFAULTS.template,
   themeStyleDir: 'theme',
 }
@@ -71,20 +67,20 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   checked += await checkComposerJson(cwd, problems)
 
   // Problems come out in the push order (RESOURCE_IDS), so keep the checks in that order.
-  checked += await checkJsonDir(resolve('cptDir'), problems, declaredFileChecker(CPT_SPEC))
-  checked += await checkJsonDir(resolve('taxonomyDir'), problems, declaredFileChecker(TAXONOMY_SPEC))
-  checked += await checkJsonDir(resolve('metaDir'), problems, declaredFileChecker(META_SPEC))
-  checked += await checkJsonDir(resolve('roleDir'), problems, declaredFileChecker(ROLE_SPEC))
+  checked += await RESOURCE_BEHAVIORS.cpt.validate(resolve('cptDir'), problems)
+  checked += await RESOURCE_BEHAVIORS.taxonomy.validate(resolve('taxonomyDir'), problems)
+  checked += await RESOURCE_BEHAVIORS.meta.validate(resolve('metaDir'), problems)
+  checked += await RESOURCE_BEHAVIORS.role.validate(resolve('roleDir'), problems)
   checked += await checkJsonDir(resolve('acfDir'), problems)
-  checked += await checkPhpDir(join(cwd, rootDir, resolveRouteDir(localConfig, rootDir, cwd)), problems, 'REST route file is empty', API_FILES_RESOURCE)
-  checked += await checkPhpDir(resolve('hookDir'), problems, 'Hook file is empty', HOOK_FILES_RESOURCE)
+  checked += await RESOURCE_BEHAVIORS.route.validate(join(cwd, rootDir, resolveRouteDir(localConfig, rootDir, cwd)), problems)
+  checked += await RESOURCE_BEHAVIORS.hook.validate(resolve('hookDir'), problems)
 
   const blocks = await readLocalBlocks(resolve('blockDir'))
   checked += blocks.blocks.length
   problems.push(...blocks.problems)
 
   checked += await checkJsonDir(resolve('formDir'), problems)
-  checked += await checkPatterns(resolve('patternDir'), problems)
+  checked += await RESOURCE_BEHAVIORS.pattern.validate(resolve('patternDir'), problems)
 
   const templates = await readLocalTemplates(resolve('templateDir'), resolve('partDir'))
   checked += templates.templates.length + templates.parts.length + templates.problems.length
@@ -100,17 +96,12 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   checked += pages.pages.length + pages.problems.length
   problems.push(...pages.problems)
 
-  // `menu-locations.json` sits in the menus directory and is not a menu.
-  checked += await checkJsonDir(resolve('menuDir'), problems, (raw, filePath) => {
-    if (basename(filePath) === 'menu-locations.json') return
-    const problem = fileProblem(menuFileProblem, raw)
-    if (problem !== null) throw new Error(problem)
-  })
+  checked += await RESOURCE_BEHAVIORS.menu.validate(resolve('menuDir'), problems)
 
   // Same reader `option push` uses: a file missing "name", "autoload" or "value" is skipped
   // there with a warning, so it's a problem here.
   checked += await checkJsonDir(resolve('optionDir'), problems, parseLocalOption)
-  checked += await checkSnippets(resolve('snippetDir'), problems)
+  checked += await RESOURCE_BEHAVIORS.snippet.validate(resolve('snippetDir'), problems)
 
   const warnings = await checkExcludes(localConfig, join(cwd, rootDir), problems)
 
@@ -177,46 +168,6 @@ async function projectFiles(root: string): Promise<string[][]> {
   return files
 }
 
-// Same directory rules as pages (flat, .html only), then the same checks as `pattern push`.
-async function checkPatterns(dir: string, problems: Problem[]): Promise<number> {
-  const check = declaredFileChecker(PATTERN_SPEC)
-  const {files, problems: found} = await readLocalHtmlFiles(dir, (slug, raw) => {
-    check(raw, join(dir, `${slug}.html`))
-  }, {
-    message: `the file name must be 1 to ${PATTERN_SPEC.slugMaxLength} lowercase letters, digits, "_" or "-"`,
-    pattern: new RegExp(`^[a-z0-9_-]{1,${PATTERN_SPEC.slugMaxLength}}$`, 'u'),
-  })
-  problems.push(...found)
-  return files.length + found.length
-}
-
-// Recursive: both api/ and hooks/ files can live in a nested path-segment directory
-// (invoice-pdf/[order_id].php, content/filters.php), a non-recursive scan would silently
-// never check those.
-async function checkPhpDir(dir: string, problems: Problem[], emptyMessage: string, spec: PhpFilesResource): Promise<number> {
-  const entries = await readdirTolerant(dir, {recursive: true, withFileTypes: true})
-  // parentPath is the entry's actual containing directory, which only equals `dir` itself
-  // for a top-level file: recursive readdir() nests entry.name to the basename alone, so
-  // join(dir, entry.name) would silently point at the wrong (top-level) path for anything
-  // one level deep or more.
-  const filePaths = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.php')).map((entry) => join(entry.parentPath, entry.name))
-  const files = await Promise.all(filePaths.map(async (filePath) => ({content: await readFile(filePath, 'utf8'), filePath})))
-
-  for (const {content, filePath} of files) {
-    if (content.trim() === '') {
-      problems.push({file: filePath, message: emptyMessage})
-      continue
-    }
-
-    // The same checks push runs, so a file that passes here doesn't fail there.
-    const filename = relative(dir, filePath).replaceAll(sep, '/').replace(/\.php$/u, '')
-    for (const message of phpFileProblems(spec, filename, content)) problems.push({file: filePath, message})
-  }
-
-  return files.length
-}
-
-const JSON_OBJECT = z.record(z.string(), z.unknown())
 
 async function checkComposerJson(cwd: string, problems: Problem[]): Promise<number> {
   let raw: string
@@ -244,45 +195,6 @@ async function checkComposerJson(cwd: string, problems: Problem[]): Promise<numb
   }
 
   return 1
-}
-
-// Recursive: ACF keeps one subdirectory per object type (acf/field-groups/*.json); a
-// top-level-only scan silently never checked those. `shape` runs on files that are JSON objects and
-// throws to report a resource-specific problem.
-async function checkJsonDir(dir: string, problems: Problem[], shape?: (raw: string, filePath: string) => unknown): Promise<number> {
-  const entries = await readdirTolerant(dir, {recursive: true, withFileTypes: true})
-  // parentPath, not dir: see checkPhpDir.
-  const filePaths = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => join(entry.parentPath, entry.name))
-  const files = await Promise.all(filePaths.map(async (filePath) => ({filePath, raw: await readFile(filePath, 'utf8')})))
-
-  for (const {filePath, raw} of files) {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(raw)
-    } catch (error) {
-      problems.push({file: filePath, message: `not valid JSON: ${errorMessage(error)}`})
-      continue
-    }
-
-    if (!JSON_OBJECT.safeParse(parsed).success) {
-      problems.push({file: filePath, message: 'expected a JSON object'})
-      continue
-    }
-
-    try {
-      shape?.(raw, filePath)
-    } catch (error) {
-      problems.push({file: filePath, message: errorMessage(error)})
-    }
-  }
-
-  return files.length
-}
-
-// `checkJsonDir` already ruled out a file that is not a JSON object.
-function fileProblem(check: (data: Record<string, unknown>) => null | string, raw: string): null | string {
-  const data: unknown = JSON.parse(raw)
-  return isRecord(data) ? check(data) : null
 }
 
 function checkApiConfig(api: unknown, problems: Problem[]): void {
@@ -332,57 +244,6 @@ function checkLoopressJson(localConfig: Record<string, unknown>, problems: Probl
     const message = pinProblem(slug, version)
     if (message) problems.push({file: 'loopress.json', message})
   }
-}
-
-async function checkSnippets(dir: string, problems: Problem[]): Promise<number> {
-  const listing = await readdirTolerant(dir)
-  if (listing.length === 0) return 0
-
-  // loadSnippets reports unreadable files and unparseable sidecars through onSkip.
-  let snippets
-  try {
-    snippets = await loadSnippets(dir, (message) => {
-      problems.push({file: dir, message})
-    })
-  } catch (error) {
-    problems.push({file: dir, message: errorMessage(error)})
-    return 0
-  }
-
-  // loadSnippets coerces an invalid `type` to the extension default rather than failing, so
-  // check the raw sidecars for a bogus enum value the schema would reject.
-  const sidecars = listing.filter((file) => file.endsWith('.json'))
-  // An unreadable sidecar reads as '', reported as not valid JSON like a broken one.
-  const raws = await Promise.all(
-    sidecars.map(async (file) => {
-      const filePath = join(dir, file)
-      return {filePath, raw: await readFile(filePath, 'utf8').catch(() => '')}
-    }),
-  )
-  for (const {filePath, raw} of raws) {
-    let meta: unknown
-    try {
-      meta = JSON.parse(raw)
-    } catch {
-      problems.push({file: filePath, message: 'not valid JSON'})
-      continue
-    }
-
-    if (!isRecord(meta)) {
-      problems.push({file: filePath, message: 'expected a JSON object'})
-      continue
-    }
-
-    if (meta.type !== undefined && parseType(meta.type) === null) {
-      problems.push({file: filePath, message: `"type": ${JSON.stringify(meta.type)} is not one of css, html, js, php, text`})
-    }
-
-    if (meta.id !== undefined && !Number.isSafeInteger(meta.id)) {
-      problems.push({file: filePath, message: '"id" must be an integer'})
-    }
-  }
-
-  return snippets.length + sidecars.length
 }
 
 // Mirrors utils/loopress-config.ts:readLocalConfig, but rooted at an explicit directory rather

@@ -1,8 +1,10 @@
 import {basename} from 'node:path'
 import {z} from 'zod'
 
+import type {ResourceDirKind} from './resource-dirs.js'
+
+import {CPT, META, PATTERN, ROLE, TAXONOMY} from '../resources/declared-type/descriptor.js'
 import {parseHtmlHeader, titleFromSlug} from './page-format.js'
-import {type ResourceDirKind} from './resource-dirs.js'
 
 // A WordPress object type declared as one file per item: post types (`lps cpt`, cpt/), taxonomies
 // (`lps taxonomy`, taxonomies/), post meta keys (`lps meta`, meta/) and roles (`lps role`, roles/)
@@ -40,14 +42,16 @@ export type DeclaredTypeSpec = {
   slugMaxLength: number
   // Arguments that make WordPress create terms (content), which Loopress doesn't sync.
   termArgs: string[]
+  // The heading of its `lps diff` section.
+  title: string
 }
 
 export const CPT_SPEC: DeclaredTypeSpec = {
   arrayArgs: {capabilities: [], labels: [], rewrite: [true, false], supports: [false], taxonomies: [], template: []},
-  cliName: 'cpt',
+  cliName: CPT.id,
   codeArgs: ['register_meta_box_cb', 'rest_controller_class', 'autosave_rest_controller_class', 'revisions_rest_controller_class'],
-  dir: 'cpt',
-  dirKind: 'cpt',
+  dir: CPT.directory.default,
+  dirKind: CPT.id,
   endpoint: 'loopress/v1/post-types',
   noun: 'post type',
   plural: 'post types',
@@ -55,16 +59,17 @@ export const CPT_SPEC: DeclaredTypeSpec = {
   registerFunction: 'register_post_type()',
   slugMaxLength: 20,
   termArgs: [],
+  title: 'Post types',
 }
 
 // `object_type` is the one key that isn't a register_taxonomy() argument: its second parameter,
 // the post types the taxonomy attaches to. Kept in the same file, split off by the plugin.
 export const TAXONOMY_SPEC: DeclaredTypeSpec = {
   arrayArgs: {capabilities: [], labels: [], object_type: [], rewrite: [true, false]},
-  cliName: 'taxonomy',
+  cliName: TAXONOMY.id,
   codeArgs: ['meta_box_cb', 'meta_box_sanitize_cb', 'update_count_callback', 'rest_controller_class'],
-  dir: 'taxonomies',
-  dirKind: 'taxonomy',
+  dir: TAXONOMY.directory.default,
+  dirKind: TAXONOMY.id,
   endpoint: 'loopress/v1/taxonomies',
   noun: 'taxonomy',
   plural: 'taxonomies',
@@ -73,6 +78,7 @@ export const TAXONOMY_SPEC: DeclaredTypeSpec = {
   slugMaxLength: 32,
   // register_taxonomy() creates the default term when it doesn't exist yet.
   termArgs: ['default_term'],
+  title: 'Taxonomies',
 }
 
 const JSON_OBJECT = z.record(z.string(), z.unknown())
@@ -131,10 +137,10 @@ function checkMetaArgs(args: DeclaredArgs): void {
 export const META_SPEC: DeclaredTypeSpec = {
   arrayArgs: {},
   checkArgs: checkMetaArgs,
-  cliName: 'meta',
+  cliName: META.id,
   codeArgs: [],
-  dir: 'meta',
-  dirKind: 'meta',
+  dir: META.directory.default,
+  dirKind: META.id,
   endpoint: 'loopress/v1/post-meta',
   noun: 'post meta',
   plural: 'post meta',
@@ -142,6 +148,7 @@ export const META_SPEC: DeclaredTypeSpec = {
   registerFunction: 'register_post_meta()',
   slugMaxLength: 20,
   termArgs: [],
+  title: 'Post meta',
 }
 
 const BUILT_IN_ROLES = new Set(['administrator', 'author', 'contributor', 'editor', 'subscriber'])
@@ -173,10 +180,10 @@ function checkRoleArgs(args: DeclaredArgs, slug: string): void {
 export const ROLE_SPEC: DeclaredTypeSpec = {
   arrayArgs: {capabilities: [], grant: []},
   checkArgs: checkRoleArgs,
-  cliName: 'role',
+  cliName: ROLE.id,
   codeArgs: [],
-  dir: 'roles',
-  dirKind: 'role',
+  dir: ROLE.directory.default,
+  dirKind: ROLE.id,
   endpoint: 'loopress/v1/roles',
   noun: 'role',
   plural: 'roles',
@@ -184,6 +191,7 @@ export const ROLE_SPEC: DeclaredTypeSpec = {
   registerFunction: 'add_role()',
   slugMaxLength: 50,
   termArgs: [],
+  title: 'Roles',
 }
 
 // Header key => register_block_pattern() property, and how its text is read.
@@ -247,10 +255,10 @@ function checkPatternArgs(args: DeclaredArgs): void {
 export const PATTERN_SPEC: DeclaredTypeSpec = {
   arrayArgs: {blockTypes: [], categories: [], keywords: [], postTypes: [], templateTypes: []},
   checkArgs: checkPatternArgs,
-  cliName: 'pattern',
+  cliName: PATTERN.id,
   codeArgs: ['filePath'],
-  dir: 'patterns',
-  dirKind: 'pattern',
+  dir: PATTERN.directory.default,
+  dirKind: PATTERN.id,
   endpoint: 'loopress/v1/patterns',
   file: {extension: '.html', format: formatPatternFile, parse: parsePatternFile},
   noun: 'pattern',
@@ -259,6 +267,7 @@ export const PATTERN_SPEC: DeclaredTypeSpec = {
   registerFunction: 'register_block_pattern()',
   slugMaxLength: 100,
   termArgs: [],
+  title: 'Patterns',
 }
 
 export function fileExtension(spec: DeclaredTypeSpec): string {

@@ -3,9 +3,10 @@ import {existsSync} from 'node:fs'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
+import type {ComposerJson} from '../../utils/composer.js'
+
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'
-import {type ComposerJson} from '../../utils/composer.js'
 
 export default class ComposerInit extends LoopressCommand {
   static override description = 'Create a composer.json for the PHP libraries of the site'

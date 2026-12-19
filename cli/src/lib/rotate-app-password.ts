@@ -1,4 +1,5 @@
-import {type EnvironmentConfig} from '../types/config.js'
+import type {EnvironmentConfig} from '../types/config.js'
+
 import {appPasswordName} from './app-password-name.js'
 import {WpClient} from './wp-client.js'
 

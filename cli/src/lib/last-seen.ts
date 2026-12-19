@@ -3,7 +3,8 @@ import {mkdir, readFile, rename, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
 
-import {type ResourceState} from './diff-state.js'
+import type {ResourceState} from './diff-state.js'
+
 import {errorCode} from './narrow.js'
 import {recordToState, sanitizeForPath, stateToRecord} from './snapshot-store.js'
 

@@ -2,6 +2,8 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {basename, join, resolve} from 'node:path'
 
+import type {LoopressLocalConfig} from '../utils/loopress-config.js'
+
 import {localApiNamespace} from '../utils/api-namespace.js'
 import {type LocalBlock, readLocalBlocks} from '../utils/block-format.js'
 import {COMPOSER_JSON} from '../utils/composer.js'
@@ -16,7 +18,6 @@ import {
   ROLE_SPEC,
   TAXONOMY_SPEC,
 } from '../utils/declared-type-format.js'
-import {type LoopressLocalConfig} from '../utils/loopress-config.js'
 import {readLocalPages} from '../utils/page-format.js'
 import {pluralize} from '../utils/pluralize.js'
 import {resolveResourceDir, resolveRouteDir, type ResourceDirKind} from '../utils/resource-dirs.js'

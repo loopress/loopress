@@ -1,12 +1,13 @@
 import {createHash} from 'node:crypto'
 import {z} from 'zod'
 
+import type {ThemeCss} from '../utils/theme-css.js'
+import type {ResourceState} from './diff-state.js'
+import type {RollbackRestore} from './rollback-command.js'
+import type {Snapshot} from './snapshot-store.js'
+
 import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../utils/template-format.js'
-import {type ThemeCss} from '../utils/theme-css.js'
-import {type ResourceState} from './diff-state.js'
 import {isRecord} from './narrow.js'
-import {type RollbackRestore} from './rollback-command.js'
-import {type Snapshot} from './snapshot-store.js'
 
 // The snapshot resource of `lps theme child push`, see resource-state.ts's childThemeProvider.
 export const CHILD_THEME_RESOURCE = 'theme-template'

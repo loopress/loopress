@@ -1,28 +1,30 @@
 import {Flags} from '@oclif/core'
 
+import {CPT, HOOK, MENU, META, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY} from '../resources/index.js'
+
 // One singular id per resource, shared by every command taking `--only` / `--skip`
 // (`lps dev`, `lps diff`, `lps push`). Each command accepts the subset it can act on.
 export const RESOURCE_IDS = [
   'plugin',
   'composer',
-  'cpt',
-  'taxonomy',
-  'meta',
-  'role',
+  CPT.id,
+  TAXONOMY.id,
+  META.id,
+  ROLE.id,
   'acf',
-  'route',
-  'hook',
+  ROUTE.id,
+  HOOK.id,
   'block',
   'form',
-  'pattern',
+  PATTERN.id,
   'template',
   'part',
   'css',
   'theme-style',
   'page',
-  'menu',
+  MENU.id,
   'option',
-  'snippet',
+  SNIPPET.id,
 ] as const
 
 export type ResourceId = (typeof RESOURCE_IDS)[number]

@@ -4,6 +4,8 @@ import {readdir, readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 import pMap from 'p-map'
 
+import type {ResourceState} from '../../lib/diff-state.js'
+
 import {buildApp} from '../../lib/app-build.js'
 import {
   APP_CONFIG_FILENAME,
@@ -15,7 +17,6 @@ import {
   type RemoteAppManifest,
 } from '../../lib/app-manifest.js'
 import {APP_RESOURCE, APP_SNAPSHOT_MAX_BYTES, type AppBundle, type AppBundles, appSnapshotPayload, appsState, megabytes, readBundle, replacedBundle} from '../../lib/app-snapshot.js'
-import {type ResourceState} from '../../lib/diff-state.js'
 import {withoutExcluded} from '../../lib/exclude.js'
 import {errorCode, errorMessage} from '../../lib/narrow.js'
 import {PushCommand} from '../../lib/push-command.js'

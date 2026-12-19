@@ -1,5 +1,6 @@
+import type {Header} from 'tty-table'
+
 import {Flags, ux} from '@oclif/core'
-import {type Header} from 'tty-table'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {withSpinner} from '../../lib/spinner.js'
