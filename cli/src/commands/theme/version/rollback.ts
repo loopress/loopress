@@ -1,5 +1,5 @@
-import {packageDowngrades, restoreThemes, themeLockProvider} from '../../../lib/lockfile-rollback.js'
 import {resourceRollbackCommand} from '../../../lib/rollback-command.js'
+import {packageDowngrades, restoreThemes, themeLockProvider} from '../../../resources/dependencies/lockfile.js'
 
 export default resourceRollbackCommand('theme-version', {
   command: 'theme version',

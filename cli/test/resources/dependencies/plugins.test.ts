@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest'
 
-import {type InstalledPlugin, type WpNativePlugin} from '../../src/types/plugin.js'
 import {
   diffPlugins,
   lockedWpackagistSlugs,
   mergePluginManifest,
   parseInstalledPlugins,
-} from '../../src/utils/plugins.js'
+} from '../../../src/resources/dependencies/plugins.js'
+import {type InstalledPlugin, type WpNativePlugin} from '../../../src/types/plugin.js'
 
 const makePlugin = (slug: string, version: string, active = true): InstalledPlugin => ({
   active,

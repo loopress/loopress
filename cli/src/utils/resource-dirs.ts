@@ -3,7 +3,7 @@ import {join, resolve} from 'node:path'
 
 import type {LoopressLocalConfig} from './loopress-config.js'
 
-import {ACF, BLOCK, CPT, FORM, HOOK, MENU, META, OPTION, PAGE, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY, THEME_STYLE} from '../resources/index.js'
+import {ACF, BLOCK, CPT, CSS, FORM, HOOK, MENU, META, OPTION, PAGE, PART, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY, TEMPLATE, THEME_STYLE} from '../resources/index.js'
 
 // The kind of each resource is its id (`snippet`, `theme-style`...), except `blockCss`: it has no id
 // of its own, it belongs to `css` (a block's stylesheet in the theme).
@@ -15,26 +15,26 @@ export const RESOURCE_DIR_DEFAULTS = {
   [BLOCK.id]: BLOCK.directory.default,
   blockCss: 'theme/blocks',
   [CPT.id]: CPT.directory.default,
-  css: 'theme/css',
+  [CSS.id]: CSS.directory.default,
   [FORM.id]: FORM.directory.default,
   [HOOK.id]: HOOK.directory.default,
   [MENU.id]: MENU.directory.default,
   [META.id]: META.directory.default,
   [OPTION.id]: OPTION.directory.default,
   [PAGE.id]: PAGE.directory.default,
-  part: 'theme/parts',
+  [PART.id]: PART.directory.default,
   [PATTERN.id]: PATTERN.directory.default,
   [ROLE.id]: ROLE.directory.default,
   [ROUTE.id]: ROUTE.directory.default,
   [SNIPPET.id]: SNIPPET.directory.default,
   [TAXONOMY.id]: TAXONOMY.directory.default,
-  template: 'theme/templates',
+  [TEMPLATE.id]: TEMPLATE.directory.default,
   [THEME_STYLE.id]: THEME_STYLE.directory.default,
 } as const
 
 export type ResourceDirKind = keyof typeof RESOURCE_DIR_DEFAULTS
 
-function isResourceDirKind(key: string): key is ResourceDirKind {
+export function isResourceDirKind(key: string): key is ResourceDirKind {
   return Object.hasOwn(RESOURCE_DIR_DEFAULTS, key)
 }
 
@@ -47,20 +47,20 @@ const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
   [BLOCK.id]: BLOCK.directory.configKey,
   blockCss: 'blockCssDir',
   [CPT.id]: CPT.directory.configKey,
-  css: 'cssDir',
+  [CSS.id]: CSS.directory.configKey,
   [FORM.id]: FORM.directory.configKey,
   [HOOK.id]: HOOK.directory.configKey,
   [MENU.id]: MENU.directory.configKey,
   [META.id]: META.directory.configKey,
   [OPTION.id]: OPTION.directory.configKey,
   [PAGE.id]: PAGE.directory.configKey,
-  part: 'partDir',
+  [PART.id]: PART.directory.configKey,
   [PATTERN.id]: PATTERN.directory.configKey,
   [ROLE.id]: ROLE.directory.configKey,
   [ROUTE.id]: ROUTE.directory.configKey,
   [SNIPPET.id]: SNIPPET.directory.configKey,
   [TAXONOMY.id]: TAXONOMY.directory.configKey,
-  template: 'templateDir',
+  [TEMPLATE.id]: TEMPLATE.directory.configKey,
   [THEME_STYLE.id]: THEME_STYLE.directory.configKey,
 }
 

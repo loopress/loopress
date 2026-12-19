@@ -3,7 +3,9 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {describe, expect, it, vi} from 'vitest'
 
-import {type ResourceState} from '../../src/lib/diff-state.js'
+import {type ResourceState} from '../../../src/lib/diff-state.js'
+import {type RollbackRestore} from '../../../src/lib/rollback-command.js'
+import {type Snapshot} from '../../../src/lib/snapshot-store.js'
 import {
   composerDowngrades,
   composerProvider,
@@ -17,9 +19,7 @@ import {
   restoreThemes,
   themeLockProvider,
   themeLockState,
-} from '../../src/lib/lockfile-rollback.js'
-import {type RollbackRestore} from '../../src/lib/rollback-command.js'
-import {type Snapshot} from '../../src/lib/snapshot-store.js'
+} from '../../../src/resources/dependencies/lockfile.js'
 
 const lock = (packages: Array<{name: string; version: string}>, dev: Array<{name: string; version: string}> = []) =>
   JSON.stringify({packages, 'packages-dev': dev})

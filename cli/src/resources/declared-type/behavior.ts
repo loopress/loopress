@@ -6,8 +6,8 @@ import {declaredTypeStateProvider} from './state.js'
 import {declaredTypeValidator} from './validate.js'
 
 // The behavior of a resource of the declared-type family, from its spec.
-export function declaredTypeBehavior(spec: DeclaredTypeSpec): ResourceBehavior {
-  return {rollback: declaredTypeMaterializer(spec), state: declaredTypeStateProvider(spec), validate: declaredTypeValidator(spec)}
+export function declaredTypeBehavior(spec: DeclaredTypeSpec) {
+  return {rollback: {materialize: declaredTypeMaterializer(spec)}, state: declaredTypeStateProvider(spec), validate: declaredTypeValidator(spec)} satisfies ResourceBehavior
 }
 
 export const CPT_BEHAVIOR = declaredTypeBehavior(CPT_SPEC)

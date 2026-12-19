@@ -2,16 +2,16 @@ import {readdir, readFile} from 'node:fs/promises'
 import {join, relative, sep} from 'node:path'
 import {z} from 'zod'
 
+import type {ResourceBehavior} from '../resources/behavior.js'
+import type {Problem} from './validate-files.js'
+
 import {configManager} from '../config/project-config.manager.js'
 import {RESOURCE_BEHAVIORS} from '../resources/behaviors.js'
-import {pinProblem} from '../types/plugin.js'
+import {RESOURCES} from '../resources/index.js'
 import {apiNamespaceProblem} from '../utils/api-namespace.js'
-import {COMPOSER_JSON, wpackagistProblem} from '../utils/composer.js'
-import {configuredResourceDir, resolveRouteDir, RESOURCE_DIR_DEFAULTS} from '../utils/resource-dirs.js'
-import {readLocalTemplates} from '../utils/template-format.js'
+import {configuredResourceDir, isResourceDirKind, resolveRouteDir, RESOURCE_DIR_DEFAULTS, type ResourceDirKind} from '../utils/resource-dirs.js'
 import {globToRegExp, matchesAny} from './exclude.js'
-import {errorCode, errorMessage, isRecord} from './narrow.js'
-import {JSON_OBJECT, type Problem} from './validate-files.js'
+import {errorCode, isRecord} from './narrow.js'
 
 export type {Problem} from './validate-files.js'
 
@@ -23,24 +23,6 @@ export type ValidateResult = {
   warnings: Problem[]
 }
 
-const DEFAULT_DIR = {
-  acfDir: RESOURCE_DIR_DEFAULTS.acf,
-  blockDir: RESOURCE_DIR_DEFAULTS.block,
-  cptDir: RESOURCE_DIR_DEFAULTS.cpt,
-  formDir: RESOURCE_DIR_DEFAULTS.form,
-  hookDir: RESOURCE_DIR_DEFAULTS.hook,
-  menuDir: RESOURCE_DIR_DEFAULTS.menu,
-  metaDir: RESOURCE_DIR_DEFAULTS.meta,
-  optionDir: RESOURCE_DIR_DEFAULTS.option,
-  pageDir: RESOURCE_DIR_DEFAULTS.page,
-  partDir: RESOURCE_DIR_DEFAULTS.part,
-  patternDir: RESOURCE_DIR_DEFAULTS.pattern,
-  roleDir: RESOURCE_DIR_DEFAULTS.role,
-  snippetDir: RESOURCE_DIR_DEFAULTS.snippet,
-  taxonomyDir: RESOURCE_DIR_DEFAULTS.taxonomy,
-  templateDir: RESOURCE_DIR_DEFAULTS.template,
-  themeStyleDir: RESOURCE_DIR_DEFAULTS['theme-style'],
-}
 
 // Inspects the local tracked files under `cwd` without contacting WordPress: JSON files parse
 // and have the right shape, snippet sidecars use a known type, `loopress.json` points at a
@@ -52,41 +34,20 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
 
   const localConfig = await readConfig(cwd, problems)
   const rootDir = typeof localConfig.rootDir === 'string' ? localConfig.rootDir : '.'
-  const resolve = (key: keyof typeof DEFAULT_DIR): string => {
-    const override = key === 'snippetDir' ? configuredResourceDir('snippet', localConfig) : localConfig[key]
-    return join(cwd, rootDir, typeof override === 'string' ? override : DEFAULT_DIR[key])
-  }
+  const dirOf = (kind: ResourceDirKind): string =>
+    join(cwd, rootDir, kind === 'route' ? resolveRouteDir(localConfig, rootDir, cwd) : (configuredResourceDir(kind, localConfig) ?? RESOURCE_DIR_DEFAULTS[kind]))
 
   checkLoopressJson(localConfig, problems)
   checked += 1
 
-  checked += await checkComposerJson(cwd, problems)
-
-  // Problems come out in the push order (RESOURCE_IDS), so keep the checks in that order.
-  checked += await RESOURCE_BEHAVIORS.cpt.validate(resolve('cptDir'), problems)
-  checked += await RESOURCE_BEHAVIORS.taxonomy.validate(resolve('taxonomyDir'), problems)
-  checked += await RESOURCE_BEHAVIORS.meta.validate(resolve('metaDir'), problems)
-  checked += await RESOURCE_BEHAVIORS.role.validate(resolve('roleDir'), problems)
-  checked += await RESOURCE_BEHAVIORS.acf.validate(resolve('acfDir'), problems)
-  checked += await RESOURCE_BEHAVIORS.route.validate(join(cwd, rootDir, resolveRouteDir(localConfig, rootDir, cwd)), problems)
-  checked += await RESOURCE_BEHAVIORS.hook.validate(resolve('hookDir'), problems)
-
-  checked += await RESOURCE_BEHAVIORS.block.validate(resolve('blockDir'), problems)
-  checked += await RESOURCE_BEHAVIORS.form.validate(resolve('formDir'), problems)
-  checked += await RESOURCE_BEHAVIORS.pattern.validate(resolve('patternDir'), problems)
-
-  const templates = await readLocalTemplates(resolve('templateDir'), resolve('partDir'))
-  checked += templates.templates.length + templates.parts.length + templates.problems.length
-  problems.push(...templates.problems)
-
-  checked += await RESOURCE_BEHAVIORS['theme-style'].validate(resolve('themeStyleDir'), problems)
-
-  checked += await RESOURCE_BEHAVIORS.page.validate(resolve('pageDir'), problems)
-
-  checked += await RESOURCE_BEHAVIORS.menu.validate(resolve('menuDir'), problems)
-
-  checked += await RESOURCE_BEHAVIORS.option.validate(resolve('optionDir'), problems)
-  checked += await RESOURCE_BEHAVIORS.snippet.validate(resolve('snippetDir'), problems)
+  // Problems come out in the push order (RESOURCE_IDS), so one resource at a time.
+  /* eslint-disable no-await-in-loop -- the order of the problems is the push order */
+  for (const resource of RESOURCES) {
+    const behavior: ResourceBehavior = RESOURCE_BEHAVIORS[resource.id]
+    if (behavior.validateConfig) checked += await behavior.validateConfig(localConfig, problems, cwd)
+    if (behavior.validate && isResourceDirKind(resource.id)) checked += await behavior.validate(dirOf(resource.id), problems, dirOf)
+  }
+  /* eslint-enable no-await-in-loop */
 
   const warnings = await checkExcludes(localConfig, join(cwd, rootDir), problems)
 
@@ -154,34 +115,6 @@ async function projectFiles(root: string): Promise<string[][]> {
 }
 
 
-async function checkComposerJson(cwd: string, problems: Problem[]): Promise<number> {
-  let raw: string
-  try {
-    raw = await readFile(join(cwd, 'composer.json'), 'utf8')
-  } catch {
-    // No composer.json is fine, Composer sync is optional.
-    return 0
-  }
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch (error) {
-    problems.push({file: 'composer.json', message: `not valid JSON: ${errorMessage(error)}`})
-    return 1
-  }
-
-  const result = COMPOSER_JSON.safeParse(parsed)
-  if (result.success) {
-    const problem = wpackagistProblem(result.data)
-    if (problem) problems.push({file: 'composer.json', message: problem})
-  } else {
-    for (const {message} of result.error.issues) problems.push({file: 'composer.json', message})
-  }
-
-  return 1
-}
-
 function checkApiConfig(api: unknown, problems: Problem[]): void {
   if (api === undefined) return
   if (!isRecord(api) || Array.isArray(api)) {
@@ -215,20 +148,6 @@ function checkLoopressJson(localConfig: Record<string, unknown>, problems: Probl
 
   checkApiConfig(localConfig.api, problems)
 
-  const {plugins} = localConfig as {plugins?: unknown}
-  if (plugins === undefined) return
-
-  const manifest = JSON_OBJECT.safeParse(plugins)
-  if (!manifest.success) {
-    problems.push({file: 'loopress.json', message: '"plugins" must be an object of slug -> version string or {version, active}'})
-    return
-  }
-
-  for (const [slug, version] of Object.entries(manifest.data)) {
-    // The object form is what `plugin pull` writes for a plugin installed but inactive (see PluginPin).
-    const message = pinProblem(slug, version)
-    if (message) problems.push({file: 'loopress.json', message})
-  }
 }
 
 // Mirrors utils/loopress-config.ts:readLocalConfig, but rooted at an explicit directory rather

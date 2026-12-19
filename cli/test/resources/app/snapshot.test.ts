@@ -5,6 +5,8 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {writeSnapshot} from '../../../src/lib/snapshot-store.js'
+import {type WpClient} from '../../../src/lib/wp-client.js'
 import {
   APP_RESOURCE,
   APP_SNAPSHOT_MAX_BYTES,
@@ -16,11 +18,9 @@ import {
   removedAppPayload,
   replacedBundle,
   restoreApps,
-} from '../../src/lib/app-snapshot.js'
-import {writeSnapshot} from '../../src/lib/snapshot-store.js'
-import {type WpClient} from '../../src/lib/wp-client.js'
-import {notFoundError} from '../helpers/http-error.js'
-import {sha256} from '../helpers/sha256.js'
+} from '../../../src/resources/app/snapshot.js'
+import {notFoundError} from '../../helpers/http-error.js'
+import {sha256} from '../../helpers/sha256.js'
 
 const b64 = (text: string) => Buffer.from(text).toString('base64')
 

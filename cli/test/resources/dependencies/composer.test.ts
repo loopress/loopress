@@ -13,7 +13,7 @@ import {
   toIntent,
   withoutWpackagist,
   wpackagistProblem,
-} from '../../src/utils/composer.js'
+} from '../../../src/resources/dependencies/composer.js'
 
 describe('composer utils', () => {
   describe('readComposerJson', () => {

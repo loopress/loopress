@@ -5,9 +5,9 @@
 
 import {z} from 'zod'
 
-import {causeOf} from '../lib/narrow.js'
-import {parseBody, responseOf} from '../lib/wp-client.js'
-import {compareVersions} from './version.js'
+import {causeOf} from '../../lib/narrow.js'
+import {parseBody, responseOf} from '../../lib/wp-client.js'
+import {compareVersions} from '../../utils/version.js'
 
 // A cold `composer update` on a fresh site easily exceeds the global 30s WpClient timeout.
 export const SYNC_TIMEOUT_MS = 600_000

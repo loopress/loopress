@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
-import {isDowngrade, parseCollisions} from '../../src/utils/plugin-sync.js'
-import {httpError} from '../helpers/http-error.js'
+import {isDowngrade, parseCollisions} from '../../../src/resources/dependencies/sync.js'
+import {httpError} from '../../helpers/http-error.js'
 
 describe('parseCollisions', () => {
   const collisions = [

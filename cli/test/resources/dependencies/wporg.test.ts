@@ -1,7 +1,7 @@
 import got from 'got'
 import {describe, expect, it, vi} from 'vitest'
 
-import {fetchPluginInfo, requestPluginInfo, WPORG_INFO} from '../../src/utils/wporg.js'
+import {fetchPluginInfo, requestPluginInfo, WPORG_INFO} from '../../../src/resources/dependencies/wporg.js'
 
 vi.mock('got', () => ({default: vi.fn()}))
 

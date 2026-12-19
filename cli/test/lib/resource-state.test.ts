@@ -4,15 +4,9 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {compareStates, isEmptyDiff} from '../../src/lib/diff-state.js'
-import {
-  composerLocalState,
-  composerRemoteState,
-  getResourceStateProvider,
-  normalizeComposerState,
-  RESOURCE_STATE_PROVIDERS,
-  type ResourceStateProvider,
-} from '../../src/lib/resource-state.js'
+import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../../src/lib/resource-state.js'
 import {type WpClient} from '../../src/lib/wp-client.js'
+import {composerLocalState, composerRemoteState, normalizeComposerState} from '../../src/resources/dependencies/composer-state.js'
 
 const labels = {left: 'remote', right: 'local'}
 const noWarn = (): void => {}

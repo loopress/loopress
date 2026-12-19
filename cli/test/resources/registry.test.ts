@@ -3,90 +3,88 @@ import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
 
-import {commandResourceKind} from '../../src/lib/capabilities.js'
+import type {ResourceBehavior} from '../../src/resources/behavior.js'
+import type {ResourceDescriptor} from '../../src/resources/descriptor.js'
+
+import {commandNeedsCapabilities} from '../../src/lib/capabilities.js'
 import {PUSH_TARGETS} from '../../src/lib/push-site-steps.js'
 import {RESOURCE_IDS} from '../../src/lib/resource-selection.js'
 import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS} from '../../src/lib/resource-state.js'
 import {RESOURCE_BEHAVIORS} from '../../src/resources/behaviors.js'
 import {RESOURCES} from '../../src/resources/index.js'
-import {resolveResourceDir, RESOURCE_DIR_DEFAULTS} from '../../src/utils/resource-dirs.js'
-
-// The resources whose registry entries are still written by hand. Shrinks to empty as each one
-// gets a descriptor: a new resource must land in one list or the other, or the test below fails.
-const NOT_YET_DESCRIBED = [
-  'composer',
-  'css',
-  'part',
-  'plugin',
-  'template',
-]
+import {resolveResourceDir, RESOURCE_DIR_DEFAULTS, type ResourceDirKind} from '../../src/utils/resource-dirs.js'
 
 const COMMANDS = join(dirname(fileURLToPath(import.meta.url)), '../../src/commands')
 
-const DESCRIBED = RESOURCES.map((resource) => resource.id)
+// Not compared by `lps diff`: composer is compared on its own (lib/diff-command.ts), plugins are
+// not, css only has its hashes in the child theme snapshot.
+const NOT_DIFFED = ['plugin', 'composer', 'css']
 
-// The registries that list every resource agree with each described resource.
-describe.each(RESOURCES.map((resource) => [resource.id, resource] as const))('%s descriptor', (id, resource) => {
-  const behavior = RESOURCE_BEHAVIORS[id as keyof typeof RESOURCE_BEHAVIORS]
+function behaviorOf(id: (typeof RESOURCES)[number]['id']): ResourceBehavior {
+  return RESOURCE_BEHAVIORS[id]
+}
 
+const cases = RESOURCES.map((resource) => [resource.id, resource as ResourceDescriptor, behaviorOf(resource.id)] as const)
+
+// The registries that list every resource agree with each descriptor.
+describe.each(cases)('%s descriptor', (id, resource, behavior) => {
   it('has a behavior', () => {
     expect(behavior).toBeDefined()
   })
 
   it('is selectable with --only and --skip', () => {
-    expect(RESOURCE_IDS).toContain(resource.id)
+    expect(RESOURCE_IDS).toContain(id)
   })
 
-  it('is a push target', () => {
-    expect(PUSH_TARGETS).toContainEqual({commandId: resource.push.commandId, id: resource.id, label: resource.push.label})
+  it('is a push target when it has its own push step', () => {
+    const target = PUSH_TARGETS.find((candidate) => candidate.id === id)
+    expect(target).toEqual(resource.push && {commandId: resource.push.commandId, id, label: resource.push.label})
   })
 
-  it('is pushed by a command that exists', () => {
-    const segments = resource.push.commandId.split(':')
-    expect(existsSync(`${join(COMMANDS, ...segments)}.ts`)).toBe(true)
+  it.runIf(resource.push)('is pushed by a command that exists, which checks the site when its availability says so', () => {
+    const commandId = resource.push?.commandId ?? ''
+    const file = `${join(COMMANDS, ...commandId.split(':'))}.ts`
+    expect(existsSync(file)).toBe(true)
+    expect(commandNeedsCapabilities(commandId)).toBe(resource.availability !== 'core')
   })
 
-  it('has its state provider registered under its id, its directory kind', () => {
-    expect(getResourceStateProvider(resource.id)).toBe(behavior.state)
-    expect(behavior.state.resource).toBe(resource.id)
-    expect(behavior.state.dirKind).toBe(resource.id)
+  it.runIf(!NOT_DIFFED.includes(id))('has its state provider registered under its id, its directory kind', () => {
+    expect(getResourceStateProvider(id)).toBe(behavior.state)
+    expect(behavior.state?.resource).toBe(id)
+    expect(behavior.state?.dirKind).toBe(id)
   })
 
-  it('resolves its directory from the default and from loopress.json', () => {
-    expect(RESOURCE_DIR_DEFAULTS).toHaveProperty(resource.id, resource.directory.default)
-    expect(resolveResourceDir(behavior.state.dirKind, {})).toBe(resource.directory.default)
-    expect(resolveResourceDir(behavior.state.dirKind, {[resource.directory.configKey]: 'custom'})).toBe('custom')
+  it.runIf(resource.directory)('resolves its directory from the default and from loopress.json', () => {
+    const kind = id as ResourceDirKind
+    expect(RESOURCE_DIR_DEFAULTS).toHaveProperty(id, resource.directory?.default)
+    // join(): `theme/templates` resolves to `theme\\templates` on Windows.
+    expect(resolveResourceDir(kind, {})).toBe(join(resource.directory?.default ?? ''))
+    expect(resolveResourceDir(kind, {[resource.directory?.configKey ?? '']: 'custom'})).toBe('custom')
   })
 
-  it('names the site requirement its availability says', () => {
-    expect(commandResourceKind(resource.push.commandId) !== undefined).toBe(resource.availability !== 'core')
+  it('is validated from its directory or, without one, from its config', () => {
+    expect(behavior.validate !== undefined && behavior.validateConfig !== undefined).toBe(false)
+    expect(behavior.validateConfig !== undefined && resource.directory !== undefined).toBe(false)
   })
 })
 
 describe('RESOURCES', () => {
-  it('follows the push order', () => {
-    const positions = RESOURCES.map((resource) => PUSH_TARGETS.findIndex((target) => target.id === resource.id))
-    expect(positions).toEqual(positions.toSorted((a, b) => a - b))
+  it('is the --only / --skip ids, in push order', () => {
+    expect(RESOURCES.map((resource) => resource.id)).toEqual([...RESOURCE_IDS])
   })
 
   it('has a behavior for each descriptor and no other', () => {
     const byName = (a: string, b: string): number => a.localeCompare(b)
-    expect(Object.keys(RESOURCE_BEHAVIORS).toSorted(byName)).toEqual(DESCRIBED.toSorted(byName))
+    expect(Object.keys(RESOURCE_BEHAVIORS).toSorted(byName)).toEqual([...RESOURCE_IDS].toSorted(byName))
   })
 
-  // The reverse of the checks above: an id a registry lists is either described or listed as not
-  // yet described, so a new resource cannot be added to the registries and forgotten here.
-  it.each([
-    ['RESOURCE_IDS', RESOURCE_IDS],
-    ['PUSH_TARGETS', PUSH_TARGETS.map((target) => target.id)],
-    ['RESOURCE_STATE_PROVIDERS', RESOURCE_STATE_PROVIDERS.map((provider) => provider.resource)],
-  ])('describes or lists every id of %s', (_name, ids) => {
-    const unknown = ids.filter((id) => !DESCRIBED.includes(id) && !NOT_YET_DESCRIBED.includes(id))
-    expect(unknown).toEqual([])
+  it('compares in `lps diff` every resource but the ones listed', () => {
+    const diffed = new Set(RESOURCE_STATE_PROVIDERS.map((provider) => provider.resource))
+    expect(RESOURCE_IDS.filter((id) => !diffed.has(id))).toEqual(NOT_DIFFED)
   })
 
-  it('lists as not yet described only ids a registry knows and no descriptor covers', () => {
-    const known = new Set<string>([...RESOURCE_IDS, ...PUSH_TARGETS.map((target) => target.id)])
-    expect(NOT_YET_DESCRIBED.filter((id) => !known.has(id) || DESCRIBED.includes(id))).toEqual([])
+  // Without its own push step, a resource is pushed by another one's: part and css by template.
+  it('lists without a push step only the child theme files', () => {
+    expect(RESOURCES.filter((resource: ResourceDescriptor) => !resource.push).map((resource) => resource.id)).toEqual(['part', 'css'])
   })
 })

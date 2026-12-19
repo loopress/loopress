@@ -1,8 +1,8 @@
 import {LoopressCommand} from '../../lib/base.js'
 import {withSpinner} from '../../lib/spinner.js'
+import {requestPluginInfo} from '../../resources/dependencies/wporg.js'
 import {pinVersion} from '../../types/plugin.js'
 import {compareVersions, type VersionJump, versionJump} from '../../utils/version.js'
-import {requestPluginInfo} from '../../utils/wporg.js'
 
 export type OutdatedPlugin = {
   current: string

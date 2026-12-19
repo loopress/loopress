@@ -5,9 +5,9 @@ import {basename, join, resolve} from 'node:path'
 import type {LoopressLocalConfig} from '../utils/loopress-config.js'
 
 import {type LocalBlock, readLocalBlocks} from '../resources/block/format.js'
+import {COMPOSER_JSON} from '../resources/dependencies/composer.js'
 import {readLocalPages} from '../resources/page/format.js'
 import {localApiNamespace} from '../utils/api-namespace.js'
-import {COMPOSER_JSON} from '../utils/composer.js'
 import {
   CPT_SPEC,
   type DeclaredArgs,

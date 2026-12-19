@@ -7,10 +7,10 @@ import pMap from 'p-map'
 
 import type {PlannedFile, PullPlan} from '../../core/pull-plan.js'
 
-import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, parseAppConfig} from '../../lib/app-manifest.js'
 import {LoopressCommand} from '../../lib/base.js'
 import {writeLastSeen} from '../../lib/last-seen.js'
 import {errorCode, errorMessage} from '../../lib/narrow.js'
+import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, parseAppConfig} from '../../resources/app/manifest.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type RemoteManifest = {

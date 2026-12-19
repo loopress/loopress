@@ -5,18 +5,18 @@ import {join, resolve} from 'node:path'
 import type {ResourceState} from '../../../lib/diff-state.js'
 
 import {activateTheme} from '../../../lib/capabilities.js'
-import {CHILD_THEME_RESOURCE, cssBeforePush, cssHashState} from '../../../lib/child-theme-snapshot.js'
 import {hasExclusions, isExcluded} from '../../../lib/exclude.js'
 import {errorMessage} from '../../../lib/narrow.js'
 import {logChanges, type PushChange, pushChanges, PushCommand} from '../../../lib/push-command.js'
-import {childThemeProvider, childThemeSnapshotState} from '../../../lib/resource-state.js'
 import {sendSiteSnapshot} from '../../../lib/site-snapshots.js'
 import {readSnapshot, writeSnapshot} from '../../../lib/snapshot-store.js'
+import {bundleThemeCss, type ThemeCss} from '../../../resources/child-theme/css.js'
+import {CHILD_THEME_ENDPOINT, type ChildTheme, type Part, readLocalTemplates, type Template} from '../../../resources/child-theme/format.js'
+import {CHILD_THEME_RESOURCE, cssBeforePush, cssHashState} from '../../../resources/child-theme/rollback.js'
+import {childThemeProvider, childThemeSnapshotState} from '../../../resources/child-theme/state.js'
 import {formatPageProblems} from '../../../utils/html-files.js'
 import {pluralize} from '../../../utils/pluralize.js'
 import {projectHasChildThemeFiles, resolveResourceDir} from '../../../utils/resource-dirs.js'
-import {CHILD_THEME_ENDPOINT, type ChildTheme, type Part, readLocalTemplates, type Template} from '../../../utils/template-format.js'
-import {bundleThemeCss, type ThemeCss} from '../../../utils/theme-css.js'
 
 // The site's CSS is only known to a plugin that reports it (ChildTheme.css): `unknown` otherwise.
 type CssChange = {id: string; status: 'unknown' | PushChange['status']}

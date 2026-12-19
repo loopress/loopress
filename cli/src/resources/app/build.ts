@@ -4,8 +4,8 @@ import {readFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {z} from 'zod'
 
-import {isOneOf} from './narrow.js'
-import {withSpinner} from './spinner.js'
+import {isOneOf} from '../../lib/narrow.js'
+import {withSpinner} from '../../lib/spinner.js'
 
 // The package managers `lps app push` may spawn. An allowlist, not the raw `packageManager`
 // field: the name ends up as a process to run.

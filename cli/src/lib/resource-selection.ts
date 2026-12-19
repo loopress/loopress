@@ -1,33 +1,12 @@
 import {Flags} from '@oclif/core'
 
-import {ACF, BLOCK, CPT, FORM, HOOK, MENU, META, OPTION, PAGE, PATTERN, ROLE, ROUTE, SNIPPET, TAXONOMY, THEME_STYLE} from '../resources/index.js'
+import {RESOURCES} from '../resources/index.js'
 
 // One singular id per resource, shared by every command taking `--only` / `--skip`
-// (`lps dev`, `lps diff`, `lps push`). Each command accepts the subset it can act on.
-export const RESOURCE_IDS = [
-  'plugin',
-  'composer',
-  CPT.id,
-  TAXONOMY.id,
-  META.id,
-  ROLE.id,
-  ACF.id,
-  ROUTE.id,
-  HOOK.id,
-  BLOCK.id,
-  FORM.id,
-  PATTERN.id,
-  'template',
-  'part',
-  'css',
-  THEME_STYLE.id,
-  PAGE.id,
-  MENU.id,
-  OPTION.id,
-  SNIPPET.id,
-] as const
+// (`lps dev`, `lps diff`, `lps push`), in push order. Each command accepts the subset it can act on.
+export type ResourceId = (typeof RESOURCES)[number]['id']
 
-export type ResourceId = (typeof RESOURCE_IDS)[number]
+export const RESOURCE_IDS: readonly ResourceId[] = RESOURCES.map((resource) => resource.id)
 
 // Comma-separated or repeated: `--only a,b`, `--only a --only b`, or both.
 export function selectionFlags(noun: string, valid: readonly string[]): {only: ReturnType<typeof Flags.string>; skip: ReturnType<typeof Flags.string>} {

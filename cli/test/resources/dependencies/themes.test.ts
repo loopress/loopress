@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {diffThemes, type InstalledTheme, parseInstalledThemes, type WpNativeTheme} from '../../src/utils/themes.js'
+import {diffThemes, type InstalledTheme, parseInstalledThemes, type WpNativeTheme} from '../../../src/resources/dependencies/themes.js'
 
 const makeTheme = (slug: string, version: string, active = true): InstalledTheme => ({active, slug, version})
 

@@ -5,15 +5,15 @@ import {join} from 'node:path'
 import pMap from 'p-map'
 import {z} from 'zod'
 
-import type {AppManifest} from './app-manifest.js'
-import type {ResourceState} from './diff-state.js'
-import type {ResourceStateProvider} from './resource-state.js'
-import type {RollbackRestore} from './rollback-command.js'
+import type {ResourceState} from '../../lib/diff-state.js'
+import type {ResourceStateProvider} from '../../lib/resource-state-provider.js'
+import type {RollbackRestore} from '../../lib/rollback-command.js'
+import type {AppManifest} from './manifest.js'
 
-import {pluralize} from '../utils/pluralize.js'
-import {isRecord} from './narrow.js'
-import {listSnapshots, readSnapshot, type Snapshot} from './snapshot-store.js'
-import {isNotFoundError, type WpClient} from './wp-client.js'
+import {isRecord} from '../../lib/narrow.js'
+import {listSnapshots, readSnapshot, type Snapshot} from '../../lib/snapshot-store.js'
+import {isNotFoundError, type WpClient} from '../../lib/wp-client.js'
+import {pluralize} from '../../utils/pluralize.js'
 
 // The snapshot resource of `lps app push`.
 export const APP_RESOURCE = 'app'

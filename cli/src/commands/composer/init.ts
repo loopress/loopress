@@ -3,7 +3,7 @@ import {existsSync} from 'node:fs'
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
-import type {ComposerJson} from '../../utils/composer.js'
+import type {ComposerJson} from '../../resources/dependencies/composer.js'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isInteractive} from '../../lib/interactive.js'

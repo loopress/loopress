@@ -7,18 +7,18 @@ import type {ResourceState} from '../../lib/diff-state.js'
 
 import {confirmUninstall} from '../../lib/interactive.js'
 import {fetchLibraryCollisions, formatLibraryCollision, LIBRARY_COLLISION_HINT, type LibraryCollision} from '../../lib/library-collisions.js'
-import {composerProvider} from '../../lib/lockfile-rollback.js'
 import {errorMessage} from '../../lib/narrow.js'
 import {type PushChange, pushChanges, PushCommand} from '../../lib/push-command.js'
 import {isLocalEnvironment, isTimeoutError} from '../../lib/wp-client.js'
-import {assertNoWpackagist, composerIntent, type ComposerJson, droppedLibraries, parseComposerJson, requireToInstall, siteLibraryCount} from '../../utils/composer.js'
+import {assertNoWpackagist, composerIntent, type ComposerJson, droppedLibraries, parseComposerJson, requireToInstall, siteLibraryCount} from '../../resources/dependencies/composer.js'
+import {composerProvider} from '../../resources/dependencies/lockfile.js'
 import {
   type LockDriftEntry,
   parseCollisions,
   SYNC_TIMEOUT_MS,
   type SyncIntent,
   type SyncResponse,
-} from '../../utils/plugin-sync.js'
+} from '../../resources/dependencies/sync.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PushResult = {

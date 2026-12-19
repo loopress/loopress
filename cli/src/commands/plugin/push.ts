@@ -3,10 +3,23 @@ import {join} from 'node:path'
 import pMap from 'p-map'
 
 import {confirmUninstall} from '../../lib/interactive.js'
-import {planPlugins, pluginLockProvider} from '../../lib/lockfile-rollback.js'
 import {causeOf, errorMessage, isRecord} from '../../lib/narrow.js'
 import {PushCommand, type PushRefusal} from '../../lib/push-command.js'
 import {isNotFoundError, parseBody, responseOf} from '../../lib/wp-client.js'
+import {assertNoWpackagist} from '../../resources/dependencies/composer.js'
+import {planPlugins, pluginLockProvider} from '../../resources/dependencies/lockfile.js'
+import {
+  parseInstalledPlugins,
+  type PluginDiff,
+  preferredCopy,
+} from '../../resources/dependencies/plugins.js'
+import {
+  parseCollisions,
+  SYNC_TIMEOUT_MS,
+  type SyncIntent,
+  type SyncResponse,
+} from '../../resources/dependencies/sync.js'
+import {requestPluginInfo} from '../../resources/dependencies/wporg.js'
 import {
   type InstalledPlugin,
   pinActive,
@@ -16,20 +29,7 @@ import {
   type PluginManifest,
   type WpNativePlugin,
 } from '../../types/plugin.js'
-import {assertNoWpackagist} from '../../utils/composer.js'
-import {
-  parseCollisions,
-  SYNC_TIMEOUT_MS,
-  type SyncIntent,
-  type SyncResponse,
-} from '../../utils/plugin-sync.js'
-import {
-  parseInstalledPlugins,
-  type PluginDiff,
-  preferredCopy,
-} from '../../utils/plugins.js'
 import {isExactVersion} from '../../utils/version.js'
-import {requestPluginInfo} from '../../utils/wporg.js'
 
 type PushResult = {
   activated: string[]

@@ -4,7 +4,7 @@ import type {ResourceDescriptor} from '../descriptor.js'
 // utils/declared-type-format.ts) takes its id and directory from here.
 function declaredTypeDescriptor<const Id extends string>(
   id: Id,
-  directory: ResourceDescriptor['directory'],
+  directory: NonNullable<ResourceDescriptor['directory']>,
   label: string,
   availability: 'core' | 'full' = 'core',
 ) {

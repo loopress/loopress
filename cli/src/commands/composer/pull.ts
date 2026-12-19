@@ -4,7 +4,7 @@ import {resolve} from 'node:path'
 
 import {LoopressCommand} from '../../lib/base.js'
 import {isApplicative404} from '../../lib/wp-client.js'
-import {isWpackagist, parseComposerJson, withoutWpackagist} from '../../utils/composer.js'
+import {isWpackagist, parseComposerJson, withoutWpackagist} from '../../resources/dependencies/composer.js'
 
 type ComposerJsonResponse = {
   composerJson: string

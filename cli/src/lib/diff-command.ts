@@ -6,6 +6,7 @@ import pMap from 'p-map'
 import type {MissingIntegration} from './capabilities.js'
 
 import {configManager} from '../config/project-config.manager.js'
+import {composerLocalState, composerRemoteState, normalizeComposerState} from '../resources/dependencies/composer-state.js'
 import {localApiNamespace} from '../utils/api-namespace.js'
 import {resolveResourceDir} from '../utils/resource-dirs.js'
 import {LoopressCommand} from './base.js'
@@ -13,7 +14,7 @@ import {sendCloudReport} from './cloud.js'
 import {compareStates, isEmptyDiff, type ResourceState, type StateChange, type StateDiff} from './diff-state.js'
 import {hasExclusions, isExcluded, withoutExclusions} from './exclude.js'
 import {errorMessage} from './narrow.js'
-import {composerLocalState, composerRemoteState, getResourceStateProvider, normalizeComposerState, type ResourceStateProvider} from './resource-state.js'
+import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 import {SITE_REQUEST_CONCURRENCY, WpClient} from './wp-client.js'
 
 const c = ux.colorize

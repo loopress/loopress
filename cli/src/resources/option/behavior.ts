@@ -5,7 +5,7 @@ import {optionStateProvider} from './state.js'
 import {validateOptions} from './validate.js'
 
 export const OPTION_BEHAVIOR = {
-  rollback: materializeOption,
+  rollback: {materialize: materializeOption},
   state: optionStateProvider,
   validate: validateOptions,
 } as const satisfies ResourceBehavior

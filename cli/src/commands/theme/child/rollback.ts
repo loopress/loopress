@@ -1,6 +1,7 @@
-import {CHILD_THEME_RESOURCE, restoreChildTheme} from '../../../lib/child-theme-snapshot.js'
-import {childThemeProvider} from '../../../lib/resource-state.js'
 import {resourceRollbackCommand} from '../../../lib/rollback-command.js'
+import {TEMPLATE_BEHAVIOR} from '../../../resources/child-theme/behavior.js'
+import {CHILD_THEME_RESOURCE} from '../../../resources/child-theme/rollback.js'
+import {childThemeProvider} from '../../../resources/child-theme/state.js'
 
 export default resourceRollbackCommand(CHILD_THEME_RESOURCE, {
   command: 'theme child',
@@ -9,5 +10,5 @@ export default resourceRollbackCommand(CHILD_THEME_RESOURCE, {
   mirror: true,
   pathNoun: 'templates directory',
   provider: childThemeProvider,
-  restore: restoreChildTheme,
+  ...TEMPLATE_BEHAVIOR.rollback,
 })
