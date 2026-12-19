@@ -266,7 +266,15 @@ export default class Push extends PushCommand {
 
     // One DELETE at a time: a failure stops the run with the rest untouched.
     const done = await pMap(orphans, async (orphan) => {
-      await this.wp.delete(`${SNIPPETS_ENDPOINT}/${orphan.id}`)
+      const label = `${orphan.id} "${orphan.name}"`
+      try {
+        await this.wp.delete(`${SNIPPETS_ENDPOINT}/${orphan.id}`)
+      } catch (error) {
+        this.recordApplyWrite(label, 'failed')
+        throw error
+      }
+
+      this.recordApplyWrite(label, 'written')
       // Counted as it happens: a later failure still leaves this deletion in the report and the snapshot.
       this.countPush(1)
       return orphan

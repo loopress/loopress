@@ -370,6 +370,12 @@ export abstract class PushCommand extends LoopressCommand {
     }
   }
 
+  // A write made by a step outside writePlanned (a prune's DELETE): listed in the partial-push
+  // report as written, or as failed, so a later error still says what reached the site.
+  protected recordApplyWrite(id: string, outcome: 'failed' | 'written'): void {
+    this.activeApply?.[outcome].push(id)
+  }
+
   protected async recordDeployment(status: 'failure' | 'success'): Promise<void> {
     // Inside `lps push`, the steps only report the plugin inventory: the run posts one record.
     if (deploymentCollector) {

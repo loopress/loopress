@@ -878,6 +878,22 @@ describe('snippet push', () => {
       expect(result.pruned).toEqual([{id: 9, name: 'Gone'}])
     })
 
+    it('reports the pruned and the failed deletion when a later prune fails', async () => {
+      writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+      const {cmd, del} = makeRunCmd({
+        argv: ['--yes', '--prune'],
+        remote: [{id: 7, name: 'Existing'}, {id: 9, name: 'Gone'}, {id: 10, name: 'Gone too'}],
+      })
+      del.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('delete boom'))
+
+      await expect(cmd.run()).rejects.toThrow('delete boom')
+
+      expect((cmd as unknown as {partialPush?: {failed: string[]; written: string[]}}).partialPush).toMatchObject({
+        failed: ['10 "Gone too"'],
+        written: ['7', '9 "Gone"'],
+      })
+    })
+
     it('keeps site-only snippets by default and names them once', async () => {
       writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
       const {cmd, del, logs} = makeRunCmd({remote: [{id: 7, name: 'Existing'}, {id: 9, name: 'Gone'}]})
