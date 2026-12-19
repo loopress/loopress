@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Dependencies\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\Infrastructure\ComposerRunner;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
@@ -12,12 +11,12 @@ use Loopress\Dependencies\Infrastructure\PackagistClient;
 use Loopress\Dependencies\Service\ComposerService;
 use Loopress\Dependencies\Service\LibraryCollisionDetector;
 use Loopress\Tests\Stubs\FakeHttpClient;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 
-class ComposerServiceTest extends TestCase
+class ComposerServiceTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -30,7 +29,6 @@ class ComposerServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         // File modifications allowed by default; the DISALLOW_FILE_MODS case overrides this.
         Functions\when('wp_is_file_mod_allowed')->justReturn(true);
         Functions\when('wp_get_environment_type')->justReturn('local');
@@ -54,12 +52,6 @@ class ComposerServiceTest extends TestCase
             $this->httpClient,
             new LibraryCollisionDetector(),
         );
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── ensureInitialized (lib/ autoload dump-autoload) ──────────────────────

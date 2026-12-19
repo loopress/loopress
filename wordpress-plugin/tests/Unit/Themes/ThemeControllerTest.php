@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Themes;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Stubs\UserGlobalStyles;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Themes\ThemeController;
-use PHPUnit\Framework\TestCase;
 
-class ThemeControllerTest extends TestCase
+class ThemeControllerTest extends BrainMonkeyTestCase
 {
     /** @var array<string, string> installed themes, stylesheet => template */
     private array $themes = [
@@ -35,7 +34,6 @@ class ThemeControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         UserGlobalStyles::reset();
 
         Functions\when('is_multisite')->justReturn(false);
@@ -56,12 +54,6 @@ class ThemeControllerTest extends TestCase
 
             return 42;
         });
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function theme(string $stylesheet): object

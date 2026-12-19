@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Snapshots;
 
-use Brain\Monkey;
 use Loopress\Snapshots\SnapshotStore;
 use Loopress\Snapshots\SnapshotTooLargeException;
 use Loopress\Snapshots\SnapshotsController;
 use Loopress\Tests\Stubs\FakeLockWpdb;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class SnapshotsControllerTest extends TestCase
+class SnapshotsControllerTest extends BrainMonkeyTestCase
 {
     private SnapshotStore&MockObject $store;
     private SnapshotsController $controller;
@@ -22,7 +21,6 @@ class SnapshotsControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->store      = $this->createMock(SnapshotStore::class);
         $this->controller = new SnapshotsController($this->store);
         $this->wpdb       = new FakeLockWpdb();
@@ -32,7 +30,6 @@ class SnapshotsControllerTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['wpdb']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

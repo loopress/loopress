@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\PostTypes;
 
-use Brain\Monkey;
 use Loopress\PostTypes\DeclaredTypesController;
 use Loopress\PostTypes\InvalidDeclarationException;
 use Loopress\PostTypes\Service\PostTypeService;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 use WP_REST_Request;
 
-class DeclaredTypesControllerTest extends TestCase
+class DeclaredTypesControllerTest extends BrainMonkeyTestCase
 {
     private DeclaredTypesController $controller;
     private PostTypeService&MockObject $service;
@@ -23,16 +22,9 @@ class DeclaredTypesControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->service    = $this->createMock(PostTypeService::class);
         $this->controller = new DeclaredTypesController($this->service, 'post-types', 'Post type');
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function jsonRequest(mixed $body): WP_REST_Request

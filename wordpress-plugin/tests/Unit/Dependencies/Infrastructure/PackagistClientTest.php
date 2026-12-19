@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Dependencies\Infrastructure;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\Infrastructure\PackagistClient;
 use Loopress\Tests\Stubs\FakeClientException;
 use Loopress\Tests\Stubs\FakeHttpClient;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Nyholm\Psr7\Response;
-use PHPUnit\Framework\TestCase;
 
-class PackagistClientTest extends TestCase
+class PackagistClientTest extends BrainMonkeyTestCase
 {
     private FakeHttpClient $httpClient;
     private PackagistClient $client;
@@ -20,15 +19,8 @@ class PackagistClientTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->httpClient = new FakeHttpClient();
         $this->client      = new PackagistClient($this->httpClient);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     /** @param array<string, array<string, mixed>> $versions */

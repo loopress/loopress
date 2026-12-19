@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Apps\Infrastructure;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Apps\Infrastructure\AppStore;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class AppStoreTest extends TestCase
+class AppStoreTest extends BrainMonkeyTestCase
 {
     /** @var array<string, mixed> */
     private array $option = [];
@@ -19,7 +18,6 @@ class AppStoreTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback): mixed => count($this->option) > 0 ? $this->option : $fallback);
         Functions\when('update_option')->alias(function (string $name, array $value, bool $autoload): bool {
             /** @var array<string, mixed> $value */
@@ -28,12 +26,6 @@ class AppStoreTest extends TestCase
 
             return true;
         });
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_an_unknown_app_is_null_and_a_corrupt_option_reads_as_empty(): void

@@ -5,27 +5,19 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Api\RestApi;
 
 use Loopress\Tests\Stubs\RestRequest;
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\ApiNamespace;
 use Loopress\Api\RestApi\ApiNamespaceController;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class ApiNamespaceControllerTest extends TestCase
+class ApiNamespaceControllerTest extends BrainMonkeyTestCase
 {
     private ApiNamespaceController $controller;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->controller = new ApiNamespaceController();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_get_namespace_reports_the_default_when_never_configured(): void

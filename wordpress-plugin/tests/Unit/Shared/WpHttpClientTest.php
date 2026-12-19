@@ -4,26 +4,18 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Shared\WpHttpClient;
 use Loopress\Shared\WpHttpClientException;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Nyholm\Psr7\Request;
-use PHPUnit\Framework\TestCase;
 
-class WpHttpClientTest extends TestCase
+class WpHttpClientTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('is_wp_error')->alias(fn($thing): bool => $thing instanceof \WP_Error);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_sends_a_get_request_with_no_body_and_returns_the_response(): void

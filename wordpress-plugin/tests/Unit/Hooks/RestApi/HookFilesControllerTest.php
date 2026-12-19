@@ -5,15 +5,14 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Hooks\RestApi;
 
 use Loopress\Tests\Stubs\RestRequest;
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Hooks\RestApi\HookFilesController;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class HookFilesControllerTest extends TestCase
+class HookFilesControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -23,7 +22,6 @@ class HookFilesControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->directory = $this->createMock(HooksDirectory::class);
         // The lock itself is AbstractFilesDirectory's concern (see ApiDirectoryTest); here it just runs the work.
@@ -34,12 +32,6 @@ class HookFilesControllerTest extends TestCase
         // list_files() reads HookLoader's boot-time load-error option; no errors by default,
         // overridden per-test below where the error-badge behavior is under test.
         Functions\when('get_option')->justReturn([]);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── isValidFilename ──────────────────────────────────────────────────────

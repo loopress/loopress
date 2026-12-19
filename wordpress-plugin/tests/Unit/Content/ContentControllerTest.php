@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Content;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Content\ContentController;
 use Loopress\Content\Service\ContentService;
 use Loopress\Tests\Stubs\FakeContentWpdb;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\CapturesRoutes;
-use PHPUnit\Framework\TestCase;
 use WP_REST_Response;
 
-class ContentControllerTest extends TestCase
+class ContentControllerTest extends BrainMonkeyTestCase
 {
     use CapturesRoutes;
 
@@ -25,7 +24,6 @@ class ContentControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->wpdb      = new FakeContentWpdb();
         $GLOBALS['wpdb'] = $this->wpdb;
 
@@ -51,7 +49,6 @@ class ContentControllerTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['wpdb']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

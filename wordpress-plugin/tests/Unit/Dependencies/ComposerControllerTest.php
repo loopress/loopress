@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Dependencies;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\ComposerController;
 use Loopress\Dependencies\Exception\ConcurrentOperationException;
 use Loopress\Dependencies\Exception\UnmanagedPackageException;
 use Loopress\Dependencies\Service\ComposerService;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class ComposerControllerTest extends TestCase
+class ComposerControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -25,17 +24,10 @@ class ComposerControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         Functions\when('is_multisite')->justReturn(false);
         $this->composerService = $this->createMock(ComposerService::class);
         $this->controller    = new ComposerController($this->composerService);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function invokePrivate(string $method, mixed ...$args): mixed

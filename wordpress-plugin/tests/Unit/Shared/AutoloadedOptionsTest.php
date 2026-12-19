@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared;
 
-use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Loopress\Shared\AutoloadedOptions;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class AutoloadedOptionsTest extends TestCase
+class AutoloadedOptionsTest extends BrainMonkeyTestCase
 {
     /** @var array<string, array{value: mixed, autoload: bool}> In-memory wp_options. */
     private array $options = [];
@@ -25,7 +24,6 @@ class AutoloadedOptionsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => array_key_exists($name, $this->options) ? $this->options[$name]['value'] : $fallback);
         Functions\when('wp_load_alloptions')->alias(fn (): array => array_map(
@@ -54,12 +52,6 @@ class AutoloadedOptionsTest extends TestCase
             $this->writes++;
             return true;
         });
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_creates_every_missing_option_autoloaded_with_its_empty_value(): void

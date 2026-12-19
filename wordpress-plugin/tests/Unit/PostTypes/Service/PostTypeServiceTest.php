@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\PostTypes\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\PostTypes\InvalidDeclarationException;
 use Loopress\PostTypes\Service\PostTypeService;
 use Loopress\Shared\StaleRevisionException;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 
-class PostTypeServiceTest extends TestCase
+class PostTypeServiceTest extends BrainMonkeyTestCase
 {
     /** @var array<string, mixed> In-memory wp_options. */
     private array $options = [];
@@ -31,7 +30,6 @@ class PostTypeServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         Functions\when('get_option')->alias(fn (string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value, ?bool $autoload = null): bool {
@@ -56,12 +54,6 @@ class PostTypeServiceTest extends TestCase
         });
 
         $this->service = new PostTypeService();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_upsert_stores_the_args_and_returns_them_with_a_revision(): void

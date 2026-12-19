@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Hooks\RestApi;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Hooks\Attribute\Filter;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Hooks\RestApi\HookLoader;
 use Loopress\Tests\Stubs\FixtureException;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
 // A global-namespace class (see TestHookLoaderCollisionFixtureClass.php), can't be PSR-4
@@ -21,7 +20,7 @@ use Symfony\Component\Filesystem\Filesystem;
 // test_loadAndRegister_skips_a_class_name_collision_without_registering_anything runs.
 require_once __DIR__ . '/TestHookLoaderCollisionFixtureClass.php';
 
-class HookLoaderTest extends TestCase
+class HookLoaderTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -35,7 +34,6 @@ class HookLoaderTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->tmpDir = sys_get_temp_dir() . '/loopress-hook-loader-test-' . uniqid();
         mkdir($this->tmpDir, 0755, true);
@@ -53,7 +51,6 @@ class HookLoaderTest extends TestCase
     {
         $this->rrmdir(WP_CONTENT_DIR . '/loopress');
         $this->rrmdir($this->tmpDir);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

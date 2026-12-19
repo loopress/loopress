@@ -4,34 +4,26 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Form;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Form\Exception\NoActiveFormPluginException;
 use Loopress\Form\FormProvider;
 use Loopress\Form\FormService;
 use Loopress\Shared\StaleRevisionException;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class FormServiceTest extends TestCase
+class FormServiceTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         // revisionOf()'s hash goes through wp_json_encode(), unavailable outside a real
         // WordPress load; a plain json_encode() delegate is exactly what it does for the plain
         // arrays every form fixture in this file already is.
         Functions\when('wp_json_encode')->alias(static fn (mixed $value): string|false => json_encode($value));
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function provider(bool $active): FormProvider&MockObject

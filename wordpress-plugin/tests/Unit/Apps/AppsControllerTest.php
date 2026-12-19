@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Apps;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Apps\AppsController;
 use Loopress\Apps\AppsDiagnostics;
 use Loopress\Apps\Infrastructure\AppStore;
 use Loopress\Apps\Infrastructure\AppsDirectory;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class AppsControllerTest extends TestCase
+class AppsControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -27,7 +26,6 @@ class AppsControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->directory   = $this->createMock(AppsDirectory::class);
         $this->store       = $this->createMock(AppStore::class);
@@ -36,12 +34,6 @@ class AppsControllerTest extends TestCase
 
         // put_asset() reads a filterable per-file size cap; default is "no filter changed it".
         Functions\when('apply_filters')->alias(static fn (string $hook, mixed $value = null): mixed => $value);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private const HASH_JS  = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

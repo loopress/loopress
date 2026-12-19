@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Snippets;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Snippets\Contract\SnippetData;
@@ -14,11 +13,11 @@ use Loopress\Snippets\SnippetProviderRequestException;
 use Loopress\Snippets\SnippetService;
 use Loopress\Snippets\UnsupportedLocationException;
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class SnippetControllerTest extends TestCase
+class SnippetControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -28,17 +27,10 @@ class SnippetControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         Functions\when('is_multisite')->justReturn(false);
         $this->snippetService = $this->createMock(SnippetService::class);
         $this->controller     = new SnippetController($this->snippetService);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── get_snippets ─────────────────────────────────────────────────────────

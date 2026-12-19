@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Acf;
 
-use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Loopress\Acf\AcfService;
 use Loopress\Shared\StaleRevisionException;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
-use PHPUnit\Framework\TestCase;
 use WP_Post;
 
-class AcfServiceTest extends TestCase
+class AcfServiceTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -26,7 +25,6 @@ class AcfServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         // get()'s revision hash goes through wp_json_encode(), unavailable outside a real
         // WordPress load; a plain json_encode() delegate is exactly what it does for the
         // exported arrays reaching it here (see OptionsServiceTest for the same stub).
@@ -53,12 +51,6 @@ class AcfServiceTest extends TestCase
         }
 
         return is_string($value) ? $map($value) : $value;
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── isActive ─────────────────────────────────────────────────────────────

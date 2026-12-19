@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Options\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
@@ -13,9 +12,9 @@ use Loopress\Options\Service\OptionOwnerGuesser;
 use Loopress\Options\Service\OptionsService;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Stubs\FakeOptionsWpdb;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class OptionsServiceTest extends TestCase
+class OptionsServiceTest extends BrainMonkeyTestCase
 {
     private OptionsService $service;
     private FakeOptionsWpdb $wpdb;
@@ -23,7 +22,6 @@ class OptionsServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         // loopress_option_readable / loopress_option_writable pass through to the computed
         // default unless a test overrides this.
         Functions\when('apply_filters')->alias(static fn (string $hook, mixed $value = null): mixed => $value);
@@ -39,7 +37,6 @@ class OptionsServiceTest extends TestCase
     protected function tearDown(): void
     {
         unset($GLOBALS['wpdb']);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

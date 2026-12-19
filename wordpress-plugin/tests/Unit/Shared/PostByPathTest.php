@@ -4,26 +4,18 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Shared;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Shared\AmbiguousPostSlugException;
 use Loopress\Shared\PostByPath;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use WP_Post;
 
-class PostByPathTest extends TestCase
+class PostByPathTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('is_post_type_hierarchical')->alias(static fn (string $type): bool => $type === 'page');
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_find_returns_the_post_at_the_full_path_without_a_fallback_query(): void

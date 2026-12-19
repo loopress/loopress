@@ -4,29 +4,21 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Content\Service;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Content\NotLocalEnvironmentException;
 use Loopress\Content\Service\ContentService;
 use Loopress\Content\Service\UrlRewriter;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class UrlRewriterTest extends TestCase
+class UrlRewriterTest extends BrainMonkeyTestCase
 {
     private UrlRewriter $rewriter;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\when('is_serialized')->alias(static fn (string $value): bool => preg_match('/^[as]:\d+:/', $value) === 1);
         $this->rewriter = new UrlRewriter('https://prod.test', 'https://site.local', 'https://prod.test/wp-content/uploads');
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_rewrites_links_but_keeps_media_on_the_source_site(): void

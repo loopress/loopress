@@ -4,32 +4,24 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Snippets;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Contract\SnippetProvider;
 use Loopress\Snippets\NoActiveSnippetPluginException;
 use Loopress\Snippets\SnippetService;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class SnippetServiceTest extends TestCase
+class SnippetServiceTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         // getSnippet()/createSnippet()/updateSnippet()'s revision hash goes through
         // wp_json_encode(), unavailable outside a real WordPress load; a plain json_encode()
         // delegate is exactly what it does for the JSON-safe values a SnippetData ever holds.
         Functions\when('wp_json_encode')->alias(static fn (mixed $value): string|false => json_encode($value));
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     private function provider(bool $active): SnippetProvider&MockObject

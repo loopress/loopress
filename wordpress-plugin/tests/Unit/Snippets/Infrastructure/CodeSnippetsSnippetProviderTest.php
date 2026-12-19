@@ -4,32 +4,24 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Snippets\Infrastructure;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Snippets\Contract\SnippetData;
 use Loopress\Snippets\Contract\SnippetType;
 use Loopress\Snippets\Infrastructure\CodeSnippetsSnippetProvider;
 use Loopress\Snippets\SnippetProviderRequestException;
 use Loopress\Snippets\UnsupportedLocationException;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use WP_REST_Request;
 use WP_REST_Response;
 
-class CodeSnippetsSnippetProviderTest extends TestCase
+class CodeSnippetsSnippetProviderTest extends BrainMonkeyTestCase
 {
     private CodeSnippetsSnippetProvider $provider;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->provider = new CodeSnippetsSnippetProvider();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_is_not_active_when_code_snippets_plugin_class_is_missing(): void

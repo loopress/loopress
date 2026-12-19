@@ -4,18 +4,16 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\TempAdmin;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\TempAdmin\TempAdminModule;
 use Loopress\TempAdmin\TempAdminSweeper;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-class TempAdminSweeperTest extends TestCase
+class TempAdminSweeperTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $old = gmdate('Y-m-d H:i:s', time() - 3600);
         $new = gmdate('Y-m-d H:i:s', time() - 60);
@@ -29,12 +27,6 @@ class TempAdminSweeperTest extends TestCase
             // WordPress's search is a LIKE, the prefix must be at the start.
             $this->user(10, 'x-lps-temp-', 'x@lps-temp.invalid', $old),
         ]);
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_find_keeps_only_accounts_matching_prefix_and_invalid_email(): void

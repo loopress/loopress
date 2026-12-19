@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Blocks;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Blocks\BlockFilesController;
 use Loopress\Blocks\BlockLoader;
 use Loopress\Blocks\BlocksDirectory;
-use PHPUnit\Framework\TestCase;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
-class BlocksTest extends TestCase
+class BlocksTest extends BrainMonkeyTestCase
 {
     private const BLOCK_JSON = '{"apiVersion":3,"name":"loopress/hero","title":"Hero"}';
 
@@ -22,7 +21,6 @@ class BlocksTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
 
         $this->tmpDir = sys_get_temp_dir() . '/loopress-blocks-test-' . uniqid();
         mkdir($this->tmpDir, 0755, true);
@@ -40,7 +38,6 @@ class BlocksTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove([WP_CONTENT_DIR . '/loopress', $this->tmpDir]);
-        Monkey\tearDown();
         parent::tearDown();
     }
 

@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Form;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Form\WPFormsProvider;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
-use PHPUnit\Framework\TestCase;
 use WP_Post;
 
-class WPFormsProviderTest extends TestCase
+class WPFormsProviderTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
@@ -21,14 +20,7 @@ class WPFormsProviderTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         $this->provider = new WPFormsProvider();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     // ── isActive ─────────────────────────────────────────────────────────────

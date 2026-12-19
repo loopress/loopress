@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Apps;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Apps\AppsController;
 use Loopress\Apps\AppsDiagnostics;
@@ -13,12 +12,12 @@ use Loopress\Apps\Frontend\AppAssetEnqueuer;
 use Loopress\Apps\Frontend\AppShortcode;
 use Loopress\Apps\Infrastructure\AppStore;
 use Loopress\Apps\Infrastructure\AppsDirectory;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use Loopress\Tests\Unit\RecordsHooks;
 use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
 
-class AppsModuleTest extends TestCase
+class AppsModuleTest extends BrainMonkeyTestCase
 {
     private const SCRIPT_TAG = '<script src="x"></script>';
 
@@ -31,7 +30,6 @@ class AppsModuleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\stubTranslationFunctions();
         $this->directory   = $this->createMock(AppsDirectory::class);
         $this->diagnostics = $this->createMock(AppsDiagnostics::class);
@@ -46,12 +44,6 @@ class AppsModuleTest extends TestCase
             $this->directory,
             $this->diagnostics,
         ))->boot();
-    }
-
-    protected function tearDown(): void
-    {
-        Monkey\tearDown();
-        parent::tearDown();
     }
 
     public function test_routes_register_on_rest_api_init(): void

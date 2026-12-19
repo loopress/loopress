@@ -4,24 +4,22 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Uninstall;
 
-use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Apps\Infrastructure\AppsDirectory;
 use Loopress\Blocks\BlocksDirectory;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Uninstall\UninstallNoticeModule;
-use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
-class UninstallNoticeModuleTest extends TestCase
+class UninstallNoticeModuleTest extends BrainMonkeyTestCase
 {
     private UninstallNoticeModule $module;
 
     protected function setUp(): void
     {
         parent::setUp();
-        Monkey\setUp();
         Functions\stubTranslationFunctions();
 
         if (!defined('WP_CONTENT_DIR')) {
@@ -35,7 +33,6 @@ class UninstallNoticeModuleTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem())->remove(WP_CONTENT_DIR . '/loopress');
-        Monkey\tearDown();
         parent::tearDown();
     }
 
