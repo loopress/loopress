@@ -2205,7 +2205,7 @@ exports[`command metadata > option/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List WordPress option names currently on the site (names and autoload only, never values). CORE flags a WordPress-native default (certain); SOURCE? is a best-effort guessed plugin slug, found by name or by scanning active plugins' own PHP source (uncertain unless confirmed, occasionally wrong or blank, never trust it over CORE); PLUGIN is that slug's own declared display name, a label only, no confidence of its own. Use this to find the name of the option you want, then \`lps option add <name>\` to track it.",
+  "description": "List WordPress option names currently on the site (names and autoload only, never values). CORE flags a WordPress-native default (certain); SOURCE? is a best-effort guessed plugin slug, found by name or by scanning installed plugins' own PHP source (active or not) and wp-content/loopress/ (uncertain unless confirmed, occasionally wrong or blank, never trust it over CORE); PLUGIN is that slug's own declared display name, a label only, no confidence of its own. Use this to find the name of the option you want, then \`lps option add <name>\` to track it.",
   "examples": [
     "$ lps option list",
     "$ lps option list --no-core",
