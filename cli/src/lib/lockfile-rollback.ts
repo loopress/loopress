@@ -151,6 +151,11 @@ export function themeVersionProvider(manifest: ThemeManifest, managed: Set<strin
   }
 }
 
+// A collision is never unchanged: the push still has to take the folder over.
+function markChanged(changes: PushChange[], ids: string[]): void {
+  for (const change of changes) if (ids.includes(change.id) && change.status === 'unchanged') change.status = 'changed'
+}
+
 // What `lps theme version push` does to each theme of loopress.json, and to each theme the site's
 // composer.lock manages (`managed`) that loopress.json no longer lists (`removed`). Installing over
 // a theme installed outside Loopress or downgrading one is refused unless --force. `remote`: the
@@ -169,10 +174,13 @@ export async function planThemeVersions(manifest: ThemeManifest, installed: Inst
     const site = entryOf(remote.get(slug))
     const status = statusOf.get(slug)
     if (status === 'created' || site === undefined) diff.toInstall.push({slug, version: wanted})
+    // Installed outside Loopress: a collision even when its version matches the pin.
+    else if (!managed.has(slug)) diff.collisions.push({installedVersion: site.version, slug})
     else if (status === 'unchanged') diff.inSync.push(slug)
-    else if (managed.has(slug)) diff.toPin.push({from: site.version, slug, to: wanted})
-    else diff.collisions.push({installedVersion: site.version, slug})
+    else diff.toPin.push({from: site.version, slug, to: wanted})
   }
+
+  markChanged(changes, diff.collisions.map(({slug}) => slug))
 
   const refused: PushRefusal[] = force
     ? []
@@ -222,14 +230,15 @@ export async function planPlugins(manifest: PluginManifest, installed: Installed
     const wanted = pinVersion(pin)
     const live = preferredCopy(installed.filter((plugin) => plugin.slug === slug), slug)
     if (live === undefined) diff.toInstall.push({slug, version: wanted})
-    else if (statusOf.get(slug) === 'unchanged') diff.inSync.push(slug)
     // Installed, but Loopress doesn't own the folder yet: nothing else can be done with it
-    // until `--force` lets Composer take it over.
+    // until `--force` lets Composer take it over, even when its version and state match.
     else if (!managed.has(slug)) diff.collisions.push({installedVersion: live.version, slug})
+    else if (statusOf.get(slug) === 'unchanged') diff.inSync.push(slug)
     else if (isExactVersion(wanted) && live.version !== wanted) diff.toPin.push({from: live.version, slug, to: wanted})
     else (live.active ? diff.toDeactivate : diff.toActivate).push({file: live.file, slug})
   }
 
+  markChanged(changes, diff.collisions.map(({slug}) => slug))
   diff.untrackedActive = installed.filter((p) => p.active && !Object.hasOwn(manifest, p.slug) && !managed.has(p.slug)).map((p) => p.slug)
   const refused: PushRefusal[] = force
     ? []

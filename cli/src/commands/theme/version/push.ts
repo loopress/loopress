@@ -83,9 +83,11 @@ export default class Push extends PushCommand {
 
     if (!(await confirmUninstall(diff.toRemove, this.yes))) this.error('Aborted.')
 
+    // Read again: the site may have changed while the confirmation was pending.
+    const baseline = (await this.readStateForSnapshot(themeLockProvider)) ?? beforeState
     let removed = diff.toRemove
     await this.applyPush(
-      {beforeState, changes, dir: '', failed: (count) => `${pluralize(count, 'theme')} failed to push.`, provider: themeLockProvider},
+      {beforeState: baseline, changes, dir: '', failed: (count) => `${pluralize(count, 'theme')} failed to push.`, provider: themeLockProvider},
       async () => {
         // The whole manifest goes in one Composer sync: a "latest" pin runs it even when nothing else changed.
         await this.writePlannedAll(async () => {

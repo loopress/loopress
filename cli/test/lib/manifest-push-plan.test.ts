@@ -83,3 +83,15 @@ describe('planThemeVersions', () => {
     expect(refused.map(({flag, id}) => [flag, id])).toEqual([['--force', 'collision'], ['--force', 'downgraded']])
   })
 })
+
+describe('an unmanaged item matching its pin', () => {
+  it('is a collision, planned as changed', async () => {
+    const lock = lockManaging('plugin')
+    const plugins = await planPlugins({foo: '1.0.0'}, [plugin('foo', '1.0.0')], lock, false)
+    expect(plugins.diff.collisions.map(({slug}) => slug)).toEqual(['foo'])
+    expect(plugins.changes).toEqual([{id: 'foo', status: 'changed'}])
+    const themes = await planThemeVersions({foo: '1.0.0'}, [theme('foo', '1.0.0')], lockManaging('theme'), false)
+    expect(themes.diff.collisions.map(({slug}) => slug)).toEqual(['foo'])
+    expect(themes.changes).toEqual([{id: 'foo', status: 'changed'}])
+  })
+})

@@ -114,10 +114,12 @@ export default class Push extends PushCommand {
     }
 
     if (!(await confirmUninstall(diff.toRemove, this.yes))) this.error('Aborted.')
+    // Read again: the site may have changed while the confirmation was pending.
+    const baseline = (await this.readStateForSnapshot(pluginLockProvider)) ?? beforeState
     let toActivate: Plugin[] = []
     let removed = diff.toRemove
     await this.applyPush(
-      {beforeState, changes, dir: '', failed: (count) => `${count} plugin(s) failed to push.`, provider: pluginLockProvider},
+      {beforeState: baseline, changes, dir: '', failed: (count) => `${count} plugin(s) failed to push.`, provider: pluginLockProvider},
       async () => {
         // The whole manifest goes in one Composer sync, with the activations around it. Past the
         // clean check above, something asks for it: a change, a prune or a floating pin.
