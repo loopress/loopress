@@ -22,7 +22,7 @@ const GROUPS = {
   // The generic use cases: pure plans over states.
   core: ['src/core/*.ts'],
   framework: [
-    ...lib('base', 'declared-type-command', 'dev-watch', 'diff-command', 'guard-production-push', 'hidden-aliases', 'interactive', 'json-delegation', 'php-files-command', 'push-command', 'push-site-steps', 'resource-selection', 'rollback-command'),
+    ...lib('base', 'command-context', 'declared-type-command', 'dev-watch', 'diff-command', 'guard-production-push', 'hidden-aliases', 'interactive', 'json-delegation', 'php-files-command', 'push-command', 'pull-apply', 'pull-baseline', 'push-site-steps', 'resource-selection', 'rm-apply', 'rollback-command'),
     // The per-resource switches: they dispatch over every resource, so they sit above resources/.
     ...lib('eject', 'resource-state', 'rollback-materialize', 'validate-local'),
     'src/resources/behaviors.[t]s',
@@ -30,7 +30,7 @@ const GROUPS = {
     ...utils('declared-type-format'),
   ],
   cloud: lib('account-token', 'api-client', 'cloud', 'cloud-budget', 'sentry', 'telemetry-consent', 'unlinked-report'),
-  site: lib('app-password-name', 'bootstrap-full-install', 'capabilities', 'environment-type', 'environment-urls', 'github-release', 'library-collisions', 'plugin-detection', 'put-or-create', 'rotate-app-password', 'temp-admin', 'wp-authorize-flow', 'wp-client', 'wp-site-diagnostic'),
+  site: lib('app-password-name', 'bootstrap-full-install', 'capabilities', 'environment-type', 'environment-urls', 'github-release', 'library-collisions', 'plugin-detection', 'put-or-create', 'rotate-app-password', 'site-connection', 'temp-admin', 'wp-authorize-flow', 'wp-client', 'wp-site-diagnostic'),
   state: lib('diff-state', 'json-state', 'last-seen', 'local-changes', 'resource-state-provider', 'site-snapshots', 'snapshot-store'),
   files: [
     ...lib('composer-install', 'exclude', 'executable', 'file-tree', 'find-orphaned-files', 'hook-warnings', 'load-files', 'readdir-tolerant', 'snapshot-files', 'validate-files', 'write-json-file'),
