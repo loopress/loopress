@@ -18,7 +18,7 @@ import {getMenuSlug, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT} from './format.js'
 // file pulled before this field existed simply wouldn't have it, which must never show up as
 // drift on its own.
 const MENU_VOLATILE_KEYS = ['revision', 'warnings'] as const
-// The reserved local filename for menu locations, see resources/menu/pull.ts.
+// The reserved local filename for menu locations, see commands/menu/pull.ts.
 const MENU_LOCATIONS_FILE = 'menu-locations'
 
 function canonicalMenu(menu: Record<string, unknown>): Record<string, unknown> {
