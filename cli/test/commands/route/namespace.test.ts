@@ -24,7 +24,7 @@ function setup(cmd: PullCommand | PushCommand, remote: string, localConfig: Reco
   return {log, wp}
 }
 
-describe('api namespace', () => {
+describe('route namespace', () => {
   beforeEach(() => writeLocalConfig.mockReset())
 
   describe('push', () => {
@@ -32,14 +32,14 @@ describe('api namespace', () => {
 
     it('sends the configured namespace when the site differs', async () => {
       const cmd = new Push([], fakeOclifConfig)
-      const {wp} = setup(cmd, 'loopress-api/v1', {api: {namespace: 'my-api/v2'}})
+      const {wp} = setup(cmd, 'loopress-api/v1', {route: {namespace: 'my-api/v2'}})
       await run(cmd)
       expect(wp.put).toHaveBeenCalledWith('loopress/v1/api-namespace', {namespace: 'my-api/v2'})
     })
 
     it('returns the previous namespace so a failed batch can restore it', async () => {
       const cmd = new Push([], fakeOclifConfig)
-      const {wp} = setup(cmd, 'old-api/v1', {api: {namespace: 'my-api/v2'}})
+      const {wp} = setup(cmd, 'old-api/v1', {route: {namespace: 'my-api/v2'}})
       expect(await run(cmd)).toBe('old-api/v1')
 
       await (cmd as unknown as {restoreNamespace(previous: string): Promise<void>}).restoreNamespace('old-api/v1')
@@ -48,9 +48,16 @@ describe('api namespace', () => {
 
     it('sends nothing when the site already uses it', async () => {
       const cmd = new Push([], fakeOclifConfig)
-      const {wp} = setup(cmd, 'my-api/v2', {api: {namespace: 'my-api/v2'}})
+      const {wp} = setup(cmd, 'my-api/v2', {route: {namespace: 'my-api/v2'}})
       await run(cmd)
       expect(wp.put).not.toHaveBeenCalled()
+    })
+
+    it('still reads the old api.namespace key', async () => {
+      const cmd = new Push([], fakeOclifConfig)
+      const {wp} = setup(cmd, 'loopress-api/v1', {api: {namespace: 'my-api/v2'}})
+      await run(cmd)
+      expect(wp.put).toHaveBeenCalledWith('loopress/v1/api-namespace', {namespace: 'my-api/v2'})
     })
 
     it('uses the default namespace when none is configured', async () => {
@@ -62,7 +69,7 @@ describe('api namespace', () => {
 
     it('only reports the change on a dry run', async () => {
       const cmd = new Push([], fakeOclifConfig)
-      const {log, wp} = setup(cmd, 'loopress-api/v1', {api: {namespace: 'my-api/v2'}}, true)
+      const {log, wp} = setup(cmd, 'loopress-api/v1', {route: {namespace: 'my-api/v2'}}, true)
       await run(cmd)
       expect(wp.put).not.toHaveBeenCalled()
       expect(log).toHaveBeenCalledWith(expect.stringContaining('Would change the API namespace'))
@@ -70,8 +77,8 @@ describe('api namespace', () => {
 
     it.each(['loopress/v1', 'Bad Name', null])('refuses the invalid namespace %j before any request', async (namespace) => {
       const cmd = new Push([], fakeOclifConfig)
-      const {wp} = setup(cmd, 'loopress-api/v1', {api: {namespace}})
-      await expect(cmd.run()).rejects.toThrow(/api\.namespace/u)
+      const {wp} = setup(cmd, 'loopress-api/v1', {route: {namespace}})
+      await expect(cmd.run()).rejects.toThrow(/route\.namespace/u)
       expect(wp.get).not.toHaveBeenCalled()
       expect(wp.put).not.toHaveBeenCalled()
     })
@@ -84,7 +91,7 @@ describe('api namespace', () => {
       const cmd = new Pull([], fakeOclifConfig)
       setup(cmd, 'my-api/v2', {rootDir: 'wp'})
       await run(cmd)
-      expect(writeLocalConfig).toHaveBeenCalledWith({api: {namespace: 'my-api/v2'}, rootDir: 'wp'})
+      expect(writeLocalConfig).toHaveBeenCalledWith({rootDir: 'wp', route: {namespace: 'my-api/v2'}})
     })
 
     it('leaves loopress.json alone when it already matches', async () => {
