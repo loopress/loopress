@@ -26,8 +26,10 @@ final readonly class PluginUpdater
     private const HOMEPAGE = 'https://loopress.dev';
 
     /** @psalm-api built by the DI container */
-    public function __construct(private GithubReleaseChecker $checker)
-    {
+    public function __construct(
+        private GithubReleaseChecker $checker,
+        private bool $sourceCheckout = LOOPRESS_SOURCE_CHECKOUT,
+    ) {
     }
 
     public function register(): void
@@ -76,6 +78,12 @@ final readonly class PluginUpdater
         // cleared before deciding this cycle's state below.
         unset($transient->response[$basename], $transient->no_update[$basename]);
 
+        // A source checkout is updated with Git: offering a release would replace it, see
+        // refuseIncompatiblePackage().
+        if ($this->sourceCheckout) {
+            return $transient;
+        }
+
         $latest = $this->checker->getLatestVersion();
 
         if ($latest === null || !version_compare($latest, LOOPRESS_VERSION, '>')) {
@@ -109,6 +117,13 @@ final readonly class PluginUpdater
     {
         if ($reply !== false || !is_string($package) || !$this->isLoopressPackage($package)) {
             return $reply;
+        }
+
+        // The site runs the plugin from a repo checkout, usually through a symlink. WordPress
+        // deletes the old plugin directory after installing the new one, and that delete
+        // follows the link: it would wipe the checkout, uncommitted work included.
+        if ($this->sourceCheckout) {
+            return new WP_Error('loopress_source_checkout', __('This site runs Loopress from a source checkout. Update it with Git, not from WordPress.', 'loopress'));
         }
 
         $requiresPhp = $this->checker->getLatestRequiresPhp();

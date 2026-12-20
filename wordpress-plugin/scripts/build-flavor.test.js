@@ -24,15 +24,21 @@ describe('deriveFullOnlyFeatures', () => {
 })
 
 describe('stampRelease', () => {
-  it('turns the source checkout flag off in the real loopress.php', () => {
-    const stamped = stampRelease(fs.readFileSync(path.join(root, 'loopress.php'), 'utf8'))
+  it('turns the source checkout flag off and names the edition in the real loopress.php', () => {
+    const stamped = stampRelease(fs.readFileSync(path.join(root, 'loopress.php'), 'utf8'), 'Loopress Light')
 
     expect(stamped).toContain("define('LOOPRESS_SOURCE_CHECKOUT', false);")
     expect(stamped).not.toContain("define('LOOPRESS_SOURCE_CHECKOUT', true);")
+    expect(stamped).toContain(' * Plugin Name: Loopress Light\n')
+    expect(stamped).not.toContain('Loopress Dev')
   })
 
   it('fails the build when the flag line is missing', () => {
-    expect(() => stampRelease('<?php\n')).toThrow('LOOPRESS_SOURCE_CHECKOUT')
+    expect(() => stampRelease('<?php\n * Plugin Name: Loopress Dev\n', 'Loopress Full')).toThrow('LOOPRESS_SOURCE_CHECKOUT')
+  })
+
+  it('fails the build when the source name line is missing', () => {
+    expect(() => stampRelease("<?php\ndefine('LOOPRESS_SOURCE_CHECKOUT', true);\n", 'Loopress Full')).toThrow('Loopress Dev')
   })
 })
 
