@@ -14,9 +14,17 @@ final class UsageStats
 {
     public const OPTION = 'loopress_usage_stats_enabled';
 
-    /** Absent (never decided, or right after a reset) counts as disabled. */
+    /** The admin's answer, null while absent (never decided, or right after a reset). */
+    public static function answer(): ?bool
+    {
+        $stored = get_option(self::OPTION, false);
+
+        return $stored === false ? null : (bool) $stored;
+    }
+
+    /** Absent counts as disabled. */
     public static function isEnabled(): bool
     {
-        return (bool) get_option(self::OPTION, false);
+        return self::answer() === true;
     }
 }

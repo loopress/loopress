@@ -22,6 +22,7 @@ describe('PhpUpgradeBanner', () => {
 
         expect(screen.getByText('Loopress will need PHP 8.3 from its first release of January 2027')).toBeTruthy();
         expect(screen.getByText(/This site runs PHP 8\.2\.29, which gets no security fixes after December 31, 2026\./)).toBeTruthy();
+        expect(screen.getByRole('link', { name: /PHP end-of-life dates/ }).getAttribute('href')).toBe('https://endoflife.date/php');
     });
 
     test.each(['8.3.0', '8.4.1', '9.0.0'])('stays hidden on PHP %s', (phpVersion) => {

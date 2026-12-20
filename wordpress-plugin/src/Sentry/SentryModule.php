@@ -38,6 +38,13 @@ final readonly class SentryModule implements Module
     public function boot(): void
     {
         add_action('rest_api_init', fn() => $this->controller->register_routes());
+        add_filter('loopress_notifications', static function (array $items): array {
+            if (Consent::status() === null) {
+                $items[] = ['id' => 'consent-sentry', 'status' => 'info', 'label' => __('Send crash reports to Loopress?', 'loopress')];
+            }
+
+            return $items;
+        });
         // Read just below, on every request.
         add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [Consent::OPTION => Consent::UNDECIDED]);
 

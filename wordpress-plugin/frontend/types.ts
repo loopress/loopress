@@ -43,7 +43,8 @@ export interface SentryConsent {
 }
 
 export interface UsageStatsConsent {
-    enabled: boolean;
+    // null: never decided, same as SentryConsent.
+    enabled: boolean | null;
 }
 
 export interface OutdatedPackage {

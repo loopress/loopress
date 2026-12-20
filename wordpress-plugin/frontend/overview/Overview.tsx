@@ -112,8 +112,10 @@ export function Overview() {
                         <Row key={resource.resource}>
                             <td style={CELL}>
                                 <strong>{resource.label}</strong>
-                                <div style={{ color: MUTED, fontSize: 12 }}><code>{resource.command}</code></div>
-                                <div style={{ color: MUTED, fontSize: 12 }}>{createInterpolateElement(__('Undo with <rollback/>', 'loopress'), { rollback: <code>{rollbackCommand(resource.command)}</code> })}</div>
+                                <div style={{ color: MUTED, fontSize: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 }}>
+                                    <code>{resource.command}</code>
+                                    <span>{createInterpolateElement(__('Undo with <rollback/>', 'loopress'), { rollback: <code>{rollbackCommand(resource.command)}</code> })}</span>
+                                </div>
                             </td>
                             <td style={CELL} title={resource.lastPush.at}>
                                 {timeAgo(resource.lastPush.at)}

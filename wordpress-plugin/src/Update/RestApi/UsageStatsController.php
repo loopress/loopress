@@ -42,7 +42,7 @@ final class UsageStatsController
 
     public function get_consent(): WP_REST_Response
     {
-        return new WP_REST_Response(['enabled' => UsageStats::isEnabled()], 200);
+        return new WP_REST_Response(['enabled' => UsageStats::answer()], 200);
     }
 
     public function update_consent(WP_REST_Request $request): WP_REST_Response
@@ -54,7 +54,7 @@ final class UsageStatsController
         update_option(UsageStats::OPTION, (int) $enabled);
         // Read back rather than trust update_option()'s return: it is also false for an unchanged
         // value. A failed save must not show as saved.
-        if (UsageStats::isEnabled() !== $enabled) {
+        if (UsageStats::answer() !== $enabled) {
             return new WP_REST_Response(['error' => 'Could not save the usage statistics preference.'], 500);
         }
 

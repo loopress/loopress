@@ -1,5 +1,7 @@
-import { Button } from '@wordpress/components';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import { apiFetch } from '../api';
 
 // What each data-sharing feature sends, written once so the question and the Settings toggle list
 // the same thing (rule 8: what is sent is listed where the admin decides). Keep each line in step
@@ -11,7 +13,7 @@ export const CRASH_REPORT_CONTENTS = __(
     'loopress',
 );
 
-// src/Update/UsageStats.php, also listed by src/Update/UsageStatsNotice.php.
+// src/Update/UsageStats.php.
 export const USAGE_STATS_CONTENTS = __(
     'At most twice a day, Loopress sends: a random site identifier, the Loopress, WordPress and PHP versions, the site language, its timezone and its environment type (production, staging...). Never your site URL, email, content or plugin list.',
     'loopress',
@@ -33,6 +35,42 @@ export function ConsentButtons({ disabled, onAnswer }: Readonly<{ disabled: bool
             <Button variant="secondary" disabled={disabled} onClick={() => onAnswer(false)}>
                 {__('No thanks', 'loopress')}
             </Button>
+        </div>
+    );
+}
+
+// The question shown at the top of the page until the admin picks an answer (first run, or right
+// after a reset), whichever tab is open. One component for every consent, so they look alike.
+export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoint: string; question: string; contents: string }>) {
+    const queryClient = useQueryClient();
+    const queryKey = [`${endpoint}-consent`];
+
+    const { data } = useQuery<{ enabled: boolean | null }>({
+        queryKey,
+        queryFn: () => apiFetch(`/${endpoint}/consent`),
+    });
+
+    const { mutate: setEnabled, isPending } = useMutation({
+        mutationFn: (enabled: boolean) => apiFetch<{ enabled: boolean | null }>(`/${endpoint}/consent`, {
+            method: 'PUT',
+            body: JSON.stringify({ enabled }),
+        }),
+        onSuccess: (consent) => {
+            queryClient.setQueryData(queryKey, consent);
+            window.dispatchEvent(new Event('loopress:notifications-changed'));
+        },
+    });
+
+    if (data?.enabled !== null) return null;
+
+    return (
+        <div style={{ marginBottom: 20 }}>
+            <Notice status="info" isDismissible={false}>
+                <p style={{ marginTop: 0 }}>
+                    <strong>{question}</strong> {contents}
+                </p>
+                <ConsentButtons disabled={isPending} onAnswer={setEnabled} />
+            </Notice>
         </div>
     );
 }

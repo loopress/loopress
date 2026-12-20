@@ -20,18 +20,25 @@ class UsageStatsControllerTest extends BrainMonkeyTestCase
         $this->controller = new UsageStatsController();
     }
 
-    public function test_get_consent_defaults_to_disabled(): void
+    public function test_get_consent_is_null_until_the_admin_answers(): void
     {
         Functions\when('get_option')->alias(static fn(string $name, mixed $fallback = false): mixed => $fallback);
 
-        $this->assertSame(['enabled' => false], $this->controller->get_consent()->get_data());
+        $this->assertSame(['enabled' => null], $this->controller->get_consent()->get_data());
     }
 
     public function test_get_consent_reports_an_opt_out(): void
     {
-        Functions\when('get_option')->justReturn(false);
+        Functions\when('get_option')->justReturn('0');
 
         $this->assertSame(['enabled' => false], $this->controller->get_consent()->get_data());
+    }
+
+    public function test_get_consent_reports_an_opt_in(): void
+    {
+        Functions\when('get_option')->justReturn('1');
+
+        $this->assertSame(['enabled' => true], $this->controller->get_consent()->get_data());
     }
 
     public function test_update_consent_persists_and_echoes_the_new_value(): void
@@ -43,6 +50,17 @@ class UsageStatsControllerTest extends BrainMonkeyTestCase
 
         $this->assertSame(['enabled' => false], $response->get_data());
         $this->assertSame(200, $response->status);
+    }
+
+    public function test_update_consent_fails_when_the_first_opt_out_did_not_persist(): void
+    {
+        // An absent option reads as disabled: only the stored answer proves the opt-out was saved.
+        Functions\when('update_option')->justReturn(false);
+        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback = false): mixed => $fallback);
+
+        $response = $this->controller->update_consent(RestRequest::with(['enabled' => false]));
+
+        $this->assertSame(500, $response->status);
     }
 
     public function test_update_consent_fails_when_the_opt_in_did_not_persist(): void

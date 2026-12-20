@@ -54,7 +54,7 @@ describe('AuditBanner', () => {
         };
 
         render(<AuditBanner />, { wrapper: wrapperWithData(data) });
-        expect(screen.getByText(/Security advisory: some\/package/i)).toBeInTheDocument();
+        expect(screen.getByText('some/package')).toBeInTheDocument();
         expect(screen.getByText('CVE-2024-1234')).toBeInTheDocument();
         expect(screen.getByText('Remote code execution via deserialization')).toBeInTheDocument();
         expect(screen.getByText(/>=1\.0,<1\.4\.2/)).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('AuditBanner', () => {
         };
 
         render(<AuditBanner />, { wrapper: wrapperWithData(data) });
-        expect(screen.getByText(/Security advisory/i)).toBeInTheDocument();
+        expect(screen.getByText('1 security advisory')).toBeInTheDocument();
         expect(screen.queryByText(/CVE-/)).toBeNull();
     });
 
@@ -136,6 +136,7 @@ describe('AuditBanner', () => {
         };
 
         render(<AuditBanner />, { wrapper: wrapperWithData(data) });
-        expect(screen.getAllByText(/Security advisory/i)).toHaveLength(2);
+        expect(screen.getByText('2 security advisories')).toBeInTheDocument();
+        expect(screen.getAllByText('vuln/pkg')).toHaveLength(1);
     });
 });

@@ -45,6 +45,7 @@ const FULL_FILES = [
     'settings/SentrySettings.tsx',
     'settings/SettingsPanel.tsx',
     'settings/SiteReportSettings.tsx',
+    'settings/UsageStatsConsentAlert.tsx',
     'settings/UsageStatsSettings.tsx',
     'settings/consent.tsx',
     'update/UpdateCheck.tsx',

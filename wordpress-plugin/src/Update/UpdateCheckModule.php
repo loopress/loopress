@@ -22,14 +22,19 @@ final readonly class UpdateCheckModule implements Module
         private UpdateController $controller,
         private UsageStatsController $usageStatsController,
         private PluginUpdater $updater,
-        private UsageStatsNotice $usageStatsNotice,
     ) {}
 
     public function boot(): void
     {
         add_action('rest_api_init', fn() => $this->controller->register_routes());
         add_action('rest_api_init', fn() => $this->usageStatsController->register_routes());
+        add_filter('loopress_notifications', static function (array $items): array {
+            if (UsageStats::answer() === null) {
+                $items[] = ['id' => 'consent-usage-stats', 'status' => 'info', 'label' => __('Send anonymous usage statistics to Loopress?', 'loopress')];
+            }
+
+            return $items;
+        });
         $this->updater->register();
-        $this->usageStatsNotice->register();
     }
 }

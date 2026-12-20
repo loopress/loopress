@@ -125,6 +125,33 @@ abstract class AbstractFilesController
         return is_string($value) && preg_match(static::filenamePattern(), $value) === 1;
     }
 
+    /**
+     * The `loopress_notifications` entries for the files that failed to load at boot, the same
+     * errors the Code tab lists.
+     *
+     * @param array<array-key, mixed> $items What the other features added to the filter.
+     * @param string $kind What the files are, as the message names them (REST route, Hook).
+     * @param string $fix The CLI command that redeploys them once fixed in the repo.
+     * @return array<array-key, mixed>
+     */
+    public function addLoadErrorNotifications(array $items, string $kind, string $fix): array
+    {
+        $files = $this->list_files()->get_data();
+        foreach (is_array($files) ? $files : [] as $file) {
+            if (is_array($file) && isset($file['error'], $file['filename']) && is_string($file['filename'])) {
+                $items[] = [
+                    'id'     => 'load-error-' . $this->routePath() . '-' . $file['filename'],
+                    'status' => 'error',
+                    /* translators: 1: the kind of file (REST route, Hook), 2: its file name without extension. */
+                    'label'  => sprintf(__('%1$s %2$s.php failed to load', 'loopress'), $kind, $file['filename']),
+                    'fix'    => $fix,
+                ];
+            }
+        }
+
+        return $items;
+    }
+
     public function list_files(): WP_REST_Response
     {
         // Rewritten in full by the loader at every boot: an entry is the last boot's failure.
