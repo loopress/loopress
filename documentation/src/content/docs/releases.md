@@ -10,18 +10,18 @@ Loopress is in Alpha. This page says what that means today, what is supported, a
 | Component | Requirement |
 |-----------|-------------|
 | WordPress | 6.2 or newer (the plugin is tested up to 7.2) |
-| PHP | 8.2 or newer, on the server |
+| PHP | 8.3 or newer, on the server |
 | Node.js | 22 or newer, on your machine, for the CLI |
 | Chrome, Edge or Chromium | Only for the automatic plugin install of `lps project config` |
 
 The WordPress and PHP requirements are the same for Loopress Light and Loopress Full.
 
-### PHP 8.3 from January 2027
+### PHP 8.4 from January 2028
 
-PHP 8.2 gets no security fixes after December 31, 2026. From its first release of January 2027, the plugin needs PHP 8.3 or newer:
+PHP 8.3 gets no security fixes after December 31, 2027. From its first release of January 2028, the plugin needs PHP 8.4 or newer:
 
-- A site on PHP 8.2 sees a warning on the plugin's admin page until then.
-- On PHP 8.2, the plugin keeps working on the version installed. WordPress no longer offers it the newer releases (Dashboard > Updates says they need a newer PHP) and automatic updates skip them. Loopress Full also refuses to download a release that needs a newer PHP, whatever starts the update (a bulk update, WP-CLI), and its admin page says which PHP the release needs instead of offering it. Ask your host to move the site to PHP 8.3 or newer to get updates again.
+- From October 2027, a site on PHP 8.3 sees a warning on the plugin's admin page, three months before.
+- On PHP 8.3, the plugin keeps working on the version installed. WordPress no longer offers it the newer releases (Dashboard > Updates says they need a newer PHP) and automatic updates skip them. Loopress Full also refuses to download a release that needs a newer PHP, whatever starts the update (a bulk update, WP-CLI), and its admin page says which PHP the release needs instead of offering it. Ask your host to move the site to PHP 8.4 or newer to get updates again.
 - The plugin refuses to load on a PHP older than its minimum: it shows an admin notice naming the version it needs instead of breaking the site.
 
 ## Version scheme

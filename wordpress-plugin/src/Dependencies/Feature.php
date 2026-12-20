@@ -24,8 +24,8 @@ use function DI\get;
  */
 final class Feature implements FeatureProvider
 {
-    private const AUTOLOAD_ERROR = 'loopress.dependencies.autoload_error';
-    private const HTTP_CLIENT    = 'loopress.dependencies.http_client';
+    private const string AUTOLOAD_ERROR = 'loopress.dependencies.autoload_error';
+    private const string HTTP_CLIENT    = 'loopress.dependencies.http_client';
 
     /** @return array<string, mixed> */
     public static function definitions(): array

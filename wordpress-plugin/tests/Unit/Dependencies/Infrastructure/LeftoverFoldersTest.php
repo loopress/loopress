@@ -10,7 +10,7 @@ use Symfony\Component\Filesystem\Filesystem;
 
 class LeftoverFoldersTest extends TestCase
 {
-    private const JSON = [
+    private const array JSON = [
         'config' => ['vendor-dir' => 'vendor'],
         'extra'  => [
             'installer-paths' => [

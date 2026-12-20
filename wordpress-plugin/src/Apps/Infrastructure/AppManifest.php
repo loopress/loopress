@@ -21,18 +21,18 @@ namespace Loopress\Apps\Infrastructure;
  */
 final class AppManifest
 {
-    private const BUILD_ID_PATTERN      = '/^[a-f0-9]{8,64}$/';
-    private const MOUNT_SELECTOR_PATTERN = '/^#[A-Za-z][\w-]*$/';
-    private const SHA256_PATTERN        = '/^[a-f0-9]{64}$/';
+    private const string BUILD_ID_PATTERN      = '/^[a-f0-9]{8,64}$/';
+    private const string MOUNT_SELECTOR_PATTERN = '/^#[A-Za-z][\w-]*$/';
+    private const string SHA256_PATTERN        = '/^[a-f0-9]{64}$/';
 
     // hash routing keeps the SPA inside one WordPress page with no server rewrite. history
     // routing needs a rewrite rule that would collide with permalinks and other plugins, so
     // it is refused for now rather than half-supported.
-    private const SUPPORTED_ROUTING = ['hash'];
+    private const array SUPPORTED_ROUTING = ['hash'];
 
     // Cross-Origin-Resource-Policy values an app can opt into. `cross-origin` is the browser
     // default, so it is simply the absence of the setting.
-    public const SUPPORTED_CROSS_ORIGIN = ['same-origin', 'same-site'];
+    public const array SUPPORTED_CROSS_ORIGIN = ['same-origin', 'same-site'];
 
     /**
      * @param array<mixed> $raw a decoded request body, validated field by field below

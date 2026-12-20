@@ -25,9 +25,9 @@ final class DeclaredTypesController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
-    private const NAMESPACE = 'loopress/v1';
+    private const string NAMESPACE = 'loopress/v1';
 
-    private const STATUSES = [
+    private const array STATUSES = [
         InvalidDeclarationException::class       => 422,
     ];
 

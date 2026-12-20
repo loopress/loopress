@@ -30,7 +30,7 @@ use Sentry\Stacktrace;
  */
 final readonly class SentryModule implements Module
 {
-    private const DSN = 'https://3e9a6e7e6b46c9989465833cf2605581@o4511586904309760.ingest.de.sentry.io/4511791253487696';
+    private const string DSN = 'https://3e9a6e7e6b46c9989465833cf2605581@o4511586904309760.ingest.de.sentry.io/4511791253487696';
 
     /** @psalm-api built by the DI container */
     public function __construct(private SentryConsentController $controller) {}

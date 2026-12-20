@@ -13,12 +13,12 @@ use Loopress\Shared\Narrow;
  */
 final readonly class ReportSender
 {
-    public const CONNECTED   = 'connected';
-    public const INVALID     = 'invalid';
-    public const WRONG_SITE  = 'wrong_site';
-    public const UNREACHABLE = 'unreachable';
+    public const string CONNECTED   = 'connected';
+    public const string INVALID     = 'invalid';
+    public const string WRONG_SITE  = 'wrong_site';
+    public const string UNREACHABLE = 'unreachable';
 
-    private const DEFAULT_API_URL = 'https://api.loopress.dev';
+    private const string DEFAULT_API_URL = 'https://api.loopress.dev';
     private const MAX_BODY_BYTES  = 256 * 1024;
 
     public function __construct(private ReportPayload $payload = new ReportPayload())

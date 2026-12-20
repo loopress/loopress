@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 class PermissionScannerTest extends TestCase
 {
-    private const HEAD = "<?php\ndeclare(strict_types=1);\nuse Loopress\\Api\\Attribute\\Permission;\n";
+    private const string HEAD = "<?php\ndeclare(strict_types=1);\nuse Loopress\\Api\\Attribute\\Permission;\n";
 
     public function test_detects_a_class_level_public_permission_attribute(): void
     {

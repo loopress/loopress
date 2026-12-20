@@ -13,7 +13,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 
 class ComposerRunner
 {
-    private const LOCK_FILE = '.loopress.lock';
+    private const string LOCK_FILE = '.loopress.lock';
 
     /** @psalm-api built by the DI container */
     public function __construct(private readonly LoopressEnvironment $environment) {}

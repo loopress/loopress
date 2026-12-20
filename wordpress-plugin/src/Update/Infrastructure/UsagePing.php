@@ -17,10 +17,10 @@ use Loopress\Update\UsageStats;
  */
 class UsagePing
 {
-    public const INSTALL_ID_OPTION = 'loopress_install_id';
-    public const LAST_SENT_OPTION  = 'loopress_usage_ping_last_sent';
-    private const MIN_INTERVAL     = 12 * HOUR_IN_SECONDS;
-    private const ENDPOINT = 'https://api.loopress.dev/ping';
+    public const string INSTALL_ID_OPTION = 'loopress_install_id';
+    public const string LAST_SENT_OPTION  = 'loopress_usage_ping_last_sent';
+    private const int MIN_INTERVAL     = 12 * HOUR_IN_SECONDS;
+    private const string ENDPOINT = 'https://api.loopress.dev/ping';
 
     /** @psalm-api built by the DI container */
     public function __construct(private readonly bool $sourceCheckout = LOOPRESS_SOURCE_CHECKOUT)

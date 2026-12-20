@@ -12,8 +12,8 @@ use PHPUnit\Framework\MockObject\MockObject;
 
 class AppAssetEnqueuerTest extends BrainMonkeyTestCase
 {
-    private const TAG        = '<script src="a.js"></script>';
-    private const MODULE_TAG = '<script type="module" src="a.js"></script>';
+    private const string TAG        = '<script src="a.js"></script>';
+    private const string MODULE_TAG = '<script type="module" src="a.js"></script>';
 
     private AppStore&MockObject $store;
     private AppAssetEnqueuer $enqueuer;

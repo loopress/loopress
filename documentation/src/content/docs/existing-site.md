@@ -9,7 +9,7 @@ This guide is for a site that already exists and was built by clicking in wp-adm
 
 | Blocker | Why it matters | How to check |
 |---|---|---|
-| PHP older than 8.2 | The plugin needs PHP 8.2+, and PHP 8.3+ from its first release of January 2027. | **Tools → Site Health → Info → Server** in wp-admin, or ask your host. |
+| PHP older than 8.3 | The plugin needs PHP 8.3+, and PHP 8.4+ from its first release of January 2028. | **Tools → Site Health → Info → Server** in wp-admin, or ask your host. |
 | `DISALLOW_FILE_MODS` set to `true` in `wp-config.php` | WordPress then refuses plugin and theme installs and uploads, and so does Composer. The automatic install of Loopress Full fails, and [Composer](/composer/) packages cannot be installed. | Look for the constant in `wp-config.php`, or wp-admin has no **Add New Plugin** button. |
 
 Without Full you still get [Loopress Light](/wordpress-plugin/#feature-comparison): ACF, forms, menus, custom post types, taxonomies, post meta, roles, options and theme styles. Install Light from the WordPress.org plugin directory, or [upload Full by hand](/wordpress-plugin/#installation) if the host allows uploads another way. If the constant is yours to change, remove it while you set up. If the host sets it, ask them, or work with Light.

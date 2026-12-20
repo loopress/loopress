@@ -22,7 +22,7 @@ final class SettingsController
 {
     use RequiresManageOptionsCapability;
 
-    private const RESETTABLE_OPTIONS = [
+    private const array RESETTABLE_OPTIONS = [
         Consent::OPTION,
         ApiNamespace::OPTION,
         ApiNamespace::PREVIOUS_OPTION,

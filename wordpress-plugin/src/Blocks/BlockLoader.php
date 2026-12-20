@@ -22,7 +22,7 @@ final class BlockLoader
 {
     // Same throttle as HookLoader: a block failing on every request of a busy site must not
     // write to the database on every request.
-    private const RUNTIME_ERROR_WRITE_INTERVAL = 60;
+    private const int RUNTIME_ERROR_WRITE_INTERVAL = 60;
 
     private ?string $root = null;
 

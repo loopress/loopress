@@ -12,7 +12,7 @@ use Loopress\Contract\Module;
  */
 final readonly class SiteReportModule implements Module
 {
-    public const CRON_HOOK = 'loopress_site_report';
+    public const string CRON_HOOK = 'loopress_site_report';
 
     /** @psalm-api built by the DI container */
     public function __construct(private SiteTokenController $controller) {}

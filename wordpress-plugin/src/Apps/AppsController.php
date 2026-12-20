@@ -35,16 +35,16 @@ final class AppsController
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
-    private const NAMESPACE = 'loopress/v1';
+    private const string NAMESPACE = 'loopress/v1';
 
     // 8 MiB of decoded bytes per asset. A single bundle chunk above this is rare for a real
     // SPA (a search page is the common case, ~1-3 MB total); chunked upload is a planned
     // follow-up. Filterable so a host with headroom can raise it.
     private const DEFAULT_MAX_ASSET_BYTES = 8 * 1024 * 1024;
 
-    private const NAME_ROUTE_PARAM = '(?P<name>[a-z0-9][a-z0-9-]*)';
+    private const string NAME_ROUTE_PARAM = '(?P<name>[a-z0-9][a-z0-9-]*)';
 
-    private const APP_ROUTE = '/apps/' . self::NAME_ROUTE_PARAM;
+    private const string APP_ROUTE = '/apps/' . self::NAME_ROUTE_PARAM;
 
     public function __construct(
         private AppsDirectory $directory,

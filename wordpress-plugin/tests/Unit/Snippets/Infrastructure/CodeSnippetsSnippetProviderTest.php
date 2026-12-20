@@ -127,8 +127,8 @@ class CodeSnippetsSnippetProviderTest extends BrainMonkeyTestCase
 
     private function fakeSnippet(int $id, bool $trashed): object
     {
-        return new class($id, $trashed) {
-            public function __construct(public readonly int $id, public readonly bool $trashed) {}
+        return new readonly class($id, $trashed) {
+            public function __construct(public int $id, public bool $trashed) {}
         };
     }
 

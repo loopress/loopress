@@ -13,14 +13,14 @@ use Loopress\Shared\AbstractFilesDirectory;
  */
 class ApiDirectory extends AbstractFilesDirectory
 {
-    public const SUBDIR = 'api';
+    public const string SUBDIR = 'api';
 
     // Written by RouteLoader at the end of every loadAndRegister() pass (autoload on, like the
     // hooks one AbstractFileLoader writes on every request, see AutoloadedOptions), overwritten
     // in full each time so a file that failed last boot and loads clean this time drops off
     // without any separate "resolved" state to track. Read by ApiFilesController::list_files()
     // to annotate the "API Routes" view with per-file load failures.
-    public const LOAD_ERRORS_OPTION = 'loopress_api_load_errors';
+    public const string LOAD_ERRORS_OPTION = 'loopress_api_load_errors';
 
     // Only the root index.php is the anti-listing guard; a nested one is a route file.
     protected function isIgnoredFile(string $relativePath): bool

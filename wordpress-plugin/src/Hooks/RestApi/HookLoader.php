@@ -43,7 +43,7 @@ final class HookLoader extends AbstractFileLoader
 {
     // A callback that throws on every request of a busy site must not write to the database on
     // every request: the same error for the same file is stored at most once per this window.
-    private const RUNTIME_ERROR_WRITE_INTERVAL = 60;
+    private const int RUNTIME_ERROR_WRITE_INTERVAL = 60;
 
     /** @var array<mixed>|null slug => entry, each one checked by validRuntimeError() when read */
     private ?array $runtimeErrors = null;

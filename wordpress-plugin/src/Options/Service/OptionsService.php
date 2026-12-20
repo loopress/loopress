@@ -18,7 +18,7 @@ use Loopress\Shared\StaleRevisionException;
 class OptionsService
 {
     // Already synced by the `plugin`/`theme` resources; see the exception's own docblock.
-    private const RESERVED_NAMES = ['active_plugins', 'stylesheet', 'template'];
+    private const array RESERVED_NAMES = ['active_plugins', 'stylesheet', 'template'];
 
     // Core options whose value changes how the site behaves: a generic option-write primitive
     // must not be an escalation path. `default_role` + `users_can_register` turn every
@@ -27,7 +27,7 @@ class OptionsService
     // fetch account; `db_version` downgrades trigger a migration. A site that genuinely needs
     // to manage one of these through Loopress can re-allow it via the loopress_option_writable
     // filter.
-    private const DENY_WRITE_NAMES = [
+    private const array DENY_WRITE_NAMES = [
         'default_role', 'users_can_register', 'siteurl', 'home', 'cron', 'uninstall_plugins',
         'mailserver_url', 'mailserver_login', 'mailserver_pass', 'mailserver_port',
         'db_version', 'initial_db_version',
@@ -38,7 +38,7 @@ class OptionsService
     // Deliberately not exhaustive (a denylist of secret names always leaks: `stripe_sk`,
     // `mailgun_apikey`, ...); the real control for a specific site is the
     // loopress_option_readable filter, or tracking only the options it needs.
-    private const DENY_READ_PATTERNS = [
+    private const array DENY_READ_PATTERNS = [
         '/secret/i', '/password/i', '/_pass$/i', '/passwd/i', '/token/i', '/_key$/i',
         '/_api_key$/i', '/apikey$/i', '/^auth_/i', '/nonce/i', '/salt/i', '/private_key/i',
         '/credential/i',

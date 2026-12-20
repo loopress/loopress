@@ -10,7 +10,7 @@ namespace Loopress\PostTypes\Service;
 // Only the taxonomy itself is synced, never its terms (content, like posts).
 final class TaxonomyService extends AbstractDeclaredTypeService
 {
-    public const OPTION = 'loopress_taxonomies';
+    public const string OPTION = 'loopress_taxonomies';
 
     /**
      * Every taxonomy a site owner would recognise (Loopress's, public ones, and any with its own

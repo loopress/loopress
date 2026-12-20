@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 class HookAttributeScannerTest extends TestCase
 {
-    private const HEAD = "<?php\ndeclare(strict_types=1);\nuse Loopress\\Hooks\\Attribute\\Action;\nuse Loopress\\Hooks\\Attribute\\Filter;\nuse Loopress\\Hooks\\Attribute\\Cron;\n";
+    private const string HEAD = "<?php\ndeclare(strict_types=1);\nuse Loopress\\Hooks\\Attribute\\Action;\nuse Loopress\\Hooks\\Attribute\\Filter;\nuse Loopress\\Hooks\\Attribute\\Cron;\n";
 
     public function test_detects_an_action_with_a_positional_hook(): void
     {

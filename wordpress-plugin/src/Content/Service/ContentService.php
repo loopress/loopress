@@ -19,18 +19,18 @@ use Loopress\Shared\Narrow;
 // snippets, templates...) is not content: the CLI re-pushes the repo right after the import.
 final class ContentService
 {
-    public const SOURCE_OPTION = 'loopress_content_source';
+    public const string SOURCE_OPTION = 'loopress_content_source';
 
-    private const POST_COLUMNS = [
+    private const array POST_COLUMNS = [
         'ID', 'post_date', 'post_date_gmt', 'post_content', 'post_title', 'post_excerpt', 'post_status',
         'comment_status', 'ping_status', 'post_password', 'post_name', 'to_ping', 'pinged', 'post_modified',
         'post_modified_gmt', 'post_content_filtered', 'post_parent', 'guid', 'menu_order', 'post_type', 'post_mime_type',
     ];
-    private const META_COLUMNS       = ['meta_key', 'meta_value'];
-    private const RELATIONSHIP_COLUMNS = ['object_id', 'term_taxonomy_id', 'term_order'];
-    private const TERM_COLUMNS       = ['term_id', 'name', 'slug', 'term_group'];
-    private const TAXONOMY_COLUMNS   = ['term_taxonomy_id', 'term_id', 'taxonomy', 'description', 'parent', 'count'];
-    private const SKIPPED_META_KEYS  = ['_edit_lock', '_edit_last'];
+    private const array META_COLUMNS       = ['meta_key', 'meta_value'];
+    private const array RELATIONSHIP_COLUMNS = ['object_id', 'term_taxonomy_id', 'term_order'];
+    private const array TERM_COLUMNS       = ['term_id', 'name', 'slug', 'term_group'];
+    private const array TAXONOMY_COLUMNS   = ['term_taxonomy_id', 'term_id', 'taxonomy', 'description', 'parent', 'count'];
+    private const array SKIPPED_META_KEYS  = ['_edit_lock', '_edit_last'];
 
     // logo and icon are attachment IDs (0 when unset), copied with the content: the attachments
     // keep their IDs, so the local site can point at them too. get_theme_mod() and not the

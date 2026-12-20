@@ -16,7 +16,7 @@ final class OptionOwnerGuesser
     // non-multisite installs). A name in this list is core with certainty; a name absent from it
     // is simply "not one of these", not proven to be a plugin's, so this stays a strict allowlist
     // rather than growing with guesses.
-    private const CORE_DEFAULT_OPTION_NAMES = [
+    private const array CORE_DEFAULT_OPTION_NAMES = [
         'active_plugins', 'admin_email', 'admin_email_lifespan', 'auto_plugin_theme_update_emails', 'auto_update_core_dev', 'auto_update_core_major',
         'auto_update_core_minor', 'avatar_default', 'avatar_rating', 'blog_charset', 'blog_public', 'blogdescription',
         'blogname', 'category_base', 'close_comments_days_old', 'close_comments_for_old_posts', 'comment_max_links', 'comment_moderation',
@@ -44,7 +44,7 @@ final class OptionOwnerGuesser
     // "Plugin Check" (a WordPress.org code-quality linter): its own rules reference a long list
     // of core option names to check other plugins don't misuse them, which makes it, and tools
     // like it, a predictable source of false attribution for exactly this class of name.
-    private const OTHER_KNOWN_CORE_OPTION_NAMES = [
+    private const array OTHER_KNOWN_CORE_OPTION_NAMES = [
         '_wp_suggested_policy_text_has_changed', 'can_compress_scripts', 'cron', 'finished_updating_comment_type', 'recently_activated', 'recovery_keys',
         'sidebars_widgets', 'site_logo', 'user_count', 'widget_block', 'wp_calendar_block_has_published_posts',
         'wp_random_base', 'wp_user_roles', 'WPLANG',
@@ -501,7 +501,7 @@ final class OptionOwnerGuesser
     // Name families core writes itself, one per widget type or theme: a plugin holding
     // 'widget_' . $id or 'theme_mods_' . $theme (to read them) fits every one of them without
     // owning any (found live: ACF claimed all 14 core widgets, Loopress both theme_mods_*).
-    private const CORE_DYNAMIC_PREFIXES = ['widget_', 'theme_mods_'];
+    private const array CORE_DYNAMIC_PREFIXES = ['widget_', 'theme_mods_'];
 
     private static function isCoreDynamicName(string $name): bool
     {
@@ -514,15 +514,15 @@ final class OptionOwnerGuesser
         return false;
     }
 
-    private const MIN_LEARNED_PREFIX_OPTIONS = 3;
+    private const int MIN_LEARNED_PREFIX_OPTIONS = 3;
 
     // A template's fixed start must be at least this long ('edds_notice_', 'schema-'): a
     // template opening on a placeholder, or on a couple of letters, would fit any name.
-    private const MIN_TEMPLATE_PREFIX_LENGTH = 5;
+    private const int MIN_TEMPLATE_PREFIX_LENGTH = 5;
 
     // The guess for an option found in wp-content/loopress/: a path, so it never collides with a
     // plugin slug (those hold no slash).
-    private const LOOPRESS_SOURCE = 'wp-content/loopress';
+    private const string LOOPRESS_SOURCE = 'wp-content/loopress';
 
     /**
      * One pass per plugin file (not per option name): each file is read once, then tested
@@ -762,7 +762,7 @@ final class OptionOwnerGuesser
     // one active plugin's bundled QA-tool vendor/ alone was 19 of its 20MB). Justified, not
     // arbitrary: WordPress.org plugins keep third-party code, fixtures, and translation files out
     // of the PHP that actually calls get_option()/update_option() for the plugin's own options.
-    private const SKIPPED_DIR_NAMES = ['vendor', 'node_modules', 'tests', 'test', 'languages'];
+    private const array SKIPPED_DIR_NAMES = ['vendor', 'node_modules', 'tests', 'test', 'languages'];
 
     /** @return \Generator<string> */
     private function phpFilesIn(string $dir): \Generator
@@ -838,7 +838,7 @@ final class OptionOwnerGuesser
 
     // Below this, a slug's first hyphen-segment ("seo" from "seo-by-rank-math") is too generic to
     // trust as a prefix candidate on its own; it would match unrelated options from any plugin.
-    private const MIN_GUESS_SEGMENT_LENGTH = 4;
+    private const int MIN_GUESS_SEGMENT_LENGTH = 4;
 
     // Best-effort only, unlike CORE_DEFAULT_OPTION_NAMES above: WordPress has no field linking an
     // option row to whichever plugin created it, so this is a naive prefix match against installed

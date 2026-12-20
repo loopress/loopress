@@ -26,10 +26,10 @@ class LoopressEnvironment
 
     // The server runs Composer with --working-dir set to wp-content/loopress/, so installer-paths
     // climb one level out of it to land plugins/themes in their usual wp-content/ locations.
-    private const WPACKAGIST_URL   = 'https://wpackagist.org';
-    private const LIB_PREFIX       = 'LoopressLib\\';
-    private const INSTALLERS       = 'composer/installers';
-    private const INSTALLER_PATHS  = [
+    private const string WPACKAGIST_URL   = 'https://wpackagist.org';
+    private const string LIB_PREFIX       = 'LoopressLib\\';
+    private const string INSTALLERS       = 'composer/installers';
+    private const array INSTALLER_PATHS  = [
         '../plugins/{$name}/' => ['type:wordpress-plugin'],
         '../themes/{$name}/'  => ['type:wordpress-theme'],
     ];
@@ -331,7 +331,7 @@ class LoopressEnvironment
         DirectoryGuard::writeHtaccess($vendorDir, self::VENDOR_HTACCESS);
     }
 
-    public const VENDOR_HTACCESS = <<<'HTACCESS'
+    public const string VENDOR_HTACCESS = <<<'HTACCESS'
         # Loopress: bundled Composer dependencies, not meant to be reached over HTTP.
         # Updated by Loopress. To manage this file yourself, remove the line above.
         <IfModule mod_authz_core.c>

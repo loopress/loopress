@@ -51,7 +51,7 @@ abstract class AbstractFileLoader
 
     // Key of the load-errors entry recording a restored backup. Slugs never contain a '.' (the
     // controllers validate them), so it can't collide with one.
-    public const RESTORED_KEY = '.restored';
+    public const string RESTORED_KEY = '.restored';
 
     public function loadAndRegister(): void
     {

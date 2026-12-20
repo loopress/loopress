@@ -13,7 +13,7 @@ use Symfony\Component\Filesystem\Filesystem;
 
 class BlocksTest extends BrainMonkeyTestCase
 {
-    private const BLOCK_JSON = '{"apiVersion":3,"name":"loopress/hero","title":"Hero"}';
+    private const string BLOCK_JSON = '{"apiVersion":3,"name":"loopress/hero","title":"Hero"}';
 
     private string $tmpDir;
     private BlocksDirectory $directory;

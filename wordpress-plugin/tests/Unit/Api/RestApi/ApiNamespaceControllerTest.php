@@ -79,9 +79,9 @@ class ApiNamespaceControllerTest extends BrainMonkeyTestCase
     private function registeredNamespaces(array $namespaces, string $current = ApiNamespace::DEFAULT, string $previous = ''): void
     {
         Functions\when('get_option')->alias(static fn(string $name): string => $name === ApiNamespace::PREVIOUS_OPTION ? $previous : $current);
-        Functions\when('rest_get_server')->justReturn(new class($namespaces) {
+        Functions\when('rest_get_server')->justReturn(new readonly class($namespaces) {
             /** @param list<string> $namespaces */
-            public function __construct(private readonly array $namespaces) {}
+            public function __construct(private array $namespaces) {}
 
             /** @return list<string> */
             public function get_namespaces(): array

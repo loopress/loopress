@@ -10,9 +10,9 @@ namespace Loopress\SiteReport;
  */
 final class SiteToken
 {
-    public const OPTION     = 'loopress_site_token';
-    public const URL_OPTION = 'loopress_site_token_url';
-    public const PREFIX     = 'lps_site_';
+    public const string OPTION     = 'loopress_site_token';
+    public const string URL_OPTION = 'loopress_site_token_url';
+    public const string PREFIX     = 'lps_site_';
 
     public static function get(): string
     {

@@ -4,7 +4,7 @@ Tags: composer, dependency, package manager, code snippets, developer tools
 Requires at least: 6.2
 Tested up to: 7.2
 Stable tag: 2026.25.0
-Requires PHP: 8.2
+Requires PHP: 8.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 

@@ -68,7 +68,7 @@ lps pull --env production
 git add . && git commit -m "Snapshot of production as of today"
 ```
 
-`lps pull` only reads from the site and only writes local files, so it's safe on a live site. It brings down field groups, menus, options, hooks, snippets, plugin versions and the rest of the configuration; it never reads posts, orders, users or media. The [Take over an existing site](/existing-site/) guide covers the two things that can stop you (PHP older than 8.2, and `DISALLOW_FILE_MODS`) and what the first pull captures.
+`lps pull` only reads from the site and only writes local files, so it's safe on a live site. It brings down field groups, menus, options, hooks, snippets, plugin versions and the rest of the configuration; it never reads posts, orders, users or media. The [Take over an existing site](/existing-site/) guide covers the two things that can stop you (PHP older than 8.3, and `DISALLOW_FILE_MODS`) and what the first pull captures.
 
 Day one, you haven't changed anything. You've written down what the site runs. From then on, `lps diff --env production` tells you whether that's still true.
 

@@ -21,13 +21,13 @@ use Loopress\Shared\Narrow;
  */
 class SnapshotStore
 {
-    public const DB_VERSION_OPTION = 'loopress_snapshots_db_version';
+    public const string DB_VERSION_OPTION = 'loopress_snapshots_db_version';
 
-    public const DB_VERSION = '1';
+    public const string DB_VERSION = '1';
 
-    public const RETENTION = 10;
+    public const int RETENTION = 10;
 
-    public const MAX_BYTES = 1048576;
+    public const int MAX_BYTES = 1048576;
 
     public static function table(): string
     {

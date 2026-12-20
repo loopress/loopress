@@ -12,7 +12,7 @@ namespace Loopress\Hooks\Infrastructure;
  */
 final class SecurityHooks
 {
-    public const NAMES = [
+    public const array NAMES = [
         'user_has_cap',
         'map_meta_cap',
         'rest_authentication_errors',

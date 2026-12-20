@@ -24,11 +24,11 @@ final class FormController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
-    private const EMPTY_BODY = 'Request body must be a non-empty JSON object.';
+    private const string EMPTY_BODY = 'Request body must be a non-empty JSON object.';
 
-    private const NOT_FOUND = 'Form not found';
+    private const string NOT_FOUND = 'Form not found';
 
-    private const STATUSES = [
+    private const array STATUSES = [
         NoActiveFormPluginException::class => 409,
         FormNotificationException::class   => 422,
         FormActiveContentException::class  => 422,

@@ -14,9 +14,9 @@ use Loopress\Shared\Narrow;
  */
 class ReportPayload
 {
-    public const MAX_PLUGINS = 500;
+    public const int MAX_PLUGINS = 500;
 
-    public const MAX_PUSHES = 50;
+    public const int MAX_PUSHES = 50;
 
     public function __construct(private readonly PushLog $pushLog = new PushLog()) {}
 

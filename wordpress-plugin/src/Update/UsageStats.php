@@ -12,7 +12,7 @@ namespace Loopress\Update;
  */
 final class UsageStats
 {
-    public const OPTION = 'loopress_usage_stats_enabled';
+    public const string OPTION = 'loopress_usage_stats_enabled';
 
     /** The admin's answer, null while absent (never decided, or right after a reset). */
     public static function answer(): ?bool

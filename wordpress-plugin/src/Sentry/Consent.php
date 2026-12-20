@@ -12,13 +12,13 @@ namespace Loopress\Sentry;
  */
 final class Consent
 {
-    public const OPTION = 'loopress_sentry_enabled';
+    public const string OPTION = 'loopress_sentry_enabled';
 
     /**
      * Stored when nobody has decided yet, so the option exists and stays in the autoload cache
      * (AutoloadedOptions). Not '': WordPress stores an explicit false as ''.
      */
-    public const UNDECIDED = 'undecided';
+    public const string UNDECIDED = 'undecided';
 
     /**
      * Three states, not two: null means the admin has never been asked (option row absent,

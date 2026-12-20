@@ -19,9 +19,9 @@ use WP_Roles;
 // back as it was), so a custom post type with its own capabilities shows up for those roles.
 final class RoleService extends AbstractDeclaredTypeService
 {
-    public const OPTION = 'loopress_roles';
+    public const string OPTION = 'loopress_roles';
 
-    private const BUILT_IN = ['administrator', 'editor', 'author', 'contributor', 'subscriber'];
+    private const array BUILT_IN = ['administrator', 'editor', 'author', 'contributor', 'subscriber'];
 
     private ?WP_Roles $roles = null;
 

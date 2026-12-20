@@ -30,7 +30,7 @@ final class RouteLoader extends AbstractFileLoader
     use RequiresManageOptionsCapability;
 
     /** @var array<string, string> method name => HTTP method */
-    private const VERBS = ['get' => 'GET', 'post' => 'POST', 'put' => 'PUT', 'patch' => 'PATCH', 'delete' => 'DELETE'];
+    private const array VERBS = ['get' => 'GET', 'post' => 'POST', 'put' => 'PUT', 'patch' => 'PATCH', 'delete' => 'DELETE'];
 
     // Matches a single dynamic path segment, e.g. '[order_id]' capturing 'order_id'. First
     // char restricted to a letter or underscore: the capture becomes a PCRE named group
@@ -38,7 +38,7 @@ final class RouteLoader extends AbstractFileLoader
     // error PHP's preg_match() fails on silently (returns false, not 0), which WP core's own
     // match loop then reads as "no match" rather than an error, a route that would never
     // match any request, with nothing pointing at why.
-    private const DYNAMIC_SEGMENT_PATTERN = '/^\[([A-Za-z_]\w*)\]$/';
+    private const string DYNAMIC_SEGMENT_PATTERN = '/^\[([A-Za-z_]\w*)\]$/';
 
     // route => slug that registered it, over one loadAndRegister() pass: 'orders.php' and
     // 'orders/index.php' resolve to the same route, and WP would silently merge the second's

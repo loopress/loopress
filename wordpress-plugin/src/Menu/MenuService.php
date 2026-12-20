@@ -28,7 +28,7 @@ use Loopress\Shared\StaleRevisionException;
 // reference its own newly created parent.
 class MenuService
 {
-    private const SUPPORTED_ITEM_TYPES = ['post_type', 'taxonomy', 'custom'];
+    private const array SUPPORTED_ITEM_TYPES = ['post_type', 'taxonomy', 'custom'];
 
     /** @return array<int, array<string, mixed>> */
     public function listMenus(): array

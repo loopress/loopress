@@ -19,7 +19,7 @@ use Psr\Http\Client\ClientInterface;
  */
 class AppsDiagnostics
 {
-    private const NOSNIFF_CACHE_KEY = 'loopress_apps_assets_missing_nosniff';
+    private const string NOSNIFF_CACHE_KEY = 'loopress_apps_assets_missing_nosniff';
 
     /** @psalm-api built by the DI container */
     public function __construct(

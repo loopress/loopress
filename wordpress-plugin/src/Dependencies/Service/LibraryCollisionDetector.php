@@ -19,9 +19,9 @@ use Loopress\Shared\Narrow;
 final class LibraryCollisionDetector
 {
     // Classes looked up per library at most, when none of its classes is declared yet.
-    private const PROBES = 10;
+    private const int PROBES = 10;
 
-    private const INSTALLED_JSON = '/composer/installed.json';
+    private const string INSTALLED_JSON = '/composer/installed.json';
 
     /**
      * @param callable(string): ?string $pluginName name of the plugin installed in that folder of wp-content/plugins/

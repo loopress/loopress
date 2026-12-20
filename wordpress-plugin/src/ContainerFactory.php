@@ -19,7 +19,7 @@ final class ContainerFactory
 {
     // A class name of our own: php-di's default `CompiledContainer` is global, so a second plugin
     // compiling php-di with the default name would redeclare it.
-    public const COMPILED_CLASS = 'LoopressCompiledContainer';
+    public const string COMPILED_CLASS = 'LoopressCompiledContainer';
 
     /** @param array<string, mixed> $definitions */
     public static function create(array $definitions): Container
@@ -48,7 +48,7 @@ final class ContainerFactory
     }
 
     /** Written in the cache base: the compiled container is a class file, never meant to be requested. */
-    public const HTACCESS = <<<'HTACCESS'
+    public const string HTACCESS = <<<'HTACCESS'
         # Loopress: compiled dependency container, not meant to be reached over HTTP.
         # Updated by Loopress. To manage this file yourself, remove the line above.
         <IfModule mod_authz_core.c>

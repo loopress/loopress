@@ -75,10 +75,10 @@ if (!defined('LOOPRESS_SOURCE_CHECKOUT')) {
 // Normally defined in loopress.php, next to its PHP version guard; AdminPageModule hands them to
 // the admin page.
 if (!defined('LOOPRESS_MIN_PHP')) {
-    define('LOOPRESS_MIN_PHP', '8.2');
-    define('LOOPRESS_NEXT_MIN_PHP', '8.3');
-    define('LOOPRESS_NEXT_MIN_PHP_FROM', '2027-01-01');
-    define('LOOPRESS_MIN_PHP_SECURITY_END', '2026-12-31');
+    define('LOOPRESS_MIN_PHP', '8.3');
+    define('LOOPRESS_NEXT_MIN_PHP', '8.4');
+    define('LOOPRESS_NEXT_MIN_PHP_FROM', '2028-01-01');
+    define('LOOPRESS_MIN_PHP_SECURITY_END', '2027-12-31');
 }
 
 // Normally defined in loopress.php (outside src/, not autoloaded); AdminPageModule builds the

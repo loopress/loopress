@@ -18,7 +18,7 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
-    private const TOKEN = 'lps_site_0123456789abcdef0123456789abcdef';
+    private const string TOKEN = 'lps_site_0123456789abcdef0123456789abcdef';
 
     /** @var array<string, mixed> */
     private array $options = [];

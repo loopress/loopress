@@ -15,7 +15,7 @@ use Composer\Package\PackageInterface;
  */
 final class WordPressPackageInstaller extends LibraryInstaller
 {
-    public const TYPES = ['wordpress-plugin', 'wordpress-theme', 'wordpress-muplugin'];
+    public const array TYPES = ['wordpress-plugin', 'wordpress-theme', 'wordpress-muplugin'];
 
     public function supports(string $packageType): bool
     {

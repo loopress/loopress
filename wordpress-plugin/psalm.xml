@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <psalm
     errorLevel="1"
-    phpVersion="8.2"
+    phpVersion="8.3"
     resolveFromConfigFile="true"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns="https://getpsalm.org/schema/config"
@@ -90,8 +90,7 @@
              (MixedArgument, MixedArrayAccess...), and PHPStan's checkExplicitMixed checks the same. -->
         <MixedAssignment errorLevel="suppress" />
 
-        <!-- #[\Override] is a PHP 8.3+ builtin attribute; this project's platform (composer.json,
-             config.platform.php) targets 8.2, so it isn't used here despite phpVersion being set. -->
+        <!-- #[\Override] is a PHP 8.3+ builtin attribute, not adopted in this codebase yet. -->
         <MissingOverrideAttribute errorLevel="suppress" />
 
         <!-- require_once ABSPATH . 'wp-admin/includes/...' paths only resolve inside a real

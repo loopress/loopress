@@ -24,7 +24,7 @@ use Loopress\Shared\Narrow;
  */
 class AppStore
 {
-    private const OPTION = 'loopress_apps';
+    private const string OPTION = 'loopress_apps';
 
     /** @return array<string, mixed> */
     public function all(): array

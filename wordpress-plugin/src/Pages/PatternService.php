@@ -16,9 +16,9 @@ use WP_Block_Patterns_Registry;
 // can carry a <script>.
 final class PatternService extends AbstractDeclaredTypeService
 {
-    public const OPTION = 'loopress_patterns';
+    public const string OPTION = 'loopress_patterns';
 
-    public const NAMESPACE = 'loopress/';
+    public const string NAMESPACE = 'loopress/';
 
     /** @var array<string, true> Slugs this request registered, see registerOne(). */
     private array $ours = [];

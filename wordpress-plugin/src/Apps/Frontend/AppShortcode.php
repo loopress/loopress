@@ -14,7 +14,7 @@ use Loopress\Apps\Infrastructure\AppStore;
  */
 final readonly class AppShortcode
 {
-    public const TAG = 'loopress_app';
+    public const string TAG = 'loopress_app';
 
     /** @psalm-api built by the DI container */
     public function __construct(

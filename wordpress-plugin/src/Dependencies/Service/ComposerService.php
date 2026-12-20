@@ -17,7 +17,7 @@ use Psr\Http\Client\ClientInterface;
 
 class ComposerService
 {
-    private const VENDOR_EXPOSURE_CACHE_KEY = 'loopress_vendor_publicly_accessible';
+    private const string VENDOR_EXPOSURE_CACHE_KEY = 'loopress_vendor_publicly_accessible';
 
     /** @psalm-api built by the DI container */
     public function __construct(
