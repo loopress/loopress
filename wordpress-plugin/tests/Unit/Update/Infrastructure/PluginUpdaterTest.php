@@ -156,6 +156,34 @@ class PluginUpdaterTest extends BrainMonkeyTestCase
         $this->assertSame('loopress_requires_php_unknown', $reply->get_error_code());
     }
 
+    // WordPress deletes the old plugin directory through the symlink a dev site uses, so an
+    // update would wipe the checkout: a stale entry from before the site was linked goes too.
+    public function test_advertises_nothing_on_a_source_checkout(): void
+    {
+        $this->checker->method('getLatestVersion')->willReturn('2999.1.1');
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $basename  = LOOPRESS_PLUGIN_SLUG . '/loopress.php';
+        $transient = new stdClass();
+        $transient->response = [$basename => (object) ['new_version' => '2999.1.1']];
+
+        $result = (new PluginUpdater($this->checker, true))->injectUpdate($transient);
+
+        $this->assertArrayNotHasKey($basename, $this->listIn($result, 'response'));
+        $this->assertArrayNotHasKey($basename, $this->listIn($result, 'no_update'));
+    }
+
+    public function test_refuses_to_download_a_release_over_a_source_checkout(): void
+    {
+        Monkey\Functions\stubTranslationFunctions();
+        $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
+        $this->checker->method('getLatestRequiresPhp')->willReturn('8.0');
+
+        $reply = (new PluginUpdater($this->checker, true))->refuseIncompatiblePackage(false, 'https://example.com/loopress-full.zip');
+
+        $this->assertInstanceOf(\WP_Error::class, $reply);
+        $this->assertSame('loopress_source_checkout', $reply->get_error_code());
+    }
+
     public function test_leaves_other_packages_alone(): void
     {
         $this->checker->method('getLatestDownloadUrl')->willReturn('https://example.com/loopress-full.zip');
