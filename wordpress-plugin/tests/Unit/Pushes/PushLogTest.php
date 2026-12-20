@@ -81,6 +81,7 @@ class PushLogTest extends BrainMonkeyTestCase
         $log->record('menu:push');
 
         $this->assertFalse($log->summary()['resources'][0]['drift']);
+        $this->assertFalse($log->summary()['resources'][0]['changedOutside']);
 
         $this->routes['/loopress/v1/menus'] = [['slug' => 'main', 'revision' => 'b']];
         $this->assertTrue($log->summary()['resources'][0]['drift']);

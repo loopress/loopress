@@ -21,7 +21,7 @@ const RESOURCES: HtmlResource[] = [
   {
     command: ['page'],
     descriptions: {
-      list: 'List the static pages managed by Loopress on WordPress (slug, status, URL).',
+      list: 'List the pages Loopress manages on WordPress (slug, status, URL).',
       push: 'Push local static HTML pages (pages/<slug>.html) to WordPress, or only one when a slug is given. The `status` header (draft or publish, draft by default) is applied on every push.',
     },
     kind: 'page',
@@ -83,7 +83,7 @@ export function registerPageTools(server: McpServer): void {
     'page_rm',
     {
       description:
-        'Remove a static page: moves it to the WordPress trash (never a permanent delete) and deletes its local pages/<slug>.html, after saving a snapshot that page_rollback restores. Warns when the front page, the posts page or a menu item points at it.' +
+        'Remove a page: moves it to the WordPress trash (never a permanent delete) and deletes its local pages/<slug>.html, after saving a snapshot that page_rollback restores. Warns when the front page, the posts page or a menu item points at it.' +
         PREVIEW_SUFFIX,
       inputSchema: {
         confirmation: confirmationFlag,

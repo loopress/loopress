@@ -35,7 +35,7 @@ export default class Config extends Command {
 
     if (!isInteractive()) {
       this.error(
-        'lps project config asks its questions interactively and needs a terminal. Configure the project on your machine, then target environments in CI with --env.',
+        'lps project config asks its questions interactively and needs a terminal. Configure the project on your machine, then use environments in CI with --env.',
       )
     }
 

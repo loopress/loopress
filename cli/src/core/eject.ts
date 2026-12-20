@@ -134,7 +134,7 @@ export async function planEject(cwd: string, config: LoopressLocalConfig, slug: 
   }
 
   if (pages.length > 0) {
-    generated.push(`${pluralize(pages.length, 'static page')}: the_content filter`)
+    generated.push(`${pluralize(pages.length, 'page')}: the_content filter`)
     sections.push(pagesSection(pages))
     for (const page of pages) files.push({content: page.html, path: `pages/${page.slug}.html`})
   }
@@ -779,7 +779,7 @@ add_action('after_setup_theme', static function () use ($isLoopressChild): void 
 
 function pagesSection(pages: Array<{fullWidth: boolean; hideTitle: boolean; slug: string}>): string {
   const list = php(Object.fromEntries(pages.map((page) => [page.slug, {fullWidth: page.fullWidth, hideTitle: page.hideTitle}])))
-  return `// Static pages (pages/): each page's body is pages/<slug>.html, rendered in place of its empty
+  return `// Pages (pages/): each page's body is pages/<slug>.html, rendered in place of its empty
 // post_content, by page slug. post_content is never written, the pages stay locked to these files.
 $pages = ${list};
 

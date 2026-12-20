@@ -210,7 +210,7 @@ export default class Pull extends LoopressCommand {
   // A site without ACF (or a form or snippet plugin) is the common case, not a failure, as
   // long as the project doesn't use that resource: a vanilla site must pull, and a promote
   // must not stop on it. A project that does use it still fails, without asking the site.
-  // Same for a Loopress Full feature on Light.
+  // Same for a Full-only resource on Light.
   private unavailable(target: PullTarget, capabilities: SiteCapabilities): PullTargetResult | undefined {
     const missing = missingFor(target, capabilities)
     if (!missing) return undefined

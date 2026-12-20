@@ -183,7 +183,7 @@ add_action('init', static function () use ($isLoopressChild): void {
     }
 });
 
-// Static pages (pages/): each page's body is pages/<slug>.html, rendered in place of its empty
+// Pages (pages/): each page's body is pages/<slug>.html, rendered in place of its empty
 // post_content, by page slug. post_content is never written, the pages stay locked to these files.
 $pages = [
     'about' => [
@@ -578,7 +578,7 @@ exports[`planEject, a whole project > writes the same plugin for the same projec
   "1 block pattern: register_block_pattern()",
   "2 roles: add_role()",
   "theme CSS: the child theme stylesheet enqueue",
-  "2 static pages: the_content filter",
+  "2 pages: the_content filter",
   "1 hook file (3 bindings): add_action(), add_filter(), wp_schedule_event()",
   "1 dynamic block: register_block_type()",
   "1 Composer library: composer.json and vendor/autoload.php",
