@@ -7,7 +7,7 @@ How to copy the state of one environment to another, for example a setup built b
 
 ## Promote one environment to another
 
-Copy every tracked resource that has a pull from one environment to another: `lps pull` from the source, then `lps push` to the target. Templates, template parts, Theme CSS and static pages have no pull, so for them `lps push` sends your local files to the target.
+Copy every tracked resource that has a pull from one environment to another: `lps pull` from the source, then `lps push` to the target. Templates, template parts, Theme CSS and pages have no pull, so for them `lps push` sends your local files to the target.
 
 ```bash
 lps promote staging production

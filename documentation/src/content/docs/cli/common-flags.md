@@ -7,7 +7,7 @@ This page is the reference for what every `lps` command shares. The rules behind
 
 ## Common flags
 
-These flags work the same way on every command that accepts them. Feature pages only list the flags specific to a command.
+These flags work the same way on every command that accepts them. Resource pages only list the flags specific to a command.
 
 | Flag | Description |
 |------|-------------|

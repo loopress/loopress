@@ -67,7 +67,7 @@ A resource the site does not use is skipped.
 
 **Themes are not ticked.** `lps theme pull` pins every installed theme in `loopress.json`, the unused default themes (such as Twenty Twenty-Five) included. A theme with no version, such as the Loopress child theme, is skipped and not added. Remove the ones you do not want pushed from `loopress.json` before the first push.
 
-**What it does not capture.** Posts, pages' content, orders, users and media are not read: they are content, and content is never put in Git. Static pages you write as files and block templates are pushed to a site, never pulled, so a page built in the editor is not in your repository. The repository holds the site's configuration and code, not a copy of the site.
+**What it does not capture.** Posts, pages' content, orders, users and media are not read: they are content, and content is never put in Git. Pages you write as files and block templates are pushed to a site, never pulled, so a page built in the editor is not in your repository. The repository holds the site's configuration and code, not a copy of the site.
 
 Pull is safe to run on a live site: it only reads from WordPress and only writes local files.
 

@@ -3,7 +3,7 @@ title: Concepts
 description: Projects and environments, and how pull and push treat your files and the changes made on the site outside Loopress.
 ---
 
-This page explains the rules every `lps` command follows. The flags they share, dry runs, CI behavior and crash reporting are in [Common flags, dry runs and CI](/cli/common-flags/).
+This page explains the rules every `lps` command follows. The words used here and in the rest of the docs are in the [Glossary](/glossary/). The flags they share, dry runs, CI behavior and crash reporting are in [Common flags, dry runs and CI](/cli/common-flags/).
 
 ## Projects and environments
 
@@ -132,6 +132,8 @@ Excluded means "leave alone", not "absent": an excluded file is never pushed, an
 - Exclusion works on whole files: one menu item or one option inside a file can't be held back. Put it in its own file, or edit it by hand. A dynamic block is excluded as its whole folder (`blocks/<slug>`), not file by file. The theme CSS (`theme/css/`, `theme/blocks/`) is bundled whole and can't be excluded.
 
 ### Changes made outside Loopress
+
+**Drift** is any difference between your repository and a site, whatever its cause: work you have not pushed yet is drift, and normal before a push. A change made on the site outside Loopress is the drift to look at.
 
 See also [Safety](/safety/), which lists what stops or asks before a change goes through.
 

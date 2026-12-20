@@ -46,7 +46,7 @@ PhpStorm indexes `vendor/` automatically, so WordPress symbols resolve as soon a
 The stubs are declarations only, nothing in them executes, and as a dev dependency they never end up anywhere near your WordPress site.
 
 :::note
-This `composer.json` is your project's own tooling, unrelated to [Loopress's Composer feature](/composer/) which manages the dependencies installed on the WordPress site itself. Your `routes/` REST route files can `use` packages from the latter, not from your local dev dependencies.
+This `composer.json` is your project's own tooling, unrelated to [Loopress's Composer resource](/composer/) which manages the dependencies installed on the WordPress site itself. Your `routes/` REST route files can `use` packages from the latter, not from your local dev dependencies.
 :::
 
 ## Static analysis with PHPStan

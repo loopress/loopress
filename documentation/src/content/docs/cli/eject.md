@@ -72,7 +72,7 @@ The command refuses, with the full list, when the project uses a resource it can
 
 ## Apps are left out
 
-Apps (`apps/`) are a Loopress feature, not a WordPress one: `lps eject` leaves them out and says so. Once Loopress is deactivated, the `[loopress_app]` shortcode stops rendering. Replace each app with your own shortcode or block before switching.
+Apps (`apps/`) are a Loopress resource, not a WordPress one: `lps eject` leaves them out and says so. Once Loopress is deactivated, the `[loopress_app]` shortcode stops rendering. Replace each app with your own shortcode or block before switching.
 
 ## Switching over
 

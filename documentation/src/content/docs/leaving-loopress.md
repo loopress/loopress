@@ -18,7 +18,7 @@ This page lists both, so you can plan the exit before you need it.
 |---|---|---|
 | [Options](/options/), [menus](/menus/), [theme styles](/themes/#global-styles), content | Survives | Native WordPress data |
 | [ACF](/acf/), [forms](/forms/), [snippets](/snippets/) | Survives | Stored by ACF, WPForms, Code Snippets or WPCode, which keep running |
-| [Plugins](/plugins/), [themes](/themes/) | Survives, the Composer manifest is lost on uninstall | Files in `wp-content/plugins/` and `wp-content/themes/`. `composer.json` and `composer.lock` live in `wp-content/loopress/` |
+| [Plugins](/plugins/), [themes](/themes/) | Survives, the Composer files are lost on uninstall | Files in `wp-content/plugins/` and `wp-content/themes/`. `composer.json` and `composer.lock` live in `wp-content/loopress/` |
 | [Templates and parts](/themes/#templates-and-parts) | Survives | Files of the `<parent>-loopress` child theme |
 | [Theme CSS](/themes/#theme-css) | **Lost** | Written into the child theme's `style.css` and `blocks/` folder, but enqueued by the plugin |
 | [Custom post types](/custom-post-types/), [taxonomies](/taxonomies/) | **Lost**, their posts and terms become unreachable | `register_post_type()` and `register_taxonomy()` run on every request from a stored option |
@@ -29,13 +29,13 @@ This page lists both, so you can plan the exit before you need it.
 | [Composer libraries](/composer/) | **Lost** autoload, deleted on uninstall | `wp-content/loopress/vendor/`, loaded by the plugin |
 | [Dynamic blocks](/dynamic-blocks/), [block patterns](/block-patterns/) | **Lost** | Registered by the plugin from `wp-content/loopress/blocks/` and a stored option |
 | [Apps](/apps/) | **Lost** | The `[loopress_app]` shortcode and its assets come from the plugin, the files are deleted on uninstall |
-| [Static pages](/pages/) | **Empty** between the theme's header and footer | The HTML is in the `_loopress_page_html` post meta, `post_content` is empty, and a `the_content` filter of the plugin inserts it |
+| [Pages](/pages/) | **Empty** between the theme's header and footer | The HTML is in the `_loopress_page_html` post meta, `post_content` is empty, and a `the_content` filter of the plugin inserts it |
 
 ACF, WPForms, Code Snippets and WPCode resources survive only as long as those plugins stay installed: Loopress pushed into them, it does not replace them.
 
 ## Moving out with `lps eject`
 
-[`lps eject`](/cli/eject/) turns the repository into one ordinary WordPress plugin, in `eject/<project-slug>/`. It reads the files only and never contacts a site. The plugin registers every "lost" resource of the table above, except apps, as the plain WordPress call it stands for: post types, taxonomies, post meta, roles, patterns, hooks (`#[Action]`, `#[Filter]`, `#[Cron]` become `add_action()`, `add_filter()` and `wp_schedule_event()`), REST routes under the same namespace, `lib/`, Composer libraries, dynamic blocks, static pages and the theme CSS enqueue. Apps are the exception: eject does not generate them, so app rendering is not preserved. It stays idle while Loopress is active, so nothing runs twice in between.
+[`lps eject`](/cli/eject/) turns the repository into one ordinary WordPress plugin, in `eject/<project-slug>/`. It reads the files only and never contacts a site. The plugin registers every "lost" resource of the table above, except apps, as the plain WordPress call it stands for: post types, taxonomies, post meta, roles, patterns, hooks (`#[Action]`, `#[Filter]`, `#[Cron]` become `add_action()`, `add_filter()` and `wp_schedule_event()`), REST routes under the same namespace, `lib/`, Composer libraries, dynamic blocks, pages and the theme CSS enqueue. Apps are the exception: eject does not generate them, so app rendering is not preserved. It stays idle while Loopress is active, so nothing runs twice in between.
 
 1. Run `lps eject` (add `--dry-run` to list what it would generate first).
 2. Install the generated folder on the site like any plugin, and activate it.

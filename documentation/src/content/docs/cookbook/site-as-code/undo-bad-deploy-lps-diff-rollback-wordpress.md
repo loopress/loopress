@@ -12,7 +12,7 @@ This recipe follows one nav menu through that story, with the real output of eac
 
 1. push the menu from the repository;
 2. someone edits the same menu in wp-admin;
-3. `lps diff` shows the outside edit, and the next push refuses to overwrite it;
+3. `lps diff` shows the outside change, and the next push refuses to overwrite it;
 4. a bad push removes two links;
 5. `lps menu rollback` puts them back.
 

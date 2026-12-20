@@ -3,7 +3,7 @@ title: MCP Server
 description: Connect an AI agent to your WordPress site with the Loopress MCP server.
 ---
 
-`@loopress/mcp` is an [MCP](https://modelcontextprotocol.io/) server that exposes Loopress CLI operations as tool calls, so an AI agent (Claude Code, Claude Desktop, or any MCP client) can pull and push snippets, REST routes, hooks, ACF objects, forms, nav menus, custom post types, taxonomies, post meta, roles, block patterns, options, Global Styles, plugins, themes and Composer dependencies on a WordPress site (plus push, list and diff static pages and block templates and parts, which don't support pull, and deploy single-page apps), one resource at a time or all at once, and check project status. It ships as the `lps-mcp` binary.
+`@loopress/mcp` is an [MCP](https://modelcontextprotocol.io/) server that exposes Loopress CLI operations as tool calls, so an AI agent (Claude Code, Claude Desktop, or any MCP client) can pull and push snippets, REST routes, hooks, ACF objects, forms, nav menus, custom post types, taxonomies, post meta, roles, block patterns, options, Global Styles, plugins, themes and Composer dependencies on a WordPress site (plus push, list and diff pages and block templates and parts, which don't support pull, and deploy single-page apps), one resource at a time or all at once, and check project status. It ships as the `lps-mcp` binary.
 
 It doesn't reimplement any sync logic: every tool runs the [CLI](/cli/) installed alongside it (both installed globally with `npm install -g`), falling back to the `lps` binary on your `PATH`.
 
@@ -68,9 +68,9 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `block_rm` | Yes | Remove one dynamic block from WordPress |
 | `block_rollback` | Yes | Restore dynamic blocks to the snapshot saved automatically before an earlier `block_push` (`list` shows what's available) |
 | `page_push` | Yes | Push local static HTML pages to WordPress, or only one (`slug`) |
-| `page_list` | No | List the static pages managed by Loopress on WordPress |
-| `page_rm` | Yes | Move a static page to the WordPress trash and delete its local file |
-| `page_rollback` | Yes | Restore static pages to the snapshot saved automatically before an earlier `page_push` (`list` shows what's available) |
+| `page_list` | No | List the pages managed by Loopress on WordPress |
+| `page_rm` | Yes | Move a page to the WordPress trash and delete its local file |
+| `page_rollback` | Yes | Restore pages to the snapshot saved automatically before an earlier `page_push` (`list` shows what's available) |
 | `theme_child_push` | Yes | Push local block templates, parts and theme CSS as the files of the Loopress child theme |
 | `theme_child_list` | No | Show the Loopress child theme: active or not, its templates and parts, and Site Editor edits |
 | `theme_child_rollback` | Yes | Restore the Loopress child theme to the snapshot saved automatically before an earlier `theme_child_push`, removing what that push added (`list` shows what's available) |

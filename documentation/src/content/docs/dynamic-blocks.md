@@ -145,4 +145,4 @@ Loopress adds no screen for blocks. By default a block is not offered in the edi
 
 - [Which one to use](/which-one/)
 - [Block Patterns](/block-patterns/)
-- [Static Pages](/pages/)
+- [Pages](/pages/)
