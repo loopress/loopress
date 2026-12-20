@@ -37,6 +37,7 @@ final readonly class PushesModule implements Module
                     'status' => 'warning',
                     /* translators: %s: a resource, e.g. "Menus". */
                     'label'  => sprintf(__('%s changed outside the CLI', 'loopress'), Narrow::string($resource['label'] ?? null, '')),
+                    'fix'    => 'lps diff',
                 ];
             }
         }

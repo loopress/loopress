@@ -131,9 +131,10 @@ abstract class AbstractFilesController
      *
      * @param array<array-key, mixed> $items What the other features added to the filter.
      * @param string $kind What the files are, as the message names them (REST route, Hook).
+     * @param string $fix The CLI command that redeploys them once fixed in the repo.
      * @return array<array-key, mixed>
      */
-    public function addLoadErrorNotifications(array $items, string $kind): array
+    public function addLoadErrorNotifications(array $items, string $kind, string $fix): array
     {
         $files = $this->list_files()->get_data();
         foreach (is_array($files) ? $files : [] as $file) {
@@ -143,6 +144,7 @@ abstract class AbstractFilesController
                     'status' => 'error',
                     /* translators: 1: the kind of file (REST route, Hook), 2: its file name without extension. */
                     'label'  => sprintf(__('%1$s %2$s.php failed to load', 'loopress'), $kind, $file['filename']),
+                    'fix'    => $fix,
                 ];
             }
         }

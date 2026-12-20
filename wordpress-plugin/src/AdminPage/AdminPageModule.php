@@ -166,6 +166,7 @@ final readonly class AdminPageModule implements Module
                     'error'   => __('Errors', 'loopress'),
                     'warning' => __('Warnings', 'loopress'),
                     'info'    => __('Questions', 'loopress'),
+                    'copy'    => __('Click to copy', 'loopress'),
                 ],
             ]) . ';',
             'before'

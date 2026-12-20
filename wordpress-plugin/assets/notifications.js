@@ -38,6 +38,22 @@
         });
     }
 
+    // The command that fixes the line above, from the developer's repo (the site is never changed
+    // from here). A click copies it.
+    function addFix(list, command, status) {
+        var row = document.createElement('li');
+        row.innerHTML = '<div class="ab-item ab-empty-item"></div>';
+        var cell = row.firstChild;
+        cell.textContent = '$ ' + command;
+        cell.title = cfg.labels.copy || 'Copy';
+        cell.style.cssText = 'height:auto;line-height:1.4;font-family:monospace;cursor:pointer;padding-top:0;padding-bottom:6px;box-sizing:border-box;background:' + TINTS[status] + ';box-shadow:inset 3px 0 0 ' + COLORS[status][0];
+        cell.addEventListener('click', function (event) {
+            event.preventDefault();
+            if (navigator.clipboard) navigator.clipboard.writeText(command);
+        });
+        list.appendChild(row);
+    }
+
     function addDetail(list, groups) {
         ['error', 'warning', 'info'].filter(function (status) { return groups[status]; }).forEach(function (status) {
             var heading = document.createElement('li');
@@ -54,6 +70,7 @@
                 line.firstChild.title = item.label;
                 line.firstChild.style.cssText = 'height:auto;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-top:0;padding-bottom:0;border-top:6px solid transparent;border-bottom:6px solid transparent;box-sizing:border-box;background:' + TINTS[status] + ';box-shadow:inset 3px 0 0 ' + COLORS[status][0];
                 list.appendChild(line);
+                if (item.fix) addFix(list, item.fix, status);
             });
         });
     }

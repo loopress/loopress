@@ -33,7 +33,7 @@ final readonly class HooksModule implements Module
         // 'plugins_loaded' at priority 1 (see loopress.php), early enough for virtually every
         // WP hook except 'plugins_loaded' at priority <= 1 or something earlier still
         // ('muplugins_loaded'): an ordinary plugin limitation, not something hooks/ can lift.
-        add_filter('loopress_notifications', fn(array $items): array => $this->controller->addLoadErrorNotifications($items, __('Hook', 'loopress')));
+        add_filter('loopress_notifications', fn(array $items): array => $this->controller->addLoadErrorNotifications($items, __('Hook', 'loopress'), 'lps hook push'));
         add_action('rest_api_init', function (): void {
             $this->controller->register_routes();
         });

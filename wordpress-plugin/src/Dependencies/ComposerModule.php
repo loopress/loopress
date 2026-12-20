@@ -64,7 +64,7 @@ final readonly class ComposerModule implements Module
     public function addNotifications(array $items): array
     {
         if ($this->autoloadError !== null) {
-            $items[] = ['id' => 'composer-autoload', 'status' => 'error', 'label' => __('The Composer autoload failed to load', 'loopress')];
+            $items[] = ['id' => 'composer-autoload', 'status' => 'error', 'label' => __('The Composer autoload failed to load', 'loopress'), 'fix' => 'lps composer push'];
         }
 
         try {
@@ -106,6 +106,7 @@ final readonly class ComposerModule implements Module
                     'status' => 'error',
                     /* translators: %d: how many security advisories were found. */
                     'label'  => sprintf(_n('%d security advisory', '%d security advisories', $count, 'loopress'), $count),
+                    'fix'    => 'composer update && lps composer push',
                 ];
             }
             foreach (array_keys(is_array($audit['abandoned']) ? $audit['abandoned'] : []) as $package) {
