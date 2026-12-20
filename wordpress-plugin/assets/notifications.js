@@ -54,7 +54,8 @@
         cell.style.cssText = 'height:auto;line-height:1.4;font-family:monospace;cursor:pointer;padding-top:0;padding-bottom:6px;box-sizing:border-box;background:' + TINTS[status] + ';box-shadow:inset 3px 0 0 ' + COLORS[status][0];
         cell.addEventListener('click', function (event) {
             event.preventDefault();
-            if (navigator.clipboard) navigator.clipboard.writeText(command);
+            // A refused copy (no permission, no HTTPS) leaves the command to select by hand.
+            if (navigator.clipboard) navigator.clipboard.writeText(command).catch(function () { cell.title = command; });
         });
         list.appendChild(row);
     }
