@@ -11,6 +11,7 @@ import { FullIssues } from './overview/FullIssues';
 import { Overview } from './overview/Overview';
 import { SettingsPanel } from './settings/SettingsPanel';
 import { SentryConsentAlert } from './settings/SentryConsentAlert';
+import { UsageStatsConsentAlert } from './settings/UsageStatsConsentAlert';
 import { UpdateCheck } from './update/UpdateCheck';
 import { TabErrorBoundary } from './ErrorBoundary';
 import { useHashTab } from './useHashTab';
@@ -81,6 +82,7 @@ export default function App() {
     return (
         <AppShell edition="Full" actions={<UpdateCheck />} tabs={TABS} activeTab={activeTab}>
             <SentryConsentAlert />
+            <UsageStatsConsentAlert />
 
             {autoloadError && (
                 <div style={{ marginBottom: 20 }}>

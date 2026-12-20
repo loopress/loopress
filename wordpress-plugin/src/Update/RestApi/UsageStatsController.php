@@ -42,7 +42,7 @@ final class UsageStatsController
 
     public function get_consent(): WP_REST_Response
     {
-        return new WP_REST_Response(['enabled' => UsageStats::isEnabled()], 200);
+        return new WP_REST_Response(['enabled' => UsageStats::answer()], 200);
     }
 
     public function update_consent(WP_REST_Request $request): WP_REST_Response

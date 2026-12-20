@@ -22,7 +22,6 @@ final readonly class UpdateCheckModule implements Module
         private UpdateController $controller,
         private UsageStatsController $usageStatsController,
         private PluginUpdater $updater,
-        private UsageStatsNotice $usageStatsNotice,
     ) {}
 
     public function boot(): void
@@ -30,6 +29,5 @@ final readonly class UpdateCheckModule implements Module
         add_action('rest_api_init', fn() => $this->controller->register_routes());
         add_action('rest_api_init', fn() => $this->usageStatsController->register_routes());
         $this->updater->register();
-        $this->usageStatsNotice->register();
     }
 }

@@ -20,18 +20,25 @@ class UsageStatsControllerTest extends BrainMonkeyTestCase
         $this->controller = new UsageStatsController();
     }
 
-    public function test_get_consent_defaults_to_disabled(): void
+    public function test_get_consent_is_null_until_the_admin_answers(): void
     {
         Functions\when('get_option')->alias(static fn(string $name, mixed $fallback = false): mixed => $fallback);
 
-        $this->assertSame(['enabled' => false], $this->controller->get_consent()->get_data());
+        $this->assertSame(['enabled' => null], $this->controller->get_consent()->get_data());
     }
 
     public function test_get_consent_reports_an_opt_out(): void
     {
-        Functions\when('get_option')->justReturn(false);
+        Functions\when('get_option')->justReturn('0');
 
         $this->assertSame(['enabled' => false], $this->controller->get_consent()->get_data());
+    }
+
+    public function test_get_consent_reports_an_opt_in(): void
+    {
+        Functions\when('get_option')->justReturn('1');
+
+        $this->assertSame(['enabled' => true], $this->controller->get_consent()->get_data());
     }
 
     public function test_update_consent_persists_and_echoes_the_new_value(): void
