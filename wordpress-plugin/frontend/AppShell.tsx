@@ -28,9 +28,14 @@ const ADMIN_CSS = `
 #loopress-admin-root ${H}{max-width:100%}
 #loopress-admin-root :is([class$="__header-content"],[class*="__header-content "],[class$="__header-lockup"],[class*="__header-lockup "]){flex-wrap:wrap;row-gap:8px}
 #loopress-admin-root ${H} *{min-width:0}
+#loopress-admin-root nav[aria-label] a{padding:6px 8px}
+#loopress-admin-root nav[aria-label] a[aria-current]{font-weight:400;-webkit-text-stroke:.5px currentColor}
 #loopress-admin-root .lp-table-scroll{max-width:100%;overflow-x:auto}
-#loopress-admin-root .lp-section-head{flex-wrap:wrap;gap:8px}
-#loopress-admin-root .lp-section-head>*{min-width:0}
+#loopress-admin-root .lp-section-head{flex-direction:column;align-items:stretch}
+#loopress-admin-root .lp-section-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:flex-start}
+#loopress-admin-root .lp-section-row>*{min-width:0}
+#loopress-admin-root .lp-section-row>:last-child{margin-left:auto}
+#loopress-admin-root .lp-section-row .components-toggle-control .components-h-stack{flex-direction:row-reverse}
 #loopress-admin-root .components-card__body{overflow-wrap:break-word}
 #loopress-admin-root .components-card__body :is(pre,code){overflow-wrap:anywhere}
 #loopress-admin-root .lp-table-scroll :is(td,td *){overflow-wrap:break-word}

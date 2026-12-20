@@ -65,14 +65,14 @@ export function Section({ title, description, busy = false, actions, children }:
     return (
         <Card style={{ marginBottom: 24 }}>
             <CardHeader className="lp-section-head">
-                <div>
+                <div className="lp-section-row">
                     <h2 style={{ fontSize: 14, margin: 0 }}>{title}</h2>
-                    {description && <p style={{ color: MUTED, fontSize: 13, margin: '4px 0 0' }}>{description}</p>}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        {busy && <Spinner />}
+                        {actions}
+                    </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    {busy && <Spinner />}
-                    {actions}
-                </div>
+                {description && <p style={{ color: MUTED, fontSize: 13, margin: '4px 0 0' }}>{description}</p>}
             </CardHeader>
             <CardBody>{children}</CardBody>
         </Card>
