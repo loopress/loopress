@@ -25,7 +25,7 @@ This page lists both, so you can plan the exit before you need it.
 | [Post meta](/post-meta/) | **Lost** registration, the values stay | `register_post_meta()` runs on every request: type, default and REST exposure are gone |
 | [Roles](/roles/) | **Lost**, users keep a role that no longer exists and lose its capabilities | Kept out of the roles option on purpose, added on every request |
 | [Hooks](/hooks/) | **Lost** | `#[Action]`, `#[Filter]` and `#[Cron]` are bound by the plugin |
-| [REST routes](/routes/), `lib/` | **Lost** | Dispatched by the plugin under `loopress-api/v1` (or the configured `api.namespace`), `LoopressLib\` autoloaded by it |
+| [REST routes](/routes/), `lib/` | **Lost** | Dispatched by the plugin under `loopress-api/v1` (or the configured `route.namespace`), `LoopressLib\` autoloaded by it |
 | [Composer libraries](/composer/) | **Lost** autoload, deleted on uninstall | `wp-content/loopress/vendor/`, loaded by the plugin |
 | [Dynamic blocks](/dynamic-blocks/), [block patterns](/block-patterns/) | **Lost** | Registered by the plugin from `wp-content/loopress/blocks/` and a stored option |
 | [Apps](/apps/) | **Lost** | The `[loopress_app]` shortcode and its assets come from the plugin, the files are deleted on uninstall |
