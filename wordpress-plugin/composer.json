@@ -19,12 +19,16 @@
         }
     ],
     "require": {
+        "ext-tokenizer": "*",
         "composer/composer": "^2.10",
         "php-di/php-di": "^7.0",
         "psr/http-client": "^1.0",
         "nyholm/psr7": "^1.8",
         "sentry/sentry": "^5.0",
         "symfony/filesystem": "^7.1"
+    },
+    "suggest": {
+        "ext-zend-opcache": "Drops the PHP files the plugin writes from OPcache, so a host that does not revalidate timestamps runs the new code at once"
     },
     "config": {
         "platform": {
@@ -57,7 +61,7 @@
         "test": "phpunit",
         "coverage": "php -d pcov.enabled=1 -d pcov.directory=src vendor/bin/phpunit --coverage-text --coverage-clover build/coverage/clover.xml",
         "analyse": "phpstan analyse --memory-limit=1G",
-        "psalm": "./vendor/bin/psalm --no-cache",
+        "psalm": "./vendor/bin/psalm --no-cache --no-taint-analysis",
         "psalm:taint": "./vendor/bin/psalm --no-cache --taint-analysis --use-baseline=psalm-taint-baseline.xml",
         "cs": [
             "phpcs",

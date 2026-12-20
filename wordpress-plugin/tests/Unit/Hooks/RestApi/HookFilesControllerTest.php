@@ -10,8 +10,11 @@ use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Hooks\RestApi\HookFilesController;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class HookFilesControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;

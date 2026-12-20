@@ -10,9 +10,12 @@ use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Api\RestApi\ApiFilesController;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class ApiFilesControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;

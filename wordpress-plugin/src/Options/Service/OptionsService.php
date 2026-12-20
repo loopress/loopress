@@ -185,7 +185,7 @@ class OptionsService
         $current         = $this->getOption($name);
         $currentRevision = $current === null ? null : $current['revision'];
 
-        if ($currentRevision !== $expectedRevision) {
+        if (!Revision::matches($currentRevision, $expectedRevision)) {
             $found = $currentRevision === null ? 'it no longer exists' : "its revision is now \"{$currentRevision}\"";
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
             throw new StaleRevisionException(

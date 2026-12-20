@@ -1,34 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="6.18.0@536dd6236b39a5115385b0307b42d6d1ad431a02">
+<files psalm-version="7.45.2@50371b8af98feded6fade1a1be5d6f9e7f89db8c">
   <file src="src/Apps/Infrastructure/AppsDirectory.php">
     <TaintedFile>
-      <code><![CDATA[$absPath]]></code>
+      <code><![CDATA[file_get_contents($absPath)]]></code>
     </TaintedFile>
-  </file>
-  <file src="src/Blocks/BlockLoader.php">
-    <TaintedFile>
-      <code><![CDATA[$this->directory->blockPath($slug) . 'block.json']]></code>
-    </TaintedFile>
-  </file>
-  <file src="src/Blocks/BlocksDirectory.php">
-    <TaintedFile>
-      <code><![CDATA[$path]]></code>
-    </TaintedFile>
+    <TaintedSSRF>
+      <code><![CDATA[file_get_contents($absPath)]]></code>
+    </TaintedSSRF>
   </file>
   <file src="src/Shared/AbstractFileLoader.php">
     <TaintedInclude>
+      <code><![CDATA[$this->directory()->filePath($slug)]]></code>
+      <code><![CDATA[$this->directory()->filePath($slug)]]></code>
       <code><![CDATA[$this->directory()->filePath($slug)]]></code>
     </TaintedInclude>
   </file>
   <file src="src/Shared/AbstractFilesDirectory.php">
     <TaintedFile>
-      <code><![CDATA[$path]]></code>
-      <code><![CDATA[$path]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
     </TaintedFile>
+    <TaintedSSRF>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+      <code><![CDATA[file_get_contents($path)]]></code>
+    </TaintedSSRF>
   </file>
   <file src="src/Shared/DirectoryGuard.php">
     <TaintedFile>
-      <code><![CDATA[$htaccess]]></code>
+      <code><![CDATA[file_get_contents($htaccess)]]></code>
     </TaintedFile>
+    <TaintedSSRF>
+      <code><![CDATA[file_get_contents($htaccess)]]></code>
+    </TaintedSSRF>
   </file>
 </files>

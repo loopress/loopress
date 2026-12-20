@@ -12,7 +12,7 @@ use Loopress\Hooks\RestApi\HookLoader;
 use Loopress\Tests\Stubs\FixtureException;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\Filesystem\Filesystem;
 
 // A global-namespace class (see TestHookLoaderCollisionFixtureClass.php), can't be PSR-4
@@ -26,7 +26,7 @@ class HookLoaderTest extends BrainMonkeyTestCase
 
     private string $tmpDir;
     private HooksDirectory $directory;
-    private LoopressEnvironment&MockObject $environment;
+    private LoopressEnvironment&Stub $environment;
 
     /** @var array<string, mixed> */
     private array $updatedOptions = [];
@@ -42,7 +42,7 @@ class HookLoaderTest extends BrainMonkeyTestCase
         }
 
         $this->directory = new HooksDirectory();
-        $this->environment = $this->createMock(LoopressEnvironment::class);
+        $this->environment = $this->createStub(LoopressEnvironment::class);
         $this->environment->method('getAutoloadPath')->willReturn(null);
         Functions\when('get_option')->justReturn([]);
     }

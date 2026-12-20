@@ -220,8 +220,11 @@ final class RoleService extends AbstractDeclaredTypeService
      */
     private function grant(string $slug, array $args): mixed
     {
-        $role = $this->roles?->role_objects[$slug] ?? null;
-        if ($this->roles === null || $role === null) {
+        if ($this->roles === null) {
+            return null;
+        }
+        $role = $this->roles->role_objects[$slug] ?? null;
+        if ($role === null) {
             return null;
         }
 

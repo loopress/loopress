@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c6eff2794dcb51e32bae14c28950714d",
+    "content-hash": "e65dea503e160a9f61e96bfe1b23653f",
     "packages": [
         {
             "name": "composer/ca-bundle",
@@ -10363,10 +10363,12 @@
     "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
-    "platform": {},
+    "platform": {
+        "ext-tokenizer": "*"
+    },
     "platform-dev": {},
     "platform-overrides": {
         "php": "8.3.16"
     },
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.9.0"
 }

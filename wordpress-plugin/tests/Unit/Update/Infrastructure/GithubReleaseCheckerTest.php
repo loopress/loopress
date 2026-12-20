@@ -11,9 +11,12 @@ use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use Loopress\Update\Infrastructure\UsagePing;
 use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class GithubReleaseCheckerTest extends BrainMonkeyTestCase
 {
     private FakeHttpClient $httpClient;

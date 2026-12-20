@@ -23,7 +23,7 @@ final class AcfController
 
     private const string ACF_INACTIVE = 'ACF is not active';
 
-    private const string NAMESPACE = 'loopress/v1';
+    private const string REST_NAMESPACE = 'loopress/v1';
 
     /** URL-friendly slug (used in the route) => ACF's own internal post type constant. */
     private const array TYPE_SLUGS = [
@@ -37,7 +37,7 @@ final class AcfController
 
     public function register_routes(): void
     {
-        register_rest_route(self::NAMESPACE, '/acf/(?P<type>field-groups|post-types|taxonomies|options-pages)', [
+        register_rest_route(self::REST_NAMESPACE, '/acf/(?P<type>field-groups|post-types|taxonomies|options-pages)', [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'list_objects'],
@@ -53,7 +53,7 @@ final class AcfController
         ]);
 
         // Read-only despite the POST: the objects travel in the body, a GET has none.
-        register_rest_route(self::NAMESPACE, '/acf/normalize/(?P<type>field-groups|post-types|taxonomies|options-pages)', [
+        register_rest_route(self::REST_NAMESPACE, '/acf/normalize/(?P<type>field-groups|post-types|taxonomies|options-pages)', [
             [
                 'methods'             => 'POST',
                 'callback'            => [$this, 'normalize_objects'],
@@ -62,7 +62,7 @@ final class AcfController
             ],
         ]);
 
-        register_rest_route(self::NAMESPACE, '/acf/(?P<type>field-groups|post-types|taxonomies|options-pages)/(?P<key>[A-Za-z0-9_-]+)', [
+        register_rest_route(self::REST_NAMESPACE, '/acf/(?P<type>field-groups|post-types|taxonomies|options-pages)/(?P<key>[A-Za-z0-9_-]+)', [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'get_object'],

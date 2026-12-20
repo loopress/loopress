@@ -9,8 +9,11 @@ use Loopress\Apps\Frontend\AppAssetEnqueuer;
 use Loopress\Apps\Frontend\AppShortcode;
 use Loopress\Apps\Infrastructure\AppStore;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class AppShortcodeTest extends BrainMonkeyTestCase
 {
     private AppStore&MockObject $store;
@@ -23,7 +26,7 @@ class AppShortcodeTest extends BrainMonkeyTestCase
         parent::setUp();
         $this->store = $this->createMock(AppStore::class);
 
-        $enqueueStore = $this->createMock(AppStore::class);
+        $enqueueStore = $this->createStub(AppStore::class);
         $enqueueStore->method('get')->willReturnCallback(function (string $name): ?array {
             $this->enqueued[] = $name;
 
@@ -38,7 +41,7 @@ class AppShortcodeTest extends BrainMonkeyTestCase
 
     public function test_a_committed_app_prints_its_mount_point_and_enqueues_its_assets(): void
     {
-        $this->store->method('get')->with('search')->willReturn(['buildId' => 'a1']);
+        $this->store->expects($this->once())->method('get')->with('search')->willReturn(['buildId' => 'a1']);
 
         $html = $this->shortcode->render(['name' => 'search']);
 

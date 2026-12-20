@@ -8,6 +8,7 @@ use Brain\Monkey\Functions;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Tests\Stubs\FixtureException;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -430,6 +431,8 @@ class ApiDirectoryTest extends BrainMonkeyTestCase
     // on a real filesystem here (root in CI/this sandbox can remove almost anything regardless
     // of permissions), hence the one place in this file that injects a Filesystem double rather
     // than exercising the real one.
+    // A partial mock: the Filesystem methods it does not replace stay real, which a stub can't do.
+    #[AllowMockObjectsWithoutExpectations]
     public function test_commitBatch_does_not_fail_when_only_the_post_swap_backup_cleanup_fails(): void
     {
         $filesystem = $this->getMockBuilder(Filesystem::class)->onlyMethods(['remove'])->getMock();
@@ -589,6 +592,8 @@ class ApiDirectoryTest extends BrainMonkeyTestCase
         $this->assertSame([], glob(WP_CONTENT_DIR . '/loopress/api.old-*'));
     }
 
+    // A partial mock: the Filesystem methods it does not replace stay real, which a stub can't do.
+    #[AllowMockObjectsWithoutExpectations]
     public function test_exclusively_refuses_the_write_when_the_backup_cannot_be_restored(): void
     {
         $filesystem = $this->getMockBuilder(Filesystem::class)->onlyMethods(['rename'])->getMock();

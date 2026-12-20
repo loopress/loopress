@@ -12,15 +12,19 @@ use Loopress\Apps\Infrastructure\AppsDirectory;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class AppsControllerTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
 
     private AppsDirectory&MockObject $directory;
     private AppStore&MockObject $store;
-    private AppsDiagnostics&MockObject $diagnostics;
+    private AppsDiagnostics&Stub $diagnostics;
     private AppsController $controller;
 
     protected function setUp(): void
@@ -29,7 +33,7 @@ class AppsControllerTest extends BrainMonkeyTestCase
 
         $this->directory   = $this->createMock(AppsDirectory::class);
         $this->store       = $this->createMock(AppStore::class);
-        $this->diagnostics = $this->createMock(AppsDiagnostics::class);
+        $this->diagnostics = $this->createStub(AppsDiagnostics::class);
         $this->controller  = new AppsController($this->directory, $this->store, $this->diagnostics);
 
         // put_asset() reads a filterable per-file size cap; default is "no filter changed it".

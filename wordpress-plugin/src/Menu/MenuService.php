@@ -79,7 +79,6 @@ class MenuService
                 throw new MenuException(esc_html("Could not create menu \"{$slug}\": " . $menuId->get_error_message()));
             }
 
-            /** @psalm-suppress MixedArrayAccess Psalm can't read the stub's array shape; past is_wp_error() it is array{term_id: int, ...} */
             $menuId = (int) $menuId['term_id'];
         } else {
             $menuId = (int) $menu->term_id;
@@ -375,7 +374,7 @@ class MenuService
         $currentRevision = $current['revision'] ?? null;
         $currentRevision = is_string($currentRevision) ? $currentRevision : null;
 
-        if ($currentRevision !== $expectedRevision) {
+        if (!Revision::matches($currentRevision, $expectedRevision)) {
             $found = $currentRevision === null ? 'it no longer exists' : "its revision is now \"{$currentRevision}\"";
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
             throw new StaleRevisionException(

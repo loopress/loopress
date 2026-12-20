@@ -18,7 +18,7 @@ final class PatternService extends AbstractDeclaredTypeService
 {
     public const string OPTION = 'loopress_patterns';
 
-    public const string NAMESPACE = 'loopress/';
+    public const string SLUG_PREFIX = 'loopress/';
 
     /** @var array<string, true> Slugs this request registered, see registerOne(). */
     private array $ours = [];
@@ -40,7 +40,7 @@ final class PatternService extends AbstractDeclaredTypeService
                 continue;
             }
 
-            $slug = str_starts_with($name, self::NAMESPACE) ? substr($name, strlen(self::NAMESPACE)) : $name;
+            $slug = str_starts_with($name, self::SLUG_PREFIX) ? substr($name, strlen(self::SLUG_PREFIX)) : $name;
             $ours = isset($this->ours[$slug]) && $slug !== $name;
             $result[] = [
                 'slug'     => $ours ? $slug : $name,
@@ -117,7 +117,7 @@ final class PatternService extends AbstractDeclaredTypeService
 
     protected function exists(string $slug): bool
     {
-        return WP_Block_Patterns_Registry::get_instance()->is_registered(self::NAMESPACE . $slug);
+        return WP_Block_Patterns_Registry::get_instance()->is_registered(self::SLUG_PREFIX . $slug);
     }
 
     /**
@@ -127,7 +127,7 @@ final class PatternService extends AbstractDeclaredTypeService
     protected function registerOne(string $slug, array $args): mixed
     {
         /** @var array{title: string, content: string} $args checked by assertArgs(), WordPress handles the rest */
-        if (register_block_pattern(self::NAMESPACE . $slug, $args)) {
+        if (register_block_pattern(self::SLUG_PREFIX . $slug, $args)) {
             $this->ours[$slug] = true;
         }
 

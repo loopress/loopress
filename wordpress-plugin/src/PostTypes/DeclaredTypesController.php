@@ -25,7 +25,7 @@ final class DeclaredTypesController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
-    private const string NAMESPACE = 'loopress/v1';
+    private const string REST_NAMESPACE = 'loopress/v1';
 
     private const array STATUSES = [
         InvalidDeclarationException::class       => 422,
@@ -43,7 +43,7 @@ final class DeclaredTypesController
 
     public function register_routes(): void
     {
-        register_rest_route(self::NAMESPACE, "/{$this->route}", [
+        register_rest_route(self::REST_NAMESPACE, "/{$this->route}", [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'list_items'],
@@ -56,7 +56,7 @@ final class DeclaredTypesController
             ],
         ]);
 
-        register_rest_route(self::NAMESPACE, "/{$this->route}/(?P<slug>[^/]+)", [
+        register_rest_route(self::REST_NAMESPACE, "/{$this->route}/(?P<slug>[^/]+)", [
             [
                 'methods'             => 'GET',
                 'callback'            => [$this, 'get_item'],
@@ -70,7 +70,7 @@ final class DeclaredTypesController
         ]);
 
         // Top-level, not `/<route>/registered`: "registered" is a valid slug.
-        register_rest_route(self::NAMESPACE, "/registered-{$this->route}", [
+        register_rest_route(self::REST_NAMESPACE, "/registered-{$this->route}", [
             'methods'             => 'GET',
             'callback'            => [$this, 'list_registered'],
             'permission_callback' => $this->permissionCallback(),

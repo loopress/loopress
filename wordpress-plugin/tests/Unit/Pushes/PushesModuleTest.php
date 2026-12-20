@@ -9,8 +9,11 @@ use Loopress\Pushes\PushLog;
 use Loopress\Pushes\PushesController;
 use Loopress\Pushes\PushesModule;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class PushesModuleTest extends BrainMonkeyTestCase
 {
     private PushLog&MockObject $log;
@@ -42,7 +45,7 @@ class PushesModuleTest extends BrainMonkeyTestCase
     public function test_a_pushed_resource_screen_tells_the_developer_sees_edits_at_next_deployment(): void
     {
         $this->onScreen('nav-menus');
-        $this->log->method('lastPush')->with('menu:push')->willReturn(['resource' => 'menu:push', 'label' => 'Menus', 'at' => '2026-01-01T00:00:00+00:00', 'user' => 'admin', 'appPassword' => null]);
+        $this->log->expects($this->once())->method('lastPush')->with('menu:push')->willReturn(['resource' => 'menu:push', 'label' => 'Menus', 'at' => '2026-01-01T00:00:00+00:00', 'user' => 'admin', 'appPassword' => null]);
 
         ob_start();
         $this->module->renderManagedNotice();

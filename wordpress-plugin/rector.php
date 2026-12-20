@@ -10,7 +10,6 @@ use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\Cast\RecastingRemovalRector;
 use Rector\DeadCode\Rector\Concat\RemoveConcatAutocastRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector;
-use Rector\DeadCode\Rector\MethodCall\RemoveNullArgOnNullDefaultParamRector;
 use Rector\Php53\Rector\Ternary\TernaryToElvisRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
@@ -51,8 +50,6 @@ return RectorConfig::configure()
         // Passes `$e->getCode()` to the new exception, but a Throwable's code can be a
         // string (PDOException), which RuntimeException's int $code rejects with a TypeError.
         ThrowWithPreviousExceptionRector::class,
-        // `justReturn(null)` in Brain Monkey says what the stub returns; `justReturn()` hides it.
-        RemoveNullArgOnNullDefaultParamRector::class,
         // Trust the WordPress stubs' types, which aren't always true at runtime: numeric array
         // keys arrive as int, DB strings are typed as int, wp_json_encode() can return false.
         // Same reason phpstan.neon keeps strict-rules' uselessCast off.

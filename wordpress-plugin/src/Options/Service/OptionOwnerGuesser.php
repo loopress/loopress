@@ -65,7 +65,7 @@ final class OptionOwnerGuesser
         /** @var array<string, string> $namingPrefixes option name => the folder prefix it matched */
         $namingPrefixes = [];
 
-        $options = array_map(function (array $row) use ($pluginPrefixes, &$namingPrefixes): array {
+        $options = array_map(/** @return array{name: string, autoload: string, core: bool, guess: string|null, confirmed: bool, pluginName: string|null} */ function (array $row) use ($pluginPrefixes, &$namingPrefixes): array {
             $name     = $row['option_name'] ?? null;
             $name     = is_string($name) ? $name : '';
             $autoload = $row['autoload'] ?? null;
