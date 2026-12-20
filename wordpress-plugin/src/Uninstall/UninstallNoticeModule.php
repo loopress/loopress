@@ -16,7 +16,7 @@ use Loopress\Hooks\Infrastructure\HooksDirectory;
  * plugin's own row on the Plugins screen says what would go, counted from disk.
  *
  * Shown while the plugin is active, the only time its code runs: WordPress loads no code of
- * an inactive plugin, which is when the Delete link appears.
+ * an inactive plugin, which is when the Delete link appears. Only Deactivate is reachable.
  */
 final readonly class UninstallNoticeModule implements Module
 {
@@ -31,23 +31,43 @@ final readonly class UninstallNoticeModule implements Module
 
     public function boot(): void
     {
-        add_action('after_plugin_row_' . LOOPRESS_PLUGIN_SLUG . '/loopress.php', [$this, 'renderRow']);
+        add_action('admin_print_footer_scripts-plugins.php', [$this, 'renderDeactivateDialog']);
     }
 
-    public function renderRow(): void
+    // The Delete link only exists once the plugin is inactive and no code of ours runs then, so the
+    // warning is a dialog on Deactivate, the last click that still reaches this code.
+    public function renderDeactivateDialog(): void
     {
-        if (!current_user_can('delete_plugins')) {
-            return;
-        }
-
-        $message = $this->message();
+        $message = current_user_can('delete_plugins') ? $this->message() : null;
         if ($message === null) {
             return;
         }
 
-        echo '<tr class="plugin-update-tr active"><td colspan="4" class="plugin-update colspanchange">'
-            . '<div class="notice inline notice-warning notice-alt"><p>' . esc_html($message) . '</p></div>'
-            . '</td></tr>';
+        $selector = 'tr[data-plugin="' . LOOPRESS_PLUGIN_SLUG . '/loopress.php"] .deactivate a';
+        $selectorJs = wp_json_encode($selector);
+        $pluginJs   = wp_json_encode(LOOPRESS_PLUGIN_SLUG . '/loopress.php');
+        if ($selectorJs === false || $pluginJs === false) {
+            return;
+        }
+
+        // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- the two JS strings above are wp_json_encode output
+        echo '<dialog id="loopress-uninstall-dialog" aria-labelledby="loopress-uninstall-title" style="border:0;border-radius:8px;padding:24px;max-width:440px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+            . '<h2 id="loopress-uninstall-title" style="margin:0 0 12px">' . esc_html__('Deactivate Loopress?', 'loopress') . '</h2>'
+            . '<p style="margin:0 0 20px;font-size:14px">' . esc_html($message) . '</p>'
+            . '<form method="dialog" style="display:flex;gap:8px;justify-content:flex-end">'
+            . '<button class="button" value="cancel">' . esc_html__('Cancel', 'loopress') . '</button>'
+            . '<button class="button button-primary" value="ok">' . esc_html__('Deactivate', 'loopress') . '</button>'
+            . '</form></dialog>'
+            . '<script>(function(){var d=document.getElementById("loopress-uninstall-dialog"),'
+            . 'a=document.querySelector(' . $selectorJs . '),f=document.getElementById("bulk-action-form"),'
+            . 'p=' . $pluginJs . ',go=null;'
+            . 'if(a)a.addEventListener("click",function(e){e.preventDefault();go=function(){location.href=a.href};d.showModal()});'
+            . 'if(f)f.addEventListener("submit",function(e){var s=f.querySelector("[name=action]"),t=f.querySelector("[name=action2]");'
+            . 'if(((s&&s.value==="deactivate-selected")||(t&&t.value==="deactivate-selected"))'
+            . '&&Array.prototype.some.call(f.querySelectorAll("input[name=\'checked[]\']:checked"),function(i){return i.value===p})){'
+            . 'e.preventDefault();go=function(){f.submit()};d.showModal()}});'
+            . 'd.addEventListener("close",function(){if(d.returnValue==="ok"&&go)go()})})()</script>';
+        // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
     }
 
     // Null when wp-content/loopress/ holds nothing uninstall.php would delete that a push wrote.

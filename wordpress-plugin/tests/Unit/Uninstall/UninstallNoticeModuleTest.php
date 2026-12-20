@@ -36,14 +36,14 @@ class UninstallNoticeModuleTest extends BrainMonkeyTestCase
         parent::tearDown();
     }
 
-    public function test_boot_hooks_the_plugin_row(): void
+    public function test_boot_hooks_the_deactivate_dialog(): void
     {
         $this->module->boot();
 
-        $this->assertNotFalse(has_action('after_plugin_row_' . LOOPRESS_PLUGIN_SLUG . '/loopress.php', [$this->module, 'renderRow']));
+        $this->assertNotFalse(has_action('admin_print_footer_scripts-plugins.php', [$this->module, 'renderDeactivateDialog']));
     }
 
-    public function test_row_lists_the_counts_read_from_disk(): void
+    public function test_dialog_lists_the_counts_read_from_disk(): void
     {
         $fs   = new Filesystem();
         $root = WP_CONTENT_DIR . '/loopress/';
@@ -62,9 +62,9 @@ class UninstallNoticeModuleTest extends BrainMonkeyTestCase
         );
 
         ob_start();
-        $this->module->renderRow();
+        $this->module->renderDeactivateDialog();
         $html = (string) ob_get_clean();
-        $this->assertStringContainsString('notice-warning', $html);
+        $this->assertStringContainsString('<dialog', $html);
         $this->assertStringContainsString('2 API routes, 1 hook, 1 block, 2 apps and the Composer vendor folder', $html);
     }
 
@@ -78,24 +78,24 @@ class UninstallNoticeModuleTest extends BrainMonkeyTestCase
         );
     }
 
-    public function test_row_is_absent_when_nothing_was_pushed(): void
+    public function test_dialog_is_absent_when_nothing_was_pushed(): void
     {
         (new Filesystem())->mkdir([WP_CONTENT_DIR . '/loopress/api', WP_CONTENT_DIR . '/loopress/apps']);
         Functions\expect('current_user_can')->with('delete_plugins')->andReturn(true);
 
         ob_start();
-        $this->module->renderRow();
+        $this->module->renderDeactivateDialog();
         $this->assertSame('', ob_get_clean());
         $this->assertNull($this->module->message());
     }
 
-    public function test_row_is_absent_for_a_user_who_cannot_delete_plugins(): void
+    public function test_dialog_is_absent_for_a_user_who_cannot_delete_plugins(): void
     {
         (new Filesystem())->dumpFile(WP_CONTENT_DIR . '/loopress/hooks/footer.php', '<?php');
         Functions\expect('current_user_can')->with('delete_plugins')->andReturn(false);
 
         ob_start();
-        $this->module->renderRow();
+        $this->module->renderDeactivateDialog();
         $this->assertSame('', ob_get_clean());
     }
 }
