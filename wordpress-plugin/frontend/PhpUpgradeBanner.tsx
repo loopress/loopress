@@ -24,6 +24,10 @@ export function PhpUpgradeBanner() {
                 </strong>
                 <p style={{ margin: '4px 0 0', fontSize: 13 }}>
                     {/* translators: 1: the PHP version the server runs, e.g. 8.2.29. 2: a date, e.g. December 31, 2026. 3: a PHP version, e.g. 8.3. */ sprintf(__('This site runs PHP %1$s, which gets no security fixes after %2$s. Ask your host to move the site to PHP %3$s or newer. Until then, Loopress keeps working on the version installed, it only stops receiving updates.', 'loopress'), phpVersion, nextPhp.securityEnd, nextPhp.version)}
+                    {' '}
+                    <a href="https://endoflife.date/php" target="_blank" rel="noopener noreferrer">
+                        {__('PHP end-of-life dates ↗', 'loopress')}
+                    </a>
                 </p>
             </Notice>
         </div>
