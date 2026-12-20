@@ -48,7 +48,7 @@ const RESOURCES: Record<string, Spec> = {
   Roles: {dir: 'role', module: 'PostTypes'},
   'Single-Page Apps': {dir: 'app', module: 'Apps', unchecked: ['pull', 'push', 'diff']},
   Snippets: {dev: ['snippet'], dir: 'snippet', module: 'Snippets'},
-  'Static pages': {dev: ['page'], dir: 'page', module: 'Pages'},
+  Pages: {dev: ['page'], dir: 'page', module: 'Pages'},
   Taxonomies: {dir: 'taxonomy', module: 'PostTypes'},
   'Templates and parts': {dev: ['template', 'part'], dir: 'theme/child', module: 'Pages'},
   'Theme CSS': {dev: ['css'], dir: 'theme/child', module: 'Pages', unchecked: ['diff']},
