@@ -145,9 +145,10 @@ final readonly class AdminPageModule implements Module
         wp_enqueue_style('loopress-badge');
         wp_add_inline_style(
             'loopress-badge',
-            // Logo, text and badge on one centre line, in the bar and in the sidebar.
-            '#wp-admin-bar-loopress>.ab-item,#toplevel_page_loopress .wp-menu-name{display:flex!important;align-items:center}'
-            . '#toplevel_page_loopress .wp-menu-name{white-space:nowrap}'
+            // Logo, text and badge on one centre line. Not flex in the sidebar: the name sits beside a floated icon and would get its padding twice.
+            '#wp-admin-bar-loopress>.ab-item{display:flex!important;align-items:center}'
+            . '#toplevel_page_loopress .wp-menu-name{white-space:nowrap}#toplevel_page_loopress .loopress-badge{vertical-align:middle}'
+            . '#wpadminbar #wp-admin-bar-loopress .ab-sub-wrapper{min-width:420px!important}'
             . '.loopress-badge{flex:none}'
             . '.loopress-badge.is-loading{background:transparent!important}'
             . '.loopress-badge.is-loading::after{content:"";display:block;width:10px;height:10px;margin:4px 0;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:loopress-spin .8s linear infinite}'

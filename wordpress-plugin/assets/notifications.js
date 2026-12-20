@@ -52,7 +52,7 @@
                 line.innerHTML = '<div class="ab-item ab-empty-item"></div>';
                 line.firstChild.textContent = item.label;
                 line.firstChild.title = item.label;
-                line.firstChild.style.cssText = 'height:auto;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-top:0;padding-bottom:0;border-top:6px solid transparent;border-bottom:6px solid transparent;max-width:340px;box-sizing:border-box;background:' + TINTS[status] + ';box-shadow:inset 3px 0 0 ' + COLORS[status][0];
+                line.firstChild.style.cssText = 'height:auto;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-top:0;padding-bottom:0;border-top:6px solid transparent;border-bottom:6px solid transparent;box-sizing:border-box;background:' + TINTS[status] + ';box-shadow:inset 3px 0 0 ' + COLORS[status][0];
                 list.appendChild(line);
             });
         });
