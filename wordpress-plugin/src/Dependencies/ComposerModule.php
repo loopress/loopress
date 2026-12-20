@@ -12,6 +12,7 @@ final readonly class ComposerModule implements Module
 {
     // plugin, theme version and library pushes all land in this one file, through /composer/sync.
     private const COMPOSER_JSON_ROUTES = ['/composer/json'];
+    private const AUDIT_TRANSIENT      = 'loopress_audit_notifications';
 
     /** @psalm-api built by the DI container */
     public function __construct(
@@ -31,6 +32,7 @@ final readonly class ComposerModule implements Module
         ]);
 
         add_action('rest_api_init', fn() => $this->controller->register_routes());
+        add_filter('loopress_notifications', [$this, 'addNotifications']);
 
         // The shared AdminPageModule never references this module: it announces its
         // autoload health through this filter instead.
@@ -48,5 +50,77 @@ final readonly class ComposerModule implements Module
             'dependencies',
             fn(): array => $this->service->getDiagnostics()['issues'],
         );
+    }
+
+    /**
+     * The autoload error, the diagnostics and the audit, as the Overview shows them. A failure to
+     * read one (no composer binary, no network for the audit) adds nothing: a badge is a hint.
+     *
+     * @param list<array<string, string>> $items
+     * @return list<array<string, string>>
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
+     */
+    public function addNotifications(array $items): array
+    {
+        if ($this->autoloadError !== null) {
+            $items[] = ['id' => 'composer-autoload', 'status' => 'error', 'label' => __('The Composer autoload failed to load', 'loopress')];
+        }
+
+        try {
+            $issues = $this->service->getDiagnostics()['issues'];
+        } catch (\Throwable) {
+            $issues = []; // Left out, see above.
+        }
+        foreach ($issues as $issue) {
+            $items[] = ['id' => 'composer-' . $issue['code'], 'status' => 'warning', 'label' => $issue['message']];
+        }
+
+        return [...$items, ...$this->auditNotifications()];
+    }
+
+    /**
+     * Cached: the audit runs `composer audit`, too slow for every admin screen. A change to the
+     * dependencies shows in the badge within the cache time, the Overview itself is always live.
+     *
+     * @return list<array<string, string>>
+     */
+    private function auditNotifications(): array
+    {
+        $cached = get_transient(self::AUDIT_TRANSIENT);
+        if (is_array($cached)) {
+            /** @var list<array<string, string>> $cached */
+            return $cached;
+        }
+
+        $items = [];
+        try {
+            $audit = $this->service->audit();
+            $count = 0;
+            foreach (is_array($audit['advisories']) ? $audit['advisories'] : [] as $list) {
+                $count += is_array($list) ? count($list) : 0;
+            }
+            if ($count > 0) {
+                $items[] = [
+                    'id'     => 'composer-advisories',
+                    'status' => 'error',
+                    /* translators: %d: how many security advisories were found. */
+                    'label'  => sprintf(_n('%d security advisory', '%d security advisories', $count, 'loopress'), $count),
+                ];
+            }
+            foreach (array_keys(is_array($audit['abandoned']) ? $audit['abandoned'] : []) as $package) {
+                $items[] = [
+                    'id'     => 'composer-abandoned-' . $package,
+                    'status' => 'warning',
+                    /* translators: %s: a Composer package name. */
+                    'label'  => sprintf(__('Abandoned package: %s', 'loopress'), $package),
+                ];
+            }
+        } catch (\Throwable) {
+            $items = []; // Cached empty below, so a failing audit is not retried on every screen.
+        }
+        set_transient(self::AUDIT_TRANSIENT, $items, 15 * MINUTE_IN_SECONDS);
+
+        return $items;
     }
 }

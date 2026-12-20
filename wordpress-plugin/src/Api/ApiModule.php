@@ -24,6 +24,7 @@ final readonly class ApiModule implements Module
         // reads them through this filter, never referenced from here by class).
         add_filter('loopress_push_resources', static fn(array $resources): array => $resources + ['api:push' => ['label' => 'REST routes', 'routes' => ['/api-files']]]);
 
+        add_filter('loopress_notifications', fn(array $items): array => $this->controller->addLoadErrorNotifications($items, __('REST route', 'loopress')));
         add_action('rest_api_init', function (): void {
             $this->controller->register_routes();
             $this->namespaceController->register_routes();

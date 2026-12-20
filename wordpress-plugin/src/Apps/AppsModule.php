@@ -27,6 +27,13 @@ final readonly class AppsModule implements Module
         // reads them through this filter, never referenced from here by class).
         add_filter('loopress_push_resources', static fn(array $resources): array => $resources + ['app:push' => ['label' => 'Single-page apps', 'routes' => ['/apps']]]);
 
+        add_filter('loopress_notifications', function (array $items): array {
+            foreach ($this->diagnostics->getDiagnostics()['issues'] as $issue) {
+                $items[] = ['id' => 'apps-' . $issue['code'], 'status' => 'warning', 'label' => $issue['message']];
+            }
+
+            return $items;
+        });
         add_action('rest_api_init', function (): void {
             $this->controller->register_routes();
         });

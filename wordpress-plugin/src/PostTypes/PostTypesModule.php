@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\PostTypes;
 
 use Loopress\Contract\Module;
+use Loopress\Shared\Narrow;
 use Loopress\PostTypes\Service\PostMetaService;
 use Loopress\PostTypes\Service\PostTypeService;
 use Loopress\PostTypes\Service\RoleService;
@@ -54,6 +55,32 @@ final readonly class PostTypesModule implements Module
             $this->roles->registerOn(wp_roles());
         }
         add_filter('pre_update_option', [$this->roles, 'keepOutOfDatabase'], 10, 2);
+        add_filter('loopress_notifications', /** @param list<array<string, string>> $items */ function (array $items): array {
+            $skipped = [];
+            foreach ([
+                __('Post type', 'loopress') => $this->postTypes,
+                __('Taxonomy', 'loopress')  => $this->taxonomies,
+                __('Meta key', 'loopress')  => $this->postMeta,
+                __('Role', 'loopress')      => $this->roles,
+            ] as $kind => $service) {
+                foreach ($service->registered() as $item) {
+                    $row = Narrow::map($item);
+                    if (($row['conflict'] ?? false) === true) {
+                        $skipped[] = $kind . ' ' . Narrow::string($row['slug'] ?? $row['key'] ?? null, '');
+                    }
+                }
+            }
+            if ($skipped !== []) {
+                $items[] = [
+                    'id'     => 'declarations-skipped',
+                    'status' => 'warning',
+                    /* translators: %s: the skipped declarations, e.g. "Post type book, Role editor". */
+                    'label'  => sprintf(__('Loopress declarations skipped: %s', 'loopress'), implode(', ', $skipped)),
+                ];
+            }
+
+            return $items;
+        });
         // One controller per service, told its route and label: built here, not by the container.
         add_action('rest_api_init', function (): void {
             (new DeclaredTypesController($this->postTypes, 'post-types', 'Post type'))->register_routes();
