@@ -37,6 +37,7 @@ function deriveFullOnlyFeatures(root) {
 const FLAVORS = {
   light: {
     zipName: 'loopress-light',
+    productName: 'Loopress Light',
     textDomain: 'loopress-light',
     readmeSource: 'flavors/light/readme.txt',
     frontendEntry: 'frontend/light/index.tsx',
@@ -52,6 +53,7 @@ const FLAVORS = {
   },
   full: {
     zipName: 'loopress-full',
+    productName: 'Loopress Full',
     textDomain: 'loopress-full',
     readmeSource: 'readme.txt',
     frontendEntry: 'frontend/full/index.tsx',
@@ -67,13 +69,19 @@ function escapeRegExp(s) {
 }
 
 // The source says it runs from the repo, every packaged zip must say it doesn't: a missing
-// line throws instead of shipping a release that stops its usage ping and shows "dev".
+// line throws instead of shipping a release that stops its usage ping and shows "dev", or one
+// that wp-admin lists as "Loopress Dev".
 const SOURCE_CHECKOUT_LINE = "define('LOOPRESS_SOURCE_CHECKOUT', true);"
-function stampRelease(entry) {
-  if (!entry.includes(SOURCE_CHECKOUT_LINE)) {
-    throw new Error(`Could not find ${SOURCE_CHECKOUT_LINE} in loopress.php`)
+const SOURCE_NAME_LINE = 'Plugin Name: Loopress Dev'
+function stampRelease(entry, productName) {
+  for (const line of [SOURCE_CHECKOUT_LINE, SOURCE_NAME_LINE]) {
+    if (!entry.includes(line)) {
+      throw new Error(`Could not find ${line} in loopress.php`)
+    }
   }
-  return entry.replace(SOURCE_CHECKOUT_LINE, "define('LOOPRESS_SOURCE_CHECKOUT', false);")
+  return entry
+    .replace(SOURCE_CHECKOUT_LINE, "define('LOOPRESS_SOURCE_CHECKOUT', false);")
+    .replace(SOURCE_NAME_LINE, `Plugin Name: ${productName}`)
 }
 
 // PHP-Scoper prefixes the bundled vendor/ (step 5a). A build-time tool only, nothing of it ships:
@@ -213,7 +221,6 @@ if (require.main === module) {
     // Keep the code between the markers, drop only the marker comment lines themselves.
     entry = entry.replace(new RegExp(`[ \\t]*${escapeRegExp(START)}\\n`, 'g'), '')
     entry = entry.replace(new RegExp(`[ \\t]*${escapeRegExp(END)}\\n`, 'g'), '')
-    entry = entry.replace('Plugin Name: Loopress Light', 'Plugin Name: Loopress Full')
     // Full's own description, the source header describes Light.
     entry = entry.replace(
       /^ \* Description:.*$/m,
@@ -225,7 +232,7 @@ if (require.main === module) {
   entry = entry.replace('Text Domain: loopress', `Text Domain: ${flavor.textDomain}`)
   entry = rewriteTextDomain(entry, flavor.textDomain)
 
-  fs.writeFileSync(path.join(stageDir, 'loopress.php'), stampRelease(entry))
+  fs.writeFileSync(path.join(stageDir, 'loopress.php'), stampRelease(entry, flavor.productName))
 
   // 3. uninstall.php: full-edition only, it cleans up wp-content/loopress/ which only
   // that edition ever creates.
