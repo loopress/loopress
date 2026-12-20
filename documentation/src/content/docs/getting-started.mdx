@@ -1,11 +1,11 @@
 ---
 title: Getting Started
-description: Install the CLI and connect it to your WordPress site, then take over an existing site (the default) or start from a fresh one and run your first sync.
+description: Install the CLI and connect it to your WordPress site, then take over an existing site (the default) or start from a fresh one and make your first pull and push.
 ---
 
 import SetupVideo from '../../components/SetupVideo.astro';
 
-Loopress has two parts: a [WordPress plugin](/wordpress-plugin/) and a CLI, `lps`. The CLI version-controls your site's code and configuration as files in Git, and syncs them with any WordPress environment through the plugin's REST API. The plugin must be active on the site, `lps project config` installs it for you if it's missing.
+Loopress has two parts: a [WordPress plugin](/wordpress-plugin/) and a CLI, `lps`. The CLI version-controls your site's code and configuration as files in Git, and moves them to and from any WordPress environment through the plugin's REST API. The plugin must be active on the site, `lps project config` installs it for you if it's missing.
 
 There are two ways in: take over a site that already exists, which is the usual case and the recommended path, or start from a fresh site. Both share the install and connect steps below, then split at step 3.
 
@@ -17,7 +17,7 @@ There are two ways in: take over a site that already exists, which is the usual 
 
 Configuration works with either plugin edition. Everything that deploys or installs code (hooks, REST routes, snippets, pages, patterns, templates, dynamic blocks, apps, plugin and theme pushes, Composer) needs Loopress Full. Both are free, see the [comparison](/wordpress-plugin/#feature-comparison).
 
-Here's the whole setup, from installing the CLI to the first sync:
+Here's the whole setup, from installing the CLI to the first push:
 
 <SetupVideo />
 
@@ -69,7 +69,7 @@ lps init
 
 Run it at the root of your repository. It writes [`loopress.json`](/loopress-json/), which ties the repository to the project you just configured and says where each kind of file lives. See [`lps init`](/cli/init/) for the prompts.
 
-##### 3b. Run your first sync
+##### 3b. Your first pull and push
 
 The site's tagline makes a small first example: every WordPress site has one, and the result is easy to check. Options are tracked one by one, so start tracking it:
 

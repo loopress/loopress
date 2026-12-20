@@ -96,7 +96,11 @@ export const alternatives: Alternative[] = [
         "Deploy the theme, then run wp acf json sync on each site (ACF 6.8+, WP-CLI on the server). Older ACF, or no shell: click Sync in each site's admin",
         "lps acf push --env production, over the REST API",
       ],
-      ["Content touched", "No", "No: posts, orders and users are never pushed"],
+      [
+        "Content touched",
+        "No",
+        "No: a push writes configuration and code, never posts, orders or users",
+      ],
       [
         "Changes made in wp-admin",
         "Written to the JSON file of the site they were made on",
@@ -248,6 +252,7 @@ export const alternatives: Alternative[] = [
     intro: [
       "WP Migrate is the tool many WordPress developers reach for to move a database between local, staging and production, with URLs rewritten on the way. It is very good at pulling production down. Pushing up is where it hurts: a plugin's settings, a menu or a field group live in shared tables, so moving them means moving the tables, and whatever changed on production in the meantime goes with them.",
       "If you are looking for a WP Migrate alternative for that upward direction, Loopress moves configuration as files instead of tables. You pull the options, menus or field groups you care about into Git, review the diff, and push only those to production. Run lps diff first and you see, file by file, what the push would change on the site. Content keeps flowing the other way.",
+      "Coming from WP-CFM, WP Migrate or your host, the verbs move: WP-CFM's push is Loopress's pull (settings out to files) and its pull is Loopress's push. WP Migrate's pull of a production database is lps content copy, which replaces local posts, pages, public custom post types and terms, and also applies the source's plugins, theme and tracked configuration locally. A host's push to live is the same commit pushed to production with lps push --env production, which sends the files in your working tree, so check out the intended commit and keep the tree clean first. In every other WordPress tool, push moves a database. In Loopress, a push writes configuration and code, never posts, orders or users.",
     ],
     rows: [
       [
@@ -433,7 +438,11 @@ $ lps option push --env production`,
         "Usually Trellis, which needs SSH and control of the server",
         "lps push over the REST API, no SSH",
       ],
-      ["Content touched", "No", "No: posts, orders and users are never pushed"],
+      [
+        "Content touched",
+        "No",
+        "No: a push writes configuration and code, never posts, orders or users",
+      ],
       [
         "Project layout",
         "Its own: core in web/wp, code in web/app, settings in .env",
@@ -532,7 +541,7 @@ $ lps option push --env production`,
       },
       {
         q: "Does Loopress version posts and pages?",
-        a: "Not the content editors write: posts, media and pages edited in wp-admin stay in WordPress, and a push never writes them. With Loopress Full, theme childs and hand-written static pages can live in Git, and a page pushed that way is no longer edited in wp-admin.",
+        a: "Not the content editors write: posts, media and pages edited in wp-admin stay in WordPress, and a push never writes them. With Loopress Full, theme childs and hand-written pages can live in Git, and a page pushed that way is no longer edited in wp-admin.",
       },
       {
         q: "How do I undo a change with Loopress?",
@@ -557,12 +566,13 @@ $ lps option push --env production`,
     name: "WP-CFM",
     kind: "closed on WordPress.org",
     heading: "A WP-CFM alternative: your options in Git, over the REST API.",
-    seoTitle: "WP-CFM Alternative After Its Closure - Loopress",
-    lede: "WP-CFM was closed on WordPress.org in January 2026. Loopress keeps options as files in Git, reviewed in a PR, and adds ACF, menus and code.",
+    seoTitle: "WP-CFM Alternative: Configuration Management in Git - Loopress",
+    lede: "WP-CFM, the configuration management plugin, was closed on WordPress.org in 2026. Loopress keeps options as files in Git, reviewed in a PR, plus ACF, menus and code.",
     intro: [
       "WP-CFM copied database configuration to and from the filesystem: you chose a bundle of settings, it wrote one file per bundle, and you committed those files. Its directory page is closed permanently, the last release listed is 1.7.10, so a new site can't install it from wp-admin anymore. If you searched for a WP-CFM alternative, you probably still want the same thing: settings as files, reviewed in a pull request.",
       "Loopress keeps that. Each option you track is a JSON file in your project, committed and reviewed like code. What changes is the transport. WP-CFM runs on the site itself, so moving a bundle means deploying the files to the server by other means (Git, rsync, your host) and then pulling them in on that site. Loopress talks to each site over the REST API from your machine or from CI: lps option push sends the files, with no deploy of the files first. It also covers what WP-CFM did not: ACF field groups, menus, post types, roles, theme styles and, with Full, hooks and code.",
       "One thing to know before you start: the words go the other way. In WP-CFM, push exports the database settings to the filesystem and pull imports the files into the database. In Loopress, pull brings a site's configuration into your files and push sends your files to the site. Migrating, read every command with that in mind.",
+      "Coming from WP-CFM, WP Migrate or your host, the verbs move: WP-CFM's push is Loopress's pull (settings out to files) and its pull is Loopress's push. WP Migrate's pull of a production database is lps content copy, which replaces local posts, pages, public custom post types and terms, and also applies the source's plugins, theme and tracked configuration locally. A host's push to live is the same commit pushed to production with lps push --env production, which sends the files in your working tree, so check out the intended commit and keep the tree clean first. In every other WordPress tool, push moves a database. In Loopress, a push writes configuration and code, never posts, orders or users.",
       "There is no import command for a WP-CFM bundle. Migrating is manual and short: open each bundle file, list the option names in it, run lps option add <name> for each one on the site that has the right values, then commit the files in options/. Option values are copied as is, so check that none embeds a post, term or user id before you push it to another environment. WP-CFM's other data types are covered unevenly, see the table.",
     ],
     rows: [
@@ -584,7 +594,7 @@ $ lps option push --env production`,
       [
         "Content touched",
         "Taxonomy terms are part of its data",
-        "No: posts, terms and users are never pushed. lps taxonomy push registers a taxonomy and never touches its terms",
+        "No: a push writes configuration and code, never posts, terms or users. lps taxonomy push registers a taxonomy and never touches its terms",
       ],
       [
         "Multisite",
@@ -651,6 +661,7 @@ $ lps option push --env production`,
     ],
     docs: [
       ["Options in Git", `${docs}/options/`],
+      ["lps content copy", `${docs}/workflow/#lps-content-copy`],
       ["Rollback and snapshots", `${docs}/rollback/`],
     ],
     recipe: [

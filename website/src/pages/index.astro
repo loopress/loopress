@@ -15,7 +15,7 @@ export const prerender = true;
 
 const title = "Loopress: Git Workflow for WordPress Config and Code";
 const description =
-  "Put a WordPress site's field groups, menus, options, hooks and plugin versions in Git, review them in a PR, push them over the REST API. Free, open source.";
+  "Put a WordPress site's field groups, menus, options, hooks and plugin versions in Git, review them in a PR, deploy them over the REST API. Free, open source.";
 const install = "npm i -g @loopress/cli";
 const hexLabel =
   "The Loopress hexagon as a loop. The dark side is your repo, with Build and Review. The cyan side is your live site. Ship crosses from repo to site at the top, Pull back crosses from site to repo at the bottom.";
@@ -86,7 +86,7 @@ const tracked = [
 
 // Each answer is one line and a link, written to be quoted on its own.
 const beforeYouInstall = [
-  { q: "Will it touch my content?", a: "Posts, orders and users are never pushed.", href: "/faq#does-it-touch-my-content", link: "FAQ" },
+  { q: "Will it touch my content?", a: "A push writes configuration and code, never posts, orders or users.", href: "/faq#does-it-touch-my-content", link: "FAQ" },
   { q: "Do I need to change hosts or restructure the site?", a: "No: WordPress 6.2+, PHP 8.2+, the REST API, no SSH.", href: "/faq#which-sites-does-it-work-with", link: "Which sites does it work with?" },
   { q: "I already use ACF Local JSON, WP Migrate or Bedrock.", a: "See what each one does, and what Loopress doesn't.", href: "/vs", link: "Compare" },
   { q: "Is it ready?", a: "Alpha: it runs real sites, things still change between releases.", href: "/changelog", link: "Changelog" },
@@ -372,7 +372,7 @@ $ lps theme pull --env production`,
           <p class="lede">
             Model your content types, write hooks and APIs in modern PHP, review every change in a
             PR and ship it to every environment of the site you already run. When the live site changes, pull it back and go
-            around again. Posts, orders and users are never pushed.
+            around again. A push writes configuration and code, never posts, orders or users.
           </p>
           <div class="ctas">
             <button type="button" class="chip" data-copy={install} aria-label={`Copy ${install}`}>
@@ -420,7 +420,7 @@ $ lps theme pull --env production`,
             <div><dt>your repo</dt><dd class="mono">config + code</dd></div>
             <div><dt class="site">your live site</dt><dd class="mono">wp-admin edits happen here</dd></div>
           </dl>
-          <figcaption class="aside hex-cap">posts, orders and users are never pushed</figcaption>
+          <figcaption class="aside hex-cap">a push writes configuration and code, never posts, orders or users</figcaption>
         </figure>
       </section>
 
@@ -430,7 +430,7 @@ $ lps theme pull --env production`,
           <h2 class="max-w-3xl">Everything but the content, in Git.</h2>
           <p class="mt-5 max-w-2xl text-lg leading-relaxed">
             Your repo holds how the site is built and behaves: configuration, code and the static
-            pages you write as files. Posts, orders and users stay on the site and are never pushed.
+            pages you write as files. Posts, orders and users stay on the site: a push writes configuration and code only.
           </p>
           <div class="scope-grid">
             <pre class="tree"><span class="dim">$ tree client-site</span>{"\n"}client-site/{"\n"}{tree.map(([line, comment, kind]) => (

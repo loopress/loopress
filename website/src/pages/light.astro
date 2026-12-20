@@ -41,7 +41,7 @@ const breadcrumbs = [
 ];
 ---
 
-<DocPage title="Loopress Light: Put Your WordPress Config in Git" description="Loopress Light is the free WordPress.org plugin. The CLI turns your site's configuration into files you keep in Git, review, and push to any environment." kicker="loopress light · from wordpress.org" heading="You installed Light. Here's the other half." lede="Light is the plugin. The workflow lives in the CLI: it turns your site's configuration into files you keep in Git, review, and push to any environment." structuredData={structuredData} breadcrumbs={breadcrumbs}>
+<DocPage title="Loopress Light: WordPress Configuration Management in Git" description="Loopress Light is the free WordPress.org plugin, configuration in Git. The CLI turns your site's configuration into files you keep in Git, review and push." kicker="loopress light · from wordpress.org" heading="You installed Light. Here's the other half." lede="Light is the plugin. The workflow lives in the CLI: it turns your site's configuration into files you keep in Git, review, and push to any environment." structuredData={structuredData} breadcrumbs={breadcrumbs}>
   <h2>What Light puts in Git</h2>
   <table class="synced">
     <tbody>
@@ -65,7 +65,7 @@ $ lps pull               # your site's configuration, as files</pre>
   <p>
     Commit the files. Change a field group locally, open a PR, run <code>lps diff --env staging</code>
     to see what would change, then <code>lps push</code>. When someone edits a menu in wp-admin,
-    <code>lps pull</code> brings it back into the repo. Posts, orders and users are never pushed.
+    <code>lps pull</code> brings it back into the repo. A push writes configuration (and code, with Full), never posts, orders or users.
   </p>
 
   <h2>When you want Full</h2>
