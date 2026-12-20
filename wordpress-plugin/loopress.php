@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Loopress Dev
  * Description: Push and pull ACF field groups, forms, menus, post types, taxonomies, roles and options with the Loopress CLI and keep them in Git.
- * Version: 2026.24.0
+ * Version: 2026.25.0
  * Requires PHP: 8.2
  * Author: jean-smaug
  * Text Domain: loopress

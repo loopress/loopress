@@ -1,5 +1,43 @@
 # @loopress/mcp
 
+## 0.41.0
+
+### Minor Changes
+
+- 0660616: Removed `lps promote` and the `promote` MCP tool. It pulled one environment into your working tree and pushed it to another with no commit in between, so what reached the target was what the source held, not what is in Git. Pull, review, commit, then push instead: `lps pull --env staging`, `git add -A`, `git commit`, `lps push --env production`.
+
+### Patch Changes
+
+- 16c5b8e: Help texts and messages use the project's words: "page" instead of "static page", "Environment by name" for `--env`, "outside change check" instead of "drift check". The CLI reads the new `changedOutside` field of the plugin's push log and falls back to `drift`.
+- Updated dependencies [dcd58d5]
+- Updated dependencies [793d91a]
+- Updated dependencies [b92026a]
+- Updated dependencies [89cad9d]
+- Updated dependencies [fa6f782]
+- Updated dependencies [d370717]
+- Updated dependencies [116410b]
+- Updated dependencies [0fc56b3]
+- Updated dependencies [0bf7bab]
+- Updated dependencies [975b439]
+- Updated dependencies [2aa2a51]
+- Updated dependencies [9c5558c]
+- Updated dependencies [064db47]
+- Updated dependencies [b201405]
+- Updated dependencies [c3db612]
+- Updated dependencies [e9fe4ee]
+- Updated dependencies [f478569]
+- Updated dependencies [4eb70e1]
+- Updated dependencies [bb381bd]
+- Updated dependencies [0660616]
+- Updated dependencies [16c5b8e]
+- Updated dependencies [3001ee7]
+- Updated dependencies [549da1a]
+- Updated dependencies [06abd6b]
+- Updated dependencies [b627ca0]
+- Updated dependencies [7a2c4eb]
+- Updated dependencies [d749ec8]
+  - @loopress/cli@0.41.0
+
 ## 0.40.0
 
 ### Minor Changes

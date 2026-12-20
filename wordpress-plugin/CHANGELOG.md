@@ -1,5 +1,24 @@
 # @loopress/wordpress-plugin
 
+## 2026.25.0
+
+### Minor Changes
+
+- c07514d: Prepares the move to PHP 8.3. A site still on PHP 8.2 now sees a warning on the Loopress admin page: from its first release of January 2027, the plugin needs PHP 8.3 or newer, since PHP 8.2 gets no security fixes after December 31, 2026. Nothing changes on such a site until then. From that release on, it keeps the version installed and stops receiving updates until it moves to PHP 8.3: Loopress Full now tells WordPress the minimum PHP of each release, so WordPress does not offer or auto-install a release the server cannot run, Loopress Full refuses to download one whatever starts the update, its admin page asks for a PHP upgrade instead of offering it, and a release whose minimum cannot be read is not offered. `loopress.php` declares `Requires PHP`, and below that version the plugin stays inactive with an admin notice instead of a fatal error.
+- 1762c7b: Admin UI polish: the "Loopress only" switch sits at the right of the section title with the description below at full width, the tab menu keeps its size when a tab is selected and has some padding, and security advisories are grouped in one block by package.
+   A badge in the admin bar and the sidebar menu counts what needs a look (a PHP version below the next minimum, a resource changed outside the CLI, pushed files that failed to load, skipped declarations, Composer and apps diagnostics, security advisories and abandoned packages, and the consent questions), coloured by the most serious kind, with the detail by kind in the admin bar dropdown. The security audit is cached for 15 minutes. Errors and drifts in the dropdown show the CLI command that fixes them from the repo (`lps hook push`, `lps route push`, `lps composer push`, `lps diff`), one click copies it.
+- 16c5b8e: The push log (`loopress/v1/pushes`) reports whether a resource changed outside Loopress as `changedOutside`. The old `drift` field is still sent for this release and will be removed in the next one. The push log labels "Post types" and "Theme styles" become "Custom post types" and "Global Styles".
+
+### Patch Changes
+
+- 74acaf9: The notice on a screen whose settings were pushed no longer says changes are overwritten by the next push, which was not true. It now says the developer deploys those settings from the site's code, and that a change made there is shown to them at their next deployment, which stops until they decide to keep it or replace it (an item deleted there is recreated by the next deployment).
+- f82e5d6: A site that runs Loopress from a source checkout (a dev site linked to the repo) is no longer offered plugin updates, and refuses a Loopress release if one is installed anyway. WordPress deletes the old plugin folder after an update, and that delete follows the link: it wiped the checkout, uncommitted work included.
+- 975b439: `lps option list` guesses more option sources: it scans every installed plugin, active or not (an active one wins a name both hold), and the site's own code under `wp-content/loopress/` (shown as `wp-content/loopress`), reads names a plugin builds with a dot (LiteSpeed Cache's `'litespeed.' . $name`), learns a prefix held by three quarters of its options even when add-ons share it (EDD's `wpdb_edd_*` tables), and picks the longest matching plugin folder name. A plugin's folder name now counts only when its code holds an option of that group, a `%d` placeholder or an ID variable only fits a number, a few more WordPress core options are recognized, and options whose prefix several plugins merely mention (a deleted plugin's) are left blank instead of attributed to one of them.
+- 38b4b24: Internal layout of the plugin's PHP code: a feature keeps its files at its root unless several of one kind share a folder, the code both editions use moves to `src/Shared/`, and the guessing of which plugin owns an option moves out of `OptionsService` into its own class. No behavior change.
+- caddd74: Internal cleanup, no behavior change: every module now gets its dependencies from the plugin's container, every feature (Light included) is plugged in through its own `Feature.php`, and code comments no longer refer to past issue numbers.
+- af3d4dc: The admin screens use the Loopress vocabulary: "Unchanged" instead of "In sync" and "Changed outside Loopress" on the Overview, "pushed" instead of "deployed" for apps, "coded pages", "environment token" on the Settings tab, and no more "sync" in the plugin description.
+- b627ca0: The namespace help text and the conflict error name `route.namespace` and the `routes/` folder, not `api.namespace` and `api/`.
+
 ## 2026.24.0
 
 ### Minor Changes
