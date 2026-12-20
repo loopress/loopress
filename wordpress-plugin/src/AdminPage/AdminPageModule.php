@@ -147,6 +147,7 @@ final readonly class AdminPageModule implements Module
             'loopress-badge',
             // Logo, text and badge on one centre line, in the bar and in the sidebar.
             '#wp-admin-bar-loopress>.ab-item,#toplevel_page_loopress .wp-menu-name{display:flex!important;align-items:center}'
+            . '#toplevel_page_loopress .wp-menu-name{white-space:nowrap}'
             . '.loopress-badge{flex:none}'
             . '.loopress-badge.is-loading{background:transparent!important}'
             . '.loopress-badge.is-loading::after{content:"";display:block;width:10px;height:10px;margin:4px 0;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:loopress-spin .8s linear infinite}'
