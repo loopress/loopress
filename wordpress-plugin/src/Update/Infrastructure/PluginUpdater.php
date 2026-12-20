@@ -22,8 +22,8 @@ use WP_Error;
  */
 final readonly class PluginUpdater
 {
-    private const PLUGIN_URI = 'https://github.com/loopress/loopress';
-    private const HOMEPAGE = 'https://loopress.dev';
+    private const string PLUGIN_URI = 'https://github.com/loopress/loopress';
+    private const string HOMEPAGE = 'https://loopress.dev';
 
     /** @psalm-api built by the DI container */
     public function __construct(

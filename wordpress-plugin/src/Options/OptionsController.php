@@ -26,7 +26,7 @@ final class OptionsController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
-    private const STATUSES = [
+    private const array STATUSES = [
         ReservedOptionNameException::class        => 409,
         ProtectedOptionException::class           => 403,
         UnsupportedOptionValueException::class    => 422,

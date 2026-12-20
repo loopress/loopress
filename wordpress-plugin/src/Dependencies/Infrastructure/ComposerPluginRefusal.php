@@ -18,7 +18,7 @@ use React\Promise\PromiseInterface;
  */
 final class ComposerPluginRefusal extends LibraryInstaller
 {
-    public const ALLOWED = ['composer/installers'];
+    public const array ALLOWED = ['composer/installers'];
 
     public function supports(string $packageType): bool
     {

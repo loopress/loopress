@@ -11,10 +11,10 @@ namespace Loopress\TempAdmin;
  */
 final class TempAdminSweeper
 {
-    public const CRON_HOOK = 'loopress_sweep_temp_admins';
+    public const string CRON_HOOK = 'loopress_sweep_temp_admins';
 
-    private const PREFIX       = 'lps-temp-';
-    private const EMAIL_DOMAIN = '@lps-temp.invalid';
+    private const string PREFIX       = 'lps-temp-';
+    private const string EMAIL_DOMAIN = '@lps-temp.invalid';
 
     // An install in progress activates Full, then the CLI deletes its own account seconds
     // later: a fresh account is still in use, deleting it would fail that CLI run's cleanup.

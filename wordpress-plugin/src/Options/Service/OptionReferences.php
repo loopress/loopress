@@ -19,7 +19,7 @@ use Loopress\Shared\PostByPath;
  */
 final class OptionReferences
 {
-    public const ROOT = '.';
+    public const string ROOT = '.';
 
     /** @param array<string, string> $refs */
     public static function toPaths(mixed $value, array $refs): mixed

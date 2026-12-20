@@ -21,21 +21,21 @@ final readonly class BlocksDirectory
 {
     // Fixed names, nothing else is ever written: style.css and view.js are served by the
     // webserver, so a client-chosen name could otherwise land a .php next to them.
-    public const FILES = ['block.json', 'render.php', 'style.css', 'view.js'];
+    public const array FILES = ['block.json', 'render.php', 'style.css', 'view.js'];
 
     // WordPress's own block name segment rule, same as the CLI's BLOCK_SEGMENT.
-    private const SLUG_PATTERN = '/^[a-z][a-z0-9-]{0,63}\z/';
+    private const string SLUG_PATTERN = '/^[a-z][a-z0-9-]{0,63}\z/';
 
     // Same roles as HooksDirectory's two options: load errors are rewritten in full on every
     // request by BlockLoader, runtime errors keep the last render failure per block.
-    public const LOAD_ERRORS_OPTION    = 'loopress_blocks_load_errors';
-    public const RUNTIME_ERRORS_OPTION = 'loopress_blocks_runtime_errors';
+    public const string LOAD_ERRORS_OPTION    = 'loopress_blocks_load_errors';
+    public const string RUNTIME_ERRORS_OPTION = 'loopress_blocks_runtime_errors';
 
     // Prepended to render.php on write, stripped on read: wp-content/ is under the webroot, and
     // a template requested directly over HTTP must not run outside WordPress. A template has no
     // declare() line to anchor FileWriter's guard on, so it goes first, closing its own tag
     // (PHP swallows the newline right after a closing tag, so the template's output is unchanged).
-    public const GUARD = "<?php defined('ABSPATH') || exit; ?>\n";
+    public const string GUARD = "<?php defined('ABSPATH') || exit; ?>\n";
 
     private string $path;
     private Filesystem $filesystem;

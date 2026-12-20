@@ -24,7 +24,7 @@ final class ComposerController
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
-    private const NAMESPACE = 'loopress/v1';
+    private const string NAMESPACE = 'loopress/v1';
 
     // The client composer.lock is advisory (the server resolves composer.json itself, it never
     // installs from this), but sync() still parses it for the drift report, so bound it: a

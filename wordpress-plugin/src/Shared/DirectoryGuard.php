@@ -22,7 +22,7 @@ final class DirectoryGuard
     }
 
     /** First line of every .htaccess Loopress writes: what marks a file as still Loopress-managed. */
-    public const HTACCESS_MARKER = '# Loopress:';
+    public const string HTACCESS_MARKER = '# Loopress:';
 
     /**
      * Writes the .htaccess when it is missing, and rewrites it when Loopress's own content changed

@@ -27,9 +27,9 @@ final readonly class SnapshotsController
     use RequiresManageOptionsCapability;
 
     // A write is one insert and one prune; a lock held longer than this means something is stuck.
-    private const LOCK_TIMEOUT_SECONDS = 10;
+    private const int LOCK_TIMEOUT_SECONDS = 10;
 
-    private const RESOURCE_PATTERN = '^[a-z0-9:_-]{1,64}$';
+    private const string RESOURCE_PATTERN = '^[a-z0-9:_-]{1,64}$';
 
     public function __construct(private SnapshotStore $store) {}
 

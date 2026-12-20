@@ -11,17 +11,17 @@ use Psr\Http\Client\ClientInterface;
 
 class GithubReleaseChecker
 {
-    private const CACHE_TTL = 12 * HOUR_IN_SECONDS;
-    private const CACHE_KEY = 'loopress_full_latest_release';
-    private const RELEASES_URL = 'https://api.github.com/repos/loopress/loopress/releases?per_page=10';
+    private const int CACHE_TTL = 12 * HOUR_IN_SECONDS;
+    private const string CACHE_KEY = 'loopress_full_latest_release';
+    private const string RELEASES_URL = 'https://api.github.com/repos/loopress/loopress/releases?per_page=10';
     // The repo also publishes @loopress/cli releases; only the wordpress-plugin@ tag is ours.
-    private const TAG_PREFIX = 'wordpress-plugin@';
+    private const string TAG_PREFIX = 'wordpress-plugin@';
     // Matches the asset name .github/workflows/release.yml attaches to every
     // wordpress-plugin@ release (see the "Build and zip both plugin editions" step).
-    private const ZIP_ASSET_NAME = 'loopress-full.zip';
+    private const string ZIP_ASSET_NAME = 'loopress-full.zip';
     // The release's own readme.txt, at its tag: the minimum PHP must come from the release,
     // never from the running code, or a release raising it would reach sites too old for it.
-    private const README_URL = 'https://raw.githubusercontent.com/loopress/loopress/%s/wordpress-plugin/readme.txt';
+    private const string README_URL = 'https://raw.githubusercontent.com/loopress/loopress/%s/wordpress-plugin/readme.txt';
 
     /** @var array{version: string, zip_url: ?string, requires_php: string}|null */
     private ?array $releaseCache = null;

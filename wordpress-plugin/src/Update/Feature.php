@@ -23,7 +23,7 @@ use function DI\get;
  */
 final class Feature implements FeatureProvider
 {
-    private const HTTP_CLIENT = 'loopress.update.http_client';
+    private const string HTTP_CLIENT = 'loopress.update.http_client';
 
     /** @return array<string, mixed> */
     public static function definitions(): array

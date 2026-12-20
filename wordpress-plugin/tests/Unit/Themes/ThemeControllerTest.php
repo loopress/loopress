@@ -62,8 +62,8 @@ class ThemeControllerTest extends BrainMonkeyTestCase
         $allowed  = !in_array($stylesheet, $this->notAllowed, true)
             || array_key_exists($stylesheet, (array) ($this->options['allowedthemes'] ?? []));
 
-        return new class($stylesheet, $template, $allowed) {
-            public function __construct(private readonly string $stylesheet, private readonly ?string $template, private readonly bool $allowed) {}
+        return new readonly class($stylesheet, $template, $allowed) {
+            public function __construct(private string $stylesheet, private ?string $template, private bool $allowed) {}
 
             public function is_allowed(): bool
             {

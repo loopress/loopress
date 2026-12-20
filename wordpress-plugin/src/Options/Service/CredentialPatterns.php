@@ -17,7 +17,7 @@ namespace Loopress\Options\Service;
 // ponytail: hand-refreshed copy, re-run the filter against a newer gitleaks.toml when a format is missing.
 final class CredentialPatterns
 {
-    public const RULES = [
+    public const array RULES = [
         '1password-secret-key' => '%\\bA3-[A-Z0-9]{6}-(?:(?:[A-Z0-9]{11})|(?:[A-Z0-9]{6}-[A-Z0-9]{5}))-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}\\b%',
         '1password-service-account-token' => '%ops_eyJ[a-zA-Z0-9+/]{250,}={0,3}%',
         'adobe-client-secret' => '%\\b(p8e-(?i)[a-z0-9]{32})(?:[\\x60\'"\\s;]|\\\\[nr]|$)%',

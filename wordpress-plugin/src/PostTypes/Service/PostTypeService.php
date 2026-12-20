@@ -7,7 +7,7 @@ namespace Loopress\PostTypes\Service;
 // Custom post types declared in `cpt/<slug>.json` (`lps cpt push`), see AbstractDeclaredTypeService.
 class PostTypeService extends AbstractDeclaredTypeService
 {
-    public const OPTION = 'loopress_post_types';
+    public const string OPTION = 'loopress_post_types';
 
     /**
      * Every post type a site owner would recognise as content (Loopress's, public ones, and any

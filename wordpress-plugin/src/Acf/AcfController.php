@@ -21,12 +21,12 @@ final class AcfController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
-    private const ACF_INACTIVE = 'ACF is not active';
+    private const string ACF_INACTIVE = 'ACF is not active';
 
-    private const NAMESPACE = 'loopress/v1';
+    private const string NAMESPACE = 'loopress/v1';
 
     /** URL-friendly slug (used in the route) => ACF's own internal post type constant. */
-    private const TYPE_SLUGS = [
+    private const array TYPE_SLUGS = [
         'field-groups'  => 'acf-field-group',
         'options-pages' => 'acf-ui-options-page',
         'post-types'    => 'acf-post-type',

@@ -17,8 +17,8 @@ final readonly class Filter
     // What a throwing callback does: 'catch' (default) logs and records the error and lets the
     // request go on, 'throw' records it, then rethrows so the request fails instead of
     // skipping what the callback was meant to enforce (see HookLoader).
-    public const CATCH = 'catch';
-    public const THROW = 'throw';
+    public const string CATCH = 'catch';
+    public const string THROW = 'throw';
 
     /** @psalm-api instantiated by reflection, from the attribute */
     public function __construct(

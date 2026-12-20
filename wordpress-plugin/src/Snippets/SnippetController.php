@@ -21,7 +21,7 @@ final class SnippetController
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
-    private const NOT_FOUND = 'Snippet not found';
+    private const string NOT_FOUND = 'Snippet not found';
 
     /**
      * Canonical snippet locations, shared across every supported snippet plugin.
@@ -29,21 +29,21 @@ final class SnippetController
      *
      * @var string[]
      */
-    private const LOCATIONS = ['admin', 'body', 'everywhere', 'footer', 'frontend', 'header', 'once'];
+    private const array LOCATIONS = ['admin', 'body', 'everywhere', 'footer', 'frontend', 'header', 'once'];
 
     // Exception => HTTP status, passed to mapServiceExceptions (\RuntimeException => 500 is its
     // fallback). Reads surface an upstream provider failure as 502; writes add the 400 for an
     // unsupported location; delete only ever distinguishes "no active plugin".
-    private const READ_STATUSES = [
+    private const array READ_STATUSES = [
         NoActiveSnippetPluginException::class  => 409,
         SnippetProviderRequestException::class => 502,
     ];
-    private const WRITE_STATUSES = [
+    private const array WRITE_STATUSES = [
         UnsupportedLocationException::class    => 400,
         NoActiveSnippetPluginException::class  => 409,
         SnippetProviderRequestException::class => 502,
     ];
-    private const DELETE_STATUSES = [NoActiveSnippetPluginException::class => 409];
+    private const array DELETE_STATUSES = [NoActiveSnippetPluginException::class => 409];
 
     public function __construct(private SnippetService $snippetService) {}
 

@@ -19,7 +19,7 @@ abstract class AbstractDeclaredTypeService
     // Set by every write, consumed once on the next `init` (see flushIfNeeded()): rewrite rules
     // must be flushed after the changed type is registered, never during the REST write itself,
     // and never on every request. Shared by post types and taxonomies, one flush covers both.
-    public const FLUSH_OPTION = 'loopress_post_types_flush';
+    public const string FLUSH_OPTION = 'loopress_post_types_flush';
 
     /** @var array<string, object> The object each slug this request registered got, see register(). */
     private array $registered = [];

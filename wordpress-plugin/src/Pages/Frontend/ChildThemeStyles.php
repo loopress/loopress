@@ -14,7 +14,7 @@ use Loopress\Pages\RestApi\ChildThemeController;
  */
 final class ChildThemeStyles
 {
-    public const HANDLE = 'loopress-child-theme';
+    public const string HANDLE = 'loopress-child-theme';
 
     public function register(): void
     {

@@ -22,21 +22,21 @@ class AppsDirectory
 {
     // Mirrors Api's ApiFilesController::FILENAME_PATTERN idea (a slash-separated path of
     // safe segments, no traversal) but for asset paths, so it also carries an extension.
-    private const ASSET_PATH_PATTERN = '#^(?!.*(?:^|/)\.\.?(?:/|$))[A-Za-z0-9_.\-]+(?:/[A-Za-z0-9_.\-]+)*$#';
+    private const string ASSET_PATH_PATTERN = '#^(?!.*(?:^|/)\.\.?(?:/|$))[A-Za-z0-9_.\-]+(?:/[A-Za-z0-9_.\-]+)*$#';
 
     // Static assets a bundler emits. Deliberately excludes .php and every executable-on-the-
     // server extension: a file that lands here is reachable at a public URL and run by the
     // webserver, not by us.
-    private const ALLOWED_EXTENSIONS = [
+    private const array ALLOWED_EXTENSIONS = [
         'js', 'mjs', 'cjs', 'css', 'map', 'json', 'html', 'htm', 'txt', 'xml', 'webmanifest',
         'svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'bmp',
         'woff', 'woff2', 'ttf', 'otf', 'eot',
         'wasm', 'mp3', 'mp4', 'webm', 'ogg', 'pdf', 'csv',
     ];
 
-    private const HTACCESS_FILE = '.htaccess';
+    private const string HTACCESS_FILE = '.htaccess';
 
-    private const APP_NAME_PATTERN = '/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/';
+    private const string APP_NAME_PATTERN = '/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/';
 
     private readonly string $path;
     private readonly Filesystem $filesystem;
@@ -112,7 +112,7 @@ class AppsDirectory
     // from being sniffed into an executable type. A blanket CSP is deliberately NOT set: these
     // are real single-page apps that must run their own JS, so any useful policy is app-specific
     // and belongs in the app's own document, not a directory-wide rule that would break them.
-    private const HTACCESS = <<<'HTACCESS'
+    private const string HTACCESS = <<<'HTACCESS'
         # Loopress: built SPA bundles are static assets. No PHP runs here.
         # Updated by Loopress. To manage this file yourself, remove the line above.
         <IfModule mod_php.c>
@@ -285,7 +285,7 @@ class AppsDirectory
         return true;
     }
 
-    private const APP_HTACCESS = <<<'HTACCESS'
+    private const string APP_HTACCESS = <<<'HTACCESS'
         # Loopress: rewritten on each `lps app push` from "crossOrigin" in loopress.app.json.
         <IfModule mod_headers.c>
         Header unset Cross-Origin-Resource-Policy

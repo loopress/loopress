@@ -13,12 +13,12 @@ use Loopress\Shared\Narrow;
 // declared, never their values (content, like posts).
 final class PostMetaService extends AbstractDeclaredTypeService
 {
-    public const OPTION = 'loopress_post_meta';
+    public const string OPTION = 'loopress_post_meta';
 
-    private const TYPES = ['string', 'boolean', 'integer', 'number', 'array', 'object'];
+    private const array TYPES = ['string', 'boolean', 'integer', 'number', 'array', 'object'];
 
     // Keys WordPress core registers itself, so they read as WordPress, not "theme or plugin".
-    private const CORE_KEYS = ['footnotes', 'wp_pattern_sync_status'];
+    private const array CORE_KEYS = ['footnotes', 'wp_pattern_sync_status'];
 
     /** @var array<string, array<string, array<string, mixed>>> post type => key => what WordPress held right after we registered it. */
     private array $ours = [];

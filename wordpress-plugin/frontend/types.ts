@@ -165,7 +165,7 @@ declare global {
             phpVersion: string;
             // The next minimum PHP, the month its first release ships and the end of security
             // support of the PHP the site runs, formatted for the site's locale (PhpUpgradeBanner).
-            nextPhp?: { version: string; from: string; securityEnd: string };
+            nextPhp?: { version: string; from: string; securityEnd: string } | null;
             pluginVersion: string;
             // Running from the repo, not a release zip: pluginVersion is the stale committed header.
             sourceCheckout: boolean;

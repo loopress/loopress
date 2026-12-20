@@ -4,7 +4,7 @@
  * Plugin Name: Loopress Dev
  * Description: Push and pull ACF field groups, forms, menus, post types, taxonomies, roles and options with the Loopress CLI and keep them in Git.
  * Version: 2026.25.0
- * Requires PHP: 8.2
+ * Requires PHP: 8.3
  * Author: jean-smaug
  * Text Domain: loopress
  * License: GPL-2.0-or-later
@@ -65,10 +65,10 @@ if (defined('LOOPRESS_VERSION')) {
 // plugin's admin page (AdminPageModule) to sites still below it. Guarded: a second edition
 // active on a server below the minimum reaches this line too.
 if (!defined('LOOPRESS_MIN_PHP')) {
-    define('LOOPRESS_MIN_PHP', '8.2');
-    define('LOOPRESS_NEXT_MIN_PHP', '8.3');
-    define('LOOPRESS_NEXT_MIN_PHP_FROM', '2027-01-01');
-    define('LOOPRESS_MIN_PHP_SECURITY_END', '2026-12-31');
+    define('LOOPRESS_MIN_PHP', '8.3');
+    define('LOOPRESS_NEXT_MIN_PHP', '8.4');
+    define('LOOPRESS_NEXT_MIN_PHP_FROM', '2028-01-01');
+    define('LOOPRESS_MIN_PHP_SECURITY_END', '2027-12-31');
 }
 
 // Before the autoloader: below the minimum, the classes may not even parse, so the plugin stands

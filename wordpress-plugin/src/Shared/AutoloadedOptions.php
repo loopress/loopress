@@ -17,9 +17,9 @@ namespace Loopress\Shared;
  */
 final class AutoloadedOptions
 {
-    public const FILTER = 'loopress_autoloaded_options';
+    public const string FILTER = 'loopress_autoloaded_options';
 
-    public const MARKER_OPTION = 'loopress_autoloaded_options';
+    public const string MARKER_OPTION = 'loopress_autoloaded_options';
 
     public static function ensure(): void
     {

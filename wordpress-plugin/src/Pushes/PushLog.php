@@ -25,14 +25,14 @@ use WP_REST_Request;
  */
 class PushLog
 {
-    public const OPTION = 'loopress_push_log';
+    public const string OPTION = 'loopress_push_log';
 
-    private const MAX_ENTRIES = 50;
+    private const int MAX_ENTRIES = 50;
 
     /** Version constants of the plugins behind the fingerprinted routes. */
-    private const VERSION_CONSTANTS = ['loopress' => 'LOOPRESS_VERSION', 'acf' => 'ACF_VERSION', 'wpforms' => 'WPFORMS_VERSION'];
+    private const array VERSION_CONSTANTS = ['loopress' => 'LOOPRESS_VERSION', 'acf' => 'ACF_VERSION', 'wpforms' => 'WPFORMS_VERSION'];
 
-    public const RESOURCES_FILTER = 'loopress_push_resources';
+    public const string RESOURCES_FILTER = 'loopress_push_resources';
 
     /**
      * CLI command id => what to show, which GET routes (under loopress/v1) describe it, and which
@@ -40,7 +40,7 @@ class PushLog
      * cannot fill the log with arbitrary labels. Loopress Full's modules add their own resources
      * through RESOURCES_FILTER, so this shared list never names a Full-only feature.
      */
-    private const RESOURCES = [
+    private const array RESOURCES = [
         'acf:push'         => [
             'label'   => 'ACF',
             'routes'  => ['/acf/field-groups', '/acf/post-types', '/acf/taxonomies', '/acf/options-pages'],

@@ -14,21 +14,21 @@ namespace Loopress\Api;
  */
 final class ApiNamespace
 {
-    public const OPTION = 'loopress_api_namespace';
-    public const DEFAULT = 'loopress-api/v1';
+    public const string OPTION = 'loopress_api_namespace';
+    public const string DEFAULT = 'loopress-api/v1';
     // The namespace before the last change: a route push that fails after moving the namespace
     // puts this one back, which RouteLoader no longer registers at that point.
-    public const PREVIOUS_OPTION = 'loopress_api_namespace_previous';
+    public const string PREVIOUS_OPTION = 'loopress_api_namespace_previous';
 
     // Reserved for Loopress's own management endpoints; pointing developer routes here would
     // silently collide with api-files/sentry/settings.
-    private const RESERVED = 'loopress/v1';
+    private const string RESERVED = 'loopress/v1';
 
     // WordPress core's own namespaces (wp/v2, oembed/1.0, wp-site-health/v1): routes there would
     // replace core endpoints, `GET /wp/v2/posts` turned into a developer route.
-    private const CORE_PREFIXES = ['wp', 'oembed', 'wp-site-health'];
+    private const array CORE_PREFIXES = ['wp', 'oembed', 'wp-site-health'];
 
-    private const PATTERN = '/^[a-z][a-z0-9-]*\/v[0-9]+$/';
+    private const string PATTERN = '/^[a-z][a-z0-9-]*\/v[0-9]+$/';
 
     /** @return non-falsy-string */
     public static function current(): string

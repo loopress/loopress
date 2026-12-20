@@ -19,23 +19,23 @@ abstract class AbstractFilesDirectory
     // and doubles as the 'api'/'hooks' label the loader and controller stamp on log lines,
     // route error strings and the tempnam() prefix. LOAD_ERRORS_OPTION is where the loader
     // records this boot's per-file failures for the controller to read back.
-    /** @var string */
-    public const SUBDIR = '';
-    /** @var string */
-    public const LOAD_ERRORS_OPTION = '';
+    /** @psalm-var string widened: the literal '' would be the type every override must satisfy */
+    public const string SUBDIR = '';
+    /** @psalm-var string widened: the literal '' would be the type every override must satisfy */
+    public const string LOAD_ERRORS_OPTION = '';
 
     // Per-file ceiling. One single-class PHP route/hook file has no business being anywhere
     // near this; the point is that nothing hands token_get_all() / `php -l` / require() an
     // arbitrarily large blob (memory exhaustion is an uncatchable E_ERROR).
     // Enforced at push time (AbstractFilesController) and again at load time
     // (AbstractFileLoader), so a file planted straight on disk, outside the CLI, is bounded too.
-    public const MAX_FILE_BYTES = 512 * 1024;
+    public const int MAX_FILE_BYTES = 512 * 1024;
 
     // Last-resort guard for the whole directory: even with every file under MAX_FILE_BYTES,
     // hundreds of near-limit files would still cumulatively exhaust memory at boot. Generous
     // on purpose. A normal site never approaches it; a directory that does has almost
     // certainly been mass-populated by something other than `lps <resource> push`.
-    public const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
+    public const int MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 
     private readonly string $path;
     private readonly Filesystem $filesystem;

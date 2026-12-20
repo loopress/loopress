@@ -20,14 +20,14 @@ final class ContentController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
-    private const STATUSES = [
+    private const array STATUSES = [
         NotLocalEnvironmentException::class => 403,
         InvalidContentRowException::class   => 400,
     ];
 
-    private const MAX_LIMIT = 500;
+    private const int MAX_LIMIT = 500;
 
-    private const NAMESPACE = 'loopress/v1';
+    private const string NAMESPACE = 'loopress/v1';
 
     public function __construct(private ContentService $service) {}
 

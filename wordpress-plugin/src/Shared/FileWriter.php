@@ -14,8 +14,8 @@ namespace Loopress\Shared;
  */
 final class FileWriter
 {
-    private const DECLARE_PATTERN = '/declare\s*\(\s*strict_types\s*=\s*1\s*\)\s*;/';
-    private const GUARD = "\nif (!defined('ABSPATH')) {\n    exit;\n}\n";
+    private const string DECLARE_PATTERN = '/declare\s*\(\s*strict_types\s*=\s*1\s*\)\s*;/';
+    private const string GUARD = "\nif (!defined('ABSPATH')) {\n    exit;\n}\n";
 
     // A semicolon-form namespace declaration (`namespace Foo\Bar;`) must be the very first
     // statement in the file after declare(), or PHP fatals with "namespace declaration
@@ -23,7 +23,7 @@ final class FileWriter
     // comments may sit between the two). `\G` anchors to the offset withGuard() passes in,
     // so this only matches a namespace declaration immediately following declare(), never one
     // reached by skipping over unrelated code.
-    private const NAMESPACE_PATTERN = '/\G(?:\s+|\/\/[^\n]*\n|\/\*.*?\*\/)*namespace\s+[A-Za-z_]\w*(?:\\\\[A-Za-z_]\w*)*\s*;/s';
+    private const string NAMESPACE_PATTERN = '/\G(?:\s+|\/\/[^\n]*\n|\/\*.*?\*\/)*namespace\s+[A-Za-z_]\w*(?:\\\\[A-Za-z_]\w*)*\s*;/s';
 
     public static function withGuard(string $code): string
     {

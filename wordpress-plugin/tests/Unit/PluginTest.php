@@ -14,7 +14,7 @@ class PluginTest extends BrainMonkeyTestCase
     use CapturesRoutes;
     use RecordsHooks;
 
-    private const FULL_FEATURES = ['Sentry', 'Dependencies', 'Update', 'Api', 'Hooks', 'Blocks', 'Apps', 'Settings', 'Pages', 'TempAdmin', 'SiteReport'];
+    private const array FULL_FEATURES = ['Sentry', 'Dependencies', 'Update', 'Api', 'Hooks', 'Blocks', 'Apps', 'Settings', 'Pages', 'TempAdmin', 'SiteReport'];
 
     protected function setUp(): void
     {

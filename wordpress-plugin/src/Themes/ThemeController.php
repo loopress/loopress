@@ -22,7 +22,7 @@ final class ThemeController
     use RequiresCodeCapability;
 
     // Pages\RestApi\ChildThemeController::SUFFIX, repeated: Pages is Full only, this class ships in Light too.
-    private const CHILD_SUFFIX = '-loopress';
+    private const string CHILD_SUFFIX = '-loopress';
 
     public function register_routes(): void
     {

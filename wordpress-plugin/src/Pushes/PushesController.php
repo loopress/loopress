@@ -19,7 +19,7 @@ final readonly class PushesController
 
     // Recording is one option read and write plus a few list reads; a lock held longer than this
     // means something is stuck, better a clear 503 than a request hanging (see PagesController).
-    private const LOCK_TIMEOUT_SECONDS = 10;
+    private const int LOCK_TIMEOUT_SECONDS = 10;
 
     public function __construct(private PushLog $log) {}
 

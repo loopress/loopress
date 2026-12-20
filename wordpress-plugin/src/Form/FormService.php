@@ -17,7 +17,7 @@ class FormService extends AbstractSingleProviderService
     // cli/src/lib/resource-state.ts, which excludes these same keys from `form diff` for the
     // identical reason). Left out of the revision hash below: including them would turn a bare
     // re-save that changed nothing else into a false "stale" failure.
-    private const VOLATILE_KEYS = ['modified', 'modified_gmt'];
+    private const array VOLATILE_KEYS = ['modified', 'modified_gmt'];
 
     public function __construct(FormProvider ...$providers)
     {

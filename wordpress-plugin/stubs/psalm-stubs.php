@@ -19,10 +19,10 @@ define('LOOPRESS_PLUGIN_PATH', '/var/www/html/wp-content/plugins/loopress/');
 define('LOOPRESS_PLUGIN_SLUG', 'loopress');
 define('LOOPRESS_SOURCE_CHECKOUT', is_dir(__DIR__));
 define('LOOPRESS_VERSION', '0.0.0');
-define('LOOPRESS_MIN_PHP', '8.2');
-define('LOOPRESS_NEXT_MIN_PHP', '8.3');
-define('LOOPRESS_NEXT_MIN_PHP_FROM', '2027-01-01');
-define('LOOPRESS_MIN_PHP_SECURITY_END', '2026-12-31');
+define('LOOPRESS_MIN_PHP', '8.3');
+define('LOOPRESS_NEXT_MIN_PHP', '8.4');
+define('LOOPRESS_NEXT_MIN_PHP_FROM', '2028-01-01');
+define('LOOPRESS_MIN_PHP_SECURITY_END', '2027-12-31');
 
 // WordPress functions whose wordpress-stubs return type is a @phpstan-return conditional Psalm
 // can't read, so it falls back to mixed. Redeclared with the same types in Psalm's syntax; a

@@ -13,28 +13,28 @@ use Loopress\Snippets\UnsupportedLocationException;
 
 final class WPCodeSnippetProvider implements SnippetProvider
 {
-    private const POST_TYPE         = 'wpcode';
-    private const META_NOTE         = '_wpcode_note';
-    private const META_AUTO_INSERT  = '_wpcode_auto_insert';
-    private const META_PRIORITY     = '_wpcode_priority';
-    private const META_SHORTCODE_ATTRIBUTES = '_wpcode_shortcode_attributes';
-    private const TYPE_TAXONOMY     = 'wpcode_type';
-    private const LOCATION_TAXONOMY = 'wpcode_location';
-    private const TAXONOMY          = 'wpcode_tags';
+    private const string POST_TYPE         = 'wpcode';
+    private const string META_NOTE         = '_wpcode_note';
+    private const string META_AUTO_INSERT  = '_wpcode_auto_insert';
+    private const string META_PRIORITY     = '_wpcode_priority';
+    private const string META_SHORTCODE_ATTRIBUTES = '_wpcode_shortcode_attributes';
+    private const string TYPE_TAXONOMY     = 'wpcode_type';
+    private const string LOCATION_TAXONOMY = 'wpcode_location';
+    private const string TAXONOMY          = 'wpcode_tags';
 
     /**
      * WPCode's own `wpcode_location` taxonomy term slugs, limited to the free-tier locations
      * supported by this integration (see WPCode_Auto_Insert_Everywhere/Site_Wide upstream).
      * These apply to any snippet type.
      */
-    private const UNIVERSAL_LOCATIONS = [
+    private const array UNIVERSAL_LOCATIONS = [
         'body'   => 'site_wide_body',
         'footer' => 'site_wide_footer',
         'header' => 'site_wide_header',
     ];
 
     /** WPCode terms that only make sense for PHP snippets. */
-    private const PHP_ONLY_LOCATIONS = [
+    private const array PHP_ONLY_LOCATIONS = [
         'admin'      => 'admin_only',
         'everywhere' => 'everywhere',
         'frontend'   => 'frontend_only',
@@ -47,7 +47,7 @@ final class WPCodeSnippetProvider implements SnippetProvider
      * term, so a pull can refuse that snippet instead of silently moving it to the type's default
      * location on the next push.
      */
-    private const LOCATION_TO_CANONICAL = [
+    private const array LOCATION_TO_CANONICAL = [
         'admin_only'       => 'admin',
         'everywhere'       => 'everywhere',
         'frontend_only'    => 'frontend',

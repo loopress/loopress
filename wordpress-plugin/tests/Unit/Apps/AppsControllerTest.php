@@ -36,8 +36,8 @@ class AppsControllerTest extends BrainMonkeyTestCase
         Functions\when('apply_filters')->alias(static fn (string $hook, mixed $value = null): mixed => $value);
     }
 
-    private const HASH_JS  = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-    private const HASH_CSS = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    private const string HASH_JS  = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    private const string HASH_CSS = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
     // base64 is the asset transport encoding these endpoints speak, not obfuscation.
     private function b64(string $raw): string

@@ -309,9 +309,9 @@ class PagesControllerTest extends BrainMonkeyTestCase
     /** @param array<string, string> $templates */
     private static function theme(array $templates, string $directory = '/nonexistent'): object
     {
-        return new class($templates, $directory) {
+        return new readonly class($templates, $directory) {
             /** @param array<string, string> $templates */
-            public function __construct(private readonly array $templates, private readonly string $directory) {}
+            public function __construct(private array $templates, private string $directory) {}
 
             public function exists(): bool
             {

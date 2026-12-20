@@ -20,11 +20,11 @@ use WP_REST_Request;
  */
 final class CodeSnippetsSnippetProvider implements SnippetProvider
 {
-    private const NAMESPACE = 'code-snippets/v1';
-    private const ROUTE     = '/snippets';
+    private const string NAMESPACE = 'code-snippets/v1';
+    private const string ROUTE     = '/snippets';
 
     /** Code Snippets scope slugs that map to a canonical location regardless of type. */
-    private const SCOPE_TO_LOCATION = [
+    private const array SCOPE_TO_LOCATION = [
         'admin'          => 'admin',
         'admin-css'      => 'admin',
         'content'        => 'everywhere',

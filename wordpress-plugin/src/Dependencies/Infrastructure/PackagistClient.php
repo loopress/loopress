@@ -13,7 +13,7 @@ use Psr\Http\Client\ClientInterface;
 
 class PackagistClient
 {
-    private const CACHE_TTL = 5 * MINUTE_IN_SECONDS;
+    private const int CACHE_TTL = 5 * MINUTE_IN_SECONDS;
 
     /** @psalm-api built by the DI container */
     public function __construct(private readonly ClientInterface $httpClient)

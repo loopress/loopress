@@ -19,7 +19,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 
 class AppsModuleTest extends BrainMonkeyTestCase
 {
-    private const SCRIPT_TAG = '<script src="x"></script>';
+    private const string SCRIPT_TAG = '<script src="x"></script>';
 
     use DigsIntoArrays;
     use RecordsHooks;

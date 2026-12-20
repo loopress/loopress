@@ -20,9 +20,9 @@ final class MenuController
     use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
-    private const NAMESPACE = 'loopress/v1';
+    private const string NAMESPACE = 'loopress/v1';
 
-    private const STATUSES = [
+    private const array STATUSES = [
         AmbiguousPostSlugException::class => 409,
         MenuTargetNotFoundException::class => 422,
     ];

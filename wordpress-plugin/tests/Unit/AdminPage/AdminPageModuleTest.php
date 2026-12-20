@@ -149,6 +149,8 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
         Functions\when('get_rest_url')->alias(static fn(?int $blog = null, string $path = ''): string => 'https://site.test/wp-json/' . $path);
         Functions\when('wp_create_nonce')->justReturn('nonce');
         Functions\when('home_url')->justReturn('https://site.test');
+        // Three months before the next minimum's first release: the announcement is on.
+        Functions\when('current_datetime')->justReturn(new \DateTimeImmutable('2027-10-01 UTC'));
         Functions\when('get_option')->justReturn('F j, Y');
         Functions\when('wp_date')->alias(static fn(string $format, int $timestamp, \DateTimeZone $zone): string => (new \DateTimeImmutable('@' . $timestamp))->setTimezone($zone)->format($format));
         Functions\when('apply_filters')->alias(static fn(string $hook, array $value): array => $value + ['composerWritable' => false]);
@@ -174,7 +176,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
         self::assertSame('nonce', $payload['nonce']);
         self::assertSame('2026.1.0', $payload['pluginVersion']);
         // The next minimum PHP and its dates, in UTC whatever the site's timezone.
-        self::assertSame(['version' => '8.3', 'from' => 'January 2027', 'securityEnd' => 'December 31, 2026'], $payload['nextPhp']);
+        self::assertSame(['version' => '8.4', 'from' => 'January 2028', 'securityEnd' => 'December 31, 2027'], $payload['nextPhp']);
         self::assertSame('staging', $payload['environment']);
         // wp_localize_script() turned this into "": the frontend's `=== false` never matched.
         self::assertFalse($payload['composerWritable']);

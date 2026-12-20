@@ -28,19 +28,19 @@ final class PagesController
     // wp_insert_post() runs post_name through sanitize_title(), which trims leading/trailing
     // hyphens and collapses repeated ones, so "-about" or "a--b" would be stored under another
     // slug than the file's and break the file/page identity.
-    private const SLUG_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
+    private const string SLUG_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
 
     // pages/home.html is the site's front page, not a /home/ page: once published, pushing it
     // points Settings > Reading at it, replacing whatever was there (the file is the source).
-    private const FRONT_PAGE_SLUG = 'home';
+    private const string FRONT_PAGE_SLUG = 'home';
 
     // Label passed to the loopress_max_file_bytes / loopress_max_files_total_bytes filters,
     // alongside 'api' and 'hooks', so a site can tune pages separately.
-    private const SIZE_FILTER_SUBJECT = 'pages';
+    private const string SIZE_FILTER_SUBJECT = 'pages';
 
     // One page push is a handful of queries; a lock still held after this long means something
     // is stuck, better a clear 503 than a request hanging until PHP's own time limit.
-    private const LOCK_TIMEOUT_SECONDS = 10;
+    private const int LOCK_TIMEOUT_SECONDS = 10;
 
     public function register_routes(): void
     {

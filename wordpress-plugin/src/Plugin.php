@@ -16,7 +16,7 @@ final class Plugin
      *
      * @var list<class-string<FeatureProvider>>
      */
-    private const LIGHT_FEATURES = [
+    private const array LIGHT_FEATURES = [
         AdminPage\Feature::class,
         Acf\Feature::class,
         Options\Feature::class,
