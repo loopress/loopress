@@ -8,7 +8,9 @@
     function group(items) {
         var groups = {};
         items.forEach(function (item) {
-            (groups[item.status] = groups[item.status] || []).push(item);
+            var list = groups[item.status] || [];
+            groups[item.status] = list;
+            list.push(item);
         });
         return groups;
     }
@@ -21,7 +23,10 @@
     var TINTS = { error: 'rgba(214,54,56,.22)', warning: 'rgba(219,166,23,.22)', info: 'rgba(34,113,177,.28)' };
 
     function fill(count, groups) {
-        var level = groups.error ? 'error' : groups.warning ? 'warning' : count ? 'info' : 'none';
+        var level = 'none';
+        if (groups.error) level = 'error';
+        else if (groups.warning) level = 'warning';
+        else if (count) level = 'info';
         document.querySelectorAll('.loopress-badge').forEach(function (span) {
             span.style.background = COLORS[level][0];
             span.style.color = COLORS[level][1];
