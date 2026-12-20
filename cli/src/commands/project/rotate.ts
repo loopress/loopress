@@ -3,7 +3,7 @@ import {configManager} from '../../config/project-config.manager.js'
 import {LoopressCommand} from '../../core/base.js'
 
 export default class Rotate extends LoopressCommand {
-  static override description = 'Rotate the WordPress application password for the current (or --env) environment'
+  static override description = 'Rotate the application password of the environment'
   static override examples = ['$ lps project rotate', '$ lps project rotate --env staging']
 
   // The rotation above always runs, regardless of age; the background age-check in

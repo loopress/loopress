@@ -12,7 +12,7 @@ export default class Activate extends LoopressCommand {
   }
 
   static override description =
-    'Activate a theme on WordPress, the Loopress child theme by default. A child theme without settings of its own starts from a copy of its parent\'s theme mods and Global Styles. Set "activateChildTheme": true in loopress.json to have `lps theme child push` keep the child active.'
+    'Activate a theme, the Loopress child theme by default'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps theme activate', '$ lps theme activate twentytwentyfive --env staging', '$ lps theme activate --dry-run']

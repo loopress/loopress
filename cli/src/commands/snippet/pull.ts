@@ -34,7 +34,7 @@ export default class Pull extends LoopressCommand {
     path: Args.string({description: 'Path to snippets directory (overrides project config)'}),
   }
 
-  static override description = 'Pull snippets from WordPress into local files'
+  static override description = 'Pull snippets from WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps snippet pull', '$ lps snippet pull ./snippets']
   static override flags = {

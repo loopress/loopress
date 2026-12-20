@@ -40,7 +40,7 @@ type AuditResult = {
 const WPVULN_BASE = 'https://www.wpvulnerability.net/plugin'
 
 export default class Audit extends LoopressCommand {
-  static override description = 'Check the plugins in loopress.json for known vulnerabilities (wpvulnerability.net) and health issues'
+  static override description = 'Check the plugins of loopress.json for known vulnerabilities'
   static override enableJsonFlag = true
   static override examples = ['$ lps plugin audit']
   static override flags = {}

@@ -14,7 +14,7 @@ export default class Rm extends LoopressCommand {
   }
 
   static override description =
-    'Remove one snippet from WordPress, after saving a snapshot that `lps snippet rollback` restores. Its local files are not touched: delete them too, or the next push creates the snippet again.'
+    'Remove a snippet from WordPress (local files kept)'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps snippet rm 12', '$ lps snippet remove 12 --yes']

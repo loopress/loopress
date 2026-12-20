@@ -16,7 +16,7 @@ const IGNORED = /(?:^|[/\\])(?:(?:\.git|node_modules|\.DS_Store)(?:[/\\]|$)|[^/\
 
 export default class Dev extends Command {
   static override description =
-    'Watch project files and push changes to the local WordPress instance as they happen. Always targets the "local" environment, run `lps snippet push` etc. directly for any other environment.'
+    'Watch project files and push changes to the local site'
 
   static override examples = ['$ lps dev', '$ lps dev --only=snippet,api', '$ lps dev --skip=plugin']
   static override flags = {

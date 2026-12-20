@@ -4,6 +4,6 @@ import {pluralize} from '../../utils/pluralize.js'
 
 export default declaredListCommand(
   ROLE_SPEC,
-  'List the user roles on WordPress, where each comes from (Loopress, WordPress, a plugin) and how many users have it. Only Loopress ones are pulled and pushed.',
+  'List user roles on WordPress and where each comes from',
   (count) => pluralize(count, 'user'),
 )

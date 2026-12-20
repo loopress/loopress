@@ -31,7 +31,7 @@ type PushResult = {
 }
 
 export default class ComposerPush extends PushCommand {
-  static override description = 'Push the PHP libraries of composer.json to WordPress and run Composer to resolve and install them. Plugins and themes are declared in loopress.json'
+  static override description = 'Push composer.json to WordPress and install its PHP libraries'
   static override enableJsonFlag = true
   static override examples = ['$ lps composer push', '$ lps composer push --dry-run']
   static override flags = {

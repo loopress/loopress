@@ -17,7 +17,7 @@ export default class Push extends PushCommand {
   }
 
   static override description =
-    "Push the local Global Styles file to the active block theme's Site Editor > Styles on WordPress"
+    "Push Global Styles to WordPress"
 
   static override enableJsonFlag = true
   static override examples = ['$ lps theme style push']

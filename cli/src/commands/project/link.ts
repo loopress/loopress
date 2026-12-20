@@ -55,7 +55,7 @@ function importedType(env: ApiEnvironment): EnvironmentConfig['type'] | undefine
 }
 
 export default class Link extends Command {
-  static override description = 'Make the machine config and Loopress match: bring down the projects and environments the config lacks, send up the ones Loopress lacks'
+  static override description = 'Sync projects and environments between this machine and Loopress'
   static override examples = ['$ lps project link']
   static override flags = {
     ...LoopressCommand.yesFlag,

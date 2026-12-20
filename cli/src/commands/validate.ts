@@ -3,7 +3,7 @@ import {Command} from '@oclif/core'
 import {validateLocal, type ValidateResult} from '../core/validate-local.js'
 
 export default class Validate extends Command {
-  static override description = 'Check local tracked files are well formed and push-ready, without contacting WordPress'
+  static override description = 'Check local files are valid, without contacting WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps validate']
 

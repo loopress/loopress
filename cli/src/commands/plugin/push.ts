@@ -63,7 +63,7 @@ type Source = {
 
 export default class Push extends PushCommand {
   static override description =
-    'Install WordPress.org plugins on WordPress to match loopress.json (active state included), via Composer + WPackagist'
+    'Install the plugins of loopress.json on WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps plugin push', '$ lps plugin push --dry-run', '$ lps plugin push --force --prune']

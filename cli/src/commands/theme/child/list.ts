@@ -5,7 +5,7 @@ import {pluralize} from '../../../utils/pluralize.js'
 type ListResult = Omit<ChildTheme, 'parts' | 'templates'> & {parts: string[]; templates: string[]}
 
 export default class List extends LoopressCommand {
-  static override description = 'Show the Loopress child theme of the active block theme: whether it is active, its templates and parts, and those edited in the Site Editor'
+  static override description = 'Show the Loopress child theme and its templates and parts'
   static override enableJsonFlag = true
   static override examples = ['$ lps theme child list']
 

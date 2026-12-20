@@ -35,7 +35,7 @@ export default class Push extends PushCommand {
   }
 
   static override description =
-    'Push local nav menus and the active theme menu locations to WordPress. Each menu\'s post_type/taxonomy items are resolved by slug on the environment, never by a raw id; an item whose target does not exist there fails the whole menu rather than guessing.'
+    'Push menus and menu locations to WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps menu push']

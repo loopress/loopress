@@ -13,7 +13,7 @@ exports[`command metadata > acf/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in ACF field groups, post types, taxonomies, and options pages between your local files and a WordPress environment, or between two environments",
+  "description": "Compare local ACF field groups, post types, taxonomies and options pages with WordPress",
   "examples": [
     "$ lps acf diff",
     "$ lps acf diff --env staging",
@@ -39,7 +39,7 @@ exports[`command metadata > acf/list.ts 1`] = `
     "scf:list",
   ],
   "args": {},
-  "description": "List ACF field groups, post types, taxonomies, and options pages currently on WordPress",
+  "description": "List ACF field groups, post types, taxonomies and options pages on WordPress",
   "examples": [
     "$ lps acf list",
     "$ lps acf list --type field-groups",
@@ -77,7 +77,7 @@ exports[`command metadata > acf/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull ACF field groups, post types, taxonomies, and options pages from WordPress into local files",
+  "description": "Pull ACF field groups, post types, taxonomies and options pages from WordPress",
   "examples": [
     "$ lps acf pull",
     "$ lps acf pull --type field-groups",
@@ -135,7 +135,7 @@ exports[`command metadata > acf/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local ACF field groups, post types, taxonomies, and options pages to WordPress",
+  "description": "Push ACF field groups, post types, taxonomies and options pages to WordPress",
   "examples": [
     "$ lps acf push",
     "$ lps acf push --type field-groups",
@@ -187,7 +187,7 @@ exports[`command metadata > acf/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore ACF field groups, post types, taxonomies, and options pages to a snapshot taken automatically before an earlier \`lps acf push\`",
+  "description": "Restore ACF to a snapshot taken before a push",
   "examples": [
     "$ lps acf rollback",
     "$ lps acf rollback --list",
@@ -245,7 +245,7 @@ exports[`command metadata > app/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List single-page apps deployed to WordPress",
+  "description": "List single-page apps on WordPress",
   "examples": [
     "$ lps app list",
   ],
@@ -266,7 +266,7 @@ exports[`command metadata > app/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull single-page app bundles from WordPress into local files",
+  "description": "Pull single-page app bundles from WordPress",
   "examples": [
     "$ lps app pull",
   ],
@@ -308,7 +308,7 @@ exports[`command metadata > app/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Build and push single-page app bundles to WordPress. Each app is an \`apps/<name>/\` directory holding a loopress.app.json and a dist/ folder. When the app has a package.json with a \`build\` script, it runs first (use --no-build to skip it). Only files whose content changed are uploaded.",
+  "description": "Build and push single-page apps (apps/<name>/) to WordPress",
   "examples": [
     "$ lps app push",
     "$ lps app push search",
@@ -356,7 +356,7 @@ exports[`command metadata > app/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Remove a single-page app from WordPress: deletes its bundle from wp-content/loopress/apps/ and unregisters the shortcode. Local files are left untouched.",
+  "description": "Remove a single-page app from WordPress (local files kept)",
   "examples": [
     "$ lps app rm search",
   ],
@@ -392,7 +392,7 @@ exports[`command metadata > app/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore the single-page apps to a snapshot taken automatically before an earlier \`lps app push\`: uploads the files of the previous build, then commits it, and removes the apps that push created.",
+  "description": "Restore single-page apps to a snapshot taken before a push",
   "examples": [
     "$ lps app rollback",
     "$ lps app rollback --list",
@@ -457,7 +457,7 @@ exports[`command metadata > block/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in dynamic blocks between your local blocks/ folders and a WordPress environment, or between two environments",
+  "description": "Compare local dynamic blocks with WordPress",
   "examples": [
     "$ lps block diff",
     "$ lps block diff --env staging",
@@ -481,7 +481,7 @@ exports[`command metadata > block/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List the dynamic blocks Loopress registers on WordPress (loopress/<slug>), with their load and render errors",
+  "description": "List the dynamic blocks Loopress registers on WordPress, with their errors",
   "examples": [
     "$ lps block list",
   ],
@@ -502,7 +502,7 @@ exports[`command metadata > block/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull the dynamic blocks Loopress registers on WordPress into blocks/<slug>/ folders",
+  "description": "Pull dynamic blocks from WordPress into blocks/<slug>/",
   "examples": [
     "$ lps block pull",
   ],
@@ -544,7 +544,7 @@ exports[`command metadata > block/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local dynamic blocks (\`blocks/<slug>/\` holding block.json, render.php, and optionally style.css and view.js) to WordPress, registered as loopress/<slug> and placed with \`<!-- wp:loopress/<slug> /-->\`. Each block is replaced as a whole. Create or update only, never deletes a block (use \`lps block rm\`).",
+  "description": "Push dynamic blocks (blocks/<slug>/) to WordPress, never deletes one",
   "examples": [
     "$ lps block push",
     "$ lps block push --dry-run",
@@ -584,7 +584,7 @@ exports[`command metadata > block/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Remove a dynamic block from WordPress. A <!-- wp:loopress/<slug> /--> left in a page or template renders nothing until it is pushed again. Local files are left untouched.",
+  "description": "Remove a dynamic block from WordPress (local files kept)",
   "examples": [
     "$ lps block rm hero",
     "$ lps block rm hero --yes",
@@ -621,7 +621,7 @@ exports[`command metadata > block/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore dynamic blocks to a snapshot taken automatically before an earlier \`lps block push\`",
+  "description": "Restore dynamic blocks to a snapshot taken before a push",
   "examples": [
     "$ lps block rollback",
     "$ lps block rollback --list",
@@ -702,7 +702,7 @@ exports[`command metadata > composer/pull.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Pull composer.json and composer.lock from WordPress into local files. WordPress.org plugins and themes stay out of composer.json: loopress.json owns them (\`lps plugin pull\`)",
+  "description": "Pull composer.json and composer.lock from WordPress",
   "examples": [
     "$ lps composer pull",
     "$ lps composer pull --dry-run",
@@ -731,7 +731,7 @@ exports[`command metadata > composer/push.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Push the PHP libraries of composer.json to WordPress and run Composer to resolve and install them. Plugins and themes are declared in loopress.json",
+  "description": "Push composer.json to WordPress and install its PHP libraries",
   "examples": [
     "$ lps composer push",
     "$ lps composer push --dry-run",
@@ -775,7 +775,7 @@ exports[`command metadata > composer/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore the site's composer.json to a snapshot taken automatically before an earlier \`lps composer push\`, then run Composer on it. A package the push added is uninstalled. A downgrade needs --force: it does not undo database migrations.",
+  "description": "Restore composer.json to a snapshot taken before a push, then run Composer",
   "examples": [
     "$ lps composer rollback",
     "$ lps composer rollback --list",
@@ -848,7 +848,7 @@ exports[`command metadata > content/copy.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Replace the local environment's content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. The site logo and icon follow the content. Media stay served by <from>, users, comments and orders are never copied.",
+  "description": "Replace local content (posts, pages, terms) with the content of <from>, then push the project",
   "examples": [
     "$ lps content copy production",
     "$ lps content copy staging --dry-run",
@@ -892,7 +892,7 @@ exports[`command metadata > cpt/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in custom post types between your local cpt/ files and a WordPress environment, or between two environments",
+  "description": "Compare local custom post types with WordPress",
   "examples": [
     "$ lps cpt diff",
     "$ lps cpt diff --env staging",
@@ -916,7 +916,7 @@ exports[`command metadata > cpt/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List the post types registered on WordPress and where each comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin). Only Loopress ones are pulled and pushed.",
+  "description": "List post types on WordPress and where each comes from",
   "examples": [
     "$ lps cpt list",
   ],
@@ -937,7 +937,7 @@ exports[`command metadata > cpt/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull the custom post types Loopress manages on WordPress into cpt/<slug>.json files. Post types registered by a theme or another plugin are never pulled, see \`lps cpt list\`.",
+  "description": "Pull the custom post types Loopress manages from WordPress",
   "examples": [
     "$ lps cpt pull",
   ],
@@ -979,7 +979,7 @@ exports[`command metadata > cpt/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local custom post types (\`cpt/<slug>.json\`, register_post_type() arguments) to WordPress. Create or update only, never deletes a post type: use \`lps cpt rm\` for that.",
+  "description": "Push custom post types (cpt/<slug>.json) to WordPress, never deletes one",
   "examples": [
     "$ lps cpt push",
   ],
@@ -1018,7 +1018,7 @@ exports[`command metadata > cpt/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Stop registering a Loopress custom post type on WordPress. Its posts are kept in the database, hidden until the post type is pushed again.",
+  "description": "Stop registering a custom post type on WordPress (its posts are kept)",
   "examples": [
     "$ lps cpt rm <slug>",
     "$ lps cpt remove <slug> --yes",
@@ -1055,7 +1055,7 @@ exports[`command metadata > cpt/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore custom post types to a snapshot taken automatically before an earlier \`lps cpt push\`",
+  "description": "Restore custom post types to a snapshot taken before a push",
   "examples": [
     "$ lps cpt rollback",
     "$ lps cpt rollback --list",
@@ -1113,7 +1113,7 @@ exports[`command metadata > dev.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Watch project files and push changes to the local WordPress instance as they happen. Always targets the "local" environment, run \`lps snippet push\` etc. directly for any other environment.",
+  "description": "Watch project files and push changes to the local site",
   "examples": [
     "$ lps dev",
     "$ lps dev --only=snippet,api",
@@ -1144,7 +1144,7 @@ exports[`command metadata > diff.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Show what differs between your local tracked files and a WordPress environment, or between two environments. Covers Composer, custom post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, block patterns, templates, template parts, theme styles, single-page apps, pages, menus, options, and snippets, in the order \`lps push\` acts. Plugins and themes have their own \`lps plugin status\` / \`lps theme status\`. Exit code: 0 clean, 1 on drift, 2 when a resource could not be compared, so it doubles as a CI drift gate.",
+  "description": "Compare every local resource with WordPress (exit 1 on drift, 2 on error)",
   "examples": [
     "$ lps diff",
     "$ lps diff --env staging",
@@ -1190,7 +1190,7 @@ exports[`command metadata > doctor.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Diagnose connectivity, plugin, credential and hook problems for the targeted environment",
+  "description": "Diagnose connection, plugin, credential and hook problems",
   "examples": [
     "$ lps doctor",
     "$ lps doctor --env production",
@@ -1205,7 +1205,7 @@ exports[`command metadata > eject.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Turn this project into one standard WordPress plugin, so the site works the same without Loopress. Reads the repo only, never the site",
+  "description": "Turn the project into a standalone WordPress plugin",
   "examples": [
     "$ lps eject",
     "$ lps eject --dry-run",
@@ -1250,7 +1250,7 @@ exports[`command metadata > form/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in forms between your local files and a WordPress environment, or between two environments",
+  "description": "Compare local forms with WordPress",
   "examples": [
     "$ lps form diff",
     "$ lps form diff --env staging",
@@ -1274,7 +1274,7 @@ exports[`command metadata > form/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List forms currently on WordPress",
+  "description": "List forms on WordPress",
   "examples": [
     "$ lps form list",
   ],
@@ -1295,7 +1295,7 @@ exports[`command metadata > form/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull forms from WordPress into local files",
+  "description": "Pull forms from WordPress",
   "examples": [
     "$ lps form pull",
   ],
@@ -1337,7 +1337,7 @@ exports[`command metadata > form/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local form files to WordPress. Local files created or updated remotely are renamed on disk to the \`<id>-<slug>.json\` convention.",
+  "description": "Push forms to WordPress",
   "examples": [
     "$ lps form push",
     "$ lps form push --allow-notifications",
@@ -1381,7 +1381,7 @@ exports[`command metadata > form/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore forms to a snapshot taken automatically before an earlier \`lps form push\`",
+  "description": "Restore forms to a snapshot taken before a push",
   "examples": [
     "$ lps form rollback",
     "$ lps form rollback --list",
@@ -1446,7 +1446,7 @@ exports[`command metadata > hook/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in hook files between your local files and a WordPress environment, or between two environments",
+  "description": "Compare local hooks with WordPress",
   "examples": [
     "$ lps hook diff",
     "$ lps hook diff --env staging",
@@ -1470,7 +1470,7 @@ exports[`command metadata > hook/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List hook files (actions, filters, cron) currently on WordPress",
+  "description": "List hooks (actions, filters, cron) on WordPress",
   "examples": [
     "$ lps hook list",
   ],
@@ -1491,7 +1491,7 @@ exports[`command metadata > hook/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull hook files (actions, filters, cron) from WordPress into local files",
+  "description": "Pull hooks from WordPress",
   "examples": [
     "$ lps hook pull",
     "$ lps hook pull ./hooks",
@@ -1534,7 +1534,7 @@ exports[`command metadata > hook/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local hook files (actions, filters, cron) to WordPress",
+  "description": "Push hooks to WordPress, removing the ones deleted locally",
   "examples": [
     "$ lps hook push",
     "$ lps hook push ./hooks",
@@ -1582,7 +1582,7 @@ exports[`command metadata > hook/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Remove one hook file (action, filter, cron) from WordPress",
+  "description": "Remove a hook from WordPress",
   "examples": [
     "$ lps hook rm hello",
     "$ lps hook remove hello --yes",
@@ -1619,7 +1619,7 @@ exports[`command metadata > hook/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore hook files to a snapshot taken automatically before an earlier \`lps hook push\`. Like the push, it mirrors the snapshot: a hook file the push added is deleted.",
+  "description": "Restore hooks to a snapshot taken before a push",
   "examples": [
     "$ lps hook rollback",
     "$ lps hook rollback --list",
@@ -1726,7 +1726,7 @@ exports[`command metadata > menu/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in nav menus and the active theme menu locations between your local files and a WordPress environment, or between two environments",
+  "description": "Compare local menus and menu locations with WordPress",
   "examples": [
     "$ lps menu diff",
     "$ lps menu diff --env staging",
@@ -1750,7 +1750,7 @@ exports[`command metadata > menu/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List nav menus and the active theme menu locations on WordPress",
+  "description": "List menus and menu locations on WordPress",
   "examples": [
     "$ lps menu list",
   ],
@@ -1771,7 +1771,7 @@ exports[`command metadata > menu/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull nav menus and the active theme menu locations from WordPress",
+  "description": "Pull menus and menu locations from WordPress",
   "examples": [
     "$ lps menu pull",
   ],
@@ -1813,7 +1813,7 @@ exports[`command metadata > menu/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local nav menus and the active theme menu locations to WordPress. Each menu's post_type/taxonomy items are resolved by slug on the environment, never by a raw id; an item whose target does not exist there fails the whole menu rather than guessing.",
+  "description": "Push menus and menu locations to WordPress",
   "examples": [
     "$ lps menu push",
   ],
@@ -1849,7 +1849,7 @@ exports[`command metadata > menu/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore nav menus and menu locations to a snapshot taken automatically before an earlier \`lps menu push\`",
+  "description": "Restore menus and menu locations to a snapshot taken before a push",
   "examples": [
     "$ lps menu rollback",
     "$ lps menu rollback --list",
@@ -1914,7 +1914,7 @@ exports[`command metadata > meta/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in post meta keys between your local meta/ files and a WordPress environment, or between two environments",
+  "description": "Compare local post meta keys with WordPress",
   "examples": [
     "$ lps meta diff",
     "$ lps meta diff --env staging",
@@ -1938,7 +1938,7 @@ exports[`command metadata > meta/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List the meta keys registered for each post type on WordPress (with register_post_meta()), and whether Loopress declares them. Only Loopress ones are pulled and pushed.",
+  "description": "List the post meta keys registered on WordPress",
   "examples": [
     "$ lps meta list",
   ],
@@ -1959,7 +1959,7 @@ exports[`command metadata > meta/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull the post meta keys Loopress manages on WordPress into meta/<post-type>.json files, never their values. Keys registered by a theme or another plugin are never pulled, see \`lps meta list\`.",
+  "description": "Pull the post meta keys Loopress manages from WordPress (never values)",
   "examples": [
     "$ lps meta pull",
   ],
@@ -2001,7 +2001,7 @@ exports[`command metadata > meta/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local post meta keys (meta/<post-type>.json, each key mapped to its register_post_meta() arguments) to WordPress. Create or update only, never deletes (use \`lps meta rm\`), never touches meta values.",
+  "description": "Push post meta keys to WordPress (never values, never deletes)",
   "examples": [
     "$ lps meta push",
   ],
@@ -2040,7 +2040,7 @@ exports[`command metadata > meta/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Stop registering the Loopress meta keys of one post type (its meta/<post-type>.json file) on WordPress. Their values are kept in the database.",
+  "description": "Stop registering the meta keys of a post type (values are kept)",
   "examples": [
     "$ lps meta rm <slug>",
     "$ lps meta remove <slug> --yes",
@@ -2077,7 +2077,7 @@ exports[`command metadata > meta/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore post meta keys to a snapshot taken automatically before an earlier \`lps meta push\`",
+  "description": "Restore post meta keys to a snapshot taken before a push",
   "examples": [
     "$ lps meta rollback",
     "$ lps meta rollback --list",
@@ -2143,7 +2143,7 @@ exports[`command metadata > option/add.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Read a WordPress option by name and start tracking it locally. Run \`lps option list\` first to find the name: this copies a raw value across environments, verify it does not embed post/user IDs before pushing it elsewhere.",
+  "description": "Start tracking a WordPress option",
   "examples": [
     "$ lps option add wpseo_titles",
     "$ lps option add siteurl blogdescription",
@@ -2181,7 +2181,7 @@ exports[`command metadata > option/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs, for locally tracked options, between your local files and a WordPress environment, or between two environments",
+  "description": "Compare tracked options with WordPress",
   "examples": [
     "$ lps option diff",
     "$ lps option diff --env staging",
@@ -2205,7 +2205,7 @@ exports[`command metadata > option/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List WordPress option names currently on the site (names and autoload only, never values). CORE flags a WordPress-native default (certain); SOURCE? is a best-effort guessed plugin slug, found by name or by scanning installed plugins' own PHP source (active or not) and wp-content/loopress/ (uncertain unless confirmed, occasionally wrong or blank, never trust it over CORE); PLUGIN is that slug's own declared display name, a label only, no confidence of its own. Use this to find the name of the option you want, then \`lps option add <name>\` to track it.",
+  "description": "List option names on WordPress (never values), with their guessed source",
   "examples": [
     "$ lps option list",
     "$ lps option list --no-core",
@@ -2242,7 +2242,7 @@ exports[`command metadata > option/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Refresh locally tracked options from WordPress. Options not yet tracked are never pulled, run \`lps option add <name>\` for those first.",
+  "description": "Refresh tracked options from WordPress",
   "examples": [
     "$ lps option pull",
   ],
@@ -2284,7 +2284,7 @@ exports[`command metadata > option/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push locally tracked, non-readonly options to WordPress (upsert only, never deletes an untracked option). Options marked "readonly": true in their local file are skipped, edit the file to override.",
+  "description": "Push tracked options to WordPress (readonly ones skipped)",
   "examples": [
     "$ lps option push",
   ],
@@ -2323,7 +2323,7 @@ exports[`command metadata > option/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Stop tracking an option locally and delete it from WordPress. Local untracking always happens (git-reversible); pass --local-only to skip the WordPress delete and only stop tracking.",
+  "description": "Stop tracking an option and delete it from WordPress (--local-only keeps it)",
   "examples": [
     "$ lps option rm wpseo_titles",
     "$ lps option rm wpseo_titles --local-only",
@@ -2373,7 +2373,7 @@ exports[`command metadata > option/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore tracked options to a snapshot taken automatically before an earlier \`lps option push\`",
+  "description": "Restore tracked options to a snapshot taken before a push",
   "examples": [
     "$ lps option rollback",
     "$ lps option rollback --list",
@@ -2438,7 +2438,7 @@ exports[`command metadata > page/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in pages between your local files and a WordPress environment, or between two environments",
+  "description": "Compare local pages with WordPress",
   "examples": [
     "$ lps page diff",
     "$ lps page diff --env staging",
@@ -2483,7 +2483,7 @@ exports[`command metadata > page/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local static HTML pages (pages/<slug>.html) to WordPress, or only one when a slug is given. The \`status\` header (draft or publish, draft by default) is applied on every push.",
+  "description": "Push pages (pages/<slug>.html) to WordPress",
   "examples": [
     "$ lps page push",
     "$ lps page push legal-notice",
@@ -2525,7 +2525,7 @@ exports[`command metadata > page/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Remove a page: move it to the WordPress trash (never a permanent delete) and delete its local file, after saving a snapshot that \`lps page rollback\` restores.",
+  "description": "Move a page to the WordPress trash and delete its local file",
   "examples": [
     "$ lps page rm legal-notice",
     "$ lps page remove legal-notice --yes",
@@ -2562,7 +2562,7 @@ exports[`command metadata > page/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore pages to a snapshot taken automatically before an earlier \`lps page push\` or \`lps page rm\`",
+  "description": "Restore pages to a snapshot taken before a push or rm",
   "examples": [
     "$ lps page rollback",
     "$ lps page rollback --list",
@@ -2627,7 +2627,7 @@ exports[`command metadata > pattern/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in block patterns between your local patterns/ files and a WordPress environment, or between two environments",
+  "description": "Compare local block patterns with WordPress",
   "examples": [
     "$ lps pattern diff",
     "$ lps pattern diff --env staging",
@@ -2651,7 +2651,7 @@ exports[`command metadata > pattern/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List the block patterns registered on WordPress by Loopress, the theme and plugins (not WordPress core). Only Loopress ones are pulled and pushed.",
+  "description": "List block patterns on WordPress and where each comes from",
   "examples": [
     "$ lps pattern list",
   ],
@@ -2672,7 +2672,7 @@ exports[`command metadata > pattern/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull the block patterns Loopress manages on WordPress into patterns/<slug>.html files. Patterns registered by the theme or a plugin are never pulled, see \`lps pattern list\`.",
+  "description": "Pull the block patterns Loopress manages from WordPress",
   "examples": [
     "$ lps pattern pull",
   ],
@@ -2714,7 +2714,7 @@ exports[`command metadata > pattern/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local block patterns (patterns/<slug>.html, block markup under a title/categories header) to WordPress, registered as loopress/<slug> and referenced with <!-- wp:pattern {"slug":"loopress/<slug>"} /-->. Create or update only, never deletes a pattern (use \`lps pattern rm\`).",
+  "description": "Push block patterns (patterns/<slug>.html) to WordPress, never deletes one",
   "examples": [
     "$ lps pattern push",
   ],
@@ -2753,7 +2753,7 @@ exports[`command metadata > pattern/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Stop registering a Loopress block pattern on WordPress. A wp:pattern reference to it renders nothing until it is pushed again, copies already inserted in posts stay.",
+  "description": "Stop registering a block pattern on WordPress (inserted copies stay)",
   "examples": [
     "$ lps pattern rm <slug>",
     "$ lps pattern remove <slug> --yes",
@@ -2790,7 +2790,7 @@ exports[`command metadata > pattern/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore block patterns to a snapshot taken automatically before an earlier \`lps pattern push\`",
+  "description": "Restore block patterns to a snapshot taken before a push",
   "examples": [
     "$ lps pattern rollback",
     "$ lps pattern rollback --list",
@@ -2887,7 +2887,7 @@ exports[`command metadata > plugin/audit.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Check the plugins in loopress.json for known vulnerabilities (wpvulnerability.net) and health issues",
+  "description": "Check the plugins of loopress.json for known vulnerabilities",
   "examples": [
     "$ lps plugin audit",
   ],
@@ -2901,7 +2901,7 @@ exports[`command metadata > plugin/outdated.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Compare the plugins in loopress.json to the latest WordPress.org versions (exits 1 when one is behind or cannot be checked)",
+  "description": "List the plugins of loopress.json behind WordPress.org (exit 1 if any)",
   "examples": [
     "$ lps plugin outdated",
     "$ lps plugin outdated --json",
@@ -2916,7 +2916,7 @@ exports[`command metadata > plugin/pull.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Pull installed plugins from WordPress into loopress.json, pinned to their live versions. Plugins already tracked are refreshed; new ones are offered as a list to tick, so plugins that only belong on this environment (cache, security, backups) stay out of the project.",
+  "description": "Pull installed plugins from WordPress into loopress.json",
   "examples": [
     "$ lps plugin pull",
     "$ lps plugin pull --env production --plugin query-monitor",
@@ -2959,7 +2959,7 @@ exports[`command metadata > plugin/push.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Install WordPress.org plugins on WordPress to match loopress.json (active state included), via Composer + WPackagist",
+  "description": "Install the plugins of loopress.json on WordPress",
   "examples": [
     "$ lps plugin push",
     "$ lps plugin push --dry-run",
@@ -3011,7 +3011,7 @@ exports[`command metadata > plugin/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore the plugins (versions and active state) to a snapshot taken automatically before an earlier \`lps plugin push\`. A plugin the push installed is uninstalled, one it uninstalled is reinstalled. A downgrade needs --force: it does not undo database migrations.",
+  "description": "Restore plugins to a snapshot taken before a push",
   "examples": [
     "$ lps plugin rollback",
     "$ lps plugin rollback --list",
@@ -3076,7 +3076,7 @@ exports[`command metadata > plugin/status.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Compare the plugins on WordPress against loopress.json and report drift (missing, wrong version, inactive, untracked)",
+  "description": "Compare the plugins on WordPress with loopress.json",
   "examples": [
     "$ lps plugin status",
   ],
@@ -3097,7 +3097,7 @@ exports[`command metadata > plugin/update.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Rewrite plugin versions in loopress.json to the latest WordPress.org releases (loopress.json only, run \`lps plugin push\` to apply)",
+  "description": "Bump plugin versions in loopress.json to the latest releases",
   "examples": [
     "$ lps plugin update",
     "$ lps plugin update woocommerce akismet",
@@ -3140,7 +3140,7 @@ exports[`command metadata > project/config.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Add or update a WordPress project environment. By default, authorizes via WordPress in your browser; manual username/Application Password entry is available as a fallback.",
+  "description": "Add or update a project environment",
   "examples": [
     "$ lps project config",
   ],
@@ -3154,7 +3154,7 @@ exports[`command metadata > project/export.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Print a config.json holding only the current project and one environment, to store as a CI secret (--env is required)",
+  "description": "Print the config of one environment, to store as a CI secret",
   "examples": [
     "$ lps project export --env staging",
     "$ lps project export --env production | gh secret set LOOPRESS_CONFIG",
@@ -3169,7 +3169,7 @@ exports[`command metadata > project/link.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Make the machine config and Loopress match: bring down the projects and environments the config lacks, send up the ones Loopress lacks",
+  "description": "Sync projects and environments between this machine and Loopress",
   "examples": [
     "$ lps project link",
   ],
@@ -3191,7 +3191,7 @@ exports[`command metadata > project/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List configured WordPress projects",
+  "description": "List projects",
   "examples": [
     "$ lps project list",
   ],
@@ -3221,7 +3221,7 @@ exports[`command metadata > project/rotate.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Rotate the WordPress application password for the current (or --env) environment",
+  "description": "Rotate the application password of the environment",
   "examples": [
     "$ lps project rotate",
     "$ lps project rotate --env staging",
@@ -3250,7 +3250,7 @@ exports[`command metadata > pull.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Pull every tracked resource from WordPress into local files in one run: composer dependencies, plugins, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, Global Styles, menus, options, and snippets",
+  "description": "Pull every tracked resource from WordPress",
   "examples": [
     "$ lps pull",
     "$ lps pull --env staging",
@@ -3293,7 +3293,7 @@ exports[`command metadata > push.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, single-page apps (built first), pages, menus, options, and snippets",
+  "description": "Push every local resource to WordPress",
   "examples": [
     "$ lps push",
     "$ lps push --env staging",
@@ -3359,7 +3359,7 @@ exports[`command metadata > role/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in roles between your local roles/ files and a WordPress environment, or between two environments",
+  "description": "Compare local roles with WordPress",
   "examples": [
     "$ lps role diff",
     "$ lps role diff --env staging",
@@ -3383,7 +3383,7 @@ exports[`command metadata > role/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List the user roles on WordPress, where each comes from (Loopress, WordPress, a plugin) and how many users have it. Only Loopress ones are pulled and pushed.",
+  "description": "List user roles on WordPress and where each comes from",
   "examples": [
     "$ lps role list",
   ],
@@ -3404,7 +3404,7 @@ exports[`command metadata > role/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull the roles Loopress manages on WordPress into roles/<slug>.json files. Built-in roles and roles created by a plugin are never pulled, see \`lps role list\`.",
+  "description": "Pull the roles Loopress manages from WordPress",
   "examples": [
     "$ lps role pull",
   ],
@@ -3446,7 +3446,7 @@ exports[`command metadata > role/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local roles (roles/<slug>.json, a "name" and its "capabilities") to WordPress. Create or update only, never deletes a role (use \`lps role rm\`), never changes which users have it.",
+  "description": "Push roles (roles/<slug>.json) to WordPress, never deletes one",
   "examples": [
     "$ lps role push",
   ],
@@ -3485,7 +3485,7 @@ exports[`command metadata > role/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Stop registering a Loopress role on WordPress. Its users keep it in their profile, with no capability until the role is pushed again.",
+  "description": "Stop registering a role on WordPress (its users keep it)",
   "examples": [
     "$ lps role rm <slug>",
     "$ lps role remove <slug> --yes",
@@ -3522,7 +3522,7 @@ exports[`command metadata > role/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore roles to a snapshot taken automatically before an earlier \`lps role push\`",
+  "description": "Restore roles to a snapshot taken before a push",
   "examples": [
     "$ lps role rollback",
     "$ lps role rollback --list",
@@ -3587,7 +3587,7 @@ exports[`command metadata > route/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in REST route files between your local files and a WordPress environment, or between two environments",
+  "description": "Compare local REST routes with WordPress",
   "examples": [
     "$ lps route diff",
     "$ lps route diff --env staging",
@@ -3611,7 +3611,7 @@ exports[`command metadata > route/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List custom REST route files currently on WordPress",
+  "description": "List REST routes on WordPress",
   "examples": [
     "$ lps route list",
   ],
@@ -3632,7 +3632,7 @@ exports[`command metadata > route/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull custom REST route files, and their namespace, from WordPress into local files",
+  "description": "Pull REST routes from WordPress",
   "examples": [
     "$ lps route pull",
     "$ lps route pull ./routes",
@@ -3675,7 +3675,7 @@ exports[`command metadata > route/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local custom REST route files, and their namespace, to WordPress",
+  "description": "Push REST routes to WordPress, removing the ones deleted locally",
   "examples": [
     "$ lps route push",
     "$ lps route push ./routes",
@@ -3723,7 +3723,7 @@ exports[`command metadata > route/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Remove one REST route file from WordPress",
+  "description": "Remove a REST route from WordPress",
   "examples": [
     "$ lps route rm hello",
     "$ lps route remove hello --yes",
@@ -3760,7 +3760,7 @@ exports[`command metadata > route/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore REST route files to a snapshot taken automatically before an earlier \`lps route push\`. Like the push, it mirrors the snapshot: a route file the push added is deleted.",
+  "description": "Restore REST routes to a snapshot taken before a push",
   "examples": [
     "$ lps route rollback",
     "$ lps route rollback --list",
@@ -3818,7 +3818,7 @@ exports[`command metadata > sentry-test.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Throw a test error to verify Sentry error reporting is wired up correctly",
+  "description": "Throw a test error to check Sentry reporting",
   "examples": undefined,
   "flags": {},
   "hidden": true,
@@ -3830,7 +3830,7 @@ exports[`command metadata > smoke.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Request the home page and every Loopress page on the targeted environment, and fail on a 5xx, a WordPress critical error or a hook runtime error",
+  "description": "Request the pages of the site and fail on server or PHP errors",
   "examples": [
     "$ lps push && lps smoke",
     "$ lps smoke --env staging --json",
@@ -3852,7 +3852,7 @@ exports[`command metadata > snippet/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in snippets between your local files and a WordPress environment, or between two environments",
+  "description": "Compare local snippets with WordPress",
   "examples": [
     "$ lps snippet diff",
     "$ lps snippet diff --env staging",
@@ -3876,7 +3876,7 @@ exports[`command metadata > snippet/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List snippets currently on WordPress",
+  "description": "List snippets on WordPress",
   "examples": [
     "$ lps snippet list",
   ],
@@ -3897,7 +3897,7 @@ exports[`command metadata > snippet/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull snippets from WordPress into local files",
+  "description": "Pull snippets from WordPress",
   "examples": [
     "$ lps snippet pull",
     "$ lps snippet pull ./snippets",
@@ -3940,7 +3940,7 @@ exports[`command metadata > snippet/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local snippet files to WordPress. Local snippet files created or updated remotely are renamed on disk to the \`<id>-<slug>\` convention.",
+  "description": "Push snippets to WordPress",
   "examples": [
     "$ lps snippet push",
     "$ lps snippet push ./snippets",
@@ -3989,7 +3989,7 @@ exports[`command metadata > snippet/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Remove one snippet from WordPress, after saving a snapshot that \`lps snippet rollback\` restores. Its local files are not touched: delete them too, or the next push creates the snippet again.",
+  "description": "Remove a snippet from WordPress (local files kept)",
   "examples": [
     "$ lps snippet rm 12",
     "$ lps snippet remove 12 --yes",
@@ -4026,7 +4026,7 @@ exports[`command metadata > snippet/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore snippets to a snapshot taken automatically before an earlier \`lps snippet push\`",
+  "description": "Restore snippets to a snapshot taken before a push",
   "examples": [
     "$ lps snippet rollback",
     "$ lps snippet rollback --list",
@@ -4084,7 +4084,7 @@ exports[`command metadata > status.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Show which WordPress project and environment commands will target",
+  "description": "Show the targeted project and environment",
   "examples": [
     "$ lps status",
     "$ lps status --env staging",
@@ -4114,7 +4114,7 @@ exports[`command metadata > taxonomy/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in taxonomies between your local taxonomies/ files and a WordPress environment, or between two environments",
+  "description": "Compare local taxonomies with WordPress",
   "examples": [
     "$ lps taxonomy diff",
     "$ lps taxonomy diff --env staging",
@@ -4138,7 +4138,7 @@ exports[`command metadata > taxonomy/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List the taxonomies registered on WordPress, where each comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin) and the post types it attaches to. Only Loopress ones are pulled and pushed.",
+  "description": "List taxonomies on WordPress and where each comes from",
   "examples": [
     "$ lps taxonomy list",
   ],
@@ -4159,7 +4159,7 @@ exports[`command metadata > taxonomy/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull the taxonomies Loopress manages on WordPress into taxonomies/<slug>.json files, never their terms. Taxonomies registered by a theme or another plugin are never pulled, see \`lps taxonomy list\`.",
+  "description": "Pull the taxonomies Loopress manages from WordPress (never terms)",
   "examples": [
     "$ lps taxonomy pull",
   ],
@@ -4201,7 +4201,7 @@ exports[`command metadata > taxonomy/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local taxonomies (taxonomies/<slug>.json, register_taxonomy() arguments plus "object_type") to WordPress. Create or update only, never deletes a taxonomy (use \`lps taxonomy rm\`), never touches its terms.",
+  "description": "Push taxonomies (taxonomies/<slug>.json) to WordPress (never terms, never deletes)",
   "examples": [
     "$ lps taxonomy push",
   ],
@@ -4240,7 +4240,7 @@ exports[`command metadata > taxonomy/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Stop registering a Loopress taxonomy on WordPress. Its terms are kept in the database, hidden until the taxonomy is pushed again.",
+  "description": "Stop registering a taxonomy on WordPress (its terms are kept)",
   "examples": [
     "$ lps taxonomy rm <slug>",
     "$ lps taxonomy remove <slug> --yes",
@@ -4277,7 +4277,7 @@ exports[`command metadata > taxonomy/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore taxonomies to a snapshot taken automatically before an earlier \`lps taxonomy push\`",
+  "description": "Restore taxonomies to a snapshot taken before a push",
   "examples": [
     "$ lps taxonomy rollback",
     "$ lps taxonomy rollback --list",
@@ -4335,7 +4335,7 @@ exports[`command metadata > telemetry/disable.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Disable error reporting to Sentry",
+  "description": "Turn off error reporting",
   "examples": [
     "$ lps telemetry disable",
   ],
@@ -4349,7 +4349,7 @@ exports[`command metadata > telemetry/enable.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Opt in to error reporting to Sentry (off until you say yes)",
+  "description": "Opt in to error reporting to Sentry",
   "examples": [
     "$ lps telemetry enable",
   ],
@@ -4370,7 +4370,7 @@ exports[`command metadata > theme/activate.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Activate a theme on WordPress, the Loopress child theme by default. A child theme without settings of its own starts from a copy of its parent's theme mods and Global Styles. Set "activateChildTheme": true in loopress.json to have \`lps theme child push\` keep the child active.",
+  "description": "Activate a theme, the Loopress child theme by default",
   "examples": [
     "$ lps theme activate",
     "$ lps theme activate twentytwentyfive --env staging",
@@ -4439,7 +4439,7 @@ exports[`command metadata > theme/child/diff.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Show what differs in block templates and parts between your local files and a WordPress environment, or between two environments. Templates and parts edited in the Site Editor show up too.",
+  "description": "Compare local templates and parts with WordPress",
   "examples": [
     "$ lps theme child diff",
     "$ lps theme child diff --env staging",
@@ -4463,7 +4463,7 @@ exports[`command metadata > theme/child/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Show the Loopress child theme of the active block theme: whether it is active, its templates and parts, and those edited in the Site Editor",
+  "description": "Show the Loopress child theme and its templates and parts",
   "examples": [
     "$ lps theme child list",
   ],
@@ -4477,7 +4477,7 @@ exports[`command metadata > theme/child/push.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Push block templates (\`theme/templates/<slug>.html\`), template parts (\`theme/parts/<slug>.html\`) and the theme CSS (theme/css/style.css, \`theme/blocks/<namespace>/<block>.css\`, bundled with esbuild) as the files of a child theme of the active block theme, \`<parent>-loopress\`. The child mirrors the project: files removed locally are removed from it. It is activated only when loopress.json sets "activateChildTheme": true, see \`lps theme activate\`.",
+  "description": "Push templates, parts and theme CSS as a child theme, removing files deleted locally",
   "examples": [
     "$ lps theme child push",
     "$ lps theme child push --dry-run",
@@ -4514,7 +4514,7 @@ exports[`command metadata > theme/child/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore the Loopress child theme (templates, parts and theme CSS) to a snapshot taken automatically before an earlier \`lps theme child push\`. Like the push, it mirrors the snapshot: a template or part the push added is removed.",
+  "description": "Restore the child theme to a snapshot taken before a push",
   "examples": [
     "$ lps theme child rollback",
     "$ lps theme child rollback --list",
@@ -4572,7 +4572,7 @@ exports[`command metadata > theme/pull.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Pull everything theme related from WordPress: theme versions into loopress.json, then Global Styles into a local file",
+  "description": "Pull theme versions and Global Styles from WordPress",
   "examples": [
     "$ lps theme pull",
     "$ lps theme pull --env staging",
@@ -4602,7 +4602,7 @@ exports[`command metadata > theme/push.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Push everything theme related to WordPress: theme versions from loopress.json, then block templates and parts, then Global Styles. Switches the active theme only to the Loopress child, when loopress.json sets "activateChildTheme": true.",
+  "description": "Push theme versions, templates, parts and Global Styles to WordPress",
   "examples": [
     "$ lps theme push",
     "$ lps theme push --env staging",
@@ -4646,7 +4646,7 @@ exports[`command metadata > theme/status.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Compare the themes on WordPress against loopress.json and report version drift",
+  "description": "Compare the themes on WordPress with loopress.json",
   "examples": [
     "$ lps theme status",
   ],
@@ -4667,7 +4667,7 @@ exports[`command metadata > theme/style/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in the active block theme's Global Styles (Site Editor > Styles) between your local file and a WordPress environment, or between two environments",
+  "description": "Compare local Global Styles with WordPress",
   "examples": [
     "$ lps theme style diff",
     "$ lps theme style diff --env staging",
@@ -4698,7 +4698,7 @@ exports[`command metadata > theme/style/pull.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Pull the active block theme's Global Styles customizations (Site Editor > Styles) from WordPress into a local file",
+  "description": "Pull Global Styles from WordPress",
   "examples": [
     "$ lps theme style pull",
   ],
@@ -4733,7 +4733,7 @@ exports[`command metadata > theme/style/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push the local Global Styles file to the active block theme's Site Editor > Styles on WordPress",
+  "description": "Push Global Styles to WordPress",
   "examples": [
     "$ lps theme style push",
   ],
@@ -4769,7 +4769,7 @@ exports[`command metadata > theme/style/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore the active theme's Global Styles to a snapshot taken automatically before an earlier \`lps theme style push\`",
+  "description": "Restore Global Styles to a snapshot taken before a push",
   "examples": [
     "$ lps theme style rollback",
     "$ lps theme style rollback --list",
@@ -4827,7 +4827,7 @@ exports[`command metadata > theme/version/pull.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Pull installed themes from WordPress into loopress.json, pinned to their live versions",
+  "description": "Pull installed themes from WordPress into loopress.json",
   "examples": [
     "$ lps theme version pull",
   ],
@@ -4855,7 +4855,7 @@ exports[`command metadata > theme/version/push.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Install WordPress.org themes on WordPress to match loopress.json, via Composer + WPackagist (versions only, never switches the active theme)",
+  "description": "Install the themes of loopress.json on WordPress",
   "examples": [
     "$ lps theme version push",
     "$ lps theme version push --force",
@@ -4899,7 +4899,7 @@ exports[`command metadata > theme/version/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore the WordPress.org theme versions to a snapshot taken automatically before an earlier \`lps theme version push\`. A theme the push installed is uninstalled, one it uninstalled is reinstalled. Never switches the active theme. A downgrade needs --force.",
+  "description": "Restore theme versions to a snapshot taken before a push",
   "examples": [
     "$ lps theme version rollback",
     "$ lps theme version rollback --list",
@@ -4964,7 +4964,7 @@ exports[`command metadata > validate.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Check local tracked files are well formed and push-ready, without contacting WordPress",
+  "description": "Check local files are valid, without contacting WordPress",
   "examples": [
     "$ lps validate",
   ],

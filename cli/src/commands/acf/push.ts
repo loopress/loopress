@@ -23,7 +23,7 @@ export default class Push extends PushCommand {
     path: Args.string({description: 'Path to ACF directory (overrides project config)'}),
   }
 
-  static override description = 'Push local ACF field groups, post types, taxonomies, and options pages to WordPress'
+  static override description = 'Push ACF field groups, post types, taxonomies and options pages to WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps acf push', '$ lps acf push --type field-groups']
   static override flags = {

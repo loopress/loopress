@@ -3,7 +3,7 @@ import {type NormalizedSnippet, normalizeSnippet, SNIPPETS_ENDPOINT} from '../..
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class List extends LoopressCommand {
-  static override description = 'List snippets currently on WordPress'
+  static override description = 'List snippets on WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps snippet list']
 

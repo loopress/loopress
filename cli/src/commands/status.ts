@@ -31,7 +31,7 @@ type StatusResult = StatusInfo & {
 }
 
 export default class Status extends Command {
-  static override description = 'Show which WordPress project and environment commands will target'
+  static override description = 'Show the targeted project and environment'
   static override enableJsonFlag = true
   static override examples = ['$ lps status', '$ lps status --env staging']
   static override flags = {

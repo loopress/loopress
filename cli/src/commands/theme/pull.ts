@@ -17,7 +17,7 @@ const PULL_TARGETS = [
 ]
 
 export default class Pull extends LoopressCommand {
-  static override description = 'Pull everything theme related from WordPress: theme versions into loopress.json, then Global Styles into a local file'
+  static override description = 'Pull theme versions and Global Styles from WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps theme pull', '$ lps theme pull --env staging', '$ lps theme pull --dry-run']
   static override flags = {

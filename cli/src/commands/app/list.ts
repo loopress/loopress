@@ -18,7 +18,7 @@ function humanBytes(bytes: number): string {
 }
 
 export default class List extends LoopressCommand {
-  static override description = 'List single-page apps deployed to WordPress'
+  static override description = 'List single-page apps on WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps app list']
 

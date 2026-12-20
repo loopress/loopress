@@ -4,7 +4,6 @@ import {pluralize} from '../../utils/pluralize.js'
 
 export default declaredListCommand(
   TAXONOMY_SPEC,
-  'List the taxonomies registered on WordPress, where each comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin) ' +
-    'and the post types it attaches to. Only Loopress ones are pulled and pushed.',
+  'List taxonomies on WordPress and where each comes from',
   (count) => pluralize(count, 'term'),
 )

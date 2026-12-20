@@ -22,7 +22,7 @@ export default class Rm extends LoopressCommand {
   }
 
   static override description =
-    'Remove a page: move it to the WordPress trash (never a permanent delete) and delete its local file, after saving a snapshot that `lps page rollback` restores.'
+    'Move a page to the WordPress trash and delete its local file'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps page rm legal-notice', '$ lps page remove legal-notice --yes']

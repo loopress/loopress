@@ -19,7 +19,7 @@ type ProjectInfo = {
 }
 
 export default class List extends Command {
-  static override description = 'List configured WordPress projects'
+  static override description = 'List projects'
   static override enableJsonFlag = true
   static override examples = ['$ lps project list']
 

@@ -42,7 +42,7 @@ export default class Push extends PushCommand {
   }
 
   static override description =
-    'Build and push single-page app bundles to WordPress. Each app is an `apps/<name>/` directory holding a loopress.app.json and a dist/ folder. When the app has a package.json with a `build` script, it runs first (use --no-build to skip it). Only files whose content changed are uploaded.'
+    'Build and push single-page apps (apps/<name>/) to WordPress'
 
   static override enableJsonFlag = true
 

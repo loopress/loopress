@@ -11,7 +11,7 @@ type StatusResult = {
 }
 
 export default class Status extends LoopressCommand {
-  static override description = 'Compare the themes on WordPress against loopress.json and report version drift'
+  static override description = 'Compare the themes on WordPress with loopress.json'
   static override enableJsonFlag = true
   static override examples = ['$ lps theme status']
   static override flags = {}

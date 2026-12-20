@@ -23,8 +23,7 @@ export default class Push extends PushCommand {
   }
 
   static override description =
-    'Push locally tracked, non-readonly options to WordPress (upsert only, never deletes an untracked option). ' +
-    'Options marked "readonly": true in their local file are skipped, edit the file to override.'
+    'Push tracked options to WordPress (readonly ones skipped)'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps option push']

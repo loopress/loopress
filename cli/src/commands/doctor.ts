@@ -23,7 +23,7 @@ export type DoctorResult = {
 }
 
 export default class Doctor extends LoopressCommand {
-  static override description = 'Diagnose connectivity, plugin, credential and hook problems for the targeted environment'
+  static override description = 'Diagnose connection, plugin, credential and hook problems'
   static override enableJsonFlag = true
   static override examples = ['$ lps doctor', '$ lps doctor --env production']
 

@@ -16,8 +16,7 @@ type RegisteredMetaKey = {
 
 export default class MetaList extends LoopressCommand {
   static override description =
-    'List the meta keys registered for each post type on WordPress (with register_post_meta()), and whether Loopress declares them. ' +
-    'Only Loopress ones are pulled and pushed.'
+    'List the post meta keys registered on WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps meta list']

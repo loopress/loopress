@@ -23,7 +23,7 @@ export default class Push extends PushCommand {
   }
 
   static override description =
-    'Push local static HTML pages (pages/<slug>.html) to WordPress, or only one when a slug is given. The `status` header (draft or publish, draft by default) is applied on every push.'
+    'Push pages (pages/<slug>.html) to WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps page push', '$ lps page push legal-notice', '$ lps page push --dry-run', '$ lps page push about --overwrite']

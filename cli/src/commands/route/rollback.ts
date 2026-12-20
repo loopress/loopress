@@ -6,7 +6,7 @@ import {resourceRollbackCommand} from '../../core/rollback-command.js'
 export default withHiddenAliases(
   resourceRollbackCommand('route', {
     description:
-      'Restore REST route files to a snapshot taken automatically before an earlier `lps route push`. Like the push, it mirrors the snapshot: a route file the push added is deleted.',
+      'Restore REST routes to a snapshot taken before a push',
     mirror: true,
     pathNoun: 'route directory',
     restore: restorePhpFiles(API_FILES_RESOURCE),
