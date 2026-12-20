@@ -473,8 +473,8 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       }
 
       // The old `api` key is dropped: its only setting moves to `route`.
-      const {api: _legacy, ...rest} = this.localConfig
-      const config = {...rest, route: {...this.localConfig.route, namespace}}
+      const config = {...this.localConfig, route: {...this.localConfig.route, namespace}}
+      delete config.api
       // Planned like any pull: an uncommitted loopress.json is refused without --overwrite. In the
       // write pass of `lps pull` the first pass already planned it.
       // A first pass that failed before planning it (the namespace read) planned nothing: plan here.
