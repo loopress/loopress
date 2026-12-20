@@ -12,7 +12,7 @@ import {serializeLocalConfig, writeLocalConfig} from '../adapters/files/loopress
 import {resolveResourceDir, RESOURCE_DIR_DEFAULTS} from '../adapters/files/resource-dirs.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {isApplicative404} from '../adapters/wordpress/wp-client.js'
-import {apiNamespaceProblem, DEFAULT_API_NAMESPACE, localApiNamespace} from '../resources/api-namespace.js'
+import {apiNamespaceProblem, localApiNamespace, writtenNamespace} from '../resources/api-namespace.js'
 import {phpFileProblems, type PhpFilesResource} from '../resources/php-files/spec.js'
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -117,11 +117,6 @@ export type RmFilesCommand = Omit<LoopressCommand, 'run'> & {run(): Promise<RmRe
 // `beforeState` (a new file, or `beforeState` itself unavailable, e.g. a dry run or a failed
 // remote read) has nothing to condition on: pushFile falls back to today's unconditional create.
 // Checked as written: an explicit null must not fall back to the default.
-function writtenNamespace(api: undefined | {namespace?: unknown}): unknown {
-  const written = api ?? {}
-  return 'namespace' in written ? written.namespace : DEFAULT_API_NAMESPACE
-}
-
 function expectedRevisionFor(beforeState: ResourceState | undefined, filename: string): string | undefined {
   const content = beforeState?.get(filename)
   return typeof content === 'string' ? createHash('sha256').update(content, 'utf8').digest('hex') : undefined
@@ -180,7 +175,8 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       if (spec.syncsNamespace) {
         // Before any write: a bad namespace stops the push with nothing changed on the site.
-        const problem = apiNamespaceProblem(writtenNamespace(this.localConfig.api))
+        const {key, value} = writtenNamespace(this.localConfig)
+        const problem = apiNamespaceProblem(value, key)
         if (problem) this.error(`loopress.json: ${problem}`)
       }
 
@@ -464,7 +460,7 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       return {kept, orphans, pulled, status: 'success'}
     }
 
-    // The site's namespace goes into loopress.json (api.namespace), the one place it is changed.
+    // The site's namespace goes into loopress.json (route.namespace), the one place it is changed.
     private async pullNamespace(): Promise<void> {
       const {namespace} = await this.wp.get<{namespace: string}>(API_NAMESPACE_ENDPOINT)
       // An answer that is not a namespace (an older plugin) leaves loopress.json alone.
@@ -472,11 +468,13 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       if (typeof namespace !== 'string' || namespace === localApiNamespace(this.localConfig)) return
 
       if (this.dryRun) {
-        this.log(`[dry-run] Would set api.namespace to ${namespace} in loopress.json`)
+        this.log(`[dry-run] Would set route.namespace to ${namespace} in loopress.json`)
         return
       }
 
-      const config = {...this.localConfig, api: {...this.localConfig.api, namespace}}
+      // The old `api` key is dropped: its only setting moves to `route`.
+      const config = {...this.localConfig, route: {...this.localConfig.route, namespace}}
+      delete config.api
       // Planned like any pull: an uncommitted loopress.json is refused without --overwrite. In the
       // write pass of `lps pull` the first pass already planned it.
       // A first pass that failed before planning it (the namespace read) planned nothing: plan here.
@@ -489,7 +487,7 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       }
 
       await writeLocalConfig(config)
-      this.log(`Set api.namespace to ${namespace} in loopress.json`)
+      this.log(`Set route.namespace to ${namespace} in loopress.json`)
     }
   }
 

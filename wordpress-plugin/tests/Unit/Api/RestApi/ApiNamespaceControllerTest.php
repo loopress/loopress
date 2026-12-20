@@ -51,7 +51,7 @@ class ApiNamespaceControllerTest extends BrainMonkeyTestCase
         $response = $this->controller->update_namespace(RestRequest::with(['namespace' => 'wc/v3']));
 
         $this->assertSame(400, $response->status);
-        $this->assertSame(['error' => '"wc/v3" is already registered on this site by WordPress or another plugin: routes there would replace its endpoints. Pick another api.namespace.'], $response->get_data());
+        $this->assertSame(['error' => '"wc/v3" is already registered on this site by WordPress or another plugin: routes there would replace its endpoints. Pick another route.namespace.'], $response->get_data());
     }
 
     public function test_update_namespace_accepts_the_one_loopress_registered_on_an_earlier_push(): void

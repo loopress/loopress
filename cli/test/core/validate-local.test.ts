@@ -333,6 +333,14 @@ describe('validateLocal', () => {
     expect((await validateLocal(dir)).problems).toEqual([])
   })
 
+  it('accepts route.namespace and flags a bad one', async () => {
+    write('loopress.json', JSON.stringify({route: {namespace: 'my-api/v2'}}))
+    expect((await validateLocal(dir)).problems).toEqual([])
+
+    write('loopress.json', JSON.stringify({route: {namespace: 'loopress/v1'}}))
+    expect((await validateLocal(dir)).problems).toContainEqual(expect.objectContaining({message: expect.stringContaining('route.namespace')}))
+  })
+
   it.each(['loopress/v1', 'My API'])('flags the malformed or reserved api.namespace %s', async (namespace) => {
     write('loopress.json', JSON.stringify({api: {namespace}}))
 

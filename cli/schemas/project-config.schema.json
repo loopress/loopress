@@ -122,9 +122,22 @@
       "description": "Directory where the active block theme's Global Styles customizations (Site Editor > Styles: colors, typography, spacing) are read from and written to, relative to rootDir. Classic (non-block) themes are not supported.",
       "default": "theme"
     },
+    "route": {
+      "type": "object",
+      "description": "Settings of the REST routes.",
+      "additionalProperties": false,
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "description": "REST namespace the REST routes register under, so routes/hello.php answers at <namespace>/hello. Sent by `lps route push`, written by `lps route pull`. `loopress/v1` is reserved. Changing it moves every public route URL.",
+          "default": "loopress-api/v1",
+          "pattern": "^[a-z][a-z0-9-]*/v[0-9]+$"
+        }
+      }
+    },
     "api": {
       "type": "object",
-      "description": "Settings of the custom API routes.",
+      "description": "Deprecated, renamed route. Still read when route.namespace is absent, to be removed at 1.0.",
       "additionalProperties": false,
       "properties": {
         "namespace": {

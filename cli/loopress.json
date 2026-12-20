@@ -1,6 +1,6 @@
 {
   "rootDir": "wp",
-  "api": {
+  "route": {
     "namespace": "my-api/v2"
   }
 }

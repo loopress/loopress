@@ -115,20 +115,21 @@ async function projectFiles(root: string): Promise<string[][]> {
 }
 
 
-function checkApiConfig(api: unknown, problems: Problem[]): void {
-  if (api === undefined) return
-  if (!isRecord(api) || Array.isArray(api)) {
-    problems.push({file: 'loopress.json', message: '"api" must be an object like {"namespace": "loopress-api/v1"}'})
+// `api` is the old name of `route`: same checks, same single setting.
+function checkNamespaceConfig(name: 'api' | 'route', value: unknown, problems: Problem[]): void {
+  if (value === undefined) return
+  if (!isRecord(value) || Array.isArray(value)) {
+    problems.push({file: 'loopress.json', message: `"${name}" must be an object like {"namespace": "loopress-api/v1"}`})
     return
   }
 
-  const unknown = Object.keys(api).filter((key) => key !== 'namespace')
+  const unknown = Object.keys(value).filter((key) => key !== 'namespace')
   if (unknown.length > 0) {
-    problems.push({file: 'loopress.json', message: `"api" has unknown ${unknown.length === 1 ? 'key' : 'keys'}: ${unknown.join(', ')} (only "namespace" is supported)`})
+    problems.push({file: 'loopress.json', message: `"${name}" has unknown ${unknown.length === 1 ? 'key' : 'keys'}: ${unknown.join(', ')} (only "namespace" is supported)`})
   }
 
-  if (api.namespace === undefined) return
-  const message = apiNamespaceProblem(api.namespace)
+  if (value.namespace === undefined) return
+  const message = apiNamespaceProblem(value.namespace, `${name}.namespace`)
   if (message) problems.push({file: 'loopress.json', message})
 }
 
@@ -146,7 +147,8 @@ function checkLoopressJson(localConfig: Record<string, unknown>, problems: Probl
     }
   }
 
-  checkApiConfig(localConfig.api, problems)
+  checkNamespaceConfig('route', localConfig.route, problems)
+  checkNamespaceConfig('api', localConfig.api, problems)
 
 }
 

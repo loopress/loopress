@@ -345,11 +345,11 @@ Routes register under the `loopress-api/v1` namespace by default:
 /wp-json/loopress-api/v1/{filename}
 ```
 
-The namespace is configured in the repo, with `api.namespace` in [`loopress.json`](/loopress-json/#api):
+The namespace is configured in the repo, with `route.namespace` in [`loopress.json`](/loopress-json/#api):
 
 ```json
 {
-  "api": {
+  "route": {
     "namespace": "acme/v1"
   }
 }

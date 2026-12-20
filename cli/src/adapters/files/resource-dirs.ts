@@ -66,7 +66,7 @@ const CONFIG_KEY: Record<ResourceDirKind, keyof LoopressLocalConfig> = {
 
 const warned = new Set<string>()
 
-function warnOnce(message: string): void {
+export function warnOnce(message: string): void {
   if (warned.has(message)) return
   warned.add(message)
   process.stderr.write(`Warning: ${message}\n`)
