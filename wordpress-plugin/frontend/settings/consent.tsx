@@ -55,7 +55,10 @@ export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoi
             method: 'PUT',
             body: JSON.stringify({ enabled }),
         }),
-        onSuccess: (consent) => queryClient.setQueryData(queryKey, consent),
+        onSuccess: (consent) => {
+            queryClient.setQueryData(queryKey, consent);
+            window.dispatchEvent(new Event('loopress:notifications-changed'));
+        },
     });
 
     if (data?.enabled !== null) return null;

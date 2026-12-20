@@ -87,7 +87,9 @@ final readonly class ComposerModule implements Module
      */
     private function auditNotifications(): array
     {
-        $cached = get_transient(self::AUDIT_TRANSIENT);
+        // Per locale: the labels are cached already translated.
+        $key    = self::AUDIT_TRANSIENT . '_' . determine_locale();
+        $cached = get_transient($key);
         if (is_array($cached)) {
             /** @var list<array<string, string>> $cached */
             return $cached;
@@ -120,7 +122,7 @@ final readonly class ComposerModule implements Module
         } catch (\Throwable) {
             $items = []; // Cached empty below, so a failing audit is not retried on every screen.
         }
-        set_transient(self::AUDIT_TRANSIENT, $items, 15 * MINUTE_IN_SECONDS);
+        set_transient($key, $items, 15 * MINUTE_IN_SECONDS);
 
         return $items;
     }

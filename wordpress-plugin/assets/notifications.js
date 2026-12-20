@@ -47,11 +47,13 @@
     // from here). A click copies it.
     function addFix(list, command, status) {
         var row = document.createElement('li');
-        row.innerHTML = '<div class="ab-item ab-empty-item"></div>';
+        row.setAttribute('data-loopress-detail', '');
+        // A native button: focusable, and Enter or Space copy like a click.
+        row.innerHTML = '<button type="button" class="ab-item ab-empty-item"></button>';
         var cell = row.firstChild;
         cell.textContent = '$ ' + command;
         cell.title = cfg.labels.copy || 'Copy';
-        cell.style.cssText = 'height:auto;line-height:1.4;font-family:monospace;cursor:pointer;padding-top:0;padding-bottom:6px;box-sizing:border-box;background:' + TINTS[status] + ';box-shadow:inset 3px 0 0 ' + COLORS[status][0];
+        cell.style.cssText = 'border:0;width:100%;text-align:left;font-size:inherit;height:auto;line-height:1.4;font-family:monospace;cursor:pointer;padding-top:0;padding-bottom:6px;box-sizing:border-box;background:' + TINTS[status] + ';box-shadow:inset 3px 0 0 ' + COLORS[status][0];
         cell.addEventListener('click', function (event) {
             event.preventDefault();
             // A refused copy (no permission, no HTTPS) leaves the command to select by hand.
@@ -63,6 +65,7 @@
     function addDetail(list, groups) {
         ['error', 'warning', 'info'].filter(function (status) { return groups[status]; }).forEach(function (status) {
             var heading = document.createElement('li');
+            heading.setAttribute('data-loopress-detail', '');
             heading.innerHTML = '<div class="ab-item ab-empty-item"></div>';
             // Solid in the kind's colour for the title, a tint of it behind each line: readable on
             // the dark admin bar dropdown and its light colour schemes alike.
@@ -71,6 +74,7 @@
             list.appendChild(heading);
             groups[status].forEach(function (item) {
                 var line = document.createElement('li');
+                line.setAttribute('data-loopress-detail', '');
                 line.innerHTML = '<div class="ab-item ab-empty-item"></div>';
                 line.firstChild.textContent = item.label;
                 line.firstChild.title = item.label;
@@ -81,26 +85,32 @@
         });
     }
 
-    fetch(cfg.url, { headers: { 'X-WP-Nonce': cfg.nonce }, credentials: 'same-origin' })
-        .then(function (response) { return response.ok ? response.json() : null; })
-        .then(function (data) {
-            if (!data) return hide();
-            var groups = group(data.items);
-            fill(data.count, groups);
-            if (!data.count) return;
+    function load() {
+        fetch(cfg.url, { headers: { 'X-WP-Nonce': cfg.nonce }, credentials: 'same-origin' })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (data) {
+                if (!data) return hide();
+                var groups = group(data.items);
+                document.querySelectorAll('[data-loopress-detail]').forEach(function (row) { row.remove(); });
+                document.querySelectorAll('.loopress-badge').forEach(function (span) { span.style.visibility = ''; });
+                fill(data.count, groups);
 
-            var list = document.querySelector('#wp-admin-bar-loopress-default');
-            if (list) addDetail(list, groups);
-
-            var menu = document.querySelector('#toplevel_page_loopress .wp-menu-name');
-            if (menu) {
-                var link = menu.closest('a');
+                var menu = document.querySelector('#toplevel_page_loopress .wp-menu-name');
+                var link = menu && menu.closest('a');
                 if (link) {
                     link.title = Object.keys(groups).map(function (status) {
                         return (cfg.labels[status] || status) + ' (' + groups[status].length + '): ' + groups[status].map(function (item) { return item.label; }).join(', ');
                     }).join('\n');
                 }
-            }
-        })
-        .catch(hide);
+                if (!data.count) return;
+
+                var list = document.querySelector('#wp-admin-bar-loopress-default');
+                if (list) addDetail(list, groups);
+            })
+            .catch(hide);
+    }
+
+    load();
+    // The settings screen fires this after a consent answer, so the badge drops the question.
+    window.addEventListener('loopress:notifications-changed', load);
 })();
