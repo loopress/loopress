@@ -13,11 +13,15 @@ use WP_Admin_Bar;
 final readonly class AdminPageModule implements Module
 {
     /** @psalm-api built by the DI container */
-    public function __construct(private PushLog $pushLog) {}
+    public function __construct(private PushLog $pushLog, private NotificationsController $notifications) {}
 
     public function boot(): void
     {
         add_action('admin_menu', [$this, 'addMenuPage']);
+        add_action('rest_api_init', [$this->notifications, 'register_routes']);
+        add_filter('loopress_notifications', [$this, 'addPhpNotification']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueueNotificationsBadge']);
+        add_action('wp_enqueue_scripts', [$this, 'enqueueNotificationsBadge']);
         // Front end included in Full: the admin bar shows there too for logged-in admins.
         add_action('admin_bar_menu', [$this, 'addAdminBarNode'], 100);
         // The plugin's own row only: WordPress keys this filter by the plugin's basename.
@@ -28,12 +32,19 @@ final readonly class AdminPageModule implements Module
         add_action('admin_enqueue_scripts', [$this, 'enqueueScripts']);
     }
 
+    // Same size as the filled badge, with a spinner until assets/notifications.js fills it: the room
+    // is reserved by the server so the badge arriving later never shifts the menu (layout shift).
+    private function badgePlaceholder(): string
+    {
+        return '<span class="loopress-badge is-loading" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:18px;height:18px;margin-left:6px;padding:0;border-radius:9px;background:#2271b1;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center"></span>';
+    }
+
     /** @psalm-api a WordPress filter callback: WordPress reads the return value */
     public function addMenuPage(): void
     {
         add_menu_page(
             'Loopress',
-            'Loopress',
+            'Loopress' . $this->badgePlaceholder(),
             'manage_options',
             'loopress',
             [$this, 'renderPage'],
@@ -74,7 +85,7 @@ final readonly class AdminPageModule implements Module
 
         $bar->add_node([
             'id'    => 'loopress',
-            'title' => '<img src="' . esc_url(LOOPRESS_PLUGIN_URL . 'assets/logo.svg') . '" alt="" style="width:16px;height:16px;margin:0 6px 0 0;vertical-align:text-bottom" />Loopress',
+            'title' => '<img src="' . esc_url(LOOPRESS_PLUGIN_URL . 'assets/logo.svg') . '" alt="" style="width:16px;height:16px;margin:0 6px 0 0" />Loopress' . $this->badgePlaceholder(),
             'href'  => admin_url('admin.php?page=loopress'),
         ]);
 
@@ -95,6 +106,67 @@ final readonly class AdminPageModule implements Module
         foreach ($info as $id => $text) {
             $bar->add_node(['parent' => 'loopress', 'id' => "loopress-{$id}", 'title' => esc_html($text)]);
         }
+    }
+
+    /**
+     * @param list<array<string, string>> $items
+     * @return list<array<string, string>>
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
+     */
+    public function addPhpNotification(array $items): array
+    {
+        // Read at run time: Rector would fold PHP_VERSION against its own target version.
+        $running = (string) phpversion();
+        if (version_compare($running, LOOPRESS_NEXT_MIN_PHP, '<')) {
+            $items[] = [
+                'id'     => 'php-upgrade',
+                'status' => 'warning',
+                /* translators: %s: a PHP version, e.g. 8.3. */
+                'label'  => sprintf(__('Loopress will need PHP %s', 'loopress'), LOOPRESS_NEXT_MIN_PHP),
+            ];
+        }
+
+        return $items;
+    }
+
+    // The bar shows on the front end only when the Full edition turns it on, same as the node itself.
+    public function enqueueNotificationsBadge(): void
+    {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+        if (!is_admin() && apply_filters('loopress_admin_bar_on_front_end', false) !== true) {
+            return;
+        }
+
+        // The spinner of the badge while the count loads: keyframes can't be set inline.
+        wp_register_style('loopress-badge', false, [], LOOPRESS_VERSION);
+        wp_enqueue_style('loopress-badge');
+        wp_add_inline_style(
+            'loopress-badge',
+            // Logo, text and badge on one centre line, in the bar and in the sidebar.
+            '#wp-admin-bar-loopress>.ab-item,#toplevel_page_loopress .wp-menu-name{display:flex!important;align-items:center}'
+            . '.loopress-badge{flex:none}'
+            . '.loopress-badge.is-loading::after{content:"";display:block;width:10px;height:10px;margin:4px 0;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:loopress-spin .8s linear infinite}'
+            . '@keyframes loopress-spin{to{transform:rotate(360deg)}}'
+            . '@media (prefers-reduced-motion:reduce){.loopress-badge.is-loading::after{animation:none}}'
+        );
+        wp_enqueue_script('loopress-notifications', LOOPRESS_PLUGIN_URL . 'assets/notifications.js', [], LOOPRESS_VERSION, true);
+        wp_add_inline_script(
+            'loopress-notifications',
+            'window.loopressNotifications = ' . (string) wp_json_encode([
+                'url'   => get_rest_url(null, 'loopress/v1/notifications'),
+                'nonce' => wp_create_nonce('wp_rest'),
+                // The kinds a notification can have, as the dropdown titles them.
+                'labels' => [
+                    'error'   => __('Errors', 'loopress'),
+                    'warning' => __('Warnings', 'loopress'),
+                    'info'    => __('Questions', 'loopress'),
+                ],
+            ]) . ';',
+            'before'
+        );
     }
 
     public function enqueueMenuIconStyle(): void

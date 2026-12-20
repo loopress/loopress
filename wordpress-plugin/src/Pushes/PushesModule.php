@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Pushes;
 
 use Loopress\Contract\Module;
+use Loopress\Shared\Narrow;
 
 final readonly class PushesModule implements Module
 {
@@ -18,6 +19,29 @@ final readonly class PushesModule implements Module
     {
         add_action('rest_api_init', [$this->controller, 'register_routes']);
         add_action('admin_notices', [$this, 'renderManagedNotice']);
+        add_filter('loopress_notifications', [$this, 'addDriftNotification']);
+    }
+
+    /**
+     * @param list<array<string, string>> $items
+     * @return list<array<string, string>>
+     *
+     * @psalm-api a WordPress filter callback: WordPress reads the return value
+     */
+    public function addDriftNotification(array $items): array
+    {
+        foreach ($this->log->summary()['resources'] as $resource) {
+            if (($resource['changedOutside'] ?? null) === true) {
+                $items[] = [
+                    'id'     => 'drift-' . Narrow::string($resource['resource'] ?? null, ''),
+                    'status' => 'warning',
+                    /* translators: %s: a resource, e.g. "Menus". */
+                    'label'  => sprintf(__('%s changed outside the CLI', 'loopress'), Narrow::string($resource['label'] ?? null, '')),
+                ];
+            }
+        }
+
+        return $items;
     }
 
     // Tells, on the screen itself, that its settings are deployed from the site's code and that a
