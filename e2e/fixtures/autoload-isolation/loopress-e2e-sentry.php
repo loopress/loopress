@@ -29,7 +29,8 @@ add_action('rest_api_init', static function (): void {
                 if (!class_exists($sdk)) {
                     return null;
                 }
-                $client = $sdk::getCurrentHub()->getClient();
+                // Sentry 4 (the other plugin's) has hubs, Sentry 5 (Loopress') reads the client straight from the SDK.
+                $client = method_exists($sdk, 'getCurrentHub') ? $sdk::getCurrentHub()->getClient() : $sdk::getClient();
                 $dsn    = $client === null ? null : $client->getOptions()->getDsn();
 
                 return $dsn === null ? null : (string) $dsn;
