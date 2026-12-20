@@ -96,7 +96,11 @@ export const alternatives: Alternative[] = [
         "Deploy the theme, then run wp acf json sync on each site (ACF 6.8+, WP-CLI on the server). Older ACF, or no shell: click Sync in each site's admin",
         "lps acf push --env production, over the REST API",
       ],
-      ["Content touched", "No", "No: a push writes configuration and code, never posts, orders or users"],
+      [
+        "Content touched",
+        "No",
+        "No: a push writes configuration and code, never posts, orders or users",
+      ],
       [
         "Changes made in wp-admin",
         "Written to the JSON file of the site they were made on",
@@ -434,7 +438,11 @@ $ lps option push --env production`,
         "Usually Trellis, which needs SSH and control of the server",
         "lps push over the REST API, no SSH",
       ],
-      ["Content touched", "No", "No: a push writes configuration and code, never posts, orders or users"],
+      [
+        "Content touched",
+        "No",
+        "No: a push writes configuration and code, never posts, orders or users",
+      ],
       [
         "Project layout",
         "Its own: core in web/wp, code in web/app, settings in .env",
