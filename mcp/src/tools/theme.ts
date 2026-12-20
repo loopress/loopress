@@ -5,6 +5,7 @@ import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
 import {CHANGES_SUFFIX, confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
+import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 const THEME_PUSH_TIMEOUT_MS = 620_000
@@ -59,7 +60,7 @@ export function registerThemeTools(server: McpServer): void {
   ]
   for (const {command, description, name} of pulls) {
     server.registerTool(name, {description, inputSchema: {env: envFlag, overwrite: pullOverwriteFlag}}, async ({env, overwrite}) =>
-      toCallToolResult(unwrap(await runLps(buildArgs(command, {env, overwrite})))),
+      toCallToolResult(unwrap(await runPull(buildArgs(command, {env, overwrite})))),
     )
   }
 

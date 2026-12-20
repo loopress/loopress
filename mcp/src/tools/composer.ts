@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
 import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
-import {runLps} from '../lib/run-lps.js'
+import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 const forceFlag = z.boolean().optional().describe('Allow downgrades and take over plugins/themes installed outside Loopress')
@@ -35,7 +35,7 @@ export function registerComposerTools(server: McpServer): void {
   server.registerTool(
     'composer_pull',
     {description: 'Pull composer.json and composer.lock from WordPress into local files.', inputSchema: {env: envFlag, overwrite: pullOverwriteFlag}},
-    async ({env, overwrite}) => toCallToolResult(unwrap(await runLps(buildArgs(['composer', 'pull'], {env, overwrite})))),
+    async ({env, overwrite}) => toCallToolResult(unwrap(await runPull(buildArgs(['composer', 'pull'], {env, overwrite})))),
   )
 
   registerRollbackTool(server, {force: true, resource: 'composer', timeoutMs: COMPOSER_PUSH_TIMEOUT_MS})

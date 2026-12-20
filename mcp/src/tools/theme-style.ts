@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
 import {CHANGES_SUFFIX, confirmationFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
-import {runLps} from '../lib/run-lps.js'
+import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 const pathArg = z.string().optional().describe('Path to the theme styles directory (overrides project config)')
@@ -29,7 +29,7 @@ export function registerThemeStyleTools(server: McpServer): void {
         "Pull the active block theme's Global Styles customizations (Site Editor > Styles: colors, typography, spacing) from WordPress into a local file. Only supports block themes (Full Site Editing).",
       inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg},
     },
-    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runLps(buildArgs(['theme', 'style', 'pull'], {env, overwrite, path})))),
+    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runPull(buildArgs(['theme', 'style', 'pull'], {env, overwrite, path})))),
   )
 
   registerRollbackTool(server, {pathNoun: 'theme styles directory', resource: 'theme style', toolName: 'theme_style'})

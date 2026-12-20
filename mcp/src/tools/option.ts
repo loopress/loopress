@@ -5,6 +5,7 @@ import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
 import {CHANGES_SUFFIX, confirmationFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
+import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 const pathArg = z.string().optional().describe('Path to the options directory (overrides project config)')
@@ -33,7 +34,7 @@ export function registerOptionTools(server: McpServer): void {
       description: 'Refresh locally tracked options from WordPress. Options not yet tracked are never pulled, use option_add for those first.',
       inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg},
     },
-    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runLps(buildArgs(['option', 'pull'], {env, overwrite, path})))),
+    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runPull(buildArgs(['option', 'pull'], {env, overwrite, path})))),
   )
 
   server.registerTool(

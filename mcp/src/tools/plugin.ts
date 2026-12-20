@@ -5,6 +5,7 @@ import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
 import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
+import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 // `lps plugin push` runs Composer + WPackagist on the site, which can take minutes on a cold
@@ -61,7 +62,7 @@ export function registerPluginTools(server: McpServer): void {
     async ({env, overwrite, plugins}) => {
       const args = buildArgs(['plugin', 'pull'], {env, overwrite})
       for (const slug of plugins ?? []) args.push('--plugin', slug)
-      return toCallToolResult(unwrap(await runLps(args)))
+      return toCallToolResult(unwrap(await runPull(args)))
     },
   )
 
