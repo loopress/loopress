@@ -5,6 +5,8 @@ description: Undo a push or an rm. Every real push and every rm saves a snapshot
 
 Every real `push` (not a `--dry-run`) saves a snapshot of the environment's state right before it writes anything. `rollback` restores that state. A push that changed nothing on the site (every item already up to date) saves none, so `rollback` with no `--to` still goes back to before the last push that changed something.
 
+A snapshot is not a backup: it holds what one push replaced, never your posts, orders or uploads. Keep your backups.
+
 A rollback undoes a push or an `rm`. Every `rm` (`cpt`, `taxonomy`, `meta`, `role`, `pattern`, `route`, `hook`, `block`, `snippet`, `option`, `app`, `page`) reads the state before deleting and saves a snapshot of the objects it deletes, then prints ``Undo with `lps <resource> rollback`.`` That includes an object with no file in your repo, such as a snippet created in wp-admin, which a deletion would otherwise lose for good. A `--dry-run` saves nothing. Rolling back such a snapshot puts the deleted objects back and nothing else. An app comes back only when its files fit in the snapshot (the size limit of a push). A page removed with `lps page rm` goes to the WordPress trash, and its rollback takes it out of the trash.
 
 An `rm` refuses when it cannot read the site's state first ("no snapshot can be saved and nothing was removed"), so nothing is deleted without an undo. If the object is removed but saving the snapshot afterwards fails, the `rm` only warns, and `rollback` cannot bring that object back. Production confirmation is asked as for a push, see [Safety](/safety/).

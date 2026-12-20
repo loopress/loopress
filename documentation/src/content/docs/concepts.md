@@ -3,7 +3,7 @@ title: Concepts
 description: Projects and environments, and how pull and push treat your files and the changes made on the site outside Loopress.
 ---
 
-This page explains the rules every `lps` command follows. The words used here and in the rest of the docs are in the [Glossary](/glossary/). The flags they share, dry runs, CI behavior and crash reporting are in [Common flags, dry runs and CI](/cli/common-flags/).
+This page explains the rules every `lps` command follows. What Drupal calls configuration management, keeping a site's settings as files in Git, is what Loopress does for WordPress. The words used here and in the rest of the docs are in the [Glossary](/glossary/). The flags they share, dry runs, CI behavior and crash reporting are in [Common flags, dry runs and CI](/cli/common-flags/).
 
 ## Projects and environments
 
@@ -160,6 +160,17 @@ pages/about links to the "staging" environment (staging.acme.com), it will still
 ```
 
 The push never rewrites them, and still goes through. Relative paths (`/contact`), links to the target environment itself and links to any other site pass without a warning. Environments are told apart by host and port, so `localhost:8080` and `localhost:8081` count as two. Menus run their own check on custom item URLs, see [Menus](/menus/).
+
+## Coming from WP-CFM, WP Migrate or your host
+
+The same words mean different things in other tools. For every other WordPress tool, "push" moves a database. In Loopress, `push` writes configuration and code, never posts, orders or users.
+
+| You know | In Loopress |
+|----------|-------------|
+| WP-CFM push (database to files) | `lps <resource> pull` |
+| WP-CFM pull (files to database) | `lps <resource> push` |
+| WP Migrate pull (production database down to local) | `lps content copy`, which replaces the local posts and terms and never copies users, comments or orders |
+| Your host's "push to live" | The same commit, pushed to production: `lps push --env production` |
 
 ## Troubleshooting
 

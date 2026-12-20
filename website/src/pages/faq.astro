@@ -16,7 +16,7 @@ const sections = [
       },
       {
         q: "Does it touch my content?",
-        a: "Posts, orders and users are never pushed to a site, and media are never pushed either. The only content Loopress manages is the static pages you choose to write as files (pages/), pushed with lps page push; a page the site already has is never taken over without --overwrite or your confirmation. lps content copy copies content the other way, from an environment down to your local site.",
+        a: "A Loopress push writes configuration and code, never posts, orders or users, and media are never pushed either. The only content Loopress manages is the pages you choose to write as files (pages/), pushed with lps page push; a page the site already has is never taken over without --overwrite or your confirmation. lps content copy copies content the other way, from an environment down to your local site. A snapshot is not a backup: it holds what one push replaced, never your posts, orders or uploads. Keep your backups.",
       },
       {
         q: "Who is it for?",
@@ -68,7 +68,7 @@ const sections = [
       },
       {
         q: "What if I stop using Loopress?",
-        a: "Everything stays in your Git repo: configuration as plain files, hooks and API routes as plain PHP classes, nothing locked on our side. On the site, it depends on the resource. Options, menus, ACF, forms, snippets, plugins, themes and templates are plain WordPress data and survive removing the plugin. Post types, taxonomies, roles, hooks, API routes, blocks, apps, static pages and theme CSS are registered by the plugin and stop with it. The Leaving Loopress page of the docs lists every resource and how to move it out by hand.",
+        a: "Everything stays in your Git repo: configuration as plain files, hooks and API routes as plain PHP classes, nothing locked on our side. On the site, it depends on the resource. Options, menus, ACF, forms, snippets, plugins, themes and templates are plain WordPress data and survive removing the plugin. Post types, taxonomies, roles, hooks, API routes, blocks, apps, pages and theme CSS are registered by the plugin and stop with it. The Leaving Loopress page of the docs lists every resource and how to move it out by hand.",
         link: { href: "https://docs.loopress.dev/leaving-loopress/", label: "Leaving Loopress" },
       },
     ],
@@ -108,7 +108,7 @@ const sections = [
       },
       {
         q: "WP Staging, Duplicator and other sync plugins?",
-        a: "They move a site as a snapshot, database included, with no diff against the last sync. Loopress pushes only what changed in your files, and never the content.",
+        a: "They move a site as a snapshot, database included, with no diff against the last copy. A Loopress push writes only what changed in your files, configuration and code, never posts, orders or users.",
       },
       {
         q: "VersionPress?",
