@@ -22,8 +22,8 @@ export function ApiNamespaceSettings() {
                 disabled
                 onChange={() => {}}
                 help={createInterpolateElement(
-                    __("REST namespace your api/ files register under, e.g. hello.php becomes {namespace}/hello. Read-only here: change <namespace/> in <config/> and run <push/>. Changing it changes every route's URL.", 'loopress'),
-                    { namespace: <code>api.namespace</code>, config: <code>loopress.json</code>, push: <code>lps route push</code> },
+                    __("REST namespace your routes/ files register under, e.g. hello.php becomes {namespace}/hello. Read-only here: change <namespace/> in <config/> and run <push/>. Changing it changes every route's URL.", 'loopress'),
+                    { namespace: <code>route.namespace</code>, config: <code>loopress.json</code>, push: <code>lps route push</code> },
                 )}
             />
         </div>
