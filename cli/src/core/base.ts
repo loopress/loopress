@@ -35,7 +35,7 @@ export abstract class LoopressCommand extends Command {
   // reaching a remote site is always spelled out in the command itself.
   static override baseFlags = {
     env: Flags.string({
-      description: 'Target environment by name (default: "local", or the project\'s only environment)',
+      description: 'Environment by name (default: "local", or the project\'s only environment)',
     }),
   }
 

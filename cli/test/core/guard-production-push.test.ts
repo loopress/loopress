@@ -95,7 +95,7 @@ describe('guardProductionPush', () => {
     const {done, refusals} = run({})
 
     await expect(done).rejects.toThrow(
-      'Target environment "production" is of type "production". Pass --yes from a CI pipeline to confirm. Production can be changed from a terminal (answer the prompt) or from CI, never with --yes alone.',
+      'Environment "production" is of type "production". Pass --yes from a CI pipeline to confirm. Production can be changed from a terminal (answer the prompt) or from CI, never with --yes alone.',
     )
     expect(refusals()).toBe(1)
     expect(confirm).not.toHaveBeenCalled()

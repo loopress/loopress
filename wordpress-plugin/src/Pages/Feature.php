@@ -8,7 +8,7 @@ use Loopress\Contract\FeatureProvider;
 use Loopress\Contract\Module;
 
 /**
- * Entry point of the static pages feature (`lps page push`): a versioned pages/ folder of
+ * Entry point of the pages feature (`lps page push`): a versioned pages/ folder of
  * hand-written HTML, one WordPress page per file, stored in a post meta and rendered through
  * the_content (see PageFilters). Full-only (see scripts/build-flavor.cjs): pushed HTML can
  * carry <script>, close enough to the "remote deployment of arbitrary content" wordpress.org

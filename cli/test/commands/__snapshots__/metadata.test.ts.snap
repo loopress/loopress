@@ -1813,7 +1813,7 @@ exports[`command metadata > menu/push.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Push local nav menus and the active theme menu locations to WordPress. Each menu's post_type/taxonomy items are resolved by slug on the target environment, never by a raw id; an item whose target does not exist there fails the whole menu rather than guessing.",
+  "description": "Push local nav menus and the active theme menu locations to WordPress. Each menu's post_type/taxonomy items are resolved by slug on the environment, never by a raw id; an item whose target does not exist there fails the whole menu rather than guessing.",
   "examples": [
     "$ lps menu push",
   ],
@@ -2438,7 +2438,7 @@ exports[`command metadata > page/diff.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Show what differs in static pages between your local files and a WordPress environment, or between two environments",
+  "description": "Show what differs in pages between your local files and a WordPress environment, or between two environments",
   "examples": [
     "$ lps page diff",
     "$ lps page diff --env staging",
@@ -2462,7 +2462,7 @@ exports[`command metadata > page/list.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "List the static pages managed by Loopress on WordPress",
+  "description": "List the pages Loopress manages on WordPress",
   "examples": [
     "$ lps page list",
   ],
@@ -2525,7 +2525,7 @@ exports[`command metadata > page/rm.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Remove a static page: move it to the WordPress trash (never a permanent delete) and delete its local file, after saving a snapshot that \`lps page rollback\` restores.",
+  "description": "Remove a page: move it to the WordPress trash (never a permanent delete) and delete its local file, after saving a snapshot that \`lps page rollback\` restores.",
   "examples": [
     "$ lps page rm legal-notice",
     "$ lps page remove legal-notice --yes",
@@ -2562,7 +2562,7 @@ exports[`command metadata > page/rollback.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Restore static pages to a snapshot taken automatically before an earlier \`lps page push\` or \`lps page rm\`",
+  "description": "Restore pages to a snapshot taken automatically before an earlier \`lps page push\` or \`lps page rm\`",
   "examples": [
     "$ lps page rollback",
     "$ lps page rollback --list",

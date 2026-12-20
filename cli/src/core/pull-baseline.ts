@@ -36,7 +36,7 @@ export async function commitLastSeen(ctx: BaselineContext, pending: PendingSeen,
   )
 }
 
-// The baseline of the push guard after a pull: what the pull wrote, read back from the files
+// What the outside change check compares against after a pull: what the pull wrote, read back from the files
 // with the provider's own `local`, never a second read of the site. A site change between the
 // pull's list read and now must stay visible to the guard. An id the site lists but this pull
 // did not write (excluded, unreadable) keeps its previous baseline, or the site's value on a

@@ -13,7 +13,7 @@ use Loopress\PostTypes\DeclaredTypesController;
 use Loopress\Shared\AutoloadedOptions;
 use Loopress\Shared\Narrow;
 
-// Static pages (`lps page`), block patterns (`lps pattern`, through the declared types routes),
+// Pages (`lps page`), block patterns (`lps pattern`, through the declared types routes),
 // and the Loopress child theme: templates, parts and CSS (`lps theme child`). Full only.
 final readonly class PagesModule implements Module
 {

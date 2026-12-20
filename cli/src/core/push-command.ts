@@ -26,7 +26,10 @@ import {LoopressCommand} from './base.js'
 import {guardProductionPush} from './guard-production-push.js'
 import {planPush, type PushChange, pushLogOverwrites, type PushRefusal, splitUnchanged} from './push-plan.js'
 
-type PushLogEntry = {drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
+type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
+
+// `drift` is the old name of `changedOutside`, still sent by a plugin one release behind.
+const changedOutside = (entry: PushLogEntry | undefined) => entry?.changedOutside ?? entry?.drift
 
 // The Git state the deployment record carries: the HEAD commit, its subject line and whether the
 // working tree has uncommitted changes. Empty outside a Git repository (or without git), so nothing is sent then.
@@ -517,10 +520,10 @@ export abstract class PushCommand extends LoopressCommand {
   // partial-push semantics: a readonly option skipped by `option push`, a snippet or form
   // that gets a server-assigned id on create, a theme-style push that only touches the
   // active stylesheet, an API/hook push that leaves server-side files alone only with `--no-prune`.
-  // `lps <resource> rollback`'s drift check compares the environment's state at rollback time
+  // `lps <resource> rollback`'s outside change check compares the environment's state at rollback time
   // against exactly this after-state, so it has to be what actually landed, not what was sent.
   // `omitted`: ids this push deliberately did not send (unchanged). Their after-state stays the
-  // before-state, so an edit made to them during the push is drift for rollback, not part of it.
+  // before-state, so an edit made to them during the push is an outside change for rollback, not part of it.
   protected async writeAfterPushSnapshot(
     provider: ResourceStateProvider,
     dir: string,
@@ -673,8 +676,8 @@ export abstract class PushCommand extends LoopressCommand {
   }
 
   // The outside-edit check for a machine with no baseline (CI, a fresh checkout): the site records
-  // each resource's last push and whether it changed since (`drift`). Resource level: refuses when
-  // the resource drifted and this push would change at least one object. A plugin without the
+  // each resource's last push and whether it changed since (`changedOutside`). Resource level: refuses when
+  // the resource changed outside Loopress and this push would change at least one object. A plugin without the
   // route or the field, or a failing request, cannot be checked: the push refuses (a dry run warns)
   // unless `--overwrite`. A site Loopress never pushed to (no entry, no last push) has nothing to
   // overwrite and passes.
@@ -693,7 +696,7 @@ export abstract class PushCommand extends LoopressCommand {
       this.error(message)
     }
 
-    if (entry?.drift !== true) return
+    if (!entry || changedOutside(entry) !== true) return
 
     let local: ResourceState
     try {
@@ -725,14 +728,14 @@ export abstract class PushCommand extends LoopressCommand {
   // Refuses to silently overwrite a change made on the site outside Loopress (wp-admin, another
   // tool) since this machine's last push. Flags an id only when both hold:
   // - the site no longer matches what that push left (the latest snapshot's `afterState`, the
-  //   same reference rollback's drift check uses), and
+  //   same reference rollback's outside change check uses), and
   // - this push would write a different value over it (local differs from the site), so a
   //   `pull` that already brought the change into the local files is no reason to stop.
   // Only ids present locally count: a push is additive, it never touches a site-only id. And
   // only ids the site still has with readable content: pushing over a deletion (`lps <resource>
   // rm`, or wp-admin) loses nothing, and a file the site lists without its content (too large
   // to send) can't be compared, so it would otherwise block every push.
-  // The baseline is, in order: what this machine last saw, its latest local snapshot, the
+  // What the check compares against is, in order: what this machine last saw, its latest local snapshot, the
   // latest snapshot kept on the site (CI, a teammate's laptop, a fresh checkout), and when the
   // site has none, its push log.
   private async guardOutsideEdits(provider: ResourceStateProvider, dir: string, remote: ResourceState, writes?: (id: string) => boolean): Promise<void> {
@@ -813,7 +816,7 @@ export abstract class PushCommand extends LoopressCommand {
       const summary = await this.wp.get<{resources?: PushLogEntry[]}>('loopress/v1/pushes', {timeoutMs: 5000})
       if (!Array.isArray(summary.resources)) return {unreadable: 'the push log has an unexpected format'}
       const entry = summary.resources.find((resource) => resource.resource === this.id)
-      if (entry?.lastPush && entry.drift === undefined) return {unreadable: 'the push log does not report changes made on the site'}
+      if (entry?.lastPush && changedOutside(entry) === undefined) return {unreadable: 'the push log does not report changes made on the site'}
       return {entry}
     } catch (error) {
       return {unreadable: isNotFoundError(error) ? 'its Loopress plugin has no push log' : errorMessage(error)}

@@ -27,7 +27,7 @@ export interface MutatingToolResult {
 // such a flag.
 //
 // F28 only freezes the local side. A command's own --dry-run can also read live remote state
-// (rollback's drift check does), and that can move between the preview call and the confirmed
+// (rollback's outside change check does), and that can move between the preview call and the confirmed
 // one. So the confirmed call re-runs the same --dry-run once more, from the same frozen local
 // files, right before applying: if the command's own preview output hasn't changed, whatever it
 // inspects on the remote side hasn't moved either, and applying is safe; if it has, the confirm

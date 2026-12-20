@@ -64,7 +64,7 @@ function indentPatch(patch: string): string {
 // `beforeState` entries to restore, every one when `mirror`) itself. `mirror`: the push mirrors
 // the project, so restoring also removes what the snapshot doesn't have. `provider` overrides
 // the RESOURCE_STATE_PROVIDERS lookup.
-// `current` is the state read for the drift check, `force` the `--force` flag of a resource with
+// `current` is the state read for the outside change check, `force` the `--force` flag of a resource with
 // `downgrades`, `remove` the items present now that the restore removes (see `removable`).
 export type RollbackRestore = (context: {current: ResourceState; environment: {type?: string}; force: boolean; ids: string[]; log: (message: string) => void; remove?: string[]; snapshot: Snapshot; warn: (message: string) => void; wp: WpClient}) => Promise<void>
 

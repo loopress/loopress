@@ -13,7 +13,7 @@ import {recordToState, sanitizeForPath, stateToRecord} from './snapshot-store.js
 // which keep their own meaning and retention. Two readers:
 // - `keys`: the identities the site held, so a pull deletes a local file only when it existed
 //   on the site and is gone, never a file that was not pushed yet.
-// - `state`: the site's content, the baseline of the push guard against edits made outside
+// - `state`: the site's content, what the outside change check compares against, for edits made outside
 //   Loopress, so a pull moves it the way a push does.
 const LAST_SEEN = z.object({
   keys: z.array(z.string()),

@@ -21,7 +21,7 @@ export function productionRefusal(siteConfig: {name: string}, yes: boolean): nul
   const how = yes
     ? '--yes alone is not enough here: no CI provider was detected.'
     : 'Pass --yes from a CI pipeline to confirm.'
-  return `Target environment "${siteConfig.name}" is of type "production". ${how} Production can be changed from a terminal (answer the prompt) or from CI, never with --yes alone.`
+  return `Environment "${siteConfig.name}" is of type "production". ${how} Production can be changed from a terminal (answer the prompt) or from CI, never with --yes alone.`
 }
 
 // Pushing to an environment of type "production" needs explicit intent: a TTY confirmation

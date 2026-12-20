@@ -9,7 +9,7 @@ const ABSOLUTE_URL = /https?:(?:\/\/|\\\/\\\/)(?:[^\s"'<>()\\]|\\\/)+/giu
 
 // Warns, never rewrites: an absolute URL whose host is another environment of the project keeps
 // pointing there once pushed (a staging link on production). A relative path, a link to the
-// target environment itself and an external link are left alone.
+// environment itself and an external link are left alone.
 export function environmentUrlWarnings(
   items: ScannedItem[],
   target: Pick<EnvironmentConfig, 'name' | 'url'>,

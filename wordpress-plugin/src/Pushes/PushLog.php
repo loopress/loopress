@@ -12,16 +12,16 @@ use WP_REST_Request;
  * successful `lps <resource> push` once, at the end (see the CLI's PushCommand): one entry per
  * command, not per HTTP request, since a single `lps acf push` sends one request per field group.
  *
- * Drift detection fingerprints the same Loopress REST routes the CLI reads its state from, right
+ * The outside change check fingerprints the same Loopress REST routes the CLI reads its state from, right
  * after the push and again on demand: any difference means the resource changed outside the CLI
  * (wp-admin, WP-CLI, another plugin), whatever the path, without listening to one WordPress hook
  * per resource. A resource with no reliable route (option values, theme styles, which live in
- * WordPress core) has no fingerprint and reports drift as unknown.
+ * WordPress core) has no fingerprint and reports whether it changed outside as unknown.
  *
  * A fingerprint is only comparable on the site and the software it was taken on: it records the
  * home URL and the versions of WordPress, Loopress and the plugins whose routes are read. After a
  * clone to another URL, or an update that may change what a route returns (new default keys in an
- * ACF field group), drift is unknown (null) until the next push, never a false positive.
+ * ACF field group), the outside change check is unknown (null) until the next push, never a false positive.
  */
 class PushLog
 {
@@ -47,15 +47,15 @@ class PushLog
             'screens' => ['acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page'],
         ],
         'menu:push'        => ['label' => 'Menus', 'routes' => ['/menus', '/menu-locations'], 'screens' => ['nav-menus']],
-        'cpt:push'         => ['label' => 'Post types', 'routes' => ['/post-types']],
+        'cpt:push'         => ['label' => 'Custom post types', 'routes' => ['/post-types']],
         'taxonomy:push'    => ['label' => 'Taxonomies', 'routes' => ['/taxonomies']],
         'meta:push'        => ['label' => 'Post meta', 'routes' => ['/post-meta']],
         'role:push'        => ['label' => 'Roles', 'routes' => ['/roles']],
         // Option values have no list route to fingerprint (GET /options lists names only).
         'option:push'      => ['label' => 'Options', 'routes' => []],
         'form:push'        => ['label' => 'Forms', 'routes' => ['/forms'], 'screens' => ['wpforms']],
-        // Theme styles go through WordPress core's own REST API, nothing Loopress can fingerprint.
-        'theme:style:push' => ['label' => 'Theme styles', 'routes' => []],
+        // Global Styles go through WordPress core's own REST API, nothing Loopress can fingerprint.
+        'theme:style:push' => ['label' => 'Global Styles', 'routes' => []],
     ];
 
     public function __construct(private readonly ?string $lockPath = null) {}
@@ -110,8 +110,9 @@ class PushLog
     }
 
     /**
-     * Most recent push first, plus each pushed resource's latest push and drift status: true
+     * Most recent push first, plus each pushed resource's latest push and `changedOutside`: true
      * when it changed since that push, false when it did not, null when it can't be told.
+     * `drift` carries the same value for one more release (the old name).
      *
      * @return array{entries: list<array<string, mixed>>, resources: list<array<string, mixed>>}
      */
@@ -128,10 +129,10 @@ class PushLog
             }
 
             $stored = $log['fingerprints'][$resource] ?? null;
-            $drift  = null;
+            $changedOutside = null;
             if ($stored !== null && $this->comparable($stored)) {
                 $now   = $this->fingerprint($resource, true);
-                $drift = $now === null ? null : $now !== $stored['hash'];
+                $changedOutside = $now === null ? null : $now !== $stored['hash'];
             }
 
             $resources[$resource] = [
@@ -139,7 +140,8 @@ class PushLog
                 'label'    => $definitions[$resource]['label'],
                 'command'  => 'lps ' . str_replace(':', ' ', $resource),
                 'lastPush' => $entry,
-                'drift'    => $drift,
+                'changedOutside' => $changedOutside,
+                'drift'    => $changedOutside,
             ];
         }
 

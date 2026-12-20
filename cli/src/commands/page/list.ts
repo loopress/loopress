@@ -3,7 +3,7 @@ import {PAGES_ENDPOINT, type RemotePage} from '../../resources/page/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class List extends LoopressCommand {
-  static override description = 'List the static pages managed by Loopress on WordPress'
+  static override description = 'List the pages Loopress manages on WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps page list']
 
