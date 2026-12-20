@@ -56,10 +56,21 @@ final readonly class SentryModule implements Module
             'dsn'         => self::DSN,
             'environment' => (defined('WP_DEBUG') && WP_DEBUG) ? 'development' : 'production',
             'release'     => LOOPRESS_VERSION,
-            'send_default_pii'      => false,
-            // No source lines around each frame: they would carry the site's or the plugin's code.
-            'context_lines'         => null,
             'max_request_body_size' => 'never',
+            // Nothing the SDK collects on its own may leave the site: switch every category off.
+            // No source lines around each frame either, they would carry the site's or the plugin's code.
+            'data_collection' => [
+                'user_info'             => false,
+                'cookies'               => ['mode' => 'off'],
+                'http_headers'          => ['mode' => 'off'],
+                'http_bodies'           => [],
+                'url_query_params'      => ['mode' => 'off'],
+                'stack_frame_variables' => false,
+                'frame_context_lines'   => 0,
+                'database_query_data'   => false,
+                'queues'                => false,
+                'gen_ai'                => ['inputs' => false, 'outputs' => false],
+            ],
             'before_send' => static fn(Event $event): ?Event => self::isOwnEvent($event) ? self::scrub($event) : null,
         ]);
     }
