@@ -91,7 +91,7 @@ test('cpt push --yes on production outside CI is refused, also with the flag lps
   for (const flag of ['--yes', '--production-confirmed']) {
     const refused = await runCli(['cpt', 'push', '--env', 'production', flag], OUTSIDE_CI)
     expect(refused.exitCode, flag).not.toBe(0)
-    expect(output(refused)).toContain('Target environment "production" is of type "production".')
+    expect(output(refused)).toContain('Environment "production" is of type "production".')
   }
 
   expect(await typeName(request, wp, slug)).toBe('E2E Before')
