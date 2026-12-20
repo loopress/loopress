@@ -19,7 +19,7 @@ export default class Pull extends LoopressCommand {
     path: Args.string({description: 'Path to menus directory (overrides project config)'}),
   }
 
-  static override description = 'Pull nav menus and the active theme menu locations from WordPress'
+  static override description = 'Pull menus and menu locations from WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps menu pull']
   static override flags = {

@@ -11,7 +11,7 @@ function countItems(items: MenuItem[]): number {
 }
 
 export default class List extends LoopressCommand {
-  static override description = 'List nav menus and the active theme menu locations on WordPress'
+  static override description = 'List menus and menu locations on WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps menu list']
 

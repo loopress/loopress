@@ -18,7 +18,7 @@ export default class Pull extends LoopressCommand {
     path: Args.string({description: 'Path to blocks directory (overrides project config)'}),
   }
 
-  static override description = 'Pull the dynamic blocks Loopress registers on WordPress into blocks/<slug>/ folders'
+  static override description = 'Pull dynamic blocks from WordPress into blocks/<slug>/'
   static override enableJsonFlag = true
   static override examples = ['$ lps block pull']
   static override flags = {...LoopressCommand.dryRunFlag, ...LoopressCommand.overwriteFlag, ...LoopressCommand.yesFlag}

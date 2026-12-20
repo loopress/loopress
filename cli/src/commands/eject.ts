@@ -10,7 +10,7 @@ import {toSlug} from '../utils/to-slug.js'
 
 export default class Eject extends Command {
   static override description =
-    'Turn this project into one standard WordPress plugin, so the site works the same without Loopress. Reads the repo only, never the site'
+    'Turn the project into a standalone WordPress plugin'
 
   static override examples = ['$ lps eject', '$ lps eject --dry-run', '$ lps eject --out ../my-site-plugin --force']
 

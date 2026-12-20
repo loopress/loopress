@@ -3,7 +3,7 @@ import {getResourceStateProvider} from '../../../core/resource-state.js'
 
 export default class Diff extends DiffCommand {
   static override description =
-    'Show what differs in block templates and parts between your local files and a WordPress environment, or between two environments. Templates and parts edited in the Site Editor show up too.'
+    'Compare local templates and parts with WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps theme child diff', '$ lps theme child diff --env staging', '$ lps theme child diff --env staging --against production']

@@ -27,7 +27,7 @@ export default class Update extends LoopressCommand {
   }
 
   static override description =
-    'Rewrite plugin versions in loopress.json to the latest WordPress.org releases (loopress.json only, run `lps plugin push` to apply)'
+    'Bump plugin versions in loopress.json to the latest releases'
 
   static override enableJsonFlag = true
 

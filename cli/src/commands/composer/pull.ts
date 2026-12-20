@@ -33,7 +33,7 @@ type PullResult = {
 
 export default class ComposerPull extends LoopressCommand {
   static override description =
-    'Pull composer.json and composer.lock from WordPress into local files. WordPress.org plugins and themes stay out of composer.json: loopress.json owns them (`lps plugin pull`)'
+    'Pull composer.json and composer.lock from WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps composer pull', '$ lps composer pull --dry-run']

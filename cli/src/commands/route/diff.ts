@@ -5,7 +5,7 @@ import {withHiddenAliases} from '../../core/hidden-aliases.js'
 export default withHiddenAliases(
   resourceDiffCommand('route', {
     description:
-      'Show what differs in REST route files between your local files and a WordPress environment, or between two environments',
+      'Compare local REST routes with WordPress',
     pathNoun: 'route directory',
   }),
   ['api:diff'],

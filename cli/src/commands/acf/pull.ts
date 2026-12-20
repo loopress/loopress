@@ -20,7 +20,7 @@ export default class Pull extends LoopressCommand {
     path: Args.string({description: 'Path to ACF directory (overrides project config)'}),
   }
 
-  static override description = 'Pull ACF field groups, post types, taxonomies, and options pages from WordPress into local files'
+  static override description = 'Pull ACF field groups, post types, taxonomies and options pages from WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps acf pull', '$ lps acf pull --type field-groups']
   static override flags = {

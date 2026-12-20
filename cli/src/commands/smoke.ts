@@ -45,7 +45,7 @@ async function probeAll(targets: string[]): Promise<SmokeCheck[]> {
 
 export default class Smoke extends LoopressCommand {
   static override description =
-    'Request the home page and every Loopress page on the targeted environment, and fail on a 5xx, a WordPress critical error or a hook runtime error'
+    'Request the pages of the site and fail on server or PHP errors'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps push && lps smoke', '$ lps smoke --env staging --json']

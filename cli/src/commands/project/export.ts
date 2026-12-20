@@ -5,7 +5,7 @@ import {LoopressCommand} from '../../core/base.js'
 
 export default class Export extends LoopressCommand {
   static override description =
-    'Print a config.json holding only the current project and one environment, to store as a CI secret (--env is required)'
+    'Print the config of one environment, to store as a CI secret'
 
   static override examples = ['$ lps project export --env staging', '$ lps project export --env production | gh secret set LOOPRESS_CONFIG']
 

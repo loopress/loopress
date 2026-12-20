@@ -16,7 +16,7 @@ export default class Remove extends LoopressCommand {
   }
 
   static override description =
-    'Remove a single-page app from WordPress: deletes its bundle from wp-content/loopress/apps/ and unregisters the shortcode. Local files are left untouched.'
+    'Remove a single-page app from WordPress (local files kept)'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps app rm search']

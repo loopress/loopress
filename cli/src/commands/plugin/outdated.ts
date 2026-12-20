@@ -15,7 +15,7 @@ export type OutdatedPlugin = {
 type OutdatedResult = {outdated: number; plugins: OutdatedPlugin[]}
 
 export default class Outdated extends LoopressCommand {
-  static override description = 'Compare the plugins in loopress.json to the latest WordPress.org versions (exits 1 when one is behind or cannot be checked)'
+  static override description = 'List the plugins of loopress.json behind WordPress.org (exit 1 if any)'
   static override enableJsonFlag = true
   static override examples = ['$ lps plugin outdated', '$ lps plugin outdated --json']
   static override flags = {}

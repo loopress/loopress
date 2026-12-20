@@ -3,7 +3,7 @@ import {BLOCKS_ENDPOINT, type RemoteBlock} from '../../resources/block/format.js
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class List extends LoopressCommand {
-  static override description = 'List the dynamic blocks Loopress registers on WordPress (loopress/<slug>), with their load and render errors'
+  static override description = 'List the dynamic blocks Loopress registers on WordPress, with their errors'
   static override enableJsonFlag = true
   static override examples = ['$ lps block list']
 

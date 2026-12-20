@@ -23,7 +23,7 @@ export default class Pull extends LoopressCommand {
   }
 
   static override description =
-    "Pull the active block theme's Global Styles customizations (Site Editor > Styles) from WordPress into a local file"
+    "Pull Global Styles from WordPress"
 
   static override enableJsonFlag = true
   static override examples = ['$ lps theme style pull']

@@ -78,7 +78,7 @@ export default class Copy extends LoopressCommand {
   }
 
   static override description =
-    'Replace the local environment\'s content (posts, pages, public custom post types, terms) with the content of <from>, activate the theme and plugins active there (when installed locally), then push the project to the local site so tracked configuration wins. The site logo and icon follow the content. Media stay served by <from>, users, comments and orders are never copied.'
+    'Replace local content (posts, pages, terms) with the content of <from>, then push the project'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps content copy production', '$ lps content copy staging --dry-run', '$ lps content copy production --skip-unsupported']

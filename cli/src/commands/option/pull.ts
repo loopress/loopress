@@ -21,7 +21,7 @@ export default class Pull extends LoopressCommand {
   }
 
   static override description =
-    'Refresh locally tracked options from WordPress. Options not yet tracked are never pulled, run `lps option add <name>` for those first.'
+    'Refresh tracked options from WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps option pull']

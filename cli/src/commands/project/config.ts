@@ -26,7 +26,7 @@ const AUTH_MANUAL = 'manual'
 
 export default class Config extends Command {
   static override description =
-    'Add or update a WordPress project environment. By default, authorizes via WordPress in your browser; manual username/Application Password entry is available as a fallback.'
+    'Add or update a project environment'
 
   static override examples = ['$ lps project config']
 

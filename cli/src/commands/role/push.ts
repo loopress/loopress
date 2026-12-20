@@ -3,6 +3,5 @@ import {ROLE_SPEC} from '../../core/declared-type-format.js'
 
 export default declaredPushCommand(
   ROLE_SPEC,
-  'Push local roles (roles/<slug>.json, a "name" and its "capabilities") to WordPress. ' +
-    'Create or update only, never deletes a role (use `lps role rm`), never changes which users have it.',
+  'Push roles (roles/<slug>.json) to WordPress, never deletes one',
 )

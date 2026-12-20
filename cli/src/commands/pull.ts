@@ -52,7 +52,7 @@ function missingFor(target: PullTarget, capabilities: SiteCapabilities): Missing
 
 export default class Pull extends LoopressCommand {
   static override description =
-    'Pull every tracked resource from WordPress into local files in one run: composer dependencies, plugins, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, Global Styles, menus, options, and snippets'
+    'Pull every tracked resource from WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps pull', '$ lps pull --env staging', '$ lps pull --dry-run']

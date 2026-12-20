@@ -40,7 +40,7 @@ export default class Push extends PushCommand {
   }
 
   static override description =
-    'Push local snippet files to WordPress. Local snippet files created or updated remotely are renamed on disk to the `<id>-<slug>` convention.'
+    'Push snippets to WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps snippet push', '$ lps snippet push ./snippets', '$ lps snippet push --prune']

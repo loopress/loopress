@@ -21,7 +21,7 @@ type PushResult = {
 const CLEAN: PushResult = {installed: [], pinned: [], removed: [], status: 'clean'}
 
 export default class Push extends PushCommand {
-  static override description = 'Install WordPress.org themes on WordPress to match loopress.json, via Composer + WPackagist (versions only, never switches the active theme)'
+  static override description = 'Install the themes of loopress.json on WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps theme version push', '$ lps theme version push --force']
   static override flags = {

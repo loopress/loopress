@@ -16,9 +16,7 @@ type PullResult = MergeResult & {
 
 export default class Pull extends LoopressCommand {
   static override description =
-    'Pull installed plugins from WordPress into loopress.json, pinned to their live versions. ' +
-    'Plugins already tracked are refreshed; new ones are offered as a list to tick, so plugins that only belong ' +
-    'on this environment (cache, security, backups) stay out of the project.'
+    'Pull installed plugins from WordPress into loopress.json'
 
   static override enableJsonFlag = true
 

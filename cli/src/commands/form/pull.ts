@@ -15,7 +15,7 @@ export default class Pull extends LoopressCommand {
     path: Args.string({description: 'Path to forms directory (overrides project config)'}),
   }
 
-  static override description = 'Pull forms from WordPress into local files'
+  static override description = 'Pull forms from WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps form pull']
   static override flags = {

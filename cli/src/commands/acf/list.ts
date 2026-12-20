@@ -7,7 +7,7 @@ import {ACF_OBJECT_TYPES, acfEndpoint, getAcfKey} from '../../resources/acf/form
 
 export default class List extends LoopressCommand {
   static override aliases = ['scf:list']
-  static override description = 'List ACF field groups, post types, taxonomies, and options pages currently on WordPress'
+  static override description = 'List ACF field groups, post types, taxonomies and options pages on WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps acf list', '$ lps acf list --type field-groups']
   static override flags = {

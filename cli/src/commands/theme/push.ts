@@ -24,7 +24,7 @@ const PUSH_TARGETS = [
 ]
 
 export default class Push extends LoopressCommand {
-  static override description = 'Push everything theme related to WordPress: theme versions from loopress.json, then block templates and parts, then Global Styles. Switches the active theme only to the Loopress child, when loopress.json sets "activateChildTheme": true.'
+  static override description = 'Push theme versions, templates, parts and Global Styles to WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps theme push', '$ lps theme push --env staging', '$ lps theme push --dry-run']
   static override flags = {

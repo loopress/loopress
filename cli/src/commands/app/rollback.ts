@@ -3,7 +3,7 @@ import {APP_RESOURCE, appProvider, createdApps, restoreApps} from '../../resourc
 
 export default resourceRollbackCommand(APP_RESOURCE, {
   description:
-    'Restore the single-page apps to a snapshot taken automatically before an earlier `lps app push`: uploads the files of the previous build, then commits it, and removes the apps that push created.',
+    'Restore single-page apps to a snapshot taken before a push',
   pathNoun: 'apps directory',
   provider: appProvider,
   removable: createdApps,

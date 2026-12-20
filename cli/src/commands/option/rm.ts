@@ -23,8 +23,7 @@ export default class Remove extends LoopressCommand {
   }
 
   static override description =
-    'Stop tracking an option locally and delete it from WordPress. Local untracking always happens (git-reversible); ' +
-    'pass --local-only to skip the WordPress delete and only stop tracking.'
+    'Stop tracking an option and delete it from WordPress (--local-only keeps it)'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps option rm wpseo_titles', '$ lps option rm wpseo_titles --local-only']

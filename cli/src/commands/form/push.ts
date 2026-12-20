@@ -38,7 +38,7 @@ export default class Push extends PushCommand {
   }
 
   static override description =
-    'Push local form files to WordPress. Local files created or updated remotely are renamed on disk to the `<id>-<slug>.json` convention.'
+    'Push forms to WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps form push', '$ lps form push --allow-notifications']

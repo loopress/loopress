@@ -24,7 +24,7 @@ const PUSH_IDS = PUSH_TARGETS.map((target) => target.id)
 
 export default class Push extends LoopressCommand {
   static override description =
-    'Push every local resource to WordPress in one run: plugins, composer dependencies, post types, taxonomies, post meta, roles, ACF, REST routes, hooks, dynamic blocks, forms, patterns, templates and parts, Global Styles, single-page apps (built first), pages, menus, options, and snippets'
+    'Push every local resource to WordPress'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps push', '$ lps push --env staging', '$ lps push --dry-run', '$ lps push --only acf,page', '$ lps push --skip plugin --skip composer']

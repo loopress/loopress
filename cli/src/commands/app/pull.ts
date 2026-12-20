@@ -40,7 +40,7 @@ export default class Pull extends LoopressCommand {
     path: Args.string({description: 'Path to apps directory (overrides project config)'}),
   }
 
-  static override description = 'Pull single-page app bundles from WordPress into local files'
+  static override description = 'Pull single-page app bundles from WordPress'
   static override enableJsonFlag = true
   static override examples = ['$ lps app pull']
   static override flags = {

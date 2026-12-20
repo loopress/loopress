@@ -2,7 +2,7 @@ import {resourceDiffCommand} from '../../core/diff-command.js'
 
 const Command = resourceDiffCommand('acf', {
   description:
-    'Show what differs in ACF field groups, post types, taxonomies, and options pages between your local files and a WordPress environment, or between two environments',
+    'Compare local ACF field groups, post types, taxonomies and options pages with WordPress',
   pathNoun: 'ACF directory',
 })
 Command.aliases = ['scf:diff']

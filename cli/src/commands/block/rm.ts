@@ -23,7 +23,7 @@ export default class Rm extends LoopressCommand {
   }
 
   static override description =
-    'Remove a dynamic block from WordPress. A <!-- wp:loopress/<slug> /--> left in a page or template renders nothing until it is pushed again. Local files are left untouched.'
+    'Remove a dynamic block from WordPress (local files kept)'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps block rm hero', '$ lps block rm hero --yes']

@@ -11,7 +11,7 @@ type PullResult = {
 }
 
 export default class Pull extends LoopressCommand {
-  static override description = 'Pull installed themes from WordPress into loopress.json, pinned to their live versions'
+  static override description = 'Pull installed themes from WordPress into loopress.json'
   static override enableJsonFlag = true
   static override examples = ['$ lps theme version pull']
   static override flags = {
