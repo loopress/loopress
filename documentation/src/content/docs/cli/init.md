@@ -20,7 +20,7 @@ The command is interactive: it prompts you for each field and writes the result 
 
 It also adds `* text=auto eol=lf` at the top of a `.gitattributes` file next to `loopress.json`. It creates the file if needed, leaves it alone if the rule is already there, and keeps your own rules after it so they still take precedence (for example `*.bat text eol=crlf`). Git for Windows checks files out with CRLF line endings by default, so without this rule a snippet cloned on Windows would no longer match, byte for byte, what `pull` writes.
 
-`lps init` doesn't ask for resource directories. Snippets, ACF, hooks, pages and every other resource use their [default directory](/loopress-json/#resource-directories) under the root (`snippets/`, `acf/`, `hooks/`, and so on). To use another name, add the matching `<kind>Dir` key to `loopress.json`, for example `"snippetsDir": "code"`.
+`lps init` doesn't ask for resource directories. Snippets, ACF, hooks, pages and every other resource use their [default directory](/loopress-json/#resource-directories) under the root (`snippets/`, `acf/`, `hooks/`, and so on). To use another name, add the matching `<kind>Dir` key to `loopress.json`, for example `"snippetDir": "code"`.
 
 The final summary lists what was configured and the next useful command.
 

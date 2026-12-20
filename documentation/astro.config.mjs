@@ -241,7 +241,7 @@ export default defineConfig({
 												],
 											},
 											resource("Single-Page Apps", "apps"),
-											resource("Static Pages", "pages"),
+											resource("Pages", "pages"),
 											resource("Block Patterns", "block-patterns"),
 											resource("Dynamic Blocks", "dynamic-blocks"),
 										]),
@@ -289,6 +289,7 @@ export default defineConfig({
 										{ label: "Releases and compatibility", slug: "releases" },
 										{ label: "Loopress Account", slug: "account" },
 										{ label: "Editor Setup", slug: "editor-setup" },
+										{ label: "Glossary", slug: "glossary" },
 									],
 								},
 								{

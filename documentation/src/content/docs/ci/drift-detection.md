@@ -3,7 +3,7 @@ title: Drift detection
 description: Run lps diff on a schedule in GitHub Actions and notify a webhook when a live site no longer matches your repository.
 ---
 
-Drift is a change made directly on a site (in wp-admin, by a plugin, by a teammate) that your repository does not know about. `lps diff` compares your tracked files with an environment and reports the difference, so a scheduled job can warn you before the next `lps push` overwrites it. For the whole workflow, from spotting a change to keeping or undoing it, read [WordPress Config Drift: See It, Keep It or Undo It](/blog/wordpress-config-drift-detection/).
+Drift is any difference between your repository and a site: work you have not pushed yet, or a change made on the site outside Loopress (in wp-admin, with WP-CLI, by another plugin, by a teammate). The first kind is normal before a push. The second, a [change outside Loopress](/concepts/#changes-made-outside-loopress), is the one to look at, and the next `lps push` would overwrite it. `lps diff` compares your tracked files with an environment and reports the difference, not who made it, so a scheduled job run right after a deploy, with nothing unpushed, warns you before that push. For the whole workflow, from spotting a change to keeping or undoing it, read [WordPress Config Drift: See It, Keep It or Undo It](/blog/wordpress-config-drift-detection/).
 
 The webhook variant below needs no account token: the job only reads from the site, using the site credentials already stored in your project configuration. You can also [report to Loopress](#report-to-loopress) instead, with an account token and no webhook.
 
@@ -78,7 +78,7 @@ jobs:
           if [ "$CODE" = "1" ]; then
             TEXT="Drift detected on production in ${GITHUB_REPOSITORY}"
           else
-            TEXT="Drift check inconclusive on production in ${GITHUB_REPOSITORY}"
+            TEXT="Outside change check inconclusive on production in ${GITHUB_REPOSITORY}"
           fi
           jq -n --arg text "$TEXT" --arg run "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
             --slurpfile report drift.json '{text: ($text + ": " + $run), report: $report[0]}' \
@@ -143,7 +143,7 @@ Reporting is best effort: it never changes the exit code nor the `--json` output
 
 ## Guard a deploy
 
-`lps push` itself refuses to overwrite a change made on the site outside Loopress, from CI too, and names what it would overwrite. Run `lps push --overwrite` to replace the site's version on purpose. See [Deploy without overwriting wp-admin edits](/ci/github-actions/#deploy-without-overwriting-wp-admin-edits).
+`lps push` itself refuses to overwrite a change made on the site outside Loopress, from CI too, and names what it would overwrite. Run `lps push --overwrite` to replace the site's version on purpose. See [Deploy without overwriting outside changes](/ci/github-actions/#deploy-without-overwriting-outside-changes).
 
 ## Variations
 

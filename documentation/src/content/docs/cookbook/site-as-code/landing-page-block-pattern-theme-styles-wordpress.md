@@ -8,7 +8,7 @@ A marketing landing page is the page that gets edited the most and reviewed the 
 
 This recipe ships the whole page as files, with no page builder and no plugin beyond Loopress Full:
 
-- a [static page](/pages/), `pages/landing.html`, whose slug is its file name;
+- a [page](/pages/), `pages/landing.html`, whose slug is its file name;
 - a [block pattern](/block-patterns/), `patterns/hero.html`, for the hero, referenced from the page so it can change on its own;
 - the colors and fonts as [Global Styles](/themes/#global-styles), `theme/<theme>-global-styles.json`.
 
@@ -31,7 +31,7 @@ landing-site/
 
 ## The colors and fonts
 
-Global Styles hold what the brand decides once: a palette and font stacks. The file is named after the active theme (run [`lps theme style pull`](/theme-styles/#lps-theme-style-pull) once to get the right name) and has the same shape as the `settings` and `styles` of a `theme.json`. The push replaces the theme's `settings` and `styles` for the whole site, not only this page: merge the entries below into the pulled file instead of replacing it, so existing customizations are kept.
+Global Styles hold what the brand decides once: a palette and font stacks. The file is named after the active theme (run [`lps theme style pull`](/themes/#global-styles) once to get the right name) and has the same shape as the `settings` and `styles` of a `theme.json`. The push replaces the theme's `settings` and `styles` for the whole site, not only this page: merge the entries below into the pulled file instead of replacing it, so existing customizations are kept.
 
 ```json title="theme/twentytwentyfive-global-styles.json"
 {
@@ -150,7 +150,7 @@ The page is at the URL the push reports (`/landing/` with pretty permalinks, a `
 
 The three files are independent, which is the point. Change the headline in `patterns/hero.html` and run `lps pattern push` alone: the page shows the new headline on the next request, without being pushed again. Change `brand` in the palette and run `lps theme style push`: the hero, and every other block that uses the color, follows.
 
-Once pushed, the page is locked in wp-admin (see [Static Pages](/pages/#in-wp-admin)), so an editor cannot quietly change it: the change goes through a pull request, like the rest of the site.
+Once pushed, the page is locked in wp-admin (see [Pages](/pages/#in-wp-admin)), so an editor cannot quietly change it: the change goes through a pull request, like the rest of the site.
 
 ## Related docs
 

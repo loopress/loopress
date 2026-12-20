@@ -4,7 +4,7 @@ description: Version-control block patterns as HTML files and include them in yo
 edition: full
 ---
 
-The `pattern` command group declares block patterns in code. A pattern is a group of blocks written once (a hero, a pricing table, a call to action), one `.html` file per pattern, registered by the Loopress plugin as `loopress/<slug>` on every request. Pattern content is HTML that can carry a `<script>`, so block patterns are part of Loopress Full, like static pages.
+The `pattern` command group declares block patterns in code. A pattern is a group of blocks written once (a hero, a pricing table, a call to action), one `.html` file per pattern, registered by the Loopress plugin as `loopress/<slug>` on every request. Pattern content is HTML that can carry a `<script>`, so block patterns are part of Loopress Full, like pages.
 
 ## When to use a pattern
 
@@ -19,7 +19,7 @@ WordPress offers two ways to use a pattern, and they behave very differently:
 <!-- wp:pattern {"slug":"loopress/hero"} /-->
 ```
 
-Write that line in a [static page](/pages/), a block template or a template part. [Static pages](/pages/) can't be opened in the WordPress editor, so the reference can never be turned into a copy behind your back: the pattern behaves like an include.
+Write that line in a [page](/pages/), a block template or a template part. [Pages](/pages/) can't be opened in the WordPress editor, so the reference can never be turned into a copy behind your back: the pattern behaves like an include.
 
 :::caution
 Pasting the pattern's blocks into a page instead of the `wp:pattern` line gives you a copy, with no link to the pattern.
@@ -65,7 +65,7 @@ patterns/
   pricing-table.html
 ```
 
-The file name is the pattern's slug, registered as `loopress/<slug>`: 1 to 100 lowercase letters, digits, `_` or `-`. The file is block markup, optionally opened by the same comment header as [static pages](/pages/):
+The file name is the pattern's slug, registered as `loopress/<slug>`: 1 to 100 lowercase letters, digits, `_` or `-`. The file is block markup, optionally opened by the same comment header as [pages](/pages/):
 
 | Header key | Value |
 |------------|-------|
@@ -81,7 +81,7 @@ The file name is the pattern's slug, registered as `loopress/<slug>`: 1 to 100 l
 
 An unknown header key is refused, so a typo never goes unnoticed. `lps validate` checks every file before you push.
 
-Synced patterns (WordPress's `wp_block` posts, formerly "reusable blocks") are out of scope: in a static page, a referenced pattern already updates everywhere.
+Synced patterns (WordPress's `wp_block` posts, formerly "reusable blocks") are out of scope: in a page, a referenced pattern already updates everywhere.
 
 ## Behavior
 

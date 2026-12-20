@@ -26,7 +26,7 @@ lps theme push
 
 ## Versions
 
-Themes are tracked as a lockfile in `loopress.json` and installed on the site through Composer + [WPackagist](https://wpackagist.org/), the same way as [plugins](/plugins/). Only exact-version pins reproduce identically across environments; a `"latest"` entry is re-resolved on each push.
+Themes are tracked as pins in `loopress.json` and installed on the site through Composer + [WPackagist](https://wpackagist.org/), the same way as [plugins](/plugins/). Only exact-version pins reproduce identically across environments; a `"latest"` entry is re-resolved on each push.
 
 ```json
 {
@@ -36,7 +36,7 @@ Themes are tracked as a lockfile in `loopress.json` and installed on the site th
 }
 ```
 
-**The lockfile manages installed theme versions only. It never switches the active theme** (that can break a live site hard). Switching is an explicit [`lps theme activate`](#lps-theme-activate).
+**The pins manage installed theme versions only. It never switches the active theme** (that can break a live site hard). Switching is an explicit [`lps theme activate`](#lps-theme-activate).
 
 Themes live in `loopress.json`, even when your repo has a `composer.json`: that file holds PHP libraries only, and a `wpackagist-theme/*` entry in it is refused with the line to paste in `loopress.json`. `lps theme version pull` always writes `loopress.json`, and `lps theme version push` leaves the libraries to [`lps composer push`](/composer/cli/).
 
@@ -162,7 +162,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 |---------|--------------|
 | `lps theme pull` / `lps theme push` | Everything theme related, in the order above. |
 | `lps theme add <slug>` | Add a theme to `loopress.json`, pinned to `"latest"` unless you pass `--version`. Local file only. |
-| `lps theme version pull` / `push` | The versions-only half: `pull` snapshots the installed themes into `loopress.json`, `push` installs the manifest. `--force` and `--dry-run`. |
+| `lps theme version pull` / `push` | The versions-only half: `pull` snapshots the installed themes into `loopress.json`, `push` installs the pins. `--force` and `--dry-run`. |
 | `lps theme version rollback` | Restore the installed versions from the last snapshot. |
 | `lps theme status` | Report version drift between the themes on WordPress and `loopress.json`. Exits non-zero on drift, so it can gate a CI job. |
 | `lps theme activate [slug]` | Activate a theme, see below. |
@@ -194,6 +194,6 @@ Global Styles show in **Appearance > Editor > Styles**, templates and parts in *
 
 ## Related
 
-- [Static Pages](/pages/), which can pick one of your templates with its `template` key
+- [Pages](/pages/), which can pick one of your templates with its `template` key
 - [WordPress Landing Page in Git: Pattern and Theme Styles](/cookbook/site-as-code/landing-page-block-pattern-theme-styles-wordpress/)
 - [Astra vs Twenty Twenty-Five: 34% Fewer Queries on a Real Site](/blog/astra-to-twenty-twenty-five-performance/)

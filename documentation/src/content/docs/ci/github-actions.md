@@ -101,7 +101,7 @@ jobs:
 
 A deployment from CI is recorded only when the exported config carries the link to Loopress, so run `lps project link` before exporting. Store the secret with `cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`; see [Refreshing the secret](/ci/#refreshing-the-secret) for the 90-day rotation.
 
-## Deploy without overwriting wp-admin edits
+## Deploy without overwriting outside changes
 
 `lps push` refuses to overwrite a change made on the site outside Loopress (an edit in wp-admin, another tool) and names what it would overwrite. In CI, where nothing was pulled or pushed before, it compares the site with the latest snapshot the last push kept on the site, and with the site's push log for a resource the site holds no snapshot of yet. If the site's state cannot be read, it stops before writing anything. See [changes made outside Loopress](/concepts/#changes-made-outside-loopress).
 
@@ -132,7 +132,7 @@ The `loopress/setup-ci/deploy` action installs the CLI (`cli-version` pins it, d
 
 How it works:
 
-- When the push stops on an outside edit, run `lps pull --env production`, commit the result and deploy again. `lps pull` does not cover static pages (they have no `pull`): for a blocked page, copy the wp-admin edit into the page's file by hand, commit and deploy again.
+- When the push stops on an outside change, run `lps pull --env production`, commit the result and deploy again. `lps pull` does not cover pages (they have no `pull`): for a blocked page, copy the outside change into the page's file by hand, commit and deploy again.
 - To replace the site's version on purpose, push from your machine with `lps push --env production --overwrite`: the action has no input for `--overwrite`.
 - `lps diff --env production --json` after the push verifies that the site now matches the repository.
 - `concurrency` keeps two runs from deploying to the same environment at once.

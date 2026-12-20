@@ -41,17 +41,17 @@ Run `lps <command> --help` for the exact arguments and flags of any command.
 | [`lps content copy`](/workflow/#lps-content-copy) | Replace the local site's content with an environment's |
 | [`lps dev`](/workflow/#lps-dev) | Watch files and push each change to the `local` environment |
 
-## Features
+## Resources
 
-Each feature syncs one kind of WordPress data as files. Most share the same subcommands: `pull`, `push`, `list`, `diff`, and [`rollback`](/rollback/).
+Each resource syncs one kind of WordPress data as files. Most share the same subcommands: `pull`, `push`, `list`, `diff`, and [`rollback`](/rollback/).
 
-| Command group | Subcommands | Feature |
+| Command group | Subcommands | Resource |
 |---------------|-------------|---------|
 | `lps snippet` | `pull` `push` `list` `diff` `rm` `rollback` | [Snippets](/snippets/) |
 | `lps hook` | `pull` `push` `list` `diff` `rm` `rollback` | [Hooks](/hooks/) |
 | `lps route` | `pull` `push` `list` `diff` `rm` `rollback` | [REST routes](/routes/#commands) |
 | `lps app` | `pull` `push` `list` `rm` `rollback` | [Single-Page Apps](/apps/#commands) |
-| `lps page` | `push` `list` `diff` `rm` `rollback` | [Static Pages](/pages/) |
+| `lps page` | `push` `list` `diff` `rm` `rollback` | [Pages](/pages/) |
 | `lps pattern` | `pull` `push` `list` `diff` `rm` `rollback` | [Block Patterns](/block-patterns/) |
 | `lps block` | `pull` `push` `list` `diff` `rm` `rollback` | [Dynamic Blocks](/dynamic-blocks/) |
 | `lps acf` | `pull` `push` `list` `diff` `rollback` | [ACF](/acf/) |

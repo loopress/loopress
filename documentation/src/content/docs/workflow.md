@@ -3,7 +3,7 @@ title: Global Commands
 description: Reference for the commands that run every tracked resource at once (status, pull, push, diff, content copy, validate and dev).
 ---
 
-Each feature has its own `pull`/`push`/`diff` commands. The commands on this page run them all at once, across every resource your project tracks.
+Each resource has its own `pull`/`push`/`diff` commands. The commands on this page run them all at once, across every resource your project tracks.
 
 | Command | What it does |
 |---------|--------------|
@@ -47,7 +47,7 @@ Not every resource takes part in every command. This is the one place that lists
 | [Block patterns](/block-patterns/) | Full | ✓ | ✓ | ✓ | ✓ | `lps pattern rollback` | | generated |
 | [Templates and parts](/themes/#templates-and-parts) | Full | no pull | ✓ | ✓ | | [`lps theme child rollback`](/themes/#behavior) | ✓ | native |
 | [Theme CSS](/themes/#theme-css) | Full | no pull | ✓ | | | [`lps theme child rollback`](/themes/#behavior) | ✓ | generated |
-| [Static pages](/pages/) | Full | no pull | ✓ | ✓ | | [`lps page rollback`](/pages/#lps-page-rollback) | ✓ | generated |
+| [Pages](/pages/) | Full | no pull | ✓ | ✓ | | [`lps page rollback`](/pages/#lps-page-rollback) | ✓ | generated |
 | [Plugins](/plugins/) | Full | ✓ | ✓ | `lps plugin status` | ✓ | [`lps plugin rollback`](/plugins/#commands) | ✓ | native |
 | [Themes](/themes/) | Full | `lps theme pull` | `lps theme push` | `lps theme status` | | [`lps theme version rollback`](/themes/#behavior) | | native |
 | [Composer](/composer/cli/) | Full | ✓ | ✓ | ✓ | ✓ | [`lps composer rollback`](/composer/cli/#lps-composer-rollback) | | refused |
@@ -201,7 +201,7 @@ lps dev --skip=plugin
 
 Watched resources: `snippet`, `template`, `part`, `css`, `block`, `page`, `route`, `hook`, `plugin`.
 
-`lps dev` always targets the environment named `local`, never any other: add one with `lps project config` first. To push to another environment, run the feature's `push` command with `--env`.
+`lps dev` always targets the environment named `local`, never any other: add one with `lps project config` first. To push to another environment, run the resource's `push` command with `--env`.
 
 When none of the watched resource directories exist yet, `lps dev` stops with "Nothing to watch: none of the selected resource directories exist yet." Create one (for example `lps snippet pull`, or a `snippets/` directory) or widen `--only`, then start it again.
 

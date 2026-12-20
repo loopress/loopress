@@ -1,0 +1,28 @@
+---
+title: Glossary
+description: The words the Loopress docs, CLI and plugin use, one term per idea.
+---
+
+One term per idea, the same in the CLI, the plugin and these docs. When the CLI has a word for it, the docs use that word.
+
+| Term | Means | Not |
+|------|-------|-----|
+| **resource** | A kind of thing Loopress syncs: ACF, options, hooks, [pages](/pages/), REST routes. One `lps <resource>` command group each. | "feature", which stays for [Light and Full](/wordpress-plugin/#feature-comparison) and for a piece of work you [hold back](/concepts/#holding-a-feature-back-from-an-environment) |
+| **environment** | A named entry of `loopress.json`, the one `--env` picks: its type, URL and credentials. | "site" |
+| **site** | The WordPress install an environment points to. | "environment" |
+| **page** | The `page` resource: a hand-written `.html` file pushed as a WordPress page. | "static page", which WordPress uses for any page or the static front page |
+| **pins** | The `plugins` and `themes` keys of `loopress.json`: the versions Loopress installs. | "lockfile", which is only `composer.lock` |
+| **REST route** | A custom route registered by a file in `routes/`, managed with `lps route`. | "API route", "endpoint", "Custom API Route" |
+| **drift** | Any difference between the repo and a site: work you have not pushed yet, or a change made on the site. `lps diff` exits `1` on drift. Before a push, your own unpushed work is drift too, and normal. | A synonym for an outside change |
+| **change outside Loopress** (outside change) | One change made on the site outside Loopress (wp-admin, WP-CLI, another plugin). The bad case of drift: the next push would overwrite it. See [Changes made outside Loopress](/concepts/#changes-made-outside-loopress). | "outside edit", "wp-admin edit", "drift check" (say "outside change check") |
+| **prune** | A push that removes from the site what the repo no longer has. | "mirror" (a pull that removes local files whose object is gone) |
+| **mirror** | A pull that makes the local directory match the site, removing local files whose object is gone. | "prune" |
+| **snapshot** | The copy of what a push replaced, saved before it writes, which a [rollback](/rollback/) restores. | "backup" |
+| **Loopress Light**, **Loopress Full** | The two editions of the WordPress plugin. | "Lite", "Pro" |
+| **Global Styles** | The Site Editor's **Styles** settings, synced with `lps theme style`. | "theme styles" |
+| **CPT** | Write "custom post type" in prose, `cpt` only in `lps cpt` and the `cpt/` directory. | |
+| **Application Password** | The WordPress credential each environment holds, created in the user's profile. | "app password" |
+| **app** | A single-page app built to `dist/` and mounted by a shortcode, see [Apps](/apps/). | "application" |
+| **wp-admin** | The WordPress admin screens. | "dashboard", "backend" |
+
+Back to [Concepts](/concepts/).

@@ -1,12 +1,12 @@
 ---
 title: Plugins
-description: Pin WordPress.org plugin versions in a lockfile and install the identical set on any environment, via Composer and WPackagist.
+description: Pin WordPress.org plugin versions as pins in `loopress.json` and install the identical set on any environment, via Composer and WPackagist.
 edition: full
 ---
 
 **`loopress.json` is what WordPress sees (plugins, themes, their active state). `composer.json` is what your PHP code needs (libraries).** Each file has one job: adding a PHP library to `composer.json` never changes how your plugins are declared.
 
-The `plugin` command group tracks WordPress.org plugins as a lockfile in `loopress.json`. Loopress installs them on the site by running **Composer with the [WPackagist](https://wpackagist.org/) repository** inside WordPress, with no SSH and no need for a `composer.json` in your repo. Entries pinned to an exact version install identically on every environment. `latest` entries are re-resolved by Composer on each push, so environments pushed at different times can land on different versions.
+The `plugin` command group tracks WordPress.org plugins as pins in `loopress.json`. Loopress installs them on the site by running **Composer with the [WPackagist](https://wpackagist.org/) repository** inside WordPress, with no SSH and no need for a `composer.json` in your repo. Entries pinned to an exact version install identically on every environment. `latest` entries are re-resolved by Composer on each push, so environments pushed at different times can land on different versions.
 
 ## Quick example
 
@@ -68,7 +68,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | Command | What it does |
 |---------|--------------|
 | `lps plugin pull` | Snapshot the project's plugins into `loopress.json`, each **pinned to the version running on the site**, with its active state: an inactive plugin is written as `{"version": "…", "active": false}` so the next push leaves it inactive. |
-| `lps plugin push` | Install the manifest on the site via Composer + WPackagist, and apply each plugin's active state. |
+| `lps plugin push` | Install the pins on the site via Composer + WPackagist, and apply each plugin's active state. |
 | `lps plugin rollback` | Every real `lps plugin push` saves a [snapshot](/rollback/) of the installed plugins (version, active state, managed by Loopress or not) before and after it runs. `lps plugin rollback` puts the most recent one back: it syncs Composer to the earlier versions, so a plugin the push installed is uninstalled and one it uninstalled is reinstalled, then it activates or deactivates each plugin as it was. `--list` shows the snapshots, `--to <id>` picks an older one. |
 | `lps plugin add woocommerce` | See below. |
 | `lps plugin status` | Compare the site against `loopress.json` and exit non-zero on drift (usable in CI): |
@@ -115,7 +115,7 @@ The plugins always go to `loopress.json`, even when the repo has a `composer.jso
 
 ### `lps plugin push`
 
-Install the manifest on the site via Composer + WPackagist, and apply each plugin's active state.
+Install the pins on the site via Composer + WPackagist, and apply each plugin's active state.
 
 | Flag | Description |
 |------|-------------|
