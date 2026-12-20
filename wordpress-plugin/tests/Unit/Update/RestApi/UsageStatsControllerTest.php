@@ -52,6 +52,17 @@ class UsageStatsControllerTest extends BrainMonkeyTestCase
         $this->assertSame(200, $response->status);
     }
 
+    public function test_update_consent_fails_when_the_first_opt_out_did_not_persist(): void
+    {
+        // An absent option reads as disabled: only the stored answer proves the opt-out was saved.
+        Functions\when('update_option')->justReturn(false);
+        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback = false): mixed => $fallback);
+
+        $response = $this->controller->update_consent(RestRequest::with(['enabled' => false]));
+
+        $this->assertSame(500, $response->status);
+    }
+
     public function test_update_consent_fails_when_the_opt_in_did_not_persist(): void
     {
         Functions\when('update_option')->justReturn(false);

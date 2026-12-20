@@ -54,7 +54,7 @@ final class UsageStatsController
         update_option(UsageStats::OPTION, (int) $enabled);
         // Read back rather than trust update_option()'s return: it is also false for an unchanged
         // value. A failed save must not show as saved.
-        if (UsageStats::isEnabled() !== $enabled) {
+        if (UsageStats::answer() !== $enabled) {
             return new WP_REST_Response(['error' => 'Could not save the usage statistics preference.'], 500);
         }
 
