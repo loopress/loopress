@@ -169,8 +169,8 @@ The same words mean different things in other tools. For every other WordPress t
 |----------|-------------|
 | WP-CFM push (database to files) | `lps <resource> pull` |
 | WP-CFM pull (files to database) | `lps <resource> push` |
-| WP Migrate pull (production database down to local) | `lps content copy`, which replaces the local posts and terms and never copies users, comments or orders |
-| Your host's "push to live" | The same commit, pushed to production: `lps push --env production` |
+| WP Migrate pull (production database down to local) | `lps content copy`, which replaces local posts, pages, public custom post types and terms, also applies the source's plugins, theme and tracked configuration locally, and never copies users, comments or orders. See [`lps content copy`](/workflow/#lps-content-copy) |
+| Your host's "push to live" | The same commit, pushed to production: `lps push --env production`. It sends your working tree files, so check out the intended commit and keep the tree clean first |
 
 ## Troubleshooting
 
