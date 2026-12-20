@@ -51,8 +51,8 @@ const week = [
   {
     stage: "Ship", when: "Tuesday 14:00", site: "the bakery",
     ask: "The client approved staging.",
-    body: "Push what you reviewed, then promote staging to production. Every push takes a snapshot first, so undo is one command.",
-    cmds: ["lps push --env staging", "lps promote staging production"],
+    body: "Push what you reviewed to staging, then the same commit to production. Every push takes a snapshot first, so undo is one command.",
+    cmds: ["lps push --env staging", "lps push --env production"],
     note: "yes, even on a Friday.",
   },
   {

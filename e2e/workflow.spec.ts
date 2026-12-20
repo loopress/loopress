@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {expect, output, test} from './helpers/environment.js'
 import {restDelete, restPut, uniqueSlug} from './helpers/rest.js'
 
-// The project-wide commands (status, validate, pull, promote, --env): every other spec drives one
+// The project-wide commands (status, validate, pull, --env): every other spec drives one
 // resource at a time, these orchestrate several against the same environment config.
 
 type Config = {
@@ -16,8 +16,8 @@ function configPath(homeDir: string): string {
   return join(homeDir, '.config', 'loopress', 'config.json')
 }
 
-// A second environment pointing at the same WordPress: enough to exercise --env and promote's
-// pull-from-one, push-to-the-other orchestration without a second instance in CI.
+// A second environment pointing at the same WordPress: enough to exercise --env
+// against another environment without a second instance in CI.
 function addEnvironment(homeDir: string, name: string): void {
   const config = JSON.parse(readFileSync(configPath(homeDir), 'utf8')) as Config
   const local = config.projects.e2e.environments.local
@@ -192,60 +192,5 @@ test.describe('lps pull', () => {
     for (const dir of ['cpt', 'taxonomies', 'meta', 'acf', 'routes', 'hooks', 'menus', 'snippets']) {
       expect(existsSync(join(projectDir, dir)), `${dir}/ should not be created by a dry run`).toBe(false)
     }
-  })
-})
-
-test.describe('lps promote', () => {
-  test('refuses the same environment twice and an unknown one', async ({homeDir, runCli}) => {
-    addEnvironment(homeDir, 'staging')
-
-    const same = await runCli(['promote', 'local', 'local', '--yes'])
-    expect(same.exitCode).not.toBe(0)
-    expect(output(same)).toContain('<from> and <to> must be different environments.')
-
-    const unknown = await runCli(['promote', 'local', 'nope', '--yes'])
-    expect(unknown.exitCode).not.toBe(0)
-    expect(output(unknown)).toContain('Environment "nope" not found in project "e2e". Available: local, staging')
-  })
-
-  test('without --yes, refuses to run non-interactively and touches nothing', async ({homeDir, projectDir, runCli}) => {
-    addEnvironment(homeDir, 'staging')
-
-    const promote = await runCli(['promote', 'local', 'staging'])
-
-    expect(promote.exitCode).not.toBe(0)
-    expect(output(promote)).toContain('Pass --yes to confirm.')
-    expect(existsSync(join(projectDir, 'cpt'))).toBe(false)
-  })
-
-  // The seeded "staging" is http:// like "local", so the CLI refuses to pull from it: exactly the
-  // partial-pull case promote must stop on before touching <to>.
-  test('a pull from <from> that fails stops the promotion before anything is pushed to <to>', async ({
-    homeDir,
-    projectDir,
-    runCli,
-  }) => {
-    addEnvironment(homeDir, 'staging')
-    mkdirSync(join(projectDir, 'cpt'), {recursive: true})
-    const file = join(projectDir, 'cpt', 'e2e_untouched.json')
-    const content = JSON.stringify({public: true})
-    writeFileSync(file, content)
-
-    const promote = await runCli(['promote', 'staging', 'local', '--yes'])
-
-    expect(promote.exitCode).not.toBe(0)
-    expect(output(promote)).toContain('Pull from staging failed, nothing was pushed to local.')
-    expect(output(promote)).not.toContain('=== Pushing to local')
-    expect(readFileSync(file, 'utf8')).toBe(content)
-  })
-
-  test('--dry-run refuses a resource directory outside the project, before pulling anything', async ({homeDir, projectDir, runCli}) => {
-    addEnvironment(homeDir, 'staging')
-    writeFileSync(join(projectDir, 'loopress.json'), JSON.stringify({cptDir: '../outside-cpt', rootDir: '.'}))
-
-    const promote = await runCli(['promote', 'local', 'staging', '--dry-run'])
-
-    expect(promote.exitCode).not.toBe(0)
-    expect(output(promote)).toContain("--dry-run can't preview safely")
   })
 })

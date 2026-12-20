@@ -75,7 +75,7 @@ public function notice(string $html): string
             <h2 class="display text-4xl">Ship.</h2>
             <p>Staging, then production. Six client sites, one way of doing it.</p>
             <pre class="card">{`$ lps push --env staging
-$ lps promote staging production`}</pre>
+$ lps push --env production`}</pre>
             <p class="small">Every push is snapshotted. Friday evening regret is one <code class="mono">lps hook rollback</code> away.</p>
           </article>
           <aside class="hand note">yes, even on a Friday</aside>

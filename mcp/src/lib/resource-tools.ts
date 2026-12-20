@@ -31,7 +31,7 @@ export const rollbackOverwriteFlag = z
   .optional()
   .describe('Roll back even over changes made outside Loopress since the push being undone, which the rollback otherwise refuses, naming them. It can delete or overwrite those changes')
 
-// On the bulk tools (push, pull, diff, promote): `--skip-unsupported`.
+// On the bulk tools (push, pull, diff): `--skip-unsupported`.
 export const skipUnsupportedFlag = z
   .boolean()
   .optional()

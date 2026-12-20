@@ -68,7 +68,7 @@ public function notice(string $html): string
           <p class="comment"># 03 ship: staging, then production. every push is snapshotted</p>
           <pre>{`$ lps push --env staging
 `}<span class="add">✓ 2 resources applied</span>{`
-$ lps promote staging production
+$ lps push --env production
 `}<span class="add">✓ production up to date</span>{`
 
 `}<span class="dim"># friday 17:48, "the price looks weird on the cart"</span>{`

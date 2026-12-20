@@ -23,7 +23,6 @@ import {registerOptionTools} from './tools/option.js'
 import {registerPageTools} from './tools/page.js'
 import {registerPatternTools} from './tools/pattern.js'
 import {registerPluginTools} from './tools/plugin.js'
-import {registerPromoteTools} from './tools/promote.js'
 import {registerRoleTools} from './tools/role.js'
 import {registerSnippetTools} from './tools/snippet.js'
 import {registerStatusTools} from './tools/status.js'
@@ -57,7 +56,6 @@ registerThemeTools(server)
 registerThemeStyleTools(server)
 registerComposerTools(server)
 registerBulkTools(server)
-registerPromoteTools(server)
 registerContentTools(server)
 registerStatusTools(server)
 registerDiffTools(server)

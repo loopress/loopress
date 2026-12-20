@@ -35,7 +35,7 @@ lps pull             # the site, as files
                       │  merge
    ┌─────────────── ship ───────────────┐
    │  lps push --env staging            │
-   │  lps promote staging production    │
+   │  lps push --env production         │
    │  each push is snapshotted,         │
    │  undo with lps <resource> rollback │
    └──────────────────┬─────────────────┘

@@ -154,7 +154,6 @@ How `src/` is laid out and which folder may import which: [ARCHITECTURE.md](ARCH
 * [`lps project rm`](#lps-project-rm)
 * [`lps project rotate`](#lps-project-rotate)
 * [`lps project switch`](#lps-project-switch)
-* [`lps promote FROM TO`](#lps-promote-from-to)
 * [`lps pull`](#lps-pull)
 * [`lps push`](#lps-push)
 * [`lps role diff [PATH]`](#lps-role-diff-path)
@@ -3400,44 +3399,6 @@ EXAMPLES
 ```
 
 _See code: [src/commands/project/switch.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/project/switch.ts)_
-
-## `lps promote FROM TO`
-
-Copy every tracked resource from one environment to another by pulling from <from> then pushing to <to>. Local tracked files are overwritten with <from> in the process. With --dry-run, <from> is pulled into a throwaway copy of the project instead, and the push is only previewed.
-
-```
-USAGE
-  $ lps promote FROM TO [--json] [-d] [-y] [--skip-unsupported] [--overwrite]
-
-ARGUMENTS
-  FROM  Environment to copy the configuration from
-  TO    Environment to copy the configuration to
-
-FLAGS
-  -d, --dry-run           Show what would change without making changes
-  -y, --yes               Answer yes to confirmation prompts
-      --overwrite         Push even over changes made on the site outside Loopress since your last push. Pages: also
-                          take over a same-slug page Loopress did not create
-      --skip-unsupported  Skip the resources the project uses but this site can't hold (a missing plugin, a Full feature
-                          on Light) instead of failing, and warn about each
-
-GLOBAL FLAGS
-  --json  Format output as json.
-
-DESCRIPTION
-  Copy every tracked resource from one environment to another by pulling from <from> then pushing to <to>. Local tracked
-  files are overwritten with <from> in the process. With --dry-run, <from> is pulled into a throwaway copy of the
-  project instead, and the push is only previewed.
-
-EXAMPLES
-  $ lps promote staging production
-
-  $ lps promote production staging --dry-run
-
-  $ lps promote staging production --skip-unsupported
-```
-
-_See code: [src/commands/promote.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/promote.ts)_
 
 ## `lps pull`
 

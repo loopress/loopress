@@ -7,7 +7,7 @@ import type {LoopressLocalConfig} from './loopress-config.js'
 // never receives. Excluded means "leave alone", not "absent": the listing layer hides them from a
 // push or a diff, and the commands that remove what the site has and the project doesn't (prune,
 // the child theme mirror) keep them. Only a command that targets one environment activates them
-// (push, diff, promote through push); pull and dev never do.
+// (push, diff); pull and dev never do.
 
 type Exclusions = {matchers: RegExp[]; root: string}
 

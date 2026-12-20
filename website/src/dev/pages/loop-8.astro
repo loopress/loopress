@@ -11,7 +11,7 @@ export const prerender = true;
 const stages = [
   { n: "01", label: "Build", body: "Fields as JSON, hooks and REST routes as PHP classes, side by side in one repo.", cmd: "lps acf pull" },
   { n: "02", label: "Review", body: "A diff with no posts, orders or users in it. Short enough to read in a PR.", cmd: "lps diff --env staging" },
-  { n: "03", label: "Ship", body: "Staging, then production, on every site. Every push snapshotted, undo in one line.", cmd: "lps promote staging production" },
+  { n: "03", label: "Ship", body: "Staging, then production, on every site. Every push snapshotted, undo in one line.", cmd: "lps push --env production" },
 ];
 
 // Flat-top hexagon, same orientation as the logo.

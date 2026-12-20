@@ -157,7 +157,6 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `composer_rollback` | Yes | `env?`, `list?`, `overwrite?`, `to?`, `force?`, `confirmation?` | Restore the site's `composer.json` to the snapshot saved automatically before an earlier `composer_push` and run Composer (`list` shows what's available, `force` allows a downgrade) |
 | `push` | Yes | `env?`, `only?`, `skip?`, `overwrite?`, `skipUnsupported?`, `confirmation?` | Push every local resource to WordPress in one run (`lps push`), or only some of them (`only`, `skip`). Skips what the project does not use, and on Loopress Light what needs Full; refuses before pushing anything when the project uses something the site cannot hold, unless `skipUnsupported` skips it with a warning. |
 | `pull` | No | `env?`, `overwrite?`, `skipUnsupported?` | Pull every resource from WordPress into local files in one run (`lps pull`). On Loopress Light, Composer is always skipped and the Full-only resources the project does not use are skipped. |
-| `promote` | Yes | `from`, `to`, `overwrite?`, `skipUnsupported?`, `confirmation?` | Pull every tracked resource from `from`, then push it to `to` (`lps promote`) |
 | `content_copy` | Yes | `from`, `skipUnsupported?`, `confirmation?` | Replace the local environment's posts, pages and terms with `from`'s, then push the project to local (`lps content copy`) |
 | `status` | No | `env?` | Show which project and environment the other tools will target |
 | `diff` | No | `env?`, `against?`, `only?`, `skip?`, `skipUnsupported?` | Show what differs between local tracked files and a WordPress environment, or between two environments |
@@ -227,7 +226,7 @@ Tool results set `isError: true` with a JSON payload `{"error": {"name", "messag
 
 | Name | Meaning |
 |------|---------|
-| `TIMEOUT` | The underlying `lps` command exceeded its timeout (120s by default, 600s for `push` / `pull` / `promote` / `content_copy`, 620s for `composer_push` / `plugin_push` / `theme_push` / `theme_version_push` and their `_rollback`) |
+| `TIMEOUT` | The underlying `lps` command exceeded its timeout (120s by default, 600s for `push` / `pull` / `content_copy`, 620s for `composer_push` / `plugin_push` / `theme_push` / `theme_version_push` and their `_rollback`) |
 | `ExecError` | The `lps` process failed for another reason than a timeout |
 | `INVALID_CONFIRM_TOKEN` | Unknown, already-used, or wrong-tool `confirmation` |
 | `CONFIRM_TOKEN_EXPIRED` | `confirmation` older than 5 minutes |

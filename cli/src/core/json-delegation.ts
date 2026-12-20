@@ -1,4 +1,4 @@
-// `lps push`/`pull`/`promote --json` must put exactly one JSON document on stdout: that's what
+// `lps push`/`pull --json` must put exactly one JSON document on stdout: that's what
 // the MCP server (and any script) parses. The resource commands they delegate to aren't in JSON
 // mode themselves, so their progress lines and Listr renderers would land on stdout ahead of it.
 // While `enabled`, their stdout goes to stderr instead: still visible to a human, out of the

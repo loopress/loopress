@@ -10,7 +10,7 @@ export const prerender = true;
 const stages = [
   { n: "01", label: "Build", body: "Fields as JSON, hooks and routes as PHP classes. One repo.", cmd: "$EDITOR hooks/vat-notice.php" },
   { n: "02", label: "Review", body: "A diff with no posts, orders or users in it. Short enough for a PR.", cmd: "lps diff --env staging" },
-  { n: "03", label: "Ship", body: "Staging, then production. Every push snapshotted, undo in one line.", cmd: "lps promote staging production" },
+  { n: "03", label: "Ship", body: "Staging, then production. Every push snapshotted, undo in one line.", cmd: "lps push --env production" },
 ];
 ---
 

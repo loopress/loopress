@@ -36,7 +36,7 @@ lps push --env staging --yes
 
 ### Production needs a CI provider
 
-Changing an environment of type `production` (push, promote, rollback, removals) without a terminal needs `--yes` **and** a CI provider the CLI recognizes. `--yes` alone in a plain shell is refused, and so is a bare `CI=true`: production is changed from a terminal, where you answer the prompt, or from a CI pipeline. This keeps an AI agent running commands in a shell from confirming a production change on its own. Other environment types are unchanged.
+Changing an environment of type `production` (push, rollback, removals) without a terminal needs `--yes` **and** a CI provider the CLI recognizes. `--yes` alone in a plain shell is refused, and so is a bare `CI=true`: production is changed from a terminal, where you answer the prompt, or from a CI pipeline. This keeps an AI agent running commands in a shell from confirming a production change on its own. Other environment types are unchanged.
 
 Providers are detected by [`ci-info`](https://www.npmjs.com/package/ci-info) from the variables each one sets (GitHub Actions, GitLab CI, CircleCI, Jenkins, Bitbucket Pipelines and many more), so a pipeline on one of them needs nothing extra.
 
