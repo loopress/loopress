@@ -80,7 +80,7 @@ export function AppShell({ edition, actions, tabs, activeTab, children }: Readon
             hasPadding
         >
             <style>{ADMIN_CSS}</style>
-            <div style={{ maxWidth: 1200, minHeight: 'calc(100vh - 200px)' }}>
+            <div style={{ minHeight: 'calc(100vh - 200px)' }}>
                 <PhpUpgradeBanner />
                 {children}
             </div>
