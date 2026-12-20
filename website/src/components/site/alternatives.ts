@@ -661,6 +661,7 @@ $ lps option push --env production`,
     ],
     docs: [
       ["Options in Git", `${docs}/options/`],
+      ["lps content copy", `${docs}/workflow/#lps-content-copy`],
       ["Rollback and snapshots", `${docs}/rollback/`],
     ],
     recipe: [
