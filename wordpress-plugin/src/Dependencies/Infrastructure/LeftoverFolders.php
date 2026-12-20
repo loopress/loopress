@@ -34,7 +34,7 @@ final class LeftoverFolders
             $package = $packages[$name] ?? [];
             $type    = Narrow::string($package['type'] ?? null, 'library');
             $path    = in_array($type, WordPressPackageInstaller::TYPES, true)
-                ? WordPressPackageInstaller::resolvePath($paths, $name, $type, Narrow::map($package['extra'] ?? []), $projectDir)
+                ? WordPressPackageInstaller::resolvePath($paths, $name, $type, Narrow::map($package['extra'] ?? []), $projectDir, true)
                 : null;
             $path ??= rtrim($vendor, '/') . '/' . $name;
 

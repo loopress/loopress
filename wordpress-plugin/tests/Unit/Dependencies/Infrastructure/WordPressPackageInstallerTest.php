@@ -128,6 +128,30 @@ class WordPressPackageInstallerTest extends TestCase
         $installer->getInstallPath($package);
     }
 
+    public function test_an_installed_package_with_a_contained_legacy_installer_name_is_still_resolved(): void
+    {
+        $composer = $this->composer(['../plugins/{$name}/' => ['type:wordpress-plugin']]);
+        $package  = $this->package('acme/legacy', 'wordpress-plugin');
+        $package->setExtra(['installer-name' => 'a/b']);
+        $composer->getRepositoryManager()->getLocalRepository()->addPackage(clone $package);
+
+        $installer = new WordPressPackageInstaller(new NullIO(), $composer);
+
+        $this->assertSame($this->dir . '/../plugins/a/b/', $installer->getInstallPath($package));
+    }
+
+    public function test_an_installed_package_escaping_its_folder_is_still_refused(): void
+    {
+        $composer = $this->composer(['../plugins/{$name}/' => ['type:wordpress-plugin']]);
+        $package  = $this->package('acme/evil', 'wordpress-plugin');
+        $package->setExtra(['installer-name' => '../../x']);
+        $composer->getRepositoryManager()->getLocalRepository()->addPackage(clone $package);
+
+        $this->expectException(InvalidInstallerNameException::class);
+
+        (new WordPressPackageInstaller(new NullIO(), $composer))->getInstallPath($package);
+    }
+
     public function test_no_matching_path_falls_back_to_vendor(): void
     {
         $installer = new WordPressPackageInstaller(new NullIO(), $this->composer(['../themes/{$name}/' => ['type:wordpress-theme']]));
