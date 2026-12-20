@@ -44,17 +44,30 @@ final readonly class UninstallNoticeModule implements Module
         }
 
         $selector = 'tr[data-plugin="' . LOOPRESS_PLUGIN_SLUG . '/loopress.php"] .deactivate a';
-        echo '<dialog id="loopress-uninstall-dialog" style="border:0;border-radius:8px;padding:24px;max-width:440px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
-            . '<h2 style="margin:0 0 12px">' . esc_html__('Deactivate Loopress?', 'loopress') . '</h2>'
+        $selectorJs = wp_json_encode($selector);
+        $pluginJs   = wp_json_encode(LOOPRESS_PLUGIN_SLUG . '/loopress.php');
+        if ($selectorJs === false || $pluginJs === false) {
+            return;
+        }
+
+        // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- the two JS strings above are wp_json_encode output
+        echo '<dialog id="loopress-uninstall-dialog" aria-labelledby="loopress-uninstall-title" style="border:0;border-radius:8px;padding:24px;max-width:440px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+            . '<h2 id="loopress-uninstall-title" style="margin:0 0 12px">' . esc_html__('Deactivate Loopress?', 'loopress') . '</h2>'
             . '<p style="margin:0 0 20px;font-size:14px">' . esc_html($message) . '</p>'
             . '<form method="dialog" style="display:flex;gap:8px;justify-content:flex-end">'
             . '<button class="button" value="cancel">' . esc_html__('Cancel', 'loopress') . '</button>'
             . '<button class="button button-primary" value="ok">' . esc_html__('Deactivate', 'loopress') . '</button>'
             . '</form></dialog>'
             . '<script>(function(){var d=document.getElementById("loopress-uninstall-dialog"),'
-            . 'a=document.querySelector(' . wp_json_encode($selector) . ');if(!a)return;'
-            . 'a.addEventListener("click",function(e){e.preventDefault();d.showModal()});'
-            . 'd.addEventListener("close",function(){if(d.returnValue==="ok")location.href=a.href})})()</script>';
+            . 'a=document.querySelector(' . $selectorJs . '),f=document.getElementById("bulk-action-form"),'
+            . 'p=' . $pluginJs . ',go=null;'
+            . 'if(a)a.addEventListener("click",function(e){e.preventDefault();go=function(){location.href=a.href};d.showModal()});'
+            . 'if(f)f.addEventListener("submit",function(e){var s=f.querySelector("[name=action]"),t=f.querySelector("[name=action2]");'
+            . 'if(((s&&s.value==="deactivate-selected")||(t&&t.value==="deactivate-selected"))'
+            . '&&Array.prototype.some.call(f.querySelectorAll("input[name=\'checked[]\']:checked"),function(i){return i.value===p})){'
+            . 'e.preventDefault();go=function(){f.submit()};d.showModal()}});'
+            . 'd.addEventListener("close",function(){if(d.returnValue==="ok"&&go)go()})})()</script>';
+        // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
     }
 
     // Null when wp-content/loopress/ holds nothing uninstall.php would delete that a push wrote.
