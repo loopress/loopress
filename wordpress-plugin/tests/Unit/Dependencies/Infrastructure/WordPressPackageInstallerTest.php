@@ -11,6 +11,7 @@ use Composer\IO\NullIO;
 use Composer\Package\Package;
 use Composer\Repository\InstalledArrayRepository;
 use Loopress\Dependencies\Exception\ComposerPluginRefusedException;
+use Loopress\Dependencies\Exception\InvalidInstallerNameException;
 use Loopress\Dependencies\Infrastructure\ComposerPluginRefusal;
 use Loopress\Dependencies\Infrastructure\WordPressPackageInstaller;
 use PHPUnit\Framework\TestCase;
@@ -98,6 +99,33 @@ class WordPressPackageInstallerTest extends TestCase
         $package->setExtra(['installer-name' => 'plugin']);
 
         $this->assertSame($this->dir . '/../plugins/plugin/', $installer->getInstallPath($package));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function invalidInstallerNames(): array
+    {
+        return [
+            'traversal'  => ['../../x'],
+            'subfolder'  => ['a/b'],
+            'backslash'  => ['a\\b'],
+            'parent'     => ['..'],
+            'current'    => ['.'],
+            'absolute'   => ['/etc'],
+            'nul byte'   => ["plugin\0x"],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidInstallerNames')]
+    public function test_an_installer_name_that_is_not_one_folder_is_refused(string $installerName): void
+    {
+        $installer = new WordPressPackageInstaller(new NullIO(), $this->composer(['../plugins/{$name}/' => ['type:wordpress-plugin']]));
+        $package   = $this->package('acme/evil', 'wordpress-plugin');
+        $package->setExtra(['installer-name' => $installerName]);
+
+        $this->expectException(InvalidInstallerNameException::class);
+        $this->expectExceptionMessageMatches('/^acme\/evil sets an invalid extra\.installer-name/');
+
+        $installer->getInstallPath($package);
     }
 
     public function test_no_matching_path_falls_back_to_vendor(): void
