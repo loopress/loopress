@@ -64,6 +64,21 @@ describe('runPull', () => {
     await refused(['pull'])
   })
 
+  it('refuses a default destination that is a symlink pointing outside', async () => {
+    await writeFile(join(project, 'loopress.json'), JSON.stringify({rootDir: 'data'}))
+    await mkdir(join(project, 'data'))
+    await symlink(elsewhere, join(project, 'data', 'acf'))
+    await refused(['acf', 'pull'])
+  })
+
+  it('does not read an environment name as a path', async () => {
+    await writeFile(join(project, 'loopress.json'), JSON.stringify({rootDir: 'data'}))
+    await mkdir(join(project, 'data'))
+    await symlink(elsewhere, join(project, 'staging'))
+    await runPull(['acf', 'pull', '--env', 'staging'])
+    expect(runLps).toHaveBeenCalled()
+  })
+
   it('refuses a loopress.json with an outside directory on a pull without a path', async () => {
     await writeFile(join(project, 'loopress.json'), JSON.stringify({acfDir: elsewhere}))
     await refused(['plugin', 'pull'])
