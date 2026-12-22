@@ -11,6 +11,7 @@ use Loopress\Hooks\Attribute\Filter;
 use Loopress\Hooks\Infrastructure\HooksDirectory;
 use Loopress\Shared\AbstractFileLoader;
 use Loopress\Shared\FileWriter;
+use Loopress\Shared\Profiler;
 
 /**
  * Scans wp-content/loopress/hooks/*.php, requires each file, and binds what its class
@@ -278,7 +279,7 @@ final class HookLoader extends AbstractFileLoader
             }
 
             try {
-                call_user_func_array($callback, $args);
+                Profiler::measure("action {$slug}.php::{$method}", static fn(): mixed => call_user_func_array($callback, $args));
             } catch (\Throwable $e) {
                 $this->recordRuntimeError($slug, 'action', $method, $e);
                 if ($rethrow) {
@@ -304,7 +305,7 @@ final class HookLoader extends AbstractFileLoader
             }
 
             try {
-                return call_user_func_array($callback, array_slice($args, 0, $acceptedArgs));
+                return Profiler::measure("filter {$slug}.php::{$method}", static fn(): mixed => call_user_func_array($callback, array_slice($args, 0, $acceptedArgs)));
             } catch (\Throwable $e) {
                 $this->recordRuntimeError($slug, 'filter', $method, $e);
                 if ($rethrow) {
@@ -328,7 +329,7 @@ final class HookLoader extends AbstractFileLoader
             }
 
             try {
-                call_user_func($callback);
+                Profiler::measure("cron {$slug}.php::{$method}", static fn(): mixed => call_user_func($callback));
             } catch (\Throwable $e) {
                 $this->recordRuntimeError($slug, 'cron', $method, $e);
             }

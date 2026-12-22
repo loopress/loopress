@@ -8,6 +8,7 @@ import { DependencyManagement } from './dependencies/DependencyManagement';
 import { CodePanel } from './CodePanel';
 import { ConfigPanel } from './config/ConfigPanel';
 import { FullIssues } from './overview/FullIssues';
+import { LogsPanel } from './logs/LogsPanel';
 import { Overview } from './overview/Overview';
 import { SettingsPanel } from './settings/SettingsPanel';
 import { SentryConsentAlert } from './settings/SentryConsentAlert';
@@ -25,6 +26,7 @@ const TABS = [
     { name: 'config', title: __('Config', 'loopress') },
     { name: 'code', title: __('Code', 'loopress') },
     { name: 'dependencies', title: __('Dependencies', 'loopress') },
+    { name: 'logs', title: __('Logs', 'loopress') },
     { name: 'settings', title: __('Settings', 'loopress') },
 ];
 const TAB_NAMES = TABS.map((tab) => tab.name);
@@ -33,6 +35,7 @@ const PANELS: Record<string, React.ReactNode> = {
     config: <ConfigPanel />,
     code: <CodePanel />,
     dependencies: <DependencyManagement />,
+    logs: <LogsPanel />,
     settings: <SettingsPanel />,
 };
 

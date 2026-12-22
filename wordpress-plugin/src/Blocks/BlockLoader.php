@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Blocks;
 
 use Loopress\Shared\Narrow;
+use Loopress\Shared\Profiler;
 
 /**
  * Registers every wp-content/loopress/blocks/<slug>/ folder as the dynamic block
@@ -82,9 +83,9 @@ final class BlockLoader
 
         try {
             // Isolated scope: render.php sees exactly WordPress's own template contract.
-            (static function (string $__file, array $attributes, string $content, ?\WP_Block $block): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- read by the included template
+            Profiler::measure("block {$slug}", static fn() => (static function (string $__file, array $attributes, string $content, ?\WP_Block $block): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- read by the included template
                 include $__file; // NOSONAR php:S2003: a block renders once per occurrence on the page, include_once would print it once
-            })($file, $attributes, $content, $block);
+            })($file, $attributes, $content, $block));
 
             return (string) ob_get_clean();
         } catch (\Throwable $e) {

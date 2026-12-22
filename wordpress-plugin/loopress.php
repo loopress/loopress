@@ -120,7 +120,7 @@ use Loopress\Plugin;
 // if anything more directly: it binds arbitrary developer PHP straight into WP core's own
 // action/filter hooks, unconditionally, for every visitor. Pages ships raw HTML (which can
 // carry <script>) straight into the site's pages, close enough to count as the same thing.
-foreach (['Sentry', 'Dependencies', 'Update', 'Snippets', 'Api', 'Hooks', 'Blocks', 'Apps', 'Settings', 'Pages', 'TempAdmin', 'SiteReport', 'Uninstall'] as $loopressFullFeature) {
+foreach (['Sentry', 'Dependencies', 'Update', 'Snippets', 'Api', 'Hooks', 'Blocks', 'Apps', 'Settings', 'Pages', 'TempAdmin', 'SiteReport', 'Uninstall', 'Logs'] as $loopressFullFeature) {
     /** @var class-string<\Loopress\Contract\FeatureProvider> $loopressFullFeatureClass */
     $loopressFullFeatureClass = "\\Loopress\\{$loopressFullFeature}\\Feature";
     add_filter('loopress_feature_definitions', fn(array $definitions): array => array_merge($definitions, $loopressFullFeatureClass::definitions()));
@@ -140,5 +140,6 @@ add_filter('loopress_admin_bar_on_front_end', '__return_true');
 // plugins execute user snippets on this same hook at their default priority, and the
 // plugin's modules must be registered before that.
 add_action('plugins_loaded', function () {
-    return new Plugin();
+    \Loopress\Shared\Profiler::boot();
+    return \Loopress\Shared\Profiler::measure('loopress boot', static fn(): Plugin => new Plugin());
 }, 1);

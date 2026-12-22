@@ -1,0 +1,125 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Notice, SelectControl, TextControl } from '@wordpress/components';
+import { createInterpolateElement } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { apiFetch } from '../api';
+import { ResourceSection, Row, Section, Table } from '../ui';
+import { CELL, MONO, MUTED } from '../helpers';
+import { parseProfileLine, summarize, type Total } from './profile';
+
+type LogSource = { id: string; path: string; size: number };
+type LogsResponse = { sources: LogSource[]; source: string | null; lines: string[]; profiling: boolean };
+
+// Plenty to scroll through, few enough for the DOM: the filter reaches the rest.
+const SHOWN_LINES = 300;
+
+function megabytes(bytes: number): string {
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function TotalsTable({ title, totals }: Readonly<{ title: string; totals: Total[] }>) {
+    return (
+        <Table columns={[title, __('Requests', 'loopress'), __('Average', 'loopress'), __('Slowest', 'loopress'), __('Queries (avg)', 'loopress'), __('Total time', 'loopress')]}>
+            {totals.slice(0, 15).map((total) => (
+                <Row key={total.key}>
+                    <td style={MONO}>{total.key}</td>
+                    <td style={CELL}>{total.count}</td>
+                    <td style={CELL}>{Math.round(total.totalMs / total.count)} ms</td>
+                    <td style={CELL}>{Math.round(total.maxMs)} ms</td>
+                    <td style={CELL}>{Math.round(total.queries / total.count)}</td>
+                    <td style={CELL}>{(total.totalMs / 1000).toFixed(1)} s</td>
+                </Row>
+            ))}
+        </Table>
+    );
+}
+
+export function LogsPanel() {
+    const [source, setSource] = useState<string | null>(null);
+    const [filter, setFilter] = useState('');
+
+    const query = useQuery<LogsResponse>({
+        queryKey: ['logs', source],
+        queryFn: () => apiFetch<LogsResponse>(source ? `/logs?source=${encodeURIComponent(source)}` : '/logs'),
+        staleTime: 10_000,
+    });
+    const data = query.data;
+    const lines = useMemo(() => data?.lines ?? [], [data]);
+
+    const profile = useMemo(() => summarize(lines.flatMap((line) => parseProfileLine(line) ?? [])), [lines]);
+    const shown = useMemo(() => {
+        const needle = filter.toLowerCase();
+        return (needle ? lines.filter((line) => line.toLowerCase().includes(needle)) : lines).slice(-SHOWN_LINES).reverse();
+    }, [lines, filter]);
+
+    const current = data?.sources.find((candidate) => candidate.id === data.source);
+    const refresh = <Button variant="secondary" size="compact" onClick={() => void query.refetch()}>{__('Refresh', 'loopress')}</Button>;
+
+    return (
+        <>
+            <Section
+                title={__('Slow requests', 'loopress')}
+                description={__('Requests the profiler logged as slow, summed up from the end of the log below. Endpoint times include WordPress and every plugin, code times are Loopress code only.', 'loopress')}
+                actions={refresh}
+            >
+                {data && !data.profiling && (
+                    <Notice status="info" isDismissible={false}>
+                        {createInterpolateElement(
+                            __('Profiling is off. Add <code>define( \'LOOPRESS_PROFILE\', 200 );</code> to wp-config.php to log every request slower than 200 ms.', 'loopress'),
+                            { code: <code /> },
+                        )}
+                    </Notice>
+                )}
+                {profile.byEndpoint.length === 0
+                    ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No slow request in this log.', 'loopress')}</p>
+                    : (
+                        <>
+                            <TotalsTable title={__('Endpoint', 'loopress')} totals={profile.byEndpoint} />
+                            <div style={{ height: 16 }} />
+                            <TotalsTable title={__('Code', 'loopress')} totals={profile.byCode} />
+                        </>
+                    )}
+            </Section>
+
+            <ResourceSection
+                title={__('Log', 'loopress')}
+                description={current && sprintf(
+                    /* translators: 1: the log file path, 2: its size. */
+                    __('%1$s, %2$s. Newest first, from the last 512 KB.', 'loopress'),
+                    current.path,
+                    megabytes(current.size),
+                )}
+                query={query}
+                onRetry={() => void query.refetch()}
+                isEmpty={(data?.sources.length ?? 0) === 0}
+                errorText={__('Failed to load the logs.', 'loopress')}
+                empty={__('No readable PHP log on this site. Turn on WP_DEBUG_LOG in wp-config.php to get one.', 'loopress')}
+            >
+                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', marginBottom: 12 }}>
+                    {(data?.sources.length ?? 0) > 1 && (
+                        <SelectControl
+                            label={__('File', 'loopress')}
+                            value={data?.source ?? ''}
+                            options={(data?.sources ?? []).map((candidate) => ({ value: candidate.id, label: candidate.path }))}
+                            onChange={setSource}
+                            __next40pxDefaultSize
+                            __nextHasNoMarginBottom
+                        />
+                    )}
+                    <TextControl
+                        label={__('Filter', 'loopress')}
+                        value={filter}
+                        onChange={setFilter}
+                        placeholder="Loopress profile, Fatal, loopress-api..."
+                        __next40pxDefaultSize
+                        __nextHasNoMarginBottom
+                    />
+                </div>
+                <pre style={{ maxHeight: 480, overflow: 'auto', background: '#f6f7f7', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>
+                    {shown.length > 0 ? shown.join('\n') : __('No matching line.', 'loopress')}
+                </pre>
+            </ResourceSection>
+        </>
+    );
+}

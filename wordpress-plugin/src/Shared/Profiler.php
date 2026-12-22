@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\Shared;
+
+/**
+ * Times the site's own code (routes/, hooks/, blocks/) inside the wrappers Loopress already puts
+ * around it, so a slow request tells WordPress, Loopress and the site's code apart.
+ *
+ * Per label (e.g. `routes/catalog.php::get`): calls, total time, self time (minus the labels it
+ * triggers itself, e.g. a site filter fired by get_the_title() inside a route), SQL queries, and
+ * SQL time when SAVEQUERIES is on. Always collected (one microtime() and one int read per call),
+ * only shown:
+ * - as a Server-Timing header on REST responses, to users who can manage_options (DevTools >
+ *   Network > Timing);
+ * - as one error_log() line per request slower than LOOPRESS_PROFILE ms (0 logs every request),
+ *   when that constant is defined. Covers cron, admin-ajax and pages, which no header can.
+ * Nothing leaves the site.
+ *
+ * ponytail: static, request-scoped state, the wrappers live in loaders built by the container and
+ * this is the one thing they share. Move it into the container if a second consumer ever needs it.
+ */
+final class Profiler
+{
+    /** @var array<string, array{calls: int, total: float, self: float, queries: int, db: float}> */
+    private static array $stats = [];
+
+    /** @var list<float> time spent in nested labels, one entry per open measure() */
+    private static array $childTime = [];
+
+    private static bool $booted = false;
+
+    /**
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public static function measure(string $label, callable $callback): mixed
+    {
+        $start        = microtime(true);
+        $queriesStart = self::queryCount();
+        self::$childTime[] = 0.0;
+
+        try {
+            return $callback();
+        } finally {
+            $total    = microtime(true) - $start;
+            $children = (float) array_pop(self::$childTime);
+            if (self::$childTime !== []) {
+                self::$childTime[] = (float) array_pop(self::$childTime) + $total;
+            }
+
+            $stat = self::$stats[$label] ?? ['calls' => 0, 'total' => 0.0, 'self' => 0.0, 'queries' => 0, 'db' => 0.0];
+            ++$stat['calls'];
+            $stat['total']   += $total;
+            $stat['self']    += $total - $children;
+            $stat['queries'] += self::queryCount() - $queriesStart;
+            $stat['db']      += self::queryTime($queriesStart);
+            self::$stats[$label] = $stat;
+        }
+    }
+
+    // Called once, before Plugin boots: Loopress's own boot is the first label.
+    public static function boot(): void
+    {
+        if (self::$booted) {
+            return;
+        }
+        self::$booted = true;
+
+        add_filter('rest_post_dispatch', [self::class, 'addServerTiming'], PHP_INT_MAX);
+        add_action('shutdown', [self::class, 'logSlowRequest'], PHP_INT_MAX);
+    }
+
+    /**
+     * @param mixed $response
+     * @return mixed
+     *
+     * @psalm-api a WordPress filter callback
+     */
+    public static function addServerTiming($response)
+    {
+        if ($response instanceof \WP_REST_Response && current_user_can('manage_options')) {
+            $response->header('Server-Timing', self::serverTiming());
+        }
+
+        return $response;
+    }
+
+    /** @psalm-api a WordPress action callback */
+    public static function logSlowRequest(): void
+    {
+        if (!defined('LOOPRESS_PROFILE')) {
+            return;
+        }
+
+        $threshold = constant('LOOPRESS_PROFILE');
+        $threshold = is_numeric($threshold) ? (float) $threshold : 0.0;
+        $elapsed   = self::elapsedMs();
+        if ($elapsed < $threshold) {
+            return;
+        }
+
+        error_log(self::summary($elapsed)); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- opt-in profiling output
+    }
+
+    public static function serverTiming(): string
+    {
+        $parts = ['wp;dur=' . self::ms(self::elapsedMs()) . ';desc="request, ' . self::queryCount() . ' queries"'];
+        if (self::savesQueries()) {
+            $parts[] = 'db;dur=' . self::ms(self::queryTime(0) * 1000.0);
+        }
+
+        foreach (self::stats() as $label => $stat) {
+            $parts[] = sprintf(
+                '%s;dur=%s;desc="%s"',
+                preg_replace('/[^A-Za-z0-9_-]+/', '-', $label) ?? 'label',
+                self::ms($stat['self'] * 1000.0),
+                self::describe($label, $stat),
+            );
+        }
+
+        return implode(', ', $parts);
+    }
+
+    public static function summary(float $elapsedMs): string
+    {
+        $line = sprintf('[Loopress profile] %s %s %sms %d queries', self::context(), self::uri(), self::ms($elapsedMs), self::queryCount());
+        if (self::savesQueries()) {
+            $line .= ' db ' . self::ms(self::queryTime(0) * 1000.0) . 'ms';
+        }
+
+        $stats = self::stats();
+        uasort($stats, static fn(array $a, array $b): int => $b['self'] <=> $a['self']);
+        foreach ($stats as $label => $stat) {
+            // Most hooks of a request cost nothing: listing them would bury the ones that do.
+            if ($stat['total'] >= 0.0001 || $stat['queries'] > 0) {
+                $line .= ' | ' . self::describe($label, $stat);
+            }
+        }
+
+        return $line;
+    }
+
+    /** @return array<string, array{calls: int, total: float, self: float, queries: int, db: float}> */
+    public static function stats(): array
+    {
+        return self::$stats;
+    }
+
+    /** @param array{calls: int, total: float, self: float, queries: int, db: float} $stat */
+    private static function describe(string $label, array $stat): string
+    {
+        $text = sprintf('%s x%d total %sms self %sms %d queries', $label, $stat['calls'], self::ms($stat['total'] * 1000.0), self::ms($stat['self'] * 1000.0), $stat['queries']);
+
+        return self::savesQueries() ? $text . ' db ' . self::ms($stat['db'] * 1000.0) . 'ms' : $text;
+    }
+
+    private static function context(): string
+    {
+        return match (true) {
+            wp_doing_cron() => 'cron',
+            wp_doing_ajax() => 'ajax ' . (is_string($_REQUEST['action'] ?? null) ? sanitize_key($_REQUEST['action']) : '?'), // phpcs:ignore WordPress.Security.NonceVerification -- read for a log line only
+            defined('REST_REQUEST') && REST_REQUEST === true => 'rest',
+            default => 'page',
+        };
+    }
+
+    private static function uri(): string
+    {
+        $method = is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'CLI';
+        $uri    = is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '';
+
+        return $method . ' ' . explode('?', $uri)[0]; // query strings can carry search terms or tokens
+    }
+
+    private static function elapsedMs(): float
+    {
+        $start = $_SERVER['REQUEST_TIME_FLOAT'] ?? null;
+
+        return is_float($start) ? (microtime(true) - $start) * 1000.0 : 0.0;
+    }
+
+    private static function queryCount(): int
+    {
+        // Null before WordPress sets it up, and in unit tests.
+        /** @var \wpdb|null $wpdb */
+        global $wpdb;
+
+        return $wpdb->num_queries ?? 0;
+    }
+
+    private static function savesQueries(): bool
+    {
+        return defined('SAVEQUERIES') && SAVEQUERIES === true;
+    }
+
+    // Seconds spent in the queries logged since index $from: SAVEQUERIES keeps one
+    // [sql, seconds, caller, ...] entry per query, in the same order num_queries counts them.
+    private static function queryTime(int $from): float
+    {
+        /** @var \wpdb|null $wpdb */
+        global $wpdb;
+        if (!self::savesQueries() || $wpdb === null) {
+            return 0.0;
+        }
+
+        $time = 0.0;
+        foreach (array_slice($wpdb->queries, $from) as $query) {
+            $time += $query[1];
+        }
+
+        return $time;
+    }
+
+    private static function ms(float $ms): string
+    {
+        return number_format($ms, 1, '.', '');
+    }
+}

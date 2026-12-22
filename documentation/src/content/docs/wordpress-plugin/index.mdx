@@ -149,12 +149,13 @@ Installing Loopress Full deactivates Loopress Light automatically. From then on,
 
 ## Admin pages
 
-Both editions add a **Loopress** page to the WordPress admin, with the site's environment type (production, staging...) shown next to its title. Loopress Light has the first two tabs below; Loopress Full has all five:
+Both editions add a **Loopress** page to the WordPress admin, with the site's environment type (production, staging...) shown next to its title. Loopress Light has the first two tabs below; Loopress Full has all six:
 
 - **Overview** (the default): what was pushed to this site from your repository, see [Push history and drift](#push-history-and-drift). Above it, every issue the other tabs raise, so none waits for its tab to be opened: webserver configuration, Composer platform problems and security advisories, code files that failed to load, and Loopress declarations skipped because a theme or plugin registered the same slug first
 - **Config**: the configuration Loopress pushes and pulls, read-only: [ACF](/acf/) field groups, post types, taxonomies and options pages, [menus](/menus/), every [post type](/custom-post-types/) and [taxonomy](/taxonomies/) on the site with its source, registered [meta keys](/post-meta/), every [role](/roles/) with its number of users, and [forms](/forms/), each with the command that pulls it. The post types, taxonomies, meta keys and roles lists show only Loopress rows (and conflicts) by default, with the number of hidden rows in the toggle's label: turn off "Loopress only" to list everything on the site. A resource whose plugin isn't active says so (for example "ACF is not active").
 - **Code**: the code pushed with the CLI, read-only: [REST routes](/routes/#in-wp-admin) (with a gear to change their namespace), [hooks](/hooks/) with each cron's next run, and [single-page apps](/apps/) with a copyable shortcode, then the [pages](/pages/), [patterns](/block-patterns/), [block templates](/themes/) (with those edited in the Site Editor), [dynamic blocks](/dynamic-blocks/) (with their load and render errors) and [snippets](/snippets/) Loopress pushed
 - **Dependencies**: the [Composer Admin UI](/composer/admin-ui/) to search, install and remove packages on a local or development site (read-only elsewhere), with the [security audit](/composer/audit/) and [platform diagnostics](/composer/diagnostics/) shown only when they find something
+- **Logs**: the end of the site's PHP log (the last 512 KB, newest first, with a filter), and the requests the [profiler](#profiling-slow-requests) logged as slow, summed up per endpoint and per piece of code. Read-only, administrators only. Server logs (web server access logs) are out of PHP's reach and not shown
 - **Settings**: the [REST routes namespace](/routes/#route-namespace), the [console connection](/wordpress-plugin/connect-console/), crash reporting, anonymous usage statistics, and a reset of every Loopress setting
 
 Platform and webserver checks also appear in **Tools → Site Health**.
@@ -175,6 +176,26 @@ The last 50 pushes are kept. Before the first push, the tab shows how to connect
 Once a resource has been pushed to a site, its own WordPress screens (ACF field groups, post types and taxonomies, **Appearance → Menus**, WPForms, Code Snippets or WPCode) show a notice saying the developer deploys that screen's settings from the site's code: a change made there to an existing item is shown to them at their next deployment, which stops until they decide to keep it or replace it. An item deleted there is recreated by the next deployment.
 
 A CLI older than this feature simply doesn't report its pushes; the rest of the plugin works the same.
+
+## Profiling slow requests
+
+The plugin times the code it runs for you: each [REST route](/routes/) (and its permission check), [hook](/hooks/) action, filter and cron, [dynamic block](/dynamic-blocks/) render, and its own boot. For each one it counts the calls, the time, the time minus the code it triggers itself, and the SQL queries. Nothing is sent anywhere.
+
+- **REST responses** carry a `Server-Timing` header for administrators (users who can `manage_options`). Your browser's developer tools show it under **Network → Timing**. A route called without a nonce runs as a visitor, so it has no header: use the log below.
+- **A log line per slow request**, for every kind of request (REST, pages, `admin-ajax.php`, WP-Cron), once you add this to `wp-config.php`:
+
+```php
+define( 'LOOPRESS_PROFILE', 200 ); // log requests slower than 200 ms, 0 logs every request
+define( 'SAVEQUERIES', true );     // optional: adds the time spent in SQL, slows every request a little
+```
+
+Lines go to the PHP error log (`wp-content/debug.log` when `WP_DEBUG_LOG` is on), the costliest code first. The **Logs** tab sums them up:
+
+```
+[Loopress profile] rest GET /wp-json/loopress-api/v1/catalog 60.1ms 118 queries db 9.8ms | route Catalog::get x1 total 16.4ms self 16.4ms 93 queries db 8.5ms | loopress boot x1 total 3.6ms self 3.6ms 0 queries db 0.0ms
+```
+
+The request's total minus the Loopress lines is WordPress and the other plugins. Time spent before PHP starts, such as waiting for a free PHP worker on a busy server, is not in the log.
 
 ## Leaving Loopress
 
