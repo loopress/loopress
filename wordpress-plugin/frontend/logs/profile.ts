@@ -40,20 +40,26 @@ export function parseProfileLine(line: string): ProfiledRequest | null {
     };
 }
 
-// memory, httpCalls, httpMs and errors only add up per endpoint: a piece of code has none of its own.
-export type Total = { key: string; count: number; totalMs: number; maxMs: number; queries: number; maxMemoryMb: number; httpCalls: number; httpMs: number; errors: number };
+// slow and failed: how many of the requests behind a row were logged for being slow, for failing
+// (status 500 or more), or both. memory, httpCalls and httpMs only add up per endpoint: a piece of
+// code has none of its own.
+export type Total = {
+    key: string; count: number; totalMs: number; maxMs: number; queries: number; slow: number; failed: number;
+    maxMemoryMb: number; httpCalls: number; httpMs: number;
+};
 
-function add(totals: Map<string, Total>, key: string, ms: number, queries: number, request?: ProfiledRequest) {
-    const total = totals.get(key) ?? { key, count: 0, totalMs: 0, maxMs: 0, queries: 0, maxMemoryMb: 0, httpCalls: 0, httpMs: 0, errors: 0 };
+function add(totals: Map<string, Total>, key: string, ms: number, queries: number, request: ProfiledRequest, wholeRequest: boolean) {
+    const total = totals.get(key) ?? { key, count: 0, totalMs: 0, maxMs: 0, queries: 0, slow: 0, failed: 0, maxMemoryMb: 0, httpCalls: 0, httpMs: 0 };
     total.count += 1;
     total.totalMs += ms;
     total.maxMs = Math.max(total.maxMs, ms);
     total.queries += queries;
-    if (request) {
+    if (request.slow) total.slow += 1;
+    if (request.error) total.failed += 1;
+    if (wholeRequest) {
         total.maxMemoryMb = Math.max(total.maxMemoryMb, request.memoryMb ?? 0);
         total.httpCalls += request.httpCalls;
         total.httpMs += request.httpMs;
-        if ((request.status ?? 0) >= 500) total.errors += 1;
     }
     totals.set(key, total);
 }
@@ -68,8 +74,8 @@ export function summarize(requests: ProfiledRequest[]): { byEndpoint: Total[]; b
     const byEndpoint = new Map<string, Total>();
     const byCode = new Map<string, Total>();
     for (const request of requests.filter((candidate) => candidate.slow || candidate.error)) {
-        add(byEndpoint, endpoint(request), request.ms, request.queries, request);
-        for (const entry of request.entries) add(byCode, entry.label, entry.selfMs, entry.queries);
+        add(byEndpoint, endpoint(request), request.ms, request.queries, request, true);
+        for (const entry of request.entries) add(byCode, entry.label, entry.selfMs, entry.queries, request, false);
     }
     const sorted = (totals: Map<string, Total>) => [...totals.values()].sort((a, b) => b.totalMs - a.totalMs);
     return { byEndpoint: sorted(byEndpoint), byCode: sorted(byCode) };

@@ -22,6 +22,8 @@ describe('LogsPanel', () => {
 
         expect(screen.getAllByText('rest GET /wp-json/loopress-api/v1/catalog').length).toBeGreaterThan(0);
         expect(screen.queryByText('rest GET /wp-json/loopress/v1/logs')).toBeNull();
+        // Why each row is there: the line's reasons, counted.
+        expect(screen.getAllByText('slow ×1').length).toBeGreaterThan(0);
 
         fireEvent.click(screen.getByLabelText('Hide Loopress requests (1 hidden)'));
         expect(screen.getAllByText('rest GET /wp-json/loopress/v1/logs').length).toBeGreaterThan(0);

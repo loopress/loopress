@@ -46,7 +46,8 @@ describe('summarize', () => {
     test('sums per endpoint and per piece of code, costliest first, ajax by action', () => {
         const { byEndpoint, byCode } = summarize([CATALOG, CATALOG, AJAX].map((raw) => parseProfileLine(raw)!));
 
-        expect(byEndpoint[0]).toEqual({ key: 'ajax heartbeat', count: 1, totalMs: 300, maxMs: 300, queries: 12, maxMemoryMb: 41.5, httpCalls: 2, httpMs: 250, errors: 1 });
+        expect(byEndpoint[0]).toEqual({ key: 'ajax heartbeat', count: 1, totalMs: 300, maxMs: 300, queries: 12, slow: 1, failed: 1, maxMemoryMb: 41.5, httpCalls: 2, httpMs: 250 });
+        expect(byCode[0]).toMatchObject({ key: 'action cart.php::count', slow: 1, failed: 1, httpCalls: 0 });
         expect(byEndpoint[1]).toMatchObject({ key: 'rest GET /wp-json/loopress-api/v1/catalog', count: 2, queries: 236 });
         expect(byCode.map((total) => total.key)).toEqual(['action cart.php::count', 'route Catalog::get', 'loopress boot']);
     });

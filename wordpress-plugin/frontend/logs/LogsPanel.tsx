@@ -4,7 +4,7 @@ import { Button, Notice, SelectControl, TextControl, ToggleControl } from '@word
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
-import { ResourceSection, Row, Section, Table } from '../ui';
+import { Pill, ResourceSection, Row, Section, Table } from '../ui';
 import { CELL, MONO, MUTED } from '../helpers';
 import { parseProfileLine, summarize, traffic, type Total, type Traffic } from './profile';
 
@@ -26,14 +26,22 @@ function megabytes(bytes: number): string {
 // calls, server errors). The code table times pieces of a request.
 function TotalsTable({ title, totals, perRequest = false }: Readonly<{ title: string; totals: Total[]; perRequest?: boolean }>) {
     const columns = [title, __('Requests', 'loopress'), __('Average', 'loopress'), __('Slowest', 'loopress'), __('Queries (avg)', 'loopress')];
-    if (perRequest) columns.push(__('Peak memory', 'loopress'), __('HTTP calls (avg)', 'loopress'), __('Errors', 'loopress'));
+    if (perRequest) columns.push(__('Peak memory', 'loopress'), __('HTTP calls (avg)', 'loopress'));
     columns.push(__('Total time', 'loopress'));
 
     return (
         <Table columns={columns}>
             {totals.slice(0, 15).map((total) => (
                 <Row key={total.key}>
-                    <td style={MONO}>{total.key}</td>
+                    <td style={MONO}>
+                        {total.key}
+                        <div style={{ marginTop: 4, fontFamily: 'inherit' }}>
+                            {/* translators: %d: how many requests were logged for being slow. */}
+                            {total.slow > 0 && <Pill tone="warning">{sprintf(__('slow ×%d', 'loopress'), total.slow)}</Pill>}
+                            {/* translators: %d: how many requests failed with a status of 500 or more. */}
+                            {total.failed > 0 && <Pill tone="error" title={__('Status 500 or more', 'loopress')}>{sprintf(__('failed ×%d', 'loopress'), total.failed)}</Pill>}
+                        </div>
+                    </td>
                     <td style={CELL}>{total.count}</td>
                     <td style={CELL}>{Math.round(total.totalMs / total.count)} ms</td>
                     <td style={CELL}>{Math.round(total.maxMs)} ms</td>
@@ -42,7 +50,6 @@ function TotalsTable({ title, totals, perRequest = false }: Readonly<{ title: st
                         <>
                             <td style={CELL}>{total.maxMemoryMb > 0 ? `${total.maxMemoryMb.toFixed(1)} MB` : '-'}</td>
                             <td style={CELL}>{total.httpCalls > 0 ? `${(total.httpCalls / total.count).toFixed(1)} (${Math.round(total.httpMs / total.httpCalls)} ms each)` : '0'}</td>
-                            <td style={CELL}>{total.errors}</td>
                         </>
                     )}
                     <td style={CELL}>{(total.totalMs / 1000).toFixed(1)} s</td>
