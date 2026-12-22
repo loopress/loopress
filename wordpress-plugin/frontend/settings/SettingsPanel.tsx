@@ -4,7 +4,7 @@ import { __ } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { ApiNamespaceSettings } from '../api-routes/ApiNamespaceSettings';
 import { Section } from '../ui';
-import { ProfilingSettings } from './ProfilingSettings';
+import { SampleRate } from '../performance/SampleRate';
 import { SentrySettings } from './SentrySettings';
 import { SiteReportSettings } from './SiteReportSettings';
 import { UsageStatsSettings } from './UsageStatsSettings';
@@ -23,6 +23,7 @@ export function SettingsPanel() {
             void queryClient.invalidateQueries({ queryKey: ['api-namespace'] });
             void queryClient.invalidateQueries({ queryKey: ['site-report'] });
             void queryClient.invalidateQueries({ queryKey: ['profile-sample-rate'] });
+            void queryClient.invalidateQueries({ queryKey: ['logs'] });
         },
     });
 
@@ -34,8 +35,8 @@ export function SettingsPanel() {
             <Section title={__('Console', 'loopress')} description={__("Show this site's versions, plugins and pending updates in the Loopress console.", 'loopress')}>
                 <SiteReportSettings />
             </Section>
-            <Section title={__('Profiling', 'loopress')} description={__('What the profiler writes to its log on this site. Nothing is sent anywhere.', 'loopress')}>
-                <ProfilingSettings />
+            <Section title={__('Profiling', 'loopress')} description={__('What the profiler writes to its log on this site, for the Performance tab. Nothing is sent anywhere.', 'loopress')}>
+                <SampleRate />
             </Section>
             <Section title={__('Data sharing', 'loopress')} description={__('What this site sends to Loopress.', 'loopress')}>
                 <SentrySettings />
@@ -46,7 +47,7 @@ export function SettingsPanel() {
                 size="small"
                 disabled={isPending}
                 onClick={() => {
-                    if (window.confirm(__('Reset every Loopress setting to its default, including the REST routes namespace and the console connection?', 'loopress'))) resetAll();
+                    if (window.confirm(__('Reset every Loopress setting to its default, including the REST routes namespace, the console connection and the share of requests sampled?', 'loopress'))) resetAll();
                 }}
             >
                 {__('Reset all settings to default', 'loopress')}

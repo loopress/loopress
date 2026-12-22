@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Logs;
 
+use Brain\Monkey\Functions;
 use Loopress\Logs\LogsController;
-use PHPUnit\Framework\TestCase;
+use Loopress\Shared\Profiler;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-final class LogsControllerTest extends TestCase
+final class LogsControllerTest extends BrainMonkeyTestCase
 {
     private string $file;
 
@@ -39,5 +41,29 @@ final class LogsControllerTest extends TestCase
         self::assertSame('last line', end($lines));
         self::assertLessThan(70_000, count($lines));
         self::assertSame(['old line', 'last line'], array_values(array_unique($lines)));
+    }
+
+    public function testDebugModeIsTurnedOnForALimitedTimeAndOffAgain(): void
+    {
+        $saved = 0;
+        Functions\when('update_option')->alias(static function (string $name, int $value) use (&$saved): bool {
+            self::assertSame(Profiler::DEBUG_OPTION, $name);
+            $saved = $value;
+            return true;
+        });
+        Functions\when('get_option')->alias(static function () use (&$saved): int {
+            return $saved;
+        });
+
+        $request = new \WP_REST_Request('PUT', '/loopress/v1/logs/debug');
+        $request->set_param('enabled', true);
+        $response = (new LogsController())->updateDebug($request);
+        self::assertSame(200, $response->status);
+        self::assertEqualsWithDelta(time() + Profiler::DEBUG_SECONDS, $saved, 2);
+        self::assertSame(['until' => $saved, 'locked' => false, 'timed' => false], $response->data);
+
+        $request->set_param('enabled', false);
+        self::assertSame(['until' => null, 'locked' => false, 'timed' => false], (new LogsController())->updateDebug($request)->data);
+        self::assertSame(0, $saved);
     }
 }

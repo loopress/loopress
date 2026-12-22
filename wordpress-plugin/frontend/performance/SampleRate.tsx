@@ -3,7 +3,7 @@ import { Notice, SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 
-type SampleRate = { sampleRate: number };
+type SampleRateResponse = { sampleRate: number };
 
 const RATES = [
     { value: '0', label: __('Off: slow and failed requests only', 'loopress') },
@@ -13,17 +13,18 @@ const RATES = [
 ];
 
 // The sampled share of requests the profiler logs on top of the slow and failed ones, read by
-// the Logs tab's traffic table. Only used once LOOPRESS_PROFILE is defined in wp-config.php.
-export function ProfilingSettings() {
+// the Performance tab's traffic table. Rendered twice: on the Settings tab, and in the gear popover
+// of that table's card. Only used once LOOPRESS_PROFILE is defined in wp-config.php.
+export function SampleRate() {
     const queryClient = useQueryClient();
 
-    const { data } = useQuery<SampleRate>({
+    const { data } = useQuery<SampleRateResponse>({
         queryKey: ['profile-sample-rate'],
-        queryFn: () => apiFetch<SampleRate>('/logs/sample-rate'),
+        queryFn: () => apiFetch<SampleRateResponse>('/logs/sample-rate'),
     });
 
     const { mutate: setRate, isPending, error } = useMutation({
-        mutationFn: (sampleRate: number) => apiFetch<SampleRate>('/logs/sample-rate', {
+        mutationFn: (sampleRate: number) => apiFetch<SampleRateResponse>('/logs/sample-rate', {
             method: 'PUT',
             body: JSON.stringify({ sampleRate }),
         }),
@@ -41,7 +42,7 @@ export function ProfilingSettings() {
                 options={RATES.some((rate) => rate.value === current) || current === '' ? RATES : [...RATES, { value: current, label: current }]}
                 disabled={!data || isPending}
                 onChange={(value) => setRate(Number(value))}
-                help={__('On top of every slow or failed request, the profiler logs this share of all requests, to show the traffic and what a typical request costs. Each line is a few hundred bytes in wp-content/loopress/logs/, capped at 10 MB. Only used when LOOPRESS_PROFILE is defined in wp-config.php.', 'loopress')}
+                help={__('On top of every slow or failed request, the profiler logs this share of all requests, to show the traffic and what a typical request costs. Each line is a few hundred bytes in wp-content/loopress/logs/, capped at 10 MB, apart from the slow and failed ones. Only used when LOOPRESS_PROFILE is defined in wp-config.php.', 'loopress')}
                 __next40pxDefaultSize
                 __nextHasNoMarginBottom
             />

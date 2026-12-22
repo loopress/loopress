@@ -1,31 +1,20 @@
-import { describe, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LogsPanel } from './LogsPanel';
 
-const line = (uri: string) => JSON.stringify({ reasons: ['slow'], kind: 'rest', method: 'GET', uri, ms: 300, queries: 20, code: [] });
-
-function wrapper({ children }: { children: React.ReactNode }) {
+test('shows the log newest first, and only the lines the filter matches', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(['logs', null], {
-        sources: [{ id: 'profile', path: '/wp-content/loopress/logs/profile.php', size: 1024 }],
-        source: 'profile',
-        profiling: true,
-        lines: [line('/wp-json/loopress/v1/logs'), line('/wp-json/loopress-api/v1/catalog')],
+        sources: [{ id: 'php', path: '/wp-content/debug.log', size: 1024 }],
+        source: 'php',
+        profiling: false,
+        debug: { until: null, locked: false, timed: false },
+        lines: ['PHP Notice: first', 'PHP Fatal error: second'],
     });
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-}
+    const { container } = render(<QueryClientProvider client={client}><LogsPanel /></QueryClientProvider>);
+    expect(container.querySelector('pre')?.textContent).toBe('PHP Fatal error: second\nPHP Notice: first');
 
-describe('LogsPanel', () => {
-    test('hides the plugin\'s own requests by default, never the site\'s loopress-api routes', () => {
-        render(<LogsPanel />, { wrapper });
-
-        expect(screen.getAllByText('rest GET /wp-json/loopress-api/v1/catalog').length).toBeGreaterThan(0);
-        expect(screen.queryByText('rest GET /wp-json/loopress/v1/logs')).toBeNull();
-        // Why each row is there: the line's reasons, counted.
-        expect(screen.getAllByText('slow ×1').length).toBeGreaterThan(0);
-
-        fireEvent.click(screen.getByLabelText('Hide Loopress requests (1 hidden)'));
-        expect(screen.getAllByText('rest GET /wp-json/loopress/v1/logs').length).toBeGreaterThan(0);
-    });
+    fireEvent.change(screen.getByLabelText('Filter'), { target: { value: 'fatal' } });
+    expect(container.querySelector('pre')?.textContent).toBe('PHP Fatal error: second');
 });

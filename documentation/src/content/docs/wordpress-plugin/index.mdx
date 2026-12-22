@@ -149,14 +149,15 @@ Installing Loopress Full deactivates Loopress Light automatically. From then on,
 
 ## Admin pages
 
-Both editions add a **Loopress** page to the WordPress admin, with the site's environment type (production, staging...) shown next to its title. Loopress Light has the first two tabs below; Loopress Full has all six:
+Both editions add a **Loopress** page to the WordPress admin, with the site's environment type (production, staging...) shown next to its title. Loopress Light has the first two tabs below; Loopress Full has all seven:
 
 - **Overview** (the default): what was pushed to this site from your repository, see [Push history and drift](#push-history-and-drift). Above it, every issue the other tabs raise, so none waits for its tab to be opened: webserver configuration, Composer platform problems and security advisories, code files that failed to load, and Loopress declarations skipped because a theme or plugin registered the same slug first
 - **Config**: the configuration Loopress pushes and pulls, read-only: [ACF](/acf/) field groups, post types, taxonomies and options pages, [menus](/menus/), every [post type](/custom-post-types/) and [taxonomy](/taxonomies/) on the site with its source, registered [meta keys](/post-meta/), every [role](/roles/) with its number of users, and [forms](/forms/), each with the command that pulls it. The post types, taxonomies, meta keys and roles lists show only Loopress rows (and conflicts) by default, with the number of hidden rows in the toggle's label: turn off "Loopress only" to list everything on the site. A resource whose plugin isn't active says so (for example "ACF is not active").
 - **Code**: the code pushed with the CLI, read-only: [REST routes](/routes/#in-wp-admin) (with a gear to change their namespace), [hooks](/hooks/) with each cron's next run, and [single-page apps](/apps/) with a copyable shortcode, then the [pages](/pages/), [patterns](/block-patterns/), [block templates](/themes/) (with those edited in the Site Editor), [dynamic blocks](/dynamic-blocks/) (with their load and render errors) and [snippets](/snippets/) Loopress pushed
 - **Dependencies**: the [Composer Admin UI](/composer/admin-ui/) to search, install and remove packages on a local or development site (read-only elsewhere), with the [security audit](/composer/audit/) and [platform diagnostics](/composer/diagnostics/) shown only when they find something
-- **Logs**: the end of the [profiler's](#profiling-slow-requests) log or of the site's PHP log (the last 512 KB, newest first, with a filter), with the slow and failed requests summed up per endpoint and per piece of code (each row says how many were slow and how many failed), and the sampled traffic per endpoint. Read-only, administrators only. Server logs (web server access logs) are out of PHP's reach and not shown
-- **Settings**: the [REST routes namespace](/routes/#route-namespace), the [console connection](/wordpress-plugin/connect-console/), the share of requests the [profiler](#profiling-slow-requests) samples, crash reporting, anonymous usage statistics, and a reset of every Loopress setting
+- **Performance**: what the [request profiling](#request-profiling) found: slow and failed requests per endpoint and per piece of code (each row says how many were slow and how many failed), the sampled traffic per endpoint, heaviest on the database first, the SQL queries repeated within a request, and the outgoing HTTP calls per host. Debug mode and the share of requests sampled (the gear of the traffic section) are set here. Administrators only
+- **Logs**: the end of the site's PHP log or of the profile logs, as written (the last 512 KB, newest first, with a filter). Read-only, administrators only. Server logs (web server access logs) are out of PHP's reach and not shown
+- **Settings**: the [REST routes namespace](/routes/#route-namespace), the [console connection](/wordpress-plugin/connect-console/), the share of requests the [profiler](#request-profiling) samples, crash reporting, anonymous usage statistics, and a reset of every Loopress setting
 
 Platform and webserver checks also appear in **Tools → Site Health**.
 
@@ -177,33 +178,42 @@ Once a resource has been pushed to a site, its own WordPress screens (ACF field 
 
 A CLI older than this feature simply doesn't report its pushes; the rest of the plugin works the same.
 
-## Profiling slow requests
+## Request profiling
 
-The plugin times the code it runs for you: each [REST route](/routes/) (and its permission check), [hook](/hooks/) action, filter and cron, [dynamic block](/dynamic-blocks/) render, and its own boot. For each one it counts the calls, the time, the time minus the code it triggers itself, and the SQL queries. Nothing is sent anywhere.
+The plugin times the code it runs for you: each [REST route](/routes/) (and its permission check), [hook](/hooks/) action, filter and cron, [dynamic block](/dynamic-blocks/) render, and its own boot. For each one it counts the calls, the time, the time minus the code it triggers itself, and its own SQL queries. Nothing is sent anywhere.
 
-- **REST responses** carry a `Server-Timing` header for administrators (users who can `manage_options`). Your browser's developer tools show it under **Network → Timing**. A route called without a nonce runs as a visitor, so it has no header: use the log below.
+- **REST responses** carry a `Server-Timing` header for administrators (users who can `manage_options`). Your browser's developer tools show it under **Network → Timing**, with the 10 costliest pieces of code. A route called without a nonce runs as a visitor, so it has no header: use the log below.
 - **A log line per request worth a look**, for every kind of request (REST, pages, `admin-ajax.php`, WP-Cron), once you add this to `wp-config.php`:
 
 ```php
 define( 'LOOPRESS_PROFILE', 200 ); // log requests slower than 200 ms, 0 logs every request
-define( 'SAVEQUERIES', true );     // optional: adds the time spent in SQL, slows every request a little
 ```
 
-A request gets a line when it is **slow** (over the threshold), **failed** (status 500 or more), or **sampled**: one request in ten by default, slow or not, to show the whole traffic and what a typical request costs. Change the share, or turn sampling off, under **Settings → Profiling**.
+A request gets a line when it is **slow** (over the threshold), **failed** (status 500 or more), or **sampled**: one request in ten by default, slow or not, to show the whole traffic and what a typical request costs. Change the share, or turn sampling off, under **Settings → Profiling** or with the gear of the traffic section in the **Performance** tab.
 
-Lines go to `wp-content/loopress/logs/profile.php`, never to the database: profiling matters most when the database is the bottleneck. The file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and it is capped: past 5 MB it becomes `profile.1.php` and a new one starts, so the two never take more than 10 MB. Requests running at the same time write whole lines, never mixed.
+Slow and failed requests go to `wp-content/loopress/logs/profile.php`, sampled ones to `profile-sample.php` (a request that is both is in both), so the sample never pushes the slow ones out. Nothing goes to the database: profiling matters most when the database is the bottleneck. Each file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and is capped: past about 5 MB it becomes `profile.1.php` (or `profile-sample.1.php`) and a new one starts, so all four take about 20 MB at most. Requests running at the same time write whole lines, never mixed.
 
-The file is [JSON Lines](https://jsonlines.org/): one JSON object per request, after the guard line. `tail -n +2 profile.php | jq` reads it as is. Each line says why it was written (`reasons`), then the costliest code first (`code`):
+The files are [JSON Lines](https://jsonlines.org/): one JSON object per request, after the guard line. `tail -n +2 profile.php | jq` reads it as is. Each line says why it was written (`reasons`), then the costliest code first (`code`):
 
 ```json
-{"time":"2026-12-22T20:33:02Z","reasons":["slow"],"kind":"rest","method":"GET","uri":"/wp-json/loopress-api/v1/catalog","ms":60.1,"queries":118,"status":200,"memoryMb":11.2,"http":{"calls":1,"ms":3.7},"code":[{"label":"route Catalog::get","calls":1,"totalMs":16.4,"selfMs":16.4,"queries":93},{"label":"loopress boot","calls":1,"totalMs":3.6,"selfMs":3.6,"queries":0}],"dbMs":9.8}
+{"time":"2026-12-22T20:33:02Z","reasons":["slow"],"kind":"rest","method":"GET","uri":"/wp-json/loopress-api/v1/catalog","route":"/loopress-api/v1/catalog","ms":60.1,"queries":118,"status":200,"memoryMb":11.2,"http":{"calls":1,"ms":3.7,"hosts":[{"host":"api.example.com","calls":1,"ms":3.7}]},"sql":[{"query":"SELECT * FROM wp_postmeta WHERE post_id IN (?)","count":44,"ms":7.2,"caller":"Catalog->get > get_post_meta > update_meta_cache"}],"code":[{"label":"route Catalog::get","calls":1,"totalMs":16.4,"selfMs":16.4,"selfQueries":93},{"label":"loopress boot","calls":1,"totalMs":3.6,"selfMs":3.6,"selfQueries":0}],"dbMs":9.8}
 ```
 
-`kind` is `rest`, `page`, `ajax` (with the `action` of `admin-ajax.php`) or `cron`. `sampleRate` is only on sampled lines, `dbMs` only with `SAVEQUERIES`. The query string of `uri` is dropped: it can carry search terms or tokens.
+`route` is the REST route as registered, so `/items/12` and `/items/13` count as one endpoint. `selfMs` and `selfQueries` leave out the code a piece of code triggers itself. `interrupted` marks code that never returned: it called `exit` (normal for a route that streams a file), ran out of time or memory, or hit a fatal error.
+
+`kind` is `rest`, `page`, `ajax` (with the `action` of `admin-ajax.php`) or `cron`. `sampleRate` is only on sampled lines, `dbMs` only in debug mode. `sql` lists up to five queries that ran more than once in the request, with every value replaced by `?`, so no email or token is written. `http.hosts` says which servers were called, never the full URL. The query string of `uri` is dropped: it can carry search terms or tokens.
 
 Besides time and SQL queries, a line has the response status, the peak memory and the outgoing HTTP calls (count and total time): a slow external API shows there, not in the queries. The request's total minus the Loopress lines is WordPress and the other plugins. Time spent before PHP starts, such as waiting for a free PHP worker on a busy server, is not in the log.
 
-The **Logs** tab sums the lines up: slow and failed requests per endpoint and per piece of code, and the sampled traffic per endpoint (estimated requests, median time). `admin-ajax.php` requests are grouped by their action. The plugin's own requests (`/wp-json/loopress/`, such as the tab refreshing itself) are hidden unless you turn off **Hide Loopress requests**: your site's routes under `loopress-api/` always show.
+### Debug mode
+
+Counting queries is always on; timing them is not, because it slows every request a little. Turn on **Debug mode** in the **Performance** tab to do it for 15 minutes, for every request on the site. It turns itself off. Meanwhile each line lists the five costliest queries instead of the repeated ones, with their time (`ms`) and the code that ran them (`caller`), often enough to recognise a plugin. The few queries WordPress runs before Loopress loads are counted but not timed.
+
+Debug mode is WordPress's own `SAVEQUERIES`. If `wp-config.php` or another plugin such as Query Monitor already defines it, the toggle is locked and says so.
+
+### Reading the log
+
+The **Performance** tab sums the lines up: slow and failed requests per endpoint and per piece of code, and the sampled traffic per endpoint (share of all SQL queries, estimated requests, median time), with the period the counts cover. Pages served from a cache never reach PHP, so they are not counted. `admin-ajax.php` requests are grouped by their action. The plugin's own requests (`/loopress/` routes, such as the tab refreshing itself) are hidden unless you turn off **Hide Loopress requests**: your site's routes under `loopress-api/` always show.
 
 ## Leaving Loopress
 

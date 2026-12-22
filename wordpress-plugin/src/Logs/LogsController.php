@@ -10,10 +10,10 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * GET loopress/v1/logs: the profile log (Shared\Profiler) and the log files PHP writes to on this
- * site, and the last lines of one.
+ * GET loopress/v1/logs: the log files PHP writes to on this site and the profile logs
+ * (Shared\Profiler), and the last lines of one. Read by the Logs and Performance tabs.
  *
- * The request only names a source (`debug`, `php`), never a path: the paths come from the
+ * The request only names a source (`profile`, `sample`, `php`, `debug`), never a path: the paths come from the
  * site's own configuration, so this endpoint can't be turned into a file reader. Only the end of
  * the file is read, a debug.log left on for months can weigh gigabytes. Server logs (access logs)
  * are not listed: PHP rarely may read them (open_basedir), and they aren't PHP's to find.
@@ -47,6 +47,41 @@ final class LogsController
                 ],
             ],
         ]);
+        register_rest_route('loopress/v1', '/logs/debug', [
+            'methods'             => 'PUT',
+            'callback'            => [$this, 'updateDebug'],
+            'permission_callback' => $this->permissionCallback(),
+            'args'                => [
+                'enabled' => ['required' => true, 'type' => 'boolean'],
+            ],
+        ]);
+    }
+
+    public function updateDebug(WP_REST_Request $request): WP_REST_Response
+    {
+        $enabled = $request->get_param('enabled') === true;
+        if ($enabled && Profiler::debugLocked()) {
+            return new WP_REST_Response(['error' => 'SAVEQUERIES is already defined on this site, debug mode cannot change it.'], 409);
+        }
+
+        // 0 rather than deleted: a missing option costs a query on every request (AutoloadedOptions).
+        update_option(Profiler::DEBUG_OPTION, $enabled ? time() + Profiler::DEBUG_SECONDS : 0, true);
+        // Read back, as for the sample rate.
+        if ((Profiler::debugUntil() !== null) !== $enabled) {
+            return new WP_REST_Response(['error' => 'Could not save debug mode.'], 500);
+        }
+
+        return new WP_REST_Response($this->debug(), 200);
+    }
+
+    /** @return array{until: int|null, locked: bool, timed: bool} */
+    private function debug(): array
+    {
+        return [
+            'until'  => Profiler::debugUntil(),
+            'locked' => Profiler::debugLocked(),
+            'timed'  => defined('SAVEQUERIES') && SAVEQUERIES === true,
+        ];
     }
 
     public function updateSampleRate(WP_REST_Request $request): WP_REST_Response
@@ -78,6 +113,7 @@ final class LogsController
             'source'  => $source,
             'lines'   => $source === null ? [] : $this->lines($sources[$source]),
             'profiling' => defined('LOOPRESS_PROFILE'),
+            'debug'     => $this->debug(),
         ], 200);
     }
 
@@ -91,7 +127,7 @@ final class LogsController
         // With WP_DEBUG_LOG on, WordPress points error_log at debug.log (wp_debug_mode()), its own
         // path included: the PHP log is that file then. The default debug.log is still listed for
         // when it is off, a file left from an earlier session is worth reading.
-        $candidates = ['profile' => Profiler::logPath(), 'php' => (string) ini_get('error_log'), 'debug' => WP_CONTENT_DIR . '/debug.log'];
+        $candidates = ['php' => (string) ini_get('error_log'), 'debug' => WP_CONTENT_DIR . '/debug.log', 'profile' => Profiler::logPath(), 'sample' => Profiler::samplePath()];
 
         $sources = [];
         $seen    = [];
@@ -113,7 +149,7 @@ final class LogsController
     }
 
     /**
-     * The last TAIL_BYTES of a log. Just after the profile log rotated, its current file is short:
+     * The last TAIL_BYTES of a log. Just after a profile log rotated, its current file is short:
      * the end of the previous one fills the rest, so the tab never starts from an empty file.
      *
      * @return list<string>
@@ -123,7 +159,7 @@ final class LogsController
         $lines    = $this->tail($path, self::TAIL_BYTES);
         $previous = substr($path, 0, -4) . '.1.php';
         $left     = self::TAIL_BYTES - (int) filesize($path);
-        if ($path === Profiler::logPath() && $left > 0 && is_file($previous)) {
+        if (in_array($path, [Profiler::logPath(), Profiler::samplePath()], true) && $left > 0 && is_file($previous)) {
             $lines = [...$this->tail($previous, $left), ...$lines];
         }
 

@@ -32,6 +32,7 @@ final class SettingsController
         SiteToken::OPTION,
         SiteToken::URL_OPTION,
         Profiler::SAMPLE_OPTION,
+        Profiler::DEBUG_OPTION,
     ];
 
     public function register_routes(): void
