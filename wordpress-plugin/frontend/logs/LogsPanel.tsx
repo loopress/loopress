@@ -18,9 +18,15 @@ function megabytes(bytes: number): string {
     return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function TotalsTable({ title, totals }: Readonly<{ title: string; totals: Total[] }>) {
+// perRequest: the endpoint table, which also has what only a whole request has (memory, outgoing
+// calls, server errors). The code table times pieces of a request.
+function TotalsTable({ title, totals, perRequest = false }: Readonly<{ title: string; totals: Total[]; perRequest?: boolean }>) {
+    const columns = [title, __('Requests', 'loopress'), __('Average', 'loopress'), __('Slowest', 'loopress'), __('Queries (avg)', 'loopress')];
+    if (perRequest) columns.push(__('Peak memory', 'loopress'), __('HTTP calls (avg)', 'loopress'), __('Errors', 'loopress'));
+    columns.push(__('Total time', 'loopress'));
+
     return (
-        <Table columns={[title, __('Requests', 'loopress'), __('Average', 'loopress'), __('Slowest', 'loopress'), __('Queries (avg)', 'loopress'), __('Total time', 'loopress')]}>
+        <Table columns={columns}>
             {totals.slice(0, 15).map((total) => (
                 <Row key={total.key}>
                     <td style={MONO}>{total.key}</td>
@@ -28,6 +34,13 @@ function TotalsTable({ title, totals }: Readonly<{ title: string; totals: Total[
                     <td style={CELL}>{Math.round(total.totalMs / total.count)} ms</td>
                     <td style={CELL}>{Math.round(total.maxMs)} ms</td>
                     <td style={CELL}>{Math.round(total.queries / total.count)}</td>
+                    {perRequest && (
+                        <>
+                            <td style={CELL}>{total.maxMemoryMb > 0 ? `${total.maxMemoryMb.toFixed(1)} MB` : '-'}</td>
+                            <td style={CELL}>{total.httpCalls > 0 ? `${(total.httpCalls / total.count).toFixed(1)} (${Math.round(total.httpMs / total.httpCalls)} ms each)` : '0'}</td>
+                            <td style={CELL}>{total.errors}</td>
+                        </>
+                    )}
                     <td style={CELL}>{(total.totalMs / 1000).toFixed(1)} s</td>
                 </Row>
             ))}
@@ -75,7 +88,7 @@ export function LogsPanel() {
                     ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No slow request in this log.', 'loopress')}</p>
                     : (
                         <>
-                            <TotalsTable title={__('Endpoint', 'loopress')} totals={profile.byEndpoint} />
+                            <TotalsTable title={__('Endpoint', 'loopress')} totals={profile.byEndpoint} perRequest />
                             <div style={{ height: 16 }} />
                             <TotalsTable title={__('Code', 'loopress')} totals={profile.byCode} />
                         </>

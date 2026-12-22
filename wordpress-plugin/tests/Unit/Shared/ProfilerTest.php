@@ -6,9 +6,10 @@ namespace Loopress\Tests\Unit\Shared;
 
 use Loopress\Shared\Profiler;
 use Loopress\Tests\Stubs\FixtureException;
-use PHPUnit\Framework\TestCase;
+use Brain\Monkey\Functions;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
-final class ProfilerTest extends TestCase
+final class ProfilerTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
     {
@@ -66,5 +67,17 @@ final class ProfilerTest extends TestCase
 
         self::assertSame(2, Profiler::stats()['action cart.php::count']['calls']);
         self::assertStringContainsString('action-cart-php-count;dur=', Profiler::serverTiming());
+    }
+
+    public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
+    {
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+
+        self::assertSame('pre', Profiler::startHttpCall('pre'));
+        Profiler::endHttpCall();
+        Profiler::endHttpCall(); // a call whose start another filter skipped still counts
+
+        self::assertMatchesRegularExpression('/ queries status \d+ mem [\d.]+MB http 2 [\d.]+ms/', Profiler::summary(12.0));
     }
 }

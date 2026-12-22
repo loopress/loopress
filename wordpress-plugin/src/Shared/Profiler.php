@@ -15,7 +15,9 @@ namespace Loopress\Shared;
  * - as a Server-Timing header on REST responses, to users who can manage_options (DevTools >
  *   Network > Timing);
  * - as one error_log() line per request slower than LOOPRESS_PROFILE ms (0 logs every request),
- *   when that constant is defined. Covers cron, admin-ajax and pages, which no header can.
+ *   when that constant is defined. Covers cron, admin-ajax and pages, which no header can. The
+ *   line also carries the response status, the peak memory and the outgoing HTTP calls (count
+ *   and time): a slow external API is a classic cause no SQL count shows.
  * Nothing leaves the site.
  *
  * ponytail: static, request-scoped state, the wrappers live in loaders built by the container and
@@ -30,6 +32,12 @@ final class Profiler
     private static array $childTime = [];
 
     private static bool $booted = false;
+
+    private static int $httpCalls = 0;
+
+    private static float $httpTime = 0.0;
+
+    private static ?float $httpStart = null;
 
     /**
      * @template T
@@ -71,6 +79,33 @@ final class Profiler
 
         add_filter('rest_post_dispatch', [self::class, 'addServerTiming'], PHP_INT_MAX);
         add_action('shutdown', [self::class, 'logSlowRequest'], PHP_INT_MAX);
+        // Last filter before WordPress sends the request, and the action it fires once it has
+        // the response (also when a filter answered instead): together, each call's duration.
+        add_filter('pre_http_request', [self::class, 'startHttpCall'], PHP_INT_MAX);
+        add_action('http_api_debug', [self::class, 'endHttpCall']);
+    }
+
+    /**
+     * @param mixed $preempt
+     * @return mixed
+     *
+     * @psalm-api a WordPress filter callback
+     */
+    public static function startHttpCall($preempt)
+    {
+        self::$httpStart = microtime(true);
+
+        return $preempt;
+    }
+
+    /** @psalm-api a WordPress action callback */
+    public static function endHttpCall(): void
+    {
+        ++self::$httpCalls;
+        if (self::$httpStart !== null) {
+            self::$httpTime += microtime(true) - self::$httpStart;
+            self::$httpStart = null;
+        }
     }
 
     /**
@@ -107,9 +142,12 @@ final class Profiler
 
     public static function serverTiming(): string
     {
-        $parts = ['wp;dur=' . self::ms(self::elapsedMs()) . ';desc="request, ' . self::queryCount() . ' queries"'];
+        $parts = ['wp;dur=' . self::ms(self::elapsedMs()) . ';desc="request, ' . self::queryCount() . ' queries, ' . self::memory() . 'MB peak"'];
         if (self::savesQueries()) {
             $parts[] = 'db;dur=' . self::ms(self::queryTime(0) * 1000.0);
+        }
+        if (self::$httpCalls > 0) {
+            $parts[] = 'http;dur=' . self::ms(self::$httpTime * 1000.0) . ';desc="' . self::$httpCalls . ' outgoing calls"';
         }
 
         foreach (self::stats() as $label => $stat) {
@@ -129,6 +167,11 @@ final class Profiler
         $line = sprintf('[Loopress profile] %s %s %sms %d queries', self::context(), self::uri(), self::ms($elapsedMs), self::queryCount());
         if (self::savesQueries()) {
             $line .= ' db ' . self::ms(self::queryTime(0) * 1000.0) . 'ms';
+        }
+        $status = http_response_code();
+        $line  .= sprintf(' status %d mem %sMB', is_int($status) ? $status : 0, self::memory());
+        if (self::$httpCalls > 0) {
+            $line .= sprintf(' http %d %sms', self::$httpCalls, self::ms(self::$httpTime * 1000.0));
         }
 
         $stats = self::stats();
@@ -212,6 +255,11 @@ final class Profiler
         }
 
         return $time;
+    }
+
+    private static function memory(): string
+    {
+        return number_format(memory_get_peak_usage() / 1048576, 1, '.', '');
     }
 
     private static function ms(float $ms): string

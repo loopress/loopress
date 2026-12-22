@@ -192,10 +192,10 @@ define( 'SAVEQUERIES', true );     // optional: adds the time spent in SQL, slow
 Lines go to the PHP error log (`wp-content/debug.log` when `WP_DEBUG_LOG` is on), the costliest code first. The **Logs** tab sums them up:
 
 ```
-[Loopress profile] rest GET /wp-json/loopress-api/v1/catalog 60.1ms 118 queries db 9.8ms | route Catalog::get x1 total 16.4ms self 16.4ms 93 queries db 8.5ms | loopress boot x1 total 3.6ms self 3.6ms 0 queries db 0.0ms
+[Loopress profile] rest GET /wp-json/loopress-api/v1/catalog 60.1ms 118 queries db 9.8ms status 200 mem 11.2MB http 1 3.7ms | route Catalog::get x1 total 16.4ms self 16.4ms 93 queries db 8.5ms | loopress boot x1 total 3.6ms self 3.6ms 0 queries db 0.0ms
 ```
 
-The request's total minus the Loopress lines is WordPress and the other plugins. Time spent before PHP starts, such as waiting for a free PHP worker on a busy server, is not in the log.
+After the request's time and SQL queries come its response status, its peak memory and its outgoing HTTP calls (count and total time, `http` only when there are some): a slow external API shows there, not in the queries. The request's total minus the Loopress lines is WordPress and the other plugins. Time spent before PHP starts, such as waiting for a free PHP worker on a busy server, is not in the log.
 
 ## Leaving Loopress
 
