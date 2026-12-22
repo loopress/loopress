@@ -191,15 +191,19 @@ define( 'SAVEQUERIES', true );     // optional: adds the time spent in SQL, slow
 
 A request gets a line when it is **slow** (over the threshold), **failed** (status 500 or more), or **sampled**: one request in ten by default, slow or not, to show the whole traffic and what a typical request costs. Change the share, or turn sampling off, under **Settings → Profiling**.
 
-Lines go to `wp-content/loopress/logs/profile.php`, never to the database: profiling matters most when the database is the bottleneck. The file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and it is capped: past 5 MB it becomes `profile.1.php` and a new one starts, so the two never take more than 10 MB. Each line says why it was written, then the costliest code first:
+Lines go to `wp-content/loopress/logs/profile.php`, never to the database: profiling matters most when the database is the bottleneck. The file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and it is capped: past 5 MB it becomes `profile.1.php` and a new one starts, so the two never take more than 10 MB. Requests running at the same time write whole lines, never mixed.
 
+The file is [JSON Lines](https://jsonlines.org/): one JSON object per request, after the guard line. `tail -n +2 profile.php | jq` reads it as is. Each line says why it was written (`reasons`), then the costliest code first (`code`):
+
+```json
+{"time":"2026-12-22T20:33:02Z","reasons":["slow"],"kind":"rest","method":"GET","uri":"/wp-json/loopress-api/v1/catalog","ms":60.1,"queries":118,"status":200,"memoryMb":11.2,"http":{"calls":1,"ms":3.7},"code":[{"label":"route Catalog::get","calls":1,"totalMs":16.4,"selfMs":16.4,"queries":93},{"label":"loopress boot","calls":1,"totalMs":3.6,"selfMs":3.6,"queries":0}],"dbMs":9.8}
 ```
-[2026-12-22 20:33:02 UTC] [Loopress profile] slow rest GET /wp-json/loopress-api/v1/catalog 60.1ms 118 queries db 9.8ms status 200 mem 11.2MB http 1 3.7ms | route Catalog::get x1 total 16.4ms self 16.4ms 93 queries db 8.5ms | loopress boot x1 total 3.6ms self 3.6ms 0 queries db 0.0ms
-```
 
-After the request's time and SQL queries come its response status, its peak memory and its outgoing HTTP calls (count and total time, `http` only when there are some): a slow external API shows there, not in the queries. The request's total minus the Loopress lines is WordPress and the other plugins. Time spent before PHP starts, such as waiting for a free PHP worker on a busy server, is not in the log.
+`kind` is `rest`, `page`, `ajax` (with the `action` of `admin-ajax.php`) or `cron`. `sampleRate` is only on sampled lines, `dbMs` only with `SAVEQUERIES`. The query string of `uri` is dropped: it can carry search terms or tokens.
 
-The **Logs** tab sums the lines up: slow and failed requests per endpoint and per piece of code, and the sampled traffic per endpoint (estimated requests, median time). `admin-ajax.php` requests are grouped by their action.
+Besides time and SQL queries, a line has the response status, the peak memory and the outgoing HTTP calls (count and total time): a slow external API shows there, not in the queries. The request's total minus the Loopress lines is WordPress and the other plugins. Time spent before PHP starts, such as waiting for a free PHP worker on a busy server, is not in the log.
+
+The **Logs** tab sums the lines up: slow and failed requests per endpoint and per piece of code, and the sampled traffic per endpoint (estimated requests, median time). `admin-ajax.php` requests are grouped by their action. The plugin's own requests (`/wp-json/loopress/`, such as the tab refreshing itself) are hidden unless you turn off **Hide Loopress requests**: your site's routes under `loopress-api/` always show.
 
 ## Leaving Loopress
 

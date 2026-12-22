@@ -78,16 +78,28 @@ final class ProfilerTest extends BrainMonkeyTestCase
         Profiler::endHttpCall();
         Profiler::endHttpCall(); // a call whose start another filter skipped still counts
 
-        self::assertMatchesRegularExpression('/ queries status \d+ mem [\d.]+MB http 2 [\d.]+ms/', Profiler::summary(12.0));
+        Profiler::measure('route Catalog::get', static fn(): null => null);
+        $record = Profiler::record(12.0, ['slow', 'sample'], 0.1);
+
+        self::assertSame(['slow', 'sample'], $record['reasons']);
+        self::assertSame('page', $record['kind']);
+        self::assertSame(0.1, $record['sampleRate'] ?? null);
+        self::assertSame(2, $record['http']['calls']);
+        self::assertGreaterThan(0.0, $record['memoryMb']);
+        self::assertArrayNotHasKey('action', $record);
+        // Encoded the way logRequest() writes it: one JSON object, on one line.
+        $line = (string) json_encode($record);
+        self::assertStringNotContainsString("\n", $line);
+        self::assertStringContainsString('"reasons":["slow","sample"]', $line);
     }
 
     public function testALineSaysWhetherItIsSlowSampledOrBoth(): void
     {
-        self::assertSame('slow', Profiler::reasons(300.0, 200.0, 0.0, 0.5));
-        self::assertSame('', Profiler::reasons(10.0, 200.0, 0.01, 0.5));
-        self::assertSame('sample:0.01', Profiler::reasons(10.0, 200.0, 0.01, 0.005));
+        self::assertSame(['slow'], Profiler::reasons(300.0, 200.0, 0.0, 0.5));
+        self::assertSame([], Profiler::reasons(10.0, 200.0, 0.01, 0.5));
+        self::assertSame(['sample'], Profiler::reasons(10.0, 200.0, 0.01, 0.005));
         // A slow request drawn for the sample keeps both marks, or the sample would lose its slow end.
-        self::assertSame('slow,sample:0.01', Profiler::reasons(300.0, 200.0, 0.01, 0.005));
+        self::assertSame(['slow', 'sample'], Profiler::reasons(300.0, 200.0, 0.01, 0.005));
     }
 
     public function testTheLogFileIsGuardedAndRotatesAtItsCap(): void
@@ -108,6 +120,7 @@ final class ProfilerTest extends BrainMonkeyTestCase
 
         unlink($path);
         unlink($dir . '/profile.1.php');
+        unlink($dir . '/profile.lock');
         rmdir($dir);
     }
 

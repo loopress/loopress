@@ -1,49 +1,42 @@
-// Reads the `[Loopress profile]` lines Shared\Profiler writes (see its summary()): one per slow,
-// failed or sampled request. Slow and failed ones are summed up per endpoint and per piece of the
-// site's code; sampled ones, a fair slice of all the traffic, give its volume and median time.
+// Reads the JSON Lines Shared\Profiler::record() writes, one object per slow, failed or sampled
+// request. Slow and failed ones are summed up per endpoint and per piece of the site's code;
+// sampled ones, a fair slice of all the traffic, give its volume and median time.
 
 export type ProfileEntry = { label: string; calls: number; selfMs: number; queries: number };
 export type ProfiledRequest = {
-    context: string; method: string; uri: string; ms: number; queries: number; dbMs: number | null;
+    kind: string; action: string | null; method: string; uri: string; ms: number; queries: number; dbMs: number | null;
     status: number | null; memoryMb: number | null; httpCalls: number; httpMs: number; entries: ProfileEntry[];
     slow: boolean; error: boolean; sampleRate: number | null;
 };
 
-// Why the line was written (Profiler::reasons()), right after the tag. Lines written before it
-// existed carry none, and were all slow ones.
-const REASONS = /\[Loopress profile\] ((?:slow|error|sample:[\d.]+)(?:,(?:slow|error|sample:[\d.]+))*) /;
+type RawRecord = {
+    reasons?: unknown; kind?: unknown; action?: unknown; method?: unknown; uri?: unknown; ms?: unknown; queries?: unknown;
+    dbMs?: unknown; status?: unknown; memoryMb?: unknown; sampleRate?: unknown; http?: { calls?: unknown; ms?: unknown }; code?: unknown;
+};
 
-const REQUEST = /\[Loopress profile\] (.+?) (GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CLI) (\S*) ([\d.]+)ms (\d+) queries/;
-// Request-wide fields after the query count, each optional (SQL time needs SAVEQUERIES, older lines lack the rest).
-const DB = / db ([\d.]+)ms/;
-const STATUS = / status (\d+)/;
-const MEMORY = / mem ([\d.]+)MB/;
-const HTTP = / http (\d+) ([\d.]+)ms/;
-const ENTRY = /^(.+?) x(\d+) total [\d.]+ms self ([\d.]+)ms (\d+) queries/;
+const num = (value: unknown): number | null => (typeof value === 'number' ? value : null);
+const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
-export function parseProfileLine(raw: string): ProfiledRequest | null {
-    const reasons = REASONS.exec(raw)?.[1]?.split(',') ?? ['slow'];
-    const line = raw.replace(REASONS, '[Loopress profile] ');
-    const match = REQUEST.exec(line);
-    if (!match) return null;
+// Anything else in the file (the `<?php exit; ?>` guard, a line cut by a rotation) is skipped.
+export function parseProfileLine(line: string): ProfiledRequest | null {
+    let raw: RawRecord;
+    try {
+        raw = JSON.parse(line) as RawRecord;
+    } catch {
+        return null;
+    }
+    const ms = num(raw?.ms);
+    if (raw === null || typeof raw !== 'object' || ms === null) return null;
 
-    const [head = '', ...parts] = line.split(' | ');
-    const field = (pattern: RegExp, group = 1) => {
-        const value = pattern.exec(head)?.[group];
-        return value === undefined ? null : Number(value);
-    };
-
-    const entries = parts.flatMap((part) => {
-        const entry = ENTRY.exec(part.trim());
-        return entry ? [{ label: entry[1] ?? '', calls: Number(entry[2]), selfMs: Number(entry[3]), queries: Number(entry[4]) }] : [];
-    });
+    const reasons = Array.isArray(raw.reasons) ? raw.reasons : [];
+    const code = Array.isArray(raw.code) ? (raw.code as Record<string, unknown>[]) : [];
 
     return {
-        context: match[1] ?? '', method: match[2] ?? '', uri: match[3] ?? '', ms: Number(match[4]), queries: Number(match[5]),
-        dbMs: field(DB), status: field(STATUS), memoryMb: field(MEMORY),
-        httpCalls: field(HTTP) ?? 0, httpMs: field(HTTP, 2) ?? 0, entries,
-        slow: reasons.includes('slow'), error: reasons.includes('error'),
-        sampleRate: Number(reasons.find((reason) => reason.startsWith('sample:'))?.slice(7)) || null,
+        kind: str(raw.kind) ?? '?', action: str(raw.action), method: str(raw.method) ?? '?', uri: str(raw.uri) ?? '',
+        ms, queries: num(raw.queries) ?? 0, dbMs: num(raw.dbMs), status: num(raw.status), memoryMb: num(raw.memoryMb),
+        httpCalls: num(raw.http?.calls) ?? 0, httpMs: num(raw.http?.ms) ?? 0,
+        entries: code.map((entry) => ({ label: str(entry.label) ?? '?', calls: num(entry.calls) ?? 0, selfMs: num(entry.selfMs) ?? 0, queries: num(entry.queries) ?? 0 })),
+        slow: reasons.includes('slow'), error: reasons.includes('error'), sampleRate: reasons.includes('sample') ? num(raw.sampleRate) : null,
     };
 }
 
@@ -66,11 +59,9 @@ function add(totals: Map<string, Total>, key: string, ms: number, queries: numbe
 }
 
 // Costliest first: what to look at first, whether it is one slow call or many small ones.
-// admin-ajax.php serves every ajax action of every plugin from one URL: its action (the context's
-// second word, `ajax heartbeat`) is what tells them apart.
+// admin-ajax.php serves every ajax action of every plugin from one URL: its action tells them apart.
 function endpoint(request: ProfiledRequest): string {
-    const [kind = '', action] = request.context.split(' ');
-    return kind === 'ajax' ? `ajax ${action ?? '?'}` : `${kind} ${request.method} ${request.uri}`;
+    return request.kind === 'ajax' ? `ajax ${request.action ?? '?'}` : `${request.kind} ${request.method} ${request.uri}`;
 }
 
 export function summarize(requests: ProfiledRequest[]): { byEndpoint: Total[]; byCode: Total[] } {

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Notice, SelectControl, TextControl } from '@wordpress/components';
+import { Button, Notice, SelectControl, TextControl, ToggleControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
@@ -10,6 +10,10 @@ import { parseProfileLine, summarize, traffic, type Total, type Traffic } from '
 
 type LogSource = { id: string; path: string; size: number };
 type LogsResponse = { sources: LogSource[]; source: string | null; lines: string[]; profiling: boolean };
+
+// The plugin's own API (wp-admin's tabs, the CLI, this tab refreshing itself), not the site's
+// routes: those live under loopress-api/, the code this tab is for.
+const LOOPRESS_OWN_REQUEST = '"uri":"/wp-json/loopress/';
 
 // Plenty to scroll through, few enough for the DOM: the filter reaches the rest.
 const SHOWN_LINES = 300;
@@ -67,6 +71,7 @@ function TrafficTable({ rows }: Readonly<{ rows: Traffic[] }>) {
 export function LogsPanel() {
     const [source, setSource] = useState<string | null>(null);
     const [filter, setFilter] = useState('');
+    const [hideLoopress, setHideLoopress] = useState(true);
 
     const query = useQuery<LogsResponse>({
         queryKey: ['logs', source],
@@ -74,7 +79,9 @@ export function LogsPanel() {
         staleTime: 10_000,
     });
     const data = query.data;
-    const lines = useMemo(() => data?.lines ?? [], [data]);
+    const allLines = useMemo(() => data?.lines ?? [], [data]);
+    const lines = useMemo(() => (hideLoopress ? allLines.filter((line) => !line.includes(LOOPRESS_OWN_REQUEST)) : allLines), [allLines, hideLoopress]);
+    const hidden = allLines.length - lines.length;
 
     const requests = useMemo(() => lines.flatMap((line) => parseProfileLine(line) ?? []), [lines]);
     const profile = useMemo(() => summarize(requests), [requests]);
@@ -85,7 +92,18 @@ export function LogsPanel() {
     }, [lines, filter]);
 
     const current = data?.sources.find((candidate) => candidate.id === data.source);
-    const refresh = <Button variant="secondary" size="compact" onClick={() => void query.refetch()}>{__('Refresh', 'loopress')}</Button>;
+    const refresh = (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <ToggleControl
+                __nextHasNoMarginBottom
+                /* translators: %d: how many requests the filter hides. */
+                label={hidden > 0 ? sprintf(__('Hide Loopress requests (%d hidden)', 'loopress'), hidden) : __('Hide Loopress requests', 'loopress')}
+                checked={hideLoopress}
+                onChange={setHideLoopress}
+            />
+            <Button variant="secondary" size="compact" onClick={() => void query.refetch()}>{__('Refresh', 'loopress')}</Button>
+        </div>
+    );
 
     return (
         <>

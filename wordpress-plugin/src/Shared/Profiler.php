@@ -148,19 +148,29 @@ final class Profiler
             return;
         }
 
-        $elapsed = self::elapsedMs();
-        $reasons = self::reasons($elapsed, self::number('LOOPRESS_PROFILE'), self::sampleRate(), random_int(0, 999_999) / 1_000_000);
-        if ($reasons !== '') {
-            self::append(self::logPath(), '[' . gmdate('Y-m-d H:i:s') . ' UTC] ' . self::summary($elapsed, $reasons));
+        $elapsed    = self::elapsedMs();
+        $sampleRate = self::sampleRate();
+        $reasons    = self::reasons($elapsed, self::number('LOOPRESS_PROFILE'), $sampleRate, random_int(0, 999_999) / 1_000_000);
+        if ($reasons === []) {
+            return;
+        }
+
+        // JSON Lines: one object per line. json_encode() escapes any newline inside a value, so a
+        // record can never span two lines; invalid UTF-8 in a URL is replaced rather than failing.
+        $line = wp_json_encode(self::record($elapsed, $reasons, $sampleRate), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        if (is_string($line)) {
+            self::append(self::logPath(), $line);
         }
     }
 
     /**
-     * Why a request gets a line, comma-separated, empty for none. A sampled request keeps its
-     * `sample` mark even when it is also slow: the sample must stay unbiased, or the median it
-     * gives would leave out the slow end. The rate rides along to scale counts back to traffic.
+     * Why a request gets a line, none for most. A sampled request keeps its `sample` mark even
+     * when it is also slow: the sample must stay unbiased, or the median it gives would leave out
+     * the slow end.
+     *
+     * @return list<'error'|'slow'|'sample'>
      */
-    public static function reasons(float $elapsedMs, float $thresholdMs, float $sampleRate, float $draw): string
+    public static function reasons(float $elapsedMs, float $thresholdMs, float $sampleRate, float $draw): array
     {
         $status  = http_response_code();
         $reasons = [];
@@ -171,10 +181,10 @@ final class Profiler
             $reasons[] = 'slow';
         }
         if ($sampleRate > 0 && $draw < $sampleRate) {
-            $reasons[] = 'sample:' . rtrim(rtrim(number_format($sampleRate, 6, '.', ''), '0'), '.');
+            $reasons[] = 'sample';
         }
 
-        return implode(',', $reasons);
+        return $reasons;
     }
 
     public static function logPath(): string
@@ -192,13 +202,38 @@ final class Profiler
 
         $size = is_file($path) ? (int) filesize($path) : 0;
         if ($size >= self::MAX_LOG_BYTES) {
-            // ponytail: two requests rotating at once can drop a few lines of the old file, fine for a profile.
-            @rename($path, substr($path, 0, -4) . '.1.php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- an atomic local rename outside wp-admin, where WP_Filesystem is not set up; a lost race is harmless
-            $size = 0;
+            self::rotate($path);
+            clearstatcache(true, $path);
+            $size = is_file($path) ? (int) filesize($path) : 0;
         }
 
+        // LOCK_EX: each line goes in whole, never interleaved with another request's (checked with
+        // 20 concurrent writers). Lines a reader catches half-written are skipped by its parser.
         $prefix = $size === 0 ? self::LOG_GUARD : '';
         @file_put_contents($path, $prefix . $line . "\n", FILE_APPEND | LOCK_EX); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- an append to a local file on shutdown, where WP_Filesystem is not set up; a full disk must not break the request
+    }
+
+    /**
+     * Moves the full file to profile.1.php, once. Several requests see the cap crossed at the same
+     * moment: without the lock, each renames in turn and the last one overwrites the full previous
+     * file with the few lines written since. The one that gets the lock rotates, after checking the
+     * file is still full; the others skip rotating and append to whichever file is current.
+     */
+    private static function rotate(string $path): void
+    {
+        $lock = @fopen(substr($path, 0, -4) . '.lock', 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- a lock file next to the log, WP_Filesystem has no flock()
+        if ($lock === false) {
+            return;
+        }
+
+        if (flock($lock, LOCK_EX | LOCK_NB)) {
+            clearstatcache(true, $path);
+            if (is_file($path) && filesize($path) >= self::MAX_LOG_BYTES) {
+                @rename($path, substr($path, 0, -4) . '.1.php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- an atomic local rename outside wp-admin, where WP_Filesystem is not set up
+            }
+            flock($lock, LOCK_UN);
+        }
+        fclose($lock); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- pairs the fopen() above
     }
 
     // Read only once profiling is on (LOOPRESS_PROFILE), at the end of the request.
@@ -238,16 +273,35 @@ final class Profiler
         return implode(', ', $parts);
     }
 
-    public static function summary(float $elapsedMs, string $reasons = 'slow'): string
+    /**
+     * One request's line. `sampleRate` only on a sampled one: each such line stands for
+     * 1 / sampleRate requests. `dbMs` only with SAVEQUERIES, `action` only for admin-ajax.php.
+     *
+     * @param list<string> $reasons
+     * @return array{time: string, reasons: list<string>, kind: string, action?: string, method: string, uri: string, ms: float, queries: int, status: int|null, memoryMb: float, http: array{calls: int, ms: float}, code: list<array{label: string, calls: int, totalMs: float, selfMs: float, queries: int}>, sampleRate?: float, dbMs?: float}
+     */
+    public static function record(float $elapsedMs, array $reasons, float $sampleRate): array
     {
-        $line = sprintf('[Loopress profile] %s %s %s %sms %d queries', $reasons, self::context(), self::uri(), self::ms($elapsedMs), self::queryCount());
-        if (self::savesQueries()) {
-            $line .= ' db ' . self::ms(self::queryTime(0) * 1000.0) . 'ms';
-        }
         $status = http_response_code();
-        $line  .= sprintf(' status %d mem %sMB', is_int($status) ? $status : 0, self::memory());
-        if (self::$httpCalls > 0) {
-            $line .= sprintf(' http %d %sms', self::$httpCalls, self::ms(self::$httpTime * 1000.0));
+        $record = [
+            'time'     => gmdate('Y-m-d\\TH:i:s\\Z'),
+            'reasons'  => $reasons,
+            ...self::context(),
+            'method'   => is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'CLI',
+            // Query strings can carry search terms or tokens.
+            'uri'      => explode('?', is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '')[0],
+            'ms'       => self::round($elapsedMs),
+            'queries'  => self::queryCount(),
+            'status'   => is_int($status) ? $status : null,
+            'memoryMb' => self::round(memory_get_peak_usage() / 1048576),
+            'http'     => ['calls' => self::$httpCalls, 'ms' => self::round(self::$httpTime * 1000.0)],
+            'code'     => [],
+        ];
+        if (in_array('sample', $reasons, true)) {
+            $record['sampleRate'] = $sampleRate;
+        }
+        if (self::savesQueries()) {
+            $record['dbMs'] = self::round(self::queryTime(0) * 1000.0);
         }
 
         $stats = self::stats();
@@ -255,11 +309,22 @@ final class Profiler
         foreach ($stats as $label => $stat) {
             // Most hooks of a request cost nothing: listing them would bury the ones that do.
             if ($stat['total'] >= 0.0001 || $stat['queries'] > 0) {
-                $line .= ' | ' . self::describe($label, $stat);
+                $record['code'][] = [
+                    'label'   => $label,
+                    'calls'   => $stat['calls'],
+                    'totalMs' => self::round($stat['total'] * 1000.0),
+                    'selfMs'  => self::round($stat['self'] * 1000.0),
+                    'queries' => $stat['queries'],
+                ];
             }
         }
 
-        return $line;
+        return $record;
+    }
+
+    private static function round(float $value): float
+    {
+        return round($value, 1);
     }
 
     /** @return array<string, array{calls: int, total: float, self: float, queries: int, db: float}> */
@@ -276,22 +341,16 @@ final class Profiler
         return self::savesQueries() ? $text . ' db ' . self::ms($stat['db'] * 1000.0) . 'ms' : $text;
     }
 
-    private static function context(): string
+    // admin-ajax.php serves every plugin's ajax from one URL: its action tells them apart.
+    /** @return array{kind: string, action?: string} */
+    private static function context(): array
     {
         return match (true) {
-            wp_doing_cron() => 'cron',
-            wp_doing_ajax() => 'ajax ' . (is_string($_REQUEST['action'] ?? null) ? sanitize_key($_REQUEST['action']) : '?'), // phpcs:ignore WordPress.Security.NonceVerification -- read for a log line only
-            defined('REST_REQUEST') && REST_REQUEST === true => 'rest',
-            default => 'page',
+            wp_doing_cron() => ['kind' => 'cron'],
+            wp_doing_ajax() => ['kind' => 'ajax', 'action' => is_string($_REQUEST['action'] ?? null) ? sanitize_key($_REQUEST['action']) : '?'], // phpcs:ignore WordPress.Security.NonceVerification -- read for a log line only
+            defined('REST_REQUEST') && REST_REQUEST === true => ['kind' => 'rest'],
+            default => ['kind' => 'page'],
         };
-    }
-
-    private static function uri(): string
-    {
-        $method = is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'CLI';
-        $uri    = is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '';
-
-        return $method . ' ' . explode('?', $uri)[0]; // query strings can carry search terms or tokens
     }
 
     private static function elapsedMs(): float
