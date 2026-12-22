@@ -14,10 +14,18 @@ namespace Loopress\Shared;
  * only shown:
  * - as a Server-Timing header on REST responses, to users who can manage_options (DevTools >
  *   Network > Timing);
- * - as one error_log() line per request slower than LOOPRESS_PROFILE ms (0 logs every request),
- *   when that constant is defined. Covers cron, admin-ajax and pages, which no header can. The
- *   line also carries the response status, the peak memory and the outgoing HTTP calls (count
- *   and time): a slow external API is a classic cause no SQL count shows.
+ * - as one line in wp-content/loopress/logs/profile.php, when LOOPRESS_PROFILE is defined, for a
+ *   request that is slow (over LOOPRESS_PROFILE ms), failed (status 500 or more), or drawn at
+ *   random (the SAMPLE_OPTION share, one in ten by default, set in the Settings tab: a fair
+ *   picture of all the traffic, not only its slow end). The line says which of the three. Covers cron, admin-ajax
+ *   and pages, which no header can. It also carries the response status, the peak memory and the
+ *   outgoing HTTP calls (count and time): a slow external API is a classic cause no SQL count shows.
+ *
+ * A file of its own rather than debug.log: WordPress never caps nor rotates debug.log, and a
+ * sampled profile would grow it for good. This one rotates at MAX_LOG_BYTES (one previous file
+ * kept), is readable whatever WP_DEBUG_LOG says, and starts with `<?php exit; ?>` so opening it in
+ * a browser shows nothing. An append, never the database: profiling matters most when MySQL is
+ * the bottleneck.
  * Nothing leaves the site.
  *
  * ponytail: static, request-scoped state, the wrappers live in loaders built by the container and
@@ -38,6 +46,16 @@ final class Profiler
     private static float $httpTime = 0.0;
 
     private static ?float $httpStart = null;
+
+    public const string SAMPLE_OPTION = 'loopress_profile_sample_rate';
+
+    public const float DEFAULT_SAMPLE_RATE = 0.1;
+
+    // Two files of this size at most, the current one and the previous.
+    public const int MAX_LOG_BYTES = 5 * 1024 * 1024;
+
+    // Opened by a browser, the file runs this line and stops: the lines below are never served.
+    public const string LOG_GUARD = "<?php exit; ?>\n";
 
     /**
      * @template T
@@ -78,7 +96,7 @@ final class Profiler
         self::$booted = true;
 
         add_filter('rest_post_dispatch', [self::class, 'addServerTiming'], PHP_INT_MAX);
-        add_action('shutdown', [self::class, 'logSlowRequest'], PHP_INT_MAX);
+        add_action('shutdown', [self::class, 'logRequest'], PHP_INT_MAX);
         // Last filter before WordPress sends the request, and the action it fires once it has
         // the response (also when a filter answered instead): together, each call's duration.
         add_filter('pre_http_request', [self::class, 'startHttpCall'], PHP_INT_MAX);
@@ -124,20 +142,78 @@ final class Profiler
     }
 
     /** @psalm-api a WordPress action callback */
-    public static function logSlowRequest(): void
+    public static function logRequest(): void
     {
         if (!defined('LOOPRESS_PROFILE')) {
             return;
         }
 
-        $threshold = constant('LOOPRESS_PROFILE');
-        $threshold = is_numeric($threshold) ? (float) $threshold : 0.0;
-        $elapsed   = self::elapsedMs();
-        if ($elapsed < $threshold) {
+        $elapsed = self::elapsedMs();
+        $reasons = self::reasons($elapsed, self::number('LOOPRESS_PROFILE'), self::sampleRate(), random_int(0, 999_999) / 1_000_000);
+        if ($reasons !== '') {
+            self::append(self::logPath(), '[' . gmdate('Y-m-d H:i:s') . ' UTC] ' . self::summary($elapsed, $reasons));
+        }
+    }
+
+    /**
+     * Why a request gets a line, comma-separated, empty for none. A sampled request keeps its
+     * `sample` mark even when it is also slow: the sample must stay unbiased, or the median it
+     * gives would leave out the slow end. The rate rides along to scale counts back to traffic.
+     */
+    public static function reasons(float $elapsedMs, float $thresholdMs, float $sampleRate, float $draw): string
+    {
+        $status  = http_response_code();
+        $reasons = [];
+        if (is_int($status) && $status >= 500) {
+            $reasons[] = 'error';
+        }
+        if ($elapsedMs >= $thresholdMs) {
+            $reasons[] = 'slow';
+        }
+        if ($sampleRate > 0 && $draw < $sampleRate) {
+            $reasons[] = 'sample:' . rtrim(rtrim(number_format($sampleRate, 6, '.', ''), '0'), '.');
+        }
+
+        return implode(',', $reasons);
+    }
+
+    public static function logPath(): string
+    {
+        return WP_CONTENT_DIR . '/loopress/logs/profile.php';
+    }
+
+    // A failure to write must never break the request it describes.
+    public static function append(string $path, string $line): void
+    {
+        $dir = dirname($path);
+        if (!is_dir($dir) && !wp_mkdir_p($dir)) {
             return;
         }
 
-        error_log(self::summary($elapsed)); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- opt-in profiling output
+        $size = is_file($path) ? (int) filesize($path) : 0;
+        if ($size >= self::MAX_LOG_BYTES) {
+            // ponytail: two requests rotating at once can drop a few lines of the old file, fine for a profile.
+            @rename($path, substr($path, 0, -4) . '.1.php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- an atomic local rename outside wp-admin, where WP_Filesystem is not set up; a lost race is harmless
+            $size = 0;
+        }
+
+        $prefix = $size === 0 ? self::LOG_GUARD : '';
+        @file_put_contents($path, $prefix . $line . "\n", FILE_APPEND | LOCK_EX); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- an append to a local file on shutdown, where WP_Filesystem is not set up; a full disk must not break the request
+    }
+
+    // Read only once profiling is on (LOOPRESS_PROFILE), at the end of the request.
+    public static function sampleRate(): float
+    {
+        $rate = get_option(self::SAMPLE_OPTION, self::DEFAULT_SAMPLE_RATE);
+
+        return is_numeric($rate) ? max(0.0, min(1.0, (float) $rate)) : self::DEFAULT_SAMPLE_RATE;
+    }
+
+    private static function number(string $constant): float
+    {
+        $value = defined($constant) ? constant($constant) : 0;
+
+        return is_numeric($value) ? (float) $value : 0.0;
     }
 
     public static function serverTiming(): string
@@ -162,9 +238,9 @@ final class Profiler
         return implode(', ', $parts);
     }
 
-    public static function summary(float $elapsedMs): string
+    public static function summary(float $elapsedMs, string $reasons = 'slow'): string
     {
-        $line = sprintf('[Loopress profile] %s %s %sms %d queries', self::context(), self::uri(), self::ms($elapsedMs), self::queryCount());
+        $line = sprintf('[Loopress profile] %s %s %s %sms %d queries', $reasons, self::context(), self::uri(), self::ms($elapsedMs), self::queryCount());
         if (self::savesQueries()) {
             $line .= ' db ' . self::ms(self::queryTime(0) * 1000.0) . 'ms';
         }

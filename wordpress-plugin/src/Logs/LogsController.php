@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Loopress\Logs;
 
+use Loopress\Shared\Profiler;
 use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * GET loopress/v1/logs: the log files PHP writes to on this site, and the last lines of one.
+ * GET loopress/v1/logs: the profile log (Shared\Profiler) and the log files PHP writes to on this
+ * site, and the last lines of one.
  *
  * The request only names a source (`debug`, `php`), never a path: the paths come from the
  * site's own configuration, so this endpoint can't be turned into a file reader. Only the end of
@@ -30,6 +32,35 @@ final class LogsController
             'callback'            => [$this, 'read'],
             'permission_callback' => $this->permissionCallback(),
         ]);
+        register_rest_route('loopress/v1', '/logs/sample-rate', [
+            [
+                'methods'             => 'GET',
+                'callback'            => static fn(): WP_REST_Response => new WP_REST_Response(['sampleRate' => Profiler::sampleRate()], 200),
+                'permission_callback' => $this->permissionCallback(),
+            ],
+            [
+                'methods'             => 'PUT',
+                'callback'            => [$this, 'updateSampleRate'],
+                'permission_callback' => $this->permissionCallback(),
+                'args'                => [
+                    'sampleRate' => ['required' => true, 'type' => 'number', 'minimum' => 0, 'maximum' => 1],
+                ],
+            ],
+        ]);
+    }
+
+    public function updateSampleRate(WP_REST_Request $request): WP_REST_Response
+    {
+        $rate = $request->get_param('sampleRate');
+        $rate = is_numeric($rate) ? (float) $rate : Profiler::DEFAULT_SAMPLE_RATE;
+        // Autoloaded: read at the end of every profiled request, it must not cost a query.
+        update_option(Profiler::SAMPLE_OPTION, $rate, true);
+        // Read back rather than trust update_option(), false for an unchanged value too.
+        if (abs(Profiler::sampleRate() - $rate) > 1e-9) {
+            return new WP_REST_Response(['error' => 'Could not save the sample rate.'], 500);
+        }
+
+        return new WP_REST_Response(['sampleRate' => $rate], 200);
     }
 
     public function read(WP_REST_Request $request): WP_REST_Response
@@ -45,7 +76,7 @@ final class LogsController
                 $sources,
             ),
             'source'  => $source,
-            'lines'   => $source === null ? [] : $this->tail($sources[$source]),
+            'lines'   => $source === null ? [] : $this->lines($sources[$source]),
             'profiling' => defined('LOOPRESS_PROFILE'),
         ], 200);
     }
@@ -60,7 +91,7 @@ final class LogsController
         // With WP_DEBUG_LOG on, WordPress points error_log at debug.log (wp_debug_mode()), its own
         // path included: the PHP log is that file then. The default debug.log is still listed for
         // when it is off, a file left from an earlier session is worth reading.
-        $candidates = ['php' => (string) ini_get('error_log'), 'debug' => WP_CONTENT_DIR . '/debug.log'];
+        $candidates = ['profile' => Profiler::logPath(), 'php' => (string) ini_get('error_log'), 'debug' => WP_CONTENT_DIR . '/debug.log'];
 
         $sources = [];
         $seen    = [];
@@ -81,8 +112,27 @@ final class LogsController
         return $sources;
     }
 
+    /**
+     * The last TAIL_BYTES of a log. Just after the profile log rotated, its current file is short:
+     * the end of the previous one fills the rest, so the tab never starts from an empty file.
+     *
+     * @return list<string>
+     */
+    public function lines(string $path): array
+    {
+        $lines    = $this->tail($path, self::TAIL_BYTES);
+        $previous = substr($path, 0, -4) . '.1.php';
+        $left     = self::TAIL_BYTES - (int) filesize($path);
+        if ($path === Profiler::logPath() && $left > 0 && is_file($previous)) {
+            $lines = [...$this->tail($previous, $left), ...$lines];
+        }
+
+        // The guard line that keeps the profile log from being served.
+        return array_values(array_filter($lines, static fn(string $line): bool => $line . "\n" !== Profiler::LOG_GUARD));
+    }
+
     /** @return list<string> */
-    public function tail(string $path): array
+    public function tail(string $path, int $bytes = self::TAIL_BYTES): array
     {
         $size   = (int) filesize($path);
         $handle = fopen($path, 'rb'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- reads only the end of a possibly huge file, WP_Filesystem has no seek
@@ -90,7 +140,7 @@ final class LogsController
             return [];
         }
 
-        $offset = max(0, $size - self::TAIL_BYTES);
+        $offset = max(0, $size - $bytes);
         fseek($handle, $offset);
         $content = (string) stream_get_contents($handle);
         fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- pairs the fopen() above

@@ -7,6 +7,7 @@ namespace Loopress\Settings;
 use Loopress\Api\ApiNamespace;
 use Loopress\Sentry\Consent;
 use Loopress\Shared\AutoloadedOptions;
+use Loopress\Shared\Profiler;
 use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use Loopress\SiteReport\SiteToken;
 use Loopress\Update\UsageStats;
@@ -30,6 +31,7 @@ final class SettingsController
         // The cron event unschedules itself on its next run once the token is gone.
         SiteToken::OPTION,
         SiteToken::URL_OPTION,
+        Profiler::SAMPLE_OPTION,
     ];
 
     public function register_routes(): void

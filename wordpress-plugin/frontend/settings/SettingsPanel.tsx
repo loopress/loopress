@@ -4,6 +4,7 @@ import { __ } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { ApiNamespaceSettings } from '../api-routes/ApiNamespaceSettings';
 import { Section } from '../ui';
+import { ProfilingSettings } from './ProfilingSettings';
 import { SentrySettings } from './SentrySettings';
 import { SiteReportSettings } from './SiteReportSettings';
 import { UsageStatsSettings } from './UsageStatsSettings';
@@ -21,6 +22,7 @@ export function SettingsPanel() {
             void queryClient.invalidateQueries({ queryKey: ['usage-stats-consent'] });
             void queryClient.invalidateQueries({ queryKey: ['api-namespace'] });
             void queryClient.invalidateQueries({ queryKey: ['site-report'] });
+            void queryClient.invalidateQueries({ queryKey: ['profile-sample-rate'] });
         },
     });
 
@@ -31,6 +33,9 @@ export function SettingsPanel() {
             </Section>
             <Section title={__('Console', 'loopress')} description={__("Show this site's versions, plugins and pending updates in the Loopress console.", 'loopress')}>
                 <SiteReportSettings />
+            </Section>
+            <Section title={__('Profiling', 'loopress')} description={__('What the profiler writes to its log on this site. Nothing is sent anywhere.', 'loopress')}>
+                <ProfilingSettings />
             </Section>
             <Section title={__('Data sharing', 'loopress')} description={__('What this site sends to Loopress.', 'loopress')}>
                 <SentrySettings />

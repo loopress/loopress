@@ -6,7 +6,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { ResourceSection, Row, Section, Table } from '../ui';
 import { CELL, MONO, MUTED } from '../helpers';
-import { parseProfileLine, summarize, type Total } from './profile';
+import { parseProfileLine, summarize, traffic, type Total, type Traffic } from './profile';
 
 type LogSource = { id: string; path: string; size: number };
 type LogsResponse = { sources: LogSource[]; source: string | null; lines: string[]; profiling: boolean };
@@ -48,6 +48,22 @@ function TotalsTable({ title, totals, perRequest = false }: Readonly<{ title: st
     );
 }
 
+function TrafficTable({ rows }: Readonly<{ rows: Traffic[] }>) {
+    return (
+        <Table columns={[__('Endpoint', 'loopress'), __('Requests (estimated)', 'loopress'), __('Median', 'loopress'), __('Queries (avg)', 'loopress'), __('Sampled', 'loopress')]}>
+            {rows.slice(0, 15).map((row) => (
+                <Row key={row.key}>
+                    <td style={MONO}>{row.key}</td>
+                    <td style={CELL}>{row.estimated}</td>
+                    <td style={CELL}>{Math.round(row.medianMs)} ms</td>
+                    <td style={CELL}>{row.queries}</td>
+                    <td style={CELL}>{row.sampled}</td>
+                </Row>
+            ))}
+        </Table>
+    );
+}
+
 export function LogsPanel() {
     const [source, setSource] = useState<string | null>(null);
     const [filter, setFilter] = useState('');
@@ -60,7 +76,9 @@ export function LogsPanel() {
     const data = query.data;
     const lines = useMemo(() => data?.lines ?? [], [data]);
 
-    const profile = useMemo(() => summarize(lines.flatMap((line) => parseProfileLine(line) ?? [])), [lines]);
+    const requests = useMemo(() => lines.flatMap((line) => parseProfileLine(line) ?? []), [lines]);
+    const profile = useMemo(() => summarize(requests), [requests]);
+    const sampled = useMemo(() => traffic(requests), [requests]);
     const shown = useMemo(() => {
         const needle = filter.toLowerCase();
         return (needle ? lines.filter((line) => line.toLowerCase().includes(needle)) : lines).slice(-SHOWN_LINES).reverse();
@@ -72,20 +90,20 @@ export function LogsPanel() {
     return (
         <>
             <Section
-                title={__('Slow requests', 'loopress')}
-                description={__('Requests the profiler logged as slow, summed up from the end of the log below. Endpoint times include WordPress and every plugin, code times are Loopress code only.', 'loopress')}
+                title={__('Slow and failed requests', 'loopress')}
+                description={__('Requests the profiler logged as slow or failed (status 500 or more), summed up from the end of the log below. Endpoint times include WordPress and every plugin, code times are Loopress code only.', 'loopress')}
                 actions={refresh}
             >
                 {data && !data.profiling && (
                     <Notice status="info" isDismissible={false}>
                         {createInterpolateElement(
-                            __('Profiling is off. Add <code>define( \'LOOPRESS_PROFILE\', 200 );</code> to wp-config.php to log every request slower than 200 ms.', 'loopress'),
+                            __('Profiling is off. Add <code>define( \'LOOPRESS_PROFILE\', 200 );</code> to wp-config.php to log every request slower than 200 ms, and every failed one.', 'loopress'),
                             { code: <code /> },
                         )}
                     </Notice>
                 )}
                 {profile.byEndpoint.length === 0
-                    ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No slow request in this log.', 'loopress')}</p>
+                    ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No slow or failed request in this log.', 'loopress')}</p>
                     : (
                         <>
                             <TotalsTable title={__('Endpoint', 'loopress')} totals={profile.byEndpoint} perRequest />
@@ -94,6 +112,24 @@ export function LogsPanel() {
                         </>
                     )}
             </Section>
+
+            {data?.profiling && (
+                <Section
+                    title={__('Traffic (sampled)', 'loopress')}
+                    description={__('A random share of all requests, slow or not: the request counts are estimates, the median is what a typical request costs.', 'loopress')}
+                >
+                    {sampled.length === 0
+                        ? (
+                            <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>
+                                {createInterpolateElement(
+                                    __('No sampled request yet. The share of requests sampled is set in the <a>Settings</a> tab.', 'loopress'),
+                                    { a: <a href="#settings" /> },
+                                )}
+                            </p>
+                        )
+                        : <TrafficTable rows={sampled} />}
+                </Section>
+            )}
 
             <ResourceSection
                 title={__('Log', 'loopress')}

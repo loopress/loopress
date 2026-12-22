@@ -80,4 +80,46 @@ final class ProfilerTest extends BrainMonkeyTestCase
 
         self::assertMatchesRegularExpression('/ queries status \d+ mem [\d.]+MB http 2 [\d.]+ms/', Profiler::summary(12.0));
     }
+
+    public function testALineSaysWhetherItIsSlowSampledOrBoth(): void
+    {
+        self::assertSame('slow', Profiler::reasons(300.0, 200.0, 0.0, 0.5));
+        self::assertSame('', Profiler::reasons(10.0, 200.0, 0.01, 0.5));
+        self::assertSame('sample:0.01', Profiler::reasons(10.0, 200.0, 0.01, 0.005));
+        // A slow request drawn for the sample keeps both marks, or the sample would lose its slow end.
+        self::assertSame('slow,sample:0.01', Profiler::reasons(300.0, 200.0, 0.01, 0.005));
+    }
+
+    public function testTheLogFileIsGuardedAndRotatesAtItsCap(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir . '/profile.php';
+
+        Profiler::append($path, 'first');
+        Profiler::append($path, 'second');
+        self::assertSame(Profiler::LOG_GUARD . "first\nsecond\n", file_get_contents($path));
+
+        file_put_contents($path, str_repeat('x', Profiler::MAX_LOG_BYTES));
+        Profiler::append($path, 'after rotation');
+
+        self::assertSame(Profiler::LOG_GUARD . "after rotation\n", file_get_contents($path));
+        self::assertSame(Profiler::MAX_LOG_BYTES, filesize($dir . '/profile.1.php'));
+
+        unlink($path);
+        unlink($dir . '/profile.1.php');
+        rmdir($dir);
+    }
+
+    public function testTheSampleRateDefaultsToOneInTenAndStaysBetweenZeroAndOne(): void
+    {
+        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback): mixed => $fallback);
+        self::assertSame(0.1, Profiler::sampleRate());
+
+        Functions\when('get_option')->justReturn('3');
+        self::assertSame(1.0, Profiler::sampleRate());
+
+        Functions\when('get_option')->justReturn('nonsense');
+        self::assertSame(0.1, Profiler::sampleRate());
+    }
 }
