@@ -35,7 +35,7 @@ final class AppsController
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
-    private const string NAMESPACE = 'loopress/v1';
+    private const string REST_NAMESPACE = 'loopress/v1';
 
     // 8 MiB of decoded bytes per asset. A single bundle chunk above this is rare for a real
     // SPA (a search page is the common case, ~1-3 MB total); chunked upload is a planned
@@ -56,7 +56,7 @@ final class AppsController
     {
         $this->directory->ensureExists();
 
-        register_rest_route(self::NAMESPACE, '/apps', [
+        register_rest_route(self::REST_NAMESPACE, '/apps', [
             'methods'             => 'GET',
             'callback'            => [$this, 'list_apps'],
             'permission_callback' => $this->permissionCallback(),
@@ -64,26 +64,26 @@ final class AppsController
 
         // Registered before the /apps/<name> routes, and only for GET, so it never shadows the
         // DELETE of an app that happens to be named "diagnostics" (that stays on the name route).
-        register_rest_route(self::NAMESPACE, '/apps/diagnostics', [
+        register_rest_route(self::REST_NAMESPACE, '/apps/diagnostics', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_diagnostics'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, self::APP_ROUTE . '/manifest', [
+        register_rest_route(self::REST_NAMESPACE, self::APP_ROUTE . '/manifest', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_manifest'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, self::APP_ROUTE . '/asset', [
+        register_rest_route(self::REST_NAMESPACE, self::APP_ROUTE . '/asset', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_asset'],
             'permission_callback' => $this->permissionCallback(),
             'args'                => ['path' => ['required' => true, 'type' => 'string']],
         ]);
 
-        register_rest_route(self::NAMESPACE, self::APP_ROUTE . '/assets', [
+        register_rest_route(self::REST_NAMESPACE, self::APP_ROUTE . '/assets', [
             'methods'             => 'PUT',
             'callback'            => [$this, 'put_asset'],
             'permission_callback' => $this->codePermissionCallback(),
@@ -94,13 +94,13 @@ final class AppsController
             ],
         ]);
 
-        register_rest_route(self::NAMESPACE, self::APP_ROUTE . '/commit', [
+        register_rest_route(self::REST_NAMESPACE, self::APP_ROUTE . '/commit', [
             'methods'             => 'POST',
             'callback'            => [$this, 'commit'],
             'permission_callback' => $this->codePermissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, self::APP_ROUTE, [
+        register_rest_route(self::REST_NAMESPACE, self::APP_ROUTE, [
             'methods'             => 'DELETE',
             'callback'            => [$this, 'delete_app'],
             'permission_callback' => $this->codePermissionCallback(),
@@ -127,7 +127,7 @@ final class AppsController
                 'routing'    => $stringOrNull($record['routing'] ?? null),
                 'deployedAt' => $stringOrNull($record['deployedAt'] ?? null),
                 'fileCount'  => count($files),
-                'totalBytes' => array_sum(array_column($files, 'size')),
+                'totalBytes' => array_sum(array_map(Narrow::int(...), array_column($files, 'size'))),
                 'committed'  => $record !== [],
             ];
         }

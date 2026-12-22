@@ -5,6 +5,7 @@
 // WordPress core constants, defined at runtime by wp-load.php.
 define('ABSPATH', '/var/www/html/');
 define('WP_CONTENT_DIR', '/var/www/html/wp-content');
+define('WP_PLUGIN_DIR', '/var/www/html/wp-content/plugins');
 define('MINUTE_IN_SECONDS', 60);
 define('HOUR_IN_SECONDS', 60 * 60);
 define('DAY_IN_SECONDS', 24 * 60 * 60);

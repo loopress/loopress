@@ -10,10 +10,13 @@ use Loopress\PostTypes\Service\PostTypeService;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use WP_REST_Request;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class DeclaredTypesControllerTest extends BrainMonkeyTestCase
 {
     private DeclaredTypesController $controller;

@@ -134,7 +134,14 @@ final readonly class AdminPageModule implements Module
     // January release), so sites below it have that long to move, and not before.
     private function announcesNextPhp(): bool
     {
-        return current_datetime()->getTimestamp() >= (int) strtotime(LOOPRESS_NEXT_MIN_PHP_FROM . ' UTC -3 months');
+        return current_datetime()->getTimestamp() >= self::timestamp(LOOPRESS_NEXT_MIN_PHP_FROM . ' UTC -3 months');
+    }
+
+    // One of the PHP calendar dates above, as a timestamp. 0 if it does not parse: never the
+    // case for these constants, but strtotime() is typed int|false.
+    private static function timestamp(string $date): int
+    {
+        return (int) strtotime($date);
     }
 
     // The bar shows on the front end only when the Full edition turns it on, same as the node itself.
@@ -230,8 +237,8 @@ final readonly class AdminPageModule implements Module
             // The next minimum PHP, shown on the page to a site still below it, once announced.
             'nextPhp'       => !$this->announcesNextPhp() ? null : [
                 'version'     => LOOPRESS_NEXT_MIN_PHP,
-                'from'        => wp_date(_x('F Y', 'month and year', 'loopress'), (int) strtotime(LOOPRESS_NEXT_MIN_PHP_FROM . ' UTC'), new DateTimeZone('UTC')),
-                'securityEnd' => wp_date(Narrow::string(get_option('date_format'), 'F j, Y'), (int) strtotime(LOOPRESS_MIN_PHP_SECURITY_END . ' UTC'), new DateTimeZone('UTC')),
+                'from'        => wp_date(_x('F Y', 'month and year', 'loopress'), self::timestamp(LOOPRESS_NEXT_MIN_PHP_FROM . ' UTC'), new DateTimeZone('UTC')),
+                'securityEnd' => wp_date(Narrow::string(get_option('date_format'), 'F j, Y'), self::timestamp(LOOPRESS_MIN_PHP_SECURITY_END . ' UTC'), new DateTimeZone('UTC')),
             ],
             'pluginVersion' => $pluginData['Version'] ?? '',
             'sourceCheckout' => LOOPRESS_SOURCE_CHECKOUT,

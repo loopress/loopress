@@ -8,9 +8,12 @@ use Brain\Monkey;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Update\Infrastructure\GithubReleaseChecker;
 use Loopress\Update\Infrastructure\PluginUpdater;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use stdClass;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class PluginUpdaterTest extends BrainMonkeyTestCase
 {
     private GithubReleaseChecker&MockObject $checker;

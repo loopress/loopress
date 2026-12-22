@@ -128,7 +128,7 @@ class FormService extends AbstractSingleProviderService
         $current         = $this->get($id);
         $currentRevision = $current['revision'] ?? null;
 
-        if ($currentRevision !== $expectedRevision) {
+        if (!Revision::matches($currentRevision, $expectedRevision)) {
             $found = $currentRevision === null ? 'it no longer exists' : 'its revision is now "' . Narrow::string($currentRevision) . '"';
             // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
             throw new StaleRevisionException(

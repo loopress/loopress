@@ -7,12 +7,15 @@ namespace Loopress\Tests\Unit\Dependencies\Infrastructure;
 use Loopress\Dependencies\Exception\ConcurrentOperationException;
 use Loopress\Dependencies\Infrastructure\ComposerRunner;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
 // Runs the real Composer application, against an empty project folder: only commands that need
 // neither network nor packages.
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class ComposerRunnerRunTest extends TestCase
 {
     private string $dir;

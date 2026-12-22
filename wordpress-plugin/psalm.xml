@@ -37,6 +37,16 @@
     </globals>
 
     <issueHandlers>
+        <!-- php-stubs/wordpress-stubs carries docblock types Psalm 7 cannot parse (string&callable
+             intersections, `mime-type`, inline `{` array shapes, a duplicated @param on
+             wpdb::prepare). A vendor file we can't edit; only that file is silenced, our own stubs
+             and src/ still report it. -->
+        <InvalidDocblock>
+            <errorLevel type="suppress">
+                <file name="vendor/php-stubs/wordpress-stubs/wordpress-stubs.php" />
+            </errorLevel>
+        </InvalidDocblock>
+
         <!-- src/PostTypes: register_post_type()/register_taxonomy() get a cpt/ or taxonomies/
              file's arguments as-is (their shape is the user's file, checked by WordPress itself,
              not narrowed key by key to the stub's array shape), slugs already proven lowercase by
@@ -76,13 +86,6 @@
                 <directory name="src/Pages/Frontend" />
             </errorLevel>
         </UnusedParam>
-
-        <!-- BlockLoader::render()'s template closure: its params are read by the included render.php. -->
-        <UnusedClosureParam>
-            <errorLevel type="suppress">
-                <file name="src/Blocks/BlockLoader.php" />
-            </errorLevel>
-        </UnusedClosureParam>
 
 
         <!-- Assigning a mixed value is how every boundary read starts ($x = $data['key'] ?? null,

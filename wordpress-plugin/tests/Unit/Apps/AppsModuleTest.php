@@ -15,8 +15,12 @@ use Loopress\Apps\Infrastructure\AppsDirectory;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use Loopress\Tests\Unit\RecordsHooks;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class AppsModuleTest extends BrainMonkeyTestCase
 {
     private const string SCRIPT_TAG = '<script src="x"></script>';
@@ -25,18 +29,18 @@ class AppsModuleTest extends BrainMonkeyTestCase
     use RecordsHooks;
 
     private AppsDirectory&MockObject $directory;
-    private AppsDiagnostics&MockObject $diagnostics;
+    private AppsDiagnostics&Stub $diagnostics;
 
     protected function setUp(): void
     {
         parent::setUp();
         Functions\stubTranslationFunctions();
         $this->directory   = $this->createMock(AppsDirectory::class);
-        $this->diagnostics = $this->createMock(AppsDiagnostics::class);
+        $this->diagnostics = $this->createStub(AppsDiagnostics::class);
 
         $this->recordActions('rest_api_init', 'init');
         $this->recordFilters('loopress_push_resources', 'script_loader_tag', 'site_status_tests');
-        $store = $this->createMock(AppStore::class);
+        $store = $this->createStub(AppStore::class);
         (new AppsModule(
             new AppsController($this->directory, $store, $this->diagnostics),
             new AppShortcode($store, new AppAssetEnqueuer($store)),

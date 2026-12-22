@@ -13,9 +13,12 @@ use Loopress\Dependencies\Service\LibraryCollisionDetector;
 use Loopress\Tests\Stubs\FakeHttpClient;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use Loopress\Tests\Unit\DigsIntoArrays;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class ComposerServiceTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
@@ -170,7 +173,7 @@ class ComposerServiceTest extends BrainMonkeyTestCase
     public function test_getVersions_delegates_to_packagist(): void
     {
         $expected = [['version' => '7.8.0', 'php_compatible' => true, 'php_constraint' => '>=7.2.5']];
-        $this->packagist->method('getVersions')->with('guzzlehttp/guzzle')->willReturn($expected);
+        $this->packagist->expects($this->once())->method('getVersions')->with('guzzlehttp/guzzle')->willReturn($expected);
 
         $this->assertSame($expected, $this->service->getVersions('guzzlehttp/guzzle'));
     }

@@ -35,7 +35,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
 
     public function test_admin_bar_links_to_loopress_and_shows_site_state_on_hover(): void
     {
-        $log = $this->createMock(PushLog::class);
+        $log = $this->createStub(PushLog::class);
         $log->method('lastPush')->willReturn(['label' => 'ACF', 'at' => '2026-10-20T10:00:00+00:00']);
         $bar = new WP_Admin_Bar();
 
@@ -52,7 +52,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
         Functions\when('current_user_can')->justReturn(false);
         $bar = new WP_Admin_Bar();
 
-        (new AdminPageModule($this->createMock(PushLog::class), new NotificationsController()))->addAdminBarNode($bar);
+        (new AdminPageModule($this->createStub(PushLog::class), new NotificationsController()))->addAdminBarNode($bar);
 
         self::assertSame([], $bar->nodes);
     }
@@ -60,7 +60,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
     public function test_admin_bar_stays_in_wp_admin_unless_the_edition_turns_on_the_front_end(): void
     {
         Functions\when('is_admin')->justReturn(false);
-        $module = new AdminPageModule($this->createMock(PushLog::class), new NotificationsController());
+        $module = new AdminPageModule($this->createStub(PushLog::class), new NotificationsController());
 
         $light = new WP_Admin_Bar();
         $module->addAdminBarNode($light);
@@ -74,7 +74,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
 
     public function test_settings_link_is_added_to_the_plugin_row_for_admins_only(): void
     {
-        $module = new AdminPageModule($this->createMock(PushLog::class), new NotificationsController());
+        $module = new AdminPageModule($this->createStub(PushLog::class), new NotificationsController());
 
         $links = $module->addSettingsLink(['deactivate' => '<a>Deactivate</a>']);
         self::assertSame(['settings', 'deactivate'], array_keys($links));
@@ -86,7 +86,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
 
     public function test_boot_hooks_the_menu_the_admin_bar_and_the_scripts(): void
     {
-        (new AdminPageModule($this->createMock(PushLog::class), new NotificationsController()))->boot();
+        (new AdminPageModule($this->createStub(PushLog::class), new NotificationsController()))->boot();
 
         self::assertNotFalse(has_filter('plugin_action_links_' . LOOPRESS_PLUGIN_SLUG . '/loopress.php'));
         self::assertFalse(has_filter('plugin_action_links'));
@@ -101,7 +101,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
         Functions\when('add_menu_page')->alias(static function (string $title, string $menu, string $cap, string $slug, callable $render) use (&$page): void {
             $page = [$cap, $slug, $render];
         });
-        $module = new AdminPageModule($this->createMock(PushLog::class), new NotificationsController());
+        $module = new AdminPageModule($this->createStub(PushLog::class), new NotificationsController());
 
         $module->addMenuPage();
 
@@ -125,7 +125,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
             $calls[] = "css {$handle}";
         });
 
-        (new AdminPageModule($this->createMock(PushLog::class), new NotificationsController()))->enqueueMenuIconStyle();
+        (new AdminPageModule($this->createStub(PushLog::class), new NotificationsController()))->enqueueMenuIconStyle();
 
         self::assertSame(['register loopress-admin-icon', 'enqueue loopress-admin-icon', 'css loopress-admin-icon'], $calls);
     }
@@ -158,7 +158,7 @@ class AdminPageModuleTest extends BrainMonkeyTestCase
         Functions\when('wp_add_inline_script')->alias(static function (string $handle, string $js, string $position) use (&$data): void {
             $data = [$handle, $js, $position];
         });
-        $module = new AdminPageModule($this->createMock(PushLog::class), new NotificationsController());
+        $module = new AdminPageModule($this->createStub(PushLog::class), new NotificationsController());
 
         $module->enqueueScripts('edit.php');
         self::assertSame([], $this->scripts);

@@ -6,18 +6,18 @@ namespace Loopress\Tests\Unit\Dependencies\Infrastructure;
 
 use Loopress\Dependencies\Infrastructure\ComposerRunner;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 class ComposerRunnerTest extends TestCase
 {
-    private LoopressEnvironment&MockObject $environment;
+    private LoopressEnvironment&Stub $environment;
     private ComposerRunner $runner;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->environment = $this->createMock(LoopressEnvironment::class);
+        $this->environment = $this->createStub(LoopressEnvironment::class);
         $this->environment->method('getLoopressDir')->willReturn('/var/www/wp-content/loopress/');
         $this->runner = new ComposerRunner($this->environment);
     }

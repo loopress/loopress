@@ -430,7 +430,7 @@ abstract class AbstractFilesController
 
         $current         = $this->readFile($filename, $staged);
         $currentRevision = $current === null ? null : $this->revisionOf(FileWriter::stripGuard($current));
-        if ($currentRevision === $expectedRevision) {
+        if (Revision::matches($currentRevision, $expectedRevision)) {
             return;
         }
 

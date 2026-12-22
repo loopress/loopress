@@ -8,14 +8,14 @@ use Brain\Monkey\Functions;
 use Loopress\Apps\Frontend\AppAssetEnqueuer;
 use Loopress\Apps\Infrastructure\AppStore;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 
 class AppAssetEnqueuerTest extends BrainMonkeyTestCase
 {
     private const string TAG        = '<script src="a.js"></script>';
     private const string MODULE_TAG = '<script type="module" src="a.js"></script>';
 
-    private AppStore&MockObject $store;
+    private AppStore&Stub $store;
     private AppAssetEnqueuer $enqueuer;
     /** @var list<array{string, string, string|null}> */
     private array $styles = [];
@@ -27,7 +27,7 @@ class AppAssetEnqueuerTest extends BrainMonkeyTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->store    = $this->createMock(AppStore::class);
+        $this->store    = $this->createStub(AppStore::class);
         $this->enqueuer = new AppAssetEnqueuer($this->store);
 
         Functions\when('content_url')->alias(static fn(string $path): string => 'https://site.test/wp-content/' . $path);

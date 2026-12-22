@@ -99,7 +99,7 @@ abstract class AbstractDeclaredTypeService
         $stored = $this->stored();
         if ($expectedRevision !== null) {
             $current = isset($stored[$slug]) ? $this->revisionOf($stored[$slug]) : null;
-            if ($current !== $expectedRevision) {
+            if (!Revision::matches($current, $expectedRevision)) {
                 $found = $current === null ? 'it no longer exists' : "its revision is now \"{$current}\"";
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML (see phpcs.xml.dist).
                 throw new StaleRevisionException("{$this->noun()} \"{$slug}\" changed on WordPress since it was last read (expected revision \"{$expectedRevision}\", but {$found}). Re-read it and try again.");

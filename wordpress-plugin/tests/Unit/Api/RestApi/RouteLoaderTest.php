@@ -13,7 +13,7 @@ use Loopress\Shared\Narrow;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\Filesystem\Filesystem;
 use WP_REST_Request;
 
@@ -28,7 +28,7 @@ class RouteLoaderTest extends BrainMonkeyTestCase
 
     private string $tmpDir;
     private ApiDirectory $directory;
-    private LoopressEnvironment&MockObject $environment;
+    private LoopressEnvironment&Stub $environment;
 
     protected function setUp(): void
     {
@@ -42,7 +42,7 @@ class RouteLoaderTest extends BrainMonkeyTestCase
 
         $this->directory = new ApiDirectory();
         // No user vendor/ by default: only the autoload-specific tests below override this.
-        $this->environment = $this->createMock(LoopressEnvironment::class);
+        $this->environment = $this->createStub(LoopressEnvironment::class);
         $this->environment->method('getAutoloadPath')->willReturn(null);
         Functions\when('get_option')->justReturn(ApiNamespace::DEFAULT);
         // Size limits pass through to their constants unless a test overrides this.
@@ -745,7 +745,7 @@ class RouteLoaderTest extends BrainMonkeyTestCase
             "<?php\nfunction loopress_test_user_vendor_autoload_marker(): bool { return true; }\n",
         );
 
-        $environment = $this->createMock(LoopressEnvironment::class);
+        $environment = $this->createStub(LoopressEnvironment::class);
         $environment->method('getAutoloadPath')->willReturn($autoloadPath);
         Functions\when('add_filter')->justReturn(true);
         // loadAndRegister() always writes the load-errors option at the end of its pass (see
@@ -763,7 +763,7 @@ class RouteLoaderTest extends BrainMonkeyTestCase
         $autoloadPath = $this->tmpDir . '/broken-vendor-autoload.php';
         file_put_contents($autoloadPath, "<?php\nfinal class LoopressTestBrokenVendorAutoload\n{\n    public function get( {\n");
 
-        $environment = $this->createMock(LoopressEnvironment::class);
+        $environment = $this->createStub(LoopressEnvironment::class);
         $environment->method('getAutoloadPath')->willReturn($autoloadPath);
         Functions\when('add_filter')->justReturn(true);
         // loadAndRegister() always writes the load-errors option at the end of its pass (see

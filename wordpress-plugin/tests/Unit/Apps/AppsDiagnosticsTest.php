@@ -9,14 +9,18 @@ use Loopress\Apps\AppsDiagnostics;
 use Loopress\Apps\Infrastructure\AppsDirectory;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Nyholm\Psr7\Response;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class AppsDiagnosticsTest extends BrainMonkeyTestCase
 {
     private ClientInterface&MockObject $httpClient;
-    private AppsDirectory&MockObject $directory;
+    private AppsDirectory&Stub $directory;
     private AppsDiagnostics $service;
 
     protected function setUp(): void
@@ -24,7 +28,7 @@ class AppsDiagnosticsTest extends BrainMonkeyTestCase
         parent::setUp();
 
         $this->httpClient = $this->createMock(ClientInterface::class);
-        $this->directory  = $this->createMock(AppsDirectory::class);
+        $this->directory  = $this->createStub(AppsDirectory::class);
         $this->service    = new AppsDiagnostics($this->httpClient, $this->directory);
 
         // No cache; capture whatever gets written but return a real URL for the probe.

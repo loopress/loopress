@@ -24,7 +24,7 @@ final class ComposerController
     use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
-    private const string NAMESPACE = 'loopress/v1';
+    private const string REST_NAMESPACE = 'loopress/v1';
 
     // The client composer.lock is advisory (the server resolves composer.json itself, it never
     // installs from this), but sync() still parses it for the drift report, so bound it: a
@@ -36,7 +36,7 @@ final class ComposerController
 
     public function register_routes(): void
     {
-        register_rest_route(self::NAMESPACE, '/composer/require', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/require', [
             'methods'             => 'POST',
             'callback'            => [$this, 'require_package'],
             'permission_callback' => $this->localOnlyPermissionCallback(),
@@ -46,7 +46,7 @@ final class ComposerController
             ],
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/remove', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/remove', [
             'methods'             => 'POST',
             'callback'            => [$this, 'remove_package'],
             'permission_callback' => $this->localOnlyPermissionCallback(),
@@ -55,7 +55,7 @@ final class ComposerController
             ],
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/versions', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/versions', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_versions'],
             'permission_callback' => $this->permissionCallback(),
@@ -64,49 +64,49 @@ final class ComposerController
             ],
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/installed', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/installed', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_installed'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/repair', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/repair', [
             'methods'             => 'POST',
             'callback'            => [$this, 'repair'],
             'permission_callback' => $this->localOnlyPermissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/diagnostics', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/diagnostics', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_diagnostics'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/outdated', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/outdated', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_outdated'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/audit', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/audit', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_audit'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/json', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/json', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_json'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/lock', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/lock', [
             'methods'             => 'GET',
             'callback'            => [$this, 'get_lock'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/composer/sync', [
+        register_rest_route(self::REST_NAMESPACE, '/composer/sync', [
             'methods'             => 'POST',
             'callback'            => [$this, 'sync'],
             'permission_callback' => $this->fileModsPermissionCallback(),

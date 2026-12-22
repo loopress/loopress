@@ -27,25 +27,25 @@ final class ContentController
 
     private const int MAX_LIMIT = 500;
 
-    private const string NAMESPACE = 'loopress/v1';
+    private const string REST_NAMESPACE = 'loopress/v1';
 
     public function __construct(private ContentService $service) {}
 
     public function register_routes(): void
     {
-        register_rest_route(self::NAMESPACE, '/content', [
+        register_rest_route(self::REST_NAMESPACE, '/content', [
             'methods'             => 'GET',
             'callback'            => fn(): WP_REST_Response => new WP_REST_Response($this->service->info(), 200),
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/content/reset', [
+        register_rest_route(self::REST_NAMESPACE, '/content/reset', [
             'methods'             => 'POST',
             'callback'            => [$this, 'reset'],
             'permission_callback' => $this->permissionCallback(),
         ]);
 
-        register_rest_route(self::NAMESPACE, '/content/posts', [
+        register_rest_route(self::REST_NAMESPACE, '/content/posts', [
             [
                 'methods'             => 'GET',
                 'callback'            => fn(WP_REST_Request $request): WP_REST_Response => $this->page($request, $this->service->exportPosts(...)),
@@ -61,7 +61,7 @@ final class ContentController
             ],
         ]);
 
-        register_rest_route(self::NAMESPACE, '/content/terms', [
+        register_rest_route(self::REST_NAMESPACE, '/content/terms', [
             [
                 'methods'             => 'GET',
                 'callback'            => fn(WP_REST_Request $request): WP_REST_Response => $this->page($request, $this->service->exportTerms(...)),

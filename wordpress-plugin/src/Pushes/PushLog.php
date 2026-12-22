@@ -239,6 +239,7 @@ class PushLog
         // never a hash of the error body that would differ from the one stored at push time.
         $data = [];
         foreach ($routes as $route) {
+            /** @psalm-suppress InvalidArgument WP_REST_Request's stub template defaults to array<string, mixed> on new, rest_do_request()'s param to array<array-key, mixed>: the same class, Psalm only sees two invariant template types. */
             $response = rest_do_request(new WP_REST_Request('GET', '/loopress/v1' . $route));
             if ($failOnError && $response->is_error()) {
                 return null;

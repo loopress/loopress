@@ -20,7 +20,7 @@ use WP_REST_Request;
  */
 final class CodeSnippetsSnippetProvider implements SnippetProvider
 {
-    private const string NAMESPACE = 'code-snippets/v1';
+    private const string REST_NAMESPACE = 'code-snippets/v1';
     private const string ROUTE     = '/snippets';
 
     /** Code Snippets scope slugs that map to a canonical location regardless of type. */
@@ -102,8 +102,9 @@ final class CodeSnippetsSnippetProvider implements SnippetProvider
         // into an array, only a success/error status to check. Still needs the same leading
         // slash as dispatch() (see its comment): without it the route never matches and this
         // silently reports every delete as "not found" instead of actually deleting anything.
-        $request = new WP_REST_Request('DELETE', '/' . self::NAMESPACE . self::ROUTE . "/{$id}");
+        $request = new WP_REST_Request('DELETE', '/' . self::REST_NAMESPACE . self::ROUTE . "/{$id}");
 
+        /** @psalm-suppress InvalidArgument WP_REST_Request's stub template defaults to array<string, mixed> on new, rest_do_request()'s param to array<array-key, mixed>: the same class, Psalm only sees two invariant template types. */
         return !rest_do_request($request)->is_error();
     }
 
@@ -270,13 +271,13 @@ final class CodeSnippetsSnippetProvider implements SnippetProvider
         // Leading slash is required: WP_REST_Server::dispatch() matches routes with an
         // anchored `^/...$` regex, so a route missing it never matches and rest_do_request()
         // fails with "No route was found matching the URL and request method."
-        $request = new WP_REST_Request($method, '/' . self::NAMESPACE . $path);
+        $request = new WP_REST_Request($method, '/' . self::REST_NAMESPACE . $path);
 
-        /** @psalm-suppress MixedArgument WP_REST_Request's template types a param as its own body shape */
         foreach ($body as $key => $value) {
             $request->set_param($key, $value);
         }
 
+        /** @psalm-suppress InvalidArgument WP_REST_Request's stub template defaults to array<string, mixed> on new, rest_do_request()'s param to array<array-key, mixed>: the same class, Psalm only sees two invariant template types. */
         $response = rest_do_request($request);
 
         if ($response->is_error()) {

@@ -234,12 +234,8 @@ class wpdb
      * @link https://www.php.net/sprintf Description of syntax.
      *
      * @param string      $query   Query statement with `sprintf()`-like placeholders.
-     * @param array|mixed $args    The array of variables to substitute into the query's placeholders
-     *                             if being called with an array of arguments, or the first variable
-     *                             to substitute into the query's placeholders if being called with
-     *                             individual arguments.
-     * @param mixed       ...$args Further variables to substitute into the query's placeholders
-     *                             if being called with individual arguments.
+     * @param mixed       ...$args The variables to substitute into the query's placeholders, one by
+     *                             one or as a single array.
      * @return string|null Sanitized query string, if there is a query to prepare.
      * @psalm-taint-sink sql $query
      * @psalm-taint-escape sql

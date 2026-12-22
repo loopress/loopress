@@ -18,6 +18,17 @@ final class Revision
         return hash('sha256', (string) wp_json_encode($value));
     }
 
+    // Whether the stored revision still is the expected one. hash_equals(): a constant-time
+    // comparison, so the time a refusal takes tells nothing about how much of the tag matched.
+    public static function matches(mixed $current, ?string $expected): bool
+    {
+        if (is_string($current) && is_string($expected)) {
+            return hash_equals($current, $expected);
+        }
+
+        return $current === $expected;
+    }
+
     // The request's expectedRevision: null when absent. A malformed one is refused, never treated
     // as absent, which would silently drop the precondition.
     public static function expected(mixed $value, string $message = 'If present, "expectedRevision" must be a string.'): ?string

@@ -11,8 +11,11 @@ use Loopress\Snippets\Contract\SnippetProvider;
 use Loopress\Snippets\NoActiveSnippetPluginException;
 use Loopress\Snippets\SnippetService;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 
+// Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
+#[AllowMockObjectsWithoutExpectations]
 class SnippetServiceTest extends BrainMonkeyTestCase
 {
     protected function setUp(): void
