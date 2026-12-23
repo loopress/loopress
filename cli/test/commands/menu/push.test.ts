@@ -11,11 +11,14 @@ import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
 type PushInternals = {
+  beforeState: Map<string, unknown> | undefined
   dryRun: boolean
   failedCount: number
   failOnLeftOutFiles(): void
+  overwrite: boolean
   pushLocations(basePath: string): Promise<void>
   pushMenuFile(filePath: string, task?: {output: string}): Promise<void>
+  siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
 }
 
@@ -205,6 +208,54 @@ describe('menu push', () => {
       expect(post).not.toHaveBeenCalled()
       expect(task.output).toContain('Failed to push')
       expect(cmd.failedCount).toBe(1)
+    })
+
+    // A wp-admin edit landing after the push read the site, before this menu's own revision read:
+    // that read alone would take the edit in and overwrite it, and no snapshot holds it.
+    it('refuses to write a menu that changed on the site since the push read it', async () => {
+      const {cmd} = makeCmd()
+      cmd.siteConfig = makeEnv('local', 'http://localhost:8080')
+      cmd.beforeState = new Map([['menu/main', {items: [], name: 'Main', slug: 'main'}]])
+      const get = vi.fn().mockResolvedValueOnce({items: [{title: 'Added in wp-admin'}], name: 'Main', revision: 'rev-2', slug: 'main', warnings: []})
+      const post = vi.fn()
+      cmd.wpClient = {get, post, put: vi.fn()}
+      const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({items: [{type: 'custom', url: '/x'}], name: 'Main', slug: 'main'}))
+      const task = {output: ''}
+
+      await expect(cmd.pushMenuFile(file, task)).rejects.toThrow('menu "main" changed on')
+
+      expect(post).not.toHaveBeenCalled()
+      expect(cmd.failedCount).toBe(1)
+    })
+
+    it('writes a menu still as the push read it (revision and warnings aside), with its revision as the precondition', async () => {
+      const {cmd} = makeCmd()
+      cmd.beforeState = new Map([['menu/main', {items: [], name: 'Main', slug: 'main'}]])
+      const get = vi.fn().mockResolvedValueOnce({items: [], name: 'Main', revision: 'rev-1', slug: 'main', warnings: ['a note']})
+      const post = vi.fn().mockResolvedValueOnce({items: [], name: 'Main', revision: 'rev-2', slug: 'main', warnings: []})
+      cmd.wpClient = {get, post, put: vi.fn()}
+      const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({items: [{type: 'custom', url: '/x'}], name: 'Main', slug: 'main'}))
+
+      await cmd.pushMenuFile(file)
+
+      expect(post).toHaveBeenCalledWith('loopress/v1/menus', {expectedRevision: 'rev-1', items: [{type: 'custom', url: '/x'}], name: 'Main', slug: 'main'})
+    })
+
+    it('writes over a change made during the push with --overwrite, like the outside-change check', async () => {
+      const {cmd} = makeCmd()
+      cmd.overwrite = true
+      cmd.beforeState = new Map([['menu/main', {items: [], name: 'Main', slug: 'main'}]])
+      const get = vi.fn().mockResolvedValueOnce({items: [{title: 'Added in wp-admin'}], name: 'Main', revision: 'rev-2', slug: 'main', warnings: []})
+      const post = vi.fn().mockResolvedValueOnce({items: [], name: 'Main', revision: 'rev-3', slug: 'main', warnings: []})
+      cmd.wpClient = {get, post, put: vi.fn()}
+      const file = join(dir, 'main.json')
+      writeFileSync(file, JSON.stringify({items: [], name: 'Main', slug: 'main'}))
+
+      await cmd.pushMenuFile(file)
+
+      expect(post).toHaveBeenCalledWith('loopress/v1/menus', {expectedRevision: 'rev-2', items: [], name: 'Main', slug: 'main'})
     })
   })
 
