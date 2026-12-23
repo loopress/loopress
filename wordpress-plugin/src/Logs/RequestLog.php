@@ -31,6 +31,9 @@ final class RequestLog
     // its permission check, and WordPress embeds more in the response (`_embed`).
     private static ?\WP_REST_Request $request = null;
 
+    // Site code can fire `shutdown` itself: the request still gets one line, not one per shutdown.
+    private static bool $logged = false;
+
     // Called before Plugin boots, to see as many queries as possible.
     public static function boot(): void
     {
@@ -114,6 +117,11 @@ final class RequestLog
     /** @psalm-api a WordPress action callback */
     public static function logRequest(): void
     {
+        if (self::$logged) {
+            return;
+        }
+        self::$logged = true;
+
         $elapsed    = Profiler::elapsedMs();
         $sampleRate = self::sampleRate();
         $reasons    = self::reasons($elapsed, self::thresholdMs() ?? INF, $sampleRate, random_int(0, 999_999) / 1_000_000);

@@ -20,7 +20,7 @@ final class RequestLogTest extends BrainMonkeyTestCase
         foreach ([
             Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0],
             SqlQueries::class => ['shapes' => [], 'debugging' => false],
-            RequestLog::class => ['route' => null, 'request' => null],
+            RequestLog::class => ['route' => null, 'request' => null, 'logged' => false],
         ] as $class => $properties) {
             foreach ($properties as $property => $value) {
                 (new \ReflectionProperty($class, $property))->setValue(null, $value);
@@ -86,7 +86,7 @@ final class RequestLogTest extends BrainMonkeyTestCase
     // route (`?rest_route=/%3C%3Fphp`) would turn the log into a parse error, a 500 printing the server path with display_errors.
     #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
     #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
-    public function testAnOpeningPhpTagInTheRequestNeverReachesTheLogFile(): void
+    public function testOneGuardedLinePerRequestWithNoOpeningPhpTag(): void
     {
         $dir = sys_get_temp_dir() . '/loopress-content-' . bin2hex(random_bytes(4));
         define('WP_CONTENT_DIR', $dir);
@@ -99,8 +99,11 @@ final class RequestLogTest extends BrainMonkeyTestCase
         RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/<?php ( <?= "x" ?>'));
 
         RequestLog::logRequest();
+        // A site that fires `shutdown` itself: still one line.
+        RequestLog::logRequest();
 
         $log = (string) file_get_contents(ProfileLog::logPath());
+        self::assertSame(1, substr_count($log, "\n", strlen(ProfileLog::LOG_GUARD)));
         $line = substr($log, strlen(ProfileLog::LOG_GUARD));
         self::assertStringNotContainsString('<?', $line);
         self::assertSame('/<?php ( <?= "x" ?>', json_decode($line, true)['route'] ?? null);

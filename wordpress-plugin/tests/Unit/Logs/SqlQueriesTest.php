@@ -19,7 +19,7 @@ final class SqlQueriesTest extends BrainMonkeyTestCase
         foreach ([
             Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0],
             SqlQueries::class => ['shapes' => [], 'debugging' => false],
-            RequestLog::class => ['route' => null, 'request' => null],
+            RequestLog::class => ['route' => null, 'request' => null, 'logged' => false],
         ] as $class => $properties) {
             foreach ($properties as $property => $value) {
                 (new \ReflectionProperty($class, $property))->setValue(null, $value);
