@@ -108,4 +108,20 @@ class ComposerRunnerRunTest extends TestCase
             fclose($held);
         }
     }
+
+    // wp-admin asks for `audit` and `outdated` at once: refused, the security advisories of the
+    // site's packages are not shown.
+    public function test_a_read_waits_for_the_operation_that_runs(): void
+    {
+        $script = '$lock = fopen($argv[1], "c"); flock($lock, LOCK_EX); echo "held"; usleep(700000);';
+        $holder = proc_open([PHP_BINARY, '-r', $script, $this->dir . '.loopress.lock'], [1 => ['pipe', 'w']], $pipes);
+        $this->assertNotFalse($holder);
+        $this->assertSame('held', fread($pipes[1], 4));
+
+        $result = $this->runner->run(['outdated'], ['--direct' => true, '--format' => 'json']);
+
+        $this->assertSame(0, $result['exit_code'], $result['output']);
+        fclose($pipes[1]);
+        proc_close($holder);
+    }
 }
