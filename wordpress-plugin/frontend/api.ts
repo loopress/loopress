@@ -9,6 +9,14 @@ export class ApiError extends Error {
     }
 }
 
+// The plugin escapes its error messages, and React escapes text again: without this, the page
+// shows `&quot;`. A textarea holds text only: the browser decodes the entities, no tag is created.
+function decodeEntities(text: string): string {
+    const holder = document.createElement('textarea');
+    holder.innerHTML = text;
+    return holder.value;
+}
+
 export async function apiFetch<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
     if (!window.loopressData) {
         throw new ApiError('Loopress data unavailable. Please reload the page.');
@@ -27,8 +35,8 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
 
     if (!response.ok) {
         throw new ApiError(
-            typeof body.error === 'string' ? body.error : `HTTP ${response.status}`,
-            typeof body.output === 'string' ? body.output : undefined,
+            typeof body.error === 'string' ? decodeEntities(body.error) : `HTTP ${response.status}`,
+            typeof body.output === 'string' ? decodeEntities(body.output) : undefined,
             response.status,
         );
     }
