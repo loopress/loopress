@@ -242,6 +242,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
             id: (file) => file.filename,
             items: files,
             plural: spec.label,
+            removes: pruneList,
             write: async (toPush) => {
               if (toPush.length === 0 && pruneList.length === 0) return
               try {

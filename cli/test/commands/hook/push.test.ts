@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
+import {readLastSeen} from '../../../src/adapters/state/last-seen.js'
 import {readSnapshot, recordToState} from '../../../src/adapters/state/snapshot-store.js'
 import Push from '../../../src/commands/hook/push.js'
 import {compareStates, type ResourceState} from '../../../src/core/diff-state.js'
@@ -327,6 +328,39 @@ describe('hook push', () => {
       expect(snapshot.afterState.b).toBe(php('B2'))
       const current = new Map<string, unknown>([['a', editedA], ['b', php('B2')]])
       expect(compareStates(recordToState(snapshot.afterState), current, {left: 'snapshot', right: 'site'}).changed.map((change) => change.id)).toEqual(['a'])
+    })
+
+    it('keeps a file added on the site during the push out of the snapshot, so rollback does not delete it unseen', async () => {
+      const php = (name: string) => `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${name} {}\n`
+      writeFileSync(join(dir, 'a.php'), php('A2'))
+      const {cmd, get} = make([dir, '--no-prune'])
+      get
+        .mockResolvedValueOnce([{content: php('A1'), filename: 'a'}, {content: php('Kept'), filename: 'kept'}])
+        .mockResolvedValue([{content: php('A2'), filename: 'a'}, {content: php('KeptEdited'), filename: 'kept'}, {content: php('Teammate'), filename: 'teammate'}])
+
+      await cmd.run()
+
+      const snapshot = await readSnapshot(dir, 'hook', 'production')
+      expect(snapshot.afterState).toEqual({a: php('A2'), kept: php('Kept')})
+      // The next push compares with this: the teammate's file must read as added since.
+      expect((await readLastSeen(dir, 'hook', 'production'))?.state).toEqual(recordToState(snapshot.afterState))
+    })
+
+    it('records a pruned file as gone in the snapshot', async () => {
+      const php = (name: string) => `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${name} {}\n`
+      writeFileSync(join(dir, 'a.php'), php('A'))
+      const {cmd, get, post} = make([dir])
+      Object.assign(cmd, {yes: true})
+      post.mockResolvedValue({files: [], pruned: ['stale']})
+      get
+        .mockResolvedValueOnce([{content: php('A'), filename: 'a'}, {content: php('Stale'), filename: 'stale'}])
+        .mockResolvedValue([{content: php('A'), filename: 'a'}])
+
+      await cmd.run()
+
+      const snapshot = await readSnapshot(dir, 'hook', 'production')
+      expect(snapshot.beforeState).toEqual({a: php('A'), stale: php('Stale')})
+      expect(snapshot.afterState).toEqual({a: php('A')})
     })
 
     it('sends no request when every file is already on the site', async () => {

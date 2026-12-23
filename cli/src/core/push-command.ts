@@ -119,7 +119,8 @@ export class ChangedDuringPushError extends Error {
 // `refused`: the ids the plan refused (or a step of the apply did, with refuseInApply). They count
 // as failed for the final error, never as a write that stopped partway. `untouched`: a batch
 // request the site refused as a whole (writePlannedBatch), so nothing of it reached the site.
-type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; refused: string[]; skipped: string[]; untouched?: boolean; written: string[]}
+// `touched`: the only ids a batch request wrote or removed, unset for a push made of single writes.
+type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; refused: string[]; skipped: string[]; touched?: ReadonlySet<string>; untouched?: boolean; written: string[]}
 
 export function logChanges(log: (message: string) => void, changes: Array<{id: string; status: string}>, prefix = ''): void {
   for (const change of changes) log(`[dry-run] ${change.status}: ${prefix}${change.id}`)
@@ -207,8 +208,11 @@ export abstract class PushCommand extends LoopressCommand {
     if (aborted && apply.untouched && apply.written.length === 0) throw aborted.error
 
     // The items left out as unchanged, and the refused ones, keep their before-state: an edit made
-    // to them meanwhile is someone else's, not part of this push.
-    await this.writeAfterPushSnapshot(options.provider, options.dir, options.beforeState, [...apply.skipped, ...apply.refused])
+    // to them meanwhile is someone else's, not part of this push. A batch knows every id it touched:
+    // anything else that changed meanwhile, a file added on the site included, is someone else's too.
+    const {touched} = apply
+    const omitted = touched ? (id: string) => !touched.has(id) : [...apply.skipped, ...apply.refused]
+    await this.writeAfterPushSnapshot(options.provider, options.dir, options.beforeState, omitted)
 
     if (aborted !== undefined || apply.failed.length > 0 || this.failedCount > apply.refused.length) {
       if (aborted && apply.written.length === 0 && apply.failed.length === 0) throw aborted.error
@@ -531,13 +535,13 @@ export abstract class PushCommand extends LoopressCommand {
   // active stylesheet, an API/hook push that leaves server-side files alone only with `--no-prune`.
   // `lps <resource> rollback`'s outside change check compares the environment's state at rollback time
   // against exactly this after-state, so it has to be what actually landed, not what was sent.
-  // `omitted`: ids this push deliberately did not send (unchanged, or refused). Their after-state stays the
+  // `omitted`: ids this push deliberately did not send (unchanged, or refused), or a test for them. Their after-state stays the
   // before-state, so an edit made to them during the push is an outside change for rollback, not part of it.
   protected async writeAfterPushSnapshot(
     provider: ResourceStateProvider,
     dir: string,
     beforeState: ResourceState | undefined,
-    omitted: Iterable<string> = [],
+    omitted: ((id: string) => boolean) | Iterable<string> = [],
   ): Promise<void> {
     if (!beforeState || this.dryRun) return
 
@@ -565,9 +569,10 @@ export abstract class PushCommand extends LoopressCommand {
       // Read twice before giving up: the writes have landed, and without this read the push keeps
       // no rollback point and no baseline (the next push would call its own writes an outside change).
       const afterState = await readAfter().catch(async () => readAfter())
-      for (const id of omitted) {
+      const omittedIds = typeof omitted === 'function' ? [...new Set([...beforeState.keys(), ...afterState.keys()])].filter((id) => omitted(id)) : omitted
+      for (const id of omittedIds) {
         const before = beforeState.get(id)
-        // Absent before (an item created on the site during the push, then refused): absent after.
+        // Absent before (an item created on the site during the push): absent after.
         if (before === undefined) afterState.delete(id)
         else afterState.set(id, before)
       }
@@ -678,12 +683,13 @@ export abstract class PushCommand extends LoopressCommand {
   // the items the site already holds are left out and counted (skipUnchanged), the others handed to
   // `write` together. `write` throws only when the site refused the whole request, which leaves the
   // site unchanged: nothing is recorded as written and applyPush saves no snapshot. A dry run writes
-  // nothing.
-  protected async writePlannedBatch<T>(batch: {id: (item: T) => string; items: T[]; plural: string; write: (items: T[]) => Promise<void>}): Promise<void> {
+  // nothing. `removes`: the ids the same request deletes.
+  protected async writePlannedBatch<T>(batch: {id: (item: T) => string; items: T[]; plural: string; removes: string[]; write: (items: T[]) => Promise<void>}): Promise<void> {
     const apply = this.activeApply
     const write = this.skipUnchanged(batch.items, batch.id, batch.plural, apply?.changes ?? this.previewChanges)
     apply?.skipped.push(...leftOut(batch.items, write, batch.id))
     if (this.dryRun) return
+    if (apply) apply.touched = new Set([...batch.removes, ...write.map((item) => batch.id(item))])
     try {
       await batch.write(write)
     } catch (error) {
