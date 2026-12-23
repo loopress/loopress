@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, relative} from 'node:path'
@@ -19,6 +20,17 @@ describe('loadFiles', () => {
 
   afterEach(() => {
     rmSync(dir, {force: true, recursive: true})
+  })
+
+  it('skips a file that is not valid UTF-8 instead of pushing it with U+FFFD in place of its bytes', async () => {
+    writeFileSync(join(dir, 'latin1.php'), Buffer.from('<?php\nreturn "café";\n', 'latin1'))
+    writeFileSync(join(dir, 'utf8.php'), '\u{FEFF}<?php\nreturn "café";\n')
+    const onSkip = vi.fn<(message: string) => void>()
+
+    const loaded = await loadFiles(dir, {extension: '.php', onSkip, parse: (raw) => raw})
+
+    expect(loaded).toEqual(['\u{FEFF}<?php\nreturn "café";\n'])
+    expect(onSkip).toHaveBeenCalledWith(`Skipping "${join(dir, 'latin1.php')}": not valid UTF-8, save it as UTF-8 and push again`)
   })
 
   it('returns an empty array when the directory does not exist yet, recursive or not', async () => {
