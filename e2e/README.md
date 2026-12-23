@@ -41,6 +41,12 @@ wp plugin install advanced-custom-fields insert-headers-and-footers seo-by-rank-
 wp plugin install code-snippets
 ```
 
+`request-profiling.spec.ts` needs the profile log on, it is skipped without it (CI defines it):
+
+```bash
+wp config set LOOPRESS_PROFILE 0 --raw
+```
+
 Since WP-CLI 3, `wp plugin` commands fire `admin_init`, so the next `wp plugin` call after WPForms
 or RankMath is activated runs their one-shot welcome redirect and exits 0 without doing anything.
 
