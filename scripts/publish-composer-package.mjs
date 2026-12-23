@@ -36,6 +36,8 @@ function build(dir) {
   const manifest = JSON.parse(readFileSync(join(source, 'composer.json'), 'utf8'))
   delete manifest.repositories
   delete manifest.scripts
+  // Both packages are released together, under the plugin's version: the preset takes its twin.
+  if (manifest.require['loopress/php-attributes']) manifest.require['loopress/php-attributes'] = version
   writeFileSync(join(dir, 'composer.json'), JSON.stringify(manifest, null, 4) + '\n')
 }
 

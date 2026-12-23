@@ -406,8 +406,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
         with:
-          # The changeset check below compares with the base branch.
-          fetch-depth: 0
           persist-credentials: false
 
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
@@ -428,12 +426,6 @@ jobs:
 
       - name: Test the publish script
         run: node --test scripts/publish-composer-package.test.mjs
-
-      # The attribute classes live in the plugin, so a changeset for the plugin alone looks
-      # complete while loopress/php-attributes keeps serving the old classes.
-      - name: Changed attribute classes need a @loopress/php-attributes changeset
-        if: github.event_name == 'pull_request'
-        run: node scripts/check-attributes-changeset.mjs
 
   plugin-frontend:
     name: Plugin:Frontend (Vitest)

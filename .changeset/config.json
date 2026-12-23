@@ -2,7 +2,10 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.4/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [["@loopress/cli", "@loopress/mcp"]],
+  "fixed": [
+    ["@loopress/cli", "@loopress/mcp"],
+    ["@loopress/wordpress-plugin", "@loopress/coding-standard", "@loopress/php-attributes"]
+  ],
   "linked": [],
   "privatePackages": { "version": true, "tag": false },
   "access": "public",

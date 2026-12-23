@@ -4,15 +4,15 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7ef9e0a10cedc774b4ad489557e5fd2f",
+    "content-hash": "0c632ae2e2aac39cce18441a85a02433",
     "packages": [
         {
             "name": "loopress/php-attributes",
-            "version": "1.0.0",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "../php-attributes",
-                "reference": "041a20f2625f22f2bdef1dc3de1d442b18943829"
+                "reference": "798a7331745bdddcbb865f86dc47f0e8036f42d5"
             },
             "require": {
                 "php": ">=8.3"
@@ -548,7 +548,9 @@
     "packages-dev": [],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "loopress/php-attributes": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

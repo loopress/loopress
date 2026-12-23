@@ -31,7 +31,6 @@ before(() => {
     run('cp', ['-P', join(root, file), join(mono, file)], root)
   }
 
-  mkdirSync(join(mono, '.changeset'))
   run('git', ['init', '--quiet', '--initial-branch=main'])
   commit()
 })
@@ -39,6 +38,7 @@ after(() => rmSync(tmp, {force: true, recursive: true}))
 
 test('a built package holds real files and no monorepo-only setting', () => {
   for (const name of ['php-attributes', 'coding-standard']) {
+    setVersion(name, '2026.30.0')
     const dir = join(tmp, `build-${name}`)
     publish(name, '--build', dir)
     for (const file of readdirSync(dir, {recursive: true})) {
@@ -48,6 +48,7 @@ test('a built package holds real files and no monorepo-only setting', () => {
     const manifest = JSON.parse(readFileSync(join(dir, 'composer.json'), 'utf8'))
     assert.equal(manifest.name, `loopress/${name}`)
     assert.equal(manifest.repositories, undefined)
+    if (name === 'coding-standard') assert.equal(manifest.require['loopress/php-attributes'], '2026.30.0')
   }
 
   assert.match(readFileSync(join(tmp, 'build-php-attributes/src/Hooks/Attribute/Action.php'), 'utf8'), /final readonly class Action/)
@@ -79,20 +80,4 @@ test('publishes each version once, on top of the previous one', () => {
 
 test('refuses an unknown package', () => {
   assert.throws(() => publish('../cli', join(tmp, 'remote.git')), /usage/)
-})
-
-test('a changed attribute class needs a php-attributes changeset', () => {
-  commit()
-  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
-  const check = () => run('node', ['scripts/check-attributes-changeset.mjs'])
-  check()
-
-  appendFileSync(join(mono, 'wordpress-plugin/src/Hooks/Attribute/Cron.php'), '// x\n')
-  writeFileSync(join(mono, '.changeset/plugin.md'), '---\n"@loopress/wordpress-plugin": patch\n---\n\nx\n')
-  commit()
-  assert.throws(check, /Hooks\/Attribute\/Cron\.php/)
-
-  writeFileSync(join(mono, '.changeset/attributes.md'), '---\n"@loopress/php-attributes": patch\n---\n\nx\n')
-  commit()
-  check()
 })
