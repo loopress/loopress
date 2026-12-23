@@ -261,6 +261,20 @@ describe('form push', () => {
       expect(put).toHaveBeenCalledWith('loopress/v1/forms/8', {expectedRevision: 'rev-1', id: 8, settings: {form_title: 'Demo'}})
     })
 
+    it('writes a form the list read did not return, with its revision as the only precondition', async () => {
+      writeFileSync(join(dir, '8-demo.json'), JSON.stringify({id: 8, settings: {form_title: 'Demo'}}))
+      const cmd = new Push([], fakeOclifConfig) as unknown as PushWithPushForm
+      silenceLogs(cmd as unknown as Push)
+      cmd.beforeState = new Map()
+      const get = vi.fn().mockResolvedValueOnce({fields: [], id: 8, revision: 'rev-1', settings: {form_title: 'Demo'}})
+      const put = vi.fn().mockResolvedValueOnce({})
+      cmd.wpClient = {get, post: vi.fn(), put}
+
+      await cmd.pushForm(join(dir, '8-demo.json'), {id: 8, settings: {form_title: 'Demo'}})
+
+      expect(put).toHaveBeenCalledWith('loopress/v1/forms/8', expect.objectContaining({expectedRevision: 'rev-1'}))
+    })
+
     it('writes over a change made during the push with --overwrite, like the outside-change check', async () => {
       writeFileSync(join(dir, '8-demo.json'), JSON.stringify({id: 8, settings: {form_title: 'Demo'}}))
       const cmd = new Push([], fakeOclifConfig) as unknown as PushWithPushForm

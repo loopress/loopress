@@ -220,7 +220,9 @@ export default class Push extends PushCommand {
   private refuseChangedDuringPush(id: null | number, current: RemoteForm | undefined): void {
     if (id === null || current === undefined || this.overwrite || this.beforeState === undefined) return
     const before = this.beforeState.get(String(id))
-    if (isRecord(before) && isDeepStrictEqual(canonicalRemoteForm(current), canonicalRemoteForm(before))) return
+    // A form the list read did not return (one WPForms leaves out of its list, a draft for
+    // example) has nothing to compare with: the revision precondition alone guards that write.
+    if (!isRecord(before) || isDeepStrictEqual(canonicalRemoteForm(current), canonicalRemoteForm(before))) return
     throw new ChangedDuringPushError(`form ${id} changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only form\`, then push again.`)
   }
 
