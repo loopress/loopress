@@ -5,9 +5,9 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {readLastSeen, writeLastSeen} from '../../src/adapters/state/last-seen.js'
-import {listSnapshots, writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
+import {listSnapshots, readSnapshot, writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
 import {type ResourceState} from '../../src/core/diff-state.js'
-import {pushChanges, PushCommand} from '../../src/core/push-command.js'
+import {ChangedDuringPushError, pushChanges, PushCommand} from '../../src/core/push-command.js'
 import {type ResourceStateProvider} from '../../src/core/resource-state.js'
 import {menuStateProvider} from '../../src/resources/menu/state.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
@@ -60,6 +60,19 @@ class TestPush extends PushCommand {
 
   setYes(value: boolean) {
     this.yes = value
+  }
+
+  // `a` is written, every other item finds itself changed on the site since the push read it.
+  async testApplyRefusingChanged(provider: ResourceStateProvider, dir: string, beforeState: ResourceState, items: string[]) {
+    await this.applyPush({beforeState, dir, failed: (count) => `${count} failed.`, provider}, async () => {
+      await this.writePlanned({
+        id: (item: string) => item,
+        items,
+        write: async (item: string) => {
+          if (item !== 'a') this.reportTaskFailure(`${item} changed`, new ChangedDuringPushError(`${item} changed`))
+        },
+      })
+    })
   }
 
   async testCaptureBeforePushState(provider: ResourceStateProvider, dir: string, writes?: (id: string) => boolean) {
@@ -775,6 +788,22 @@ describe('PushCommand', () => {
       await cmd.testCaptureBeforePushState(fakeProvider({local: state, remote: state}), rootDir)
 
       expect(cmd.testSkipUnchanged(['1'])).toEqual(['1'])
+    })
+
+    // The edit a refused write left alone stays an outside change: the next push still refuses it,
+    // and a rollback still sees it as drift.
+    it('keeps the before-state of an item refused as changed during the push, in the snapshot and last-seen', async () => {
+      const cmd = makeWithClient(false, SITE)
+      const beforeState = new Map<string, unknown>([['a', {v: 'a0'}], ['b', {v: 'b0'}]])
+      const remote = vi.fn(async () => new Map<string, unknown>([['a', {v: 'a1'}], ['b', {v: 'edited on the site'}], ['c', {v: 'created on the site'}]]))
+
+      await expect(cmd.testApplyRefusingChanged(fakeProvider({remote}), rootDir, beforeState, ['a', 'b', 'c'])).rejects.toThrow('2 failed.')
+
+      const snapshot = await readSnapshot(rootDir, 'snippet', 'test')
+      expect(snapshot.afterState).toEqual({a: {v: 'a1'}, b: {v: 'b0'}})
+      const lastSeen = await readLastSeen(rootDir, 'snippet', 'test')
+      expect(lastSeen?.state?.get('b')).toEqual({v: 'b0'})
+      expect(lastSeen?.state?.has('c')).toBe(false)
     })
 
     it('writeAfterPushSnapshot does nothing on a dry run', async () => {

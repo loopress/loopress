@@ -6,7 +6,7 @@ import type {ResourceState} from '../../core/diff-state.js'
 import {loadFiles} from '../../adapters/files/load-files.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
-import {type PushChange, PushCommand} from '../../core/push-command.js'
+import {ChangedDuringPushError, type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, partitionByReadonly, type RemoteOption} from '../../resources/option/format.js'
@@ -90,8 +90,10 @@ export default class Push extends PushCommand {
 
   private async currentOption(option: LocalOption): Promise<RemoteOption | undefined> {
     try {
-      // With the file's refs, the same read as the state provider's, so the value compares as it did then.
-      return await this.wp.get<RemoteOption>(optionEndpoint(option.name, option.refs))
+      // With the file's refs, the same read as the state provider's, so the value compares as it did
+      // then. Not with --overwrite, which compares nothing: a reference the site can no longer turn
+      // into a path (a deleted page) must not stop the write that replaces it.
+      return await this.wp.get<RemoteOption>(optionEndpoint(option.name, this.overwrite ? undefined : option.refs))
     } catch (error) {
       if (isNotFoundError(error)) return undefined
       throw error
@@ -140,6 +142,6 @@ export default class Push extends PushCommand {
     if (before !== undefined && !isRecord(before)) return
     const now = current === undefined ? undefined : {autoload: current.autoload, value: current.value}
     if (isDeepStrictEqual(now, before)) return
-    throw new Error(`"${name}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only option\`, then push again.`)
+    throw new ChangedDuringPushError(`"${name}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only option\`, then push again.`)
   }
 }

@@ -8,7 +8,7 @@ import type {ResourceState} from '../../core/diff-state.js'
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
-import {type PushChange, PushCommand} from '../../core/push-command.js'
+import {ChangedDuringPushError, type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, menuFileProblem, type MenuLocations} from '../../resources/menu/format.js'
 import {canonicalMenu} from '../../resources/menu/state.js'
@@ -227,6 +227,6 @@ export default class Push extends PushCommand {
     if (before !== undefined && !isRecord(before)) return
     const now = current === undefined ? undefined : canonicalMenu(current)
     if (isDeepStrictEqual(now, before)) return
-    throw new Error(`menu "${slug}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only menu\`, then push again.`)
+    throw new ChangedDuringPushError(`menu "${slug}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only menu\`, then push again.`)
   }
 }

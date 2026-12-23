@@ -73,6 +73,20 @@ describe('option push', () => {
       expect(put).toHaveBeenCalledWith('loopress/v1/options/edd_settings', {autoload: 'yes', refs, value: {purchase_page: 'checkout'}})
     })
 
+    it('reads the option with its refs to compare it, and without them under --overwrite, which compares nothing', async () => {
+      const refs = {purchase_page: 'page'}
+      const {cmd} = makeCmd()
+      const get = vi.fn().mockRejectedValue(notFoundError())
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put: vi.fn().mockResolvedValue({})}
+
+      await cmd.pushOption({autoload: 'yes', name: 'edd_settings', refs, value: {purchase_page: 'checkout'}})
+      cmd.overwrite = true
+      await cmd.pushOption({autoload: 'yes', name: 'edd_settings', refs, value: {purchase_page: 'checkout'}})
+
+      expect(get).toHaveBeenNthCalledWith(1, `loopress/v1/options/edd_settings?refs=${encodeURIComponent(JSON.stringify(refs))}`)
+      expect(get).toHaveBeenNthCalledWith(2, 'loopress/v1/options/edd_settings')
+    })
+
     it('does nothing in dry-run mode, not even reading the current revision', async () => {
       const {cmd} = makeCmd()
       cmd.dryRun = true

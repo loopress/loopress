@@ -9,7 +9,7 @@ import {loadFiles} from '../../adapters/files/load-files.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {putOrCreate} from '../../adapters/wordpress/put-or-create.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
-import {planRefusals, type PushChange, PushCommand} from '../../core/push-command.js'
+import {ChangedDuringPushError, planRefusals, type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {FORM} from '../../resources/form/descriptor.js'
 import {
@@ -221,7 +221,7 @@ export default class Push extends PushCommand {
     if (id === null || current === undefined || this.overwrite || this.beforeState === undefined) return
     const before = this.beforeState.get(String(id))
     if (isRecord(before) && isDeepStrictEqual(canonicalRemoteForm(current), canonicalRemoteForm(before))) return
-    throw new Error(`form ${id} changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only form\`, then push again.`)
+    throw new ChangedDuringPushError(`form ${id} changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only form\`, then push again.`)
   }
 
   private refuseDuplicateIds(files: Array<{data: Record<string, unknown>; filePath: string}>): void {
