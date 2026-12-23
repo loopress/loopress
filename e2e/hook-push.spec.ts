@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test, unwrap } from "./helpers/environment.js";
+import { expect, output, test, unwrap } from "./helpers/environment.js";
+import { restDelete, restGet, restPut } from "./helpers/rest.js";
 
 // Same regression as route-sync.spec.ts's own syntax-check test: HookFilesController's
 // push_file() must reject a file with a valid `declare(strict_types=1);` line but otherwise
@@ -279,4 +280,46 @@ test("warns about a security hook without onError: 'throw', on a dry run and on 
 	expect(push.exitCode).toBe(0);
 	expect(unwrap(push.stderr)).toContain(warning);
 	expect(unwrap(push.stderr)).not.toContain("hooks/strict.php");
+});
+
+// A teammate's push from a checkout this one has not merged adds a hook. Hooks mirror the
+// directory, so the next push from here would prune it: it must stop like it does for an
+// edited hook, naming it, and only --overwrite prunes it.
+test("refuses to prune a hook added on the site since this machine last pushed, --overwrite prunes it", async ({
+	projectDir,
+	request,
+	runCli,
+	wp,
+}) => {
+	const stamp = Date.now();
+	const source = (className: string): string =>
+		`<?php\n\ndeclare(strict_types=1);\n\nfinal class ${className}\n{\n    public const VALUE = 1;\n}\n`;
+	const hooksDir = join(projectDir, "hooks");
+	mkdirSync(hooksDir, { recursive: true });
+	const mine = `e2e-prune-mine-${stamp}`;
+	const teammate = `e2e-prune-teammate-${stamp}`;
+	writeFileSync(join(hooksDir, `${mine}.php`), source(`E2ePruneMine${stamp}`));
+	const onSite = async (): Promise<string[]> =>
+		((await (await restGet(request, wp, "loopress/v1/hook-files")).json()) as Array<{ filename: string }>).map(
+			(hook) => hook.filename,
+		);
+
+	try {
+		expect((await runCli(["hook", "push", "--overwrite"])).exitCode).toBe(0);
+		expect(
+			(await restPut(request, wp, "loopress/v1/hook-files", { content: source(`E2ePruneTeammate${stamp}`), filename: teammate })).ok(),
+		).toBe(true);
+
+		const refused = await runCli(["hook", "push"]);
+		expect(refused.exitCode, output(refused)).not.toBe(0);
+		expect(output(refused)).toContain(`this push would overwrite: ${teammate}.`);
+		expect(await onSite()).toContain(teammate);
+
+		const forced = await runCli(["hook", "push", "--overwrite"]);
+		expect(forced.exitCode, output(forced)).toBe(0);
+		expect(forced.stdout).toContain(`Pruned: ${teammate}`);
+		expect(await onSite()).not.toContain(teammate);
+	} finally {
+		for (const filename of [mine, teammate]) await restDelete(request, wp, `loopress/v1/hook-files/${filename}`);
+	}
 });

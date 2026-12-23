@@ -29,6 +29,12 @@ describe('planPush()', () => {
     expect(planPush({...input, overwrite: true}).refused.ids).toEqual([])
   })
 
+  it('refuses a site-only item added since the baseline that a pruning push would delete, --overwrite accepts it', () => {
+    const input = {baseline: state({a: 1}), local: state({a: 1, mine: 1}), prunes: () => true, remote: state({a: 1, teammate: 1})}
+    expect(planPush({...input, overwrite: false}).refused.ids).toEqual(['teammate'])
+    expect(planPush({...input, overwrite: true}).refused.ids).toEqual([])
+  })
+
   it('refuses nothing without a baseline: the push log decides then', () => {
     expect(planPush({local: state({a: 'mine'}), overwrite: false, remote: state({a: 'wp-admin'})}).refused.ids).toEqual([])
   })
@@ -42,7 +48,19 @@ describe('outsideEdits()', () => {
   })
 
   it('ignores the ids the push does not write', () => {
-    expect(outsideEdits(state({a: 'mine'}), state({a: 'site'}), state({a: 'pushed'}), () => false)).toEqual([])
+    expect(outsideEdits(state({a: 'mine'}), state({a: 'site'}), state({a: 'pushed'}), {writes: () => false})).toEqual([])
+  })
+
+  it('refuses a site-only item a pruning push would delete when it appeared or changed since the baseline', () => {
+    const prunes = (id: string) => id !== 'excluded'
+    const remote = state({added: 1, base: 1, edited: 2, kept: 1, unreadable: undefined})
+    // `kept` is pruned as the baseline knew it, `excluded` is not pruned: neither is refused.
+    expect(outsideEdits(state({base: 1}), remote, state({base: 1, edited: 1, kept: 1}), {prunes})).toEqual(['added', 'edited'])
+    expect(outsideEdits(state({base: 1}), state({added: 1, excluded: 1}), state({base: 1}), {prunes})).toEqual(['added'])
+  })
+
+  it('leaves site-only items alone when the push does not prune', () => {
+    expect(outsideEdits(state({base: 1}), state({added: 1, base: 1}), state({base: 1}))).toEqual([])
   })
 })
 

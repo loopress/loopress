@@ -24,7 +24,7 @@ import {errorMessage, isRecord} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {guardProductionPush} from './guard-production-push.js'
-import {planPush, type PushChange, pushLogOverwrites, type PushRefusal, splitUnchanged} from './push-plan.js'
+import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, splitUnchanged} from './push-plan.js'
 
 type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
 
@@ -237,10 +237,11 @@ export abstract class PushCommand extends LoopressCommand {
   //
   // `writes` narrows the outside-edit check to the ids this push actually writes, for a push that
   // skips some local items (`lps page push <slug>`, readonly options, `lps acf push --type`).
-  protected async captureBeforePushState(provider: ResourceStateProvider, dir: string, writes?: (id: string) => boolean): Promise<ResourceState | undefined> {
+  // `prunes` widens it to the site-only ids a pruning push deletes (hooks, routes).
+  protected async captureBeforePushState(provider: ResourceStateProvider, dir: string, writes?: (id: string) => boolean, prunes?: (id: string) => boolean): Promise<ResourceState | undefined> {
     if (this.dryRun) {
       const remote = await this.previewRemote(provider, dir)
-      await this.guardOutsideEdits(provider, dir, remote, writes)
+      await this.guardOutsideEdits(provider, dir, remote, {prunes, writes})
       try {
         const local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
         this.previewStates = {local, remote}
@@ -273,7 +274,7 @@ export abstract class PushCommand extends LoopressCommand {
       return undefined
     }
 
-    await this.guardOutsideEdits(provider, dir, remote, writes)
+    await this.guardOutsideEdits(provider, dir, remote, {prunes, writes})
     await this.compareBeforePush(provider, dir, remote, writes)
     return remote
   }
@@ -756,7 +757,7 @@ export abstract class PushCommand extends LoopressCommand {
   // What the check compares against is, in order: what this machine last saw, its latest local snapshot, the
   // latest snapshot kept on the site (CI, a teammate's laptop, a fresh checkout), and when the
   // site has none, its push log.
-  private async guardOutsideEdits(provider: ResourceStateProvider, dir: string, remote: ResourceState, writes?: (id: string) => boolean): Promise<void> {
+  private async guardOutsideEdits(provider: ResourceStateProvider, dir: string, remote: ResourceState, {prunes, writes}: Pick<PushPlanInput, 'prunes' | 'writes'>): Promise<void> {
     if (this.overwrite) return
 
     let expected: ResourceState
@@ -796,7 +797,7 @@ export abstract class PushCommand extends LoopressCommand {
       this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
     }
 
-    const overwritten = planPush({baseline: expected, local, overwrite: this.overwrite, remote, writes}).refused.ids
+    const overwritten = planPush({baseline: expected, local, overwrite: this.overwrite, prunes, remote, writes}).refused.ids
     if (overwritten.length === 0) return
 
     const message =

@@ -24,6 +24,13 @@ import {getResourceStateProvider} from './resource-state.js'
 export {API_FILES_RESOURCE, HOOK_FILES_RESOURCE, phpFileProblems, type PhpFilesResource} from '../resources/php-files/spec.js'
 
 
+// The site-only files a pruning push deletes (every one but the excluded paths), for the
+// outside-edit check: one added or edited on the site since this machine's baseline stops the
+// push like an edited file. Undefined with --no-prune.
+function prunedIds(prune: boolean, path: string): ((id: string) => boolean) | undefined {
+  return prune ? (id) => !isExcluded(join(path, `${id}.php`)) : undefined
+}
+
 // The empty-dir guard fired. `lps push` tells it from a real failure: nothing was changed on the
 // site, so the steps after it can still run.
 export class PruneRefusedError extends Error {
@@ -184,7 +191,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       this.log(`${spec.pathLabel} path: ${path}`)
 
       const provider = getResourceStateProvider(spec.cliName)
-      const beforeState = await this.captureBeforePushState(provider, path)
+      const beforeState = await this.captureBeforePushState(provider, path, undefined, prunedIds(flags.prune, path))
 
       const files = await this.loadFiles(path)
       this.log(`Found ${pluralize(files.length, spec.noun)} to push`)

@@ -19,6 +19,9 @@ export type PushPlanInput = {
   local: ResourceState
   mirror?: boolean
   overwrite: boolean
+  // The site-only ids this push deletes (a pruning push: hooks, routes). They count for the
+  // outside-edit check like the ids it writes.
+  prunes?: ((id: string) => boolean) | undefined
   remote: ResourceState
   // The ids this push writes, for a push that leaves some local items out (`lps page push <slug>`,
   // readonly options, `lps acf push --type`). Every local id when undefined.
@@ -33,7 +36,7 @@ export type PushPlan = {
 }
 
 export function planPush(input: PushPlanInput): PushPlan {
-  const refused = input.overwrite || input.baseline === undefined ? [] : outsideEdits(input.local, input.remote, input.baseline, input.writes)
+  const refused = input.overwrite || input.baseline === undefined ? [] : outsideEdits(input.local, input.remote, input.baseline, {prunes: input.prunes, writes: input.writes})
   return {changes: pushChanges(input.local, input.remote, input), refused: {flag: '--overwrite', ids: refused}}
 }
 
@@ -82,15 +85,25 @@ export function splitUnchanged<T>(items: T[], id: (item: T) => string, changes: 
 // - the site no longer matches the baseline, and
 // - this push would write a different value over it (local differs from the site), so a `pull`
 //   that already brought the change into the local files is no reason to stop.
-// Only ids present locally count: a push is additive, it never touches a site-only id. And only
-// ids the site still has with readable content: pushing over a deletion loses nothing, and a file
-// the site lists without its content (too large to send) can't be compared, so it would otherwise
-// block every push.
-export function outsideEdits(local: ResourceState, remote: ResourceState, baseline: ResourceState, writes?: (id: string) => boolean): string[] {
-  return local
+// A site-only id counts only when this push deletes it (`prunes`): one added or edited on the site
+// since the baseline (a teammate's push from a checkout this one has not merged) would otherwise
+// be pruned unseen. Every other site-only id is left alone by the push. And only ids the site
+// still has with readable content: pushing over a deletion loses nothing, and a file the site
+// lists without its content (too large to send) can't be compared, so it would otherwise block
+// every push.
+export function outsideEdits(
+  local: ResourceState,
+  remote: ResourceState,
+  baseline: ResourceState,
+  {prunes, writes}: Pick<PushPlanInput, 'prunes' | 'writes'> = {},
+): string[] {
+  const overwritten = local
     .keys()
     .filter((id) => (writes?.(id) ?? true) && remote.get(id) !== undefined && !sameEntry(remote, baseline, id) && !sameEntry(local, remote, id))
-    .toArray()
+  const pruned = prunes
+    ? remote.keys().filter((id) => !local.has(id) && prunes(id) && remote.get(id) !== undefined && !sameEntry(remote, baseline, id))
+    : []
+  return [...overwritten, ...pruned]
 }
 
 // The resource-level check for a machine with no baseline: the site's push log says the resource
