@@ -71,12 +71,26 @@ describe('runPull', () => {
     await refused(['acf', 'pull'])
   })
 
-  it('does not read an environment name as a path', async () => {
-    await writeFile(join(project, 'loopress.json'), JSON.stringify({rootDir: 'data'}))
-    await mkdir(join(project, 'data'))
-    await symlink(elsewhere, join(project, 'staging'))
-    await runPull(['acf', 'pull', '--env', 'staging'])
+  it('refuses a symlink pointing outside inside a default destination', async () => {
+    await symlink(elsewhere, join(project, 'acf', 'field-groups'))
+    await refused(['acf', 'pull'])
+  })
+
+  it('refuses a dangling symlink to a file outside', async () => {
+    await symlink(join(elsewhere, 'new.json'), join(project, 'acf', 'new.json'))
+    await refused(['acf', 'pull'])
+  })
+
+  it.each(['staging', 'unrelated'])('ignores a symlink no pull writes to (%s)', async (name) => {
+    await symlink(elsewhere, join(project, name))
+    expect((await runPull(['acf', 'pull', '--env', 'staging'])).ok).toBe(true)
     expect(runLps).toHaveBeenCalled()
+  })
+
+  it('does not read a command word as a path', async () => {
+    await writeFile(join(project, 'loopress.json'), JSON.stringify({rootDir: 'data'}))
+    await symlink(elsewhere, join(project, 'plugin'))
+    expect((await runPull(['plugin', 'pull', '--plugin', 'plugin'])).ok).toBe(true)
   })
 
   it('refuses a loopress.json with an outside directory on a pull without a path', async () => {

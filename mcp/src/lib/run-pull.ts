@@ -8,11 +8,11 @@ export function pullOutsideMessage(path: string): string {
   )
 }
 
-// Every MCP tool that pulls into local files goes through here: a path argument, or a directory
-// configured in loopress.json (rootDir, every *Dir), resolving outside the working directory is
-// refused before `lps` runs.
+// Every MCP tool that pulls into local files goes through here: a path argument, or a resource
+// directory (set in loopress.json or default), resolving outside the working directory is refused
+// before `lps` runs, and so is a symlink inside one of them.
 export async function runPull<T>(args: string[], options: RunLpsOptions = {}): Promise<LpsResult<T>> {
-  const outside = await findPathOutside(options.cwd ?? process.cwd(), args)
+  const outside = await findPathOutside(options.cwd ?? process.cwd(), args, {nested: true})
   if (outside) return {error: {message: pullOutsideMessage(outside), name: 'PATH_OUTSIDE_WORKING_DIRECTORY'}, ok: false}
   return runLps<T>(args, options)
 }
