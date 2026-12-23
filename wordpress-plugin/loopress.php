@@ -126,6 +126,8 @@ foreach (['Sentry', 'Dependencies', 'Update', 'Snippets', 'Api', 'Hooks', 'Block
     add_filter('loopress_feature_definitions', fn(array $definitions): array => array_merge($definitions, $loopressFullFeatureClass::definitions()));
     add_filter('loopress_module_classes', fn(array $classes): array => array_merge($classes, $loopressFullFeatureClass::moduleClasses()));
 }
+// Same hook and priority as the boot below, registered first.
+add_action('plugins_loaded', [\Loopress\Logs\RequestLog::class, 'boot'], 1);
 // What `loopress/v1/capabilities` reports, read by the CLI to tell the editions apart. `modules`
 // gains the features above the CLI has commands for (Sentry, Update, Settings, TempAdmin, SiteReport have none).
 add_filter('loopress_capabilities', fn(array $capabilities): array => array_merge($capabilities, [

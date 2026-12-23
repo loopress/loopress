@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\Tests\Unit\Logs;
+
+use Brain\Monkey\Functions;
+use Loopress\Logs\RequestLog;
+use Loopress\Logs\SqlQueries;
+use Loopress\Shared\Profiler;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
+
+final class RequestLogTest extends BrainMonkeyTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Static, request-scoped state: each test is a new request.
+        foreach ([
+            Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0],
+            SqlQueries::class => ['shapes' => [], 'debugging' => false],
+            RequestLog::class => ['route' => null, 'routeMatched' => false],
+        ] as $class => $properties) {
+            foreach ($properties as $property => $value) {
+                (new \ReflectionProperty($class, $property))->setValue(null, $value);
+            }
+        }
+        $GLOBALS['wpdb'] = new class() {
+            public int $num_queries = 0;
+        };
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['wpdb']);
+        parent::tearDown();
+    }
+
+    public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
+    {
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+
+        Functions\when('wp_parse_url')->alias('parse_url');
+        self::assertFalse(Profiler::startHttpCall(false));
+        Profiler::endHttpCall(null, 'response', null, [], 'https://API.example.com/v1?key=secret');
+        Profiler::endHttpCall(); // a call whose start another filter skipped still counts
+
+        Profiler::measure('route Catalog::get', static fn(): null => null);
+        $record = RequestLog::record(12.0, ['slow', 'sample'], 0.1);
+
+        self::assertSame(['slow', 'sample'], $record['reasons']);
+        self::assertSame('page', $record['kind']);
+        self::assertSame(0.1, $record['sampleRate'] ?? null);
+        self::assertSame(2, $record['http']['calls']);
+        self::assertSame(['api.example.com', '?'], array_column($record['http']['hosts'], 'host'));
+        self::assertGreaterThan(0.0, $record['memoryMb']);
+        self::assertArrayNotHasKey('action', $record);
+        // Encoded the way logRequest() writes it: one JSON object, on one line.
+        $line = (string) json_encode($record);
+        self::assertStringNotContainsString("\n", $line);
+        self::assertStringContainsString('"reasons":["slow","sample"]', $line);
+    }
+
+    public function testALineSaysWhetherItIsSlowSampledOrBoth(): void
+    {
+        self::assertSame(['slow'], RequestLog::reasons(300.0, 200.0, 0.0, 0.5));
+        self::assertSame([], RequestLog::reasons(10.0, 200.0, 0.01, 0.5));
+        self::assertSame(['sample'], RequestLog::reasons(10.0, 200.0, 0.01, 0.005));
+        // A slow request drawn for the sample keeps both marks, or the sample would lose its slow end.
+        self::assertSame(['slow', 'sample'], RequestLog::reasons(300.0, 200.0, 0.01, 0.005));
+    }
+
+    public function testARestRequestIsLoggedUnderItsRegisteredRoute(): void
+    {
+        $route = '/shop/v1/items/(?P<id>[^/]+)';
+
+        self::assertNull(RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/shop/v1/items/12')));
+        self::assertNull(RequestLog::matchRoute(null, null, $route));
+        // A request the route dispatches itself doesn't replace it.
+        RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/wp/v2/posts'));
+        RequestLog::matchRoute(null, null, '/wp/v2/posts');
+        self::assertSame($route, self::route());
+
+        // Nor does a resource WordPress embeds in the response.
+        $embedded = new \WP_REST_Response(null);
+        $embedded->set_matched_route('/wp/v2/users/(?P<id>[\d]+)');
+        RequestLog::answerRoute($embedded);
+        self::assertSame($route, self::route());
+    }
+
+    public function testARefusedRequestIsLoggedUnderTheRouteOfItsResponse(): void
+    {
+        RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/shop/v1/private/12'));
+        $refused = new \WP_REST_Response(null, 401);
+        $refused->set_matched_route('/shop/v1/private/(?P<id>[^/]+)');
+
+        self::assertSame($refused, RequestLog::answerRoute($refused));
+        self::assertSame('/shop/v1/private/(?P<id>[^/]+)', self::route());
+    }
+
+    private static function route(): mixed
+    {
+        return (new \ReflectionProperty(RequestLog::class, 'route'))->getValue();
+    }
+
+    public function testTheSampleRateDefaultsToOneInTenAndStaysBetweenZeroAndOne(): void
+    {
+        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback): mixed => $fallback);
+        self::assertSame(0.1, RequestLog::sampleRate());
+
+        Functions\when('get_option')->justReturn('3');
+        self::assertSame(1.0, RequestLog::sampleRate());
+
+        Functions\when('get_option')->justReturn('nonsense');
+        self::assertSame(0.1, RequestLog::sampleRate());
+    }
+}

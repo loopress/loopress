@@ -68,6 +68,12 @@ describe('sampled lines', () => {
         expect(summarize(requests).byEndpoint[0]?.count).toBe(1);
     });
 
+    test('weigh each line by its rate, which can change within a log', () => {
+        const at = (sampleRate: number, ms: number, queries: number) => parseProfileLine(line({ reasons: ['sample'], sampleRate, ms, queries }))!;
+
+        expect(traffic([at(0.01, 40, 1), at(1, 900, 100), at(1, 900, 100)])[0]).toMatchObject({ estimated: 102, estimatedQueries: 300, medianMs: 40, queries: 3 });
+    });
+
     test('put the endpoint heaviest on the database first, not the slowest, grouped by route', () => {
         const item = (id: number) => line({ reasons: ['sample'], sampleRate: 0.1, uri: `/wp-json/shop/v1/items/${id}`, route: '/shop/v1/items/(?P<id>[^/]+)', ms: 20, queries: 30 });
         const report = line({ reasons: ['sample'], sampleRate: 0.1, uri: '/report', kind: 'page', ms: 4000, queries: 20 });

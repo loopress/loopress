@@ -6,7 +6,7 @@ namespace Loopress\Tests\Unit\Logs;
 
 use Brain\Monkey\Functions;
 use Loopress\Logs\LogsController;
-use Loopress\Shared\Profiler;
+use Loopress\Logs\SqlQueries;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
 final class LogsControllerTest extends BrainMonkeyTestCase
@@ -16,6 +16,9 @@ final class LogsControllerTest extends BrainMonkeyTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        if (!defined('WP_CONTENT_DIR')) {
+            define('WP_CONTENT_DIR', sys_get_temp_dir() . '/loopress-logs-test-' . getmypid());
+        }
         $this->file = (string) tempnam(sys_get_temp_dir(), 'loopress-log');
     }
 
@@ -29,14 +32,14 @@ final class LogsControllerTest extends BrainMonkeyTestCase
     {
         file_put_contents($this->file, "first\n\nsecond\n");
 
-        self::assertSame(['first', 'second'], (new LogsController())->tail($this->file));
+        self::assertSame(['first', 'second'], (new LogsController())->lines($this->file));
     }
 
     public function testAHugeFileIsReadFromItsEndWithoutTheCutLine(): void
     {
         file_put_contents($this->file, str_repeat("old line\n", 70_000) . "last line\n");
 
-        $lines = (new LogsController())->tail($this->file);
+        $lines = (new LogsController())->lines($this->file);
 
         self::assertSame('last line', end($lines));
         self::assertLessThan(70_000, count($lines));
@@ -47,7 +50,7 @@ final class LogsControllerTest extends BrainMonkeyTestCase
     {
         $saved = 0;
         Functions\when('update_option')->alias(static function (string $name, int $value) use (&$saved): bool {
-            self::assertSame(Profiler::DEBUG_OPTION, $name);
+            self::assertSame(SqlQueries::DEBUG_OPTION, $name);
             $saved = $value;
             return true;
         });
@@ -59,11 +62,50 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         $request->set_param('enabled', true);
         $response = (new LogsController())->updateDebug($request);
         self::assertSame(200, $response->status);
-        self::assertEqualsWithDelta(time() + Profiler::DEBUG_SECONDS, $saved, 2);
-        self::assertSame(['until' => $saved, 'locked' => false, 'timed' => false], $response->data);
+        self::assertEqualsWithDelta(time() + SqlQueries::DEBUG_SECONDS, $saved, 2);
+        self::assertSame(['until' => $saved, 'secondsLeft' => $saved - time(), 'locked' => false, 'timed' => false], $response->data);
 
         $request->set_param('enabled', false);
-        self::assertSame(['until' => null, 'locked' => false, 'timed' => false], (new LogsController())->updateDebug($request)->data);
+        self::assertSame(['until' => null, 'secondsLeft' => null, 'locked' => false, 'timed' => false], (new LogsController())->updateDebug($request)->data);
         self::assertSame(0, $saved);
+    }
+
+    public function testAWindowThatStartsOnALineKeepsIt(): void
+    {
+        file_put_contents($this->file, "one\ntwo\nthree\n");
+
+        self::assertSame(['two', 'three'], (new LogsController())->lines($this->file, 10));
+        self::assertSame(['three'], (new LogsController())->lines($this->file, 9));
+        self::assertSame(['one', 'two', 'three'], (new LogsController())->lines($this->file, 14));
+    }
+
+    public function testARenewalThatIsNotSavedIsAnError(): void
+    {
+        Functions\when('update_option')->justReturn(false);
+        Functions\when('get_option')->justReturn(time() + 60); // the session already running
+
+        $request = new \WP_REST_Request('PUT', '/loopress/v1/logs/debug');
+        $request->set_param('enabled', true);
+        self::assertSame(500, (new LogsController())->updateDebug($request)->status);
+    }
+
+    public function testOnAMultisiteOnlyTheNetworkAdministratorReadsTheLogs(): void
+    {
+        $allowed = null;
+        Functions\when('register_rest_route')->alias(static function (string $_namespace, string $route, array $args) use (&$allowed): bool {
+            if ($route === '/logs') {
+                $allowed = $args['permission_callback'];
+            }
+            return true;
+        });
+        Functions\when('current_user_can')->alias(static fn(string $capability): bool => $capability === 'manage_options');
+        (new LogsController())->register_routes();
+
+        self::assertIsCallable($allowed);
+
+        Functions\when('is_multisite')->justReturn(false);
+        self::assertTrue($allowed());
+        Functions\when('is_multisite')->justReturn(true);
+        self::assertFalse($allowed());
     }
 }

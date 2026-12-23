@@ -23,9 +23,11 @@ function linesOf(data: LogsResponse | undefined, source: string): string[] {
     return data?.source === source ? data.lines : [];
 }
 
-// Both logs, a request written to both counted once.
-function distinct(slow: ProfiledRequest[], sampled: ProfiledRequest[]): ProfiledRequest[] {
-    return [...slow, ...sampled.filter((request) => !request.slow && !request.error)];
+// Both logs, a request written to both counted once. Told by its line, the same in both: a slow
+// request can have left the end of one log and still be in the other.
+function distinct(slow: string[], sampled: string[]): string[] {
+    const inSlow = new Set(slow);
+    return [...slow, ...sampled.filter((line) => !inSlow.has(line))];
 }
 
 function Period({ requests }: Readonly<{ requests: ProfiledRequest[] }>) {
@@ -143,10 +145,11 @@ export function PerformancePanel() {
     const sampledRequests = useMemo(() => (hideLoopress ? allSampled.filter(isSiteRequest) : allSampled), [allSampled, hideLoopress]);
     const profile = useMemo(() => summarize(slowRequests), [slowRequests]);
     const sampled = useMemo(() => traffic(sampledRequests), [sampledRequests]);
-    const logged = useMemo(() => distinct(slowRequests, sampledRequests), [slowRequests, sampledRequests]);
+    const allLogged = useMemo(() => parse(distinct(linesOf(slowQuery.data, 'profile'), linesOf(sampleQuery.data, 'sample'))), [slowQuery.data, sampleQuery.data]);
+    const logged = useMemo(() => (hideLoopress ? allLogged.filter(isSiteRequest) : allLogged), [allLogged, hideLoopress]);
     const queries = useMemo(() => repeatedQueries(logged), [logged]);
     const hosts = useMemo(() => httpHosts(logged), [logged]);
-    const hidden = hideLoopress ? distinct(allSlow, allSampled).length - logged.length : 0;
+    const hidden = allLogged.length - logged.length;
     const refresh = (
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <ToggleControl
@@ -164,13 +167,13 @@ export function PerformancePanel() {
         <>
             <Section
                 title={__('Slow and failed requests', 'loopress')}
-                description={__('Requests the profiler logged as slow or failed (status 500 or more), summed up from the end of the profile log. Endpoint times include WordPress and every plugin, code times are Loopress code only.', 'loopress')}
+                description={__('Requests logged as slow or failed (status 500 or more), summed up from the end of the profile log. Endpoint times include WordPress and every plugin, code times are Loopress code only.', 'loopress')}
                 actions={refresh}
             >
                 {data && !data.profiling && (
                     <Notice status="info" isDismissible={false}>
                         {createInterpolateElement(
-                            __('Profiling is off. Add <code>define( \'LOOPRESS_PROFILE\', 200 );</code> to wp-config.php to log every request slower than 200 ms, and every failed one.', 'loopress'),
+                            __('Request profiling is off. Add <code>define( \'LOOPRESS_PROFILE\', 200 );</code> to wp-config.php to log every request slower than 200 ms, and every failed one.', 'loopress'),
                             { code: <code /> },
                         )}
                     </Notice>
@@ -195,7 +198,9 @@ export function PerformancePanel() {
                     description={__('A random share of all requests, slow or not: the counts are estimates over the period below, the median is what a typical request costs. Heaviest on the database first. Pages served from a cache never reach PHP and are not counted.', 'loopress')}
                     actions={<SettingsGear label={__('Sampled requests', 'loopress')}><SampleRate /></SettingsGear>}
                 >
-                    {sampled.length === 0
+                    {sampleQuery.isError && <ErrorNotice message={__('Failed to load the sample log.', 'loopress')} onRetry={() => void sampleQuery.refetch()} />}
+                    {sampleQuery.isPending && <Skeleton />}
+                    {sampleQuery.data && (sampled.length === 0
                         ? (
                             <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No sampled request yet.', 'loopress')}</p>
                         )
@@ -204,7 +209,7 @@ export function PerformancePanel() {
                                 <Period requests={sampledRequests} />
                                 <TrafficTable rows={sampled} />
                             </>
-                        )}
+                        ))}
                 </Section>
             )}
 

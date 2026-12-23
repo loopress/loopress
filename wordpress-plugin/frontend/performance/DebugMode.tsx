@@ -1,10 +1,11 @@
+import { useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, ToggleControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 
-// until: a Unix timestamp, null when off. locked: the site defines SAVEQUERIES itself, timed: to true.
-export type DebugState = { until: number | null; locked: boolean; timed: boolean };
+// until: a Unix timestamp, null when off. secondsLeft: the same, whatever this browser's clock says. locked: the site defines SAVEQUERIES itself, timed: to true.
+export type DebugState = { until: number | null; secondsLeft: number | null; locked: boolean; timed: boolean };
 
 function help(debug: DebugState): string {
     if (debug.locked) {
@@ -25,6 +26,13 @@ export function DebugMode({ debug }: Readonly<{ debug: DebugState }>) {
         mutationFn: (enabled: boolean) => apiFetch<DebugState>('/logs/debug', { method: 'PUT', body: JSON.stringify({ enabled }) }),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['logs'] }),
     });
+
+    // Debug mode ends on the server: ask again then, or the toggle would stay on.
+    useEffect(() => {
+        if (debug.secondsLeft === null) return;
+        const timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['logs'] }), (debug.secondsLeft + 1) * 1000);
+        return () => clearTimeout(timer);
+    }, [debug, queryClient]);
 
     return (
         <div style={{ marginBottom: 16 }}>

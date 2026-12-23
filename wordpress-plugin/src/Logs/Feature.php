@@ -9,7 +9,7 @@ use Loopress\Contract\Module;
 
 /**
  * The Logs tab (the end of the site's PHP log files, read-only) and the Performance tab (the
- * requests Shared\Profiler logs, summed up). Full only, like every tab besides Overview and Config.
+ * requests RequestLog writes, summed up). Full only, like every tab besides Overview and Config.
  * @psalm-api
  */
 final class Feature implements FeatureProvider

@@ -9,7 +9,7 @@ test('shows the log newest first, and only the lines the filter matches', () => 
         sources: [{ id: 'php', path: '/wp-content/debug.log', size: 1024 }],
         source: 'php',
         profiling: false,
-        debug: { until: null, locked: false, timed: false },
+        debug: { until: null, secondsLeft: null, locked: false, timed: false },
         lines: ['PHP Notice: first', 'PHP Fatal error: second'],
     });
     const { container } = render(<QueryClientProvider client={client}><LogsPanel /></QueryClientProvider>);

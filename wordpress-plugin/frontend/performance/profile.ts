@@ -141,7 +141,19 @@ export function period(requests: ProfiledRequest[]): { from: number; to: number 
     return from === undefined || to === undefined ? null : { from, to };
 }
 
-// Each sampled line stands for 1 / rate requests. Heaviest on the database first: a cheap endpoint
+// Each sampled line stands for 1 / rate requests. The rate can change between two lines of a log.
+const weight = (request: ProfiledRequest) => 1 / (request.sampleRate ?? 1);
+
+function weightedMedianMs(sampled: ProfiledRequest[], totalWeight: number): number {
+    let seen = 0;
+    for (const request of [...sampled].sort((a, b) => a.ms - b.ms)) {
+        seen += weight(request);
+        if (seen > totalWeight / 2) return request.ms;
+    }
+    return 0;
+}
+
+// Heaviest on the database first: a cheap endpoint
 // called all the time can cost it more than a slow one nobody opens.
 export function traffic(requests: ProfiledRequest[]): Traffic[] {
     const groups = new Map<string, ProfiledRequest[]>();
@@ -151,14 +163,15 @@ export function traffic(requests: ProfiledRequest[]): Traffic[] {
     }
 
     const rows = [...groups.entries()].map(([key, sampled]) => {
-        const times = sampled.map((request) => request.ms).sort((a, b) => a - b);
+        const estimated = sampled.reduce((sum, request) => sum + weight(request), 0);
+        const estimatedQueries = sampled.reduce((sum, request) => sum + request.queries * weight(request), 0);
         return {
             key,
             sampled: sampled.length,
-            estimated: Math.round(sampled.reduce((sum, request) => sum + 1 / (request.sampleRate ?? 1), 0)),
-            medianMs: times[Math.floor(times.length / 2)] ?? 0,
-            queries: Math.round(sampled.reduce((sum, request) => sum + request.queries, 0) / sampled.length),
-            estimatedQueries: Math.round(sampled.reduce((sum, request) => sum + request.queries / (request.sampleRate ?? 1), 0)),
+            estimated: Math.round(estimated),
+            medianMs: weightedMedianMs(sampled, estimated),
+            queries: Math.round(estimatedQueries / estimated),
+            estimatedQueries: Math.round(estimatedQueries),
         };
     });
     const allQueries = rows.reduce((sum, row) => sum + row.estimatedQueries, 0);

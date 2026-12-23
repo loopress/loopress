@@ -11,7 +11,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
         sources: [{ id: 'profile', path: '/wp-content/loopress/logs/profile.php', size: 1024 }],
         source: 'profile',
         profiling: true,
-        debug: { until: null, locked: false, timed: false },
+        debug: { until: null, secondsLeft: null, locked: false, timed: false },
         lines: [line('/loopress/v1/logs'), line('/loopress-api/v1/catalog')],
     };
     // No sample log yet: the server answers with the first one, which must not count as traffic.

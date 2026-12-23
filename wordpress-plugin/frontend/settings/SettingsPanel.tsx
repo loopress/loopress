@@ -35,7 +35,7 @@ export function SettingsPanel() {
             <Section title={__('Console', 'loopress')} description={__("Show this site's versions, plugins and pending updates in the Loopress console.", 'loopress')}>
                 <SiteReportSettings />
             </Section>
-            <Section title={__('Profiling', 'loopress')} description={__('What the profiler writes to its log on this site, for the Performance tab. Nothing is sent anywhere.', 'loopress')}>
+            <Section title={__('Request profiling', 'loopress')} description={__('What the request profiler writes to its log on this site, for the Performance tab. Nothing is sent anywhere.', 'loopress')}>
                 <SampleRate />
             </Section>
             <Section title={__('Data sharing', 'loopress')} description={__('What this site sends to Loopress.', 'loopress')}>

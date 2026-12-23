@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\Tests\Unit\Logs;
+
+use Loopress\Logs\ProfileLog;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
+
+final class ProfileLogTest extends BrainMonkeyTestCase
+{
+    // Real processes: the race is between a size read and a rename, one process can't show it.
+    public function testEveryFileStartsWithTheGuardWhenConcurrentRequestsRotateIt(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir . '/profile.php';
+        $code = 'require $argv[1]; for ($i = 0; $i < 800; $i++) { Loopress\Logs\ProfileLog::append($argv[2], str_repeat("j", 8000)); }';
+
+        $processes = [];
+        for ($i = 0; $i < 12; $i++) {
+            $pipes = [];
+            $processes[] = proc_open([PHP_BINARY, '-r', $code, '--', dirname(__DIR__, 3) . '/src/Logs/ProfileLog.php', $path], [], $pipes);
+        }
+        foreach ($processes as $process) {
+            self::assertIsResource($process);
+            self::assertSame(0, proc_close($process));
+        }
+
+        self::assertFileExists($dir . '/profile.1.php');
+        foreach ([$path, $dir . '/profile.1.php'] as $file) {
+            self::assertSame(ProfileLog::LOG_GUARD, file_get_contents($file, false, null, 0, strlen(ProfileLog::LOG_GUARD)));
+            unlink($file);
+        }
+        unlink($dir . '/profile.lock');
+        rmdir($dir);
+    }
+
+    public function testTheLogFileIsGuardedAndRotatesAtItsCap(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir . '/profile.php';
+
+        ProfileLog::append($path, 'first');
+        ProfileLog::append($path, 'second');
+        self::assertSame(ProfileLog::LOG_GUARD . "first\nsecond\n", file_get_contents($path));
+
+        file_put_contents($path, str_repeat('x', ProfileLog::MAX_LOG_BYTES));
+        ProfileLog::append($path, 'after rotation');
+
+        self::assertSame(ProfileLog::LOG_GUARD . "after rotation\n", file_get_contents($path));
+        self::assertSame(ProfileLog::MAX_LOG_BYTES, filesize($dir . '/profile.1.php'));
+
+        unlink($path);
+        unlink($dir . '/profile.1.php');
+        unlink($dir . '/profile.lock');
+        rmdir($dir);
+    }
+
+    public function testAFullLogThatCannotRotateStopsGrowing(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir . '/profile.php';
+        // A folder in the way of profile.1.php: the rename fails.
+        mkdir($dir . '/profile.1.php');
+        file_put_contents($path, str_repeat('x', ProfileLog::STOP_BYTES));
+
+        ProfileLog::append($path, 'one more');
+        clearstatcache();
+        self::assertSame(ProfileLog::STOP_BYTES, filesize($path));
+
+        rmdir($dir . '/profile.1.php');
+        unlink($path);
+        unlink($dir . '/profile.lock');
+        rmdir($dir);
+    }
+}
