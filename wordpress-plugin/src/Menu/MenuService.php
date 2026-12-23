@@ -36,10 +36,25 @@ class MenuService
         return array_values(array_map(fn(\WP_Term $menu): array => $this->exportMenu($menu), wp_get_nav_menus()));
     }
 
+    // Not wp_get_nav_menu_object(): it also matches a term ID and a menu's name, so pushing or
+    // deleting `footer` would hit the menu `footer-menu` named "Footer".
+    private function menuBySlug(string $slug): ?\WP_Term
+    {
+        $menu = get_term_by('slug', $slug, 'nav_menu');
+
+        return $menu instanceof \WP_Term ? $menu : null;
+    }
+
+    // WordPress stores a term name HTML-encoded (`R&amp;D`), the project file holds the name as typed.
+    private function nameOf(\WP_Term $menu): string
+    {
+        return wp_specialchars_decode($menu->name);
+    }
+
     /** @return array<string, mixed>|null */
     public function getMenu(string $slug): ?array
     {
-        $menu = wp_get_nav_menu_object($slug);
+        $menu = $this->menuBySlug($slug);
 
         return $menu instanceof \WP_Term ? $this->exportMenu($menu) : null;
     }
@@ -72,9 +87,10 @@ class MenuService
             $this->assertRevisionMatches($slug, $expectedRevision);
         }
 
-        $menu = wp_get_nav_menu_object($slug);
+        $menu = $this->menuBySlug($slug);
         if (!$menu instanceof \WP_Term) {
-            $menuId = wp_insert_term($name, 'nav_menu', ['slug' => $slug]);
+            // wp_slash() here and below: these functions unslash their input.
+            $menuId = wp_insert_term(wp_slash($name), 'nav_menu', ['slug' => $slug]);
             if (is_wp_error($menuId)) {
                 throw new MenuException(esc_html("Could not create menu \"{$slug}\": " . $menuId->get_error_message()));
             }
@@ -82,8 +98,8 @@ class MenuService
             $menuId = (int) $menuId['term_id'];
         } else {
             $menuId = (int) $menu->term_id;
-            if ($menu->name !== $name) {
-                $updated = wp_update_term($menuId, 'nav_menu', ['name' => $name]);
+            if ($this->nameOf($menu) !== $name) {
+                $updated = wp_update_term($menuId, 'nav_menu', ['name' => wp_slash($name)]);
                 if (is_wp_error($updated)) {
                     throw new MenuException(esc_html("Could not rename menu \"{$slug}\": " . $updated->get_error_message()));
                 }
@@ -108,7 +124,7 @@ class MenuService
 
     public function deleteMenu(string $slug): bool
     {
-        $menu = wp_get_nav_menu_object($slug);
+        $menu = $this->menuBySlug($slug);
         if (!$menu instanceof \WP_Term) {
             return false;
         }
@@ -159,7 +175,7 @@ class MenuService
                 throw new InvalidRequestException(esc_html("Location \"{$location}\" must map to a menu slug string or null."));
             }
 
-            $menu = wp_get_nav_menu_object($slug);
+            $menu = $this->menuBySlug($slug);
             if (!$menu instanceof \WP_Term) {
                 throw new InvalidRequestException(esc_html(
                     "No menu with slug \"{$slug}\" was found. Push the menu itself before assigning it to a location.",
@@ -226,13 +242,13 @@ class MenuService
 
         return [
             'items'    => $items,
-            'name'     => $menu->name,
+            'name'     => $this->nameOf($menu),
             // A content hash of everything a write actually changes (name and items, see
             // upsertMenu()), opaque to callers, only ever compared for equality (see
             // upsertMenu()'s $expectedRevision). `slug` and `warnings` are deliberately left out:
             // the slug is the menu's permanent identity, never something a write changes, and
             // warnings are derived/informational only, not menu content.
-            'revision' => $this->revisionOf($menu->name, $items),
+            'revision' => $this->revisionOf($this->nameOf($menu), $items),
             'slug'     => $menu->slug,
             'warnings' => $warnings,
         ];
@@ -572,7 +588,7 @@ class MenuService
     private function createItems(int $menuId, int $parentId, array $resolved, array &$createdIds): void
     {
         foreach ($resolved as $item) {
-            $itemId = wp_update_nav_menu_item($menuId, 0, [...$item['args'], 'menu-item-parent-id' => $parentId]);
+            $itemId = wp_update_nav_menu_item($menuId, 0, wp_slash([...$item['args'], 'menu-item-parent-id' => $parentId]));
             if (is_wp_error($itemId)) {
                 throw new MenuException(esc_html('Failed to create menu item: ' . $itemId->get_error_message()));
             }

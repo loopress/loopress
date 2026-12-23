@@ -5,7 +5,7 @@ import {join} from 'node:path'
 
 import type {WpCredentials} from './helpers/environment.js'
 
-import {expect, test, unwrap} from './helpers/environment.js'
+import {expect, output, test, unwrap} from './helpers/environment.js'
 
 function authHeader(wp: WpCredentials): string {
   return `Basic ${Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')}`
@@ -385,4 +385,30 @@ test('a location pointing at a menu that does not exist answers a 4xx naming the
   expect(response.status()).toBeGreaterThanOrEqual(400)
   expect(response.status()).toBeLessThan(500)
   expect(JSON.stringify(await response.json())).toContain(missing)
+})
+
+// WordPress's own menu lookup also matches a menu by its name.
+test('a push or a removal never reaches another menu that only has that slug as its name', async ({projectDir, request, runCli, wp}) => {
+  const stamp = Date.now()
+  const item = (title: string) => ({children: [], classes: [], description: '', object: null, objectSlug: null, target: '', title, type: 'custom', url: '/', xfn: ''})
+  const created = await request.post(`${wp.url}/wp-json/loopress/v1/menus`, {
+    data: {items: [item('Legal')], name: `footer-${stamp}`, slug: `other-${stamp}`},
+    headers: {Authorization: authHeader(wp)},
+  })
+  expect(created.ok()).toBe(true)
+
+  const dir = join(projectDir, 'menus')
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(join(dir, `footer-${stamp}.json`), menuFile(`footer-${stamp}`, `R&D ${stamp}`, [item('Mine')]))
+  const push = await runCli(['menu', 'push', '--overwrite'])
+  expect(push.exitCode, output(push)).toBe(0)
+
+  const menu = async (slug: string) => {
+    const response = await request.get(`${wp.url}/wp-json/loopress/v1/menus/${slug}`, {headers: {Authorization: authHeader(wp)}})
+    return (await response.json()) as {items: Array<{title: string}>; name: string}
+  }
+
+  expect(await menu(`other-${stamp}`)).toMatchObject({items: [{title: 'Legal'}], name: `footer-${stamp}`})
+  // The name holds an `&`, which WordPress stores HTML-encoded.
+  expect(await menu(`footer-${stamp}`)).toMatchObject({items: [{title: 'Mine'}], name: `R&D ${stamp}`})
 })
