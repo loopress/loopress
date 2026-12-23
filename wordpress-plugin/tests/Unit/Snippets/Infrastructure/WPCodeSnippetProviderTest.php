@@ -11,10 +11,13 @@ use Loopress\Snippets\Infrastructure\WPCodeSnippetProvider;
 use Loopress\Snippets\SnippetProviderRequestException;
 use Loopress\Snippets\UnsupportedLocationException;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
+use Loopress\Tests\Unit\FakesWordPressText;
 use WP_Post;
 
 class WPCodeSnippetProviderTest extends BrainMonkeyTestCase
 {
+    use FakesWordPressText;
+
     private WPCodeSnippetProvider $service;
 
     private int $cacheRebuilds = 0;
@@ -22,6 +25,7 @@ class WPCodeSnippetProviderTest extends BrainMonkeyTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->fakeWordPressText();
         $this->service       = new WPCodeSnippetProvider();
         $this->cacheRebuilds = 0;
 
@@ -120,7 +124,6 @@ class WPCodeSnippetProviderTest extends BrainMonkeyTestCase
         $this->stubExistingSnippet(6);
         $note = "Line <strong>one</strong>\nLine two, 100%25 \\ done";
         Functions\expect('wp_kses_post')->once()->with($note)->andReturnFirstArg();
-        Functions\when('wp_slash')->alias('addslashes');
 
         Functions\expect('update_post_meta')
             ->once()
@@ -323,6 +326,35 @@ class WPCodeSnippetProviderTest extends BrainMonkeyTestCase
         $this->assertSame(1, $this->cacheRebuilds);
     }
 
+    // ── what WordPress stores ────────────────────────────────────────────────
+
+    // wp_insert_post() and wp_update_post() unslash what they are given.
+    public function test_a_snippet_with_backslashes_reaches_wordpress_unchanged(): void
+    {
+        $code = 'preg_replace(\'/\d+\s/\', "\n", $s); // App\Models\User \\ end';
+        $this->stubExistingSnippet(6);
+        $stored = [];
+        $save   = static function (array $post) use (&$stored): int {
+            $stored[] = [self::unslash($post['post_title']), self::unslash($post['post_content'])];
+            return 6;
+        };
+        Functions\when('wp_insert_post')->alias($save);
+        Functions\when('wp_update_post')->alias($save);
+
+        $this->service->createSnippet(new SnippetData(name: 'Match \d', code: $code));
+        $this->service->updateSnippet(6, new SnippetData(name: 'Match \d', code: $code));
+
+        $this->assertSame([['Match \d', $code], ['Match \d', $code]], $stored);
+    }
+
+    public function test_tags_are_read_as_typed_not_html_encoded(): void
+    {
+        $this->stubExistingSnippet(6);
+        Functions\when('wp_get_post_terms')->alias(static fn(int $id, string $taxonomy): array => $taxonomy === 'wpcode_tags' ? ['R&amp;D'] : []);
+
+        $this->assertSame(['R&D'], $this->service->getSnippet(6)?->tags);
+    }
+
     // ── createSnippet error handling ─────────────────────────────────────────
     // Regression coverage for the bug where a failed wp_insert_post returned a
     // WP_Error that was cast to int 1, writing snippet meta onto post ID 1.
@@ -330,7 +362,6 @@ class WPCodeSnippetProviderTest extends BrainMonkeyTestCase
     public function test_create_snippet_throws_when_wp_insert_post_fails(): void
     {
         Functions\when('sanitize_text_field')->returnArg();
-        Functions\when('wp_unslash')->returnArg();
         Functions\when('wp_insert_post')->justReturn(new \WP_Error('db_insert_error', 'Could not insert post.'));
         Functions\when('is_wp_error')->alias(fn($thing): bool => $thing instanceof \WP_Error);
         Functions\expect('update_post_meta')->never();
@@ -460,6 +491,5 @@ class WPCodeSnippetProviderTest extends BrainMonkeyTestCase
         Functions\when('is_wp_error')->justReturn(false);
         Functions\when('sanitize_text_field')->returnArg();
         Functions\when('sanitize_key')->returnArg();
-        Functions\when('wp_unslash')->returnArg();
     }
 }
