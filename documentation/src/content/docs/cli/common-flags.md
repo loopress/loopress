@@ -63,6 +63,8 @@ lps snippet push --env production --yes
 
 See [CI/CD Integration](/ci/) for complete pipelines.
 
+In a terminal, pressing Ctrl+C at a prompt cancels the command: it prints `Aborted.`, writes nothing more, and exits with code 130, so a script can tell a cancel from a failure (exit 2). A cancel is not sent as a crash report.
+
 ## Error reporting
 
 Crash reporting is opt-in: nothing is sent until you say yes. The first time you run a command in an interactive terminal, the CLI asks once (the default is no) and remembers your answer. In a non-interactive shell or in CI it never asks, and sends nothing until you have opted in.

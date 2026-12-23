@@ -9,6 +9,7 @@ import {
   scrubEvent,
   SENTRY_DSN,
 } from '../adapters/cloud/sentry.js'
+import {isPromptCancel} from '../core/execute.js'
 
 // oclif has no `command_error` hook (checked @oclif/core@4.11.11's hooks.d.ts). `finally`
 // is the closest equivalent: it always runs at the end of the CLI lifecycle and carries
@@ -18,7 +19,8 @@ import {
 // It's a heavy module (@opentelemetry deps, import-in-the-middle instrumentation), so loading
 // it eagerly on every command would tax the common case where commands succeed.
 const hook: Hook.Finally = async function (options) {
-  if (!options.error) return
+  // A prompt closed with Ctrl+C is a cancel, not a crash (core/execute.ts prints it).
+  if (!options.error || isPromptCancel(options.error)) return
 
   if (!isTelemetryDisabled()) await report(this, options)
   // After the report, so Sentry still gets the whole chain. LPS_DEBUG=1 keeps it on screen too.
