@@ -323,3 +323,33 @@ test("refuses to prune a hook added on the site since this machine last pushed, 
 		for (const filename of [mine, teammate]) await restDelete(request, wp, `loopress/v1/hook-files/${filename}`);
 	}
 });
+
+// Renaming a hook file keeps its class: the batch prunes the old file and writes the new one.
+// The loader required the old file when the push's request booted, which must not read as the
+// class being declared by WordPress core or another plugin.
+test("renames a hook file without renaming its class", async ({ projectDir, request, runCli, wp }) => {
+	const stamp = Date.now();
+	const hooksDir = join(projectDir, "hooks");
+	mkdirSync(hooksDir, { recursive: true });
+	const before = `e2e-rename-old-${stamp}`;
+	const after = `e2e-rename-new-${stamp}`;
+	const content = `<?php\n\ndeclare(strict_types=1);\n\nfinal class E2eRename${stamp}\n{\n    public const VALUE = 1;\n}\n`;
+	writeFileSync(join(hooksDir, `${before}.php`), content);
+
+	try {
+		expect((await runCli(["hook", "push", "--overwrite"])).exitCode).toBe(0);
+		rmSync(join(hooksDir, `${before}.php`));
+		writeFileSync(join(hooksDir, `${after}.php`), content);
+
+		const renamed = await runCli(["hook", "push"]);
+		expect(renamed.exitCode, output(renamed)).toBe(0);
+		expect(renamed.stdout).toContain(`Pruned: ${before}`);
+		const onSite = ((await (await restGet(request, wp, "loopress/v1/hook-files")).json()) as Array<{ filename: string }>).map(
+			(hook) => hook.filename,
+		);
+		expect(onSite).toContain(after);
+		expect(onSite).not.toContain(before);
+	} finally {
+		for (const filename of [before, after]) await restDelete(request, wp, `loopress/v1/hook-files/${filename}`);
+	}
+});

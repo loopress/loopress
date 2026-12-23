@@ -526,11 +526,37 @@ abstract class AbstractFilesController
         $previousClasses = $previousContent !== null
             ? array_map('strtolower', ClassScanner::declaredClasses($previousContent))
             : [];
-        if (!in_array($normalizedClassName, $previousClasses, true) && class_exists($className, false)) {
+        if (
+            !in_array($normalizedClassName, $previousClasses, true)
+            && (!$staged || !$this->isDeclaredByLiveFile($normalizedClassName, $maxBytes))
+            && class_exists($className, false)
+        ) {
             return "Class {$className} is already declared by WordPress core or another plugin";
         }
 
         return null;
+    }
+
+    // In a batch, the loader required every live file of this directory when this request booted,
+    // so class_exists() is also true for a class declared by a file the batch renames or prunes.
+    // That is not a collision: the loop over the staged files already refused a class that a file
+    // the batch keeps still declares.
+    private function isDeclaredByLiveFile(string $normalizedClassName, int $maxBytes): bool
+    {
+        foreach ($this->directory()->listSlugs() as $slug) {
+            $size = $this->fileSizeOf($slug, false);
+            // The loader skips an oversized file, so it declared nothing.
+            $content = $size !== null && $size > $maxBytes ? null : $this->readFile($slug, false);
+            if ($content === null) {
+                continue;
+            }
+
+            if (in_array($normalizedClassName, array_map('strtolower', ClassScanner::declaredClasses($content)), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function readFile(string $slug, bool $staged): ?string

@@ -855,6 +855,44 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
         $this->assertSame(200, $response->status);
     }
 
+    public function test_push_batch_lets_a_renamed_file_keep_the_class_its_pruned_predecessor_declared(): void
+    {
+        // A rename: 'old-name' is pruned and 'new-name' declares the same class. The loader
+        // required 'old-name' when this request booted, so class_exists() is true (WP_Post stands
+        // in for it): that is the file the batch removes, not WordPress core or another plugin.
+        $content = "<?php\ndeclare(strict_types=1);\nfinal class WP_Post {}\n";
+        $staged  = ['old-name'];
+        $this->directory->method('stageDelete')->willReturnCallback(static function (string $slug) use (&$staged): void {
+            $staged = array_values(array_diff($staged, [$slug]));
+        });
+        $this->directory->method('listStagedSlugs')->willReturnCallback(static function () use (&$staged): array {
+            return $staged;
+        });
+        $this->directory->method('listSlugs')->willReturn(['old-name']);
+        $this->directory->method('read')->willReturnMap([['old-name', $content]]);
+        $this->directory->expects($this->once())->method('stageWrite')->with('new-name', $this->anything());
+        $this->directory->expects($this->once())->method('commitBatch');
+
+        $request  = RestRequest::with(['files' => [['content' => $content, 'filename' => 'new-name']], 'prune' => ['old-name']]);
+        $response = $this->controller->push_batch($request);
+
+        $this->assertSame(200, $response->status);
+    }
+
+    public function test_push_batch_still_refuses_a_loaded_class_no_live_file_declares(): void
+    {
+        $this->directory->method('listSlugs')->willReturn(['other']);
+        $this->directory->method('read')->willReturnMap([['other', "<?php\ndeclare(strict_types=1);\nfinal class Other {}\n"]]);
+        $this->directory->expects($this->once())->method('abortBatch');
+        $this->directory->expects($this->never())->method('commitBatch');
+
+        $request  = RestRequest::with(['files' => [['content' => "<?php\ndeclare(strict_types=1);\nfinal class WP_Post {}\n", 'filename' => 'hello']]]);
+        $response = $this->controller->push_batch($request);
+
+        $this->assertSame(400, $response->status);
+        $this->assertStringContainsString('WordPress core or another plugin', self::stringAt($response->data, 'error'));
+    }
+
     public function test_push_batch_stages_prune_deletions_and_commits_alongside_the_pushed_files(): void
     {
         $this->directory->expects($this->once())->method('stageWrite')->with('hello', $this->anything());
