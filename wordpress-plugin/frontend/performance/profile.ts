@@ -1,4 +1,4 @@
-// Reads the JSON Lines Shared\Profiler::record() writes, one object per slow, failed or sampled
+// Reads the JSON Lines Logs\RequestLog::record() writes, one object per slow, failed or sampled
 // request. Slow and failed ones are summed up per endpoint and per piece of the site's code;
 // sampled ones, a fair slice of all the traffic, give its volume and median time.
 
