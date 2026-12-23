@@ -76,6 +76,10 @@ lps telemetry disable   # Opt out, persists across all future commands
 
 Set `LOOPRESS_TELEMETRY_DISABLED=1` to override a persisted yes for a single run, useful in CI.
 
+## Update check
+
+Once a day, the CLI asks the npm registry (`registry.npmjs.org`, or the registry your npm configuration sets) for the latest `@loopress/cli` version, from a background process, and prints a notice on a later run when a newer one exists. The request names only the package, plus your auth token for that registry when your npm configuration has one, as npm itself does. Nothing goes to Loopress, and it does not depend on the crash reporting answer. Set `LPS_SKIP_NEW_VERSION_CHECK=true` to turn it off, in CI for example.
+
 ## Related
 
 - [Concepts](/concepts/)
