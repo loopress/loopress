@@ -55,7 +55,7 @@ describe('outsideEdits()', () => {
     const prunes = (id: string) => id !== 'excluded'
     const remote = state({added: 1, base: 1, edited: 2, kept: 1, unreadable: undefined})
     // `kept` is pruned as the baseline knew it, `excluded` is not pruned: neither is refused.
-    expect(outsideEdits(state({base: 1}), remote, state({base: 1, edited: 1, kept: 1}), {prunes})).toEqual(['added', 'edited'])
+    expect(outsideEdits(state({base: 1}), remote, state({base: 1, edited: 1, kept: 1}), {prunes})).toEqual(['added', 'edited', 'unreadable'])
     expect(outsideEdits(state({base: 1}), state({added: 1, excluded: 1}), state({base: 1}), {prunes})).toEqual(['added'])
   })
 

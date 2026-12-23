@@ -24,7 +24,7 @@ import {errorMessage, isRecord} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {guardProductionPush} from './guard-production-push.js'
-import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, splitUnchanged} from './push-plan.js'
+import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, siteOnlyPruned, splitUnchanged} from './push-plan.js'
 
 type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
 
@@ -700,7 +700,7 @@ export abstract class PushCommand extends LoopressCommand {
   // route or the field, or a failing request, cannot be checked: the push refuses (a dry run warns)
   // unless `--overwrite`. A site Loopress never pushed to (no entry, no last push) has nothing to
   // overwrite and passes.
-  private async guardFromPushLog(provider: ResourceStateProvider, dir: string, remote: ResourceState, writes?: (id: string) => boolean): Promise<void> {
+  private async guardFromPushLog(provider: ResourceStateProvider, dir: string, remote: ResourceState, {prunes, writes}: Pick<PushPlanInput, 'prunes' | 'writes'>): Promise<void> {
     if (!this.id) return
 
     const {entry, unreadable} = await this.readPushLog()
@@ -724,7 +724,8 @@ export abstract class PushCommand extends LoopressCommand {
       this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
     }
 
-    if (!pushLogOverwrites(local, remote, writes)) return
+    const pruned = siteOnlyPruned(local, remote, prunes)
+    if (pruned.length === 0 && !pushLogOverwrites(local, remote, writes)) return
 
     const pushedAt = entry.lastPush?.at
     const by = entry.lastPush?.appPassword
@@ -732,6 +733,7 @@ export abstract class PushCommand extends LoopressCommand {
     const since = details ? ` (${details})` : ''
     const message =
       `${provider.title} changed on ${this.siteConfig.url} since the last push${since}. ` +
+      (pruned.length > 0 ? `This push would delete: ${pruned.join(', ')}. ` : '') +
       `Run \`lps ${this.id.replace(/:push$/u, '').replaceAll(':', ' ')} pull\` to keep the change, or pass --overwrite.`
     if (this.dryRun) {
       this.warn(message)
@@ -785,7 +787,7 @@ export abstract class PushCommand extends LoopressCommand {
       since = `since the last push (${snapshot.createdAt})`
     } else {
       // Never pulled nor pushed from this machine, and no snapshot on the site: its push log tells.
-      await this.guardFromPushLog(provider, dir, remote, writes)
+      await this.guardFromPushLog(provider, dir, remote, {prunes, writes})
       return
     }
 

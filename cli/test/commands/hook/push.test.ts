@@ -417,7 +417,7 @@ describe('hook push', () => {
       await expect(cmd.run()).rejects.toThrow('Push failed, nothing was changed on https://acme.com: boom')
 
       // Read before the push only: no after-push read for a snapshot.
-      expect(get.mock.calls.map(([path]) => String(path))).toEqual(['loopress/v1/hook-files', 'loopress/v1/snapshots?resource=hook', 'loopress/v1/hook-files'])
+      expect(get.mock.calls.map(([path]) => String(path))).toEqual(['loopress/v1/hook-files', 'loopress/v1/snapshots?resource=hook'])
       expect(logs.warn).not.toHaveBeenCalledWith(expect.stringContaining('stopped partway'))
     })
 
@@ -475,6 +475,19 @@ describe('hook push', () => {
       expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({prune: ['stale']}))
       expect(result.pruned).toEqual(['stale'])
       expect(logs.log).toHaveBeenCalledWith('Pruned: stale')
+    })
+
+    // `stale` is on the site when the outside-edit check reads it, `late` lands right after.
+    it('does not prune a file added on the site after the outside-edit check read it', async () => {
+      writeFileSync(join(dir, 'hello.php'), validHook)
+      const {cmd, get, post} = make([dir])
+      ;(cmd as unknown as {yes: boolean}).yes = true
+      get.mockResolvedValue([{filename: 'late'}, {filename: 'stale'}]).mockResolvedValueOnce([{filename: 'stale'}])
+      post.mockResolvedValue({files: [{filename: 'hello'}], pruned: ['stale']})
+
+      await cmd.run()
+
+      expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({prune: ['stale']}))
     })
 
     function makeTyped(name: string, type: string) {

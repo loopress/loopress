@@ -87,10 +87,11 @@ export function splitUnchanged<T>(items: T[], id: (item: T) => string, changes: 
 //   that already brought the change into the local files is no reason to stop.
 // A site-only id counts only when this push deletes it (`prunes`): one added or edited on the site
 // since the baseline (a teammate's push from a checkout this one has not merged) would otherwise
-// be pruned unseen. Every other site-only id is left alone by the push. And only ids the site
-// still has with readable content: pushing over a deletion loses nothing, and a file the site
-// lists without its content (too large to send) can't be compared, so it would otherwise block
-// every push.
+// be pruned unseen. Every other site-only id is left alone by the push. An id this push writes
+// counts only while the site has readable content for it: pushing over a deletion loses nothing,
+// and a file the site lists without its content (too large to send) can't be compared, so it
+// would otherwise block every push. A pruned one needs no content: its deletion can't be undone,
+// so a name the baseline does not hold is enough.
 export function outsideEdits(
   local: ResourceState,
   remote: ResourceState,
@@ -100,11 +101,15 @@ export function outsideEdits(
   const overwritten = local
     .keys()
     .filter((id) => (writes?.(id) ?? true) && remote.get(id) !== undefined && !sameEntry(remote, baseline, id) && !sameEntry(local, remote, id))
-  // An empty local directory prunes nothing: the push refuses it first, naming the path.
-  const pruned = prunes && local.size > 0
-    ? remote.keys().filter((id) => !local.has(id) && prunes(id) && remote.get(id) !== undefined && !sameEntry(remote, baseline, id))
-    : []
+  const pruned = siteOnlyPruned(local, remote, prunes).filter((id) => !sameEntry(remote, baseline, id))
   return [...overwritten, ...pruned]
+}
+
+// The site-only ids a pruning push deletes. An empty local directory prunes nothing: the push
+// refuses it first, naming the path.
+export function siteOnlyPruned(local: ResourceState, remote: ResourceState, prunes: PushPlanInput['prunes']): string[] {
+  if (!prunes || local.size === 0) return []
+  return remote.keys().filter((id) => !local.has(id) && prunes(id)).toArray()
 }
 
 // The resource-level check for a machine with no baseline: the site's push log says the resource

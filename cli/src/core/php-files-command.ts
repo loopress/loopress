@@ -218,7 +218,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       // confirmation), but their removal itself happens inside the same atomic swap as the push
       // below, not as separate DELETE calls, so a mid-push failure can't remove server-side
       // files without also landing the new ones.
-      const pruneList = flags.prune ? await this.resolvePruneList(new Set(files.map((file) => file.filename)), path, files.length === 0) : []
+      const pruneList = flags.prune ? await this.resolvePruneList(new Set(files.map((file) => file.filename)), path, files.length === 0, beforeState) : []
 
       // Routes register under the namespace, so it goes first.
       const previousNamespace = spec.syncsNamespace ? await this.pushNamespace() : undefined
@@ -359,9 +359,11 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
     // routes. Only decides *which* filenames to prune; pushBatch() is what actually removes
     // them, atomically alongside the push. A file excluded from this environment
     // (loopress.json) is left alone, never pruned.
-    private async resolvePruneList(localFilenames: Set<string>, path: string, noLocalFile: boolean): Promise<string[]> {
-      const remote = await this.wp.get<Array<{filename: string}>>(spec.endpoint)
-      const orphans = remote.map((file) => file.filename).filter((name) => !localFilenames.has(name) && !isExcluded(join(path, `${name}.php`)))
+    // `seen` is the read the outside-edit check ran on: a file added on the site since then was not
+    // checked, so it is not pruned. A dry run has none and reads the site.
+    private async resolvePruneList(localFilenames: Set<string>, path: string, noLocalFile: boolean, seen: ResourceState | undefined): Promise<string[]> {
+      const remote = seen ? seen.keys().toArray() : (await this.wp.get<Array<{filename: string}>>(spec.endpoint)).map((file) => file.filename)
+      const orphans = remote.filter((name) => !localFilenames.has(name) && !isExcluded(join(path, `${name}.php`)))
 
       if (orphans.length === 0) return []
 

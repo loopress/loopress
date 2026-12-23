@@ -339,6 +339,13 @@ describe('PushCommand', () => {
       await expect(capture({local: [], prunes: () => true, remote})).resolves.toBeDefined()
     })
 
+    // Listed without its content (too large): no comparison, but its deletion can't be undone.
+    it('refuses to prune an unreadable file added on the site since the baseline', async () => {
+      await writeLastSeen(rootDir, 'snippet', 'test', {keys: ['1'], state: new Map([['1', {name: 'pulled'}]])})
+
+      await expect(capture({local: [['1', {name: 'pulled'}]], prunes: () => true, remote: [['1', {name: 'pulled'}], ['big', undefined]]})).rejects.toThrow(/overwrite: big\./u)
+    })
+
     it('prunes as before with no record of its own: a fresh checkout mirrors the project', async () => {
       await lastPushLeft([['1', {name: 'pushed'}]])
 
@@ -399,6 +406,17 @@ describe('PushCommand', () => {
       it('goes on when the push changes nothing', async () => {
         const {promise} = await ci({get: log(true), local: [['1', {name: 'same'}]], remote: [['1', {name: 'same'}]]})
         await expect(promise).resolves.toBeDefined()
+      })
+
+      it('refuses when the resource drifted and the push only prunes', async () => {
+        const cmd = make(false, SITE)
+        cmd.setRootDir(rootDir)
+        cmd.setId('snippet:push')
+        ;(cmd as unknown as {wpClient: unknown}).wpClient = {get: log(true)}
+        const same: Array<[string, unknown]> = [['1', {name: 'same'}]]
+        const provider = fakeProvider({local: async () => new Map(same), remote: async () => new Map([...same, ['added', {name: 'on site'}]])})
+
+        await expect(cmd.testCaptureBeforePushState(provider, rootDir, undefined, () => true)).rejects.toThrow(/This push would delete: added\..*--overwrite/u)
       })
 
       it('goes on without drift', async () => {
