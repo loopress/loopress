@@ -106,7 +106,9 @@ final class RequestLogTest extends BrainMonkeyTestCase
         self::assertSame(1, substr_count($log, "\n", strlen(ProfileLog::LOG_GUARD)));
         $line = substr($log, strlen(ProfileLog::LOG_GUARD));
         self::assertStringNotContainsString('<?', $line);
-        self::assertSame('/<?php ( <?= "x" ?>', json_decode($line, true)['route'] ?? null);
+        $record = json_decode($line, true);
+        self::assertIsArray($record);
+        self::assertSame('/<?php ( <?= "x" ?>', $record['route'] ?? null);
         unlink(ProfileLog::logPath());
         rmdir(dirname(ProfileLog::logPath()));
         rmdir(dirname(ProfileLog::logPath(), 2));
