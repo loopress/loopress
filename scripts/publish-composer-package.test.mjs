@@ -83,8 +83,8 @@ test('refuses an unknown package', () => {
 
 test('a changed attribute class needs a php-attributes changeset', () => {
   commit()
-  git('checkout', '--quiet', '-b', 'feature')
-  const check = () => run('node', ['scripts/check-attributes-changeset.mjs', 'main'])
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  const check = () => run('node', ['scripts/check-attributes-changeset.mjs'])
   check()
 
   appendFileSync(join(mono, 'wordpress-plugin/src/Hooks/Attribute/Cron.php'), '// x\n')

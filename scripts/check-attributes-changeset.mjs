@@ -1,16 +1,10 @@
 // Fails when the branch changes the attribute classes and adds no changeset for the Composer
-// package that ships them. Usage: node scripts/check-attributes-changeset.mjs <base ref>
+// package that ships them. Usage: node scripts/check-attributes-changeset.mjs
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 
-const base = process.argv[2]
-if (!/^[\w./-]+$/.test(base ?? '') || base.startsWith('-')) {
-  console.error('usage: check-attributes-changeset.mjs <base ref>')
-  process.exit(2)
-}
-
 const changed = (filter, ...paths) =>
-  execFileSync('git', ['diff', '--name-only', `--diff-filter=${filter}`, `${base}...HEAD`, '--', ...paths], {encoding: 'utf8'})
+  execFileSync('git', ['diff', '--name-only', `--diff-filter=${filter}`, 'origin/main...HEAD', '--', ...paths], {encoding: 'utf8'})
     .split('\n')
     .filter(Boolean)
 

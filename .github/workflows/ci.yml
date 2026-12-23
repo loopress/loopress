@@ -433,9 +433,7 @@ jobs:
       # complete while loopress/php-attributes keeps serving the old classes.
       - name: Changed attribute classes need a @loopress/php-attributes changeset
         if: github.event_name == 'pull_request'
-        env:
-          BASE: origin/${{ github.base_ref }}
-        run: node scripts/check-attributes-changeset.mjs "$BASE"
+        run: node scripts/check-attributes-changeset.mjs
 
   plugin-frontend:
     name: Plugin:Frontend (Vitest)
