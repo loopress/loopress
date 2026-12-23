@@ -174,6 +174,13 @@ export function isNotFoundError(error: unknown): boolean {
   return responseOf(causeOf(error)).statusCode === 404
 }
 
+// The site answered 4xx: it refused the request (validation, a stale revision, a missing right)
+// before acting on it. A 5xx, a timeout or a cut connection says nothing about what it applied.
+export function isClientError(error: unknown): boolean {
+  const status = responseOf(causeOf(error)).statusCode
+  return status !== undefined && status >= 400 && status < 500
+}
+
 // Authenticated but missing the capability the endpoint needs (e.g. `list_users`).
 export function isForbiddenError(error: unknown): boolean {
   return responseOf(causeOf(error)).statusCode === 403

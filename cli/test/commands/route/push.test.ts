@@ -280,7 +280,9 @@ describe('api push', () => {
     it('surfaces a 412 refusal (a stale revision) as a whole-batch failure, nothing changed', async () => {
       const {cmd, post} = makePushBatch()
       post.mockRejectedValueOnce(
-        new Error('Request failed (412) on .../api-files/batch: "hello.php" changed on WordPress since it was last read.'),
+        new Error('Request failed (412) on .../api-files/batch: "hello.php" changed on WordPress since it was last read.', {
+          cause: {response: {statusCode: 412}},
+        }),
       )
       const beforeState: ResourceState = new Map([['hello', 'old content']])
 
