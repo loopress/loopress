@@ -73,20 +73,24 @@ final class FileWriter
     // elsewhere in the file (a string, a heredoc) is the developer's own and stays.
     public static function stripGuard(string $code): string
     {
+        $offset = self::guardOffset($code);
+
+        return $offset === null ? $code : substr_replace($code, '', $offset, strlen(self::GUARD));
+    }
+
+    // Where withGuard() put the guard in $code, or null when it is not there.
+    private static function guardOffset(string $code): ?int
+    {
         if (preg_match(self::DECLARE_PATTERN, $code, $matches, PREG_OFFSET_CAPTURE) !== 1) {
-            return $code;
+            return null;
         }
 
         try {
             $insertAt = self::insertionPointAfter($code, $matches[0][1] + strlen($matches[0][0]));
         } catch (\InvalidArgumentException) {
-            return $code;
+            return null;
         }
 
-        if (substr($code, $insertAt, strlen(self::GUARD)) !== self::GUARD) {
-            return $code;
-        }
-
-        return substr_replace($code, '', $insertAt, strlen(self::GUARD));
+        return substr($code, $insertAt, strlen(self::GUARD)) === self::GUARD ? $insertAt : null;
     }
 }
