@@ -1116,7 +1116,7 @@ exports[`command metadata > dev.ts 1`] = `
   "description": "Watch project files and push changes to the local site",
   "examples": [
     "$ lps dev",
-    "$ lps dev --only=snippet,api",
+    "$ lps dev --only=snippet,route",
     "$ lps dev --skip=plugin",
   ],
   "flags": {

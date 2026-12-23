@@ -1396,7 +1396,7 @@ DESCRIPTION
 EXAMPLES
   $ lps dev
 
-  $ lps dev --only=snippet,api
+  $ lps dev --only=snippet,route
 
   $ lps dev --skip=plugin
 ```
