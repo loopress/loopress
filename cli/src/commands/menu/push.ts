@@ -221,8 +221,12 @@ export default class Push extends PushCommand {
   // `--overwrite` skips it, like the outside-change check it extends.
   private refuseChangedDuringPush(slug: string, current: Menu | undefined): void {
     if (this.overwrite || this.beforeState === undefined) return
+    const before = this.beforeState.get(`menu/${slug}`)
+    // An entry is a menu object, or absent: anything else is no state to compare with, the
+    // revision precondition alone guards that write.
+    if (before !== undefined && !isRecord(before)) return
     const now = current === undefined ? undefined : canonicalMenu(current)
-    if (isDeepStrictEqual(now, this.beforeState.get(`menu/${slug}`))) return
+    if (isDeepStrictEqual(now, before)) return
     throw new Error(`menu "${slug}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only menu\`, then push again.`)
   }
 }
