@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -241,6 +242,20 @@ describe('hook push', () => {
       expect(result).toEqual({pruned: [], pushed: ['hello'], status: 'success'})
     })
 
+    it('stops before any write when a file is not UTF-8, so its copy on the site is not pruned', async () => {
+      writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
+      writeFileSync(join(dir, 'latin1.php'), Buffer.from('<?php // caf\u{E9}\n', 'latin1'))
+      const {cmd, get, post} = make([dir])
+      get.mockResolvedValue([{content: '<?php', filename: 'latin1'}])
+      // Not production: the prune needs no confirmation.
+      cmd.setup({rootDir: dir}, makeEnv('local', 'https://acme.test'))
+      Object.assign(cmd, {overwrite: true})
+
+      await expect(cmd.run()).rejects.toThrow()
+
+      expect(post).not.toHaveBeenCalled()
+    })
+
     it('prints what the site warns about a file, and returns it', async () => {
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
       const {cmd, logs, post} = make([dir])
@@ -375,19 +390,29 @@ describe('hook push', () => {
       expect(post).not.toHaveBeenCalled()
     })
 
-    it('errors, nothing changed, when the batch request itself fails', async () => {
+    it('errors, nothing changed, when the site refuses the batch (4xx)', async () => {
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
       const {cmd, post} = make([dir])
-      post.mockRejectedValue(new Error('boom'))
+      post.mockRejectedValue(new Error('boom', {cause: {response: {statusCode: 400}}}))
 
       await expect(cmd.run()).rejects.toThrow('Push failed, nothing was changed on https://acme.com: boom')
+    })
+
+    it('does not claim nothing changed when the batch fails without a refusal (a 500, a cut connection)', async () => {
+      writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
+      const {cmd, post} = make([dir])
+      post.mockRejectedValue(new Error('boom', {cause: {response: {statusCode: 500}}}))
+
+      await expect(cmd.run()).rejects.toThrow(
+        'Push failed on https://acme.com, and the site may have applied it before failing (check with `lps hook diff`): boom',
+      )
     })
 
     it('saves no snapshot and reports no partial push when the site refuses the batch', async () => {
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
       const {cmd, get, logs, post} = make([dir])
       get.mockResolvedValue([])
-      post.mockRejectedValue(new Error('boom'))
+      post.mockRejectedValue(new Error('boom', {cause: {response: {statusCode: 409}}}))
 
       await expect(cmd.run()).rejects.toThrow('Push failed, nothing was changed on https://acme.com: boom')
 

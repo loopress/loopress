@@ -198,6 +198,46 @@ test("pushes a valid hook that runs on the site, then pulls it back identically"
 	expect(readFileSync(join(hooksDir, `${slug}.php`), "utf8")).toBe(source);
 });
 
+// The plugin adds an ABSPATH guard to every file it writes and strips it on the way back. The
+// same text inside the developer's own string must survive the pull, or the file no longer parses.
+test("pulls back a hook whose own string holds the guard text, byte for byte", async ({ projectDir, runCli }) => {
+	const stamp = Date.now();
+	const slug = `e2e-guard-text-${stamp}`;
+	const hooksDir = join(projectDir, "hooks");
+	const source = [
+		"<?php",
+		"",
+		"declare(strict_types=1);",
+		"",
+		"use Loopress\\Hooks\\Attribute\\Action;",
+		"",
+		`final class E2eGuardText${stamp}`,
+		"{",
+		"    public const SNIPPET = <<<'PHP'",
+		"if (!defined('ABSPATH')) {",
+		"    exit;",
+		"}",
+		"PHP;",
+		"",
+		"    #[Action('init')]",
+		"    public function run(): void",
+		"    {",
+		"    }",
+		"}",
+		"",
+	].join("\n");
+	mkdirSync(hooksDir, { recursive: true });
+	writeFileSync(join(hooksDir, `${slug}.php`), source);
+
+	const pushResult = await runCli(["hook", "push"]);
+	expect(pushResult.exitCode, pushResult.stderr).toBe(0);
+
+	rmSync(join(hooksDir, `${slug}.php`));
+	const pullResult = await runCli(["hook", "pull"]);
+	expect(pullResult.exitCode, pullResult.stderr).toBe(0);
+	expect(readFileSync(join(hooksDir, `${slug}.php`), "utf8")).toBe(source);
+});
+
 test("warns about a security hook without onError: 'throw', on a dry run and on a push, and not with it", async ({
 	projectDir,
 	runCli,

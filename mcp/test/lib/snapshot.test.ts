@@ -156,6 +156,18 @@ describe('writeBack', () => {
     removeSnapshot(edited)
   })
 
+  it('keeps the original when its new name is already taken in the project', async () => {
+    const snap = await createSnapshot(source)
+    await rename(join(snap, 'snippets', 'demo.php'), join(snap, 'snippets', '7-demo.php'))
+    await writeFile(join(source, 'snippets', '7-demo.php'), '<?php echo "other";')
+
+    const result = await writeBack(snap)
+
+    expect(result.conflicts).toEqual([join('snippets', '7-demo.php'), join('snippets', 'demo.php')])
+    await expect(readFile(join(source, 'snippets', 'demo.php'), 'utf8')).resolves.toBeDefined()
+    removeSnapshot(snap)
+  })
+
   it('never overwrites a file the user edited since the preview', async () => {
     const snap = await createSnapshot(source)
     await writeFile(join(snap, 'snippets', 'demo.php'), '<?php echo "from command";')

@@ -159,10 +159,10 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
   }
 
   const result = await runLps(consumed.args, {...options, cwd: consumed.snapshotDir})
-  if (!result.ok) {
-    removeSnapshot(consumed.snapshotDir)
-    return {error: result.error, status: 'error'}
-  }
+  // A run that fails partway may still have written to the site, and then saved its rollback
+  // snapshot and baseline under .loopress/ in the copy: bring them back like on success, or the
+  // items it did write could not be rolled back from the project.
+  if (!result.ok) return {error: result.error, status: 'error', ...(await copyBack(consumed.snapshotDir))}
 
   return {result: result.data, status: 'applied', ...(await copyBack(consumed.snapshotDir))}
 }
@@ -171,8 +171,10 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
 async function copyBack(snapshotDir: string): Promise<Partial<MutatingToolResult>> {
   try {
     const {conflicts} = await writeBack(snapshotDir)
+    // Keep the snapshot on a conflict: it holds the output that did not reach the project.
+    if (conflicts.length > 0) return {writebackConflicts: conflicts, writebackSnapshot: snapshotDir}
     removeSnapshot(snapshotDir)
-    return conflicts.length > 0 ? {writebackConflicts: conflicts} : {}
+    return {}
   } catch (error) {
     // Keep the snapshot when the copy back failed: it holds the output not yet in the project.
     return {writebackError: error instanceof Error ? error.message : String(error), writebackSnapshot: snapshotDir}

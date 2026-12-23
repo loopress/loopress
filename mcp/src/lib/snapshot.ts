@@ -193,7 +193,10 @@ async function removeDeleted(origin: Origin, now: Map<string, string>, result: W
     const target = join(origin.source, path)
     const current = await hashFile(target)
     if (current === undefined) continue
-    if (current !== before) {
+    // A conflict on a new file of the same folder may be this file's new name: deleting it would
+    // leave the project with neither.
+    const renameRefused = result.conflicts.some((conflict) => !origin.baseline.has(conflict) && dirname(conflict) === dirname(path))
+    if (current !== before || renameRefused) {
       result.conflicts.push(path)
       continue
     }

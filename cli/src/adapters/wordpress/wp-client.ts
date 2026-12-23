@@ -138,8 +138,18 @@ export class WpClient {
       const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
         this.client(path, {json, method, timeout: {request: timeoutMs}}),
       )
-      return parseResponseBody<T>(response.body)
+      const body = parseResponseBody<T>(response.body)
+      const refusal = wpErrorInSuccess(body)
+      if (refusal !== undefined) {
+        throw new WpErrorBodyError(
+          `Request failed on ${this.siteUrl}/wp-json/${path}: the site answered ${response.statusCode} with an error: ${refusal.message}`,
+          {status: refusal.status},
+        )
+      }
+
+      return body
     } catch (error) {
+      if (error instanceof WpErrorBodyError) throw error
       throw new Error(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs), {cause: error})
     }
   }
@@ -149,12 +159,43 @@ type RequestOptions = {
   timeoutMs?: number
 }
 
+class WpErrorBodyError extends Error {
+  override name = 'WpErrorBodyError'
+
+  // `status`: the body's `data.status`, not the HTTP one. Not exposed as `cause.response`: a 4xx
+  // there reads as "nothing was written", which a 200 answer does not prove.
+  readonly status: number
+
+  constructor(message: string, options: ErrorOptions & {status: number}) {
+    super(message, options)
+    this.status = options.status
+  }
+}
+
+// A 2xx whose body is a serialized WP_Error (`{code, message, data: {status: 4xx|5xx}}`): a
+// security or cache plugin, or a filter on `rest_pre_dispatch`, answered in place of the route.
+// Taken as data, a write that never happened reads as done (and a create's missing id renames
+// the local file to `NaN-...`). Returns the error, or undefined for a real answer.
+function wpErrorInSuccess(body: unknown): undefined | {message: string; status: number} {
+  if (!isRecord(body) || typeof body.code !== 'string' || typeof body.message !== 'string') return undefined
+  const status = isRecord(body.data) ? body.data.status : undefined
+  return typeof status === 'number' && status >= 400 ? {message: `${body.message} (${body.code}, ${status})`, status} : undefined
+}
+
 export function isNotFoundError(error: unknown): boolean {
   return responseOf(causeOf(error)).statusCode === 404
 }
 
+// The site answered 4xx: it refused the request (validation, a stale revision, a missing right)
+// before acting on it. A 5xx, a timeout or a cut connection says nothing about what it applied.
+export function isClientError(error: unknown): boolean {
+  const status = responseOf(causeOf(error)).statusCode
+  return status !== undefined && status >= 400 && status < 500
+}
+
 // Authenticated but missing the capability the endpoint needs (e.g. `list_users`).
 export function isForbiddenError(error: unknown): boolean {
+  if (error instanceof WpErrorBodyError) return error.status === 403
   return responseOf(causeOf(error)).statusCode === 403
 }
 

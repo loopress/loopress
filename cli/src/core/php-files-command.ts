@@ -11,7 +11,7 @@ import {loadFiles as loadDirectoryFiles} from '../adapters/files/load-files.js'
 import {serializeLocalConfig, writeLocalConfig} from '../adapters/files/loopress-config.js'
 import {resolveResourceDir, RESOURCE_DIR_DEFAULTS} from '../adapters/files/resource-dirs.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
-import {isApplicative404} from '../adapters/wordpress/wp-client.js'
+import {isApplicative404, isClientError} from '../adapters/wordpress/wp-client.js'
 import {apiNamespaceProblem, localApiNamespace, writtenNamespace} from '../resources/api-namespace.js'
 import {phpFileProblems, type PhpFilesResource} from '../resources/php-files/spec.js'
 import {errorMessage} from '../utils/narrow.js'
@@ -188,6 +188,8 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       const files = await this.loadFiles(path)
       this.log(`Found ${pluralize(files.length, spec.noun)} to push`)
+      // A file left out here is not absent: going on would prune its copy on the site.
+      this.failOnLeftOutFiles()
 
       // Local, network-free checks only (filename shape, the declare(strict_types=1) guard):
       // catches a bad file before anything is staged on WordPress, same as before #236. The
@@ -294,7 +296,13 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       try {
         result = await this.wp.post<BatchPushResult>(`${spec.endpoint}/batch`, body)
       } catch (error) {
-        this.error(`Push failed, nothing was changed on ${this.siteConfig.url}: ${errorMessage(error)}`)
+        // A 4xx is the site refusing the batch before it touches a file. Anything else (a 5xx, a
+        // timeout, a cut connection) can come after the swap: say so instead of "nothing changed".
+        this.error(
+          isClientError(error)
+            ? `Push failed, nothing was changed on ${this.siteConfig.url}: ${errorMessage(error)}`
+            : `Push failed on ${this.siteConfig.url}, and the site may have applied it before failing (check with \`lps ${spec.cliName} diff\`): ${errorMessage(error)}`,
+        )
       }
 
       const warnings: string[] = []

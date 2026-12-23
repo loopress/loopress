@@ -553,13 +553,17 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     try {
-      const afterState = await provider.remote(
-        this.wp,
-        (message) => {
-          this.warnProvider(message)
-        },
-        dir,
-      )
+      const readAfter = async () =>
+        provider.remote(
+          this.wp,
+          (message) => {
+            this.warnProvider(message)
+          },
+          dir,
+        )
+      // Read twice before giving up: the writes have landed, and without this read the push keeps
+      // no rollback point and no baseline (the next push would call its own writes an outside change).
+      const afterState = await readAfter().catch(async () => readAfter())
       for (const id of omitted) {
         const before = beforeState.get(id)
         // Absent before (an item created on the site during the push, then refused): absent after.

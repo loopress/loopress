@@ -85,6 +85,20 @@ class FileWriterTest extends TestCase
         $this->assertSame($original, $roundTripped);
     }
 
+    public function test_stripGuard_keeps_the_guard_text_the_file_itself_holds(): void
+    {
+        $original = "<?php\n\ndeclare(strict_types=1);\n\nclass GuardText\n{\n    public const T = <<<'X'\nabc\nif (!defined('ABSPATH')) {\n    exit;\n}\nX;\n}\n";
+
+        $this->assertSame($original, FileWriter::stripGuard(FileWriter::withGuard($original)));
+    }
+
+    public function test_stripGuard_removes_the_guard_after_a_namespace_declaration(): void
+    {
+        $original = "<?php\n\ndeclare(strict_types=1);\n\nnamespace Acme\\Hooks;\n\nfinal class Hello\n{\n}\n";
+
+        $this->assertSame($original, FileWriter::stripGuard(FileWriter::withGuard($original)));
+    }
+
     public function test_stripGuard_is_a_no_op_on_content_without_a_guard(): void
     {
         $code = "<?php\ndeclare(strict_types=1);\nfinal class Hello {}\n";

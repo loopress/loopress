@@ -29,7 +29,7 @@ export async function loadFiles<T>(
   const results = await Promise.all(
     filePaths.map(async (filePath) => {
       try {
-        return {item: options.parse(await readFile(filePath, 'utf8'), filePath)}
+        return {item: options.parse(decodeUtf8(await readFile(filePath)), filePath)}
       } catch (error) {
         return {skip: `Skipping "${filePath}": ${errorMessage(error)}`}
       }
@@ -44,4 +44,17 @@ export async function loadFiles<T>(
   }
 
   return items
+}
+
+// Fatal on an invalid byte: read with 'utf8', a latin1 `\xe9` became U+FFFD in what was pushed,
+// and `diff` compared the same lossy text on both sides, so the change went unseen. ignoreBOM
+// keeps a byte order mark in the text, as 'utf8' did.
+const UTF8 = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true})
+
+function decodeUtf8(bytes: Uint8Array): string {
+  try {
+    return UTF8.decode(bytes)
+  } catch {
+    throw new Error('not valid UTF-8, save it as UTF-8 and push again')
+  }
 }

@@ -1,5 +1,4 @@
 import {Args, Flags} from '@oclif/core'
-import {writeFile} from 'node:fs/promises'
 import {basename, dirname, join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 
@@ -26,6 +25,7 @@ import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
 import {toSlug} from '../../utils/to-slug.js'
+import {writeFileAtomic} from '../../utils/write-file-atomic.js'
 
 type FormFile = {data: Record<string, unknown>; filePath: string}
 
@@ -186,7 +186,7 @@ export default class Push extends PushCommand {
       // claims its id holds a stale one (the id did not exist before this push), so it is created too.
       if (created && canonicalId !== null) this.releaseClaimsOn(canonicalId, filePath)
       // The id is read from the file, not its name: without it the next push creates the form again.
-      if (created && canonicalId !== null) await writeFile(filePath, JSON.stringify({...data, id: canonicalId}, null, 2) + '\n')
+      if (created && canonicalId !== null) await writeFileAtomic(filePath, JSON.stringify({...data, id: canonicalId}, null, 2) + '\n')
       if (canonicalId !== null) await this.ensureCanonicalFilename(filePath, canonicalId, title)
 
       if (task) task.output = `Pushed: ${title}`
