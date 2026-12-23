@@ -730,6 +730,21 @@ describe('PushCommand', () => {
       expect((await readLastSeen(rootDir, 'snippet', 'test'))?.keys).toEqual(new Set(['1']))
     })
 
+    // A cut connection or a broken body on the read after the writes must not cost the rollback point.
+    it('writeAfterPushSnapshot reads the site again when the first read after the push fails', async () => {
+      const cmd = makeWithClient(false, SITE)
+      vi.spyOn(cmd, 'warn').mockImplementation((input) => input)
+      const before = new Map([['1', {name: 'old'}]])
+      const after = new Map([['1', {name: 'new'}]])
+      const remote = vi.fn<() => Promise<Map<string, unknown>>>().mockRejectedValueOnce(new Error('socket hang up')).mockResolvedValue(after)
+
+      await cmd.testWriteAfterPushSnapshot(fakeProvider({remote}), rootDir, before)
+
+      expect(remote).toHaveBeenCalledTimes(2)
+      expect(await listSnapshots(rootDir, 'snippet', 'test')).toHaveLength(1)
+      expect((await readLastSeen(rootDir, 'snippet', 'test'))?.keys).toEqual(new Set(['1']))
+    })
+
     it('skipUnchanged leaves out what the site already holds, counting it in one line', async () => {
       const cmd = makeWithClient(false, SITE)
       const log = vi.spyOn(cmd, 'log').mockImplementation(() => {})
