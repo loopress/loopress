@@ -13,7 +13,8 @@ import {listSnapshots, readSnapshot, type Snapshot, type SnapshotSummary, stateT
 const ROUTE = 'loopress/v1/snapshots'
 const NOT_FOUND = 'Snapshot not found'
 
-const RECORD = z.record(z.string(), z.unknown())
+// PHP encodes an empty array as `[]`: the state before a first push, or after the last removal.
+const RECORD = z.preprocess((value) => (Array.isArray(value) && value.length === 0 ? {} : value), z.record(z.string(), z.unknown()))
 
 const SITE_SNAPSHOT = z.object({
   after: RECORD,
