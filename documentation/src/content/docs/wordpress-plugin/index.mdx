@@ -191,6 +191,8 @@ It times the code Loopress runs, not every PHP function: it tells you which rout
 define( 'LOOPRESS_PROFILE', 200 ); // log requests slower than 200 ms, 0 logs every request
 ```
 
+The value is a number of milliseconds, 0 or more. Anything else leaves profiling off: `false`, `true` (it names no threshold), a negative number or a word. The **Performance** tab says when profiling is off.
+
 A request gets a line when it is **slow** (over the threshold), **failed** (status 500 or more), or **sampled**: one request in ten by default, slow or not, to show the whole traffic and what a typical request costs. Change the share, or turn sampling off, under **Settings → Profiling** or with the gear of the traffic section in the **Performance** tab.
 
 Slow and failed requests go to `wp-content/loopress/logs/profile.php`, sampled ones to `profile-sample.php` (a request that is both is in both), so the sample never pushes the slow ones out. Nothing goes to the database: profiling matters most when the database is the bottleneck. Each file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and is capped: past about 5 MB it becomes `profile.1.php` (or `profile-sample.1.php`) and a new one starts, so all four take about 20 MB at most. If PHP can't rename a full file, it stops writing to it. Requests running at the same time write whole lines, never mixed.

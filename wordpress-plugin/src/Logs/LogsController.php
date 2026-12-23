@@ -130,7 +130,7 @@ final class LogsController
             ),
             'source'  => $source,
             'lines'   => $source === null ? [] : $this->lines($sources[$source]),
-            'profiling' => defined('LOOPRESS_PROFILE'),
+            'profiling' => RequestLog::thresholdMs() !== null,
             'debug'     => $this->debug(),
         ], 200);
     }

@@ -36,6 +36,40 @@ final class RequestLogTest extends BrainMonkeyTestCase
         parent::tearDown();
     }
 
+    /** @return iterable<string, array{mixed, float|null}> */
+    public static function thresholds(): iterable
+    {
+        yield 'a number of ms' => [200, 200.0];
+        yield 'zero logs every request' => [0, 0.0];
+        yield 'a float' => [12.5, 12.5];
+        yield 'a numeric string' => ['150', 150.0];
+        yield 'false turns it off' => [false, null];
+        yield 'true names no threshold' => [true, null];
+        yield 'null' => [null, null];
+        yield 'a negative number' => [-1, null];
+        yield 'a word' => ['yes', null];
+        yield 'an empty string' => ['', null];
+        yield 'infinity' => [INF, null];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('thresholds')]
+    public function testOnlyANumberOfZeroOrMoreTurnsProfilingOn(mixed $value, ?float $expected): void
+    {
+        self::assertSame($expected, RequestLog::threshold($value));
+    }
+
+    // Its own process: a constant can't be undefined for the next test.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testLoopressProfileFalseLogsNothing(): void
+    {
+        define('LOOPRESS_PROFILE', false);
+        RequestLog::boot();
+
+        self::assertFalse(has_action('shutdown', [RequestLog::class, 'logRequest']));
+        self::assertNull(RequestLog::thresholdMs());
+    }
+
     public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
     {
         Functions\when('wp_doing_cron')->justReturn(false);

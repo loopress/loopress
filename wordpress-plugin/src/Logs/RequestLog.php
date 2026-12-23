@@ -8,7 +8,7 @@ use Loopress\Shared\AutoloadedOptions;
 use Loopress\Shared\Profiler;
 
 /**
- * One line per request worth a look, once LOOPRESS_PROFILE is defined: slow (over LOOPRESS_PROFILE
+ * One line per request worth a look, once LOOPRESS_PROFILE is a number of ms (thresholdMs()): slow (over LOOPRESS_PROFILE
  * ms), failed (status 500 or more), or drawn at random (the SAMPLE_OPTION share, one in ten by
  * default: a fair picture of all the traffic, not only its slow end). The line says which of the
  * three. Covers cron, admin-ajax and pages, which no Server-Timing header can.
@@ -38,7 +38,7 @@ final class RequestLog
             self::SAMPLE_OPTION      => self::DEFAULT_SAMPLE_RATE,
             SqlQueries::DEBUG_OPTION => 0,
         ]);
-        if (!defined('LOOPRESS_PROFILE')) {
+        if (self::thresholdMs() === null) {
             return;
         }
 
@@ -114,7 +114,7 @@ final class RequestLog
     {
         $elapsed    = Profiler::elapsedMs();
         $sampleRate = self::sampleRate();
-        $reasons    = self::reasons($elapsed, self::number('LOOPRESS_PROFILE'), $sampleRate, random_int(0, 999_999) / 1_000_000);
+        $reasons    = self::reasons($elapsed, self::thresholdMs() ?? INF, $sampleRate, random_int(0, 999_999) / 1_000_000);
         if ($reasons === []) {
             return;
         }
@@ -249,11 +249,19 @@ final class RequestLog
         };
     }
 
-    private static function number(string $constant): float
+    /**
+     * LOOPRESS_PROFILE in ms, null when profiling is off: undefined, or anything but a number of
+     * 0 or more. `false` turns it off rather than log every request, and `true` names no
+     * threshold, so it is off too.
+     */
+    public static function thresholdMs(): ?float
     {
-        $value = defined($constant) ? constant($constant) : 0;
+        return self::threshold(defined('LOOPRESS_PROFILE') ? constant('LOOPRESS_PROFILE') : null);
+    }
 
-        return is_numeric($value) ? (float) $value : 0.0;
+    public static function threshold(mixed $value): ?float
+    {
+        return (is_int($value) || is_float($value) || is_string($value)) && is_numeric($value) && (float) $value >= 0 && is_finite((float) $value) ? (float) $value : null;
     }
 
     private static function round(float $value): float
