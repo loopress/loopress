@@ -349,5 +349,6 @@ test('a first push protects the site and rolls back from a checkout that never p
   expect(((await remote.json()) as {value: unknown}).value).toBe('edited on WordPress')
 
   const rollback = await runCli(['option', 'rollback', '--yes', '--overwrite'])
+  expect(rollback.exitCode, output(rollback)).toBe(0)
   expect(output(rollback)).not.toContain('No snapshots found')
 })
