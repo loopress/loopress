@@ -19,9 +19,9 @@ CI fails on things a quick local check misses, so a `wordpress-plugin` change ru
 
 ## Changesets
 
-`@loopress/wordpress-plugin` is CalVer, `YYYY.minor.patch`: the first number is the year, then `minor` for a feature and `patch` for a fix, never `major`. `@loopress/cli` and `@loopress/mcp` (one fixed group) follow plain semver. `website` and `documentation` take no changeset.
+`@loopress/wordpress-plugin` is CalVer, `YYYY.minor.patch`: the first number is the year, then `minor` for a feature and `patch` for a fix. `major` moves to the next year: only once a year, for the first release of January, which raises the minimum PHP version. Do not merge "Version Packages" with it before January. `@loopress/cli` and `@loopress/mcp` (one fixed group) follow plain semver. `website` and `documentation` take no changeset.
 
-`@loopress/coding-standard` and `@loopress/php-attributes` are Composer packages in one fixed group with the plugin: same CalVer version, released together, so never `major` either. Their `package.json` only exists for changesets, `release.yml` pushes each new version to the package's own generated repository, which Packagist reads (`scripts/publish-composer-package.mjs`). The attribute classes stay in `wordpress-plugin/src/*/Attribute/`, `php-attributes/src/` links to them. Changing one: name `@loopress/php-attributes` in the changeset too, for its changelog.
+`@loopress/coding-standard` and `@loopress/php-attributes` are Composer packages in one fixed group with the plugin: same CalVer version, released together. Their `package.json` only exists for changesets, `release.yml` pushes each new version to the package's own generated repository, which Packagist reads (`scripts/publish-composer-package.mjs`). The attribute classes stay in `wordpress-plugin/src/*/Attribute/`, `php-attributes/src/` links to them. Changing one: name `@loopress/php-attributes` in the changeset too, for its changelog.
 
 ## Compatibility
 
