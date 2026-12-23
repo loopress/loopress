@@ -40,7 +40,7 @@ final class RequestLog
         ]);
         // WP-CLI sets REQUEST_METHOD to GET: its commands would be logged as pages, and the log
         // folder it creates, often as root, is one PHP can no longer write to.
-        if (self::thresholdMs() === null || (defined('WP_CLI') && WP_CLI)) {
+        if (self::thresholdMs() === null || (defined('WP_CLI') && WP_CLI === true)) {
             return;
         }
 

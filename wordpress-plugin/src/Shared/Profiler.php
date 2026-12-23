@@ -286,13 +286,13 @@ final class Profiler
      * $wpdb->queries, which WordPress declares with no default: null until a first query is saved,
      * and a db.php drop-in may never fill it.
      *
-     * @return list<array{0: string, 1: float, 2: string}>
+     * @return list<array{0: string, 1: float, 2: string, 3: float, 4: array<array-key, mixed>}>
      */
     public static function savedQueries(): array
     {
         /** @var \wpdb|null $wpdb */
         global $wpdb;
-        $queries = $wpdb?->queries ?? null;
+        $queries = $wpdb->queries ?? null;
 
         return is_array($queries) ? array_values($queries) : [];
     }
