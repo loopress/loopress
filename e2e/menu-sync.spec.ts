@@ -386,3 +386,22 @@ test('a location pointing at a menu that does not exist answers a 4xx naming the
   expect(response.status()).toBeLessThan(500)
   expect(JSON.stringify(await response.json())).toContain(missing)
 })
+
+test('a custom item written with "object": "custom" and no objectSlug pushes once, then reads as unchanged', async ({projectDir, runCli}) => {
+  const slug = `e2e-menu-custom-object-${Date.now()}`
+  const dir = join(projectDir, 'menus')
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(
+    join(dir, `${slug}.json`),
+    menuFile(slug, 'E2E Custom Object Menu', [
+      {children: [], classes: [], description: '', object: 'custom', target: '', title: 'Docs', type: 'custom', url: '/docs', xfn: ''},
+    ]),
+  )
+
+  const first = await runCli(['menu', 'push'])
+  expect(first.exitCode, first.stdout + first.stderr).toBe(0)
+
+  const second = await runCli(['menu', 'push'])
+  expect(second.exitCode, second.stdout + second.stderr).toBe(0)
+  expect(second.stdout).toContain('menus: 1 unchanged')
+})
