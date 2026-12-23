@@ -153,6 +153,27 @@ describe('WpClient', () => {
     await expect(client.post('loopress/v1/composer/sync', {})).resolves.toBeUndefined()
   })
 
+  it('refuses a 200 whose body is a WordPress error, instead of taking it as the answer', async () => {
+    const {client} = await serve((_req, res) => {
+      res.writeHead(200, {'Content-Type': 'application/json'})
+      res.end(JSON.stringify({code: 'qa_fault', data: {status: 500}, message: 'Injected error body'}))
+    })
+
+    await expect(client.put('loopress/v1/options/blogname', {value: 'x'})).rejects.toThrow(
+      /answered 200 with an error: Injected error body \(qa_fault, 500\)/u,
+    )
+  })
+
+  it('keeps a 200 body that only looks like an error (no 4xx or 5xx status)', async () => {
+    const body = {code: 'abc', data: {status: 200}, message: 'a value'}
+    const {client} = await serve((_req, res) => {
+      res.writeHead(200, {'Content-Type': 'application/json'})
+      res.end(JSON.stringify(body))
+    })
+
+    await expect(client.get('loopress/v1/options/blogname')).resolves.toEqual(body)
+  })
+
   it('applies a per-request timeout when one is passed', async () => {
     const {client} = await serve(() => {
       // accept the request, never respond
