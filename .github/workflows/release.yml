@@ -159,3 +159,43 @@ jobs:
             wordpress-plugin/loopress-full.zip \
             --title "WordPress Plugin v${VERSION}" \
             --notes-file /tmp/release-notes.md
+
+  # Pushes each new version of the Composer packages to its own repository, the one Packagist
+  # reads (see scripts/publish-composer-package.mjs). GITHUB_TOKEN only reaches this repository,
+  # so each package has a deploy key with write access to its own.
+  composer-release:
+    name: Composer packages Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      # coding-standard requires php-attributes: in order, and not at all if the first one fails.
+      max-parallel: 1
+      matrix:
+        include:
+          - package: php-attributes
+            secret: PHP_ATTRIBUTES_DEPLOY_KEY
+          - package: coding-standard
+            secret: CODING_STANDARD_DEPLOY_KEY
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
+        with:
+          persist-credentials: false
+
+      - name: Publish ${{ matrix.package }}
+        env:
+          DEPLOY_KEY: ${{ secrets[matrix.secret] }}
+          PACKAGE: ${{ matrix.package }}
+          SECRET: ${{ matrix.secret }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::warning::$PACKAGE is not published: the $SECRET secret is missing"
+            exit 0
+          fi
+          install -m 600 /dev/null "$RUNNER_TEMP/deploy-key"
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/deploy-key"
+          # GitHub's published host key: https://api.github.com/meta
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known-hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/deploy-key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known-hosts"
+          node scripts/publish-composer-package.mjs "$PACKAGE" "git@github.com:loopress/$PACKAGE.git"

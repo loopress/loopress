@@ -1,0 +1,12 @@
+{
+  "name": "@loopress/php-attributes",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "src",
+    "composer.json",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
+  ]
+}

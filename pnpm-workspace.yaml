@@ -1,9 +1,11 @@
 packages:
   - "assets"
   - "cli"
+  - "coding-standard"
   - "documentation"
   - "eslint-config"
   - "mcp"
+  - "php-attributes"
   - "website"
   - "wordpress-plugin"
   - "!cli/demo/**"

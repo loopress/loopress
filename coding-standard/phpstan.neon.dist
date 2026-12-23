@@ -19,5 +19,5 @@ parameters:
         # in scope when WordPress includes it, which PHPStan cannot see.
         -
             identifier: variable.undefined
-            message: '#^Undefined variable: \$(attributes|content|block)$#'
+            message: '#^(Undefined variable: \$(attributes|content|block)|Variable \$(attributes|content|block) might not be defined\.)$#'
             path: "*blocks/*/render.php"

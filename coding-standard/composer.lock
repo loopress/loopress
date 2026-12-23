@@ -4,39 +4,30 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2836a3aeca150aa03a5a148a84a710f9",
+    "content-hash": "7ef9e0a10cedc774b4ad489557e5fd2f",
     "packages": [
         {
             "name": "loopress/php-attributes",
-            "version": "dev-main",
+            "version": "1.0.0",
             "dist": {
                 "type": "path",
-                "url": "..",
-                "reference": "d817dea067c34e78d72f741a7a0093cfe3290fb6"
+                "url": "../php-attributes",
+                "reference": "041a20f2625f22f2bdef1dc3de1d442b18943829"
             },
             "require": {
-                "php": ">=8.2"
+                "php": ">=8.3"
             },
             "type": "library",
             "autoload": {
                 "psr-4": {
-                    "Loopress\\Api\\Attribute\\": "wordpress-plugin/src/Api/Attribute/",
-                    "Loopress\\Hooks\\Attribute\\": "wordpress-plugin/src/Hooks/Attribute/"
+                    "Loopress\\Api\\Attribute\\": "src/Api/Attribute/",
+                    "Loopress\\Hooks\\Attribute\\": "src/Hooks/Attribute/"
                 }
-            },
-            "archive": {
-                "exclude": [
-                    "/*",
-                    "!/composer.json",
-                    "!/LICENSE",
-                    "!/wordpress-plugin/src/Api/Attribute",
-                    "!/wordpress-plugin/src/Hooks/Attribute"
-                ]
             },
             "license": [
                 "GPL-2.0-or-later"
             ],
-            "description": "PHP attribute classes referenced by Loopress api/ route files and hooks/ files, for editor autocomplete and static analysis. Declarations only, nothing executes.",
+            "description": "PHP attribute classes referenced by Loopress routes/ and hooks/ files, for editor autocomplete and static analysis. Declarations only.",
             "homepage": "https://loopress.dev",
             "keywords": [
                 "attributes",
@@ -556,15 +547,13 @@
     ],
     "packages-dev": [],
     "aliases": [],
-    "minimum-stability": "dev",
-    "stability-flags": {
-        "loopress/php-attributes": 20
-    },
-    "prefer-stable": true,
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.2"
+        "php": ">=8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
