@@ -103,4 +103,15 @@ final class ProfilerTest extends BrainMonkeyTestCase
         self::assertStringContainsString('route-Costly-get;dur=', $header);
         self::assertLessThanOrEqual(13, substr_count($header, ';dur=')); // 10 labels, wp, db, http
     }
+
+    // Its own process: boot() runs once per request.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testACallMadeByAnotherHttpDebugHandlerKeepsTheFirstCallsTime(): void
+    {
+        Profiler::boot();
+
+        // Before any handler that could start a call of its own.
+        self::assertSame(PHP_INT_MIN, has_action('http_api_debug', [Profiler::class, 'endHttpCall']));
+    }
 }

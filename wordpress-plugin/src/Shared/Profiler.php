@@ -127,9 +127,10 @@ final class Profiler
         add_filter('rest_post_dispatch', [self::class, 'addServerTiming'], PHP_INT_MAX);
         add_action('shutdown', [self::class, 'closeInterrupted'], PHP_INT_MIN);
         // Last filter before WordPress sends the request, and the action it fires once it has
-        // the response: together, each call's duration.
+        // the response: together, each call's duration. First on that action: a handler that
+        // makes a call itself would otherwise restart the clock of the one that just ended.
         add_filter('pre_http_request', [self::class, 'startHttpCall'], PHP_INT_MAX);
-        add_action('http_api_debug', [self::class, 'endHttpCall'], 10, 5);
+        add_action('http_api_debug', [self::class, 'endHttpCall'], PHP_INT_MIN, 5);
     }
 
     /**
