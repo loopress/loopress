@@ -24,6 +24,13 @@ import {getResourceStateProvider} from './resource-state.js'
 export {API_FILES_RESOURCE, HOOK_FILES_RESOURCE, phpFileProblems, type PhpFilesResource} from '../resources/php-files/spec.js'
 
 
+// The site-only files a pruning push deletes (every one but the excluded paths), for the
+// outside-edit check: one added or edited on the site since this machine's baseline stops the
+// push like an edited file. Undefined with --no-prune.
+function prunedIds(prune: boolean, path: string): ((id: string) => boolean) | undefined {
+  return prune ? (id) => !isExcluded(join(path, `${id}.php`)) : undefined
+}
+
 // The empty-dir guard fired. `lps push` tells it from a real failure: nothing was changed on the
 // site, so the steps after it can still run.
 export class PruneRefusedError extends Error {
@@ -184,7 +191,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       this.log(`${spec.pathLabel} path: ${path}`)
 
       const provider = getResourceStateProvider(spec.cliName)
-      const beforeState = await this.captureBeforePushState(provider, path)
+      const beforeState = await this.captureBeforePushState(provider, path, undefined, prunedIds(flags.prune, path))
 
       const files = await this.loadFiles(path)
       this.log(`Found ${pluralize(files.length, spec.noun)} to push`)
@@ -211,7 +218,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       // confirmation), but their removal itself happens inside the same atomic swap as the push
       // below, not as separate DELETE calls, so a mid-push failure can't remove server-side
       // files without also landing the new ones.
-      const pruneList = flags.prune ? await this.resolvePruneList(new Set(files.map((file) => file.filename)), path, files.length === 0) : []
+      const pruneList = flags.prune ? await this.resolvePruneList(new Set(files.map((file) => file.filename)), path, files.length === 0, beforeState) : []
 
       // Routes register under the namespace, so it goes first.
       const previousNamespace = spec.syncsNamespace ? await this.pushNamespace() : undefined
@@ -235,6 +242,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
             id: (file) => file.filename,
             items: files,
             plural: spec.label,
+            removes: pruneList,
             write: async (toPush) => {
               if (toPush.length === 0 && pruneList.length === 0) return
               try {
@@ -352,9 +360,11 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
     // routes. Only decides *which* filenames to prune; pushBatch() is what actually removes
     // them, atomically alongside the push. A file excluded from this environment
     // (loopress.json) is left alone, never pruned.
-    private async resolvePruneList(localFilenames: Set<string>, path: string, noLocalFile: boolean): Promise<string[]> {
-      const remote = await this.wp.get<Array<{filename: string}>>(spec.endpoint)
-      const orphans = remote.map((file) => file.filename).filter((name) => !localFilenames.has(name) && !isExcluded(join(path, `${name}.php`)))
+    // `seen` is the read the outside-edit check ran on: a file added on the site since then was not
+    // checked, so it is not pruned. A dry run has none and reads the site.
+    private async resolvePruneList(localFilenames: Set<string>, path: string, noLocalFile: boolean, seen: ResourceState | undefined): Promise<string[]> {
+      const remote = seen ? seen.keys().toArray() : (await this.wp.get<Array<{filename: string}>>(spec.endpoint)).map((file) => file.filename)
+      const orphans = remote.filter((name) => !localFilenames.has(name) && !isExcluded(join(path, `${name}.php`)))
 
       if (orphans.length === 0) return []
 

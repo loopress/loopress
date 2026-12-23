@@ -22,7 +22,17 @@ const MENU_VOLATILE_KEYS = ['revision', 'warnings'] as const
 const MENU_LOCATIONS_FILE = 'menu-locations'
 
 export function canonicalMenu(menu: Record<string, unknown>): Record<string, unknown> {
-  return omit(menu, MENU_VOLATILE_KEYS)
+  const canonical = omit(menu, MENU_VOLATILE_KEYS)
+  return Array.isArray(canonical.items) ? {...canonical, items: canonical.items.map((item) => canonicalItem(item))} : canonical
+}
+
+// A `custom` item has no target: the site stores `object` and `objectSlug` as null whatever the
+// file says, so a hand-written `"object": "custom"`, or no `objectSlug`, must not read as drift
+// (and make every push write the menu again).
+function canonicalItem(item: unknown): unknown {
+  if (!isRecord(item)) return item
+  const children = Array.isArray(item.children) ? {children: item.children.map((child) => canonicalItem(child))} : {}
+  return item.type === 'custom' ? {...item, ...children, object: null, objectSlug: null} : {...item, ...children}
 }
 
 export const menuStateProvider: ResourceStateProvider = {

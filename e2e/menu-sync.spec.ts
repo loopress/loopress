@@ -412,3 +412,22 @@ test('a push or a removal never reaches another menu that only has that slug as 
   // The name holds an `&`, which WordPress stores HTML-encoded.
   expect(await menu(`footer-${stamp}`)).toMatchObject({items: [{title: 'Mine'}], name: `R&D ${stamp}`})
 })
+
+test('a custom item written with "object": "custom" and no objectSlug pushes once, then reads as unchanged', async ({projectDir, runCli}) => {
+  const slug = `e2e-menu-custom-object-${Date.now()}`
+  const dir = join(projectDir, 'menus')
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(
+    join(dir, `${slug}.json`),
+    menuFile(slug, 'E2E Custom Object Menu', [
+      {children: [], classes: [], description: '', object: 'custom', target: '', title: 'Docs', type: 'custom', url: '/docs', xfn: ''},
+    ]),
+  )
+
+  const first = await runCli(['menu', 'push'])
+  expect(first.exitCode, first.stdout + first.stderr).toBe(0)
+
+  const second = await runCli(['menu', 'push'])
+  expect(second.exitCode, second.stdout + second.stderr).toBe(0)
+  expect(second.stdout).toContain('menus: 1 unchanged')
+})

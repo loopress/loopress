@@ -1,5 +1,5 @@
 #!/usr/bin/env node
 
-import {execute} from '@oclif/core'
+import {execute} from '../dist/core/execute.js'
 
-await execute({dir: import.meta.url})
+await execute(process.argv.slice(2), import.meta.url)

@@ -75,8 +75,8 @@ class TestPush extends PushCommand {
     })
   }
 
-  async testCaptureBeforePushState(provider: ResourceStateProvider, dir: string, writes?: (id: string) => boolean) {
-    return this.captureBeforePushState(provider, dir, writes)
+  async testCaptureBeforePushState(provider: ResourceStateProvider, dir: string, writes?: (id: string) => boolean, prunes?: (id: string) => boolean) {
+    return this.captureBeforePushState(provider, dir, writes, prunes)
   }
 
   async testCatch(err: Error) {
@@ -259,13 +259,13 @@ describe('PushCommand', () => {
       await writeSnapshot({afterState: new Map(state), beforeState: new Map(), environment: 'test', resource: 'snippet', rootDir})
     }
 
-    async function capture(options: {local: Array<[string, unknown]>; overwrite?: boolean; remote: Array<[string, unknown]>; writes?: (id: string) => boolean}) {
+    async function capture(options: {local: Array<[string, unknown]>; overwrite?: boolean; prunes?: (id: string) => boolean; remote: Array<[string, unknown]>; writes?: (id: string) => boolean}) {
       const cmd = make(false, SITE)
       cmd.setRootDir(rootDir)
       cmd.setOverwrite(options.overwrite ?? false)
       ;(cmd as unknown as {wpClient: unknown}).wpClient = {}
       const provider = fakeProvider({local: async () => new Map(options.local), remote: async () => new Map(options.remote)})
-      return cmd.testCaptureBeforePushState(provider, rootDir, options.writes)
+      return cmd.testCaptureBeforePushState(provider, rootDir, options.writes, options.prunes)
     }
 
     it('refuses to overwrite an item changed on the site since the last push', async () => {
@@ -325,6 +325,33 @@ describe('PushCommand', () => {
       await expect(capture({local: [], remote: [['2', {name: 'added in wp-admin'}]]})).resolves.toBeDefined()
     })
 
+    // A pruning push (hooks, routes) after a teammate's push that this machine never pulled.
+    it('refuses to prune an item added since this machine last pulled, even when a newer push snapshot is the baseline', async () => {
+      await writeLastSeen(rootDir, 'snippet', 'test', {keys: ['1'], state: new Map([['1', {name: 'pulled'}]])})
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+      await lastPushLeft([['1', {name: 'pulled'}], ['teammate', {name: 'pushed by a teammate'}]])
+      const remote: Array<[string, unknown]> = [['1', {name: 'pulled'}], ['teammate', {name: 'pushed by a teammate'}]]
+
+      await expect(capture({local: [['1', {name: 'pulled'}]], prunes: () => true, remote})).rejects.toThrow(/overwrite: teammate\./u)
+      await expect(capture({local: [['1', {name: 'pulled'}]], remote})).resolves.toBeDefined()
+      await expect(capture({local: [], prunes: () => true, remote})).resolves.toBeDefined()
+    })
+
+    // Listed without its content (too large): no comparison, but its deletion can't be undone.
+    it('refuses to prune an unreadable file added on the site since the baseline', async () => {
+      await writeLastSeen(rootDir, 'snippet', 'test', {keys: ['1'], state: new Map([['1', {name: 'pulled'}]])})
+
+      await expect(capture({local: [['1', {name: 'pulled'}]], prunes: () => true, remote: [['1', {name: 'pulled'}], ['big', undefined]]})).rejects.toThrow(/overwrite: big\./u)
+    })
+
+    it('prunes as before with no record of its own: a fresh checkout mirrors the project', async () => {
+      await lastPushLeft([['1', {name: 'pushed'}]])
+
+      await expect(capture({local: [['1', {name: 'pushed'}]], prunes: () => true, remote: [['1', {name: 'pushed'}], ['2', {name: 'other'}]]})).resolves.toBeDefined()
+    })
+
     it('checks only the items this push writes when narrowed', async () => {
       await lastPushLeft([['1', {name: 'pushed'}], ['2', {name: 'pushed'}]])
 
@@ -379,6 +406,17 @@ describe('PushCommand', () => {
       it('goes on when the push changes nothing', async () => {
         const {promise} = await ci({get: log(true), local: [['1', {name: 'same'}]], remote: [['1', {name: 'same'}]]})
         await expect(promise).resolves.toBeDefined()
+      })
+
+      it('refuses when the resource drifted and the push only prunes', async () => {
+        const cmd = make(false, SITE)
+        cmd.setRootDir(rootDir)
+        cmd.setId('snippet:push')
+        ;(cmd as unknown as {wpClient: unknown}).wpClient = {get: log(true)}
+        const same: Array<[string, unknown]> = [['1', {name: 'same'}]]
+        const provider = fakeProvider({local: async () => new Map(same), remote: async () => new Map([...same, ['added', {name: 'on site'}]])})
+
+        await expect(cmd.testCaptureBeforePushState(provider, rootDir, undefined, () => true)).rejects.toThrow(/This push would delete: added\..*--overwrite/u)
       })
 
       it('goes on without drift', async () => {
