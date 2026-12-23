@@ -37,6 +37,18 @@ describe('rollback-materialize', () => {
     rmSync(dir, {force: true, recursive: true})
   })
 
+  it.each([
+    ['acf', 'field-groups/x', {key: '../../../escaped'}],
+    ['acf', '../../escaped/x', {key: 'x'}],
+    ['cpt', '../escaped', {}],
+    ['hook', '../escaped', '<?php'],
+    ['menu', 'menu/x', {items: [], name: 'x', slug: '../escaped'}],
+  ])('refuses a %s snapshot whose file would leave the directory (%s)', async (resource, id, value) => {
+    const inner = join(dir, 'inner')
+    await expect(materializeSnapshot(resource, {[id]: value}, inner)).rejects.toThrow('Refusing the file name')
+    expect(readdirSync(dir)).toEqual(['inner'])
+  })
+
   it('round-trips a snippet', async () => {
     const state = {
       7: {

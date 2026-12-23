@@ -16,13 +16,14 @@ const PASSWORD = 'admin:abcd EFGH 1234 secret'
 const CLI = fileURLToPath(new URL('../../../cli/bin/dev.js', import.meta.url))
 const SERVER = fileURLToPath(new URL('../../src/server.ts', import.meta.url))
 
+const GROUPS = [{key: 'group_demo', title: 'From the site'}]
 const ANSWERS: Record<string, unknown> = {
-  'acf/field-groups': [{key: 'group_demo', title: 'From the site'}],
+  'acf/field-groups': GROUPS,
   capabilities: {
     edition: 'full',
     environmentType: 'local',
     integrations: {acf: true, form: false, snippets: false},
-    resources: ['api', 'hooks', 'pages'],
+    resources: ['api', 'apps', 'hooks', 'pages'],
     theme: {active: 'demo', isBlock: true, template: 'demo'},
     version: '99.0.0',
   },
@@ -88,6 +89,7 @@ afterAll(async () => {
 
 // One server for the whole file, its working directory emptied before each test.
 beforeEach(async () => {
+  ANSWERS['acf/field-groups'] = GROUPS
   for (const name of await readdir(project)) await rm(join(project, name), {force: true, recursive: true})
   await rm(elsewhere, {force: true, recursive: true})
   await mkdir(join(project, 'acf'))
@@ -149,6 +151,32 @@ describe('a pull only writes inside the working directory', {timeout: 60_000}, (
     expect(requests).toEqual([])
     expect(await readdir(elsewhere)).toEqual(before)
     expect(await readFile(join(elsewhere, 'group_demo.json'), 'utf8')).toBe('untouched')
+  })
+})
+
+describe('a compromised site cannot reach files outside the pulled directory', {timeout: 60_000}, () => {
+  it.each<[string, string, Record<string, unknown>]>([
+    ['acf_pull', 'an ACF key', {'acf/field-groups': [{key: '../../../elsewhere/group_demo', title: 'x'}]}],
+    ['hook_pull', 'a hook name', {'hook-files': [{content: '<?php', filename: '../../elsewhere/pwned'}]}],
+    [
+      'app_pull',
+      'an app asset',
+      {
+        apps: [{committed: true, name: 'demo'}],
+        'apps/demo/asset?path=..%2F..%2F..%2F..%2Felsewhere%2Fpwned': {content: 'eA=='},
+        'apps/demo/manifest': {buildId: 'x', files: [{path: '../../../../elsewhere/pwned', sha256: 'x', size: 1}], mountSelector: '#x', name: 'demo', routing: 'hash'},
+      },
+    ],
+  ])('%s refuses %s with ..', async (tool, _what, answers) => {
+    Object.assign(ANSWERS, answers)
+    await writeFile(join(elsewhere, 'group_demo.json'), '{"secret": true}')
+    const {isError, text} = await call(tool, {overwrite: true})
+    expect(isError).toBe(true)
+    expect(text).toContain('Refusing the file name')
+    expect(await readdir(elsewhere)).toEqual(['group_demo.json'])
+    expect(await readFile(join(elsewhere, 'group_demo.json'), 'utf8')).toBe('{"secret": true}')
+    // An ACF pull sends the local file to the site to compare it: never one from outside.
+    expect(requests.filter((request) => request.startsWith('POST '))).toEqual([])
   })
 })
 

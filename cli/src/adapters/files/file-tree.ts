@@ -1,7 +1,18 @@
 import {readdir, readFile, stat} from 'node:fs/promises'
-import {join, resolve} from 'node:path'
+import {isAbsolute, join, relative, resolve, sep} from 'node:path'
 
 import {errorCode} from '../../utils/narrow.js'
+
+// The path of `name` under `dir`. A name can come from the site (an ACF key, a hook, an app asset): one
+// that leaves `dir` is refused, or a compromised site could read or write any file of this machine.
+export function fileInside(dir: string, name: string): string {
+  const inside = relative(resolve(dir), resolve(join(dir, name)))
+  if (inside === '' || inside.split(sep)[0] === '..' || isAbsolute(inside)) {
+    throw new Error(`Refusing the file name "${name}": it is outside ${dir}. Check the site, it may be compromised.`)
+  }
+
+  return join(dir, name)
+}
 
 // Undefined when the file does not exist.
 export async function readOptional(path: string): Promise<Uint8Array | undefined> {

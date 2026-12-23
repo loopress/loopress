@@ -1,5 +1,4 @@
-import {join} from 'node:path'
-
+import {fileInside} from '../../adapters/files/file-tree.js'
 import {type Materializer, snapshotRecord, writeJson} from '../../adapters/files/snapshot-files.js'
 import {getAcfKey} from './format.js'
 
@@ -10,5 +9,5 @@ export const materializeAcf: Materializer = async (id, value, dir) => {
   const type = id.slice(0, separator)
   const data = snapshotRecord(id, value)
   const key = getAcfKey(data) ?? id.slice(separator + 1)
-  await writeJson(join(dir, type, `${key}.json`), data)
+  await writeJson(fileInside(dir, `${type}/${key}.json`), data)
 }

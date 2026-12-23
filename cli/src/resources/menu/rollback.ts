@@ -1,5 +1,6 @@
 import {join} from 'node:path'
 
+import {fileInside} from '../../adapters/files/file-tree.js'
 import {type Materializer, snapshotRecord, writeJson} from '../../adapters/files/snapshot-files.js'
 import {getMenuSlug} from './format.js'
 
@@ -12,5 +13,5 @@ export const materializeMenu: Materializer = async (id, value, dir) => {
 
   const data = snapshotRecord(id, value)
   const slug = getMenuSlug(data) ?? id.slice('menu/'.length)
-  await writeJson(join(dir, `${slug}.json`), data)
+  await writeJson(fileInside(dir, `${slug}.json`), data)
 }

@@ -120,6 +120,7 @@ describe('runPull', () => {
     ['plugin', 'loopress.json'],
     ['composer', 'composer.lock'],
     ['route', 'api'],
+    ['route', 'loopress.json'],
     ['acf', '.loopress'],
   ])('refuses %s pull when %s is a symlink pointing outside', async (topic, name) => {
     await symlink(join(elsewhere, 'target'), join(project, name))

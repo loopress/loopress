@@ -8,7 +8,7 @@ import pMap from 'p-map'
 
 import type {CommandContext} from '../ports/command-context.js'
 
-import {listFiles, readOptional} from '../adapters/files/file-tree.js'
+import {fileInside, listFiles, readOptional} from '../adapters/files/file-tree.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {readLastSeen} from '../adapters/state/last-seen.js'
 import {findLocalChanges} from '../adapters/state/local-changes.js'
@@ -238,6 +238,11 @@ function logPlanNotes(ctx: Pick<PullApplyContext, 'dryRun' | 'log'>, plan: PullP
   }
 }
 
+// Before a plan reads or writes anything: every file of a pull stays under its directory.
+function assertFilesInside(dir: string, {files = [], only = []}: {files?: PlannedFile[] | undefined; only?: string[]}): void {
+  for (const path of [...files.map((file) => file.path), ...only]) fileInside(dir, path)
+}
+
 // Reads what planPull needs for `dir`: its files, the orphan candidates, the last-seen keys and
 // where Git stands (nothing is protected with --overwrite).
 async function planDirectoryPull(
@@ -247,6 +252,7 @@ async function planDirectoryPull(
   // candidates when the caller knows them (the tracked options), `matcher` finds them otherwise.
   pull: {files: PlannedFile[] | undefined; keep?: Set<string>; keyed?: Array<{file: string; key: string}>; matcher?: OrphanMatcher; only?: string[]; replace?: string[]; resource?: string; scope: string},
 ): Promise<PullPlan> {
+  assertFilesInside(dir, pull)
   const base = resolve(dir)
   const relativeToDir = (file: string) => relative(base, file).split(sep).join('/')
   // Every file is listed (protection, orphans), only the ones the plan compares are read.

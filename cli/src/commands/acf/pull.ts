@@ -3,6 +3,7 @@ import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
+import {fileInside} from '../../adapters/files/file-tree.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {asRecord, jsonFileContent} from '../../adapters/files/write-json-file.js'
 import {LoopressCommand} from '../../core/base.js'
@@ -58,9 +59,10 @@ export default class Pull extends LoopressCommand {
     // filename convention like snippets.
     await this.pullDirectory(dir, withKey, {
       dryRunMessage: `Would pull ${withKey.length} ${type} to ${dir}`,
+      // The local file goes to the site to be normalized: never one outside `dir`.
       // A file that ACF would store as the site has it (defaults filled in) keeps its bytes.
       files: async ({key, object}) => [{
-        content: await jsonFileContent(join(dir, `${key}.json`), object, async (existing) => {
+        content: await jsonFileContent(fileInside(dir, `${key}.json`), object, async (existing) => {
           const [normalized] = await normalizeAcf(this.wp, type, [asRecord(existing)])
           return normalized !== undefined && isDeepStrictEqual(omit(normalized, ACF_VOLATILE_KEYS), omit(object, ACF_VOLATILE_KEYS))
         }),
