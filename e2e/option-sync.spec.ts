@@ -331,3 +331,24 @@ test('option diff flags a WordPress-side change, and rollback undoes the last pu
 
   rmSync(optionFile(projectDir, name))
 })
+
+// The state before a first push is empty, which PHP sends as `[]`: read as no snapshot at all, the
+// site's copy protected nothing and could not be rolled back.
+test('a first push protects the site and rolls back from a checkout that never pushed', async ({projectDir, request, runCli, wp}) => {
+  const name = uniqueName()
+  created.push(name)
+  writeOption(projectDir, {autoload: 'off', name, value: 'v1'})
+  expect((await runCli(['option', 'push', '--overwrite'])).exitCode).toBe(0)
+  await restPut(request, wp, `loopress/v1/options/${name}`, {value: 'edited on WordPress'})
+
+  rmSync(join(projectDir, '.loopress'), {force: true, recursive: true})
+  writeOption(projectDir, {autoload: 'off', name, value: 'v2'})
+  const push = await runCli(['option', 'push'])
+  expect(push.exitCode, output(push)).not.toBe(0)
+  const remote = await restGet(request, wp, `loopress/v1/options/${name}`)
+  expect(((await remote.json()) as {value: unknown}).value).toBe('edited on WordPress')
+
+  const rollback = await runCli(['option', 'rollback', '--yes', '--overwrite'])
+  expect(rollback.exitCode, output(rollback)).toBe(0)
+  expect(output(rollback)).not.toContain('No snapshots found')
+})

@@ -84,6 +84,16 @@ describe('site-snapshots', () => {
     expect(snapshot).toMatchObject({afterState: {a: 2}, beforeState: {a: 1}, id: '7', resource: 'option'})
   })
 
+  // PHP has one empty array, sent as `[]`: the state before a first push, or after the last removal.
+  it.each([
+    ['before a first push', {after: {a: 2}, before: []}, {afterState: {a: 2}, beforeState: {}}],
+    ['after the last removal', {after: [], before: {a: 1}}, {afterState: {}, beforeState: {a: 1}}],
+  ])('reads the empty state %s, sent as an array', async (_when, states, expected) => {
+    const get = vi.fn().mockResolvedValue({...ROW, ...states})
+
+    expect(await readSnapshotWithSite(context({get}), rootDir, 'option', 'production', '7')).toMatchObject(expected)
+  })
+
   it('prefers the local snapshot and never asks the site', async () => {
     const get = vi.fn()
     const id = await writeSnapshot({afterState: new Map(), beforeState: new Map(), environment: 'production', resource: 'option', rootDir})

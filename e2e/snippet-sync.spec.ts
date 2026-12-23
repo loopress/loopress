@@ -9,6 +9,7 @@ import {
 import { join } from "node:path";
 
 import { expect, test } from "./helpers/environment.js";
+import { restGet } from "./helpers/rest.js";
 import {
 	findWpCodeSnippetRow,
 	setPluginActive,
@@ -67,6 +68,26 @@ test("pushes a new snippet and it appears correctly in the WPCode admin list", a
 	await expect(row).toBeVisible();
 	await expect(row.locator(".code_type")).toContainText("php");
 	await expect(row.locator(".location")).toContainText("Run Everywhere");
+});
+
+test("keeps every backslash of the pushed code on the site", async ({
+	projectDir,
+	request,
+	runCli,
+	wp,
+}) => {
+	const name = `E2E backslashes ${Date.now()}`;
+	const code = String.raw`add_filter('e2e_x', fn($s) => preg_replace('/\d+\s/', "\n", $s)); // App\Models\User`;
+	writeSnippet(join(projectDir, "snippets"), "backslashes", name, `<?php\n\n${code}\n`);
+
+	expect((await runCli(["snippet", "push"])).exitCode).toBe(0);
+
+	const response = await restGet(request, wp, "loopress/v1/snippets");
+	const snippets = (await response.json()) as Array<{
+		code: string;
+		name: string;
+	}>;
+	expect(snippets.find((snippet) => snippet.name === name)?.code).toContain(code);
 });
 
 test("skips a snippet with a malformed sidecar instead of blocking the others", async ({

@@ -15,6 +15,11 @@ class ComposerRunner
 {
     private const string LOCK_FILE = '.loopress.lock';
 
+    // wp-admin asks for both at once: they wait for their turn, a change is refused right away.
+    private const array READ_COMMANDS = ['audit', 'outdated'];
+
+    private const float READ_LOCK_TIMEOUT_SECONDS = 20.0;
+
     /** @psalm-api built by the DI container */
     public function __construct(private readonly LoopressEnvironment $environment) {}
 
@@ -29,7 +34,7 @@ class ComposerRunner
 
         // Serialize Composer runs: two concurrent install/require/update operations on the
         // same working directory corrupt vendor/ and composer.lock.
-        $lockHandle = $this->acquireLock();
+        $lockHandle = $this->acquireLock(in_array($args[0] ?? null, self::READ_COMMANDS, true) ? self::READ_LOCK_TIMEOUT_SECONDS : 0.0);
 
         // Composer needs HOME and COMPOSER_HOME; web processes often have neither.
         // They point inside the Loopress folder, never into sys_get_temp_dir(): on a shared host
@@ -147,7 +152,7 @@ class ComposerRunner
     }
 
     /** @return resource */
-    private function acquireLock()
+    private function acquireLock(float $timeoutSeconds)
     {
         $lockPath   = $this->environment->getLoopressDir() . self::LOCK_FILE;
         $lockHandle = fopen($lockPath, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a lock file: flock() needs a real handle, WP_Filesystem has none
@@ -156,7 +161,13 @@ class ComposerRunner
             throw new ComposerException(esc_html("Failed to open lock file {$lockPath}"));
         }
 
-        if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
+        $deadline = microtime(true) + $timeoutSeconds;
+        while (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
+            if (microtime(true) < $deadline) {
+                usleep(100_000);
+                continue;
+            }
+
             fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
             throw new ConcurrentOperationException(
                 'Another Composer operation is already running on this site. Retry in a moment.'

@@ -9,12 +9,14 @@ use Loopress\Menu\MenuService;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
+use Loopress\Tests\Unit\FakesWordPressText;
 use WP_Post;
 use WP_Term;
 
 class MenuServiceTest extends BrainMonkeyTestCase
 {
     use DigsIntoArrays;
+    use FakesWordPressText;
 
     private MenuService $service;
 
@@ -22,6 +24,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     {
         parent::setUp();
         $this->service = new MenuService();
+        $this->fakeWordPressText();
 
         Functions\when('is_wp_error')->alias(fn(mixed $thing): bool => $thing instanceof \WP_Error);
         Functions\when('wp_parse_url')->alias('parse_url');
@@ -40,14 +43,14 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_get_menu_returns_null_when_no_menu_matches_the_slug(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn(false);
+        $this->siteHasMenus();
 
         $this->assertNull($this->service->getMenu('missing'));
     }
 
     public function test_get_menu_builds_a_nested_tree_from_flat_items_by_parent(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
 
         $custom = $this->fakeItemPost(1, '', '', 1);
         $child  = $this->fakeItemPost(2, 'About', '', 2);
@@ -82,7 +85,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // misses a bare `profile`).
     public function test_get_menu_exports_a_child_page_by_its_full_path(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'account', 'Account'));
+        $this->siteHasMenus($this->fakeTerm(5, 'account', 'Account'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, 'Profile', '', 1)]);
         $this->stubItemMeta([
             1 => [
@@ -103,7 +106,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_get_menu_skips_a_dangling_post_type_item_and_warns(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
         $this->stubItemMeta([
             1 => [
@@ -125,7 +128,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_get_menu_skips_an_unsupported_item_type_and_warns(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
         $this->stubItemMeta([1 => ['_menu_item_type' => 'post_type_archive', '_menu_item_menu_item_parent' => '0']]);
 
@@ -139,7 +142,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // wp_update_nav_menu_item() writes menu-item-description to post_content, not post_excerpt.
     public function test_get_menu_reads_the_description_from_post_content(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', 'A description', 1)]);
         $this->stubItemMeta([1 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/x', '_menu_item_menu_item_parent' => '0']]);
 
@@ -152,7 +155,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // Core saves an empty description on a post or term item as a single space.
     public function test_get_menu_reads_a_single_space_description_as_empty(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', ' ', 1)]);
         $this->stubItemMeta([1 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/x', '_menu_item_menu_item_parent' => '0']]);
 
@@ -166,7 +169,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // single joined string; every class must survive the round trip, not just the first.
     public function test_get_menu_preserves_every_menu_item_class(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
         $this->stubItemMeta([
             1 => [
@@ -187,7 +190,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // from the exported tree just because its parent was skipped.
     public function test_get_menu_reparents_a_supported_item_under_a_skipped_parent(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         $skippedParent = $this->fakeItemPost(1, '', '', 1);
         $child         = $this->fakeItemPost(2, '', '', 1);
         Functions\when('wp_get_nav_menu_items')->justReturn([$skippedParent, $child]);
@@ -219,7 +222,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_get_menu_revision_is_stable_for_the_same_content(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
         $this->stubItemMeta([1 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/x', '_menu_item_menu_item_parent' => '0']]);
 
@@ -233,7 +236,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_get_menu_revision_differs_when_items_differ(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
 
         $this->stubItemMeta([1 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/a', '_menu_item_menu_item_parent' => '0']]);
@@ -252,12 +255,12 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // name-only rename elsewhere, silently overwrite that rename once the items also change.
     public function test_get_menu_revision_differs_for_a_name_only_change(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'Original Name'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Original Name'));
         Functions\when('wp_get_nav_menu_items')->justReturn([]);
         $before = $this->service->getMenu('main');
         $this->assertNotNull($before);
 
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(5, 'main', 'New Name'));
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'New Name'));
         $after = $this->service->getMenu('main');
         $this->assertNotNull($after);
 
@@ -314,7 +317,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_upsert_menu_renames_an_existing_menu_without_changing_its_slug(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Old Name'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Old Name'));
         Functions\when('wp_get_nav_menu_items')->justReturn([]);
 
         $renamed = null;
@@ -330,7 +333,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_upsert_menu_does_not_rename_when_the_name_is_unchanged(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main Menu'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main Menu'));
         Functions\when('wp_get_nav_menu_items')->justReturn([]);
         $renameCalled = false;
         Functions\when('wp_update_term')->alias(function () use (&$renameCalled): array {
@@ -374,7 +377,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_upsert_menu_deletes_every_existing_item_once_the_replacement_is_written(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1), $this->fakeItemPost(2, '', '', 2)]);
         $this->stubItemMeta([1 => [], 2 => []]);
 
@@ -395,7 +398,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // be there to fail back to, not already gone.
     public function test_upsert_menu_creates_the_replacement_before_deleting_the_originals(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
         $this->stubItemMeta([1 => []]);
 
@@ -420,7 +423,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // item (id 1) is never deleted, and the one new item already created (id 100) is rolled back.
     public function test_upsert_menu_rolls_back_partially_created_items_and_keeps_the_originals_when_a_later_item_fails(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
         $this->stubItemMeta([1 => []]);
 
@@ -455,7 +458,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // replaceItems() go on to delete the originals after a replacement that never really happened.
     public function test_upsert_menu_treats_a_zero_item_id_as_a_creation_failure(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
         $this->stubItemMeta([1 => []]);
 
@@ -480,7 +483,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // alongside its freshly created replacement.
     public function test_upsert_menu_fails_when_deleting_an_original_item_fails(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
         Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
         $this->stubItemMeta([1 => []]);
 
@@ -523,7 +526,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_upsert_menu_succeeds_when_the_expected_revision_still_matches(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
         Functions\when('wp_get_nav_menu_items')->justReturn([]);
         $current = $this->service->getMenu('main');
         $this->assertNotNull($current);
@@ -539,7 +542,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // last read.
     public function test_upsert_menu_throws_stale_revision_exception_when_the_menu_changed_underneath(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Renamed Elsewhere'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Renamed Elsewhere'));
         Functions\when('wp_get_nav_menu_items')->justReturn([]);
 
         $this->expectException(StaleRevisionException::class);
@@ -550,7 +553,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // HTML, so it must not have been run through esc_html().
     public function test_stale_revision_exception_message_is_not_html_escaped(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Renamed Elsewhere'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Renamed Elsewhere'));
         Functions\when('wp_get_nav_menu_items')->justReturn([]);
 
         try {
@@ -564,7 +567,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_upsert_menu_does_not_write_anything_when_the_revision_is_stale(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Renamed Elsewhere'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Renamed Elsewhere'));
         Functions\when('wp_get_nav_menu_items')->justReturn([]);
         Functions\expect('wp_update_term')->never();
         Functions\expect('wp_update_nav_menu_item')->never();
@@ -581,7 +584,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     // than treat "vanished" as an exemption from the check.
     public function test_upsert_menu_throws_stale_revision_exception_when_the_menu_no_longer_exists(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn(false);
+        $this->siteHasMenus();
 
         $this->expectException(StaleRevisionException::class);
         $this->service->upsertMenu('main', 'Main', [], 'a-revision-from-when-it-existed');
@@ -599,17 +602,101 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
     public function test_delete_menu_returns_false_when_not_found(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn(false);
+        $this->siteHasMenus();
 
         $this->assertFalse($this->service->deleteMenu('missing'));
     }
 
     public function test_delete_menu_deletes_by_term_id_and_returns_true(): void
     {
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
         Functions\when('wp_delete_nav_menu')->alias(fn(int $id): bool => $id === 10);
 
         $this->assertTrue($this->service->deleteMenu('main'));
+    }
+
+    // WordPress's own menu lookup also matches a menu by its name: a slug that is only another
+    // menu's name is no menu, and must never reach that other one.
+    public function test_a_slug_that_is_only_another_menus_name_matches_no_menu(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(7, 'footer-menu', 'Footer'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([]);
+        Functions\expect('wp_delete_nav_menu')->never();
+
+        $this->assertNull($this->service->getMenu('footer'));
+        $this->assertFalse($this->service->deleteMenu('footer'));
+    }
+
+    public function test_a_slug_made_of_digits_is_not_read_as_a_menu_id(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(7, 'footer-menu', 'Footer'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([]);
+        Functions\expect('wp_delete_nav_menu')->never();
+
+        $this->assertNull($this->service->getMenu('7'));
+        $this->assertFalse($this->service->deleteMenu('7'));
+    }
+
+    public function test_upsert_menu_creates_its_own_menu_next_to_one_with_that_name(): void
+    {
+        $menus = [$this->fakeTerm(7, 'footer-menu', 'Footer')];
+        $this->siteHasMenus(...$menus);
+        Functions\when('wp_get_nav_menu_items')->justReturn([]);
+        Functions\expect('wp_update_term')->never();
+        Functions\when('wp_insert_term')->alias(function (string $name, string $taxonomy, array $args) use ($menus): array {
+            $this->siteHasMenus(...$menus, ...[$this->fakeTerm(8, self::stringAt($args, 'slug'), $name)]);
+            return ['term_id' => 8, 'term_taxonomy_id' => 8];
+        });
+
+        $menu = $this->service->upsertMenu('footer', 'Footer links', []);
+
+        $this->assertSame('footer', $menu['slug']);
+    }
+
+    public function test_set_locations_rejects_a_slug_that_is_only_another_menus_name(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(7, 'footer-menu', 'Footer'));
+        Functions\when('get_registered_nav_menus')->justReturn(['primary' => 'Primary']);
+        Functions\when('get_nav_menu_locations')->justReturn([]);
+        Functions\expect('set_theme_mod')->never();
+
+        $this->expectException(\RuntimeException::class);
+        $this->service->setLocations(['primary' => 'footer']);
+    }
+
+    // ── text, as WordPress stores it ────────────────────────────────────────
+
+    public function test_a_menu_name_is_read_as_typed_and_not_renamed_when_unchanged(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'R&amp;D'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([]);
+        Functions\expect('wp_update_term')->never();
+
+        $menu = $this->service->upsertMenu('main', 'R&D', []);
+
+        $this->assertSame('R&D', $menu['name']);
+    }
+
+    public function test_backslashes_survive_the_unslash_of_the_wordpress_writes(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([]);
+        $written = [];
+        Functions\when('wp_update_term')->alias(static function (int $id, string $taxonomy, array $args) use (&$written): array {
+            $written['name'] = self::unslash($args['name']);
+            return ['term_id' => $id, 'term_taxonomy_id' => $id];
+        });
+        Functions\when('wp_update_nav_menu_item')->alias(static function (int $menuId, int $itemId, array $args) use (&$written): int {
+            $written['title']       = self::unslash($args['menu-item-title']);
+            $written['description'] = self::unslash($args['menu-item-description']);
+            return 20;
+        });
+
+        $this->service->upsertMenu('main', 'Main \d', [
+            ['description' => 'C:\temp', 'title' => 'A \ B', 'type' => 'custom', 'url' => '/x'],
+        ]);
+
+        $this->assertSame(['name' => 'Main \d', 'title' => 'A \ B', 'description' => 'C:\temp'], $written);
     }
 
     // ── locations ───────────────────────────────────────────────────────────
@@ -618,7 +705,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     {
         Functions\when('get_registered_nav_menus')->justReturn(['footer' => 'Footer', 'primary' => 'Primary']);
         Functions\when('get_nav_menu_locations')->justReturn(['primary' => 10]);
-        Functions\when('wp_get_nav_menu_object')->alias(fn(int|string $id): \WP_Term|false => $id === 10 ? $this->fakeTerm(10, 'main', 'Main') : false);
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
 
         $locations = $this->service->getLocations();
 
@@ -638,7 +725,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     {
         Functions\when('get_registered_nav_menus')->justReturn(['primary' => 'Primary']);
         Functions\when('get_nav_menu_locations')->justReturn([]);
-        Functions\when('wp_get_nav_menu_object')->justReturn(false);
+        $this->siteHasMenus();
 
         $this->expectException(\RuntimeException::class);
         $this->service->setLocations(['primary' => 'ghost']);
@@ -648,7 +735,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     {
         Functions\when('get_registered_nav_menus')->justReturn(['primary' => 'Primary']);
         Functions\when('get_nav_menu_locations')->justReturn(['primary' => 10]);
-        Functions\when('wp_get_nav_menu_object')->justReturn(false);
+        $this->siteHasMenus();
 
         $stored = null;
         Functions\when('set_theme_mod')->alias(function (string $name, mixed $value) use (&$stored): void {
@@ -664,7 +751,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     {
         Functions\when('get_registered_nav_menus')->justReturn(['primary' => 'Primary']);
         Functions\when('get_nav_menu_locations')->justReturn([]);
-        Functions\when('wp_get_nav_menu_object')->justReturn($this->fakeTerm(10, 'main', 'Main'));
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
 
         $stored = null;
         Functions\when('set_theme_mod')->alias(function (string $name, mixed $value) use (&$stored): void {
@@ -677,6 +764,42 @@ class MenuServiceTest extends BrainMonkeyTestCase
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
+
+    // The site's menus, found the way WordPress finds them: get_term_by() on the asked field,
+    // wp_get_nav_menu_object() by ID, then slug, then name.
+    private function siteHasMenus(WP_Term ...$menus): void
+    {
+        $find = static function (string $field, int|string $value) use ($menus): WP_Term|false {
+            foreach ($menus as $menu) {
+                $matches = match ($field) {
+                    'id'    => is_numeric($value) && $menu->term_id === (int) $value,
+                    'name'  => strcasecmp($menu->name, (string) $value) === 0,
+                    default => $menu->slug === $value,
+                };
+                if ($matches) {
+                    return $menu;
+                }
+            }
+
+            return false;
+        };
+
+        Functions\when('get_term_by')->alias(
+            static fn(string $field, int|string $value, string $taxonomy): WP_Term|false => $taxonomy === 'nav_menu' ? $find($field, $value) : false,
+        );
+        Functions\when('wp_get_nav_menu_object')->alias(
+            static function (int|string $menu) use ($find): WP_Term|false {
+                foreach (['id', 'slug', 'name'] as $field) {
+                    $found = $find($field, $menu);
+                    if ($found !== false) {
+                        return $found;
+                    }
+                }
+
+                return false;
+            },
+        );
+    }
 
     private function fakeTerm(int $id, string $slug, string $name): WP_Term
     {
@@ -719,14 +842,14 @@ class MenuServiceTest extends BrainMonkeyTestCase
         );
     }
 
-    // Wires wp_get_nav_menu_object() to report "not found" until wp_insert_term() (also stubbed
+    // Wires get_term_by() to report "not found" until wp_insert_term() (also stubbed
     // here) runs, then a term with $termId: the two must move together, since upsertMenu() looks
     // the slug up again after creating it. Returns a bucket the caller can inspect afterwards.
     private function installFreshMenuCreation(int $termId): \stdClass
     {
         $capture = new \stdClass();
 
-        Functions\when('wp_get_nav_menu_object')->alias(
+        Functions\when('get_term_by')->alias(
             function () use ($capture, $termId): WP_Term|false {
                 if (!(bool) $capture->created) {
                     return false;

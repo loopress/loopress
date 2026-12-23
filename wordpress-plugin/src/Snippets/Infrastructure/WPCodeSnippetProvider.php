@@ -93,12 +93,14 @@ final class WPCodeSnippetProvider implements SnippetProvider
             $this->locationTerm($data->type ?? SnippetType::Php, $data->location);
         }
 
-        $id = wp_insert_post([
+        // wp_slash(): wp_insert_post() unslashes its input. Without it every backslash in the pushed
+        // code (a regex, a namespaced class name) is lost.
+        $id = wp_insert_post(wp_slash([
             'post_type'    => self::POST_TYPE,
             'post_title'   => sanitize_text_field($data->name ?? ''),
-            'post_content' => wp_unslash($data->code ?? ''),
+            'post_content' => $data->code ?? '',
             'post_status'  => $data->active === true ? 'publish' : 'draft',
-        ], true);
+        ]), true);
 
         if (is_wp_error($id)) {
             throw new SnippetProviderRequestException('Failed to create snippet: ' . esc_html($id->get_error_message()));
@@ -131,13 +133,13 @@ final class WPCodeSnippetProvider implements SnippetProvider
             $update['post_title'] = sanitize_text_field($data->name);
         }
         if ($data->code !== null) {
-            $update['post_content'] = wp_unslash($data->code);
+            $update['post_content'] = $data->code;
         }
         if ($data->active !== null) {
             $update['post_status'] = $data->active ? 'publish' : 'draft';
         }
 
-        $result = wp_update_post($update, true);
+        $result = wp_update_post(wp_slash($update), true);
         if (is_wp_error($result)) {
             throw new SnippetProviderRequestException('Failed to update snippet: ' . esc_html($result->get_error_message()));
         }
@@ -192,7 +194,8 @@ final class WPCodeSnippetProvider implements SnippetProvider
             type: $type,
             active: $post->post_status === 'publish',
             description: is_string($note) ? $note : '',
-            tags: is_wp_error($terms) ? [] : $terms,
+            // WordPress stores a term name HTML-encoded (`R&amp;D`).
+            tags: is_wp_error($terms) ? [] : array_map(static fn(string $tag): string => wp_specialchars_decode($tag), $terms),
             location: $this->canonicalLocation($locationTerm, $type),
             insertMethod: '0' === $autoInsert ? 'shortcode' : 'auto',
             priority: '' === $priority ? 10 : Narrow::int($priority),
@@ -261,7 +264,7 @@ final class WPCodeSnippetProvider implements SnippetProvider
      */
     private function setTags(int $id, array $tags): void
     {
-        wp_set_post_terms($id, $tags, self::TAXONOMY);
+        wp_set_post_terms($id, wp_slash($tags), self::TAXONOMY);
     }
 
     private function locationTerm(SnippetType $type, string $location): string
