@@ -115,4 +115,36 @@ describe('bootstrapLoopressFull', () => {
 
     await expect(bootstrapLoopressFull(wp, 'https://example.com', log)).rejects.toThrow(/still exists/u)
   })
+
+  it('removes the temp admin when interrupted while the site is still creating it', async () => {
+    const kill = vi.spyOn(process, 'kill').mockReturnValue(true)
+    const creation = Promise.withResolvers<typeof admin>()
+    createTempAdminMock.mockReturnValue(creation.promise)
+    launchLocalBrowserMock.mockRejectedValue(new Error('No local browser found.'))
+    const listeners = process.listeners('SIGINT')
+
+    const install = bootstrapLoopressFull(wp, 'https://example.com', log).catch((error: unknown) => error)
+    await vi.waitFor(() => { expect(createTempAdminMock).toHaveBeenCalled() })
+    const added = process.listeners('SIGINT').filter((listener) => !listeners.includes(listener))
+    expect(added).toHaveLength(1)
+    added[0]?.('SIGINT')
+    expect(deleteTempAdminMock).not.toHaveBeenCalled()
+    creation.resolve(admin)
+    await install
+    await vi.waitFor(() => { expect(kill).toHaveBeenCalledWith(process.pid, 'SIGINT') })
+
+    expect(deleteTempAdminMock).toHaveBeenCalledExactlyOnceWith(wp, admin)
+    expect(process.listeners('SIGINT')).toEqual(listeners)
+    kill.mockRestore()
+  })
+
+  it('stops listening for signals when the temp admin cannot be created', async () => {
+    createTempAdminMock.mockRejectedValue(new Error('Request failed (403)'))
+    const listeners = process.listeners('SIGINT')
+
+    await expect(bootstrapLoopressFull(wp, 'https://example.com', log)).rejects.toThrow('Request failed (403)')
+
+    expect(process.listeners('SIGINT')).toEqual(listeners)
+    expect(deleteTempAdminMock).not.toHaveBeenCalled()
+  })
 })
