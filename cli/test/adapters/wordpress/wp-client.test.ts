@@ -164,6 +164,15 @@ describe('WpClient', () => {
     )
   })
 
+  it('reads a 403 in a 200 body as a permission refusal', async () => {
+    const {client} = await serve((_req, res) => {
+      res.writeHead(200, {'Content-Type': 'application/json'})
+      res.end(JSON.stringify({code: 'rest_forbidden', data: {status: 403}, message: 'No'}))
+    })
+
+    await expect(client.get('wp/v2/users')).rejects.toSatisfy(isForbiddenError)
+  })
+
   it('keeps a 200 body that only looks like an error (no 4xx or 5xx status)', async () => {
     const body = {code: 'abc', data: {status: 200}, message: 'a value'}
     const {client} = await serve((_req, res) => {

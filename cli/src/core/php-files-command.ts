@@ -188,6 +188,8 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       const files = await this.loadFiles(path)
       this.log(`Found ${pluralize(files.length, spec.noun)} to push`)
+      // A file left out here is not absent: going on would prune its copy on the site.
+      this.failOnLeftOutFiles()
 
       // Local, network-free checks only (filename shape, the declare(strict_types=1) guard):
       // catches a bad file before anything is staged on WordPress, same as before #236. The

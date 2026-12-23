@@ -141,7 +141,10 @@ export class WpClient {
       const body = parseResponseBody<T>(response.body)
       const refusal = wpErrorInSuccess(body)
       if (refusal !== undefined) {
-        throw new WpErrorBodyError(`Request failed on ${this.siteUrl}/wp-json/${path}: the site answered ${response.statusCode} with an error: ${refusal}`)
+        throw new WpErrorBodyError(
+          `Request failed on ${this.siteUrl}/wp-json/${path}: the site answered ${response.statusCode} with an error: ${refusal.message}`,
+          {status: refusal.status},
+        )
       }
 
       return body
@@ -158,16 +161,25 @@ type RequestOptions = {
 
 class WpErrorBodyError extends Error {
   override name = 'WpErrorBodyError'
+
+  // `status`: the body's `data.status`, not the HTTP one. Not exposed as `cause.response`: a 4xx
+  // there reads as "nothing was written", which a 200 answer does not prove.
+  readonly status: number
+
+  constructor(message: string, options: ErrorOptions & {status: number}) {
+    super(message, options)
+    this.status = options.status
+  }
 }
 
 // A 2xx whose body is a serialized WP_Error (`{code, message, data: {status: 4xx|5xx}}`): a
 // security or cache plugin, or a filter on `rest_pre_dispatch`, answered in place of the route.
 // Taken as data, a write that never happened reads as done (and a create's missing id renames
-// the local file to `NaN-...`). Returns the error's message, or undefined for a real answer.
-function wpErrorInSuccess(body: unknown): string | undefined {
+// the local file to `NaN-...`). Returns the error, or undefined for a real answer.
+function wpErrorInSuccess(body: unknown): undefined | {message: string; status: number} {
   if (!isRecord(body) || typeof body.code !== 'string' || typeof body.message !== 'string') return undefined
   const status = isRecord(body.data) ? body.data.status : undefined
-  return typeof status === 'number' && status >= 400 ? `${body.message} (${body.code}, ${status})` : undefined
+  return typeof status === 'number' && status >= 400 ? {message: `${body.message} (${body.code}, ${status})`, status} : undefined
 }
 
 export function isNotFoundError(error: unknown): boolean {
@@ -183,6 +195,7 @@ export function isClientError(error: unknown): boolean {
 
 // Authenticated but missing the capability the endpoint needs (e.g. `list_users`).
 export function isForbiddenError(error: unknown): boolean {
+  if (error instanceof WpErrorBodyError) return error.status === 403
   return responseOf(causeOf(error)).statusCode === 403
 }
 

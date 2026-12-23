@@ -171,8 +171,10 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
 async function copyBack(snapshotDir: string): Promise<Partial<MutatingToolResult>> {
   try {
     const {conflicts} = await writeBack(snapshotDir)
+    // Keep the snapshot on a conflict: it holds the output that did not reach the project.
+    if (conflicts.length > 0) return {writebackConflicts: conflicts, writebackSnapshot: snapshotDir}
     removeSnapshot(snapshotDir)
-    return conflicts.length > 0 ? {writebackConflicts: conflicts} : {}
+    return {}
   } catch (error) {
     // Keep the snapshot when the copy back failed: it holds the output not yet in the project.
     return {writebackError: error instanceof Error ? error.message : String(error), writebackSnapshot: snapshotDir}

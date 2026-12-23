@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -239,6 +240,20 @@ describe('hook push', () => {
       )
       expect(logs.log).toHaveBeenCalledWith('All hooks pushed.')
       expect(result).toEqual({pruned: [], pushed: ['hello'], status: 'success'})
+    })
+
+    it('stops before any write when a file is not UTF-8, so its copy on the site is not pruned', async () => {
+      writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
+      writeFileSync(join(dir, 'latin1.php'), Buffer.from('<?php // caf\u{E9}\n', 'latin1'))
+      const {cmd, get, post} = make([dir])
+      get.mockResolvedValue([{content: '<?php', filename: 'latin1'}])
+      // Not production: the prune needs no confirmation.
+      cmd.setup({rootDir: dir}, makeEnv('local', 'https://acme.test'))
+      Object.assign(cmd, {overwrite: true})
+
+      await expect(cmd.run()).rejects.toThrow()
+
+      expect(post).not.toHaveBeenCalled()
     })
 
     it('prints what the site warns about a file, and returns it', async () => {

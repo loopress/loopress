@@ -204,6 +204,8 @@ describe('runMutatingTool', () => {
 
     expect(applied.status).toBe('applied')
     expect(applied.writebackConflicts).toEqual(['snippets/5-a.json'])
+    // The output that did not reach the project stays on disk.
+    expect(applied.writebackSnapshot).toEqual(expect.any(String))
   })
 
   it('refuses a confirmed call when the environment became production since the preview', async () => {
