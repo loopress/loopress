@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {findPathOutside} from '../../src/lib/confine-paths.js'
+import {DEFAULT_DIRECTORIES, findPathOutside} from '../../src/lib/confine-paths.js'
 
 let project: string
 let elsewhere: string
@@ -21,6 +21,15 @@ afterEach(() => rm(join(project, '..'), {force: true, recursive: true}))
 const config = (value: unknown) => writeFile(join(project, 'loopress.json'), JSON.stringify(value))
 
 describe('findPathOutside', () => {
+  it('knows the default directory of every CLI resource', async () => {
+    // Loaded from the workspace's sources, like cli-parity.test.ts: the CLI does not export it.
+    const source = new URL('../../../cli/src/resources/index.ts', import.meta.url).href
+    const {RESOURCES} = (await import(/* @vite-ignore */ source)) as {RESOURCES: {directory?: {configKey: string; default: string}}[]}
+    const defaults = RESOURCES.flatMap(({directory}) => (directory ? [[directory.configKey, directory.default]] : []))
+    expect(defaults.length).toBeGreaterThan(0)
+    expect(DEFAULT_DIRECTORIES).toEqual({...Object.fromEntries(defaults), blockCssDir: 'theme/blocks'})
+  })
+
   it('accepts a normal relative path and the default config', async () => {
     await config({snippetDir: 'snippets'})
     expect(await findPathOutside(project, ['snippet', 'push', './snippets', '--env', 'staging'])).toBeUndefined()

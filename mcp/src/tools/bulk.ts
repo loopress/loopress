@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
 import {CHANGES_SUFFIX, confirmationFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, skipUnsupportedFlag} from '../lib/resource-tools.js'
-import {runLps} from '../lib/run-lps.js'
+import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 // `lps push`/`lps pull` fan out to a dozen resource commands in sequence, each doing its own
@@ -67,6 +67,6 @@ export function registerBulkTools(server: McpServer): void {
       inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, skipUnsupported: skipUnsupportedFlag},
     },
     async ({env, overwrite, skipUnsupported}) =>
-      toCallToolResult(unwrap(await runLps(buildArgs(['pull'], {env, overwrite, skipUnsupported}), {timeoutMs: BULK_TIMEOUT_MS}))),
+      toCallToolResult(unwrap(await runPull(buildArgs(['pull'], {env, overwrite, skipUnsupported}), {timeoutMs: BULK_TIMEOUT_MS}))),
   )
 }

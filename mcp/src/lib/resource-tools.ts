@@ -4,6 +4,7 @@ import {z} from 'zod'
 import {buildArgs} from './build-args.js'
 import {runMutatingTool} from './mutating-tool.js'
 import {runLps} from './run-lps.js'
+import {runPull} from './run-pull.js'
 import {toCallToolResult, unwrap} from './tool-result.js'
 
 // Identical wording in every resource tool file.
@@ -200,7 +201,7 @@ export function registerResourceTools(
   server.registerTool(
     `${resource}_pull`,
     {description: descriptions.pull, inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg}},
-    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runLps(buildArgs([resource, 'pull'], {env, overwrite, path})))),
+    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runPull(buildArgs([resource, 'pull'], {env, overwrite, path})))),
   )
 
   server.registerTool(

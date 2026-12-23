@@ -5,6 +5,7 @@ import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
 import {CHANGES_SUFFIX, confirmationFlag, envFlag, overwriteFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
+import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 const pathArg = z.string().optional().describe('Path to the ACF directory (overrides project config)')
@@ -37,7 +38,7 @@ export function registerAcfTools(server: McpServer): void {
       inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg, type: typeFlag},
     },
     async ({env, overwrite, path, type}) =>
-      toCallToolResult(unwrap(await runLps(buildArgs(['acf', 'pull'], {env, overwrite, path, repeatFlags: {type}})))),
+      toCallToolResult(unwrap(await runPull(buildArgs(['acf', 'pull'], {env, overwrite, path, repeatFlags: {type}})))),
   )
 
   server.registerTool(

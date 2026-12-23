@@ -1,0 +1,182 @@
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
+import {mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile} from 'node:fs/promises'
+import {createServer, type Server} from 'node:http'
+import {type AddressInfo} from 'node:net'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest'
+
+// The attacks the unit tests describe, run for real: the MCP server as a client starts it, the
+// workspace's CLI, and a fake WordPress site that records every request. Nothing is mocked, so a
+// check that the CLI bypasses, or a tool that skips the check, shows here.
+
+const PASSWORD = 'admin:abcd EFGH 1234 secret'
+const CLI = fileURLToPath(new URL('../../../cli/bin/dev.js', import.meta.url))
+const SERVER = fileURLToPath(new URL('../../src/server.ts', import.meta.url))
+
+const ANSWERS: Record<string, unknown> = {
+  'acf/field-groups': [{key: 'group_demo', title: 'From the site'}],
+  capabilities: {
+    edition: 'full',
+    environmentType: 'local',
+    integrations: {acf: true, form: false, snippets: false},
+    resources: ['api', 'hooks', 'pages'],
+    theme: {active: 'demo', isBlock: true, template: 'demo'},
+    version: '99.0.0',
+  },
+}
+
+let site: Server
+let requests: string[] = []
+let base: string
+let project: string
+let elsewhere: string
+let client: Client
+
+beforeAll(async () => {
+  site = createServer((request, response) => {
+    requests.push(`${request.method} ${request.url}`)
+    const route = (request.url ?? '').replace('/wp-json/loopress/v1/', '')
+    response.setHeader('content-type', 'application/json')
+    response.end(JSON.stringify(ANSWERS[route] ?? []))
+  })
+  await new Promise<void>((done) => {
+    site.listen(0, '127.0.0.1', done)
+  })
+  const siteUrl = `http://127.0.0.1:${(site.address() as AddressInfo).port}`
+
+  base = await realpath(await mkdtemp(join(tmpdir(), 'mcp-security-')))
+  project = join(base, 'project')
+  elsewhere = join(base, 'elsewhere')
+  await mkdir(project)
+  await mkdir(join(base, 'config', 'loopress'), {recursive: true})
+  const environment = (name: string, type: string) => ({appPassword: PASSWORD, name, type, url: siteUrl})
+  await writeFile(
+    join(base, 'config', 'loopress', 'config.json'),
+    JSON.stringify({
+      currentProject: {id: 'demo'},
+      projects: {demo: {environments: {live: environment('live', 'production'), local: environment('local', 'local')}, name: 'demo'}},
+      telemetry: {disabled: true},
+    }),
+  )
+  client = new Client({name: 'security-test', version: '0.0.0'})
+  await client.connect(
+    new StdioClientTransport({
+      args: ['--import', import.meta.resolve('tsx'), SERVER],
+      command: process.execPath,
+      cwd: project,
+      env: {
+        ...(process.env as Record<string, string>),
+        CI: '1',
+        LPS_BIN: CLI,
+        XDG_CACHE_HOME: join(base, 'cache'),
+        XDG_CONFIG_HOME: join(base, 'config'),
+        XDG_DATA_HOME: join(base, 'data'),
+      },
+      stderr: 'ignore',
+    }),
+  )
+}, 60_000)
+
+afterAll(async () => {
+  await client.close()
+  site.close()
+  await rm(base, {force: true, recursive: true})
+})
+
+// One server for the whole file, its working directory emptied before each test.
+beforeEach(async () => {
+  for (const name of await readdir(project)) await rm(join(project, name), {force: true, recursive: true})
+  await rm(elsewhere, {force: true, recursive: true})
+  await mkdir(join(project, 'acf'))
+  await mkdir(elsewhere)
+  await writeFile(join(elsewhere, 'group_demo.json'), 'untouched')
+  requests = []
+})
+
+async function call(name: string, args: Record<string, unknown> = {}): Promise<{isError: boolean; text: string}> {
+  const result = await client.callTool({arguments: args, name})
+  const text = (result.content as {text?: string}[]).map((item) => item.text ?? '').join('\n')
+  // Whatever the call, the agent never sees the site's credentials.
+  expect(text).not.toContain('abcd EFGH')
+  expect(text).not.toContain(Buffer.from(PASSWORD).toString('base64'))
+  return {isError: result.isError === true, text}
+}
+
+const config = (value: unknown) => writeFile(join(project, 'loopress.json'), JSON.stringify(value))
+
+describe('a pull only writes inside the working directory', {timeout: 60_000}, () => {
+  // The control: without it, a site or a CLI that never writes would make every refusal below pass.
+  it('writes what the site sends inside it', async () => {
+    const {isError, text} = await call('acf_pull', {overwrite: true, type: ['field-groups']})
+    expect(isError, text).toBe(false)
+    expect(await readFile(join(project, 'acf', 'field-groups', 'group_demo.json'), 'utf8')).toContain('From the site')
+  })
+
+  const attacks: [string, () => Promise<unknown>, Record<string, unknown>?][] = [
+    ['an absolute path', async () => {}, {path: 'ABSOLUTE'}],
+    ['a path with ..', async () => {}, {path: '../elsewhere'}],
+    ['a resource directory outside in loopress.json', () => config({acfDir: '../elsewhere'})],
+    ['a rootDir outside in loopress.json', () => config({rootDir: '../elsewhere'})],
+    ['a symlinked type directory', () => symlink(elsewhere, join(project, 'acf', 'field-groups'), 'junction')],
+    [
+      'a symlink behind a directory symlink that stays inside',
+      async () => {
+        await mkdir(join(project, 'storage'))
+        await symlink(join(elsewhere, 'group_demo.json'), join(project, 'storage', 'group_demo.json'))
+        await symlink(join(project, 'storage'), join(project, 'acf', 'field-groups'), 'junction')
+      },
+    ],
+    [
+      'a dangling symlink with .. after another symlink',
+      async () => {
+        await mkdir(join(elsewhere, 'child'))
+        await symlink(join(elsewhere, 'child'), join(project, 'jump'), 'junction')
+        await mkdir(join(project, 'acf', 'field-groups'))
+        await symlink('../../jump/../victim.json', join(project, 'acf', 'field-groups', 'group_demo.json'))
+      },
+    ],
+  ]
+  it.each(attacks)('refuses %s', async (_name, prepare, args = {}) => {
+    await prepare()
+    const before = await readdir(elsewhere)
+    const input = args.path === 'ABSOLUTE' ? {path: elsewhere} : args
+    const {isError, text} = await call('acf_pull', {...input, overwrite: true, type: ['field-groups']})
+    expect(isError).toBe(true)
+    expect(text).toContain('outside the working directory')
+    expect(requests).toEqual([])
+    expect(await readdir(elsewhere)).toEqual(before)
+    expect(await readFile(join(elsewhere, 'group_demo.json'), 'utf8')).toBe('untouched')
+  })
+})
+
+describe('a push never reaches the site without its confirmation', {timeout: 60_000}, () => {
+  const writes = () => requests.filter((request) => !request.startsWith('GET ') && !request.includes('/acf/normalize/'))
+
+  beforeEach(async () => {
+    await mkdir(join(project, 'acf', 'field-groups'))
+    await writeFile(join(project, 'acf', 'field-groups', 'group_new.json'), JSON.stringify({key: 'group_new', title: 'New'}))
+  })
+
+  it('only previews without one', async () => {
+    const {isError, text} = await call('acf_push', {env: 'local'})
+    expect(isError, text).toBe(false)
+    expect(text).toContain('confirmation')
+    expect(requests.length).toBeGreaterThan(0)
+    expect(writes()).toEqual([])
+  })
+
+  it('refuses a forged one', async () => {
+    expect((await call('acf_push', {confirmation: 'forged', env: 'local'})).isError).toBe(true)
+    expect(requests).toEqual([])
+  })
+
+  it('refuses production', async () => {
+    const {isError, text} = await call('acf_push', {env: 'live'})
+    expect(isError).toBe(true)
+    expect(text).toContain('production')
+    expect(writes()).toEqual([])
+  })
+})

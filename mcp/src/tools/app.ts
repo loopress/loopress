@@ -5,6 +5,7 @@ import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
 import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
+import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
 const pathArg = z.string().optional().describe('Path to the apps directory (overrides project config)')
@@ -30,7 +31,7 @@ export function registerAppTools(server: McpServer): void {
   server.registerTool(
     'app_pull',
     {description: 'Pull single-page app bundles from WordPress into local files.', inputSchema: {env: envFlag, overwrite: pullOverwriteFlag, path: pathArg}},
-    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runLps(buildArgs(['app', 'pull'], {env, overwrite, path})))),
+    async ({env, overwrite, path}) => toCallToolResult(unwrap(await runPull(buildArgs(['app', 'pull'], {env, overwrite, path})))),
   )
 
   server.registerTool(
