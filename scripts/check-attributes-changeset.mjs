@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 
 const changed = (filter, ...paths) =>
-  execFileSync('git', ['diff', '--name-only', `--diff-filter=${filter}`, 'origin/main...HEAD', '--', ...paths], {encoding: 'utf8'})
+  execFileSync('git', ['diff', '--name-only', `--diff-filter=${filter}`, 'origin/main...HEAD', '--', ...paths], {encoding: 'utf8'}) // NOSONAR: CI script, git from PATH like every other build tool
     .split('\n')
     .filter(Boolean)
 

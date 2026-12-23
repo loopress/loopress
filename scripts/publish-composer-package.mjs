@@ -16,6 +16,9 @@ if (!/^(coding-standard|php-attributes)$/.test(name ?? '') || !target || (target
   process.exit(2)
 }
 
+const run = (command, args, cwd) =>
+  execFileSync(command, args, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']}) // NOSONAR: release script, git and cp from PATH like every other build tool
+
 const source = join(import.meta.dirname, '..', name)
 const {files, version} = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
 
@@ -26,7 +29,7 @@ function build(dir) {
     if (file === 'CHANGELOG.md' && !existsSync(from)) continue
     // -L: the attribute classes and the license are links to the plugin's files. cpSync's
     // `dereference` leaves the links inside a folder as links.
-    execFileSync('cp', ['-RL', from, join(dir, file)])
+    run('cp', ['-RL', from, join(dir, file)])
   }
 
   // Only of use inside the monorepo: the path to the sibling package, the test command.
@@ -42,14 +45,14 @@ function publish(remote) {
     return
   }
 
-  const tags = execFileSync('git', ['ls-remote', '--tags', remote, `refs/tags/${version}`], {encoding: 'utf8'})
+  const tags = run('git', ['ls-remote', '--tags', remote, `refs/tags/${version}`])
   if (tags.trim() !== '') {
     console.log(`${name} ${version}: already published`)
     return
   }
 
   const dir = mkdtempSync(join(tmpdir(), `loopress-${name}-`))
-  const git = (...args) => execFileSync('git', args, {cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']})
+  const git = (...args) => run('git', args, dir)
   try {
     git('init', '--quiet', '--initial-branch=main')
     git('remote', 'add', 'origin', remote)
@@ -63,7 +66,7 @@ function publish(remote) {
     git('add', '--all')
     git('config', 'user.name', 'github-actions[bot]')
     git('config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com')
-    const commit = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: source, encoding: 'utf8'}).trim()
+    const commit = run('git', ['rev-parse', 'HEAD'], source).trim()
     git('commit', '--quiet', '--allow-empty', '-m', version, '-m', `Generated from loopress/loopress@${commit}`)
     git('tag', version)
     // Both or none: a pushed branch without its tag would be a release Packagist never sees.
