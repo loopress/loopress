@@ -123,9 +123,11 @@ final class RequestLog
 
         // JSON Lines: one object per line. json_encode() escapes any newline inside a value, so a
         // record can never span two lines; invalid UTF-8 in a URL is replaced rather than failing.
+        // JSON_HEX_TAG: PHP parses the whole file before its guard line runs, and a `<?php` from a
+        // route a visitor typed would make it a parse error, printed with display_errors.
         // Some php.ini set 17 digits, which writes 91.2 as 91.200000000000003.
         $precision = ini_set('serialize_precision', '-1'); // phpcs:ignore WordPress.PHP.IniSet.Risky -- for this one line, put back right after
-        $line      = wp_json_encode(self::record($elapsed, $reasons, $sampleRate), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        $line      = wp_json_encode(self::record($elapsed, $reasons, $sampleRate), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG);
         if (is_string($precision)) {
             ini_set('serialize_precision', $precision); // phpcs:ignore WordPress.PHP.IniSet.Risky -- puts the site's own value back
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Logs;
 
 use Brain\Monkey\Functions;
+use Loopress\Logs\ProfileLog;
 use Loopress\Logs\RequestLog;
 use Loopress\Logs\SqlQueries;
 use Loopress\Shared\Profiler;
@@ -79,6 +80,34 @@ final class RequestLogTest extends BrainMonkeyTestCase
         RequestLog::boot();
 
         self::assertFalse(has_action('shutdown', [RequestLog::class, 'logRequest']));
+    }
+
+    // The guard only stops the file once PHP has parsed all of it: a `<?php` a visitor puts in a
+    // route (`?rest_route=/%3C%3Fphp`) would turn the log into a parse error, a 500 printing the server path with display_errors.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testAnOpeningPhpTagInTheRequestNeverReachesTheLogFile(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-content-' . bin2hex(random_bytes(4));
+        define('WP_CONTENT_DIR', $dir);
+        define('LOOPRESS_PROFILE', 0);
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        Functions\when('get_option')->justReturn(0);
+        Functions\when('wp_json_encode')->alias(static fn(mixed $data, int $flags = 0): string|false => json_encode($data, $flags));
+        define('REST_REQUEST', true);
+        RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/<?php ( <?= "x" ?>'));
+
+        RequestLog::logRequest();
+
+        $log = (string) file_get_contents(ProfileLog::logPath());
+        $line = substr($log, strlen(ProfileLog::LOG_GUARD));
+        self::assertStringNotContainsString('<?', $line);
+        self::assertSame('/<?php ( <?= "x" ?>', json_decode($line, true)['route'] ?? null);
+        unlink(ProfileLog::logPath());
+        rmdir(dirname(ProfileLog::logPath()));
+        rmdir(dirname(ProfileLog::logPath(), 2));
+        rmdir($dir);
     }
 
     public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
