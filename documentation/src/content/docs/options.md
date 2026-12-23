@@ -47,7 +47,7 @@ Read the list before adding it: nothing is tracked by default and the guess can 
 ## Behavior
 
 - **Only tracked options are touched.** `lps option add` starts tracking one, pull and push never see the others. Push creates or updates, it never deletes an option you don't track.
-- **A push is refused when the option changed in between.** It reads each option's current value right before writing it, so a settings page saved meanwhile is never overwritten silently.
+- **A push is refused when the option changed in between.** Right before writing each option, it reads the option again and compares it with the value the push read when it started (the one saved for `lps option rollback`), and WordPress also refuses the write if the option changes between that read and the write. A settings page saved while the push runs is never overwritten silently: that option fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
 - **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ### Readonly options
@@ -152,7 +152,7 @@ Write every tracked, non-readonly option to WordPress. Create or update only, it
 lps option push --env staging
 ```
 
-`option push` reads each option's current value right before writing it, and WordPress refuses the write if the option changed in between (someone saved the plugin's settings page meanwhile). Nothing is overwritten silently: pull, check, and push again.
+`option push` compares each option's current value with the one it read when it started, right before writing it, and WordPress refuses the write if the option changed in between (someone saved the plugin's settings page meanwhile). Nothing is overwritten silently: pull, check, and push again.
 
 ### `lps option list`
 
