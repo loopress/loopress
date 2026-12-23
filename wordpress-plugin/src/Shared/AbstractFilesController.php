@@ -526,11 +526,40 @@ abstract class AbstractFilesController
         $previousClasses = $previousContent !== null
             ? array_map('strtolower', ClassScanner::declaredClasses($previousContent))
             : [];
-        if (!in_array($normalizedClassName, $previousClasses, true) && class_exists($className, false)) {
+        if (
+            !in_array($normalizedClassName, $previousClasses, true)
+            && (!$staged || !$this->isLoadedFromLiveFile($className))
+            && class_exists($className, false)
+        ) {
             return "Class {$className} is already declared by WordPress core or another plugin";
         }
 
         return null;
+    }
+
+    // In a batch, the loader required every live file of this directory when this request booted,
+    // so class_exists() is also true for a class defined by a file the batch renames or prunes.
+    // That is not a collision: the loop over the staged files already refused a class that a file
+    // the batch keeps still declares. Only a file PHP actually required counts: the loader skips a
+    // live file whose class WordPress core or another plugin loaded first, so that one is still a
+    // collision.
+    private function isLoadedFromLiveFile(string $className): bool
+    {
+        $included        = array_flip(array_filter(array_map('realpath', get_included_files()), static fn (string|false $path): bool => $path !== false));
+        $normalizedClass = strtolower($className);
+        foreach ($this->directory()->listSlugs() as $slug) {
+            $path = realpath($this->directory()->filePath($slug));
+            if ($path === false || !isset($included[$path])) {
+                continue;
+            }
+
+            $content = $this->readFile($slug, false);
+            if ($content !== null && in_array($normalizedClass, array_map('strtolower', ClassScanner::declaredClasses($content)), true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function readFile(string $slug, bool $staged): ?string

@@ -53,6 +53,17 @@ describe('finally hook', () => {
     expect(sentry.init).not.toHaveBeenCalled()
   })
 
+  it('reports nothing for a prompt closed with Ctrl+C: a cancel, not a crash', async () => {
+    class ExitPromptError extends Error {
+      override name = 'ExitPromptError'
+    }
+    const cancel = new ExitPromptError('User force closed the prompt with SIGINT')
+
+    await runHook({error: cancel}).done
+
+    expect(sentry.init).not.toHaveBeenCalled()
+  })
+
   it('sends nothing while the user was never asked', async () => {
     vi.mocked(configManager.getTelemetryConsent).mockReturnValue(null)
 

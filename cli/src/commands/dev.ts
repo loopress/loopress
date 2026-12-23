@@ -18,7 +18,7 @@ export default class Dev extends Command {
   static override description =
     'Watch project files and push changes to the local site'
 
-  static override examples = ['$ lps dev', '$ lps dev --only=snippet,api', '$ lps dev --skip=plugin']
+  static override examples = ['$ lps dev', '$ lps dev --only=snippet,route', '$ lps dev --skip=plugin']
   static override flags = {
     ...selectionFlags('watch', RESOURCE_TYPES),
   }
