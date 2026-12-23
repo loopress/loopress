@@ -293,7 +293,7 @@ test("refuses to prune a hook added on the site since this machine last pushed, 
 }) => {
 	const stamp = Date.now();
 	const source = (className: string): string =>
-		`<?php\n\ndeclare(strict_types=1);\n\nfinal class ${className}\n{\n    public const VALUE = 1;\n}\n`;
+		`<?php\n\ndeclare(strict_types=1);\n\nfinal class ${className}\n{\n    #[\\Loopress\\Hooks\\Attribute\\Action('init')]\n    public function noop(): void {}\n}\n`;
 	const hooksDir = join(projectDir, "hooks");
 	mkdirSync(hooksDir, { recursive: true });
 	const mine = `e2e-prune-mine-${stamp}`;
@@ -333,7 +333,7 @@ test("renames a hook file without renaming its class", async ({ projectDir, requ
 	mkdirSync(hooksDir, { recursive: true });
 	const before = `e2e-rename-old-${stamp}`;
 	const after = `e2e-rename-new-${stamp}`;
-	const content = `<?php\n\ndeclare(strict_types=1);\n\nfinal class E2eRename${stamp}\n{\n    public const VALUE = 1;\n}\n`;
+	const content = `<?php\n\ndeclare(strict_types=1);\n\nfinal class E2eRename${stamp}\n{\n    #[\\Loopress\\Hooks\\Attribute\\Action('init')]\n    public function noop(): void {}\n}\n`;
 	writeFileSync(join(hooksDir, `${before}.php`), content);
 
 	try {
