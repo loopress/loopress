@@ -70,6 +70,17 @@ final class RequestLogTest extends BrainMonkeyTestCase
         self::assertNull(RequestLog::thresholdMs());
     }
 
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testWpCliCommandsAreNotLogged(): void
+    {
+        define('LOOPRESS_PROFILE', 0);
+        define('WP_CLI', true);
+        RequestLog::boot();
+
+        self::assertFalse(has_action('shutdown', [RequestLog::class, 'logRequest']));
+    }
+
     public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
     {
         Functions\when('wp_doing_cron')->justReturn(false);

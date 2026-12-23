@@ -185,7 +185,7 @@ The plugin times the code it runs for you: each [REST route](/routes/) (and its 
 It times the code Loopress runs, not every PHP function: it tells you which route or hook is slow, not which line. For that, use a PHP profiler such as [SPX](https://github.com/NoiseByNorthwest/php-spx) or [Xdebug](https://xdebug.org/docs/profiler).
 
 - **REST responses** carry a `Server-Timing` header for administrators (users who can `manage_options`). Your browser's developer tools show it under **Network → Timing**, with the 10 costliest pieces of code. A route called without a nonce runs as a visitor, so it has no header: use the log below.
-- **A log line per request worth a look** (Loopress Full only), for every kind of request (REST, pages, `admin-ajax.php`, WP-Cron), once you add this to `wp-config.php`:
+- **A log line per request worth a look** (Loopress Full only), for every kind of web request (REST, pages, `admin-ajax.php`, WP-Cron; WP-CLI commands are not logged), once you add this to `wp-config.php`:
 
 ```php
 define( 'LOOPRESS_PROFILE', 200 ); // log requests slower than 200 ms, 0 logs every request

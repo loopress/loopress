@@ -38,7 +38,9 @@ final class RequestLog
             self::SAMPLE_OPTION      => self::DEFAULT_SAMPLE_RATE,
             SqlQueries::DEBUG_OPTION => 0,
         ]);
-        if (self::thresholdMs() === null) {
+        // WP-CLI sets REQUEST_METHOD to GET: its commands would be logged as pages, and the log
+        // folder it creates, often as root, is one PHP can no longer write to.
+        if (self::thresholdMs() === null || (defined('WP_CLI') && WP_CLI)) {
             return;
         }
 
