@@ -17,7 +17,9 @@ parameters:
     ignoreErrors:
         # blocks/<slug>/render.php is a WordPress template: $attributes, $content and $block are
         # in scope when WordPress includes it, which PHPStan cannot see.
+        # It says "might not be defined" in the template itself, "Undefined variable" in an arrow
+        # function that reads them.
         -
             identifier: variable.undefined
-            message: '#^Undefined variable: \$(attributes|content|block)$#'
+            message: '#^(Undefined variable: \$(attributes|content|block)|Variable \$(attributes|content|block) might not be defined\.)$#'
             path: "*blocks/*/render.php"

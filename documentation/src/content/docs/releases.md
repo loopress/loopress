@@ -28,7 +28,7 @@ PHP 8.3 gets no security fixes after December 31, 2027. From its first release o
 
 The CLI and the plugin are versioned separately.
 
-- **WordPress plugin**: CalVer, `YYYY.N.P`. `YYYY` is the year, `N` goes up for a feature, `P` for a fix. Loopress Light and Loopress Full share the same number.
+- **WordPress plugin**: CalVer, `YYYY.N.P`. `YYYY` is the year and changes with the first release of January, which can raise the minimum PHP version. `N` goes up for a feature, `P` for a fix. Loopress Light and Loopress Full share the same number.
 - **CLI (`@loopress/cli`) and MCP server (`@loopress/mcp`)**: plain semver, `0.x.y` until 1.0. The two are released together with the same number.
 
 A CLI release and a plugin release do not share a number.

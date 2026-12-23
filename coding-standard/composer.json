@@ -16,7 +16,7 @@
         "source": "https://github.com/loopress/loopress"
     },
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.3",
         "loopress/php-attributes": "dev-main",
         "php-stubs/wordpress-stubs": "^7.1.0",
         "phpstan/phpstan": "^2.0",
@@ -27,24 +27,18 @@
     "scripts": {
         "test": "php tests/run.php"
     },
-    "archive": {
-        "exclude": [
-            "/tests",
-            "/vendor",
-            "/composer.lock"
-        ]
-    },
     "repositories": [
         {
             "type": "path",
-            "url": "..",
+            "url": "../php-attributes",
             "options": {
-                "symlink": true
+                "symlink": true,
+                "versions": {
+                    "loopress/php-attributes": "dev-main"
+                }
             }
         }
     ],
-    "minimum-stability": "dev",
-    "prefer-stable": true,
     "config": {
         "sort-packages": true
     },

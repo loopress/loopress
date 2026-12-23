@@ -1,0 +1,14 @@
+{
+  "name": "@loopress/coding-standard",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "composer.json",
+    "phpstan.neon.dist",
+    "phpstan.php",
+    "ruleset.xml",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
+  ]
+}
