@@ -193,6 +193,22 @@ describe('WpClient', () => {
     )
   })
 
+  it.each([500, 200])('never repeats its own credentials when the site echoes them in an error (%i)', async (status) => {
+    const {siteUrl} = await serve((req, res) => {
+      const header = req.headers.authorization ?? ''
+      const echo = `${header} ${Buffer.from(header.slice(6), 'base64').toString()} pw=abcd1234abcd1234abcd1234`
+      res.writeHead(status, {'Content-Type': 'application/json'})
+      res.end(JSON.stringify({code: 'debug', data: {status: 500}, message: `debug: ${echo}`}))
+    })
+    const client = new WpClient(siteUrl, 'admin:abcd1234abcd1234abcd1234', {name: 'local', type: 'local'})
+
+    const error = (await client.get('loopress/v1/options').catch((error_: unknown) => error_)) as Error
+
+    expect(error.message).toContain('debug: Basic [REDACTED] [REDACTED] pw=[REDACTED]')
+    expect(error.message).not.toContain('abcd1234')
+    expect(error.message).not.toContain(Buffer.from('admin:abcd1234abcd1234abcd1234').toString('base64'))
+  })
+
   it('maps a 401 to a friendly credentials error', async () => {
     const {client} = await serve((_req, res) => {
       res.writeHead(401)

@@ -72,6 +72,7 @@ export function assertSecureSiteUrl(siteUrl: string, environment: undefined | {n
  */
 export class WpClient {
   private readonly client: Got
+  private readonly secrets: string[]
   private readonly siteUrl: string
 
   constructor(
@@ -81,8 +82,13 @@ export class WpClient {
   ) {
     assertSecureSiteUrl(siteUrl, environment)
     this.siteUrl = siteUrl
+    const basic = Buffer.from(token).toString('base64')
+    const password = token.slice(token.indexOf(':') + 1)
+    // The password alone only when it is as long as an Application Password (24 characters): a
+    // short one would blank ordinary words.
+    this.secrets = [basic, token, ...(password.length >= 16 ? [password] : [])].filter((secret) => secret !== '')
     this.client = got.extend({
-      headers: {Authorization: `Basic ${Buffer.from(token).toString('base64')}`},
+      headers: {Authorization: `Basic ${basic}`},
       prefixUrl: `${siteUrl}/wp-json`,
       timeout: {request: REQUEST_TIMEOUT_MS},
     })
@@ -127,6 +133,14 @@ export class WpClient {
     return this.request<T>('put', path, json, options)
   }
 
+  // An error quotes the site's answer, and a debug page can echo the request's own headers: this
+  // text goes to the terminal, to CI logs and to a crash report.
+  private redact(message: string): string {
+    let text = message
+    for (const secret of this.secrets) text = text.replaceAll(secret, '[REDACTED]')
+    return text
+  }
+
   private async request<T>(
     method: HttpMethod,
     path: string,
@@ -142,7 +156,7 @@ export class WpClient {
       const refusal = wpErrorInSuccess(body)
       if (refusal !== undefined) {
         throw new WpErrorBodyError(
-          `Request failed on ${this.siteUrl}/wp-json/${path}: the site answered ${response.statusCode} with an error: ${refusal.message}`,
+          this.redact(`Request failed on ${this.siteUrl}/wp-json/${path}: the site answered ${response.statusCode} with an error: ${refusal.message}`),
           {status: refusal.status},
         )
       }
@@ -150,7 +164,7 @@ export class WpClient {
       return body
     } catch (error) {
       if (error instanceof WpErrorBodyError) throw error
-      throw new Error(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs), {cause: error})
+      throw new Error(this.redact(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs)), {cause: error})
     }
   }
 }
