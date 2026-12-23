@@ -185,8 +185,14 @@ class CodeSnippetsSnippetProviderTest extends BrainMonkeyTestCase
 
     public function test_update_snippet_dispatches_a_put_request(): void
     {
+        Functions\when('Code_Snippets\get_snippet')->justReturn($this->fakeSnippet(3, false));
         Functions\when('rest_do_request')->alias(function (WP_REST_Request $request): \WP_REST_Response {
             $this->assertSame('/code-snippets/v1/snippets/3', $request->get_route());
+            if ($request->get_method() === 'GET') {
+                return new WP_REST_Response(['id' => 3, 'name' => 'Before', 'scope' => 'global'], 200);
+            }
+
+            $this->assertSame('PUT', $request->get_method());
             $this->assertSame('Updated', $request->get_param('name'));
 
             return new WP_REST_Response(['active' => true, 'code' => '', 'id' => 3, 'name' => 'Updated', 'scope' => 'global'], 200);
@@ -198,11 +204,36 @@ class CodeSnippetsSnippetProviderTest extends BrainMonkeyTestCase
         $this->assertSame('Updated', $result->name);
     }
 
-    public function test_update_snippet_returns_null_when_the_request_errors(): void
+    public function test_update_snippet_returns_null_when_the_snippet_does_not_exist(): void
     {
+        Functions\when('Code_Snippets\get_snippet')->justReturn($this->fakeSnippet(999, false));
         Functions\when('rest_do_request')->justReturn(new WP_REST_Response(new \WP_Error('not_found', 'Snippet not found.'), 404));
 
         $this->assertNull($this->provider->updateSnippet(999, new SnippetData(name: 'x')));
+    }
+
+    // Answered as "not found", a failed save would make the CLI create the snippet a second time.
+    public function test_update_snippet_throws_when_code_snippets_fails_to_save(): void
+    {
+        Functions\when('Code_Snippets\get_snippet')->justReturn($this->fakeSnippet(3, false));
+        Functions\when('rest_do_request')->alias(static fn(WP_REST_Request $request): WP_REST_Response => $request->get_method() === 'GET'
+            ? new WP_REST_Response(['id' => 3, 'name' => 'Before', 'scope' => 'global'], 200)
+            : new WP_REST_Response(new \WP_Error('rest_cannot_update', 'The snippet could not be updated.'), 500));
+
+        $this->expectException(SnippetProviderRequestException::class);
+        $this->expectExceptionMessage('The snippet could not be updated.');
+
+        $this->provider->updateSnippet(3, new SnippetData(name: 'x'));
+    }
+
+    public function test_get_snippet_throws_when_the_read_fails(): void
+    {
+        Functions\when('Code_Snippets\get_snippet')->justReturn($this->fakeSnippet(3, false));
+        Functions\when('rest_do_request')->justReturn(new WP_REST_Response(new \WP_Error('boom', 'Read failed.'), 500));
+
+        $this->expectException(SnippetProviderRequestException::class);
+
+        $this->provider->getSnippet(3);
     }
 
     // ── deleteSnippet ─────────────────────────────────────────────────────────

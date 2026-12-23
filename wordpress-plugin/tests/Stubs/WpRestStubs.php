@@ -99,6 +99,11 @@ if (!class_exists('WP_REST_Response')) {
             return $this->data;
         }
 
+        public function get_status(): int
+        {
+            return $this->status;
+        }
+
         public function is_error(): bool
         {
             return $this->data instanceof WP_Error || $this->status >= 400;

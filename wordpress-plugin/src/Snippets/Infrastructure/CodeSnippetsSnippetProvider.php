@@ -71,7 +71,13 @@ final class CodeSnippetsSnippetProvider implements SnippetProvider
 
         try {
             $response = $this->dispatchOne('GET', self::ROUTE . "/{$id}");
-        } catch (\RuntimeException) {
+        } catch (SnippetProviderRequestException $error) {
+            // Only a 404 means there is no such snippet: any other failure read as one would make
+            // the CLI create it a second time.
+            if ($error->getCode() !== 404) {
+                throw $error;
+            }
+
             return null;
         }
 
@@ -87,11 +93,13 @@ final class CodeSnippetsSnippetProvider implements SnippetProvider
 
     public function updateSnippet(int $id, SnippetData $data): ?SnippetData
     {
-        try {
-            $response = $this->dispatchOne('PUT', self::ROUTE . "/{$id}", $this->toPayload($data));
-        } catch (\RuntimeException) {
+        // Code Snippets answers 400 for an unknown ID and 500 for a failed save, so the update's own
+        // answer cannot say whether the snippet exists.
+        if ($this->getSnippet($id) === null) {
             return null;
         }
+
+        $response = $this->dispatchOne('PUT', self::ROUTE . "/{$id}", $this->toPayload($data));
 
         return $this->fromRemote($response);
     }
@@ -282,7 +290,10 @@ final class CodeSnippetsSnippetProvider implements SnippetProvider
 
         if ($response->is_error()) {
             $error = $response->as_error();
-            throw new SnippetProviderRequestException($error instanceof \WP_Error ? esc_html($error->get_error_message()) : 'Code Snippets request failed.');
+            throw new SnippetProviderRequestException(
+                $error instanceof \WP_Error ? esc_html($error->get_error_message()) : 'Code Snippets request failed.',
+                (int) $response->get_status(),
+            );
         }
 
         // A success without an array body is still a failed request: an empty record in its place
