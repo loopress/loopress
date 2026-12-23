@@ -95,7 +95,66 @@ describe('runPull', () => {
 
   it('refuses a loopress.json with an outside directory on a pull without a path', async () => {
     await writeFile(join(project, 'loopress.json'), JSON.stringify({acfDir: elsewhere}))
-    await refused(['plugin', 'pull'])
+    await refused(['acf', 'pull'])
+    await refused(['pull'])
+  })
+
+  it('checks only what the pull of one resource writes', async () => {
+    await symlink(elsewhere, join(project, 'theme'))
+    for (const args of [['plugin', 'pull'], ['theme', 'version', 'pull'], ['composer', 'pull'], ['acf', 'pull']]) {
+      expect((await runPull(args)).ok).toBe(true)
+    }
+
+    runLps.mockClear()
+    await refused(['theme', 'pull'])
+    await refused(['theme', 'style', 'pull'])
+    await refused(['pull'])
+  })
+
+  it('checks the path argument instead of the directory it replaces', async () => {
+    await writeFile(join(project, 'loopress.json'), JSON.stringify({acfDir: elsewhere}))
+    expect((await runPull(['acf', 'pull', 'acf'])).ok).toBe(true)
+  })
+
+  it.each([
+    ['plugin', 'loopress.json'],
+    ['composer', 'composer.lock'],
+    ['route', 'api'],
+    ['acf', '.loopress'],
+  ])('refuses %s pull when %s is a symlink pointing outside', async (topic, name) => {
+    await symlink(join(elsewhere, 'target'), join(project, name))
+    await refused([topic, 'pull'])
+  })
+
+  it.each([
+    ['route', 'apiDir'],
+    ['snippet', 'snippetsDir'],
+  ])('refuses %s pull when the former key %s points outside', async (topic, key) => {
+    await writeFile(join(project, 'loopress.json'), JSON.stringify({[key]: '../elsewhere'}))
+    await refused([topic, 'pull'])
+  })
+
+  it('follows a symlink before the .. after it in a dangling target', async () => {
+    await mkdir(join(elsewhere, 'child'))
+    await symlink(join(elsewhere, 'child'), join(project, 'jump'))
+    await symlink('../jump/../victim.json', join(project, 'acf', 'group_demo.json'))
+    await refused(['acf', 'pull'])
+  })
+
+  it('refuses a symlink pointing outside behind a directory symlink that stays inside', async () => {
+    await mkdir(join(project, 'storage'))
+    await symlink(join(elsewhere, 'group_demo.json'), join(project, 'storage', 'group_demo.json'))
+    await symlink(join(project, 'storage'), join(project, 'acf', 'field-groups'))
+    await refused(['acf', 'pull'])
+  })
+
+  it('accepts symlinks that stay inside, a cycle and a loop included', async () => {
+    await mkdir(join(project, 'storage'))
+    await symlink(join(project, 'storage'), join(project, 'acf', 'field-groups'))
+    await symlink(join(project, 'acf'), join(project, 'storage', 'back'))
+    await symlink(join(project, 'storage', 'new.json'), join(project, 'acf', 'dangling.json'))
+    await symlink('loop.json', join(project, 'acf', 'loop.json'))
+    expect((await runPull(['acf', 'pull'])).ok).toBe(true)
   })
 
   it('pulls a normal relative path', async () => {
