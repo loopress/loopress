@@ -320,7 +320,10 @@ test("refuses to prune a hook added on the site since this machine last pushed, 
 		expect(forced.stdout).toContain(`Pruned: ${teammate}`);
 		expect(await onSite()).not.toContain(teammate);
 	} finally {
-		for (const filename of [mine, teammate]) await restDelete(request, wp, `loopress/v1/hook-files/${filename}`);
+		for (const filename of [mine, teammate]) {
+			const response = await restDelete(request, wp, `loopress/v1/hook-files?filename=${encodeURIComponent(filename)}`);
+			expect([200, 404]).toContain(response.status());
+		}
 	}
 });
 
@@ -350,6 +353,9 @@ test("renames a hook file without renaming its class", async ({ projectDir, requ
 		expect(onSite).toContain(after);
 		expect(onSite).not.toContain(before);
 	} finally {
-		for (const filename of [before, after]) await restDelete(request, wp, `loopress/v1/hook-files/${filename}`);
+		for (const filename of [before, after]) {
+			const response = await restDelete(request, wp, `loopress/v1/hook-files?filename=${encodeURIComponent(filename)}`);
+			expect([200, 404]).toContain(response.status());
+		}
 	}
 });

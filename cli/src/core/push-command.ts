@@ -777,14 +777,9 @@ export abstract class PushCommand extends LoopressCommand {
 
     // The newest observation wins: a push whose last-seen write failed leaves a snapshot newer
     // than the record.
-    // A site-only item a pruning push deletes counts only against what this machine saw itself:
-    // the site's latest snapshot can lag behind the site (a write that saved none), and a fresh
-    // checkout pruning what it never saw is the push's documented mirroring.
-    let pruneCheck: ((id: string) => boolean) | undefined
     if (lastSeen?.state && !(snapshot && snapshot.createdAt > lastSeen.updatedAt)) {
       expected = lastSeen.state
       since = `since this machine last pulled or pushed (${lastSeen.updatedAt})`
-      pruneCheck = prunes
     } else if (snapshot) {
       expected = recordToState(snapshot.afterState)
       since = `since the last push (${snapshot.createdAt})`
@@ -802,7 +797,14 @@ export abstract class PushCommand extends LoopressCommand {
       this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
     }
 
-    const overwritten = planPush({baseline: expected, local, overwrite: this.overwrite, prunes: pruneCheck, remote, writes}).refused.ids
+    // A site-only item a pruning push deletes counts only against what this machine saw itself,
+    // even when a newer snapshot is the baseline above (a teammate's push after this machine's
+    // pull): the site's latest snapshot can lag behind the site (a write that saved none), and a
+    // fresh checkout pruning what it never saw is the push's documented mirroring.
+    const pruned = lastSeen?.state
+      ? planPush({baseline: lastSeen.state, local, overwrite: this.overwrite, prunes, remote, writes: () => false}).refused.ids
+      : []
+    const overwritten = [...new Set([...planPush({baseline: expected, local, overwrite: this.overwrite, remote, writes}).refused.ids, ...pruned])]
     if (overwritten.length === 0) return
 
     const message =
