@@ -1,6 +1,7 @@
 import {Args, Flags} from '@oclif/core'
 import {writeFile} from 'node:fs/promises'
 import {basename, dirname, join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 
 import type {ResourceState} from '../../core/diff-state.js'
 
@@ -20,6 +21,7 @@ import {
   type RemoteForm,
   strippedStrings,
 } from '../../resources/form/format.js'
+import {canonicalRemoteForm} from '../../resources/form/state.js'
 import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
@@ -54,9 +56,11 @@ export default class Push extends PushCommand {
 
   private allowNotifications = false
 
+  // The site's forms as this push read them, checked (outside edits) and saved for rollback.
+  private beforeState: ResourceState | undefined
+
   // No earlier push to this environment: a local id may come from another site.
   private idsUnverified = false
-
   // The files of this push, so a form created by it can be told apart from a stale id claimed by a later file.
   private pendingFiles: Array<{data: Record<string, unknown>; filePath: string}> = []
 
@@ -71,6 +75,7 @@ export default class Push extends PushCommand {
 
     const provider = getResourceStateProvider('form')
     const beforeState = await this.captureBeforePushState(provider, path)
+    this.beforeState = beforeState
 
     this.idsUnverified = await this.idsFromElsewhere('form')
     const files = await this.loadFiles(path)
@@ -161,6 +166,10 @@ export default class Push extends PushCommand {
         throw new Error(`form ${id} on this site is "${getFormTitle(current)}", not "${title}": the id may come from another site. Pass --overwrite to replace it anyway.`)
       }
 
+      // That read alone would take in an edit made since this push started (one form after the
+      // other), so the form is first compared with the state the push checked and saved for
+      // rollback: an edit no snapshot holds is never overwritten.
+      this.refuseChangedDuringPush(id, current)
       const expectedRevision = current?.revision
       const putPayload = expectedRevision === undefined ? payload : {...payload, expectedRevision}
 
@@ -202,6 +211,17 @@ export default class Push extends PushCommand {
       `${basename(filePath)} has id ${id}, but form ${id} on this site is "${getFormTitle(current)}", not "${title}": the id may come from another site. ` +
       'Pass --overwrite to replace it anyway.'
     )
+  }
+
+  // Refuses to write a form that changed on the site since this push read it, before any write:
+  // what the site holds now is in no rollback snapshot, so overwriting it would lose it.
+  // `--overwrite` skips it, like the outside-change check it extends.
+  // A form absent now is created again by the write, nothing on the site is lost.
+  private refuseChangedDuringPush(id: null | number, current: RemoteForm | undefined): void {
+    if (id === null || current === undefined || this.overwrite || this.beforeState === undefined) return
+    const before = this.beforeState.get(String(id))
+    if (isRecord(before) && isDeepStrictEqual(canonicalRemoteForm(current), canonicalRemoteForm(before))) return
+    throw new Error(`form ${id} changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only form\`, then push again.`)
   }
 
   private refuseDuplicateIds(files: Array<{data: Record<string, unknown>; filePath: string}>): void {
