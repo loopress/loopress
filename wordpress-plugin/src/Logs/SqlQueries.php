@@ -109,9 +109,8 @@ final class SqlQueries
      */
     public static function worthALook(): array
     {
-        /** @var \wpdb|null $wpdb */
-        global $wpdb;
-        if (!Profiler::savesQueries() || $wpdb === null) {
+        $saved = Profiler::savedQueries();
+        if (!Profiler::savesQueries() || $saved === []) {
             $repeated = array_filter(self::$shapes, static fn(int $count): bool => $count > 1);
             arsort($repeated);
 
@@ -124,7 +123,7 @@ final class SqlQueries
         }
 
         $timed = [];
-        foreach ($wpdb->queries as $query) {
+        foreach ($saved as $query) {
             $shape = self::shape($query[0]);
             $row   = $timed[$shape] ?? ['count' => 0, 'time' => 0.0, 'caller' => self::caller($query[2])];
             ++$row['count'];

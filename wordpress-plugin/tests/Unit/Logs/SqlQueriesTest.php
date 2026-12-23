@@ -118,6 +118,34 @@ final class SqlQueriesTest extends BrainMonkeyTestCase
         self::assertSame(['query' => 'SELECT * FROM meta WHERE id = ?', 'count' => 2, 'ms' => 30.0, 'caller' => "require('index.php') > {closure:shop/boot/app.php:13} > Catalog->get > get_post_meta"], $record['sql'][0]);
     }
 
+    // WordPress declares `public $queries;`: null until a first query is saved. Loopress's own boot
+    // runs none, and wp-admin, where debug mode is turned off, would be down too.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testDebugModeBeforeTheFirstSavedQueryBreaksNothing(): void
+    {
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        Functions\when('get_option')->justReturn(time() + 60);
+        define('LOOPRESS_PROFILE', 200);
+        $wpdb = new class() {
+            public int $num_queries = 3;
+            /** @var list<array{string, float, string}>|null */
+            public ?array $queries = null;
+        };
+        $GLOBALS['wpdb'] = $wpdb;
+
+        RequestLog::boot();
+        self::assertTrue(Profiler::savesQueries());
+
+        Profiler::measure('loopress boot', static fn(): null => null);
+        self::assertSame(0.0, Profiler::stats()['loopress boot']['db']);
+        self::assertStringContainsString('db;dur=0.0', Profiler::serverTiming());
+        $record = RequestLog::record(50.0, ['slow'], 0.1);
+        self::assertSame(0.0, $record['dbMs'] ?? null);
+        self::assertSame([], $record['sql']);
+    }
+
     public function testDebugModeEndsByItself(): void
     {
         Functions\when('get_option')->justReturn((string) (time() + 60));

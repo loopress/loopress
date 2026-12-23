@@ -270,18 +270,31 @@ final class Profiler
     // moment it was turned on.
     public static function queryTime(int $from): float
     {
-        /** @var \wpdb|null $wpdb */
-        global $wpdb;
-        if (!self::savesQueries() || $wpdb === null) {
+        if (!self::savesQueries()) {
             return 0.0;
         }
 
         $time = 0.0;
-        foreach (array_slice($wpdb->queries, max(0, $from - self::$queriesOffset)) as $query) {
+        foreach (array_slice(self::savedQueries(), max(0, $from - self::$queriesOffset)) as $query) {
             $time += $query[1];
         }
 
         return $time;
+    }
+
+    /**
+     * $wpdb->queries, which WordPress declares with no default: null until a first query is saved,
+     * and a db.php drop-in may never fill it.
+     *
+     * @return list<array{0: string, 1: float, 2: string}>
+     */
+    public static function savedQueries(): array
+    {
+        /** @var \wpdb|null $wpdb */
+        global $wpdb;
+        $queries = $wpdb?->queries ?? null;
+
+        return is_array($queries) ? array_values($queries) : [];
     }
 
     private static function memory(): string
