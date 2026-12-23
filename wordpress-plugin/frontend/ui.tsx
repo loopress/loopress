@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Button, Card, CardBody, CardHeader, Modal, Notice, Spinner } from '@wordpress/components';
+import { Button, Card, CardBody, CardHeader, Dropdown, Modal, Notice, Spinner } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { highlightPhp, MUTED, type PhpToken } from './helpers';
 
@@ -76,6 +76,19 @@ export function Section({ title, description, busy = false, actions, children }:
             </CardHeader>
             <CardBody>{children}</CardBody>
         </Card>
+    );
+}
+
+// A section's own setting, in a popover: the same component the Settings tab shows.
+export function SettingsGear({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
+    return (
+        <Dropdown
+            popoverProps={{ placement: 'bottom-end' }}
+            renderToggle={({ isOpen, onToggle }) => (
+                <Button icon="admin-generic" label={label} size="small" onClick={onToggle} aria-expanded={isOpen} />
+            )}
+            renderContent={() => <div style={{ padding: 16, width: 'min(360px, calc(100vw - 80px))', maxWidth: '100%' }}>{children}</div>}
+        />
     );
 }
 

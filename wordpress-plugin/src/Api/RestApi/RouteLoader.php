@@ -10,6 +10,7 @@ use Loopress\Api\Attribute\Permission;
 use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Shared\AbstractFileLoader;
+use Loopress\Shared\Profiler;
 use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
 
@@ -225,7 +226,7 @@ final class RouteLoader extends AbstractFileLoader
             }
 
             try {
-                return call_user_func($callback, $request);
+                return Profiler::measure('route ' . $instance::class . "::{$method}", static fn(): mixed => call_user_func($callback, $request));
             } catch (\Throwable $e) {
                 $this->log("{$method}() threw: " . $e->getMessage());
                 return new \WP_REST_Response(['error' => 'Internal error'], 500);
@@ -253,7 +254,7 @@ final class RouteLoader extends AbstractFileLoader
             }
 
             try {
-                $result = call_user_func($callback, $request);
+                $result = Profiler::measure('permission ' . (is_object($target) ? $target::class : $target) . "::{$method}", static fn(): mixed => call_user_func($callback, $request));
             } catch (\Throwable $e) {
                 $this->log("{$method}() threw: " . $e->getMessage());
                 return false;

@@ -1,0 +1,204 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\Tests\Unit\Logs;
+
+use Brain\Monkey\Functions;
+use Loopress\Logs\ProfileLog;
+use Loopress\Logs\RequestLog;
+use Loopress\Logs\SqlQueries;
+use Loopress\Shared\Profiler;
+use Loopress\Tests\Unit\BrainMonkeyTestCase;
+
+final class RequestLogTest extends BrainMonkeyTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Static, request-scoped state: each test is a new request.
+        foreach ([
+            Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0],
+            SqlQueries::class => ['shapes' => [], 'debugging' => false],
+            RequestLog::class => ['route' => null, 'request' => null, 'logged' => false],
+        ] as $class => $properties) {
+            foreach ($properties as $property => $value) {
+                (new \ReflectionProperty($class, $property))->setValue(null, $value);
+            }
+        }
+        $GLOBALS['wpdb'] = new class() {
+            public int $num_queries = 0;
+        };
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['wpdb']);
+        parent::tearDown();
+    }
+
+    /** @return iterable<string, array{mixed, float|null}> */
+    public static function thresholds(): iterable
+    {
+        yield 'a number of ms' => [200, 200.0];
+        yield 'zero logs every request' => [0, 0.0];
+        yield 'a float' => [12.5, 12.5];
+        yield 'a numeric string' => ['150', 150.0];
+        yield 'false turns it off' => [false, null];
+        yield 'true names no threshold' => [true, null];
+        yield 'null' => [null, null];
+        yield 'a negative number' => [-1, null];
+        yield 'a word' => ['yes', null];
+        yield 'an empty string' => ['', null];
+        yield 'infinity' => [INF, null];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('thresholds')]
+    public function testOnlyANumberOfZeroOrMoreTurnsProfilingOn(mixed $value, ?float $expected): void
+    {
+        self::assertSame($expected, RequestLog::threshold($value));
+    }
+
+    // Its own process: a constant can't be undefined for the next test.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testLoopressProfileFalseLogsNothing(): void
+    {
+        define('LOOPRESS_PROFILE', false);
+        RequestLog::boot();
+
+        self::assertFalse(has_action('shutdown', [RequestLog::class, 'logRequest']));
+        self::assertNull(RequestLog::thresholdMs());
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testWpCliCommandsAreNotLogged(): void
+    {
+        define('LOOPRESS_PROFILE', 0);
+        define('WP_CLI', true);
+        RequestLog::boot();
+
+        self::assertFalse(has_action('shutdown', [RequestLog::class, 'logRequest']));
+    }
+
+    // The guard only stops the file once PHP has parsed all of it: a `<?php` a visitor puts in a
+    // route (`?rest_route=/%3C%3Fphp`) would turn the log into a parse error, a 500 printing the server path with display_errors.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testOneGuardedLinePerRequestWithNoOpeningPhpTag(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-content-' . bin2hex(random_bytes(4));
+        define('WP_CONTENT_DIR', $dir);
+        define('LOOPRESS_PROFILE', 0);
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        Functions\when('get_option')->justReturn(0);
+        Functions\when('wp_json_encode')->alias(static fn(mixed $data, int $flags = 0): string|false => json_encode($data, $flags));
+        define('REST_REQUEST', true);
+        RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/<?php ( <?= "x" ?>'));
+
+        RequestLog::logRequest();
+        // A site that fires `shutdown` itself: still one line.
+        RequestLog::logRequest();
+
+        $log = (string) file_get_contents(ProfileLog::logPath());
+        self::assertSame(1, substr_count($log, "\n", strlen(ProfileLog::LOG_GUARD)));
+        $line = substr($log, strlen(ProfileLog::LOG_GUARD));
+        self::assertStringNotContainsString('<?', $line);
+        $record = json_decode($line, true);
+        self::assertIsArray($record);
+        self::assertSame('/<?php ( <?= "x" ?>', $record['route'] ?? null);
+        unlink(ProfileLog::logPath());
+        rmdir(dirname(ProfileLog::logPath()));
+        rmdir(dirname(ProfileLog::logPath(), 2));
+        rmdir($dir);
+    }
+
+    public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
+    {
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+
+        Functions\when('wp_parse_url')->alias('parse_url');
+        self::assertFalse(Profiler::startHttpCall(false));
+        Profiler::endHttpCall(null, 'response', null, [], 'https://API.example.com/v1?key=secret');
+        Profiler::endHttpCall(); // a call whose start another filter skipped still counts
+
+        Profiler::measure('route Catalog::get', static fn(): null => null);
+        $record = RequestLog::record(12.0, ['slow', 'sample'], 0.1);
+
+        self::assertSame(['slow', 'sample'], $record['reasons']);
+        self::assertSame('page', $record['kind']);
+        self::assertSame(0.1, $record['sampleRate'] ?? null);
+        self::assertSame(2, $record['http']['calls']);
+        self::assertSame(['api.example.com', '?'], array_column($record['http']['hosts'], 'host'));
+        self::assertGreaterThan(0.0, $record['memoryMb']);
+        self::assertArrayNotHasKey('action', $record);
+        // Encoded the way logRequest() writes it: one JSON object, on one line.
+        $line = (string) json_encode($record);
+        self::assertStringNotContainsString("\n", $line);
+        self::assertStringContainsString('"reasons":["slow","sample"]', $line);
+    }
+
+    public function testALineSaysWhetherItIsSlowSampledOrBoth(): void
+    {
+        self::assertSame(['slow'], RequestLog::reasons(300.0, 200.0, 0.0, 0.5));
+        self::assertSame([], RequestLog::reasons(10.0, 200.0, 0.01, 0.5));
+        self::assertSame(['sample'], RequestLog::reasons(10.0, 200.0, 0.01, 0.005));
+        // A slow request drawn for the sample keeps both marks, or the sample would lose its slow end.
+        self::assertSame(['slow', 'sample'], RequestLog::reasons(300.0, 200.0, 0.01, 0.005));
+    }
+
+    public function testARestRequestIsLoggedUnderItsRegisteredRoute(): void
+    {
+        $route   = '/shop/v1/items/(?P<id>[^/]+)';
+        $request = new \WP_REST_Request('GET', '/shop/v1/items/12');
+        $inner   = new \WP_REST_Request('GET', '/wp/v2/posts');
+
+        self::assertNull(RequestLog::startRoute(null, null, $request));
+        // A request its permission check dispatches comes first, and doesn't take its place.
+        RequestLog::startRoute(null, null, $inner);
+        RequestLog::matchRoute(null, $inner, '/wp/v2/posts');
+        self::assertSame('/shop/v1/items/12', self::route());
+
+        self::assertNull(RequestLog::matchRoute(null, $request, $route));
+        // Nor does one its own code dispatches.
+        RequestLog::matchRoute(null, $inner, '/wp/v2/posts');
+        self::assertSame($route, self::route());
+
+        // Nor a resource WordPress embeds in the response.
+        $embedded = new \WP_REST_Response(null);
+        $embedded->set_matched_route('/wp/v2/users/(?P<id>[\d]+)');
+        RequestLog::answerRoute($embedded, null, new \WP_REST_Request('GET', '/wp/v2/users/1'));
+        self::assertSame($route, self::route());
+    }
+
+    public function testARefusedRequestIsLoggedUnderTheRouteOfItsResponse(): void
+    {
+        $request = new \WP_REST_Request('GET', '/shop/v1/private/12');
+        RequestLog::startRoute(null, null, $request);
+        $refused = new \WP_REST_Response(null, 401);
+        $refused->set_matched_route('/shop/v1/private/(?P<id>[^/]+)');
+
+        self::assertSame($refused, RequestLog::answerRoute($refused, null, $request));
+        self::assertSame('/shop/v1/private/(?P<id>[^/]+)', self::route());
+    }
+
+    private static function route(): mixed
+    {
+        return (new \ReflectionProperty(RequestLog::class, 'route'))->getValue();
+    }
+
+    public function testTheSampleRateDefaultsToOneInTenAndStaysBetweenZeroAndOne(): void
+    {
+        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback): mixed => $fallback);
+        self::assertSame(0.1, RequestLog::sampleRate());
+
+        Functions\when('get_option')->justReturn('3');
+        self::assertSame(1.0, RequestLog::sampleRate());
+
+        Functions\when('get_option')->justReturn('nonsense');
+        self::assertSame(0.1, RequestLog::sampleRate());
+    }
+}

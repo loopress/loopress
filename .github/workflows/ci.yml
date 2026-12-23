@@ -197,6 +197,31 @@ jobs:
       - name: Start WordPress
         uses: loopress/setup-ci@a1d4b6bcd02978ffc0c32bb2b0e9bf958dbf6958 # main before #7 (stops preinstalling the plugins the e2e specs use)
 
+      # Light has the Server-Timing header but writes no log, even with LOOPRESS_PROFILE defined.
+      # The constant stays for request-profiling.spec.ts. One shard is enough, and the step below
+      # replaces Light with Full.
+      - name: Check request profiling on this branch's Loopress Light build
+        run: |
+          CONTAINER=$(docker ps --filter "ancestor=wordpress:latest" --format "{{.ID}}" | head -n1)
+          docker exec "$CONTAINER" wp config set LOOPRESS_PROFILE 0 --raw --allow-root
+          if [ "${{ matrix.shard }}" != "1" ]; then exit 0; fi
+          docker exec "$CONTAINER" wp plugin deactivate loopress loopress-full loopress-light --allow-root || true
+          docker exec "$CONTAINER" wp plugin delete loopress loopress-full loopress-light --allow-root || true
+          docker exec "$CONTAINER" rm -rf /var/www/html/wp-content/loopress/logs
+          docker cp wordpress-plugin/loopress-light.zip "$CONTAINER":/tmp/loopress-light.zip
+          docker exec "$CONTAINER" wp plugin install /tmp/loopress-light.zip --activate --allow-root
+          # Same ownership fix as below: without it, PHP could not write a log here even if it tried.
+          docker exec "$CONTAINER" chown -R www-data:www-data /var/www/html/wp-content
+          TOKEN=$(jq -r '.projects[.currentProject.id].environments.local.token' "${XDG_CONFIG_HOME:-$HOME/.config}/loopress/config.json")
+          if ! curl -fsS -o /dev/null -D - -u "$TOKEN" http://localhost:8080/wp-json/wp/v2/posts | grep -i '^server-timing: wp;dur='; then
+            echo "::error::Loopress Light sends no Server-Timing header to an administrator"
+            exit 1
+          fi
+          if docker exec "$CONTAINER" test -e /var/www/html/wp-content/loopress/logs; then
+            echo "::error::Loopress Light wrote a profile log"
+            exit 1
+          fi
+
       - name: Install this branch's Loopress Full build over the released one
         run: |
           CONTAINER=$(docker ps --filter "ancestor=wordpress:latest" --format "{{.ID}}" | head -n1)
@@ -473,6 +498,10 @@ jobs:
           # one), which a bare class-name grep would false-positive on.
           if grep -RiIl --include='*.php' -E 'Loopress\\Snippets|loopress/v1/snippets' /tmp/loopress-light-check/loopress-light/src /tmp/loopress-light-check/loopress-light/loopress.php; then
             echo "::error::Loopress Light artifact PHP source references the Snippets feature"
+            exit 1
+          fi
+          if grep -RiIl --include='*.php' -E 'Loopress\\Logs|LOOPRESS_PROFILE' /tmp/loopress-light-check/loopress-light/src /tmp/loopress-light-check/loopress-light/loopress.php; then
+            echo "::error::Loopress Light artifact PHP source references the profile logs"
             exit 1
           fi
           # if grep -il -E 'packagist|dependency management' /tmp/loopress-light-check/loopress-light/build/index.js; then

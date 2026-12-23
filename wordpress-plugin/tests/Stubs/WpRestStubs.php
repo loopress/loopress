@@ -76,6 +76,18 @@ if (!class_exists('WP_REST_Response')) {
             $this->headers[$name] = $value;
         }
 
+        private string $matchedRoute = '';
+
+        public function set_matched_route(string $route): void
+        {
+            $this->matchedRoute = $route;
+        }
+
+        public function get_matched_route(): string
+        {
+            return $this->matchedRoute;
+        }
+
         /** @return array<string, string> */
         public function get_headers(): array
         {

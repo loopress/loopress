@@ -1,0 +1,283 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\Logs;
+
+use Loopress\Shared\AutoloadedOptions;
+use Loopress\Shared\Profiler;
+
+/**
+ * One line per request worth a look, once LOOPRESS_PROFILE is a number of ms (thresholdMs()): slow (over LOOPRESS_PROFILE
+ * ms), failed (status 500 or more), or drawn at random (the SAMPLE_OPTION share, one in ten by
+ * default: a fair picture of all the traffic, not only its slow end). The line says which of the
+ * three. Covers cron, admin-ajax and pages, which no Server-Timing header can.
+ *
+ * On top of what Shared\Profiler times: the response status, the peak memory, the outgoing HTTP
+ * calls (a slow external API is a classic cause no SQL count shows) and the repeated SQL queries.
+ * Written by ProfileLog, read by the Performance and Logs tabs. Nothing leaves the site, and no
+ * value of a SQL query is written, only its shape.
+ */
+final class RequestLog
+{
+    public const string SAMPLE_OPTION = 'loopress_profile_sample_rate';
+
+    public const float DEFAULT_SAMPLE_RATE = 0.1;
+
+    // The REST route that answers this request, as registered (`/shop/v1/items/(?P<id>[^/]+)`).
+    private static ?string $route = null;
+
+    // The request WordPress answers. Its code can dispatch others itself (rest_do_request()), even in
+    // its permission check, and WordPress embeds more in the response (`_embed`).
+    private static ?\WP_REST_Request $request = null;
+
+    // Site code can fire `shutdown` itself: the request still gets one line, not one per shutdown.
+    private static bool $logged = false;
+
+    // Called before Plugin boots, to see as many queries as possible.
+    public static function boot(): void
+    {
+        add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [
+            self::SAMPLE_OPTION      => self::DEFAULT_SAMPLE_RATE,
+            SqlQueries::DEBUG_OPTION => 0,
+        ]);
+        // WP-CLI sets REQUEST_METHOD to GET: its commands would be logged as pages, and the log
+        // folder it creates, often as root, is one PHP can no longer write to.
+        if (self::thresholdMs() === null || (defined('WP_CLI') && WP_CLI === true)) {
+            return;
+        }
+
+        SqlQueries::startDebugging();
+        add_filter('query', [SqlQueries::class, 'count'], PHP_INT_MAX);
+        add_filter('rest_pre_dispatch', [self::class, 'startRoute'], PHP_INT_MAX, 3);
+        add_filter('rest_dispatch_request', [self::class, 'matchRoute'], PHP_INT_MAX, 3);
+        add_filter('rest_post_dispatch', [self::class, 'answerRoute'], PHP_INT_MAX, 3);
+        add_action('shutdown', [self::class, 'logRequest'], PHP_INT_MAX);
+    }
+
+    /**
+     * The requested path, for a request no route matches or that ends before its route runs.
+     *
+     * @param mixed $result
+     * @param mixed $_server
+     * @param mixed $request
+     * @return mixed
+     *
+     * @psalm-api a WordPress filter callback
+     */
+    public static function startRoute($result, $_server, $request)
+    {
+        if (!self::$request instanceof \WP_REST_Request && $request instanceof \WP_REST_Request) {
+            self::$request = $request;
+            self::$route   = $request->get_route();
+        }
+
+        return $result;
+    }
+
+    /**
+     * The route as registered, so /items/12 and /items/13 count as one endpoint. Runs just before
+     * the route's own code: known even when that code exits.
+     *
+     * @param mixed $result
+     * @param mixed $request
+     * @param mixed $route
+     * @return mixed
+     *
+     * @psalm-api a WordPress filter callback
+     */
+    public static function matchRoute($result, $request, $route)
+    {
+        if ($request === self::$request && is_string($route)) {
+            self::$route = $route;
+        }
+
+        return $result;
+    }
+
+    /**
+     * A refused request never reaches matchRoute(), its response still knows the route.
+     *
+     * @param mixed $response
+     * @param mixed $_server
+     * @param mixed $request
+     * @return mixed
+     *
+     * @psalm-api a WordPress filter callback
+     */
+    public static function answerRoute($response, $_server, $request)
+    {
+        if ($request === self::$request && $response instanceof \WP_REST_Response && $response->get_matched_route() !== '') {
+            self::$route = $response->get_matched_route();
+        }
+
+        return $response;
+    }
+
+    /** @psalm-api a WordPress action callback */
+    public static function logRequest(): void
+    {
+        if (self::$logged) {
+            return;
+        }
+        self::$logged = true;
+
+        $elapsed    = Profiler::elapsedMs();
+        $sampleRate = self::sampleRate();
+        $reasons    = self::reasons($elapsed, self::thresholdMs() ?? INF, $sampleRate, random_int(0, 999_999) / 1_000_000);
+        if ($reasons === []) {
+            return;
+        }
+
+        // JSON Lines: one object per line. json_encode() escapes any newline inside a value, so a
+        // record can never span two lines; invalid UTF-8 in a URL is replaced rather than failing.
+        // JSON_HEX_TAG: PHP parses the whole file before its guard line runs, and a `<?php` from a
+        // route a visitor typed would make it a parse error, printed with display_errors.
+        // Some php.ini set 17 digits, which writes 91.2 as 91.200000000000003.
+        $precision = ini_set('serialize_precision', '-1'); // phpcs:ignore WordPress.PHP.IniSet.Risky -- for this one line, put back right after
+        $line      = wp_json_encode(self::record($elapsed, $reasons, $sampleRate), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG);
+        if (is_string($precision)) {
+            ini_set('serialize_precision', $precision); // phpcs:ignore WordPress.PHP.IniSet.Risky -- puts the site's own value back
+        }
+        if (is_string($line)) {
+            if (array_diff($reasons, ['sample']) !== []) {
+                ProfileLog::append(ProfileLog::logPath(), $line);
+            }
+            if (in_array('sample', $reasons, true)) {
+                ProfileLog::append(ProfileLog::samplePath(), $line);
+            }
+        }
+    }
+
+    /**
+     * Why a request gets a line, none for most. A sampled request keeps its `sample` mark even
+     * when it is also slow: the sample must stay unbiased, or the median it gives would leave out
+     * the slow end.
+     *
+     * @return list<'error'|'slow'|'sample'>
+     */
+    public static function reasons(float $elapsedMs, float $thresholdMs, float $sampleRate, float $draw): array
+    {
+        $status  = http_response_code();
+        $reasons = [];
+        if (is_int($status) && $status >= 500) {
+            $reasons[] = 'error';
+        }
+        if ($elapsedMs >= $thresholdMs) {
+            $reasons[] = 'slow';
+        }
+        if ($sampleRate > 0 && $draw < $sampleRate) {
+            $reasons[] = 'sample';
+        }
+
+        return $reasons;
+    }
+
+    // Read only once profiling is on (LOOPRESS_PROFILE), at the end of the request.
+    public static function sampleRate(): float
+    {
+        $rate = get_option(self::SAMPLE_OPTION, self::DEFAULT_SAMPLE_RATE);
+
+        return is_numeric($rate) ? max(0.0, min(1.0, (float) $rate)) : self::DEFAULT_SAMPLE_RATE;
+    }
+
+    /**
+     * One request's line. `sampleRate` only on a sampled one: each such line stands for
+     * 1 / sampleRate requests. `dbMs` only with SAVEQUERIES, `action` only for admin-ajax.php,
+     * `route` only for REST, `interrupted` only on code that never returned (exit, timeout, fatal).
+     *
+     * @param list<string> $reasons
+     * @return array{time: string, reasons: list<string>, kind: string, action?: string, method: string, uri: string, route?: string, ms: float, queries: int, status: int|null, memoryMb: float, http: array{calls: int, ms: float, hosts: list<array{host: string, calls: int, ms: float}>}, sql: list<array{query: string, count: int, ms?: float, caller?: string}>, code: list<array{label: string, calls: int, totalMs: float, selfMs: float, selfQueries: int, interrupted?: true}>, sampleRate?: float, dbMs?: float}
+     */
+    public static function record(float $elapsedMs, array $reasons, float $sampleRate): array
+    {
+        $status = http_response_code();
+        $record = [
+            'time'     => gmdate('Y-m-d\\TH:i:s\\Z'),
+            'reasons'  => $reasons,
+            ...self::context(),
+            'method'   => is_string($_SERVER['REQUEST_METHOD'] ?? null) ? $_SERVER['REQUEST_METHOD'] : 'CLI',
+            // Query strings can carry search terms or tokens.
+            'uri'      => explode('?', is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '')[0],
+            'ms'       => self::round($elapsedMs),
+            'queries'  => Profiler::queryCount(),
+            'status'   => is_int($status) ? $status : null,
+            'memoryMb' => self::round(memory_get_peak_usage() / 1048576),
+            'http'     => self::http(),
+            'sql'      => SqlQueries::worthALook(),
+            'code'     => [],
+        ];
+        if ($record['kind'] === 'rest' && self::$route !== null) {
+            $record['route'] = self::$route;
+        }
+        if (in_array('sample', $reasons, true)) {
+            $record['sampleRate'] = $sampleRate;
+        }
+        if (Profiler::savesQueries()) {
+            $record['dbMs'] = self::round(Profiler::queryTime(0) * 1000.0);
+        }
+
+        foreach (Profiler::costliest() as $label => $stat) {
+            // Most hooks of a request cost nothing: listing them would bury the ones that do.
+            if ($stat['total'] >= 0.0001 || $stat['queries'] > 0) {
+                $code = [
+                    'label'       => $label,
+                    'calls'       => $stat['calls'],
+                    'totalMs'     => self::round($stat['total'] * 1000.0),
+                    'selfMs'      => self::round($stat['self'] * 1000.0),
+                    'selfQueries' => $stat['queries'],
+                ];
+                if ($stat['interrupted'] > 0) {
+                    $code['interrupted'] = true;
+                }
+                $record['code'][] = $code;
+            }
+        }
+
+        return $record;
+    }
+
+    /** @return array{calls: int, ms: float, hosts: list<array{host: string, calls: int, ms: float}>} */
+    private static function http(): array
+    {
+        $http  = Profiler::httpCalls();
+        $hosts = [];
+        foreach (array_slice($http['hosts'], 0, 10, true) as $host => $total) {
+            $hosts[] = ['host' => (string) $host, 'calls' => $total['calls'], 'ms' => self::round($total['time'] * 1000.0)];
+        }
+
+        return ['calls' => $http['calls'], 'ms' => self::round($http['time'] * 1000.0), 'hosts' => $hosts];
+    }
+
+    // admin-ajax.php serves every plugin's ajax from one URL: its action tells them apart.
+    /** @return array{kind: string, action?: string} */
+    private static function context(): array
+    {
+        return match (true) {
+            wp_doing_cron() => ['kind' => 'cron'],
+            wp_doing_ajax() => ['kind' => 'ajax', 'action' => is_string($_REQUEST['action'] ?? null) ? sanitize_key($_REQUEST['action']) : '?'], // phpcs:ignore WordPress.Security.NonceVerification -- read for a log line only
+            defined('REST_REQUEST') && REST_REQUEST === true => ['kind' => 'rest'],
+            default => ['kind' => 'page'],
+        };
+    }
+
+    /**
+     * LOOPRESS_PROFILE in ms, null when profiling is off: undefined, or anything but a number of
+     * 0 or more. `false` turns it off rather than log every request, and `true` names no
+     * threshold, so it is off too.
+     */
+    public static function thresholdMs(): ?float
+    {
+        return self::threshold(defined('LOOPRESS_PROFILE') ? constant('LOOPRESS_PROFILE') : null);
+    }
+
+    public static function threshold(mixed $value): ?float
+    {
+        return (is_int($value) || is_float($value) || is_string($value)) && is_numeric($value) && (float) $value >= 0 && is_finite((float) $value) ? (float) $value : null;
+    }
+
+    private static function round(float $value): float
+    {
+        return round($value, 1);
+    }
+}

@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, Dropdown } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { apiFetch } from '../api';
-import { CopyButton, Pill, ResourceSection, Row, SourceDrawer, Table } from '../ui';
+import { CopyButton, Pill, ResourceSection, Row, SettingsGear, SourceDrawer, Table } from '../ui';
 import { asList, CELL, MONO } from '../helpers';
 import { ApiNamespaceSettings } from './ApiNamespaceSettings';
 import type { ApiFile, ApiNamespace } from '../types';
@@ -30,15 +29,7 @@ export function ApiRoutes() {
     return (
         <ResourceSection
             title={__('REST routes', 'loopress')}
-            actions={(
-                <Dropdown
-                    popoverProps={{ placement: 'bottom-end' }}
-                    renderToggle={({ isOpen, onToggle }) => (
-                        <Button icon="admin-generic" label={__('Routes namespace', 'loopress')} size="small" onClick={onToggle} aria-expanded={isOpen} />
-                    )}
-                    renderContent={() => <div style={{ padding: 16, width: 'min(360px, calc(100vw - 80px))', maxWidth: '100%' }}><ApiNamespaceSettings /></div>}
-                />
-            )}
+            actions={<SettingsGear label={__('Routes namespace', 'loopress')}><ApiNamespaceSettings /></SettingsGear>}
             query={query}
             onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
