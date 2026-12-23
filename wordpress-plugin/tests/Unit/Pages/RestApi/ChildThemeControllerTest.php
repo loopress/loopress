@@ -228,13 +228,13 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
         foreach (['core/button', 'woocommerce/product-price', 'acme/hero-2'] as $name) {
             $this->assertSame(1, preg_match("#{$block}#", $name), $name);
         }
-        foreach (['button', '../core/button', 'core/../x', 'Core/Button', 'core/button/x', 'core/'] as $name) {
+        foreach (['button', '../core/button', 'core/../x', 'Core/Button', 'core/button/x', 'core/', "core/button\n"] as $name) {
             $this->assertSame(0, preg_match("#{$block}#", $name), $name);
         }
         foreach (['assets/inter-AB12.woff2', 'assets/hero.v2-X1.jpg'] as $path) {
             $this->assertSame(1, preg_match("#{$asset}#", $path), $path);
         }
-        foreach (['assets/../functions.php', 'assets/x.php', 'assets/..woff2', 'assets/a/b.png', 'style.css', 'assets/x.js'] as $path) {
+        foreach (['assets/../functions.php', 'assets/x.php', 'assets/..woff2', 'assets/a/b.png', 'style.css', 'assets/x.js', "assets/a.png\n"] as $path) {
             $this->assertSame(0, preg_match("#{$asset}#", $path), $path);
         }
     }
@@ -296,7 +296,7 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
         foreach (['single', 'taxonomy-download_tag', 'single-my_type', 'archive-download'] as $slug) {
             $this->assertSame(1, preg_match("/{$pattern}/", $slug), $slug);
         }
-        foreach (['Single', 'my page', '../single', 'single.html', ''] as $slug) {
+        foreach (['Single', 'my page', '../single', 'single.html', '', "single\n"] as $slug) {
             $this->assertSame(0, preg_match("/{$pattern}/", $slug), $slug);
         }
     }
