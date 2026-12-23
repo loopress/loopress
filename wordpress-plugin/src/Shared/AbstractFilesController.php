@@ -528,7 +528,7 @@ abstract class AbstractFilesController
             : [];
         if (
             !in_array($normalizedClassName, $previousClasses, true)
-            && (!$staged || !$this->isDeclaredByLiveFile($normalizedClassName, $maxBytes))
+            && (!$staged || !$this->isLoadedFromLiveFile($className))
             && class_exists($className, false)
         ) {
             return "Class {$className} is already declared by WordPress core or another plugin";
@@ -538,20 +538,23 @@ abstract class AbstractFilesController
     }
 
     // In a batch, the loader required every live file of this directory when this request booted,
-    // so class_exists() is also true for a class declared by a file the batch renames or prunes.
+    // so class_exists() is also true for a class defined by a file the batch renames or prunes.
     // That is not a collision: the loop over the staged files already refused a class that a file
-    // the batch keeps still declares.
-    private function isDeclaredByLiveFile(string $normalizedClassName, int $maxBytes): bool
+    // the batch keeps still declares. Only a file PHP actually required counts: the loader skips a
+    // live file whose class WordPress core or another plugin loaded first, so that one is still a
+    // collision.
+    private function isLoadedFromLiveFile(string $className): bool
     {
+        $included        = array_flip(array_filter(array_map('realpath', get_included_files()), static fn (string|false $path): bool => $path !== false));
+        $normalizedClass = strtolower($className);
         foreach ($this->directory()->listSlugs() as $slug) {
-            $size = $this->fileSizeOf($slug, false);
-            // The loader skips an oversized file, so it declared nothing.
-            $content = $size !== null && $size > $maxBytes ? null : $this->readFile($slug, false);
-            if ($content === null) {
+            $path = realpath($this->directory()->filePath($slug));
+            if ($path === false || !isset($included[$path])) {
                 continue;
             }
 
-            if (in_array($normalizedClassName, array_map('strtolower', ClassScanner::declaredClasses($content)), true)) {
+            $content = $this->readFile($slug, false);
+            if ($content !== null && in_array($normalizedClass, array_map('strtolower', ClassScanner::declaredClasses($content)), true)) {
                 return true;
             }
         }

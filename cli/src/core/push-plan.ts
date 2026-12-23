@@ -100,7 +100,8 @@ export function outsideEdits(
   const overwritten = local
     .keys()
     .filter((id) => (writes?.(id) ?? true) && remote.get(id) !== undefined && !sameEntry(remote, baseline, id) && !sameEntry(local, remote, id))
-  const pruned = prunes
+  // An empty local directory prunes nothing: the push refuses it first, naming the path.
+  const pruned = prunes && local.size > 0
     ? remote.keys().filter((id) => !local.has(id) && prunes(id) && remote.get(id) !== undefined && !sameEntry(remote, baseline, id))
     : []
   return [...overwritten, ...pruned]

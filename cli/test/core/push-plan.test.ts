@@ -59,6 +59,10 @@ describe('outsideEdits()', () => {
     expect(outsideEdits(state({base: 1}), state({added: 1, excluded: 1}), state({base: 1}), {prunes})).toEqual(['added'])
   })
 
+  it('leaves the site-only items to the empty-directory refusal when there is no local item', () => {
+    expect(outsideEdits(state({}), state({added: 1}), state({}), {prunes: () => true})).toEqual([])
+  })
+
   it('leaves site-only items alone when the push does not prune', () => {
     expect(outsideEdits(state({base: 1}), state({added: 1, base: 1}), state({base: 1}))).toEqual([])
   })

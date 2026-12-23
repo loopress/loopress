@@ -869,6 +869,8 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
             return $staged;
         });
         $this->directory->method('listSlugs')->willReturn(['old-name']);
+        // Any file this request required stands for the one the loader required at boot.
+        $this->directory->method('filePath')->willReturnMap([['old-name', __FILE__]]);
         $this->directory->method('read')->willReturnMap([['old-name', $content]]);
         $this->directory->expects($this->once())->method('stageWrite')->with('new-name', $this->anything());
         $this->directory->expects($this->once())->method('commitBatch');
@@ -879,10 +881,13 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
         $this->assertSame(200, $response->status);
     }
 
-    public function test_push_batch_still_refuses_a_loaded_class_no_live_file_declares(): void
+    public function test_push_batch_still_refuses_a_class_loaded_from_outside_the_directory(): void
     {
+        // 'other' declares WP_Post too, but PHP never required it: the loader skipped it because
+        // WP_Post was loaded first (core, here the stubs).
         $this->directory->method('listSlugs')->willReturn(['other']);
-        $this->directory->method('read')->willReturnMap([['other', "<?php\ndeclare(strict_types=1);\nfinal class Other {}\n"]]);
+        $this->directory->method('filePath')->willReturnMap([['other', __DIR__ . '/never-required.php']]);
+        $this->directory->method('read')->willReturnMap([['other', "<?php\ndeclare(strict_types=1);\nfinal class WP_Post {}\n"]]);
         $this->directory->expects($this->once())->method('abortBatch');
         $this->directory->expects($this->never())->method('commitBatch');
 
