@@ -159,10 +159,10 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
   }
 
   const result = await runLps(consumed.args, {...options, cwd: consumed.snapshotDir})
-  if (!result.ok) {
-    removeSnapshot(consumed.snapshotDir)
-    return {error: result.error, status: 'error'}
-  }
+  // A run that fails partway may still have written to the site, and then saved its rollback
+  // snapshot and baseline under .loopress/ in the copy: bring them back like on success, or the
+  // items it did write could not be rolled back from the project.
+  if (!result.ok) return {error: result.error, status: 'error', ...(await copyBack(consumed.snapshotDir))}
 
   return {result: result.data, status: 'applied', ...(await copyBack(consumed.snapshotDir))}
 }

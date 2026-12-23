@@ -180,6 +180,20 @@ describe('runMutatingTool', () => {
     expect(mockedWriteBack).toHaveBeenCalledWith(SNAP)
   })
 
+  it('copies back what a failed apply wrote (its rollback point under .loopress/), then removes the copy', async () => {
+    queued.push({data: {status: 'dry-run'}, ok: true})
+    const preview = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'])
+    queued.push({data: {status: 'dry-run'}, ok: true})
+    queued.push({error: {message: '1 option failed to push.', name: 'ExecError'}, ok: false})
+    mockedWriteBack.mockClear()
+    const applied = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'], preview.confirmation)
+
+    expect(applied.status).toBe('error')
+    expect(applied.error?.message).toBe('1 option failed to push.')
+    expect(mockedWriteBack).toHaveBeenCalledWith(SNAP)
+    expect(mockedRemoveSnapshot).toHaveBeenCalledWith(SNAP)
+  })
+
   it('reports files it could not copy back to the project', async () => {
     queued.push({data: {status: 'dry-run'}, ok: true})
     const preview = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'])
