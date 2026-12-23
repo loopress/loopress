@@ -1,6 +1,6 @@
 import {execFile} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink} from 'node:fs/promises'
+import {copyFile, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, symlink} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative} from 'node:path'
 import {promisify} from 'node:util'
@@ -170,19 +170,30 @@ export async function writeBack(snapshotDir: string): Promise<WritebackResult> {
     const current = await hashFile(target)
     const before = origin.baseline.get(path)
     // The project's copy must still be what the preview saw (or still absent, for a new file).
-    if (current !== before && current !== hash) {
-      result.conflicts.push(path)
-      continue
-    }
-
     if (current === hash) continue
-    await mkdir(dirname(target), {recursive: true})
-    await copyFile(join(snapshotDir, path), target)
-    result.copied.push(path)
+    const copied = current === before && (await replaceFile(join(snapshotDir, path), target, before))
+    ;(copied ? result.copied : result.conflicts).push(path)
   }
 
   await removeDeleted(origin, now, result)
   return result
+}
+
+// Copies aside, then checks the project's file again right before the rename: a command writing the
+// same file meanwhile (its last-seen record) is a conflict, and an interruption leaves no partial file.
+// ponytail: no lock, a write between that check and the rename still loses. Share a lock with the
+// CLI if two concurrent runs ever show it.
+async function replaceFile(from: string, target: string, expected: string | undefined): Promise<boolean> {
+  await mkdir(dirname(target), {recursive: true})
+  const temporary = `${target}.${process.pid}.tmp`
+  try {
+    await copyFile(from, temporary)
+    if ((await hashFile(target)) !== expected) return false
+    await rename(temporary, target)
+    return true
+  } finally {
+    await rm(temporary, {force: true})
+  }
 }
 
 // A file the command removed or renamed away: remove it from the project too, but only if the

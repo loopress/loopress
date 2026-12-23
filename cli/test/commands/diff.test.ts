@@ -1,5 +1,6 @@
 import {ux} from '@oclif/core'
 import got from 'got'
+import {Buffer} from 'node:buffer'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -140,6 +141,18 @@ describe('diff', () => {
     expect(process.exitCode).not.toBe(1)
     expect(logs.log).toHaveBeenCalledWith(expect.stringContaining('in sync'))
     expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('inconclusive'))
+  })
+
+  it('is inconclusive, never in sync, when a local file cannot be read', async () => {
+    mkdirSync(join(dir, 'options'))
+    writeFileSync(join(dir, 'options', 'blogname.json'), Buffer.from('{"name":"blogname","value":"café","autoload":"on"}', 'latin1'))
+    const {cmd, logs} = make([], baselineGet())
+
+    const result = await cmd.run()
+
+    expect(result.resources.option?.error).toMatch(/^1 file could not be read: .*blogname\.json": not valid UTF-8/u)
+    expect(process.exitCode).toBe(2)
+    expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Everything is in sync'))
   })
 
   it('flags a local-only snippet as added and exits non-zero', async () => {

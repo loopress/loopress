@@ -1,10 +1,15 @@
-import {mkdir, mkdtemp, readFile, rename, rm, stat, symlink, writeFile} from 'node:fs/promises'
+import {copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, writeFile} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {createSnapshot, removeSnapshot, writeBack} from '../../src/lib/snapshot.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs/promises')>()
+  return {...original, copyFile: vi.fn(original.copyFile)}
+})
 
 let source = ''
 
@@ -165,6 +170,23 @@ describe('writeBack', () => {
 
     expect(result.conflicts).toEqual([join('snippets', '7-demo.php'), join('snippets', 'demo.php')])
     await expect(readFile(join(source, 'snippets', 'demo.php'), 'utf8')).resolves.toBeDefined()
+    removeSnapshot(snap)
+  })
+
+  it('reports a file the project changed while it was being copied back, instead of overwriting it', async () => {
+    const snap = await createSnapshot(source)
+    const target = join(source, 'snippets', 'demo.php')
+    await writeFile(join(snap, 'snippets', 'demo.php'), '<?php echo "from command";')
+    vi.mocked(copyFile).mockImplementationOnce(async (from, to) => {
+      await writeFile(to, await readFile(from))
+      await writeFile(target, '<?php echo "concurrent";')
+    })
+
+    const result = await writeBack(snap)
+
+    expect(result).toEqual({conflicts: [join('snippets', 'demo.php')], copied: []})
+    expect(await readFile(target, 'utf8')).toBe('<?php echo "concurrent";')
+    expect(await readdir(join(source, 'snippets'))).toEqual(['demo.php'])
     removeSnapshot(snap)
   })
 

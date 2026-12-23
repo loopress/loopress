@@ -10,7 +10,7 @@ The webhook variant below needs no account token: the job only reads from the si
 ## How it works
 
 - `lps diff --env <name> --json` prints a machine readable report.
-- The exit code is `0` when in sync, `1` on drift, `2` when a resource could not be compared.
+- The exit code is `0` when in sync, `1` on drift, `2` when a resource could not be compared (the site did not answer, a local file could not be read).
 - The report has this shape:
 
 ```json
