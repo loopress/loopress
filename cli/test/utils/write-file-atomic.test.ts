@@ -28,4 +28,14 @@ describe('writeFileAtomic', () => {
     expect(readFileSync(join(dir, 'witness'), 'utf8')).toBe('old')
     expect(readdirSync(dir)).toHaveLength(2)
   })
+
+  it('leaves a file of the project named like a temporary one alone', async () => {
+    const path = join(dir, 'form.json')
+    writeFileSync(`${path}.tmp`, 'mine')
+
+    await writeFileAtomic(path, 'new')
+
+    expect(readFileSync(`${path}.tmp`, 'utf8')).toBe('mine')
+    expect(readdirSync(dir).toSorted((a, b) => a.localeCompare(b))).toEqual(['form.json', 'form.json.tmp'])
+  })
 })
