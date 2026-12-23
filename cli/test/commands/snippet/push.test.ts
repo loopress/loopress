@@ -1,7 +1,7 @@
 import type * as FsPromises from 'node:fs/promises'
 
 import {confirm} from '@inquirer/prompts'
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {rename} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -317,7 +317,9 @@ describe('snippet push', () => {
     it('persists the id under the current filename before attempting the rename, so a failed rename does not lose it', async () => {
       writeFileSync(join(dir, 'demo.php'), '<?php echo 1;')
 
-      vi.mocked(rename).mockRejectedValueOnce(new Error('EPERM'))
+      // The first rename is the sidecar's own atomic write, the second the source file's.
+      const {rename: realRename} = await vi.importActual<typeof FsPromises>('node:fs/promises')
+      vi.mocked(rename).mockImplementationOnce(realRename).mockRejectedValueOnce(new Error('EPERM'))
 
       await expect(ensureCanonicalFilename({code: '<?php echo 1;', path: join(dir, 'demo.php'), type: 'php'} as Snippet, 8, 'demo')).rejects.toThrow(
         'EPERM',
@@ -743,6 +745,18 @@ describe('snippet push', () => {
       await ensureCanonicalFilename({...demo, path: join(dir, '9-demo.php')}, 9, 'demo')
 
       expect(readFileSync(join(dir, '9-demo.json'), 'utf8')).toBe(JSON.stringify({id: 9, name: 'demo', type: 'php'}, null, 2) + '\n')
+    })
+
+    it('replaces the sidecar instead of rewriting it in place, so an interruption never truncates it', async () => {
+      writeFileSync(join(dir, '9-demo.php'), '<?php echo 1;')
+      writeFileSync(join(dir, '9-demo.json'), '{"name":"old"}')
+      // A hard link sees an in-place write, not a rename over the file.
+      linkSync(join(dir, '9-demo.json'), join(dir, 'witness.txt'))
+
+      await ensureCanonicalFilename({...demo, path: join(dir, '9-demo.php')}, 9, 'demo')
+
+      expect(readFileSync(join(dir, 'witness.txt'), 'utf8')).toBe('{"name":"old"}')
+      expect(readJson(join(dir, '9-demo.json'))).toEqual({id: 9, name: 'demo', type: 'php'})
     })
 
     it('ignores a sidecar that is valid JSON but not an object', async () => {

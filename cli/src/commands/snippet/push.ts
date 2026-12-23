@@ -1,6 +1,6 @@
 import {confirm} from '@inquirer/prompts'
 import {Args, Flags} from '@oclif/core'
-import {readdir, readFile, rm, writeFile} from 'node:fs/promises'
+import {readdir, readFile, rm} from 'node:fs/promises'
 import {basename, dirname, extname, join} from 'node:path'
 import pMap from 'p-map'
 
@@ -21,6 +21,7 @@ import {causeOf, errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {renameWithRetry} from '../../utils/rename-retry.js'
 import {toSlug} from '../../utils/to-slug.js'
+import {writeFileAtomic} from '../../utils/write-file-atomic.js'
 
 type PushedSnippet = {
   id?: number | undefined
@@ -153,8 +154,9 @@ export default class Push extends PushCommand {
     // Persist the id against the *current* file pairing before renaming anything, so a
     // crash between the rename and the sidecar write still leaves a valid `<name>.<ext>` /
     // `<name>.json` pair with the id on disk, and a retried `snippet push` won't re-create
-    // this snippet as a duplicate because it looks unlinked.
-    await writeFile(oldMetaPath, JSON.stringify(meta, null, 2) + '\n')
+    // this snippet as a duplicate because it looks unlinked. Atomic: the MCP server copies the file
+    // back to the project even from a run killed midway.
+    await writeFileAtomic(oldMetaPath, JSON.stringify(meta, null, 2) + '\n')
 
     if (currentBase === canonicalBase) return
 
@@ -162,7 +164,7 @@ export default class Push extends PushCommand {
     const newMetaPath = join(dir, `${canonicalBase}.json`)
 
     await renameWithRetry(snippet.path, newPath)
-    await writeFile(newMetaPath, JSON.stringify(meta, null, 2) + '\n')
+    await writeFileAtomic(newMetaPath, JSON.stringify(meta, null, 2) + '\n')
     await rm(oldMetaPath, {force: true})
   }
 
