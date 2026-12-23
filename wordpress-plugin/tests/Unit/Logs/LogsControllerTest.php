@@ -63,7 +63,12 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         $response = (new LogsController())->updateDebug($request);
         self::assertSame(200, $response->status);
         self::assertEqualsWithDelta(time() + SqlQueries::DEBUG_SECONDS, $saved, 2);
-        self::assertSame(['until' => $saved, 'secondsLeft' => $saved - time(), 'locked' => false, 'timed' => false], $response->data);
+        $data = $response->data;
+        self::assertIsArray($data);
+        // The clock can tick between the two.
+        self::assertEqualsWithDelta($saved - time(), $data['secondsLeft'], 2);
+        unset($data['secondsLeft']);
+        self::assertSame(['until' => $saved, 'locked' => false, 'timed' => false], $data);
 
         $request->set_param('enabled', false);
         self::assertSame(['until' => null, 'secondsLeft' => null, 'locked' => false, 'timed' => false], (new LogsController())->updateDebug($request)->data);

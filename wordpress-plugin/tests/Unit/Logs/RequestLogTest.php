@@ -19,7 +19,7 @@ final class RequestLogTest extends BrainMonkeyTestCase
         foreach ([
             Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0],
             SqlQueries::class => ['shapes' => [], 'debugging' => false],
-            RequestLog::class => ['route' => null, 'routeMatched' => false],
+            RequestLog::class => ['route' => null, 'request' => null],
         ] as $class => $properties) {
             foreach ($properties as $property => $value) {
                 (new \ReflectionProperty($class, $property))->setValue(null, $value);
@@ -73,29 +73,36 @@ final class RequestLogTest extends BrainMonkeyTestCase
 
     public function testARestRequestIsLoggedUnderItsRegisteredRoute(): void
     {
-        $route = '/shop/v1/items/(?P<id>[^/]+)';
+        $route   = '/shop/v1/items/(?P<id>[^/]+)';
+        $request = new \WP_REST_Request('GET', '/shop/v1/items/12');
+        $inner   = new \WP_REST_Request('GET', '/wp/v2/posts');
 
-        self::assertNull(RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/shop/v1/items/12')));
-        self::assertNull(RequestLog::matchRoute(null, null, $route));
-        // A request the route dispatches itself doesn't replace it.
-        RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/wp/v2/posts'));
-        RequestLog::matchRoute(null, null, '/wp/v2/posts');
+        self::assertNull(RequestLog::startRoute(null, null, $request));
+        // A request its permission check dispatches comes first, and doesn't take its place.
+        RequestLog::startRoute(null, null, $inner);
+        RequestLog::matchRoute(null, $inner, '/wp/v2/posts');
+        self::assertSame('/shop/v1/items/12', self::route());
+
+        self::assertNull(RequestLog::matchRoute(null, $request, $route));
+        // Nor does one its own code dispatches.
+        RequestLog::matchRoute(null, $inner, '/wp/v2/posts');
         self::assertSame($route, self::route());
 
-        // Nor does a resource WordPress embeds in the response.
+        // Nor a resource WordPress embeds in the response.
         $embedded = new \WP_REST_Response(null);
         $embedded->set_matched_route('/wp/v2/users/(?P<id>[\d]+)');
-        RequestLog::answerRoute($embedded);
+        RequestLog::answerRoute($embedded, null, new \WP_REST_Request('GET', '/wp/v2/users/1'));
         self::assertSame($route, self::route());
     }
 
     public function testARefusedRequestIsLoggedUnderTheRouteOfItsResponse(): void
     {
-        RequestLog::startRoute(null, null, new \WP_REST_Request('GET', '/shop/v1/private/12'));
+        $request = new \WP_REST_Request('GET', '/shop/v1/private/12');
+        RequestLog::startRoute(null, null, $request);
         $refused = new \WP_REST_Response(null, 401);
         $refused->set_matched_route('/shop/v1/private/(?P<id>[^/]+)');
 
-        self::assertSame($refused, RequestLog::answerRoute($refused));
+        self::assertSame($refused, RequestLog::answerRoute($refused, null, $request));
         self::assertSame('/shop/v1/private/(?P<id>[^/]+)', self::route());
     }
 

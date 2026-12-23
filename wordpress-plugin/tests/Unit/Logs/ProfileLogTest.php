@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Logs;
 
 use Loopress\Logs\ProfileLog;
+use Loopress\Tests\Stubs\FullDiskStream;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
 final class ProfileLogTest extends BrainMonkeyTestCase
@@ -75,5 +76,22 @@ final class ProfileLogTest extends BrainMonkeyTestCase
         unlink($path);
         unlink($dir . '/profile.lock');
         rmdir($dir);
+    }
+
+    public function testAWriteCutByAFullDiskLeavesNoHalfGuardNorHalfLine(): void
+    {
+        stream_wrapper_register('fulldisk', FullDiskStream::class);
+        FullDiskStream::$content = '';
+
+        FullDiskStream::$room = 5;
+        ProfileLog::append('fulldisk://logs/profile.php', '{"a":1}');
+        self::assertSame('', FullDiskStream::$content);
+
+        FullDiskStream::$room = 26;
+        ProfileLog::append('fulldisk://logs/profile.php', '{"a":1}');
+        ProfileLog::append('fulldisk://logs/profile.php', '{"b":2}');
+        self::assertSame(ProfileLog::LOG_GUARD . "{\"a\":1}\n", FullDiskStream::$content);
+
+        stream_wrapper_unregister('fulldisk');
     }
 }

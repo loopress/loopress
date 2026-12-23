@@ -27,7 +27,9 @@ final class RequestLog
     // The REST route that answers this request, as registered (`/shop/v1/items/(?P<id>[^/]+)`).
     private static ?string $route = null;
 
-    private static bool $routeMatched = false;
+    // The request WordPress answers. Its code can dispatch others itself (rest_do_request()), even in
+    // its permission check, and WordPress embeds more in the response (`_embed`).
+    private static ?\WP_REST_Request $request = null;
 
     // Called before Plugin boots, to see as many queries as possible.
     public static function boot(): void
@@ -44,13 +46,12 @@ final class RequestLog
         add_filter('query', [SqlQueries::class, 'count'], PHP_INT_MAX);
         add_filter('rest_pre_dispatch', [self::class, 'startRoute'], PHP_INT_MAX, 3);
         add_filter('rest_dispatch_request', [self::class, 'matchRoute'], PHP_INT_MAX, 3);
-        add_filter('rest_post_dispatch', [self::class, 'answerRoute'], PHP_INT_MAX);
+        add_filter('rest_post_dispatch', [self::class, 'answerRoute'], PHP_INT_MAX, 3);
         add_action('shutdown', [self::class, 'logRequest'], PHP_INT_MAX);
     }
 
     /**
-     * The requested path, for a request no route matches or that ends before its route runs. Only
-     * the first: a route can dispatch others itself (rest_do_request()).
+     * The requested path, for a request no route matches or that ends before its route runs.
      *
      * @param mixed $result
      * @param mixed $_server
@@ -61,8 +62,9 @@ final class RequestLog
      */
     public static function startRoute($result, $_server, $request)
     {
-        if (self::$route === null && $request instanceof \WP_REST_Request) {
-            self::$route = $request->get_route();
+        if (!self::$request instanceof \WP_REST_Request && $request instanceof \WP_REST_Request) {
+            self::$request = $request;
+            self::$route   = $request->get_route();
         }
 
         return $result;
@@ -73,37 +75,35 @@ final class RequestLog
      * the route's own code: known even when that code exits.
      *
      * @param mixed $result
-     * @param mixed $_request
+     * @param mixed $request
      * @param mixed $route
      * @return mixed
      *
      * @psalm-api a WordPress filter callback
      */
-    public static function matchRoute($result, $_request, $route)
+    public static function matchRoute($result, $request, $route)
     {
-        if (!self::$routeMatched && is_string($route)) {
-            self::$route        = $route;
-            self::$routeMatched = true;
+        if ($request === self::$request && is_string($route)) {
+            self::$route = $route;
         }
 
         return $result;
     }
 
     /**
-     * A refused request never reaches matchRoute(), its response still knows the route. The first
-     * response only: WordPress applies the same filter to each resource it embeds (`_embed`).
+     * A refused request never reaches matchRoute(), its response still knows the route.
      *
      * @param mixed $response
+     * @param mixed $_server
+     * @param mixed $request
      * @return mixed
      *
      * @psalm-api a WordPress filter callback
      */
-    public static function answerRoute($response)
+    public static function answerRoute($response, $_server, $request)
     {
-        if (!self::$routeMatched && $response instanceof \WP_REST_Response) {
-            $matched            = $response->get_matched_route();
-            self::$route        = $matched !== '' ? $matched : self::$route;
-            self::$routeMatched = true;
+        if ($request === self::$request && $response instanceof \WP_REST_Response && $response->get_matched_route() !== '') {
+            self::$route = $response->get_matched_route();
         }
 
         return $response;

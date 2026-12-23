@@ -58,9 +58,13 @@ final class ProfileLog
         // first into a new file writes the guard. A size read before the lock can be the size of
         // the file another request has just rotated away, and the new one would have no guard.
         if (flock($file, LOCK_EX)) {
-            $size = fstat($file)['size'] ?? 0;
+            $size = max(0, fstat($file)['size'] ?? 0);
             if ($size < self::STOP_BYTES) {
-                @fwrite($file, ($size === 0 ? self::LOG_GUARD : '') . $line . "\n"); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.PHP.NoSilencedErrors.Discouraged -- same append; a full disk must not break the request
+                $data = ($size === 0 ? self::LOG_GUARD : '') . $line . "\n";
+                if (@fwrite($file, $data) !== strlen($data)) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.PHP.NoSilencedErrors.Discouraged -- same append; a full disk must not break the request
+                    // Full disk: half a guard would protect nothing, and half a line would spoil the next.
+                    ftruncate($file, $size); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_ftruncate -- same open file, under the same lock
+                }
             }
         }
         fclose($file); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- pairs the fopen() above, releases the lock

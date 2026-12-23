@@ -19,7 +19,7 @@ final class SqlQueriesTest extends BrainMonkeyTestCase
         foreach ([
             Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0],
             SqlQueries::class => ['shapes' => [], 'debugging' => false],
-            RequestLog::class => ['route' => null, 'routeMatched' => false],
+            RequestLog::class => ['route' => null, 'request' => null],
         ] as $class => $properties) {
             foreach ($properties as $property => $value) {
                 (new \ReflectionProperty($class, $property))->setValue(null, $value);
@@ -45,6 +45,7 @@ final class SqlQueriesTest extends BrainMonkeyTestCase
         yield 'a backslash before a quote' => ["SELECT a FROM t WHERE folder = 'C:\\' AND token = 'secret'", 'SELECT a FROM t WHERE folder = ?'];
         yield 'a backslash before a double quote' => ['SELECT a FROM t WHERE folder = "C:\\" AND token = "secret"', 'SELECT a FROM t WHERE folder = ?'];
         yield 'a list, whatever its length' => ["SELECT a FROM t\n  WHERE id IN (1, 2,3)", 'SELECT a FROM t WHERE id IN (?)'];
+        yield 'hexadecimal and binary numbers' => ['SELECT a FROM t WHERE b = 0x4142 AND c = 0b01000001', 'SELECT a FROM t WHERE b = ? AND c = ?'];
         yield 'many rows' => ["INSERT INTO t (a, b) VALUES (1, 'x'), (2, 'y')", 'INSERT INTO t (a, b) VALUES (?)'];
         yield 'a quote in a comment' => ["/* don't */ SELECT a FROM t WHERE mail = 'me@example.com'", '? SELECT a FROM t WHERE mail = ?'];
         yield 'a quote in a name' => ["SELECT `it's` FROM t WHERE mail = 'me@example.com'", "SELECT `it's` FROM t WHERE mail = ?"];
