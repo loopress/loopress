@@ -13,6 +13,7 @@ import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../resources/api-namespace.js'
 import {composerLocalState, composerRemoteState, normalizeComposerState} from '../resources/dependencies/composer-state.js'
 import {errorMessage} from '../utils/narrow.js'
+import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {compareStates, isEmptyDiff, type ResourceState, type StateChange, type StateDiff} from './diff-state.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
@@ -129,14 +130,25 @@ export abstract class DiffCommand extends LoopressCommand {
     // copy): both sides then share one response, so a site change between two reads can't show
     // up as drift.
     const wp = holdsBack ? sharedReads(this.wp) : this.wp
+    // A local file that could not be read is missing from the comparison (from both sides for
+    // options, whose site side reads the files too): inconclusive, never "in sync".
+    const complete = async (read: (onWarn: (message: string) => void) => Promise<ResourceState>): Promise<ResourceState> => {
+      const unread: string[] = []
+      const state = await read((message) => {
+        if (message.startsWith('Skipping "')) unread.push(message.slice('Skipping '.length))
+        else sides.warn(message)
+      })
+      if (unread.length > 0) throw new Error(`${pluralize(unread.length, 'file')} could not be read: ${unread.join(', ')}`)
+      return state
+    }
 
     return {
       // Only against local files: they are what an exclude glob names.
       heldBackFrom: holdsBack ? async () => withoutExclusions(async () => provider.local(dir, () => {/* no progress output */}, wp)) : undefined,
       isHeldBack: holdsBack ? (id) => excludedFileFor(dir, id, provider) : undefined,
-      left: async () => provider.remote(wp, sides.warn, dir),
+      left: async () => complete(async (onWarn) => provider.remote(wp, onWarn, dir)),
       resource: provider.resource,
-      right: againstWp ? async () => provider.remote(againstWp, sides.warn, dir) : async () => provider.local(dir, sides.warn, wp),
+      right: async () => complete(async (onWarn) => (againstWp ? provider.remote(againstWp, onWarn, dir) : provider.local(dir, onWarn, wp))),
       // Local files against the site only: two sites compare what each one reports.
       matchSite: againstWp ? undefined : provider.matchSite?.bind(provider),
       title: provider.title,
