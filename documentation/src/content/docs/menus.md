@@ -90,6 +90,7 @@ Out of scope: legacy menu widgets, multisite, and guessing at an orphaned item w
 - **A menu is one atomic unit, matched by its `slug`.** A menu file needs `items` (an intentionally empty menu is `"items": []`) and refuses any top-level key other than `slug`, `name`, `items` and `$schema`, so a typo like `itmes` fails the push (a dry run too, and `lps validate`) instead of emptying the menu. Pushing a menu replaces every one of its items on the target with a tree built from the file, since a menu item has no stable identity to diff against.
 - **Items are resolved by identity, not by id**: a `post_type` or `taxonomy` target by its slug, so the same file works on every environment.
 - **Off-site `custom` links warn, they don't fail.** A `custom` item whose absolute URL points at another domain than the target environment is a nudge to double check.
+- **A menu edited while the push runs is not overwritten.** Right before writing each menu, the push compares it with the menu it read when it started (the one saved for rollback), and WordPress refuses the write if the menu changes between that read and the write. A menu edited in **Appearance > Menus** meanwhile fails with "changed while this push ran", the other menus are written. `--overwrite` skips the comparison.
 - **Every push saves a snapshot**, so `lps menu rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 
 ## Commands

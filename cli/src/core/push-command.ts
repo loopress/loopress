@@ -108,6 +108,14 @@ export type PushBatch<T> = {
 // snapshot it left (none when nothing changed on the site, or when it could not be saved).
 export type PartialPush = {failed: string[]; restorePoint: null | string; written: string[]}
 
+// Thrown by a write that found its item changed on the site since the push read it, before writing
+// anything: the item counts as refused, not as a write that stopped partway, and keeps its
+// before-state in the snapshot and last-seen, so the edit stays an outside change for the next
+// push and for a rollback.
+export class ChangedDuringPushError extends Error {
+  override name = 'ChangedDuringPushError'
+}
+
 // `refused`: the ids the plan refused (or a step of the apply did, with refuseInApply). They count
 // as failed for the final error, never as a write that stopped partway. `untouched`: a batch
 // request the site refused as a whole (writePlannedBatch), so nothing of it reached the site.
@@ -198,9 +206,9 @@ export abstract class PushCommand extends LoopressCommand {
     // An atomic batch the site refused left it as it was: no snapshot, no partial report.
     if (aborted && apply.untouched && apply.written.length === 0) throw aborted.error
 
-    // The items left out as unchanged keep their before-state: an edit made to them meanwhile is
-    // someone else's, not part of this push.
-    await this.writeAfterPushSnapshot(options.provider, options.dir, options.beforeState, apply.skipped)
+    // The items left out as unchanged, and the refused ones, keep their before-state: an edit made
+    // to them meanwhile is someone else's, not part of this push.
+    await this.writeAfterPushSnapshot(options.provider, options.dir, options.beforeState, [...apply.skipped, ...apply.refused])
 
     if (aborted !== undefined || apply.failed.length > 0 || this.failedCount > apply.refused.length) {
       if (aborted && apply.written.length === 0 && apply.failed.length === 0) throw aborted.error
@@ -522,7 +530,7 @@ export abstract class PushCommand extends LoopressCommand {
   // active stylesheet, an API/hook push that leaves server-side files alone only with `--no-prune`.
   // `lps <resource> rollback`'s outside change check compares the environment's state at rollback time
   // against exactly this after-state, so it has to be what actually landed, not what was sent.
-  // `omitted`: ids this push deliberately did not send (unchanged). Their after-state stays the
+  // `omitted`: ids this push deliberately did not send (unchanged, or refused). Their after-state stays the
   // before-state, so an edit made to them during the push is an outside change for rollback, not part of it.
   protected async writeAfterPushSnapshot(
     provider: ResourceStateProvider,
@@ -554,7 +562,9 @@ export abstract class PushCommand extends LoopressCommand {
       )
       for (const id of omitted) {
         const before = beforeState.get(id)
-        if (before !== undefined) afterState.set(id, before)
+        // Absent before (an item created on the site during the push, then refused): absent after.
+        if (before === undefined) afterState.delete(id)
+        else afterState.set(id, before)
       }
 
       // Nothing changed on the site: a snapshot would only push the last real change out of
@@ -611,8 +621,12 @@ export abstract class PushCommand extends LoopressCommand {
       try {
         if ((await batch.write(item, task)) === false) return
       } catch (error) {
-        apply.failed.push(batch.id(item))
-        apply.firstError ??= error
+        if (error instanceof ChangedDuringPushError) apply.refused.push(batch.id(item))
+        else {
+          apply.failed.push(batch.id(item))
+          apply.firstError ??= error
+        }
+
         throw error
       }
 

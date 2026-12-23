@@ -11,6 +11,12 @@ import {FORM_ENDPOINT, formatStrippedStrings, getFormId, getFormTitle, sanitizeF
 // A WPForms form is a WP post; `modified`/`modified_gmt` move on every edit.
 const FORM_VOLATILE_KEYS = ['modified', 'modified_gmt'] as const
 
+// A form as the state compares it, from a single-form read too: that one also carries the
+// `revision` the list leaves out, bookkeeping only.
+export function canonicalRemoteForm(form: Record<string, unknown>): Record<string, unknown> {
+  return omit(form, [...FORM_VOLATILE_KEYS, 'revision'])
+}
+
 // The form plugin's own JSON (WPForms today) round-trips untouched through pull/push, so
 // (minus save timestamps) the whole object is the compared value, same "deliberately loose"
 // stance as format.ts.

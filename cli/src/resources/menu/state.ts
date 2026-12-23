@@ -21,7 +21,7 @@ const MENU_VOLATILE_KEYS = ['revision', 'warnings'] as const
 // The reserved local filename for menu locations, see commands/menu/pull.ts.
 const MENU_LOCATIONS_FILE = 'menu-locations'
 
-function canonicalMenu(menu: Record<string, unknown>): Record<string, unknown> {
+export function canonicalMenu(menu: Record<string, unknown>): Record<string, unknown> {
   return omit(menu, MENU_VOLATILE_KEYS)
 }
 

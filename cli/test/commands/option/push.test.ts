@@ -12,9 +12,12 @@ import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
 type PushInternals = {
+  beforeState: Map<string, unknown> | undefined
   dryRun: boolean
   failedCount: number
+  overwrite: boolean
   pushOption(option: LocalOption, task?: {output: string}): Promise<void>
+  siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
 }
 
@@ -70,6 +73,20 @@ describe('option push', () => {
       expect(put).toHaveBeenCalledWith('loopress/v1/options/edd_settings', {autoload: 'yes', refs, value: {purchase_page: 'checkout'}})
     })
 
+    it('reads the option with its refs to compare it, and without them under --overwrite, which compares nothing', async () => {
+      const refs = {purchase_page: 'page'}
+      const {cmd} = makeCmd()
+      const get = vi.fn().mockRejectedValue(notFoundError())
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put: vi.fn().mockResolvedValue({})}
+
+      await cmd.pushOption({autoload: 'yes', name: 'edd_settings', refs, value: {purchase_page: 'checkout'}})
+      cmd.overwrite = true
+      await cmd.pushOption({autoload: 'yes', name: 'edd_settings', refs, value: {purchase_page: 'checkout'}})
+
+      expect(get).toHaveBeenNthCalledWith(1, `loopress/v1/options/edd_settings?refs=${encodeURIComponent(JSON.stringify(refs))}`)
+      expect(get).toHaveBeenNthCalledWith(2, 'loopress/v1/options/edd_settings')
+    })
+
     it('does nothing in dry-run mode, not even reading the current revision', async () => {
       const {cmd} = makeCmd()
       cmd.dryRun = true
@@ -112,6 +129,61 @@ describe('option push', () => {
       expect(put).not.toHaveBeenCalled()
       expect(task.output).toContain('Failed to push')
       expect(cmd.failedCount).toBe(1)
+    })
+
+    // A wp-admin edit landing after the push read the site, before this option's own revision
+    // read: that read alone would take the edit in and overwrite it, and no snapshot holds it.
+    it('refuses to write an option that changed on the site since the push read it', async () => {
+      const {cmd} = makeCmd()
+      cmd.siteConfig = makeEnv('local', 'http://localhost:8080')
+      cmd.beforeState = new Map([['blogname', {autoload: 'on', value: 'Before'}]])
+      const get = vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'blogname', revision: 'rev-2', value: 'Edited in wp-admin'})
+      const put = vi.fn()
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
+      const task = {output: ''}
+
+      await expect(cmd.pushOption({autoload: 'on', name: 'blogname', value: 'Mine'}, task)).rejects.toThrow('"blogname" changed on')
+
+      expect(put).not.toHaveBeenCalled()
+      expect(cmd.failedCount).toBe(1)
+    })
+
+    it('refuses to write over an option created on the site since the push read it', async () => {
+      const {cmd} = makeCmd()
+      cmd.siteConfig = makeEnv('local', 'http://localhost:8080')
+      cmd.beforeState = new Map()
+      const get = vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'brand_new', revision: 'rev-1', value: 'theirs'})
+      const put = vi.fn()
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
+
+      await expect(cmd.pushOption({autoload: 'on', name: 'brand_new', value: 'mine'}, {output: ''})).rejects.toThrow('while this push ran')
+
+      expect(put).not.toHaveBeenCalled()
+    })
+
+    it('writes an option still as the push read it, with its revision as the precondition', async () => {
+      const {cmd} = makeCmd()
+      cmd.beforeState = new Map([['blogname', {autoload: 'on', value: 'Before'}]])
+      const get = vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'blogname', revision: 'rev-1', value: 'Before'})
+      const put = vi.fn().mockResolvedValueOnce({})
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
+
+      await cmd.pushOption({autoload: 'on', name: 'blogname', value: 'Mine'})
+
+      expect(put).toHaveBeenCalledWith('loopress/v1/options/blogname', {autoload: 'on', expectedRevision: 'rev-1', value: 'Mine'})
+    })
+
+    it('writes over a change made during the push with --overwrite, like the outside-change check', async () => {
+      const {cmd} = makeCmd()
+      cmd.overwrite = true
+      cmd.beforeState = new Map([['blogname', {autoload: 'on', value: 'Before'}]])
+      const get = vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'blogname', revision: 'rev-2', value: 'Edited in wp-admin'})
+      const put = vi.fn().mockResolvedValueOnce({})
+      cmd.wpClient = {get, post: vi.fn().mockResolvedValue({}), put}
+
+      await cmd.pushOption({autoload: 'on', name: 'blogname', value: 'Mine'})
+
+      expect(put).toHaveBeenCalledWith('loopress/v1/options/blogname', {autoload: 'on', expectedRevision: 'rev-2', value: 'Mine'})
     })
   })
 

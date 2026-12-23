@@ -1,13 +1,17 @@
 import {Args} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 import {extname, join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
+
+import type {ResourceState} from '../../core/diff-state.js'
 
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
-import {type PushChange, PushCommand} from '../../core/push-command.js'
+import {ChangedDuringPushError, type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, menuFileProblem, type MenuLocations} from '../../resources/menu/format.js'
+import {canonicalMenu} from '../../resources/menu/state.js'
 import {errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
@@ -44,6 +48,9 @@ export default class Push extends PushCommand {
     ...PushCommand.yesFlag,
   }
 
+  // The site's menus as this push read them, checked (outside edits) and saved for rollback.
+  private beforeState: ResourceState | undefined
+
   async run(): Promise<MenuPushResult> {
     const {args} = await this.parse(Push)
     const {url} = this.siteConfig
@@ -54,6 +61,7 @@ export default class Push extends PushCommand {
 
     const provider = getResourceStateProvider('menu')
     const beforeState = await this.captureBeforePushState(provider, path)
+    this.beforeState = beforeState
 
     await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'menu')} failed to push.`, leftOutFiles: true, provider}, async () => {
       await this.pushMenus(path)
@@ -66,14 +74,17 @@ export default class Push extends PushCommand {
     return {path, status: 'success'}
   }
 
+  // The menu's current revision, once it is checked to be the menu this push read when it started.
   private async currentRevision(slug: string): Promise<string | undefined> {
+    let current: Menu | undefined
     try {
-      const current = await this.wp.get<Menu>(menuEndpoint(slug))
-      return current.revision
+      current = await this.wp.get<Menu>(menuEndpoint(slug))
     } catch (error) {
-      if (isNotFoundError(error)) return undefined
-      throw error
+      if (!isNotFoundError(error)) throw error
     }
+
+    this.refuseChangedDuringPush(slug, current)
+    return current?.revision
   }
 
   private async pushLocations(basePath: string): Promise<void> {
@@ -170,6 +181,9 @@ export default class Push extends PushCommand {
       // in between, instead of this push silently overwriting it (#234). No revision to condition
       // on for a menu that doesn't exist remotely yet (a first push, an upsert create): falls back
       // to today's unconditional write, same as before this existed.
+      // That read alone would take in an edit made since this push started (one menu after the
+      // other), so the menu is first compared with the state the push checked and saved for
+      // rollback: an edit no snapshot holds is never overwritten.
       const expectedRevision = await this.currentRevision(slug)
       const body: Record<string, unknown> = {items, name, slug}
       if (expectedRevision !== undefined) body.expectedRevision = expectedRevision
@@ -200,5 +214,19 @@ export default class Push extends PushCommand {
       plural: 'menus',
       write: async (file, task) => this.pushMenuFile(join(basePath, file), task),
     })
+  }
+
+  // Refuses to write a menu that changed on the site since this push read it, before any write:
+  // what the site holds now is in no rollback snapshot, so overwriting it would lose it.
+  // `--overwrite` skips it, like the outside-change check it extends.
+  private refuseChangedDuringPush(slug: string, current: Menu | undefined): void {
+    if (this.overwrite || this.beforeState === undefined) return
+    const before = this.beforeState.get(`menu/${slug}`)
+    // An entry is a menu object, or absent: anything else is no state to compare with, the
+    // revision precondition alone guards that write.
+    if (before !== undefined && !isRecord(before)) return
+    const now = current === undefined ? undefined : canonicalMenu(current)
+    if (isDeepStrictEqual(now, before)) return
+    throw new ChangedDuringPushError(`menu "${slug}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only menu\`, then push again.`)
   }
 }

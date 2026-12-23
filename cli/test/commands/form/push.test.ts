@@ -25,8 +25,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 type PushWithEnsureCanonicalFilename = {ensureCanonicalFilename(filePath: string, id: number, title: string): Promise<void>}
 type PushWithLoadFiles = {loadFiles(dir: string): Promise<Array<{data: Record<string, unknown>; filePath: string}>>}
 type PushWithPushForm = {
+  beforeState: Map<string, unknown> | undefined
   failedCount: number
+  overwrite: boolean
   pushForm(filePath: string, data: Record<string, unknown>, task?: {output: string}): Promise<void>
+  siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
 }
 
@@ -223,6 +226,68 @@ describe('form push', () => {
       expect(put).toHaveBeenCalledWith('loopress/v1/forms/8', {expectedRevision: 'rev-1', id: 8, settings: {form_title: 'Demo'}})
       expect(task.output).toBe('Pushed: Demo')
       expect(readdirSync(dir).toSorted((a, b) => a.localeCompare(b))).toEqual(['8-demo.json'])
+    })
+
+    // A wp-admin edit landing after the push read the site, before this form's own revision read:
+    // that read alone would take the edit in and overwrite it, and no snapshot holds it.
+    it('refuses to write a form that changed on the site since the push read it', async () => {
+      writeFileSync(join(dir, '8-demo.json'), JSON.stringify({id: 8, settings: {form_title: 'Demo'}}))
+      const cmd = new Push([], fakeOclifConfig) as unknown as PushWithPushForm
+      silenceLogs(cmd as unknown as Push)
+      cmd.siteConfig = makeEnv('local', 'http://localhost:8080')
+      cmd.beforeState = new Map([['8', {fields: [{label: 'Name'}], id: 8, settings: {form_title: 'Demo'}}]])
+      const get = vi.fn().mockResolvedValueOnce({fields: [{label: 'Edited in wp-admin'}], id: 8, revision: 'rev-2', settings: {form_title: 'Demo'}})
+      const put = vi.fn()
+      cmd.wpClient = {get, post: vi.fn(), put}
+      const task = {output: ''}
+
+      await expect(cmd.pushForm(join(dir, '8-demo.json'), {id: 8, settings: {form_title: 'Demo'}}, task)).rejects.toThrow('form 8 changed on')
+
+      expect(put).not.toHaveBeenCalled()
+      expect(cmd.failedCount).toBe(1)
+    })
+
+    it('writes a form still as the push read it (its revision aside), with that revision as the precondition', async () => {
+      writeFileSync(join(dir, '8-demo.json'), JSON.stringify({id: 8, settings: {form_title: 'Demo'}}))
+      const cmd = new Push([], fakeOclifConfig) as unknown as PushWithPushForm
+      silenceLogs(cmd as unknown as Push)
+      cmd.beforeState = new Map([['8', {fields: [{label: 'Name'}], id: 8, settings: {form_title: 'Demo'}}]])
+      const get = vi.fn().mockResolvedValueOnce({fields: [{label: 'Name'}], id: 8, revision: 'rev-1', settings: {form_title: 'Demo'}})
+      const put = vi.fn().mockResolvedValueOnce({})
+      cmd.wpClient = {get, post: vi.fn(), put}
+
+      await cmd.pushForm(join(dir, '8-demo.json'), {id: 8, settings: {form_title: 'Demo'}})
+
+      expect(put).toHaveBeenCalledWith('loopress/v1/forms/8', {expectedRevision: 'rev-1', id: 8, settings: {form_title: 'Demo'}})
+    })
+
+    it('writes a form the list read did not return, with its revision as the only precondition', async () => {
+      writeFileSync(join(dir, '8-demo.json'), JSON.stringify({id: 8, settings: {form_title: 'Demo'}}))
+      const cmd = new Push([], fakeOclifConfig) as unknown as PushWithPushForm
+      silenceLogs(cmd as unknown as Push)
+      cmd.beforeState = new Map()
+      const get = vi.fn().mockResolvedValueOnce({fields: [], id: 8, revision: 'rev-1', settings: {form_title: 'Demo'}})
+      const put = vi.fn().mockResolvedValueOnce({})
+      cmd.wpClient = {get, post: vi.fn(), put}
+
+      await cmd.pushForm(join(dir, '8-demo.json'), {id: 8, settings: {form_title: 'Demo'}})
+
+      expect(put).toHaveBeenCalledWith('loopress/v1/forms/8', expect.objectContaining({expectedRevision: 'rev-1'}))
+    })
+
+    it('writes over a change made during the push with --overwrite, like the outside-change check', async () => {
+      writeFileSync(join(dir, '8-demo.json'), JSON.stringify({id: 8, settings: {form_title: 'Demo'}}))
+      const cmd = new Push([], fakeOclifConfig) as unknown as PushWithPushForm
+      silenceLogs(cmd as unknown as Push)
+      cmd.overwrite = true
+      cmd.beforeState = new Map([['8', {fields: [{label: 'Name'}], id: 8, settings: {form_title: 'Demo'}}]])
+      const get = vi.fn().mockResolvedValueOnce({fields: [{label: 'Edited in wp-admin'}], id: 8, revision: 'rev-2', settings: {form_title: 'Demo'}})
+      const put = vi.fn().mockResolvedValueOnce({})
+      cmd.wpClient = {get, post: vi.fn(), put}
+
+      await cmd.pushForm(join(dir, '8-demo.json'), {id: 8, settings: {form_title: 'Demo'}})
+
+      expect(put).toHaveBeenCalledWith('loopress/v1/forms/8', expect.objectContaining({expectedRevision: 'rev-2'}))
     })
 
     it('does not send allowNotifications by default, but adds it with --allow-notifications', async () => {
