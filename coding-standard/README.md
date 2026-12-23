@@ -53,7 +53,10 @@ Do not add `dealerdirect/phpcodesniffer-composer-installer` or `phpstan/extensio
 
 ## Tests
 
+The tests are not part of the published package. From a checkout of [loopress/loopress](https://github.com/loopress/loopress):
+
 ```bash
+cd coding-standard
 composer install
 composer test
 ```
