@@ -7,6 +7,7 @@ import pMap from 'p-map'
 
 import type {PlannedFile, PullPlan} from '../../core/pull-plan.js'
 
+import {fileInside} from '../../adapters/files/file-tree.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {writeLastSeen} from '../../adapters/state/last-seen.js'
 import {LoopressCommand} from '../../core/base.js'
@@ -116,7 +117,7 @@ export default class Pull extends LoopressCommand {
     const {wp} = this
     const assets = manifest.files.map((file): PlannedFile => ({
       // Normalized ('./dist' is 'dist'): the plan matches it with Git's paths as they are.
-      path: join(name, assetsDir, file.path).split(sep).join('/'),
+      path: fileInside(join(name, assetsDir), file.path).split(sep).join('/'),
       async read() {
         const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`)
         return Buffer.from(content, 'base64')

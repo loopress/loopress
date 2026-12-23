@@ -73,6 +73,8 @@ const OTHER_DESTINATIONS = ['.loopress', 'composer.json', 'composer.lock']
 const PULL_DESTINATIONS: Record<string, {config?: boolean; directories?: string[]; files?: string[]}> = {
   composer: {files: ['composer.json', 'composer.lock']},
   plugin: {config: true},
+  // The site's namespace goes to loopress.json.
+  route: {config: true, directories: ['routeDir']},
   theme: {config: true, directories: ['themeStyleDir']},
   'theme style': {directories: ['themeStyleDir']},
   'theme version': {config: true},
