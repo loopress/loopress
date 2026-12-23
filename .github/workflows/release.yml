@@ -185,10 +185,13 @@ jobs:
 
       - name: Publish ${{ matrix.package }}
         env:
-          DEPLOY_KEY: ${{ secrets[matrix.secret] }}
+          # Named one by one: secrets[matrix.secret] would hand every secret to the runner.
+          PHP_ATTRIBUTES_DEPLOY_KEY: ${{ secrets.PHP_ATTRIBUTES_DEPLOY_KEY }}
+          CODING_STANDARD_DEPLOY_KEY: ${{ secrets.CODING_STANDARD_DEPLOY_KEY }}
           PACKAGE: ${{ matrix.package }}
           SECRET: ${{ matrix.secret }}
         run: |
+          DEPLOY_KEY="${!SECRET}"
           if [ -z "$DEPLOY_KEY" ]; then
             echo "::warning::$PACKAGE is not published: the $SECRET secret is missing"
             exit 0
