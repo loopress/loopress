@@ -90,4 +90,4 @@ Backups are still your disaster recovery. A broken server, a corrupted database,
 npm install -g @loopress/cli
 ```
 
-Rollback works for every resource your edition of the plugin syncs. The [Rollback reference](/rollback/) covers every flag and the exact behavior of each resource.
+Rollback works for every resource your edition of the plugin syncs. The [Rollback reference](/rollback/) covers every flag and the exact behavior of each resource, and [Deploy and rollback](https://loopress.dev/features/deploy-and-rollback) shows the whole path from staging to production.

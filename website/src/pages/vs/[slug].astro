@@ -4,6 +4,7 @@
 // when to use both: a comparison that only flatters Loopress reads as an ad.
 import CodeBlock from "@/components/site/CodeBlock.astro";
 import DocPage from "@/components/site/DocPage.astro";
+import { features } from "@/components/site/features";
 import { alternatives, type Alternative } from "@/components/site/alternatives";
 
 export const prerender = true;
@@ -13,6 +14,8 @@ export function getStaticPaths() {
 }
 
 const { a } = Astro.props as { a: Alternative };
+const feature = features.find((f) => f.slug === a.feature);
+if (!feature) throw new Error(`alternatives.ts: ${a.slug} names no feature of features.ts`);
 
 // FAQPage from the same array the page renders, so the markup and the questions never drift.
 const structuredData = {
@@ -88,7 +91,8 @@ const breadcrumbs = [
 
   <div class="ctas">
     <a href="https://docs.loopress.dev/getting-started/" class="btn">Get started</a>
-    <a href="/features">What Loopress does</a>
+    <a href={`/features/${feature.slug}`}>{feature.name} in Loopress</a>
+    <a href="/features">All features</a>
   </div>
 
   <h2>Questions</h2>

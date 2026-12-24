@@ -134,4 +134,4 @@ It checks every pinned plugin against [wpvulnerability.net](https://www.wpvulner
 npm install -g @loopress/cli
 ```
 
-Plugin pinning is a [Loopress Full](/wordpress-plugin/) feature. The [Plugins reference](/plugins/) covers every flag, and how it defers to your own `composer.json` if your project has one.
+Plugin pinning is a [Loopress Full](/wordpress-plugin/) feature. The [Plugins reference](/plugins/) covers every flag. [Dependencies](https://loopress.dev/features/dependencies) covers plugins, themes and PHP libraries together.

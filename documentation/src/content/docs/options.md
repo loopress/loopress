@@ -178,5 +178,6 @@ Option names that Windows reserves as device names (`CON`, `PRN`, `AUX`, `NUL`, 
 
 ## Related
 
+- [Config](https://loopress.dev/features/config), the feature in one page
 - [Which one to use](/which-one/)
 - [Rollback and Snapshots](/rollback/)

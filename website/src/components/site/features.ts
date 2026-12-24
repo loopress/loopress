@@ -165,8 +165,12 @@ jobs:
     ],
     faq: [
       {
-        q: "How do I deploy WordPress changes from staging to production?",
-        a: "Pull the changes from staging into your repo with lps pull --env staging, review the diff, commit, then run lps push --env production. Only configuration and code move. The content of production stays as it is.",
+        q: "How do I push WordPress staging to live without overwriting the production database?",
+        a: "Move the configuration and the code, not the database. With Loopress, your code is already in the repo, lps pull --env staging adds the settings changed on staging as files, you review and commit the diff, and lps push --env production sends both over the REST API. The posts, orders, users and media of production stay as they are.",
+      },
+      {
+        q: "How do I see what a client changed in wp-admin?",
+        a: "Run lps diff --env production. Loopress compares the configuration and code in your Git repo with the live site, and names each item that differs. It shows what changed, not who changed it: for that, add an activity log plugin.",
       },
       {
         q: "How do I roll back a WordPress deploy?",
@@ -322,6 +326,10 @@ $ lps option push --env staging`,
       {
         q: "Can I version ACF field groups in Git?",
         a: "Yes. lps acf pull writes each field group, post type, taxonomy and options page as a JSON file, in ACF's own export format. lps acf push sends them to another environment. It needs ACF 6.1 or later, ACF PRO or the free Secure Custom Fields.",
+      },
+      {
+        q: "How do I move ACF field groups from staging to production?",
+        a: "Run lps acf pull --env staging, commit the JSON files, then run lps acf push --env production. Loopress saves the field groups in the production database over the REST API: no SSH, and no Sync button to click in wp-admin. The values editors typed in the fields stay on each site.",
       },
       {
         q: "What happens if the client changed the setting on the site?",
@@ -482,6 +490,10 @@ class HelloWorld
         a: "For most site-specific code, yes. Actions, filters and cron jobs go in hooks/, endpoints in routes/, server-rendered blocks in blocks/. Hooks and routes don't depend on the active theme, so changing theme doesn't lose them.",
       },
       {
+        q: "How do I get code snippets out of the WordPress database and into Git?",
+        a: "With Loopress Full, lps snippet pull writes each snippet of Code Snippets or WPCode as a file you commit. To stop depending on the snippet plugin, move the code to a PHP class in hooks/, push it with lps hook push, then delete the snippet so it doesn't run twice.",
+      },
+      {
         q: "Are the REST routes public?",
         a: "No. Only administrators can call a route until you open it, with the Permission attribute or a permission() method. A permission check that throws denies the request.",
       },
@@ -507,6 +519,7 @@ class HelloWorld
       ["Embed a React app with a shortcode", `${DOCS}/blog/embed-react-app-wordpress-shortcode/`],
       ["Undo a WordPress deploy", `${DOCS}/blog/undo-a-wordpress-deploy/`],
       ["Deploy from GitHub Actions", `${DOCS}/ci/github-actions/`],
+      ["Code Snippets, WPCode and Loopress compared", "/vs/code-snippets"],
       ["Safe by default", `${DOCS}/safety/`],
       ["Cookbook, ready-made recipes", `${DOCS}/cookbook/`],
     ],
@@ -516,7 +529,7 @@ class HelloWorld
     name: "Dependencies",
     edition: "Full",
     line: "Plugins, themes and Composer packages, pinned and installed without SSH.",
-    seoTitle: "Pin WordPress Plugins and Composer Packages Without SSH",
+    seoTitle: "Pin WordPress Plugin, Theme and PHP Library Versions in Git",
     description:
       "Pin WordPress plugin and theme versions in Git, add Composer packages, and install the same set on every environment. No SSH needed, audit included.",
     heading: "WordPress plugins, themes and Composer packages, pinned in Git.",

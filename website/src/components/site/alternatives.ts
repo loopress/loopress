@@ -6,6 +6,7 @@ export type Alternative = {
   slug: string;
   name: string;
   kind: string;
+  feature: string; // slug of the closest page in features.ts
   heading: string;
   // <title> of the page, leads with the query people type.
   seoTitle: string;
@@ -72,6 +73,7 @@ export const alternatives: Alternative[] = [
   {
     slug: "acf-local-json",
     name: "ACF Local JSON",
+    feature: "config",
     kind: "the built-in option",
     heading: "An ACF Local JSON alternative for the rest of your config.",
     seoTitle: "ACF Local JSON Alternative: Loopress vs Local JSON - Loopress",
@@ -161,6 +163,7 @@ export const alternatives: Alternative[] = [
   {
     slug: "wp-staging",
     name: "WP Staging and Duplicator",
+    feature: "deploy-and-rollback",
     kind: "staging and migration plugins",
     heading: "A WP Staging alternative that never pushes your content.",
     seoTitle: "WP Staging and Duplicator Alternative for Developers - Loopress",
@@ -245,6 +248,7 @@ export const alternatives: Alternative[] = [
   {
     slug: "wp-migrate",
     name: "WP Migrate",
+    feature: "deploy-and-rollback",
     kind: "database sync",
     heading: "A WP Migrate alternative for config, not databases.",
     seoTitle: "WP Migrate Alternative: Sync WordPress Config via Git - Loopress",
@@ -324,6 +328,7 @@ export const alternatives: Alternative[] = [
   {
     slug: "wordmove",
     name: "Wordmove",
+    feature: "deploy-and-rollback",
     kind: "environment mirroring",
     heading: "A Wordmove alternative for shipping changes to a live site.",
     seoTitle: "Wordmove Alternative: Ship WordPress Changes via Git - Loopress",
@@ -413,6 +418,7 @@ $ lps option push --env production`,
   {
     slug: "bedrock",
     name: "Roots Bedrock",
+    feature: "dependencies",
     kind: "a project structure",
     heading: "A Bedrock alternative for sites that already exist.",
     seoTitle: "Bedrock Alternative for Existing WordPress Sites - Loopress",
@@ -499,6 +505,7 @@ $ lps option push --env production`,
   {
     slug: "versionpress",
     name: "VersionPress",
+    feature: "deploy-and-rollback",
     kind: "archived",
     heading: "A VersionPress alternative: WordPress version control in Git.",
     seoTitle: "VersionPress Alternative: WordPress Version Control - Loopress",
@@ -564,6 +571,7 @@ $ lps option push --env production`,
   {
     slug: "wp-cfm",
     name: "WP-CFM",
+    feature: "config",
     kind: "closed on WordPress.org",
     heading: "A WP-CFM alternative: your options in Git, over the REST API.",
     seoTitle: "WP-CFM Alternative: Configuration Management in Git - Loopress",
@@ -672,6 +680,7 @@ $ lps option push --env production`,
   {
     slug: "code-snippets",
     name: "Code Snippets and WPCode",
+    feature: "code",
     kind: "snippet plugins",
     heading: "A Code Snippets alternative: your snippets in Git, or in a hook file.",
     seoTitle: "Code Snippets Plugin Alternative: Snippets in Git - Loopress",
@@ -679,7 +688,7 @@ $ lps option push --env production`,
     intro: [
       "If you searched for a Code Snippets plugin alternative or for WordPress snippets version control, you probably like the plugin and dislike where the code lives: in the database of each site, edited in wp-admin, with no history, no review and no copy of what ran last week. Code Snippets and WPCode are good at what they do: a place to paste a function without editing the theme.",
       "Loopress does not replace them first, it reads them. With either plugin active on the site, lps snippet pull writes each snippet as a code file with a JSON sidecar (name, type, active, description, tags, location, insert method, priority and shortcode attributes), and lps snippet push sends the files back. The plugin keeps running the snippet, the repo becomes the reference.",
-      "The other path is to stop using a snippet plugin for a given piece of code: move it to a hook file, a PHP class in hooks/ whose methods carry #[Action], #[Filter] or #[Cron]. A hook file is checked for PHP syntax when you push, and nothing is written if the check finds an error. If the host cannot run the check, the CLI reports that it was skipped and the file is written. A hook that throws at run time is caught and logged, and the other hooks keep running. Snippet sync and hook files need Loopress Full.",
+      "The other path is to stop using a snippet plugin for a given piece of code: move it to a hook file, a PHP class in hooks/ whose methods carry #[Action], #[Filter] or #[Cron]. A hook file goes through PHP's own parser when you push, and nothing is written if it finds a syntax error. A hook that throws at run time is caught and logged, and the other hooks keep running. Snippet sync and hook files need Loopress Full.",
     ],
     rows: [
       [
@@ -745,7 +754,7 @@ $ lps snippet push --env production`,
       },
       {
         q: "What does push do to snippets that are not in my files?",
-        a: "It deletes them from the site, because the repo is the reference. They are listed first, --dry-run shows them, --no-prune keeps them, and a push to production asks before deleting. A push from an empty directory refuses.",
+        a: "It leaves them on the site and names them. To delete them, add --prune: they are listed first, --dry-run shows them, and a push to production asks before deleting. With --prune, a push from an empty directory refuses.",
       },
       {
         q: "Should I move my snippets to hook files?",

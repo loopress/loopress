@@ -5,13 +5,27 @@ import { features } from "@/components/site/features";
 
 export const prerender = true;
 
+// Released features only: the check in scripts/check-structured-data.mjs refuses a coming one.
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "@id": "https://loopress.dev/#software",
+  name: "Loopress",
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "Web",
+  url: "https://loopress.dev",
+  author: { "@id": "https://loopress.dev/#organization" },
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  featureList: features.filter((f) => !f.soon).map((f) => `${f.name}: ${f.line}`),
+};
+
 const breadcrumbs = [
   { name: "Loopress", url: "https://loopress.dev/" },
   { name: "Features", url: "https://loopress.dev/features" },
 ];
 ---
 
-<DocPage title="Loopress Features: WordPress Config, Code and Plugins in Git" description="What Loopress does for a WordPress site: configuration, code and dependencies in Git, deployed without SSH. Performance and Logs tabs are coming soon." kicker="features" heading="What Loopress does for a WordPress site." lede="Configuration, code and dependencies live in your Git repo and go to any environment over the REST API. Coming soon: what the site does with them once it's live. Each feature has its own tab in wp-admin." wide breadcrumbs={breadcrumbs}>
+<DocPage title="Loopress Features: WordPress Config, Code and Plugins in Git" description="What Loopress does for a WordPress site: configuration, code and dependencies in Git, deployed without SSH. Performance and Logs tabs are coming soon." kicker="features" heading="What Loopress does for a WordPress site." lede="Configuration, code and dependencies live in your Git repo and go to any environment over the REST API. Coming soon: what the site does with them once it's live. Each feature has its own tab in wp-admin." wide structuredData={structuredData} breadcrumbs={breadcrumbs}>
   <div class="list">
     {features.map((f) => (
       <div>

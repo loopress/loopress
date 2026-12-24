@@ -134,4 +134,5 @@ options-pages (0):
 
 ## Related
 
+- [Config](https://loopress.dev/features/config), the feature in one page
 - [Query ACF Fields with GraphQL, in Your Own API Route](/cookbook/search-and-data-services/graphql-wordpress-rest-api-route/)

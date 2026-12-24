@@ -19,6 +19,7 @@ const breadcrumbs = [
     Plugins are listed with their version in <code>loopress.json</code>. Every environment installs
     exactly that version, and an update is a one-line diff. A <code>composer.json</code> next to it
     is for PHP libraries only: a plugin listed there is refused.
+    <a href="/features/dependencies">Dependencies</a> covers all three: plugins, themes and libraries.
   </p>
   <CodeBlock code={`$ lps plugin update --minor
 $ git diff loopress.json

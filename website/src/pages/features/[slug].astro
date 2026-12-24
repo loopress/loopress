@@ -15,9 +15,11 @@ export function getStaticPaths() {
 const { f } = Astro.props as { f: Feature };
 
 // FAQPage from the same array the page renders, so the markup and the questions never drift.
+// `about` ties a released feature to the software. Not a coming one: it is not in the software yet.
 const structuredData = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
+  ...(f.soon ? {} : { about: { "@id": "https://loopress.dev/#software" } }),
   mainEntity: f.faq.map((item) => ({
     "@type": "Question",
     name: item.q,
