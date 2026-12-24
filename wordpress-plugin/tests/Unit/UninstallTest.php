@@ -80,6 +80,7 @@ class UninstallTest extends TestCase
         Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_site_report');
         Functions\expect('get_option')->once()->with('loopress_hooks_scheduled_crons', [])->andReturn($scheduledHookCrons);
         Functions\expect('delete_option')->once()->with('loopress_hooks_scheduled_crons');
+        Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_sweep_temp_admins');
     }
 
     protected function tearDown(): void

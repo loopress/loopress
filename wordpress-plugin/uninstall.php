@@ -32,6 +32,8 @@ $loopress_clear_hook_crons = static function (): void {
     }
 
     delete_option('loopress_hooks_scheduled_crons');
+    // src/TempAdmin/: hourly, it would stay scheduled forever with nothing left to run it.
+    wp_clear_scheduled_hook('loopress_sweep_temp_admins');
 };
 
 if (is_multisite()) {

@@ -227,7 +227,8 @@ class LoopressEnvironment
         // Everything below writes (directories, guard files, composer.json migrations). Under
         // DISALLOW_FILE_MODS nothing is written, read paths (diagnostics, Site Health, the
         // json/lock endpoints) then report the files as they are instead of silently fixing them.
-        if (!wp_is_file_mod_allowed('loopress_composer')) {
+        // Same on a host that keeps wp-content/ read-only: a read must not fail on this write.
+        if (!wp_is_file_mod_allowed('loopress_composer') || !$this->canWrite()) {
             return;
         }
 
@@ -279,6 +280,11 @@ class LoopressEnvironment
         if ($needsRewrite) {
             $this->writeComposerJson($json);
         }
+    }
+
+    private function canWrite(): bool
+    {
+        return wp_is_writable(is_dir($this->loopressDir) ? $this->loopressDir : dirname($this->loopressDir));
     }
 
     // "Take" semantics (reads and clears in one step) so a caller that polls this after every
