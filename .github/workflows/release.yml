@@ -15,7 +15,7 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      published: ${{ steps.changesets.outputs.published }}
+      published: ${{ steps.publish.outputs.published }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
@@ -49,27 +49,35 @@ jobs:
       - name: Verify MCP build
         run: ls mcp/dist
 
-      - name: Create release PR or publish to npm
-        id: changesets
+      # On its own, on every push: the main action only publishes when no changeset is left, so a
+      # release of one group (release-pr.yml) would never reach npm while the other one waits.
+      # Does nothing when every version is already on npm.
+      - name: Publish to npm
+        id: publish
+        uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          script: pnpm run release
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Create or update the release PR
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           # Not a separate job reacting to the Version Packages PR: that PR is opened with
           # GITHUB_TOKEN, whose events never trigger workflows, so such a job never ran and
           # the plugin's Version header stayed behind package.json (2026.9.0 for 2026.23.0).
           version-script: pnpm run version-packages
-          publish-script: pnpm run release
           pr-title: 'chore: version packages'
           commit-message: 'chore: version packages'
           github-token: ${{ secrets.GITHUB_TOKEN }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Rename CLI release
-        if: steps.changesets.outputs.published == 'true'
+        if: steps.publish.outputs.published == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(echo '${{ steps.changesets.outputs.published-packages }}' | jq -r '.[] | select(.name == "@loopress/cli") | .version')
+          VERSION=$(echo '${{ steps.publish.outputs.published-packages }}' | jq -r '.[] | select(.name == "@loopress/cli") | .version')
           if [ -n "$VERSION" ]; then
             gh release edit "@loopress/cli@${VERSION}" --title "CLI ${VERSION}"
           fi

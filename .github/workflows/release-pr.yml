@@ -1,0 +1,84 @@
+name: 🦋 Release PR for one group
+
+# Releases one group of packages while the "chore: version packages" PR keeps the others waiting.
+# Merging the PR this opens publishes the group (release.yml). The PR is a snapshot of main: run
+# this again to refresh it. Opened with GITHUB_TOKEN, it starts no CI: close and reopen it.
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Packages to release (each group is a "fixed" group of .changeset/config.json)
+        required: true
+        type: choice
+        options:
+          - cli
+          - wordpress-plugin
+
+permissions: {}
+
+concurrency: ${{ github.workflow }}-${{ inputs.group }}
+
+jobs:
+  release-pr:
+    name: Open the release PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1 v4
+        with:
+          ref: main
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 #v6.0.9 v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 #v7.0.0 v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # `changeset version --ignore` is refused when the config has an `ignore` list, so the other
+      # groups are added to that list for this one command.
+      - name: Version the group
+        env:
+          GROUP: ${{ inputs.group }}
+        run: |
+          jq --arg package "@loopress/$GROUP" \
+            '.ignore += [.fixed[] | select(index($package) | not) | .[]]' \
+            .changeset/config.json > "$RUNNER_TEMP/config.json"
+          cp "$RUNNER_TEMP/config.json" .changeset/config.json
+          pnpm run version-packages
+          git checkout -- .changeset/config.json
+
+      - name: Open or update the PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROUP: ${{ inputs.group }}
+        run: |
+          git add --all
+          if git diff --cached --quiet; then
+            echo "::error::No pending changeset for $GROUP"
+            exit 1
+          fi
+
+          BRANCH="release/$GROUP"
+          TITLE="chore: release $GROUP $(jq -r .version "$GROUP/package.json")"
+          git diff --cached --unified=0 -- '*/CHANGELOG.md' | grep '^+[^+]' | cut -c2- > "$RUNNER_TEMP/body.md"
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --quiet --create "$BRANCH"
+          git commit --quiet --message "$TITLE"
+          git push --force origin "$BRANCH"
+
+          if [ -n "$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi
