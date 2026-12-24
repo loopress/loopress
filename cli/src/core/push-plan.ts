@@ -66,10 +66,11 @@ export function withSiteFingerprints(changes: PushChange[], remote: ResourceStat
   return changes.map((change) => (change.status === 'changed' ? {...change, site: fingerprint(remote.get(change.id))} : change))
 }
 
-// Keys sorted: the site does not promise their order.
+// Keys sorted: the site does not promise their order. By code unit, as localeCompare calls some
+// distinct keys equal and would leave them in the site's order.
 function fingerprint(value: unknown): string {
   const sorted = JSON.stringify(value, (_key, item: unknown) =>
-    isRecord(item) && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => a.localeCompare(b))) : item,
+    isRecord(item) && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => (a < b ? -1 : 1))) : item,
   ) as string | undefined
   return createHash('sha256').update(sorted ?? '').digest('hex').slice(0, 16)
 }

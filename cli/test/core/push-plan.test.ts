@@ -10,6 +10,12 @@ describe('withSiteFingerprints()', () => {
     return withSiteFingerprints(planPush({local, overwrite: true, remote: state(remote)}).changes, state(remote))
   }
 
+  it('gives one fingerprint to keys a locale calls equal, whatever their order', () => {
+    const composed = '\u{E9}'
+    const decomposed = 'e\u{301}'
+    expect(fingerprints({a: {[composed]: 1, [decomposed]: 2}, b: 1})).toEqual(fingerprints({a: {[decomposed]: 2, [composed]: 1}, b: 1}))
+  })
+
   it('gives a changed item another fingerprint once the site holds another value, whatever the order of its keys', () => {
     const before = fingerprints({a: {x: 1, y: [1, 2]}, b: 1})
     expect(before).toEqual([
