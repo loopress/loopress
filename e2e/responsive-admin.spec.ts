@@ -1,9 +1,10 @@
 import {expect, test} from './helpers/environment.js'
+import {restDelete, restPost, uniqueSlug} from './helpers/rest.js'
 
 // The plugin's wp-admin app must never scroll the page sideways on a phone: wide tables scroll
 // in their own container, header and action bars wrap, the tab strip scrolls. Checked on every
 // tab of the installed edition at 360px (phone) and 782px (where wp-admin folds its menu).
-const TABS = ['overview', 'config', 'code', 'dependencies', 'settings']
+const TABS = ['overview', 'config', 'code', 'dependencies', 'performance', 'logs', 'settings']
 
 for (const width of [360, 782]) {
   test(`plugin admin has no horizontal page scroll at ${width}px`, async ({page, wp}) => {
@@ -12,7 +13,7 @@ for (const width of [360, 782]) {
     for (const tab of TABS) {
       await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#${tab}`)
       await expect(page.locator('#loopress-admin-root nav[aria-label="Loopress sections"] a').first()).toBeVisible({timeout: 15_000})
-      // The Light edition has no code, dependencies or settings tab: the hash then falls back to overview.
+      // The Light edition only has the overview and config tabs: the hash then falls back to overview.
       const metrics = await page.evaluate(() => ({
         inner: window.innerWidth,
         scroll: document.documentElement.scrollWidth,
@@ -40,7 +41,11 @@ test('plugin admin header actions stay inside the viewport at 360px', async ({pa
   }
 })
 
-test('plugin admin table cells never split a word at 360px', async ({page, wp}) => {
+test('plugin admin table cells never split a word at 360px', async ({page, request, wp}) => {
+  // Its own row: on a site no other spec has written to yet, the tab has no table at all.
+  const slug = uniqueSlug('e2erow')
+  const created = await restPost(request, wp, 'loopress/v1/post-types', {args: {labels: {name: 'E2E rows'}, public: true}, slug})
+  expect(created.ok()).toBe(true)
   await page.setViewportSize({height: 800, width: 360})
   await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#config`)
   await expect(page.locator('#loopress-admin-root table td').first()).toBeVisible({timeout: 15_000})
@@ -64,6 +69,7 @@ test('plugin admin table cells never split a word at 360px', async ({page, wp}) 
       return wordWidth > content + 1 ? [`${word}: ${Math.round(wordWidth)}px in ${Math.round(content)}px`] : []
     }),
   )
+  await restDelete(request, wp, `loopress/v1/post-types/${slug}`)
   expect(narrow).toEqual([])
 })
 
