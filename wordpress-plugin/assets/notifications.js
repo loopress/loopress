@@ -52,6 +52,8 @@
         row.innerHTML = '<button type="button" class="ab-item ab-empty-item"></button>';
         var cell = row.firstChild;
         cell.textContent = '$ ' + command;
+        // A command reads left to right in every admin language.
+        cell.dir = 'ltr';
         cell.title = cfg.labels.copy || 'Copy';
         cell.style.cssText = 'border:0;width:100%;text-align:left;font-size:inherit;height:auto;line-height:1.4;font-family:monospace;cursor:pointer;padding-top:0;padding-bottom:6px;box-sizing:border-box;background:' + TINTS[status] + ';box-shadow:inset 3px 0 0 ' + COLORS[status][0];
         cell.addEventListener('click', function (event) {

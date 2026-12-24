@@ -93,7 +93,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                     {update && <Pill tone="warning">{/* translators: %s: the latest version of a package. */ sprintf(__('update: %s', 'loopress'), update.latest)}</Pill>}
                                 </td>
                                 {!readOnly && (
-                                    <td style={{ ...CELL, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                    <td style={{ ...CELL, textAlign: 'end', whiteSpace: 'nowrap' }}>
                                         {/* Update runs `composer require`, which would move a dev package into `require`. */}
                                         {update && !pkg.dev && (
                                             <Button
@@ -101,7 +101,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                                 size="small"
                                                 disabled={updating || removing}
                                                 onClick={() => updatePackage({ name: pkg.name, version: update.latest })}
-                                                style={{ marginRight: 8 }}
+                                                style={{ marginInlineEnd: 8 }}
                                             >
                                                 {isUpdating ? <Spinner /> : __('Update', 'loopress')}
                                             </Button>

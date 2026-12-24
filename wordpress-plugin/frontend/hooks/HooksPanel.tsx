@@ -51,7 +51,7 @@ export function HooksPanel() {
                                       <div key={`${bindingLabel(binding)}:${index}`}>
                                           {bindingLabel(binding)}
                                           {binding.nextRun && (
-                                              <span title={binding.nextRun} style={{ color: MUTED, fontFamily: 'inherit', marginLeft: 8 }}>
+                                              <span title={binding.nextRun} style={{ color: MUTED, fontFamily: 'inherit', marginInlineStart: 8 }}>
                                                   {/* translators: %s: when the cron runs next, e.g. "in 2 hours". */ sprintf(__('next run %s', 'loopress'), timeAgo(binding.nextRun, Date.now(), true))}
                                               </span>
                                           )}

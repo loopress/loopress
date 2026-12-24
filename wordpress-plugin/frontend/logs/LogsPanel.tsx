@@ -62,7 +62,7 @@ export function LogsPanel() {
                     __nextHasNoMarginBottom
                 />
             </div>
-            <pre style={{ maxHeight: 480, overflow: 'auto', background: '#f6f7f7', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>
+            <pre dir="ltr" style={{ maxHeight: 480, overflow: 'auto', background: '#f6f7f7', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>
                 {shown.length > 0 ? shown.join('\n') : __('No matching line.', 'loopress')}
             </pre>
         </ResourceSection>
