@@ -143,7 +143,10 @@ test("a hook push sends only the changed file, and a no-op push keeps rollback's
 		const hooks = await readHooks();
 		expect(hooks.find((hook) => hook.filename === changing)?.content).toContain("'A'");
 	} finally {
-		for (const filename of [changing, steady]) await restDelete(request, wp, `loopress/v1/hook-files/${filename}`);
+		for (const filename of [changing, steady]) {
+			const response = await restDelete(request, wp, `loopress/v1/hook-files?filename=${encodeURIComponent(filename)}`);
+			expect([200, 404]).toContain(response.status());
+		}
 	}
 });
 
