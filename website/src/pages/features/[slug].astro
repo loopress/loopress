@@ -99,10 +99,12 @@ const breadcrumbs = [
       <ul>
         <li><code>{example} pull</code> writes what the site has into your repo.</li>
         <li><code>{example} push --dry-run</code> shows what would change, without changing it.</li>
-        <li><code>{example} push</code> sends your files to the site, after saving a snapshot.</li>
+        <li><code>{example} push</code> sends your files to the site, and saves a snapshot of what it replaced.</li>
         <li><code>{example} rollback</code> puts back what the last push replaced.</li>
       </ul>
-      <p>To do it for the whole project at once: <code>lps pull</code>, <code>lps diff</code> and <code>lps push</code>. In CI, <code>lps diff</code> exits 1 when the site and the repo differ.</p>
+      {f.slug === "dependencies"
+        ? <p><code>lps plugin status</code> and <code>lps theme status</code> compare a site with your pins, <code>lps diff</code> compares <code>composer.json</code> only.</p>
+        : <p>To do it for the whole project at once: <code>lps pull</code>, <code>lps diff</code> and <code>lps push</code>. In CI, <code>lps diff</code> exits 1 when the site and the repo differ.</p>}
     </section>
   )}
 
@@ -115,7 +117,7 @@ const breadcrumbs = [
     <h2>Limits and requirements</h2>
     <ul>
       <li>{f.edition === "Light" ? "Works with both editions of the plugin, Loopress Light and Loopress Full." : <Fragment>{f.soon ? "It will be part of" : "Part of"} Loopress Full, the free edition that <code>lps project config</code> installs for you.</Fragment>}</li>
-      <li>WordPress 6.2+, PHP {f.soon ? "8.3+, the minimum of the release it ships in," : "8.2+"} and the REST API. Loopress is free, open source, and in alpha.</li>
+      <li>WordPress 6.2+, PHP {f.soon ? "8.3+, the minimum of the release it ships in," : "8.2+"} and the REST API. Multisite isn't supported. Loopress is free, open source, and in alpha.</li>
       {f.limits.map((limit) => <li><Rich text={limit} /></li>)}
     </ul>
   </section>

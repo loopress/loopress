@@ -24,9 +24,9 @@ const breadcrumbs = [
   <section>
     <h2>What every push has in common</h2>
     <ul>
-      <li>It writes configuration and code, never posts, orders, users or media. The only pages it writes are the ones you keep as files.</li>
-      <li>It stops when a tracked item was edited on the site since you last pulled or pushed, and names it.</li>
-      <li>It saves a snapshot, so <code>rollback</code> can undo it.</li>
+      <li>It writes configuration and code, never posts, orders, users or media. The only pages it writes are those you keep as files.</li>
+      <li>It stops before overwriting an item edited on the site since you last pulled or pushed, and names it. A template edited in the Site Editor only gets a warning, because that edit keeps winning over your file.</li>
+      <li>It saves a snapshot when it changes something, so <code>rollback</code> can undo it, one resource at a time.</li>
       <li>It asks for a confirmation on production.</li>
       <li>It works from your terminal, from CI, or from an AI agent through the <a href="https://docs.loopress.dev/cli/mcp/">MCP server</a>.</li>
     </ul>

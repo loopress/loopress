@@ -87,8 +87,8 @@ const beforeYouInstall = [
 
 // When the site changed without you: the push guard, the production confirmation, the rollback check.
 const siteChanged = [
-  ["A push stops on outside edits.", "It names any tracked item edited on the site since this machine last pulled or pushed, unless you pass `--overwrite`."],
-  ["Production asks first.", "A push to production asks for confirmation, or needs `--yes` in a recognized CI."],
+  ["A push stops on outside edits.", "It names the items it would overwrite that were edited on the site since this machine last pulled or pushed. `--overwrite` replaces them."],
+  ["Production asks first.", "A push to production asks for confirmation at the terminal, or needs `--yes` in a recognized CI."],
   ["A rollback checks first.", "It looks for edits made after the push it undoes before it restores the snapshot."],
 ];
 
@@ -111,7 +111,10 @@ const scenarios: Record<string, Moment[]> = {
       stage: "Build", when: "Monday 9:10", site: "bakery",
       ask: "“Can we show a delivery date, and say prices include VAT?”",
       body: "One request, two kinds of change. The delivery date is an ACF field on the product, the notice is a WooCommerce hook. Both land as files in the same repo, next to each other.",
-      code: `// hooks/vat-notice.php
+      code: `<?php
+// hooks/vat-notice.php
+declare(strict_types=1);
+
 use Loopress\\Hooks\\Attribute\\Filter;
 
 class VatNotice
@@ -244,7 +247,10 @@ $ lps plugin push --env production --force`,
       stage: "Build", when: "Monday 16:00", site: "school",
       ask: "“Parents want their kid's timetable, on the site and on their phone.”",
       body: "A custom REST route, written as a plain class. The file path is the route, the bracketed segment is a parameter, and the attribute opens it to visitors.",
-      code: `// routes/timetable/[class_id].php
+      code: `<?php
+// routes/timetable/[class_id].php
+declare(strict_types=1);
+
 use Loopress\\Api\\Attribute\\Permission;
 
 class Timetable

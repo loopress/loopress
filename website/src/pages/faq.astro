@@ -56,11 +56,11 @@ const sections = [
       },
       {
         q: "Light or Full?",
-        a: "Same plugin, two builds. Light puts your configuration in Git (ACF field groups, forms, menus, custom post types, taxonomies, post meta keys, roles, options, block theme styles) and is on WordPress.org. Full adds code: hooks, API routes, apps, pages, block templates and patterns, and the plugin lockfile. WordPress.org does not host plugins that deploy code, so Full ships from loopress.dev, and lps project config installs it for you.",
+        a: "Same plugin, two builds. Light puts your configuration in Git (ACF field groups, forms, menus, custom post types, taxonomies, post meta keys, roles, options, block theme styles) and is on WordPress.org. Full adds code: hooks, REST routes, dynamic blocks, apps, pages, block templates and patterns, plugin and theme versions, and Composer packages. WordPress.org does not host plugins that deploy code, so Full ships from loopress.dev, and lps project config installs it for you.",
       },
       {
         q: "How do I connect a site?",
-        a: "lps project config. By default it opens your browser and WordPress creates an Application Password for you, with manual entry as a fallback. Credentials stay on your machine. HTTPS is required, except for a local environment.",
+        a: "lps project config. By default it opens your browser and WordPress creates an Application Password for you. That needs WordPress 7.0 or later: on an older version, you create it in wp-admin and paste it. Credentials stay on your machine. HTTPS is required, except for a local environment.",
       },
       {
         q: "Several sites, several environments?",
@@ -87,7 +87,7 @@ const sections = [
       },
       {
         q: "How does the plugin lockfile work?",
-        a: "lps plugin pull writes the plugins installed on the site, each pinned to its running version, into loopress.json (or composer.json if your repo has one). lps plugin push installs the same set through Composer and WPackagist, keeps inactive plugins inactive, and uninstalls what you removed, after a confirmation.",
+        a: "lps plugin pull writes the plugins you choose among those installed on the site, each pinned to its running version, into loopress.json. lps plugin push installs the same set through Composer and WPackagist, keeps inactive plugins inactive, and uninstalls what you removed, after a confirmation.",
       },
       {
         q: "Can I use Composer packages?",
