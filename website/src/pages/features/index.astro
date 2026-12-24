@@ -1,7 +1,6 @@
 ---
 // Overview of the features, each one links to its page. Data in components/site/features.ts.
 import DocPage from "@/components/site/DocPage.astro";
-import Rich from "@/components/site/Rich.astro";
 import { features } from "@/components/site/features";
 
 export const prerender = true;
@@ -13,18 +12,14 @@ const breadcrumbs = [
 ---
 
 <DocPage title="Loopress Features: WordPress Config, Code and Plugins in Git" description="What Loopress does for a WordPress site: configuration, code and dependencies in Git, deployed without SSH. Performance and Logs tabs are coming soon." kicker="features" heading="What Loopress does for a WordPress site." lede="Configuration, code and dependencies live in your Git repo and go to any environment over the REST API. Coming soon: what the site does with them once it's live. Each feature has its own tab in wp-admin." wide breadcrumbs={breadcrumbs}>
-  {features.map((f) => (
-    <section>
-      <h2><a href={`/features/${f.slug}`}>{f.name}</a>{f.soon && <span class="badge">Coming soon</span>}</h2>
-      <p>{f.summary}</p>
-      <ul>
-        {f.resources
-          ? f.resources.map((r) => <li><strong>{r.what}</strong> (<code>{r.command}</code>): <Rich text={r.detail} /></li>)
-          : f.sections.map((s) => <li><strong>{s.title}</strong>: <Rich text={s.body} /></li>)}
-      </ul>
-      <p><a href={`/features/${f.slug}`}>{f.name} in detail</a></p>
-    </section>
-  ))}
+  <div class="list">
+    {features.map((f) => (
+      <div>
+        <h2><a href={`/features/${f.slug}`}>{f.name}</a>{f.soon && <span class="badge">Coming soon</span>}</h2>
+        <p>{f.line}</p>
+      </div>
+    ))}
+  </div>
 
   <section>
     <h2>What every push has in common</h2>
@@ -50,7 +45,11 @@ const breadcrumbs = [
 </DocPage>
 
 <style>
-  ul + p { margin-top: 1rem; }
+  .list { display: grid; gap: 0 3rem; border-bottom: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
+  .list > div { padding-block: 1.5rem; border-top: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
+  .list p { margin-top: 0.5rem; }
+  @media (min-width: 768px) { .list { grid-template-columns: 1fr 1fr; } }
+  .list + section { margin-top: 3.5rem; }
   section + section { margin-top: 3.5rem; }
   .badge { display: inline-block; margin-left: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 0.25rem; background: var(--yellow); font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0; vertical-align: middle; }
   .ctas { margin-top: 3.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
