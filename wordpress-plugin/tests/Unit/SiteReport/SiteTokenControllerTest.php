@@ -113,6 +113,24 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
         $this->assertSame('Bearer ' . self::TOKEN, self::at($this->posted, 0, 'headers', 'Authorization'));
     }
 
+    public function test_a_new_token_keeps_the_waiting_hours_of_the_same_site_only(): void
+    {
+        $this->apiResponse = ['code' => 204, 'body' => ''];
+        foreach (['https://example.com' => true, 'https://prod.example.com' => false] as $url => $kept) {
+            $this->options = [
+                SiteToken::OPTION          => self::TOKEN,
+                SiteToken::URL_OPTION      => $url,
+                ErrorReporter::HOUR_OPTION => 3600,
+                ErrorReporter::GAPS_OPTION => [[7200, 7200]],
+            ];
+
+            $this->connect();
+
+            $this->assertSame($kept, isset($this->options[ErrorReporter::HOUR_OPTION]));
+            $this->assertSame($kept, isset($this->options[ErrorReporter::GAPS_OPTION]));
+        }
+    }
+
     public function test_a_failed_scheduling_returns_500_and_keeps_no_token(): void
     {
         $this->apiResponse = ['code' => 204, 'body' => ''];

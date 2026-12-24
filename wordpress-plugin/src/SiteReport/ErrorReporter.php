@@ -59,6 +59,12 @@ final readonly class ErrorReporter
     public static function unschedule(): void
     {
         wp_clear_scheduled_hook(self::CRON_HOOK);
+        self::forget();
+    }
+
+    /** The next schedule() starts again from its own hour. */
+    public static function forget(): void
+    {
         delete_option(self::HOUR_OPTION);
         delete_option(self::PROBLEM_OPTION);
         delete_option(self::GAPS_OPTION);
@@ -190,7 +196,9 @@ final readonly class ErrorReporter
         $code = (int) wp_remote_retrieve_response_code($response);
         if ($code >= 200 && $code < 300) {
             $sent = strtotime($hours[count($hours) - 1]['hour'] ?? '');
-            if ($sent !== false) {
+            // An overlapping run may have gone further meanwhile: never back.
+            wp_cache_delete(self::HOUR_OPTION, 'options');
+            if ($sent !== false && $sent > Narrow::int(get_option(self::HOUR_OPTION, 0))) {
                 update_option(self::HOUR_OPTION, $sent, false);
             }
             delete_option(self::PROBLEM_OPTION);
@@ -241,14 +249,19 @@ final readonly class ErrorReporter
 
     private static function closeGap(int $end): void
     {
-        $gaps = self::gaps();
-        $open = array_pop($gaps);
-        // None open: turned off before gaps were recorded, so since an unknown hour.
+        $gaps  = self::gaps();
+        $open  = array_pop($gaps);
+        $first = $open[0] ?? 0;
+        // None open: turned off since an unknown hour, but not before the end of the last gap, when
+        // it was on. That gap may be this very one, closed by the cron before the option's hook ran.
         if ($open !== null && $open[1] !== null) {
             $gaps[] = $open;
-            $open   = null;
+            $first  = $open[1];
+            if ($first >= $end) {
+                return;
+            }
         }
-        $gaps[] = [$open[0] ?? 0, $end];
+        $gaps[] = [$first, $end];
         update_option(self::GAPS_OPTION, $gaps, false);
     }
 

@@ -78,8 +78,14 @@ final readonly class SiteTokenController
             ], 409);
         }
 
+        $sameSite = get_option(SiteToken::URL_OPTION, '') === home_url();
         // Connected, or the api could not be reached: kept either way, the cron retries.
         SiteToken::save($token);
+        // Connected from another URL until now, a clone: the hours still waiting are the other
+        // site's. After save(), so that a late answer to the old connection cannot write them back.
+        if (!$sameSite) {
+            ErrorReporter::forget();
+        }
         // A reason the previous token was refused for no longer holds.
         delete_option(ErrorReporter::PROBLEM_OPTION);
         if (!SiteReportModule::schedule()) {

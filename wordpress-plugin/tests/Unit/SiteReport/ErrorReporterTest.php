@@ -307,6 +307,52 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
         self::assertGreaterThanOrEqual($hour, self::at($this->options[ErrorReporter::GAPS_OPTION], 0, 1));
     }
 
+    /** @return list<mixed> */
+    private function gaps(): array
+    {
+        $gaps = $this->options[ErrorReporter::GAPS_OPTION] ?? null;
+        self::assertIsArray($gaps);
+
+        return array_values($gaps);
+    }
+
+    public function testClosingTheSameGapTwiceKeepsTheHoursBeforeIt(): void
+    {
+        $this->lastSent('2026-12-24T08:00:00Z');
+        $hour = time() - time() % self::HOUR;
+        // Closed by the cron, in this hour or just before it turned, then by the option's hook.
+        foreach ([$hour, $hour - self::HOUR] as $closed) {
+            $gap = [$hour - 2 * self::HOUR, $closed];
+            $this->options[ErrorReporter::GAPS_OPTION] = [$gap];
+
+            ErrorReporter::thresholdChanged(RequestLog::OFF, 500);
+
+            $gaps = $this->gaps();
+            self::assertSame($gap, $gaps[0]);
+            self::assertGreaterThanOrEqual($closed, self::at($gaps, count($gaps) - 1, 1));
+            self::assertNotContains(0, array_column($gaps, 0));
+        }
+    }
+
+    public function testNeverMovesTheLastHourSentBackwards(): void
+    {
+        $this->lastSent('2026-12-23T20:00:00Z');
+        Functions\when('wp_remote_post')->alias(function (): array {
+            // Another run went further while this one waited, and only the first answer is a success.
+            $this->posted[] = [];
+            if (count($this->posted) > 1) {
+                return ['code' => 503, 'body' => ''];
+            }
+            $this->lastSent('2026-12-24T11:00:00Z');
+
+            return ['code' => 204, 'body' => ''];
+        });
+
+        $this->send();
+
+        self::assertSame(strtotime('2026-12-24T11:00:00Z'), $this->options[ErrorReporter::HOUR_OPTION]);
+    }
+
     public function testKeepsNothingFromARequestAnsweredAfterAReconnectionWithTheSameToken(): void
     {
         $this->lastSent('2026-12-23T20:00:00Z');
