@@ -59,7 +59,7 @@ final readonly class SiteTokenController
     {
         $token = trim(Narrow::string($request->get_param('token')));
         if (!SiteToken::isValidFormat($token)) {
-            return new WP_REST_Response(['error' => 'This is not an environment token: copy it again from the console, it starts with lps_site_.'], 400);
+            return new WP_REST_Response(['error' => 'This is not a site token: copy it again from the console, it starts with lps_site_.'], 400);
         }
 
         $sent = $this->sender->sendNow($token);
