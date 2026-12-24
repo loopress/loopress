@@ -24,7 +24,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 
 async function paste() {
     const user = userEvent.setup();
-    const input = await screen.findByLabelText(/^Environment token/);
+    const input = await screen.findByLabelText(/^Site token/);
     await waitFor(() => expect(input).toBeEnabled());
     await user.type(input, TOKEN);
     await user.click(screen.getByRole('button', { name: 'Connect' }));
@@ -36,7 +36,7 @@ describe('SiteReportSettings', () => {
 
         render(<SiteReportSettings />, { wrapper });
 
-        await screen.findByLabelText(/^Environment token/);
+        await screen.findByLabelText(/^Site token/);
         const list = screen.getByText(/Nothing is sent until you connect/);
         for (const item of [/versions/, /plugin/, /pending updates/, /Site Health/, /changed since/]) {
             expect(list).toHaveTextContent(item);
@@ -62,7 +62,7 @@ describe('SiteReportSettings', () => {
         render(<SiteReportSettings />, { wrapper });
         await paste();
 
-        expect(await screen.findByText(/Environment token saved, but the Loopress console could not be reached/)).toBeInTheDocument();
+        expect(await screen.findByText(/Site token saved, but the Loopress console could not be reached/)).toBeInTheDocument();
     });
 
     test('a rejected token shows the api message', async () => {
@@ -75,7 +75,7 @@ describe('SiteReportSettings', () => {
         await paste();
 
         expect(await screen.findByText(/This token belongs to https:\/\/prod.example.com/)).toBeInTheDocument();
-        expect(screen.getByLabelText(/^Environment token/)).toBeInTheDocument();
+        expect(screen.getByLabelText(/^Site token/)).toBeInTheDocument();
     });
 
     test('a token copied from another site is flagged', async () => {
@@ -83,7 +83,7 @@ describe('SiteReportSettings', () => {
 
         render(<SiteReportSettings />, { wrapper });
 
-        expect(await screen.findByText(/This environment token was connected from https:\/\/prod.example.com/)).toBeInTheDocument();
+        expect(await screen.findByText(/This site token was connected from https:\/\/prod.example.com/)).toBeInTheDocument();
     });
 
     test('disconnect clears it', async () => {
@@ -95,6 +95,6 @@ describe('SiteReportSettings', () => {
         await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
 
         await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith('/site-report', { method: 'DELETE' }));
-        expect(await screen.findByLabelText(/^Environment token/)).toBeInTheDocument();
+        expect(await screen.findByLabelText(/^Site token/)).toBeInTheDocument();
     });
 });
