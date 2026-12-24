@@ -364,7 +364,13 @@ class ComposerService
 
         $previousLockedNames = $this->lockedPackageNames($previousLock);
 
-        $this->environment->writeComposerJson($rendered);
+        try {
+            $this->environment->writeComposerJson($rendered);
+        } catch (ComposerException $e) {
+            // Nothing was installed: the directories moved aside go back.
+            $this->restoreStaged($staged);
+            throw $e;
+        }
 
         // A client HTTP timeout must not kill Composer mid-run and leave vendor/ or the lock
         // half-written; let it finish even if the CLI already gave up on the response.
@@ -390,9 +396,7 @@ class ComposerService
 
             // A force-takeover's original directory was moved aside, not deleted, precisely so
             // a Composer run that never finished replacing it can get it back.
-            foreach ($staged as $vendorName => $stagedPath) {
-                $this->environment->restoreStagedDir($vendorName, $stagedPath);
-            }
+            $this->restoreStaged($staged);
 
             throw new ComposerException(esc_html($result['output']));
         }
@@ -413,6 +417,14 @@ class ComposerService
             'removed'      => $removed,
             'lockDrift'    => $this->computeLockDrift($clientLock, $newLock),
         ];
+    }
+
+    /** @param array<string, string> $staged */
+    private function restoreStaged(array $staged): void
+    {
+        foreach ($staged as $vendorName => $stagedPath) {
+            $this->environment->restoreStagedDir($vendorName, $stagedPath);
+        }
     }
 
     /**

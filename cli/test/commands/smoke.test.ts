@@ -74,6 +74,23 @@ describe('smoke', () => {
     expect((await cmd.run()).ok).toBe(true)
   })
 
+  it.each([
+    {message: 'HTTP 500', ok: false, plain: 500},
+    {message: expect.stringContaining('may come from a cache'), ok: true, plain: 200},
+    {message: undefined, ok: true, plain: 403},
+  ])('asks for the page itself when the cache-busting query gets a 403 ($plain)', async ({message, ok, plain}) => {
+    const {cmd} = make({}, {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => new Response('', {status: url.includes('lps_smoke') ? 403 : plain})),
+    )
+
+    const result = await cmd.run()
+
+    expect(result.checks[0]).toMatchObject({ok, status: plain})
+    expect(result.checks[0]?.message).toEqual(message)
+  })
+
   it('fails on a 5xx page and exits 1', async () => {
     const {cmd} = make({'https://acme.test/about/': {status: 500}}, {pages: [{link: 'https://acme.test/about/'}]})
 

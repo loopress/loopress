@@ -228,7 +228,16 @@ class LoopressEnvironment
         // DISALLOW_FILE_MODS nothing is written, read paths (diagnostics, Site Health, the
         // json/lock endpoints) then report the files as they are instead of silently fixing them.
         // Same on a host that keeps wp-content/ read-only: a read must not fail on this write.
-        if (!wp_is_file_mod_allowed('loopress_composer') || !$this->canWrite()) {
+        if (!wp_is_file_mod_allowed('loopress_composer')) {
+            return;
+        }
+
+        if (!$this->canWrite()) {
+            // An existing vendor/ can be writable under a read-only parent: it keeps its guard.
+            $vendorDir = $this->loopressDir . 'vendor/';
+            if (is_dir($vendorDir) && wp_is_writable($vendorDir)) {
+                $this->ensureVendorDir();
+            }
             return;
         }
 
@@ -435,7 +444,12 @@ class LoopressEnvironment
 
         // Local file under our own working directory, not a remote URL: wp_remote_get() doesn't apply here.
         $contents = file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
-        return $contents !== false ? $contents : null;
+        if ($contents === false) {
+            // Not null: a file that is there but unreadable must not pass for a missing one.
+            throw new ComposerException(esc_html("Failed to read {$filename} from {$path}"));
+        }
+
+        return $contents;
     }
 
     public function writeComposerLock(string $contents): void

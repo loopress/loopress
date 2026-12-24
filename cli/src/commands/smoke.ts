@@ -37,11 +37,24 @@ function uncached(target: string): string {
   return url.href
 }
 
+async function request(url: string): Promise<{body: string; status: number}> {
+  const response = await fetch(url, {headers: {'Cache-Control': 'no-cache'}, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)})
+  return {body: await response.text(), status: response.status}
+}
+
 async function probe(target: string): Promise<SmokeCheck> {
   try {
-    const response = await fetch(uncached(target), {headers: {'Cache-Control': 'no-cache'}, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)})
-    const problem = judgeResponse(response.status, await response.text())
-    return {...(problem && {message: problem}), ok: !problem, status: response.status, target}
+    let response = await request(uncached(target))
+    let note: string | undefined
+    // A firewall can refuse the unknown query parameter: the page itself then says more.
+    if (response.status === 403) {
+      response = await request(target)
+      if (response.status !== 403) note = 'the cache-busting query was refused (HTTP 403), this answer may come from a cache'
+    }
+
+    const problem = judgeResponse(response.status, response.body)
+    const message = problem ?? note
+    return {...(message && {message}), ok: !problem, status: response.status, target}
   } catch (error) {
     return {message: errorMessage(error), ok: false, target}
   }

@@ -623,6 +623,22 @@ class ComposerServiceTest extends BrainMonkeyTestCase
         $this->service->sync(['plugins' => ['woocommerce' => '9.4.2']], null, true);
     }
 
+    public function test_sync_restores_a_staged_folder_when_the_manifest_cannot_be_written(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn(['require' => []]);
+        $this->environment->method('readComposerLock')->willReturn(null);
+        $this->environment->method('managedDirExists')->willReturn(true);
+        $this->environment->method('stageManagedDir')->willReturn('/staging/woocommerce-abc');
+        $this->environment->method('writeComposerJson')->willThrowException(new \Loopress\Dependencies\Exception\ComposerException('read-only'));
+
+        $this->environment->expects($this->once())->method('restoreStagedDir')->with('wpackagist-plugin/woocommerce', '/staging/woocommerce-abc');
+        $this->runner->expects($this->never())->method('run');
+
+        $this->expectException(\Loopress\Dependencies\Exception\ComposerException::class);
+        $this->service->sync(['plugins' => ['woocommerce' => '9.4.2']], null, true);
+    }
+
     // Regression coverage: removeManagedDir() used to delete a force-takeover's original folder
     // outright, before Composer ever ran; a failed run then left the site with neither the old
     // files nor the new ones. The takeover now stages (moves) the folder instead, so a failure

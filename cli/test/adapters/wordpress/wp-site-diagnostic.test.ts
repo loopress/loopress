@@ -61,7 +61,7 @@ describe('diagnoseWpSite', () => {
 
     const result = await diagnoseWpSite('https://example.com')
 
-    expect(result).toEqual({ok: false, reason: expect.stringContaining('uses Plain permalinks')})
+    expect(result).toEqual({ok: false, reason: expect.stringContaining('may use Plain permalinks')})
     expect(got.get).toHaveBeenLastCalledWith('https://example.com/?rest_route=/', expect.anything())
   })
 

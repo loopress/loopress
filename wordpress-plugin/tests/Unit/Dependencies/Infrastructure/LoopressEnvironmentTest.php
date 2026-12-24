@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Dependencies\Infrastructure;
 
+use Loopress\Dependencies\Exception\ComposerException;
 use Brain\Monkey\Functions;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Shared\Narrow;
@@ -104,6 +105,36 @@ class LoopressEnvironmentTest extends BrainMonkeyTestCase
 
         $this->assertDirectoryDoesNotExist($env->getLoopressDir());
         $this->assertFalse($env->needsLibAutoloadDump());
+    }
+
+    public function test_ensureInitialized_guards_a_writable_vendor_under_a_read_only_parent(): void
+    {
+        $env = new LoopressEnvironment();
+        mkdir($env->getLoopressDir() . 'vendor', 0755, true);
+        Functions\when('wp_is_writable')->alias(static fn (string $path): bool => str_ends_with($path, 'vendor/'));
+
+        $env->ensureInitialized();
+
+        $this->assertFileExists($env->getLoopressDir() . 'vendor/.htaccess');
+        $this->assertFileDoesNotExist($env->getLoopressDir() . 'composer.json');
+    }
+
+    public function test_readComposerJsonRaw_throws_when_the_file_cannot_be_read(): void
+    {
+        $env = new LoopressEnvironment();
+        mkdir($env->getLoopressDir(), 0755, true);
+        // A socket exists but cannot be opened, even by root (chmod would not stop root).
+        $socket = stream_socket_server('unix://' . $env->getLoopressDir() . 'composer.json');
+        $this->assertNotFalse($socket);
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            $this->expectException(ComposerException::class);
+            $env->readComposerJsonRaw();
+        } finally {
+            restore_error_handler();
+            fclose($socket);
+        }
     }
 
     public function test_ensureInitialized_creates_composer_json(): void
