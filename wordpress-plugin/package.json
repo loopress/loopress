@@ -21,7 +21,7 @@
     "@wordpress/admin-ui": "^3.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "use-debounce": "^10.1.1"
+    "use-debounce": "^10.1.2"
   },
   "devDependencies": {
     "@loopress/eslint-config": "workspace:*",
@@ -31,7 +31,7 @@
     "@testing-library/user-event": "^14.6.15",
     "@types/react": "~19.3.4",
     "@types/react-dom": "~19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "@wordpress/components": "^45.2.1",
     "@wordpress/element": "^10.4.1",
     "@wordpress/i18n": "^7.4.1",
