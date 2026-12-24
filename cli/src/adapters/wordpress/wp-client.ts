@@ -84,9 +84,9 @@ export class WpClient {
     this.siteUrl = siteUrl
     const basic = Buffer.from(token).toString('base64')
     const password = token.slice(token.indexOf(':') + 1)
-    // The password alone only when it is as long as an Application Password (24 characters): a
-    // short one would blank ordinary words.
-    this.secrets = [basic, token, ...(password.length >= 16 ? [password] : [])].filter((secret) => secret !== '')
+    // An Application Password has 24 characters, but a Basic Auth plugin accepts the account's own.
+    // Under 8 characters, blanking the password alone would blank ordinary words.
+    this.secrets = [basic, token, ...(password.length >= 8 ? [password] : [])].filter((secret) => secret !== '')
     this.client = got.extend({
       headers: {Authorization: `Basic ${basic}`},
       prefixUrl: `${siteUrl}/wp-json`,
@@ -141,6 +141,16 @@ export class WpClient {
     return text
   }
 
+  // Each decoded string of a JSON body, not its raw text: PHP escapes `/` as `\/`, so a secret
+  // does not always read the same before decoding.
+  private redactBody(body: string): string {
+    try {
+      return JSON.stringify(JSON.parse(body, (_key, value: unknown) => (typeof value === 'string' ? this.redact(value) : value)))
+    } catch {
+      return this.redact(body)
+    }
+  }
+
   private async request<T>(
     method: HttpMethod,
     path: string,
@@ -164,9 +174,16 @@ export class WpClient {
       return body
     } catch (error) {
       if (error instanceof WpErrorBodyError) throw error
+      // A JSON.parse error quotes a piece of the answer, maybe a cut credential `redact` cannot
+      // recognise: neither its message nor the error itself is kept.
+      if (error instanceof SyntaxError) {
+        // eslint-disable-next-line preserve-caught-error -- the cause is what would leak
+        throw new Error(`Request to ${this.siteUrl}/wp-json/${path} failed: the site's answer is not valid JSON.`)
+      }
+
       // Callers also read the answer off `cause` and print parts of it (a 422's `error`).
       const response = isRecord(error) ? error.response : undefined
-      if (isRecord(response) && typeof response.body === 'string') response.body = this.redact(response.body)
+      if (isRecord(response) && typeof response.body === 'string') response.body = this.redactBody(response.body)
       throw new Error(this.redact(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs)), {cause: error})
     }
   }
