@@ -11,11 +11,11 @@
     "url": "https://github.com/loopress/loopress/issues"
   },
   "dependencies": {
-    "@inquirer/prompts": "^10.0.1",
+    "@inquirer/prompts": "^10.0.2",
     "@oclif/core": "^5.1.18",
-    "@oclif/plugin-help": "^7.0.13",
+    "@oclif/plugin-help": "^7.0.16",
     "@oclif/plugin-warn-if-update-available": "^4.0.5",
-    "@sentry/node": "^11.28.0",
+    "@sentry/node": "^11.29.0",
     "chokidar": "^6.0.1",
     "ci-info": "4.5.0",
     "compare-versions": "^6.1.1",
@@ -47,7 +47,7 @@
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-boundaries": "^7.4.5",
     "json-schema-to-typescript": "^16.0.0",
-    "oclif": "^6.0.20",
+    "oclif": "^6.0.22",
     "prettier": "3.10.3",
     "shx": "^0.4.0",
     "ts-node": "10.9.2",
