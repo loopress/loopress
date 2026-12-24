@@ -123,18 +123,18 @@ describe('bootstrapLoopressFull', () => {
     launchLocalBrowserMock.mockRejectedValue(new Error('No local browser found.'))
     const listeners = process.listeners('SIGINT')
 
-    const install = bootstrapLoopressFull(wp, 'https://example.com', log).catch((error: unknown) => error)
+    void bootstrapLoopressFull(wp, 'https://example.com', log)
     await vi.waitFor(() => { expect(createTempAdminMock).toHaveBeenCalled() })
     const added = process.listeners('SIGINT').filter((listener) => !listeners.includes(listener))
     expect(added).toHaveLength(1)
     added[0]?.('SIGINT')
     expect(deleteTempAdminMock).not.toHaveBeenCalled()
     creation.resolve(admin)
-    await install
     await vi.waitFor(() => { expect(kill).toHaveBeenCalledWith(process.pid, 'SIGINT') })
 
     expect(deleteTempAdminMock).toHaveBeenCalledExactlyOnceWith(wp, admin)
     expect(process.listeners('SIGINT')).toEqual(listeners)
+    expect(launchLocalBrowserMock).not.toHaveBeenCalled()
     kill.mockRestore()
   })
 

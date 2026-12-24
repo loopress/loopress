@@ -16,6 +16,7 @@ import {
   isLocalHost,
   isNotFoundError,
   isTimeoutError,
+  unprocessableReason,
   WpClient,
 } from '../../../src/adapters/wordpress/wp-client.js'
 
@@ -207,6 +208,18 @@ describe('WpClient', () => {
     expect(error.message).toContain('debug: Basic [REDACTED] [REDACTED] pw=[REDACTED]')
     expect(error.message).not.toContain('abcd1234')
     expect(error.message).not.toContain(Buffer.from('admin:abcd1234abcd1234abcd1234').toString('base64'))
+  })
+
+  it('redacts its credentials from the reason of a 422 too', async () => {
+    const {siteUrl} = await serve((_req, res) => {
+      res.writeHead(422, {'Content-Type': 'application/json'})
+      res.end(JSON.stringify({error: 'bad reference, pw=abcd1234abcd1234abcd1234'}))
+    })
+    const client = new WpClient(siteUrl, 'admin:abcd1234abcd1234abcd1234', {name: 'local', type: 'local'})
+
+    const error = await client.get('loopress/v1/options/blogname').catch((error_: unknown) => error_)
+
+    expect(unprocessableReason(error)).toBe('bad reference, pw=[REDACTED]')
   })
 
   it('maps a 401 to a friendly credentials error', async () => {

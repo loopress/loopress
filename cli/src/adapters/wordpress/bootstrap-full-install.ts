@@ -34,7 +34,9 @@ export async function bootstrapLoopressFull(wp: WpClient, siteUrl: string, log: 
     return cleanupPromise
   }
 
+  const interruption = {received: false}
   const onSignal = (signal: NodeJS.Signals): void => {
+    interruption.received = true
     // Finish (or start) the deletion, surface a manual-removal hint if it fails since the normal
     // error path below won't run, then re-raise the signal with our handler gone so Node's
     // default termination runs with the right exit code.
@@ -60,6 +62,14 @@ export async function bootstrapLoopressFull(wp: WpClient, siteUrl: string, log: 
     process.removeListener('SIGINT', onSignal)
     process.removeListener('SIGTERM', onSignal)
     throw error
+  }
+
+  // Interrupted during the creation: the account is being removed, never log in with it. Never
+  // settles, the signal handler ends the process once the removal is done.
+  if (interruption.received) {
+    return new Promise<never>(() => {
+      // Left pending on purpose.
+    })
   }
 
   let installError: unknown

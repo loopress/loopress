@@ -164,6 +164,9 @@ export class WpClient {
       return body
     } catch (error) {
       if (error instanceof WpErrorBodyError) throw error
+      // Callers also read the answer off `cause` and print parts of it (a 422's `error`).
+      const response = isRecord(error) ? error.response : undefined
+      if (isRecord(response) && typeof response.body === 'string') response.body = this.redact(response.body)
       throw new Error(this.redact(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs)), {cause: error})
     }
   }
