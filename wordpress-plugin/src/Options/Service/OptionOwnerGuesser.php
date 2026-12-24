@@ -764,6 +764,10 @@ final class OptionOwnerGuesser
     // of the PHP that actually calls get_option()/update_option() for the plugin's own options.
     private const array SKIPPED_DIR_NAMES = ['vendor', 'node_modules', 'tests', 'test', 'languages'];
 
+    // What Loopress writes itself directly under wp-content/loopress/: no option name to find
+    // there, and a profile log of a few MB is enough to exhaust the memory of the listing.
+    private const array GENERATED_DIR_NAMES = ['container-cache', 'logs'];
+
     /** @return \Generator<string> */
     private function phpFilesIn(string $dir): \Generator
     {
@@ -773,14 +777,19 @@ final class OptionOwnerGuesser
             return;
         }
 
+        $generatedIn = defined('WP_CONTENT_DIR') ? WP_CONTENT_DIR . '/loopress' : null;
         $filter = new \RecursiveCallbackFilterIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
-            static function (mixed $current): bool {
-                if (!$current instanceof \SplFileInfo) {
+            static function (mixed $current) use ($generatedIn): bool {
+                if (!$current instanceof \SplFileInfo || !$current->isDir()) {
                     return true;
                 }
 
-                return !$current->isDir() || !in_array($current->getFilename(), self::SKIPPED_DIR_NAMES, true);
+                $skipped = $current->getPath() === $generatedIn
+                    ? [...self::SKIPPED_DIR_NAMES, ...self::GENERATED_DIR_NAMES]
+                    : self::SKIPPED_DIR_NAMES;
+
+                return !in_array($current->getFilename(), $skipped, true);
             },
         );
         $iterator = new \RecursiveIteratorIterator($filter, \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD);
