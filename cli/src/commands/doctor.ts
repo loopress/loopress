@@ -145,6 +145,10 @@ export default class Doctor extends LoopressCommand {
       this.out(`- Loopress child theme: ${theme.child.stylesheet}, ${childState}`)
     }
 
+    if (capabilities.multisite) {
+      this.out('- Multisite network: not supported. Every site of the network shares the hooks, REST routes, blocks, apps, Composer dependencies and themes, so a push to one changes them all.')
+    }
+
     return capabilities
   }
 

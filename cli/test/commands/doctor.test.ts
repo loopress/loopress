@@ -35,7 +35,7 @@ describe('doctor', () => {
     vi.clearAllMocks()
     process.exitCode = undefined
     vi.spyOn(configManager, 'getCurrentProject').mockReturnValue(makeListedProject('id-acme', 'acme', {}, true))
-    vi.mocked(diagnoseWpSite).mockResolvedValue({ok: true})
+    vi.mocked(diagnoseWpSite).mockResolvedValue({ok: true, wpUrl: 'https://example.com'})
   })
 
   it('reports the targeted project, environment and URL', async () => {
@@ -66,6 +66,18 @@ describe('doctor', () => {
     expect(logs.log).toHaveBeenCalledWith('All checks passed.')
     expect(result).toMatchObject({capabilities: makeCapabilities(), ok: true, pluginVersion: '2026.10.0'})
     expect(process.exitCode).toBeUndefined()
+  })
+
+  it('says that a multisite network is not supported, only on a network', async () => {
+    const network = make()
+    stubCapabilities(network.cmd, makeCapabilities({multisite: true}))
+    await network.cmd.run()
+    expect(network.logs.log).toHaveBeenCalledWith(expect.stringContaining('- Multisite network: not supported.'))
+
+    const single = make()
+    stubCapabilities(single.cmd, makeCapabilities({multisite: false}))
+    await single.cmd.run()
+    expect(single.logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Multisite'))
   })
 
   it('fails fast with a non-zero exit when the site is unreachable', async () => {
