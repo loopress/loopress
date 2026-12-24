@@ -17,6 +17,8 @@ interface PendingConfirmation {
   // Frozen copy of the working tree taken at preview time; the apply runs from here (F28).
   snapshotDir: string
   tool: string
+  // The site the preview named: the confirmed call goes there or nowhere.
+  url: string | undefined
 }
 
 // ponytail: single in-memory Map, fine for one stdio server serving one client per process;
@@ -40,6 +42,7 @@ export function createConfirmation(
   args: string[],
   snapshotDir: string,
   previewFingerprint: string,
+  url?: string,
 ): {confirmation: string; expiresAt: string} {
   pruneExpired()
 
@@ -52,12 +55,12 @@ export function createConfirmation(
 
   const confirmation = randomUUID()
   const expiresAt = Date.now() + TTL_MS
-  pending.set(confirmation, {args, expiresAt, previewFingerprint, snapshotDir, tool})
+  pending.set(confirmation, {args, expiresAt, previewFingerprint, snapshotDir, tool, url})
   return {confirmation, expiresAt: new Date(expiresAt).toISOString()}
 }
 
 export type ConsumeResult =
-  | {args: string[]; ok: true; previewFingerprint: string; snapshotDir: string}
+  | {args: string[]; ok: true; previewFingerprint: string; snapshotDir: string; url: string | undefined}
   | {error: {message: string; name: string}; ok: false}
 
 // Single-use: deleted on lookup regardless of outcome, so a replayed token always fails on the
@@ -96,5 +99,5 @@ export function consumeConfirmation(tool: string, confirmation: string): Consume
     }
   }
 
-  return {args: entry.args, ok: true, previewFingerprint: entry.previewFingerprint, snapshotDir: entry.snapshotDir}
+  return {args: entry.args, ok: true, previewFingerprint: entry.previewFingerprint, snapshotDir: entry.snapshotDir, url: entry.url}
 }

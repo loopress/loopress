@@ -66,11 +66,13 @@ const PRODUCTION_BLOCKED: MutatingToolResult = {
 // that was previewed, even if the configuration changes in between.
 async function resolveTarget(
   args: string[],
+  cwd?: string,
 ): Promise<{args: string[]; environment: string; isProduction: boolean; ok: true; url?: string} | {error: LpsError; ok: false}> {
   const named = namedEnvironment(args)
   // `| null`: the payload is parsed CLI output, not something TypeScript can vouch for.
   const status = await runLps<{environment?: string; environmentType?: string; note?: string; url?: string} | null>(
     named === undefined ? ['status'] : ['status', '--env', named],
+    ...(cwd === undefined ? [] : [{cwd}]),
   )
   if (!status.ok) return status
 
@@ -132,7 +134,7 @@ async function preview(tool: string, args: string[], options?: RunLpsOptions): P
   }
 
   // The token stores the pinned args, so the confirmed call targets the previewed environment.
-  const token = createConfirmation(tool, target.args, snapshotDir, fingerprintPreview(dryRun.data))
+  const token = createConfirmation(tool, target.args, snapshotDir, fingerprintPreview(dryRun.data), target.url)
   return {
     confirmation: token.confirmation,
     expiresAt: token.expiresAt,
@@ -166,11 +168,25 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
   }
 
   // The token keeps the arguments, not the environment type: resolve the target again so an
-  // environment retyped to production since the preview is refused.
-  const target = await resolveTarget(consumed.args)
+  // environment retyped to production since the preview is refused. From the snapshot, like the run:
+  // a loopress.json edited since would name another project's site.
+  const target = await resolveTarget(consumed.args, consumed.snapshotDir)
   if (!target.ok || target.isProduction) {
     removeSnapshot(consumed.snapshotDir)
     return target.ok ? PRODUCTION_BLOCKED : {error: target.error, status: 'error'}
+  }
+
+  if (target.url !== consumed.url) {
+    removeSnapshot(consumed.snapshotDir)
+    return {
+      error: {
+        message:
+          `The environment "${target.environment}" no longer points at the site this preview named, so this confirmation is stale. ` +
+          'Call the tool again without a confirmation for a fresh preview.',
+        name: 'STALE_PREVIEW',
+      },
+      status: 'error',
+    }
   }
 
   const result = await runLps(consumed.args, {...options, cwd: consumed.snapshotDir})
