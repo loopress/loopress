@@ -159,6 +159,48 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
         $this->assertTrue($result[0]['confirmed']);
     }
 
+    // Loopress writes its profile log and its compiled container in there too. The log grows to a few
+    // MB on any site with traffic, and reading it ran the listing out of memory.
+    public function test_never_reads_the_files_loopress_generates_in_wp_content_loopress(): void
+    {
+        if (!defined('WP_CONTENT_DIR')) {
+            define('WP_CONTENT_DIR', $this->tmpDir);
+        }
+        $loopress = WP_CONTENT_DIR . '/loopress';
+        $created  = !is_dir($loopress);
+        $files    = [
+            $loopress . '/logs/profile-scan-test.php'        => 'logged_name',
+            $loopress . '/container-cache/scan-test.php'     => 'compiled_name',
+            // Only the folders Loopress writes: the site's own code may use the same names.
+            $loopress . '/hooks/logs/scan-test.php'          => 'hooked_name',
+            WP_PLUGIN_DIR . '/log-viewer/logs/scan-test.php' => 'viewer_name',
+        ];
+        foreach ($files as $file => $name) {
+            if (!is_dir(dirname($file))) {
+                mkdir(dirname($file), 0755, true);
+            }
+            file_put_contents($file, "<?php\nget_option( '{$name}' );\n");
+        }
+        Functions\when('get_option')->justReturn([]);
+        $this->wpdb->rows = array_fill_keys(array_values($files), 'yes');
+
+        try {
+            $guesses = array_column($this->service->listOptionNames(), 'guess', 'name');
+        } finally {
+            array_map(unlink(...), array_keys($files));
+            if ($created) {
+                $this->rrmdir($loopress);
+            }
+        }
+
+        $this->assertSame([
+            'logged_name'   => null,
+            'compiled_name' => null,
+            'hooked_name'   => 'wp-content/loopress',
+            'viewer_name'   => 'log-viewer',
+        ], $guesses);
+    }
+
     // A deactivated plugin leaves its options behind: they still get its name.
     public function test_attributes_an_option_to_an_inactive_plugin(): void
     {
