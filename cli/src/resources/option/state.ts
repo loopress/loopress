@@ -44,12 +44,14 @@ export const optionStateProvider: ResourceStateProvider = {
       }),
     )
   },
-  async remote(wp, onWarn, dir) {
-    const tracked = await loadFiles<LocalOption>(dir, {
+  async remote(wp, onWarn, dir, ids = []) {
+    const files = await loadFiles<LocalOption>(dir, {
       extension: '.json',
       onSkip: onWarn,
       parse: parseLocalOption,
     })
+    const named = new Set(files.map(({name}) => name))
+    const tracked: Array<Pick<LocalOption, 'name' | 'refs'>> = [...files, ...ids.filter((id) => !named.has(id)).map((name) => ({name}))]
 
     const options = await pMap(
       tracked,

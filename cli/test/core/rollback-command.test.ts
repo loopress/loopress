@@ -98,6 +98,16 @@ describe('resourceRollbackCommand', () => {
     expect(confirm).toHaveBeenCalledWith({default: true, message: 'Roll back production (https://staging.acme.com)?'})
   })
 
+  it("asks the provider for the snapshot's own items, whatever the local files track", async () => {
+    await snapshot({a: '1'}, {a: '2', b: '2'})
+    const remote = provider({a: '2', b: '2'})
+    const {cmd} = make({provider: remote}, [], {dryRun: true})
+
+    await cmd.run()
+
+    expect(remote.remote).toHaveBeenCalledWith(expect.anything(), expect.any(Function), expect.any(String), ['a', 'b'])
+  })
+
   it('renders the drift and the restore as indented patches, and reads the site once without a prompt', async () => {
     await snapshot({a: 'one\n\ntwo'}, {a: 'expected'})
     const remote = provider({a: 'drifted'})

@@ -158,7 +158,9 @@ export function resourceRollbackCommand(
         this.warn(message)
       }
 
-      const currentState = await provider.remote(this.wp, warn, dir)
+      // With the snapshot's own items: an option whose file is gone would read as deleted on the site.
+      const ids = Object.keys({...snapshot.beforeState, ...snapshot.afterState})
+      const currentState = await provider.remote(this.wp, warn, dir, ids)
       const force = (flags as {force?: boolean}).force === true
       const plan = planRollback({
         current: currentState,
@@ -199,7 +201,7 @@ export function resourceRollbackCommand(
       // What the rollback deletes: confirmed before any write.
       prompted = (await this.confirmDeletions(plan.deletions, remove)) || prompted
 
-      if (prompted) await this.ensureUnchanged(currentState, () => provider.remote(this.wp, warn, dir))
+      if (prompted) await this.ensureUnchanged(currentState, () => provider.remote(this.wp, warn, dir, ids))
 
       this.guardDowngrades(plan.downgrades)
 

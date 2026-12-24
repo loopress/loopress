@@ -31,7 +31,9 @@ export type ResourceStateProvider = {
   // (diff, push preview, outside-edit check), never for snapshots or two-site comparisons, which
   // must keep what each site reports.
   matchSite?(local: ResourceState, remote: ResourceState): ResourceState
-  remote(wp: WpClient, onWarn: (message: string) => void, dir: string): Promise<ResourceState>
+  // `ids`: items to read even when no local file names them (a rollback's snapshot). Only for a
+  // provider that reads what `dir` tracks, the others return their full inventory anyway.
+  remote(wp: WpClient, onWarn: (message: string) => void, dir: string, ids?: string[]): Promise<ResourceState>
   resource: string
   title: string
 }
