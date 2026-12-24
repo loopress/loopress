@@ -15,8 +15,14 @@ class ComposerRunner
 {
     private const string LOCK_FILE = '.loopress.lock';
 
-    // wp-admin asks for both at once: they wait for their turn, a change is refused right away.
+    // wp-admin asks for both each time the Dependencies tab opens: they wait for their turn. A change
+    // waits for them too, but is refused right away while another change runs.
     private const array READ_COMMANDS = ['audit', 'outdated'];
+
+    // What the last operation to take the lock wrote in it. Same length, so that one overwrites the
+    // other in place: the file never reads empty while two reads follow each other.
+    private const string READ_MARK   = 'read';
+    private const string CHANGE_MARK = 'edit';
 
     private const float READ_LOCK_TIMEOUT_SECONDS = 20.0;
 
@@ -34,7 +40,8 @@ class ComposerRunner
 
         // Serialize Composer runs: two concurrent install/require/update operations on the
         // same working directory corrupt vendor/ and composer.lock.
-        $lockHandle = $this->acquireLock(in_array($args[0] ?? null, self::READ_COMMANDS, true) ? self::READ_LOCK_TIMEOUT_SECONDS : 0.0);
+        $isRead     = in_array($args[0] ?? null, self::READ_COMMANDS, true);
+        $lockHandle = $this->acquireLock($isRead);
 
         // Composer needs HOME and COMPOSER_HOME; web processes often have neither.
         // They point inside the Loopress folder, never into sys_get_temp_dir(): on a shared host
@@ -152,18 +159,20 @@ class ComposerRunner
     }
 
     /** @return resource */
-    private function acquireLock(float $timeoutSeconds)
+    private function acquireLock(bool $isRead)
     {
         $lockPath   = $this->environment->getLoopressDir() . self::LOCK_FILE;
-        $lockHandle = fopen($lockPath, 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a lock file: flock() needs a real handle, WP_Filesystem has none
+        $lockHandle = fopen($lockPath, 'c+'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- a lock file: flock() needs a real handle, WP_Filesystem has none
 
         if ($lockHandle === false) {
             throw new ComposerException(esc_html("Failed to open lock file {$lockPath}"));
         }
 
-        $deadline = microtime(true) + $timeoutSeconds;
+        $deadline = microtime(true) + self::READ_LOCK_TIMEOUT_SECONDS;
         while (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
-            if (microtime(true) < $deadline) {
+            // The holder wrote what it is: a change only waits for a read.
+            $waits = $isRead || stream_get_contents($lockHandle, 4, 0) === self::READ_MARK;
+            if ($waits && microtime(true) < $deadline) {
                 usleep(100_000);
                 continue;
             }
@@ -173,6 +182,10 @@ class ComposerRunner
                 'Another Composer operation is already running on this site. Retry in a moment.'
             );
         }
+
+        rewind($lockHandle);
+        fwrite($lockHandle, $isRead ? self::READ_MARK : self::CHANGE_MARK); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the lock file held by flock(), WP_Filesystem has no handle
+        fflush($lockHandle);
 
         return $lockHandle;
     }

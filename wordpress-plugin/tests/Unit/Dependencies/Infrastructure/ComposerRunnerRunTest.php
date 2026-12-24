@@ -113,15 +113,52 @@ class ComposerRunnerRunTest extends TestCase
     // site's packages are not shown.
     public function test_a_read_waits_for_the_operation_that_runs(): void
     {
-        $script = '$lock = fopen($argv[1], "c"); flock($lock, LOCK_EX); echo "held"; usleep(700000);';
-        $holder = proc_open([PHP_BINARY, '-r', $script, $this->dir . '.loopress.lock'], [1 => ['pipe', 'w']], $pipes);
-        $this->assertNotFalse($holder);
-        $this->assertSame('held', fread($pipes[1], 4));
+        [$holder, $pipes] = $this->holdLock('');
 
         $result = $this->runner->run(['outdated'], ['--direct' => true, '--format' => 'json']);
 
         $this->assertSame(0, $result['exit_code'], $result['output']);
         fclose($pipes[1]);
         proc_close($holder);
+    }
+
+    // The Dependencies tab runs both reads when it opens: a package removed meanwhile was refused.
+    public function test_a_change_waits_for_a_read_that_runs(): void
+    {
+        [$holder, $pipes] = $this->holdLock('read');
+
+        $result = $this->runner->run(['validate']);
+
+        $this->assertStringContainsString('composer.json', $result['output']);
+        fclose($pipes[1]);
+        proc_close($holder);
+    }
+
+    public function test_a_change_does_not_wait_for_another_change_after_a_read(): void
+    {
+        $this->runner->run(['outdated'], ['--direct' => true, '--format' => 'json']);
+        $this->runner->run(['validate']);
+        [$holder, $pipes] = $this->holdLock('');
+
+        try {
+            $this->runner->run(['validate']);
+            $this->fail('Expected ConcurrentOperationException');
+        } catch (ConcurrentOperationException $e) {
+            $this->assertStringContainsString('Another Composer operation', $e->getMessage());
+        } finally {
+            fclose($pipes[1]);
+            proc_close($holder);
+        }
+    }
+
+    /** @return array{resource, array<int, resource>} another process holding the lock for 0.7 s */
+    private function holdLock(string $mark): array
+    {
+        $script = '$lock = fopen($argv[1], "c"); flock($lock, LOCK_EX); fwrite($lock, $argv[2]); echo "held"; usleep(700000);';
+        $holder = proc_open([PHP_BINARY, '-r', $script, $this->dir . '.loopress.lock', $mark], [1 => ['pipe', 'w']], $pipes);
+        $this->assertNotFalse($holder);
+        $this->assertSame('held', fread($pipes[1], 4));
+
+        return [$holder, $pipes];
     }
 }
