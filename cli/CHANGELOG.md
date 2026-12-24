@@ -1,5 +1,34 @@
 # @loopress/cli
 
+## 0.41.1
+
+### Patch Changes
+
+- 64e5358: `lps hook push` and `lps route push` no longer say "nothing was changed" when the batch fails with a server error, a timeout or a cut connection: the site may have applied it before failing, so the message says so and points to `lps hook diff` (or `lps route diff`). A refusal from the site (4xx) still says nothing was changed.
+- bf995fa: Pressing Ctrl+C at a prompt now prints `Aborted.` and exits with code 130, instead of `ExitPromptError: User force closed the prompt with SIGINT` and exit 1. A cancel is no longer sent as a crash report.
+- bf995fa: The `lps dev --help` example now uses `--only=snippet,route` instead of the old `api` name, which printed a deprecation warning when copied.
+- 7f1a276: `lps diff` no longer says "in sync" when a local file could not be read (not valid UTF-8, broken JSON): the resource is reported as not compared, naming the file, and the command exits `2`.
+- 7301bb7: `lps doctor` no longer fails on a site that runs WordPress older than 7.0: it reported the REST API as unreachable and skipped every other check.
+- 7301bb7: `lps doctor` says that a multisite network is not supported, and why.
+- 9aa31a3: An error message never repeats the site's Application Password: when a site quotes the request's own headers in its answer, the credentials show as `[REDACTED]`.
+- 1582e99: `lps form push` no longer overwrites a form edited on the site while the push runs. Each form is compared, right before its write, with the form the push read when it started and saved for `lps form rollback`: one that changed in between fails with "changed while this push ran" and is not written, the others are. Before, an edit landing after the push started was taken as the new base and overwritten, and no rollback snapshot held it. `--overwrite` skips the comparison.
+- bf995fa: A custom menu item written with `"object": "custom"`, or without `objectSlug`, no longer shows as drift in `lps diff` after a push, and `lps menu push` no longer writes that menu again every time: a custom item has no target, so both fields read as null, as the site stores them.
+- 1582e99: `lps menu push` no longer overwrites a menu edited on the site while the push runs. Each menu is compared, right before its write, with the menu the push read when it started and saved for `lps menu rollback`: one that changed in between fails with "changed while this push ran" and is not written, the others are. Before, an edit landing after the push started was taken as the new base and overwritten, and no rollback snapshot held it. `--overwrite` skips the comparison.
+- 7301bb7: A tracked option no longer shows as changed on every diff, and is no longer pushed again every time, when the file says `"autoload": "on"` and the site stores `yes` (WordPress before 6.6), or the other way round.
+- 1582e99: `lps option push` no longer overwrites an option edited on the site while the push runs. Each option is compared, right before its write, with the value the push read when it started and saved for `lps option rollback`: one that changed in between fails with "changed while this push ran" and is not written, the others are. Before, an edit landing after the push started was taken as the new base and overwritten, and no rollback snapshot held it. `--overwrite` skips the comparison.
+- 7301bb7: `lps option rollback` no longer reports an outside change for an option whose local file is gone. It also puts back an option that declares `refs` (such as `page_on_front`) as the ID of its page, no longer as the page's path.
+- c7b7abb: Security: `pull` and `rollback` now refuse a file name sent by the site that leaves the directory they write to. A compromised site could use one to read a JSON file or write a file elsewhere on your machine.
+- 7301bb7: `lps pull` and `lps composer pull` no longer fail with "composer.json not found" on a site with `DISALLOW_FILE_MODS`: such a site has no Composer dependencies to pull.
+- bf995fa: `lps hook push` and `lps route push` no longer silently prune a file that was added or edited on the site since this machine last pulled or pushed, such as a teammate's push from a branch you have not merged yet. The push names it, like an edited file, then asks for confirmation in a terminal and refuses in a non-interactive shell; `--overwrite` prunes it without asking. A file added or edited on the site while the push runs is no longer recorded as part of that push, so its rollback reports it as an outside change instead of deleting or reverting it as its own.
+- 64e5358: A push whose writes landed but whose read of the site right after them failed once (a cut connection, a broken answer) now reads the site again before giving up. Before, it kept no rollback point and no baseline: `lps <resource> rollback` could not undo it, and the next push called its own writes a change made outside Loopress.
+- 64e5358: `lps hook push`, `lps route push` and `lps form push` now refuse a file that is not valid UTF-8 (a latin1 `é`, for example), naming it. Before, each invalid byte was replaced with `�` in what reached the site, and `lps diff` still reported the files in sync. For hooks and routes, the push stops before it writes or prunes anything, so the file's copy on the site is kept.
+- 7301bb7: Clearer errors when the REST API does not answer: Plain permalinks, HTTP authentication in front of the site and a plugin that is not active are named, instead of a missing plugin, wrong credentials or a JSON parse error.
+- 0036f46: A first push can be rolled back from another machine, and is protected there. The snapshot kept on the site of a push that started from nothing could not be read: from CI, a fresh checkout or a teammate's machine, `lps <resource> rollback` said there was no snapshot, and the next push overwrote an edit made on the site without a warning.
+- 7301bb7: `lps smoke` asks for uncached pages, so a page cache no longer hides an error in the code just pushed.
+- 9aa31a3: Interrupting `lps project config` while it creates the temporary admin account that installs Loopress Full now removes that account before exiting. It used to stay on the site if Ctrl+C came before the site had answered.
+- 7301bb7: `lps project config` opens the right wp-admin when WordPress lives in its own directory (`https://example.com` served from `https://example.com/wp`), for the browser authorization and the Loopress Full install.
+- 64e5358: A site that answers a request with `200` and a WordPress error in the body (a security or cache plugin standing in front of the REST API) now fails that item with the error's message. Before, the CLI took the error as the answer: a push said "pushed" for a write the site never made, and a new snippet's files were renamed to `NaN-.php`.
+
 ## 0.41.0
 
 ### Minor Changes
