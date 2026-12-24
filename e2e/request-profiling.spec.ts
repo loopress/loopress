@@ -1,9 +1,12 @@
 import type {APIRequestContext} from '@playwright/test'
 
+import {mkdirSync, writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+
 import type {WpCredentials} from './helpers/environment.js'
 
 import {expect, test} from './helpers/environment.js'
-import {restGet, restPut} from './helpers/rest.js'
+import {restGet, restPut, uniqueSlug} from './helpers/rest.js'
 
 interface Logs {
   debug: {locked: boolean; until: null | number}
@@ -27,22 +30,87 @@ async function logs(request: APIRequestContext, wp: WpCredentials, source: strin
 }
 
 // The server answers with another log when the one asked for does not exist yet.
-async function postsLines(request: APIRequestContext, wp: WpCredentials): Promise<ProfileLine[]> {
-  const log = await logs(request, wp, 'sample')
-  if (log.source !== 'sample') return []
-  return log.lines.map((line) => JSON.parse(line) as ProfileLine).filter((line) => line.route === '/wp/v2/posts')
+async function routeLines(request: APIRequestContext, wp: WpCredentials, source: string, route: string): Promise<ProfileLine[]> {
+  const log = await logs(request, wp, source)
+  if (log.source !== source) return []
+  return log.lines.map((line) => JSON.parse(line) as ProfileLine).filter((line) => line.route === route)
 }
 
-test.beforeEach(async ({request, wp}) => {
-  // LOOPRESS_PROFILE is a wp-config.php constant, no test can set it over HTTP. The CI job defines it.
-  const {profiling} = await logs(request, wp, 'profile')
-  test.skip(!profiling && !process.env.CI, 'needs LOOPRESS_PROFILE in wp-config.php, see e2e/README.md')
-  expect(profiling, 'LOOPRESS_PROFILE is defined').toBe(true)
-})
+function postsLines(request: APIRequestContext, wp: WpCredentials): Promise<ProfileLine[]> {
+  return routeLines(request, wp, 'sample', '/wp/v2/posts')
+}
+
+async function threshold(request: APIRequestContext, wp: WpCredentials): Promise<{locked: boolean; threshold: 'off' | number}> {
+  const response = await restGet(request, wp, 'loopress/v1/logs/threshold')
+  expect(response.status()).toBe(200)
+  return (await response.json()) as {locked: boolean; threshold: 'off' | number}
+}
 
 test.afterEach(async ({request, wp}) => {
   await restPut(request, wp, 'loopress/v1/logs/debug', {enabled: false})
-  await restPut(request, wp, 'loopress/v1/logs/sample-rate', {sampleRate: 0.1})
+  await restPut(request, wp, 'loopress/v1/logs/sample-rate', {sampleRate: 'auto'})
+  // Refused, and not needed, where LOOPRESS_PROFILE is defined.
+  await restPut(request, wp, 'loopress/v1/logs/threshold', {threshold: 500})
+})
+
+test('a slow request is logged with no wp-config.php change, and nothing once set to Off', async ({page, projectDir, request, runCli, wp}) => {
+  const {locked, threshold: byDefault} = await threshold(request, wp)
+  test.skip(locked, 'LOOPRESS_PROFILE is defined in wp-config.php, see e2e/README.md')
+  expect(byDefault).toBe(500)
+
+  const slug = uniqueSlug('slow')
+  mkdirSync(join(projectDir, 'routes'), {recursive: true})
+  writeFileSync(
+    join(projectDir, 'routes', `${slug}.php`),
+    `<?php\ndeclare(strict_types=1);\n\nuse Loopress\\Api\\Attribute\\Permission;\n\nfinal class ${slug.replaceAll('-', '_')}\n{\n` +
+      `    #[Permission(public: true)]\n    public function get(WP_REST_Request $request): array\n    {\n        usleep(600000);\n        return ['ok' => true];\n    }\n}\n`,
+  )
+  const push = await runCli(['route', 'push'])
+  expect(push.exitCode, push.stderr).toBe(0)
+
+  const route = `/loopress-api/v1/${slug}`
+  const url = `${wp.url}/wp-json${route}`
+  // Exact counts below: the automatic rate may already be under 100% on a site that has run before.
+  expect((await restPut(request, wp, 'loopress/v1/logs/sample-rate', {sampleRate: 1})).status()).toBe(200)
+  const counts = async () => {
+    const found = [await routeLines(request, wp, 'profile', route), await routeLines(request, wp, 'sample', route)]
+    return found.map((lines) => lines.length)
+  }
+
+  expect((await request.get(url)).status()).toBe(200)
+  await expect.poll(counts).toEqual([1, 1])
+
+  await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#settings`)
+  await page.getByRole('combobox', {name: 'Log requests slower than'}).selectOption('off')
+  await expect.poll(async () => (await threshold(request, wp)).threshold).toBe('off')
+
+  expect((await request.get(url)).status()).toBe(200)
+
+  await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#performance`)
+  await page.getByRole('link', {name: 'Turn it on in Settings'}).click()
+  const field = page.getByRole('combobox', {name: 'Log requests slower than'})
+  await expect(field).toHaveValue('off')
+  // A line lands just after its response: the page load above left it the time to.
+  expect(await counts()).toEqual([1, 1])
+
+  await field.selectOption('500')
+  await expect.poll(async () => (await threshold(request, wp)).threshold).toBe(500)
+  expect((await request.get(url)).status()).toBe(200)
+  await expect.poll(counts).toEqual([2, 2])
+})
+
+test('the threshold is locked where wp-config.php sets it', async ({page, request, wp}) => {
+  const {locked, threshold: value} = await threshold(request, wp)
+  test.skip(!locked, 'needs LOOPRESS_PROFILE in wp-config.php, see e2e/README.md')
+
+  expect((await restPut(request, wp, 'loopress/v1/logs/threshold', {threshold: 'off'})).status()).toBe(409)
+  expect((await threshold(request, wp)).threshold).toBe(value)
+
+  await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#settings`)
+  const field = page.getByRole('combobox', {name: 'Log requests slower than'})
+  await expect(field).toBeDisabled()
+  await expect(field).toHaveValue(String(value))
+  await expect(page.getByText(/^Set in wp-config\.php/)).toBeVisible()
 })
 
 test('Server-Timing is sent to an administrator, never to a visitor', async ({request, wp}) => {
@@ -58,12 +126,13 @@ test('Server-Timing is sent to an administrator, never to a visitor', async ({re
 })
 
 test('a sampled request shows up in the Performance and Logs tabs', async ({page, request, wp}) => {
+  test.skip((await threshold(request, wp)).threshold === 'off', 'LOOPRESS_PROFILE turns profiling off, see e2e/README.md')
   await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#performance`)
   await page.getByRole('button', {name: 'Sampled requests'}).click()
   await page.getByRole('combobox', {name: 'Sampled requests'}).selectOption('1')
   await expect
     .poll(async () => (await restGet(request, wp, 'loopress/v1/logs/sample-rate')).json())
-    .toEqual({sampleRate: 1})
+    .toEqual({current: 1, sampleRate: 1})
 
   // `_embed`: the author embedded in each post must not rename the request's route.
   for (let i = 0; i < 5; i++) {
@@ -85,6 +154,7 @@ test('a sampled request shows up in the Performance and Logs tabs', async ({page
 })
 
 test('debug mode times the queries until it is turned off', async ({page, request, wp}) => {
+  test.skip((await threshold(request, wp)).threshold === 'off', 'LOOPRESS_PROFILE turns profiling off, see e2e/README.md')
   await restPut(request, wp, 'loopress/v1/logs/sample-rate', {sampleRate: 1})
   await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#performance`)
   const toggle = page.getByRole('checkbox', {name: 'Debug mode'})

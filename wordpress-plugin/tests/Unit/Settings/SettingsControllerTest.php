@@ -6,6 +6,8 @@ namespace Loopress\Tests\Unit\Settings;
 
 use Brain\Monkey\Functions;
 use Loopress\Api\ApiNamespace;
+use Loopress\Logs\RequestLog;
+use Loopress\Logs\SqlQueries;
 use Loopress\Sentry\Consent;
 use Loopress\Settings\SettingsController;
 use Loopress\Shared\AutoloadedOptions;
@@ -22,8 +24,28 @@ class SettingsControllerTest extends BrainMonkeyTestCase
         $this->controller = new SettingsController();
     }
 
+    public function test_reset_keeps_the_network_profiling_settings_for_a_site_administrator(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        Functions\when('current_user_can')->alias(static fn(string $capability): bool => $capability === 'manage_options');
+        $deleted = [];
+        Functions\when('delete_option')->alias(static function (string $option) use (&$deleted): bool {
+            $deleted[] = $option;
+
+            return true;
+        });
+
+        $this->controller->reset();
+
+        $this->assertContains(Consent::OPTION, $deleted);
+        $this->assertNotContains(RequestLog::THRESHOLD_OPTION, $deleted);
+        $this->assertNotContains(RequestLog::SAMPLE_OPTION, $deleted);
+        $this->assertNotContains(SqlQueries::DEBUG_OPTION, $deleted);
+    }
+
     public function test_reset_deletes_every_known_loopress_option(): void
     {
+        Functions\when('is_multisite')->justReturn(false);
         Functions\expect('delete_option')->once()->with(Consent::OPTION)->andReturn(true);
         Functions\expect('delete_option')->once()->with(ApiNamespace::OPTION)->andReturn(true);
         Functions\expect('delete_option')->once()->with(UsageStats::OPTION)->andReturn(true);

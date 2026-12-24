@@ -34,7 +34,7 @@ final class LogsController
         register_rest_route('loopress/v1', '/logs/sample-rate', [
             [
                 'methods'             => 'GET',
-                'callback'            => static fn(): WP_REST_Response => new WP_REST_Response(['sampleRate' => RequestLog::sampleRate()], 200),
+                'callback'            => fn(): WP_REST_Response => new WP_REST_Response($this->sampleRate(), 200),
                 'permission_callback' => $this->permissionCallback(),
             ],
             [
@@ -42,7 +42,34 @@ final class LogsController
                 'callback'            => [$this, 'updateSampleRate'],
                 'permission_callback' => $this->permissionCallback(),
                 'args'                => [
-                    'sampleRate' => ['required' => true, 'type' => 'number', 'minimum' => 0, 'maximum' => 1],
+                    'sampleRate' => [
+                        'required' => true,
+                        'oneOf'    => [
+                            ['type' => 'number', 'minimum' => 0, 'maximum' => 1],
+                            ['type' => 'string', 'enum' => [RequestLog::AUTOMATIC]],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        register_rest_route('loopress/v1', '/logs/threshold', [
+            [
+                'methods'             => 'GET',
+                'callback'            => fn(): WP_REST_Response => new WP_REST_Response($this->threshold(), 200),
+                'permission_callback' => $this->permissionCallback(),
+            ],
+            [
+                'methods'             => 'PUT',
+                'callback'            => [$this, 'updateThreshold'],
+                'permission_callback' => $this->permissionCallback(),
+                'args'                => [
+                    'threshold' => [
+                        'required' => true,
+                        'oneOf'    => [
+                            ['type' => 'number', 'minimum' => 0],
+                            ['type' => 'string', 'enum' => [RequestLog::OFF]],
+                        ],
+                    ],
                 ],
             ],
         ]);
@@ -102,18 +129,51 @@ final class LogsController
 
     public function updateSampleRate(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->mapServiceExceptions(static function () use ($request): WP_REST_Response {
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
             $rate = $request->get_param('sampleRate');
-            $rate = is_numeric($rate) ? (float) $rate : RequestLog::DEFAULT_SAMPLE_RATE;
+            $rate = is_numeric($rate) ? (float) $rate : RequestLog::AUTOMATIC;
             // Autoloaded: read at the end of every profiled request, it must not cost a query.
             update_option(RequestLog::SAMPLE_OPTION, $rate, true);
             // Read back, as for debug mode.
-            if (abs(RequestLog::sampleRate() - $rate) > 1e-9) {
+            $saved = RequestLog::sampleSetting();
+            if (is_float($saved) && is_float($rate) ? abs($saved - $rate) > 1e-9 : $saved !== $rate) {
                 throw new SettingNotSavedException('Could not save the sample rate.');
             }
 
-            return new WP_REST_Response(['sampleRate' => $rate], 200);
+            return new WP_REST_Response($this->sampleRate(), 200);
         });
+    }
+
+    // current: the share drawn now, which `auto` changes over time.
+    /** @return array{sampleRate: float|'auto', current: float} */
+    private function sampleRate(): array
+    {
+        return ['sampleRate' => RequestLog::sampleSetting(), 'current' => RequestLog::sampleRate()];
+    }
+
+    public function updateThreshold(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            if (RequestLog::thresholdLocked()) {
+                throw new ThresholdLockedException('LOOPRESS_PROFILE is defined in wp-config.php, the threshold cannot be changed here.');
+            }
+
+            $threshold = RequestLog::threshold($request->get_param('threshold'));
+            // Autoloaded: read on every request.
+            update_option(RequestLog::THRESHOLD_OPTION, $threshold ?? RequestLog::OFF, true);
+            // Read back, as for debug mode.
+            if (RequestLog::thresholdMs() !== $threshold) {
+                throw new SettingNotSavedException('Could not save the threshold.');
+            }
+
+            return new WP_REST_Response($this->threshold(), 200);
+        }, [ThresholdLockedException::class => 409]);
+    }
+
+    /** @return array{threshold: float|'off', locked: bool} */
+    private function threshold(): array
+    {
+        return ['threshold' => RequestLog::thresholdMs() ?? RequestLog::OFF, 'locked' => RequestLog::thresholdLocked()];
     }
 
     public function read(WP_REST_Request $request): WP_REST_Response

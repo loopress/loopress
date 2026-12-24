@@ -34,17 +34,28 @@ $loopress_clear_hook_crons = static function (): void {
     delete_option('loopress_hooks_scheduled_crons');
 };
 
+// Request profiling (src/Logs/): its settings, its log files go with wp-content/loopress/ below.
+$loopress_clear_profiling = static function (): void {
+    foreach (['loopress_profile_threshold', 'loopress_profile_sample_rate', 'loopress_profile_automatic_rate', 'loopress_profile_debug_until'] as $loopress_option) {
+        delete_option($loopress_option);
+    }
+    // Says they exist (src/Shared/AutoloadedOptions.php): without it, a new install creates them again.
+    delete_option('loopress_autoloaded_options');
+};
+
 if (is_multisite()) {
     // Every site of the network keeps its own token and cron event.
     foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $loopress_blog_id) {
         switch_to_blog((int) $loopress_blog_id);
         $loopress_clear_site_report();
         $loopress_clear_hook_crons();
+        $loopress_clear_profiling();
         restore_current_blog();
     }
 } else {
     $loopress_clear_site_report();
     $loopress_clear_hook_crons();
+    $loopress_clear_profiling();
 }
 
 $autoload = __DIR__ . '/vendor/autoload.php';

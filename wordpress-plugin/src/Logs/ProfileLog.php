@@ -36,8 +36,12 @@ final class ProfileLog
         return WP_CONTENT_DIR . '/loopress/logs/profile-sample.php';
     }
 
-    // A failure to write must never break the request it describes.
-    public static function append(string $path, string $line): void
+    /**
+     * A failure to write must never break the request it describes.
+     *
+     * @param null|callable(int): void $onRotated called once per rotation, under its lock, with the seconds the full file covered
+     */
+    public static function append(string $path, string $line, ?callable $onRotated = null): void
     {
         $dir = dirname($path);
         if (!is_dir($dir) && !wp_mkdir_p($dir)) {
@@ -46,7 +50,7 @@ final class ProfileLog
 
         $size = is_file($path) ? (int) filesize($path) : 0;
         if ($size >= self::MAX_LOG_BYTES) {
-            self::rotate($path);
+            self::rotate($path, $onRotated);
         }
 
         $file = @fopen($path, 'a'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- an append to a local file on shutdown, where WP_Filesystem is not set up; an unwritable folder must not break the request
@@ -75,8 +79,10 @@ final class ProfileLog
      * moment: without the lock, each renames in turn and the last one overwrites the full previous
      * file with the few lines written since. The one that gets the lock rotates, after checking the
      * file is still full; the others skip rotating and append to whichever file is current.
+     *
+     * @param null|callable(int): void $onRotated
      */
-    private static function rotate(string $path): void
+    private static function rotate(string $path, ?callable $onRotated): void
     {
         $lock = @fopen(substr($path, 0, -4) . '.lock', 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- a lock file next to the log, WP_Filesystem has no flock()
         if ($lock === false) {
@@ -86,10 +92,25 @@ final class ProfileLog
         if (flock($lock, LOCK_EX | LOCK_NB)) {
             clearstatcache(true, $path);
             if (is_file($path) && filesize($path) >= self::MAX_LOG_BYTES) {
-                @rename($path, substr($path, 0, -4) . '.1.php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- an atomic local rename outside wp-admin, where WP_Filesystem is not set up
+                $started = $onRotated === null ? null : self::firstLineTime($path);
+                $renamed = @rename($path, substr($path, 0, -4) . '.1.php'); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged -- an atomic local rename outside wp-admin, where WP_Filesystem is not set up
+                if ($renamed && $onRotated !== null && $started !== null) {
+                    $onRotated(max(0, time() - $started));
+                }
             }
             flock($lock, LOCK_UN);
         }
         fclose($lock); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- pairs the fopen() above
+    }
+
+    // Null for a file whose first line can't be read.
+    private static function firstLineTime(string $path): ?int
+    {
+        // Far more than one line: a record caps its lists.
+        $start  = (string) @file_get_contents($path, false, null, strlen(self::LOG_GUARD), 65536); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- the start of a local file on shutdown, where WP_Filesystem is not set up; unreadable only skips the rate adjustment
+        $record = json_decode(explode("\n", $start, 2)[0], true);
+        $time   = is_array($record) && is_string($record['time'] ?? null) ? strtotime($record['time']) : false;
+
+        return $time === false ? null : $time;
     }
 }

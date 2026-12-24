@@ -173,8 +173,8 @@ export function PerformancePanel() {
                 {data && !data.profiling && (
                     <Notice status="info" isDismissible={false}>
                         {createInterpolateElement(
-                            __('Request profiling is off. Add <code>define( \'LOOPRESS_PROFILE\', 200 );</code> to wp-config.php to log every request slower than 200 ms, and every failed one.', 'loopress'),
-                            { code: <code /> },
+                            __('Request profiling is off, no request is logged. <a>Turn it on in Settings</a>.', 'loopress'),
+                            { a: <a href="#settings" /> },
                         )}
                     </Notice>
                 )}

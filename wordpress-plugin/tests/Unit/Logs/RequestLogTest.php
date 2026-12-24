@@ -115,6 +115,24 @@ final class RequestLogTest extends BrainMonkeyTestCase
         rmdir($dir);
     }
 
+    // The request that saves Off booted with profiling on: it must not write its own line.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testNothingIsWrittenOnceTheThresholdIsOff(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-content-' . bin2hex(random_bytes(4));
+        define('WP_CONTENT_DIR', $dir);
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        // A sample rate of 1: only the threshold can stop the line.
+        Functions\when('get_option')->alias(static fn(string $name): mixed => $name === RequestLog::THRESHOLD_OPTION ? RequestLog::OFF : 1);
+        Functions\when('wp_json_encode')->alias(static fn(mixed $data, int $flags = 0): string|false => json_encode($data, $flags));
+
+        RequestLog::logRequest();
+
+        self::assertDirectoryDoesNotExist($dir);
+    }
+
     public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
     {
         Functions\when('wp_doing_cron')->justReturn(false);
@@ -139,6 +157,28 @@ final class RequestLogTest extends BrainMonkeyTestCase
         $line = (string) json_encode($record);
         self::assertStringNotContainsString("\n", $line);
         self::assertStringContainsString('"reasons":["slow","sample"]', $line);
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testNoDatabaseTimeWhenAPluginEmptiedTheTimedQueries(): void
+    {
+        define('SAVEQUERIES', true);
+        define('WP_CONTENT_DIR', '/site/wp-content');
+        define('ABSPATH', '/site/');
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        $wpdb = new class() {
+            public int $num_queries = 2;
+
+            /** @var list<array{string, float, string, float, array<string, mixed>}> */
+            public array $queries = [['SELECT 1', 0.002, 'main', 0.0, []], ['SELECT 2', 0.003, 'main', 0.0, []]];
+        };
+        $GLOBALS['wpdb'] = $wpdb;
+        self::assertSame(5.0, RequestLog::record(12.0, ['slow'], 0.1)['dbMs'] ?? null);
+
+        $wpdb->queries = [];
+        self::assertArrayNotHasKey('dbMs', RequestLog::record(12.0, ['slow'], 0.1));
     }
 
     public function testALineSaysWhetherItIsSlowSampledOrBoth(): void
@@ -190,15 +230,108 @@ final class RequestLogTest extends BrainMonkeyTestCase
         return (new \ReflectionProperty(RequestLog::class, 'route'))->getValue();
     }
 
-    public function testTheSampleRateDefaultsToOneInTenAndStaysBetweenZeroAndOne(): void
+    public function testProfilingIsOnAt500MsWithNoConstantAndNoOption(): void
     {
-        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback): mixed => $fallback);
+        self::withOptions([]);
+
+        self::assertSame(500.0, RequestLog::thresholdMs());
+        self::assertFalse(RequestLog::thresholdLocked());
+    }
+
+    /** @return iterable<string, array{mixed, float|null}> */
+    public static function storedThresholds(): iterable
+    {
+        yield 'off' => ['off', null];
+        yield 'a number, as the database returns it' => ['2000', 2000.0];
+        yield 'an invalid value' => ['fast', null];
+        yield 'an empty value' => ['', null];
+        yield 'an array' => [[500], null];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedThresholds')]
+    public function testTheOptionSetsTheThreshold(mixed $stored, ?float $expected): void
+    {
+        self::withOptions([RequestLog::THRESHOLD_OPTION => $stored]);
+
+        self::assertSame($expected, RequestLog::thresholdMs());
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testANumberInTheConstantWinsOverOff(): void
+    {
+        define('LOOPRESS_PROFILE', 200);
+        self::withOptions([RequestLog::THRESHOLD_OPTION => RequestLog::OFF]);
+
+        self::assertSame(200.0, RequestLog::thresholdMs());
+    }
+
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testFalseInTheConstantWinsOverANumber(): void
+    {
+        define('LOOPRESS_PROFILE', false);
+        self::withOptions([RequestLog::THRESHOLD_OPTION => 500]);
+
+        self::assertNull(RequestLog::thresholdMs());
+        self::assertTrue(RequestLog::thresholdLocked());
+    }
+
+    /** @return iterable<string, array{float, int, float}> */
+    public static function rotations(): iterable
+    {
+        yield 'a busy site: full in 4 minutes' => [1.0, 240, 0.01];
+        yield 'full in 6 hours' => [1.0, 21_600, 0.25];
+        yield 'a quiet site: full in 10 days' => [1.0, 864_000, 1.0];
+        yield 'traffic that drops: full in 5 days at 10%' => [0.1, 432_000, 0.5];
+        yield 'still busy at the lowest rate' => [0.01, 3_600, 0.01];
+        yield 'a clock set back' => [0.5, 0, 0.01];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('rotations')]
+    public function testARotationSetsTheRateThatFillsTheLogInADay(float $rate, int $seconds, float $expected): void
+    {
+        $saved = [];
+        self::withOptions([RequestLog::AUTOMATIC_RATE_OPTION => $rate]);
+        Functions\when('update_option')->alias(static function (string $name, mixed $value) use (&$saved): bool {
+            $saved[$name] = $value;
+            return true;
+        });
+
+        RequestLog::adjustAutomaticRate($seconds);
+
+        self::assertSame([RequestLog::AUTOMATIC_RATE_OPTION => $expected], $saved);
+    }
+
+    public function testARotationLeavesAFixedRateAlone(): void
+    {
+        self::withOptions([RequestLog::SAMPLE_OPTION => 0.1]);
+        Functions\expect('update_option')->never();
+
+        RequestLog::adjustAutomaticRate(60);
+
         self::assertSame(0.1, RequestLog::sampleRate());
+    }
+
+    /** @param array<string, mixed> $options */
+    private static function withOptions(array $options): void
+    {
+        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback = false): mixed => $options[$name] ?? $fallback);
+    }
+
+    public function testTheSampleRateIsAutomaticByDefaultAndStaysBetweenZeroAndOne(): void
+    {
+        self::withOptions([]);
+        self::assertSame('auto', RequestLog::sampleSetting());
+        self::assertSame(1.0, RequestLog::sampleRate());
+
+        self::withOptions([RequestLog::AUTOMATIC_RATE_OPTION => '0.25']);
+        self::assertSame(0.25, RequestLog::sampleRate());
 
         Functions\when('get_option')->justReturn('3');
         self::assertSame(1.0, RequestLog::sampleRate());
 
         Functions\when('get_option')->justReturn('nonsense');
-        self::assertSame(0.1, RequestLog::sampleRate());
+        self::assertSame(1.0, RequestLog::sampleRate());
     }
 }

@@ -59,6 +59,65 @@ final class ProfileLogTest extends BrainMonkeyTestCase
         rmdir($dir);
     }
 
+    public function testAnUnreadableFullLogStillRotates(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir . '/profile-sample.php';
+        file_put_contents($path, str_repeat('x', ProfileLog::MAX_LOG_BYTES));
+        chmod($path, 0o200);
+        if (is_readable($path)) {
+            unlink($path);
+            rmdir($dir);
+            self::markTestSkipped('This user reads every file (root).');
+        }
+        $rotations = 0;
+
+        // PHPUnit fails on the warning an unsilenced read raises.
+        ProfileLog::append($path, 'after rotation', static function () use (&$rotations): void {
+            $rotations++;
+        });
+
+        self::assertSame(0, $rotations);
+        self::assertSame(ProfileLog::LOG_GUARD . "after rotation\n", file_get_contents($path));
+        unlink($path);
+        unlink($dir . '/profile-sample.1.php');
+        unlink($dir . '/profile-sample.lock');
+        rmdir($dir);
+    }
+
+    // Real processes that all saw the log full: only the one that rotates reports it.
+    public function testRequestsRotatingAtOnceReportOneRotation(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path  = $dir . '/profile-sample.php';
+        $first = json_encode(['time' => gmdate('Y-m-d\\TH:i:s\\Z', time() - 3600)]);
+        file_put_contents($path, ProfileLog::LOG_GUARD . $first . "\n" . str_repeat("x\n", intdiv(ProfileLog::MAX_LOG_BYTES, 2)));
+        $code = 'require $argv[1]; while (microtime(true) < (float) $argv[3]) {} Loopress\Logs\ProfileLog::append($argv[2], "{}", static function (int $seconds) use ($argv): void { file_put_contents($argv[2] . ".rotations", $seconds . "\n", FILE_APPEND); });';
+
+        $processes = [];
+        $start     = (string) (microtime(true) + 0.5);
+        for ($i = 0; $i < 12; $i++) {
+            $pipes       = [];
+            $processes[] = proc_open([PHP_BINARY, '-r', $code, '--', dirname(__DIR__, 3) . '/src/Logs/ProfileLog.php', $path, $start], [], $pipes);
+        }
+        foreach ($processes as $process) {
+            self::assertIsResource($process);
+            self::assertSame(0, proc_close($process));
+        }
+
+        $rotations = file($path . '.rotations', FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($rotations);
+        self::assertCount(1, $rotations);
+        self::assertEqualsWithDelta(3600, (int) $rotations[0], 10);
+
+        foreach ([$path, $path . '.rotations', $dir . '/profile-sample.1.php', $dir . '/profile-sample.lock'] as $file) {
+            unlink($file);
+        }
+        rmdir($dir);
+    }
+
     public function testAFullLogThatCannotRotateStopsGrowing(): void
     {
         $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));

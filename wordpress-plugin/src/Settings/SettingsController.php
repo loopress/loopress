@@ -32,7 +32,14 @@ final class SettingsController
         // The cron event unschedules itself on its next run once the token is gone.
         SiteToken::OPTION,
         SiteToken::URL_OPTION,
+    ];
+
+    // On a multisite these feed the logs every site shares: network administrators only, as in
+    // LogsController.
+    private const array PROFILING_OPTIONS = [
+        RequestLog::THRESHOLD_OPTION,
         RequestLog::SAMPLE_OPTION,
+        RequestLog::AUTOMATIC_RATE_OPTION,
         SqlQueries::DEBUG_OPTION,
     ];
 
@@ -47,7 +54,11 @@ final class SettingsController
 
     public function reset(): WP_REST_Response
     {
-        foreach (self::RESETTABLE_OPTIONS as $option) {
+        $options = self::RESETTABLE_OPTIONS;
+        if (!is_multisite() || current_user_can('manage_network_options')) {
+            $options = [...$options, ...self::PROFILING_OPTIONS];
+        }
+        foreach ($options as $option) {
             delete_option($option);
         }
         // Consent::OPTION is one of them: the next request creates it again, undecided.
