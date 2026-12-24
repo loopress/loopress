@@ -112,6 +112,32 @@ const siteChanged = [
   ["A rollback checks first.", "It looks for edits made after the push it undoes before it restores the snapshot."],
 ];
 
+// Request profiling (Performance and Logs tabs of Loopress Full): merged, not released yet. When the
+// plugin ships it, drop the "coming soon" badge and link the docs (/wordpress-plugin/#request-profiling).
+const profiling = [
+  ["Slow requests, down to your code.", "Which endpoint is slow, and which of your routes, hooks or blocks takes the time and the SQL queries."],
+  ["Errors, with their file and line.", "The line in your repo, even when a hook threw and the page still answered 200."],
+  ["Logs, without SSH.", "The end of the PHP log and of the request logs, read-only, in wp-admin."],
+];
+
+const profileLine = `{
+  "reasons": ["error", "slow"],
+  "route": "/loopress-api/v1/catalog",
+  "ms": 1240.6,
+  "queries": 118,
+  "status": 500,
+  "code": [{
+    "label": "route Catalog::get",
+    "selfMs": 982.4,
+    "selfQueries": 93
+  }],
+  "errors": [{
+    "type": "TypeError",
+    "file": "api/catalog.php",
+    "line": 42
+  }]
+}`;
+
 type Moment = {
   stage: "Build" | "Review" | "Ship" | "Pull back";
   tag?: string;
@@ -502,6 +528,32 @@ $ lps theme pull --env production`,
         </div>
       </section>
 
+      <!-- Coming soon: request profiling, what the site did after the push. -->
+      <section id="performance" class="wrap pb-24">
+        <div class="soon">
+          <div>
+            <p class="mono soon-badge">Coming soon</p>
+            <h2>See what's slow, and what broke.</h2>
+            <p class="mt-5 text-lg leading-relaxed">
+              Loopress Full will time the code it runs on your site and log the requests worth a look:
+              slow, failed, or with an error. Two new tabs in wp-admin, Performance and Logs, show what it found.
+            </p>
+            <dl class="soon-list">
+              {profiling.map(([what, how]) => (
+                <div>
+                  <dt>{what}</dt>
+                  <dd>{how}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div class="soon-log">
+            <pre>{profileLine}</pre>
+            <p class="aside">one request, shortened. written to files on your server, never to the database.</p>
+          </div>
+        </div>
+      </section>
+
       <!-- The week: stages as moments, marked by the hexagon segment they light -->
       <section id="week" class="week">
         <div class="wrap py-24">
@@ -720,6 +772,16 @@ $ lps theme pull --env production`,
   @media (min-width: 1024px) { .changed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; } }
   .changed-grid h3 { font-size: 1.25rem; }
   .changed-grid p { margin-top: 0.6rem; font-size: 1.05rem; line-height: 1.6; }
+
+  /* Coming soon: dashed frame, the same "not there yet" cue as the code tiles of the Editions toggle. */
+  .soon { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; align-items: center; border: 2px dashed color-mix(in oklch, var(--navy) 45%, transparent); border-radius: 1rem; padding: 1.5rem; }
+  @media (min-width: 1024px) { .soon { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 3rem; padding: 3rem; } }
+  .soon-badge { display: inline-block; margin-bottom: 1.25rem; padding: 0.2rem 0.6rem; border-radius: 0.25rem; background: var(--yellow); font-size: 0.8rem; font-weight: 500; }
+  .soon-list { margin-top: 1.75rem; display: grid; gap: 1.1rem; }
+  .soon-list dt { font-size: 1.125rem; font-weight: 800; }
+  .soon-list dd { margin-top: 0.25rem; font-size: 1.05rem; line-height: 1.6; }
+  .soon-log pre { background: var(--navy); color: var(--paper); border-radius: 0.75rem; padding: 1.25rem 1.4rem; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.7; overflow-x: auto; }
+  .soon-log .aside { margin-top: 0.9rem; }
 
   /* The week */
   .week { background: var(--paper-2); }
