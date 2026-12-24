@@ -24,6 +24,18 @@ describe('apiFetch', () => {
         expect(error).toMatchObject({ message: 'Failed to install <b>.', output: 'affected by ("PKSA-1"), it\'s &quot;', status: 500 });
     });
 
+    test.each([
+        ['https://site.test/wp-json/loopress/v1', 'https://site.test/wp-json/loopress/v1/logs?source=sample'],
+        ['https://site.test/index.php?rest_route=/loopress/v1', 'https://site.test/index.php?rest_route=/loopress/v1/logs&source=sample'],
+    ])('sends a parameter with the REST URL %s', async (apiUrl, expected) => {
+        window.loopressData = { ...window.loopressData, apiUrl };
+        answer(200, {});
+
+        await apiFetch('/logs?source=sample');
+
+        expect(fetch).toHaveBeenCalledWith(expected, expect.anything());
+    });
+
     test.each(['<br /><b>Deprecated</b>: x<br />[{"filename":"a"}]', '<html>Maintenance</html>', ''])('refuses a 200 that is not JSON: %s', async (body) => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
 

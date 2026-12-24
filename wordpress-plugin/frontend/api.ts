@@ -24,7 +24,10 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
         throw new ApiError('Loopress data unavailable. Please reload the page.');
     }
     const { apiUrl, nonce } = window.loopressData;
-    const response = await fetch(`${apiUrl}${path}`, {
+    // With plain permalinks the REST URL is index.php?rest_route=/loopress/v1: the path's own
+    // parameters then follow with `&`, a second `?` would be part of the route.
+    const url = `${apiUrl}${apiUrl.includes('?') ? path.replace('?', '&') : path}`;
+    const response = await fetch(url, {
         ...options,
         headers: {
             'Content-Type': 'application/json',
