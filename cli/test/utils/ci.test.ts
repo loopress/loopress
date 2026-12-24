@@ -18,10 +18,9 @@ async function detect(env: Record<string, string>): Promise<{isCi: boolean; isKn
 }
 
 describe('CI detection', () => {
-  // The run of this very test may be in GitHub Actions.
+  // This very test may run in any CI: ci-info must see none of its variables.
   beforeEach(() => {
-    vi.stubEnv('CI', '')
-    vi.stubEnv('GITHUB_ACTIONS', '')
+    for (const name of Object.keys(process.env)) vi.stubEnv(name, '')
   })
 
   afterEach(() => {

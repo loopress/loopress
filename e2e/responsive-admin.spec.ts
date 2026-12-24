@@ -11,8 +11,11 @@ for (const width of [360, 782]) {
     await page.setViewportSize({height: 800, width})
 
     for (const tab of TABS) {
+      // A new page each time: with only the hash changing, the previous tab could be measured.
+      await page.goto('about:blank')
       await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#${tab}`)
       await expect(page.locator('#loopress-admin-root nav[aria-label="Loopress sections"] a').first()).toBeVisible({timeout: 15_000})
+      await expect(page.getByTestId('skeleton')).toHaveCount(0, {timeout: 15_000})
       // The Light edition only has the overview and config tabs: the hash then falls back to overview.
       const metrics = await page.evaluate(() => ({
         inner: window.innerWidth,

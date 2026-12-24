@@ -14,6 +14,8 @@ import {restDelete, restGet, restPost, restPut, uniqueSlug} from './helpers/rest
 type Context = {projectDir: string; request: APIRequestContext; wp: WpCredentials}
 
 type Case = {
+  // The id `lps diff --json` gives an item. Unset when it is the slug.
+  diffId?: (projectDir: string, slug: string) => string
   // Changes one item on the site, like an edit in wp-admin. Unset for a resource whose items are
   // locked there (pages).
   edit?: (context: Context, slug: string, marker: string) => Promise<{ok(): boolean}>
@@ -133,6 +135,7 @@ const CASES: Case[] = [
     },
   },
   {
+    diffId: (_projectDir, slug) => `menu/${slug}`,
     edit: async ({request, wp}, slug, marker) => restPost(request, wp, 'loopress/v1/menus', menu(slug, marker)),
     kind: 'menu',
     prefix: 'e2e-every-',
@@ -143,6 +146,7 @@ const CASES: Case[] = [
     },
   },
   {
+    diffId: (projectDir, slug) => String(formId(projectDir, slug)),
     edit: async ({projectDir, request, wp}, slug, marker) =>
       restPut(request, wp, `loopress/v1/forms/${formId(projectDir, slug)}`, {settings: {form_desc: marker, form_title: slug}}),
     kind: 'form',
@@ -160,6 +164,7 @@ const CASES: Case[] = [
     },
   },
   {
+    diffId: (_projectDir, slug) => `field-groups/group_${slug}`,
     edit: async ({request, wp}, slug, marker) => restPost(request, wp, 'loopress/v1/acf/field-groups', fieldGroup(slug, marker)),
     kind: 'acf',
     prefix: 'e2eevery',
@@ -194,7 +199,7 @@ const CASES: Case[] = [
 ]
 
 for (const testCase of CASES) {
-  const {edit, kind, prefix, read, remove, write} = testCase
+  const {diffId = (_projectDir: string, slug: string) => slug, edit, kind, prefix, read, remove, write} = testCase
 
   // The marker each item holds on the site, in order.
   const onSite = async (context: Context, slugs: string[]): Promise<Array<string | undefined>> => {
@@ -243,8 +248,9 @@ for (const testCase of CASES) {
 
       const diff = await runCli([kind, 'diff', '--json'])
       expect(diff.exitCode, output(diff)).toBe(1)
-      const {resources} = JSON.parse(diff.stdout) as {resources: Record<string, {changed: unknown[]}>}
-      expect(resources[kind].changed, diff.stdout).toHaveLength(2)
+      const {resources} = JSON.parse(diff.stdout) as {resources: Record<string, {changed: Array<{id: string}>}>}
+      const ids = slugs.map((slug) => diffId(projectDir, slug))
+      expect(new Set(resources[kind].changed.map(({id}) => id)), diff.stdout).toEqual(new Set(ids))
 
       const second = await runCli([kind, 'push'])
       expect(second.exitCode, output(second)).toBe(0)

@@ -20,7 +20,9 @@ function writeOption(projectDir: string, name: string, value: string): void {
 
 async function optionValue(request: APIRequestContext, wp: WpCredentials, name: string): Promise<unknown> {
   const response = await restGet(request, wp, `loopress/v1/options/${name}`)
-  return response.status() === 404 ? undefined : ((await response.json()) as {value: unknown}).value
+  if (response.status() === 404) return undefined
+  expect(response.ok(), `${name}: ${response.status()}`).toBe(true)
+  return ((await response.json()) as {value: unknown}).value
 }
 
 let options: string[] = []
