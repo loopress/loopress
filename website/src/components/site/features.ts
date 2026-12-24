@@ -1,5 +1,6 @@
-// The five features, one page each (/features/<slug>) and one line each on the home.
+// The features, one page each (/features/<slug>) and one line each on the home.
 // Names and order are those of the Loopress tabs in wp-admin (wordpress-plugin): keep them in sync.
+// Deploy & rollback is the Overview tab (push history and drift).
 // Facts come from documentation/src/content/docs/. `code` in a string renders as <code>.
 const DOCS = "https://docs.loopress.dev";
 
@@ -17,9 +18,11 @@ export type Feature = {
   lede: string;
   summary: string; // answer first, readable on its own: what search and AI answers quote
   resources?: { what: string; files: string; command: string; detail: string; href: string }[];
+  commands?: [string, string, string][]; // command, what it does, docs page
   sections: { title: string; body: string; code?: string; note?: string }[];
   // What a push does with a bug (Code page).
   failures?: boolean;
+  tabName?: string; // the wp-admin tab, when it is not called like the feature
   tab: string; // what the wp-admin tab shows
   limits: string[];
   faq: { q: string; a: string }[]; // plain text, also emitted as FAQPage
@@ -56,6 +59,142 @@ export const failures: { what: string; how: string; home?: boolean }[] = [
 ];
 
 export const features: Feature[] = [
+  {
+    slug: "deploy-and-rollback",
+    name: "Deploy & rollback",
+    edition: "Light",
+    line: "See what changes before a push, stop when the site moved, undo it after.",
+    seoTitle: "WordPress Deploy and Rollback From Git, Without SSH",
+    description:
+      "Deploy a WordPress site's configuration and code from Git: see the diff, push to staging then production, stop on outside edits, and roll a push back.",
+    heading: "Deploy a WordPress site from Git, and undo it.",
+    lede: "Friday, 5 pm, the client says a page looks wrong. With Loopress you know what was pushed, what changed on the site since, and which command puts it back.",
+    summary:
+      "Loopress deploys the configuration and code of a WordPress site from a Git repository over the REST API, without SSH. lps diff shows what would change, lps push stops if someone edited the same item on the site, and each push saves a snapshot that a rollback command can restore.",
+    commands: [
+      [
+        "lps diff",
+        "Compares your files with a site, or two sites with each other.",
+        `${DOCS}/workflow/#lps-diff`,
+      ],
+      [
+        "lps push",
+        "Sends everything in the right order: plugins first, pages after the templates they use.",
+        `${DOCS}/workflow/#lps-push`,
+      ],
+      [
+        "lps pull",
+        "Brings the changes made on the site back into your files.",
+        `${DOCS}/workflow/#lps-pull`,
+      ],
+      [
+        "lps smoke",
+        "Checks that the home page and your pages still answer after a push.",
+        `${DOCS}/cli/smoke/`,
+      ],
+      [
+        "lps hook rollback",
+        "Undoes a push. Every resource has its own: `lps menu rollback`, `lps plugin rollback`...",
+        `${DOCS}/rollback/`,
+      ],
+    ],
+    sections: [
+      {
+        title: "See what will change first",
+        body: "The diff covers configuration and code, so it stays short enough to read. It exits 0 in sync and 1 when something differs, which makes it a check for your CI.",
+        code: `$ lps diff --env production
+$ lps diff --env staging --against production
+$ lps push --env production --dry-run`,
+      },
+      {
+        title: "Staging, then production, from the same commit",
+        body: "Push, look at staging, push the same files to production. Production asks for a confirmation. What is already up to date is left alone.",
+        code: `$ lps push --env staging
+$ lps smoke --env staging
+$ lps push --env production`,
+      },
+      {
+        title: "Your client's edit is not overwritten by surprise",
+        body: "When an item was edited on the site since you last pulled or pushed, and your push would replace it, the push stops and names it. Pull to keep the edit, or add `--overwrite` to replace it.",
+        code: `$ lps push --env production
+Changed on https://acme.com outside Loopress since this machine last
+pulled or pushed, this push would overwrite: header-menu.`,
+        note: "message shortened.",
+      },
+      {
+        title: "Undo a push",
+        body: "Each push saves what it is about to replace, on your machine and on the site. So you can roll back from another laptop or from CI. Before restoring, the rollback checks whether the site changed again since.",
+        code: `$ lps hook rollback --env production --list
+$ lps hook rollback --env production`,
+      },
+      {
+        title: "Deploy from GitHub Actions or GitLab",
+        body: "Merging the pull request deploys. The job stops on outside edits like your terminal does.",
+        code: `# .github/workflows/deploy.yml
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: loopress/setup-ci/deploy@main
+        with:
+          env: production
+          config: \${{ secrets.LOOPRESS_CONFIG }}`,
+      },
+      {
+        title: "An AI agent can't confirm production alone",
+        body: "In a shell, `--yes` is not enough to change a production site: it takes a person at the terminal or a recognized CI. The MCP tools that change a site refuse production.",
+      },
+    ],
+    tabName: "Overview",
+    tab: "Each resource you pushed: when, by which user and through which application password, and whether it is still in sync or changed on the site since. The last 50 pushes are kept.",
+    limits: [
+      "A rollback works one resource at a time. There is no command that undoes a whole `lps push` at once yet.",
+      "Rolling back configuration restores what the push changed, but keeps what it created, such as a new post type: deleting it could hide content. The CLI lists what stays.",
+      "A push is not atomic. If it fails halfway, what was already written stays, and the CLI tells you what and how to undo it.",
+      "A snapshot is not a backup. It holds what one push replaced, never posts, orders or uploads, and the site keeps the last 10 per resource.",
+      "A push doesn't empty your page cache: do it from the cache plugin or your host.",
+    ],
+    faq: [
+      {
+        q: "How do I deploy WordPress changes from staging to production?",
+        a: "Pull the changes from staging into your repo with lps pull --env staging, review the diff, commit, then run lps push --env production. Only configuration and code move. The content of production stays as it is.",
+      },
+      {
+        q: "How do I roll back a WordPress deploy?",
+        a: "Run the rollback command of what you pushed, for example lps hook rollback --env production. It restores the state saved just before the last push. Add --list to see older snapshots and --to to pick one.",
+      },
+      {
+        q: "Will a deploy erase what my client changed in wp-admin?",
+        a: "Not silently. The push stops when it would replace an item edited on the site since your last pull or push, and names it. Items that exist only on the site are left alone, except hooks, REST routes and the files of the Loopress child theme, which mirror your repo.",
+      },
+      {
+        q: "Does it copy the database?",
+        a: "No. Posts, orders, users and media are not deployed. To move a whole site, database included, use a migration tool such as WP Migrate or WP Staging.",
+      },
+      {
+        q: "Can I do it with Git revert?",
+        a: "Yes, and for a lasting fix you should: revert the commit and push again. A rollback is for the first minute, when you want the site back before you look for the cause.",
+      },
+      {
+        q: "Do I need SSH, or a special host?",
+        a: "No. The CLI talks to the WordPress REST API over HTTPS, with an Application Password. Any host with WordPress 6.2 or later and PHP 8.2 or later will do.",
+      },
+    ],
+    guides: [
+      ["Undo a WordPress deploy", `${DOCS}/blog/undo-a-wordpress-deploy/`],
+      ["Rollback and snapshots, in detail", `${DOCS}/rollback/`],
+      ["Deploy from GitHub Actions", `${DOCS}/ci/github-actions/`],
+      ["Detect configuration drift in CI", `${DOCS}/ci/drift-detection/`],
+      ["WP Migrate and Loopress compared", "/vs/wp-migrate"],
+      ["WP Staging and Loopress compared", "/vs/wp-staging"],
+    ],
+  },
   {
     slug: "config",
     name: "Config",
@@ -197,7 +336,7 @@ $ lps option push --env staging`,
       },
       {
         q: "Can I undo a configuration push?",
-        a: "Yes. A push saves a snapshot of what it replaces, and each resource has its rollback command, for example lps menu rollback. A snapshot is not a backup: keep your backups.",
+        a: "Yes. A push saves a snapshot of what it replaces, and each resource has its rollback command, for example lps menu rollback. It restores what the push changed and keeps what it created, a new field group for example. A snapshot is not a backup: keep your backups.",
       },
     ],
     guides: [

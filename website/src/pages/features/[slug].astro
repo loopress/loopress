@@ -60,6 +60,17 @@ const breadcrumbs = [
     </section>
   )}
 
+  {f.commands && (
+    <section>
+      <h2>The commands</h2>
+      <table class="fails">
+        <tbody>
+          {f.commands.map(([command, what, href]) => <tr><th scope="row"><a href={href}><code>{command}</code></a></th><td><Rich text={what} /></td></tr>)}
+        </tbody>
+      </table>
+    </section>
+  )}
+
   {f.sections.map((s) => (
     <section>
       <h2>{s.title}</h2>
@@ -96,7 +107,7 @@ const breadcrumbs = [
   )}
 
   <section>
-    <h2>In wp-admin, the {f.name} tab</h2>
+    <h2>In wp-admin, the {f.tabName ?? f.name} tab</h2>
     <p><Rich text={f.tab} /></p>
   </section>
 

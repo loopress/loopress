@@ -3,12 +3,13 @@
 // The host page styles the box (`pre`). It must do it with :global, the <pre> comes from Shiki.
 import { Code } from "astro:components";
 
-type Lang = "terminal" | "php" | "jsonc";
+type Lang = "terminal" | "php" | "jsonc" | "yaml";
 const { code, lang } = Astro.props as { code: string; lang?: Lang };
 
-// The samples of the site are of three kinds, told apart by how they start.
+// The samples of the site are of four kinds, told apart by how they start.
 const guess = (text: string): Lang => {
   if (text.startsWith("$ ")) return "terminal";
+  if (/^# .*\.ya?ml\n/.test(text)) return "yaml";
   return /^(?:\/\/ .*\.json\n)?[{[]/.test(text) ? "jsonc" : "php";
 };
 
@@ -27,7 +28,7 @@ const theme = {
   tokenColors: [
     { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: gray } },
     { scope: ["string"], settings: { foreground: yellow } },
-    { scope: ["keyword", "storage", "support.type.property-name"], settings: { foreground: cyan } },
+    { scope: ["keyword", "storage", "support.type.property-name", "entity.name.tag.yaml"], settings: { foreground: cyan } },
     { scope: ["keyword.operator"], settings: { foreground: fg } },
     { scope: ["entity.name.type", "entity.name.class", "support.class", "support.attribute"], settings: { foreground: violet } },
     { scope: ["constant.numeric", "constant.language"], settings: { foreground: green } },
