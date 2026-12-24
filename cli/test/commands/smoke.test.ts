@@ -26,7 +26,8 @@ function make(replies: Record<string, Reply>, remote: {hooks?: unknown; pages?: 
   vi.stubGlobal(
     'fetch',
     vi.fn(async (target: string) => {
-      const reply = replies[target] ?? {status: 200}
+      const {origin, pathname} = new URL(target)
+      const reply = replies[pathname === '/' ? origin : origin + pathname] ?? {status: 200}
       return {status: reply.status, text: async () => reply.body ?? 'ok'}
     }),
   )
@@ -71,6 +72,23 @@ describe('smoke', () => {
     const {cmd} = make({'https://acme.test/draft/': {status: 404}}, {pages: [{link: 'https://acme.test/draft/'}]})
 
     expect((await cmd.run()).ok).toBe(true)
+  })
+
+  it.each([
+    {message: 'HTTP 500', ok: false, plain: 500},
+    {message: expect.stringContaining('may come from a cache'), ok: true, plain: 200},
+    {message: undefined, ok: true, plain: 403},
+  ])('asks for the page itself when the cache-busting query gets a 403 ($plain)', async ({message, ok, plain}) => {
+    const {cmd} = make({}, {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => new Response('', {status: url.includes('lps_smoke') ? 403 : plain})),
+    )
+
+    const result = await cmd.run()
+
+    expect(result.checks[0]).toMatchObject({ok, status: plain})
+    expect(result.checks[0]?.message).toEqual(message)
   })
 
   it('fails on a 5xx page and exits 1', async () => {
@@ -221,7 +239,10 @@ describe('smoke report', () => {
 
       await cmd.run()
 
-      expect(fetchMock).toHaveBeenCalledWith('https://acme.test', {signal: expect.any(AbortSignal)})
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/acme\.test\/\?lps_smoke=\d+$/u), {
+        headers: {'Cache-Control': 'no-cache'},
+        signal: expect.any(AbortSignal),
+      })
       expect(logs.log.mock.calls.map((call) => call[0])).toEqual(['✗ https://acme.test  connect ECONNREFUSED', '✓ hooks', '', '1 check failed.'])
     })
   })

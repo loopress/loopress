@@ -110,6 +110,15 @@ describe('rollback-materialize', () => {
     expect(await roundTrip('option', state)).toEqual(state)
   })
 
+  it('writes an option back with the refs its snapshot holds', async () => {
+    const payload = {refs: {page_on_front: {'.': 'page'}}}
+    const state = {blogname: {autoload: 'on', value: 'Shop'}, page_on_front: {autoload: 'on', value: 'home'}}
+    await materializeSnapshot('option', state, dir, payload)
+
+    expect(readJson(dir, 'page_on_front.json')).toMatchObject({refs: {'.': 'page'}, value: 'home'})
+    expect(readJson(dir, 'blogname.json')).not.toHaveProperty('refs')
+  })
+
   it('protects a known-dangerous option (siteurl) by default even though the snapshot has no readonly flag', async () => {
     await materializeSnapshot('option', {siteurl: {autoload: 'yes', value: 'https://example.com'}}, dir)
 

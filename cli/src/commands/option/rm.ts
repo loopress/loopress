@@ -72,6 +72,8 @@ export default class Remove extends LoopressCommand {
       read,
       // Outside a TTY, an option is removed with no prompt.
       refusal: undefined,
+      // Read before the deletion, which removes the file.
+      payload: async () => provider.snapshotPayload?.(dir),
       provider,
       remove: async () => {
         try {

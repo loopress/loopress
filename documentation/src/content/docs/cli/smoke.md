@@ -16,7 +16,7 @@ lps smoke --json
 - The environment's home URL, and the `link` of every page Loopress manages (the ones [`lps page list`](/workflow/) shows).
 - The hooks: the last runtime error each pushed hook recorded, the same data [`lps doctor`](/cli/doctor/) reads. The hooks are read after the pages, so a hook that throws while a page loads is caught.
 
-A URL fails on a `5xx` answer, or on a WordPress "critical error" page (even when a cache in front turned it into a `200`). A `4xx` is not a failure: a draft page or a login wall answers `404` or `403` by design. Requests time out after 10 seconds, and a few run in parallel.
+A URL fails on a `5xx` answer, or on a WordPress "critical error" page (even when a cache in front turned it into a `200`). A `4xx` is not a failure: a draft page or a login wall answers `404` or `403` by design. Requests time out after 10 seconds, and a few run in parallel. Each one carries a unique `lps_smoke` query parameter, so that a page cache does not answer in place of the code you just pushed. When a firewall answers `403` to that parameter, the URL is requested again without it, and the line says the answer may come from a cache.
 
 It prints one line per URL, then a summary, and exits `1` when anything failed. With `--json` it returns `checks` (`target`, `ok`, `status`, `message`), `ok`, `environment` and `url`.
 

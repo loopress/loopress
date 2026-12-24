@@ -570,6 +570,22 @@ describe('resource-state providers', () => {
       expect(isEmptyDiff(diff)).toBe(true)
     })
 
+    it.each([
+      ['on', 'yes'],
+      ['yes', 'on'],
+      ['off', 'no'],
+      ['no', 'off'],
+    ])('reads autoload "%s" in the file as equal to "%s" on the site (WordPress before 6.6 stores yes/no)', async (file, onSite) => {
+      const remote = fakeWp({'loopress/v1/options/tagline': {autoload: onSite, name: 'tagline', value: 'x'}})
+      writeFileSync(join(dir, 'tagline.json'), JSON.stringify({autoload: file, name: 'tagline', value: 'x'}))
+
+      const site = await optionsProvider.remote(remote, noWarn, dir)
+      const local = await optionsProvider.local(dir, noWarn)
+
+      const diff = compareStates(site, optionsProvider.matchSite?.(local, site) ?? local, labels)
+      expect(isEmptyDiff(diff)).toBe(true)
+    })
+
     it('still reports an autoload the files decide when it differs from the site', async () => {
       const remote = fakeWp({'loopress/v1/options/big_option': {autoload: 'on', name: 'big_option', value: 'x'}})
       writeFileSync(join(dir, 'big_option.json'), JSON.stringify({autoload: 'off', name: 'big_option', value: 'x'}))

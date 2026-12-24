@@ -128,6 +128,18 @@ export function partitionByReadonly(tracked: LocalOption[]): {skipped: LocalOpti
   return {skipped, writable}
 }
 
+// The snapshot payload of the options: the refs each value was read with, so a rollback reads and
+// writes it the same way. PHP sends an empty object back as `[]`.
+const OPTION_REFS = z.record(z.string(), z.string())
+const REFS_BY_OPTION = z.record(z.string(), OPTION_REFS)
+const SNAPSHOT_PAYLOAD = z.object({
+  refs: z.preprocess((refs) => (Array.isArray(refs) && refs.length === 0 ? {} : refs), REFS_BY_OPTION),
+})
+
+export function snapshotRefs(payload: Record<string, unknown> | undefined): Map<string, OptionRefs> {
+  return new Map(payload ? Object.entries(SNAPSHOT_PAYLOAD.parse(payload).refs) : [])
+}
+
 const REFS_ERROR = '"refs" must map a value path to a post type, e.g. {"purchase_page": "page"}'
 
 // Each check's message is the error thrown for it, the first failing one wins. Loose: unknown

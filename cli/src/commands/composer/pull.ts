@@ -47,7 +47,15 @@ export default class ComposerPull extends LoopressCommand {
 
     this.log(`Pulling composer.json and composer.lock from ${url}`)
 
-    const {composerJson} = await this.wp.get<ComposerJsonResponse>('loopress/v1/composer/json')
+    // The plugin scaffolds composer.json on its first use, except where it may not write files
+    // (DISALLOW_FILE_MODS, a read-only wp-content): none on the site means no dependencies either.
+    let composerJson: string
+    try {
+      ;({composerJson} = await this.wp.get<ComposerJsonResponse>('loopress/v1/composer/json'))
+    } catch (error) {
+      if (!isApplicative404(error, 'composer.json not found')) throw error
+      return this.nothingToPull()
+    }
 
     // A site that never had Composer dependencies pushed has no composer.lock yet: that's a
     // legitimate applicative 404 from the Loopress controller (ComposerController::get_lock(),
@@ -64,14 +72,11 @@ export default class ComposerPull extends LoopressCommand {
     // A site with no Composer dependencies and no lock has nothing to track: no scaffold, which would
     // only turn into drift once plugins are pushed.
     const parsed = parseComposerJson(withoutWpackagist(composerJson))
-    // The site's composer.json always exists and has a lock once plugins or themes are pinned (they go through
+    // The site's composer.json has a lock once plugins or themes are pinned (they go through
     // Composer): only libraries count, so `composer/installers` and the wpackagist entries alone mean unused.
     const localFile = existsSync(resolve(process.cwd(), this.rootDir, 'composer.json'))
     const unused = !localFile && libraries(parsed.require).length === 0 && libraries(parsed['require-dev']).length === 0
-    if (unused) {
-      this.log('This site has no Composer dependencies, nothing written')
-      return {status: this.dryRun ? 'dry-run' : 'success', wroteLock: false}
-    }
+    if (unused) return this.nothingToPull()
 
     // Only the files this pull writes: with no lock on the site, the local one is left as is.
     const files = [{content: Buffer.from(withoutWpackagist(composerJson)), path: 'composer.json'}]
@@ -91,5 +96,10 @@ export default class ComposerPull extends LoopressCommand {
     this.log(`Wrote composer.json and composer.lock`)
 
     return {status: 'success', wroteLock: true}
+  }
+
+  private nothingToPull(): PullResult {
+    this.log('This site has no Composer dependencies, nothing written')
+    return {status: this.dryRun ? 'dry-run' : 'success', wroteLock: false}
   }
 }

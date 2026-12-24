@@ -446,6 +446,25 @@ describe('formatWpError', () => {
     }
   })
 
+  it('names the HTTP authentication in front of WordPress on a 401 that is a web page', () => {
+    const body = '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN"><title>401 Unauthorized</title>'
+    const message = formatWpError({response: {body, statusCode: 401}}, url)
+    expect(message).toContain(`Request blocked (401) on ${url}`)
+    expect(message).toContain('HTTP authentication')
+    expect(message).not.toContain('lps project config')
+  })
+
+  it('blames the permalinks, not a missing plugin, when /wp-json/ is not the REST API', () => {
+    const notJson = new SyntaxError(`Unexpected token '<', "<!DOCTYPE "... is not valid JSON`)
+    for (const error of [{response: {body: '<!DOCTYPE HTML><title>404 Not Found</title>', statusCode: 404}}, notJson]) {
+      const message = formatWpError(error, url)
+      expect(message).toContain('the WordPress REST API is not served there')
+      expect(message).toContain('Settings > Permalinks')
+      expect(message).not.toContain('Is the required plugin installed')
+      expect(message).not.toContain('Unexpected token')
+    }
+  })
+
   it("shows a Loopress controller's own refusal on a 403 instead of blaming the credentials", () => {
     const body = JSON.stringify({error: '&quot;secure_auth_key&quot; looks like a stored secret and is not readable.'})
     const message = formatWpError({response: {body, statusCode: 403}}, url)

@@ -44,7 +44,7 @@ export default class Doctor extends LoopressCommand {
     let capabilities: SiteCapabilities | undefined
 
     const isReachable = await this.check('WordPress REST API reachable', async () => {
-      const diagnostic = await diagnoseWpSite(url)
+      const diagnostic = await diagnoseWpSite(url, {browserAuth: false})
       if (!diagnostic.ok) throw new Error(diagnostic.reason)
     })
 
@@ -143,6 +143,10 @@ export default class Doctor extends LoopressCommand {
       if (theme.child.active) childState = 'active'
       else if (theme.child.exists) childState = 'not active, `lps theme activate`'
       this.out(`- Loopress child theme: ${theme.child.stylesheet}, ${childState}`)
+    }
+
+    if (capabilities.multisite) {
+      this.out('- Multisite network: not supported. Every site of the network shares the hooks, REST routes, blocks, apps, Composer dependencies and themes, so a push to one changes them all.')
     }
 
     return capabilities

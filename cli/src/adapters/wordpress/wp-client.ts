@@ -312,12 +312,7 @@ export function formatWpError(error: unknown, url: string, timeoutMs: number = R
 
   if (status === 401 || status === 403) return formatAuthError(status, body, url)
 
-  if (status === 404) {
-    const reason = extractServerErrorMessage(body)
-    return reason
-      ? `Request failed (404) on ${url}: ${reason}`
-      : `Endpoint not found (404) on ${url}. Is the required plugin installed and up to date on the site?`
-  }
+  if (status === 404) return formatNotFoundError(body, url)
 
   if (status !== undefined) {
     const reason = extractServerErrorMessage(body)
@@ -327,6 +322,9 @@ export function formatWpError(error: unknown, url: string, timeoutMs: number = R
   if (isRecord(error) && error.name === 'TimeoutError') {
     return `Request timed out after ${timeoutMs / 1000}s on ${url}. Is the site reachable?`
   }
+
+  // A 2xx that JSON.parse refused (parseResponseBody): WordPress served a page instead of the route.
+  if (error instanceof SyntaxError) return notRestMessage(url, 'with something else than JSON')
 
   const code = errorCode(error)
   const reason = code ? NETWORK_ERROR_HINTS[code] : undefined
@@ -340,8 +338,18 @@ export function formatWpError(error: unknown, url: string, timeoutMs: number = R
   return `Request to ${url} failed: ${message || (code ?? String(error))}`
 }
 
+function formatNotFoundError(body: string | undefined, url: string): string {
+  if (isWebPage(body)) return notRestMessage(url, '404 with a web page')
+
+  const reason = extractServerErrorMessage(body)
+  return reason
+    ? `Request failed (404) on ${url}: ${reason}`
+    : `Endpoint not found (404) on ${url}. Is the required plugin installed and up to date on the site?`
+}
+
 function formatAuthError(status: number, body: string | undefined, url: string): string {
   if (isFirewallResponse({body, statusCode: status})) return firewallMessage(url)
+  if (status === 401 && isWebPage(body)) return httpAuthMessage(url)
 
   // A Loopress controller's own `{"error": ...}` on a 403 is a deliberate refusal of this one
   // request (e.g. OptionsController protecting a secret-looking option), not bad credentials:
@@ -357,6 +365,25 @@ function formatAuthError(status: number, body: string | undefined, url: string):
 // firewall answered before PHP ran, and no credential change will fix it.
 function firewallMessage(url: string): string {
   return `Request blocked (403) on ${url}: the response is not a WordPress error, so a firewall or security plugin (ModSecurity, Imunify360, Wordfence) probably blocked the request. Allow-list the request or your IP in the firewall, then retry.`
+}
+
+// The site answered, but not WordPress's REST API: `/wp-json/` is not routed at all. A Loopress or
+// core route that is only missing answers a JSON `rest_no_route`.
+function notRestMessage(url: string, answer: string): string {
+  return `${url} answered ${answer}: the WordPress REST API is not served there. ${PLAIN_PERMALINKS_HINT} Run \`lps doctor\` to check the environment.`
+}
+
+const PLAIN_PERMALINKS_HINT =
+  'On a site with Plain permalinks, choose another structure in wp-admin (Settings > Permalinks) and save.'
+
+// The web server's own login page (an .htpasswd in front of a staging site) uses the same
+// `Authorization` header as an Application Password, so no credential can pass both.
+function httpAuthMessage(url: string): string {
+  return `Request blocked (401) on ${url}: the answer is a web page, not a WordPress error, so the web server probably asks for its own password (HTTP authentication) before WordPress runs. Exclude \`/wp-json/\` from it: it uses the same header as the Application Password.`
+}
+
+function isWebPage(body: string | undefined): boolean {
+  return body?.trimStart().startsWith('<') ?? false
 }
 
 const NETWORK_ERROR_HINTS: Record<string, string> = {

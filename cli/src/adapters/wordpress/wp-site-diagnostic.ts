@@ -2,6 +2,7 @@ import got from 'got'
 
 import {withSpinner} from '../../render/spinner.js'
 import {errorMessage, isRecord} from '../../utils/narrow.js'
+import {installUrl} from './install-url.js'
 
 export const REQUEST_TIMEOUT_MS = 10_000
 
@@ -13,12 +14,13 @@ export const REQUEST_TIMEOUT_MS = 10_000
  */
 const MIN_BROWSER_AUTH_MAJOR = 7
 
-export type DiagnosticResult = {ok: false; reason: string} | {ok: true}
+// `wpUrl`: where WordPress itself is installed, see `installUrl`.
+export type DiagnosticResult = {ok: false; reason: string} | {ok: true; wpUrl: string}
 
-type WpIndexResponse = undefined | {authentication?: Record<string, unknown>}
+type WpIndexResponse = undefined | {authentication?: Record<string, unknown>; url?: unknown}
 
 /**
- * Pre-flight checks run before starting the browser authorization flow, so failures
+ * Pre-flight checks run by `lps doctor`, and before the browser authorization flow so that failures
  * (unreachable site, blocked REST API, Application Passwords disabled) surface as an
  * actionable message instead of a confusing timeout once the browser is already open.
  *
@@ -28,14 +30,24 @@ type WpIndexResponse = undefined | {authentication?: Record<string, unknown>}
  * can't be probed for this instead, it sits behind the admin login wall, so an unauthenticated
  * request just gets redirected to wp-login.php and never reaches the check that would say
  * whether the feature is disabled.
+ *
+ * `browserAuth`: also check that WordPress is recent enough for that browser flow, which says
+ * nothing about a site whose credentials are already stored.
  */
-export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult> {
+export async function diagnoseWpSite(siteUrl: string, {browserAuth = true}: {browserAuth?: boolean} = {}): Promise<DiagnosticResult> {
   let index: WpIndexResponse
   try {
     index = await withSpinner(`Checking ${siteUrl}`, () =>
       got.get(`${siteUrl}/wp-json/`, {timeout: {request: REQUEST_TIMEOUT_MS}}).json<WpIndexResponse>(),
     )
   } catch (error) {
+    if (await answersRestRoute(siteUrl)) {
+      return {
+        ok: false,
+        reason: `The WordPress REST API does not answer at ${siteUrl}/wp-json/, only at ${siteUrl}/?rest_route=/. The site may use Plain permalinks (choose another structure in wp-admin, Settings > Permalinks, and save), or something in front of WordPress blocks /wp-json/. (${errorMessage(error)})`,
+      }
+    }
+
     return {
       ok: false,
       reason: `Could not reach the WordPress REST API at ${siteUrl}/wp-json/. The site may be unreachable, or a security plugin may be blocking it. (${errorMessage(error)})`,
@@ -49,7 +61,7 @@ export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult>
     }
   }
 
-  const version = await detectWpVersion(siteUrl)
+  const version = browserAuth ? await detectWpVersion(siteUrl) : undefined
   if (version && Number(version.split('.', 1)[0]) < MIN_BROWSER_AUTH_MAJOR) {
     return {
       ok: false,
@@ -57,7 +69,20 @@ export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult>
     }
   }
 
-  return {ok: true}
+  return {ok: true, wpUrl: installUrl(index, siteUrl)}
+}
+
+// WordPress always answers its REST API at `?rest_route=/`, and at `/wp-json/` only with a
+// permalink structure other than Plain.
+async function answersRestRoute(siteUrl: string): Promise<boolean> {
+  try {
+    const index = await withSpinner(`Checking ${siteUrl}`, () =>
+      got.get(`${siteUrl}/?rest_route=/`, {timeout: {request: REQUEST_TIMEOUT_MS}}).json<unknown>(),
+    )
+    return isRecord(index) && Array.isArray(index.namespaces)
+  } catch {
+    return false
+  }
 }
 
 /**

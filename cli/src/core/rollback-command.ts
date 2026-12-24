@@ -158,7 +158,12 @@ export function resourceRollbackCommand(
         this.warn(message)
       }
 
-      const currentState = await provider.remote(this.wp, warn, dir)
+      // With the snapshot's own items: an option whose file is gone would read as deleted on the site.
+      const ids = Object.keys({...snapshot.beforeState, ...snapshot.afterState})
+      // A snapshot saved before payloads existed: what the files say today stands in.
+      const payload = snapshot.payload ?? (await provider.snapshotPayload?.(dir, ids))
+      const readCurrent = async () => provider.remote(this.wp, warn, dir, ids, payload)
+      const currentState = await readCurrent()
       const force = (flags as {force?: boolean}).force === true
       const plan = planRollback({
         current: currentState,
@@ -199,7 +204,7 @@ export function resourceRollbackCommand(
       // What the rollback deletes: confirmed before any write.
       prompted = (await this.confirmDeletions(plan.deletions, remove)) || prompted
 
-      if (prompted) await this.ensureUnchanged(currentState, () => provider.remote(this.wp, warn, dir))
+      if (prompted) await this.ensureUnchanged(currentState, readCurrent)
 
       this.guardDowngrades(plan.downgrades)
 
@@ -235,7 +240,7 @@ export function resourceRollbackCommand(
 
       const tmpDir = await mkdtemp(join(tmpdir(), `loopress-rollback-${resource}-`))
       try {
-        await materializeSnapshot(resource, stateToRestore, tmpDir)
+        await materializeSnapshot(resource, stateToRestore, tmpDir, payload)
         // tmpDir is positional (the same [PATH] arg every resource push command takes, see e.g.
         // commands/snippet/push.ts's `static args`), not a --path flag. --env/--yes: the
         // production guard and the drift confirmation above already covered what the delegated

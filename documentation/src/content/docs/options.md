@@ -48,7 +48,7 @@ Read the list before adding it: nothing is tracked by default and the guess can 
 
 - **Only tracked options are touched.** `lps option add` starts tracking one, pull and push never see the others. Push creates or updates, it never deletes an option you don't track.
 - **A push is refused when the option changed in between.** Right before writing each option, it reads the option again and compares it with the value the push read when it started (the one saved for `lps option rollback`), and WordPress also refuses the write if the option changes between that read and the write. A settings page saved while the push runs is never overwritten silently: that option fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
-- **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
+- **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback. The snapshot keeps the [`refs`](#options-that-point-to-a-page) of each option, so a page reference is put back as the page's ID. A snapshot saved by an older CLI has none: the rollback then uses the ones in the option's file, so keep that file until the rollback is done.
 
 ### Readonly options
 
@@ -71,7 +71,7 @@ Per-post SEO meta and redirects are content, edited in wp-admin, and are not ver
 
 ### Autoload
 
-`autoload` accepts `on`/`yes`, `off`/`no`, and `auto`, `auto-on`, `auto-off`. The three `auto` spellings are what `lps option add` writes when WordPress chose the autoload itself: on push they leave the decision to WordPress, which may reevaluate it when the value changes, and `lps diff` does not report the site's own choice as drift. Any other string is refused with a 422.
+`autoload` accepts `on`/`yes`, `off`/`no` (the same thing, WordPress before 6.6 stores `yes` and `no`: `lps diff` reads them as equal), and `auto`, `auto-on`, `auto-off`. The three `auto` spellings are what `lps option add` writes when WordPress chose the autoload itself: on push they leave the decision to WordPress, which may reevaluate it when the value changes, and `lps diff` does not report the site's own choice as drift. Any other string is refused with a 422.
 
 ### Options that point to a page
 
