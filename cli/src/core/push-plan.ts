@@ -3,13 +3,19 @@
 // refuse it because the site changed outside Loopress since the baseline (--overwrite accepts).
 // Pure: the caller reads the local files, the site and the baseline, and applies the plan
 // (PushCommand). The production guard is not part of it: it runs before anything is read.
+import {createHash} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 
 import type {ResourceState} from './diff-state.js'
 
+import {isRecord} from '../utils/narrow.js'
+
 // One item of the plan, against the site's current state. `removed` only comes from a push that
 // mirrors the project (the child theme): every other push leaves site-only items alone.
-export type PushChange = {id: string; status: 'changed' | 'created' | 'removed' | 'unchanged'}
+// `site` (a dry run's `changed` items): a fingerprint of the site's current value. The same dry run
+// a moment later gives another one when the site changed in between, which the MCP server checks
+// before it applies a confirmed push.
+export type PushChange = {id: string; site?: string; status: 'changed' | 'created' | 'removed' | 'unchanged'}
 
 export type PushPlanInput = {
   // What this machine last saw of the site (last-seen, or the latest snapshot's after-state).
@@ -54,6 +60,18 @@ export function pushChanges(local: ResourceState, remote: ResourceState, options
   }
 
   return changes.toSorted((a, b) => a.id.localeCompare(b.id))
+}
+
+export function withSiteFingerprints(changes: PushChange[], remote: ResourceState): PushChange[] {
+  return changes.map((change) => (change.status === 'changed' ? {...change, site: fingerprint(remote.get(change.id))} : change))
+}
+
+// Keys sorted: the site does not promise their order.
+function fingerprint(value: unknown): string {
+  const sorted = JSON.stringify(value, (_key, item: unknown) =>
+    isRecord(item) && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => a.localeCompare(b))) : item,
+  ) as string | undefined
+  return createHash('sha256').update(sorted ?? '').digest('hex').slice(0, 16)
 }
 
 // A resource's own reason not to write one item, decided before anything is written: a form the

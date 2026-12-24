@@ -1,8 +1,26 @@
 import {describe, expect, it} from 'vitest'
 
-import {outsideEdits, planPush, pushLogOverwrites, splitUnchanged} from '../../src/core/push-plan.js'
+import {outsideEdits, planPush, pushLogOverwrites, splitUnchanged, withSiteFingerprints} from '../../src/core/push-plan.js'
 
 const state = (entries: Record<string, unknown>) => new Map(Object.entries(entries))
+
+describe('withSiteFingerprints()', () => {
+  const fingerprints = (remote: Record<string, unknown>) => {
+    const local = state({a: 'mine', b: 1, c: 1})
+    return withSiteFingerprints(planPush({local, overwrite: true, remote: state(remote)}).changes, state(remote))
+  }
+
+  it('gives a changed item another fingerprint once the site holds another value, whatever the order of its keys', () => {
+    const before = fingerprints({a: {x: 1, y: [1, 2]}, b: 1})
+    expect(before).toEqual([
+      {id: 'a', site: expect.stringMatching(/^[\da-f]{16}$/u), status: 'changed'},
+      {id: 'b', status: 'unchanged'},
+      {id: 'c', status: 'created'},
+    ])
+    expect(fingerprints({a: {y: [1, 2], x: 1}, b: 1})).toEqual(before)
+    expect(fingerprints({a: {x: 1, y: [2, 1]}, b: 1})).not.toEqual(before)
+  })
+})
 
 describe('planPush()', () => {
   it('sorts each local item into created, changed and unchanged, and leaves site-only items alone', () => {
