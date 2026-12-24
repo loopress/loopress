@@ -23,6 +23,13 @@ CI fails on things a quick local check misses, so a `wordpress-plugin` change ru
 
 `@loopress/coding-standard` and `@loopress/php-attributes` are Composer packages in one fixed group with the plugin: same CalVer version, released together. Their `package.json` only exists for changesets, `release.yml` pushes each new version to the package's own generated repository, which Packagist reads (`scripts/publish-composer-package.mjs`). The attribute classes stay in `wordpress-plugin/src/*/Attribute/`, `php-attributes/src/` links to them. Changing one: name `@loopress/php-attributes` in the changeset too, for its changelog.
 
+To release one group while the other waits, run the "Release PR for one group" workflow (`release-pr.yml`) and merge the PR it opens. Never name packages of both groups in one changeset: changesets then refuses to release one without the other.
+
+A changeset sets the version and the changelog, not what ships: a release publishes all the code on `main`. So `main` stays releasable:
+- A new CLI command built over several PRs has `static hidden = true`, no docs and no changeset until the last PR, which removes `hidden` and adds them. Meanwhile it has a `NOT_EXPOSED` entry (see MCP server parity). If it writes to a site, `run()` also refuses to start unless `LOOPRESS_EXPERIMENTAL` is set.
+- A partial change to an existing command stays on a feature branch until it is complete.
+- A `major` changeset on the CLI means 1.0.0. Before that, a breaking change is a `minor`.
+
 ## Compatibility
 
 Breaking changes to a project's layout or `loopress.json` need no migration, fallback or deprecation path for now: change it and update the docs.
