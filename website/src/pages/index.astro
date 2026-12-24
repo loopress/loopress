@@ -1,14 +1,18 @@
 ---
 // Home. The loop is the logo: the dark C is your repo (Build, Review), the cyan chevron the live
-// site, Ship and Pull back are the two joints between them. Below, what's in Git, what happens
+// site, Ship and Pull back are the two joints between them. Below, the features (one line each, the
+// details are on /features/<slug>), what happens
 // when your code is wrong or the site changed without you, a week of five
 // client sites as tabs (radio inputs + CSS, no JS), one scenario per kind of WordPress project,
 // and the Light / Full toggle. Earlier iterations live under /dev (astro dev only).
 // Every command, flag, path and behaviour shown here was checked in cli/ and the docs.
 import Layout from "@/layouts/Layout.astro";
+import CodeBlock from "@/components/site/CodeBlock.astro";
 import Header from "@/components/site/Header.astro";
 import Editions from "@/components/site/Editions.astro";
 import Footer from "@/components/site/Footer.astro";
+import Rich from "@/components/site/Rich.astro";
+import { failures, features } from "@/components/site/features";
 import cli from "../../../cli/package.json";
 
 export const prerender = true;
@@ -65,23 +69,12 @@ const tree = [
   ["├── acf/", "", ""],
   ["│   └── group_product_delivery.json", "field groups", "light"],
   ["├── menus/  options/  theme/", "configuration", "light"],
-  ["├── cpt/  taxonomies/  meta/  roles/", "post types, taxonomies, meta keys, roles", "light"],
+  ["├── cpt/  taxonomies/  meta/  roles/", "content model, roles", "light"],
   ["├── hooks/", "", ""],
   ["│   └── vat-notice.php", "one class per file", "full"],
-  ["├── routes/  apps/  pages/  patterns/", "code", "full"],
-  ["├── composer.json", "plugins and themes, locked", "full"],
-  ["└── loopress.json", "environments", ""],
-];
-
-const tracked = [
-  ["ACF field groups", "Light"],
-  ["Forms, menus, options", "Light"],
-  ["Custom post types, taxonomies, meta keys, roles", "Light"],
-  ["Block theme styles", "Light"],
-  ["Hooks, REST routes", "Full"],
-  ["Apps, pages, block templates and patterns", "Full"],
-  ["Plugin lockfile", "Full"],
-  ["Composer", "Full"],
+  ["├── routes/  blocks/  apps/  pages/", "code", "full"],
+  ["├── composer.json", "PHP libraries", "full"],
+  ["└── loopress.json", "plugins and themes, pinned", "full"],
 ];
 
 // Each answer is one line and a link, written to be quoted on its own.
@@ -90,19 +83,6 @@ const beforeYouInstall = [
   { q: "Do I need to change hosts or restructure the site?", a: "No: WordPress 6.2+, PHP 8.2+, the REST API, no SSH.", href: "/faq#which-sites-does-it-work-with", link: "Which sites does it work with?" },
   { q: "I already use ACF Local JSON, WP Migrate or Bedrock.", a: "See what each one does, and what Loopress doesn't.", href: "/vs", link: "Compare" },
   { q: "Is it ready?", a: "Alpha: it runs real sites, things still change between releases.", href: "/changelog", link: "Changelog" },
-];
-
-// When your code is wrong: each row maps to the plugin code and its test, listed on docs.loopress.dev/safety/.
-// The limit row stays next to them: never claim more than the rows say.
-// `code` in a string renders as <code>.
-const segments = (text: string) => text.split("`");
-const failures = [
-  ["A PHP syntax error.", "Refused at push, with PHP's own parser, so it works on managed hosts that disable `exec`. Nothing is written."],
-  ["A hook that throws.", "Caught and logged, the other hooks keep running. `lps hook list` and `lps doctor` show the last error."],
-  ["A filter that throws.", "Returns the value it was given, so a bug on `the_content` leaves the post as it was, not blank."],
-  ["A cron job that throws.", "Caught and logged, like a hook."],
-  ["A route handler that throws.", "Answers a clean 500 to that request, the rest of the site is unaffected."],
-  ["A route you forgot to protect.", "Closed by default: only administrators can call it, until you mark it public or write its `permission()`. A permission check that throws denies."],
 ];
 
 // When the site changed without you: the push guard, the production confirmation, the rollback check.
@@ -283,7 +263,7 @@ class Timetable
       ask: "The timetable page is a small Vue app, reviewed like the rest.",
       body: "The REST route file and the app's source sit in the same PR. CI builds the app and diffs the route against staging, so the reviewer sees both halves of the feature.",
       code: `$ npm --prefix apps/timetable run build
-$ lps diff --env staging --only api`,
+$ lps diff --env staging --only route`,
       note: "front and back in one review.",
     },
     {
@@ -424,35 +404,30 @@ $ lps theme pull --env production`,
         </figure>
       </section>
 
-      <!-- Scope: what "in Git" means, concretely -->
-      <section id="scope" class="scope">
+      <!-- Features: one line each, a page each. What "in Git" means, then what you see once it's live. -->
+      <section id="features" class="scope">
         <div class="wrap py-24">
-          <h2 class="max-w-3xl">Everything but the content, in Git.</h2>
-          <p class="mt-5 max-w-2xl text-lg leading-relaxed">
-            Your repo holds how the site is built and behaves: configuration, code and the static
-            pages you write as files. Posts, orders and users stay on the site: a push writes configuration and code only.
-          </p>
           <div class="scope-grid">
+            <div>
+              <h2 class="max-w-3xl">Everything but the content, in Git.</h2>
+              <p class="mt-5 max-w-2xl text-lg leading-relaxed">
+                Your repo holds how the site is built and behaves. Posts, orders, users and media stay on
+                the site: a push writes configuration and code only.
+              </p>
             <pre class="tree"><span class="dim">$ tree client-site</span>{"\n"}client-site/{"\n"}{tree.map(([line, comment, kind]) => (
               <span class="row">{line}{comment && <span class={`cmt ${kind}`}>{"  "}# {comment}</span>}</span>
             ))}</pre>
-            <div>
-              <table class="tracked">
-                <tbody>
-                  {tracked.map(([what, edition]) => (
-                    <tr>
-                      <td>{what}</td>
-                      <td class={`ed ${edition === "Full" ? "ed-full" : "ed-light"}`}>{edition}</td>
-                    </tr>
-                  ))}
-                  <tr class="never">
-                    <td>Posts, orders, users, media</td>
-                    <td class="ed">never</td>
-                  </tr>
-                </tbody>
-              </table>
-              <p class="aside mt-5"><code class="mono">lps diff</code> exits 0 in sync, 1 on drift. that's your CI gate.</p>
             </div>
+            <ul class="feats">
+              {features.map((f) => (
+                <li>
+                  <a href={`/features/${f.slug}`}>
+                    <h3>{f.name} {f.soon && <span class="mono soon">Coming soon</span>}<span class="arrow" aria-hidden="true">→</span></h3>
+                    <p>{f.line}</p>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
@@ -465,15 +440,15 @@ $ lps theme pull --env production`,
             You will push a bug one day. Here is what Loopress does with it, and where it stops.
           </p>
           <dl class="failures">
-            {failures.map(([situation, behavior]) => (
+            {failures.filter((row) => row.home).map(({ what, how }) => (
               <div class="failure">
                 <dt>
                   <svg viewBox="0 0 24 24" class="mark mark-bug" aria-hidden="true"><polygon points={markHex} /><path d="M9 9 L15 15 M15 9 L9 15" /></svg>
-                  {situation}
+                  {what}
                 </dt>
                 <dd>
                   <svg viewBox="0 0 24 24" class="mark mark-ok" aria-hidden="true"><polygon points={markHex} /><path d="M8 12.5 L11 15 L16 9" /></svg>
-                  <span>{segments(behavior).map((part, i) => (i % 2 ? <code class="mono">{part}</code> : part))}</span>
+                  <span><Rich text={how} /></span>
                 </dd>
               </div>
             ))}
@@ -485,7 +460,7 @@ $ lps theme pull --env production`,
               still stop the request. Test on staging first: then <code class="mono">lps push --env production</code> ships the same files from your checkout.
             </p>
           </div>
-          <p class="mt-10"><a href="https://docs.loopress.dev/safety/" class="mono underline">Safe by default, the details →</a></p>
+          <p class="mt-10"><a href="/features/code" class="mono underline">Filters, cron jobs, route handlers: the rest of the list →</a></p>
         </div>
       </section>
 
@@ -496,7 +471,7 @@ $ lps theme pull --env production`,
           {siteChanged.map(([what, how]) => (
             <div>
               <h3>{what}</h3>
-              <p>{segments(how).map((part, i) => (i % 2 ? <code class="mono">{part}</code> : part))}</p>
+              <p><Rich text={how} /></p>
             </div>
           ))}
         </div>
@@ -532,7 +507,7 @@ $ lps theme pull --env production`,
                     <p class="body">{e.body}</p>
                   </div>
                   <div class="side">
-                    <pre>{e.code}</pre>
+                    <CodeBlock code={e.code} />
                     <p class="aside">{e.note}</p>
                     {e.more && <p class="aside"><a href={e.more.href} class="underline">{e.more.label} →</a></p>}
                   </div>
@@ -676,10 +651,16 @@ $ lps theme pull --env production`,
 
   /* Scope */
   .scope { background: var(--navy); color: var(--paper); }
-  .scope .aside { color: var(--cyan); }
-  .scope-grid { margin-top: 3rem; display: grid; gap: 2.5rem; align-items: start; }
+  .scope-grid { display: grid; gap: 2.5rem; align-items: start; }
   @media (min-width: 1024px) { .scope-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
-  .tree { background: oklch(0.17 0.04 255); border-radius: 0.75rem; padding: 1.4rem 1.5rem; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.85; overflow-x: auto; }
+  .tree { margin-top: 2.5rem; background: oklch(0.17 0.04 255); border-radius: 0.75rem; padding: 1.4rem 1.5rem; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.85; overflow-x: auto; }
+  /* Desktop: the tree fills the column, so it ends level with the features list. */
+  @media (min-width: 1024px) {
+    .scope-grid { align-items: stretch; }
+    .scope-grid > div { display: flex; flex-direction: column; }
+    .tree { flex: 1; line-height: 2.6; }
+  }
+  @media (min-width: 1280px) { .tree { font-size: 0.9rem; line-height: 2.35; } }
   .tree .row { display: block; }
   /* Mobile: each comment wraps under its line instead of being clipped. */
   @media (max-width: 639px) {
@@ -690,12 +671,14 @@ $ lps theme pull --env production`,
   .cmt { opacity: 0.55; }
   .cmt.light { color: var(--cyan); opacity: 1; }
   .cmt.full { color: oklch(0.78 0.13 290); opacity: 1; }
-  .tracked { width: 100%; font-size: 1rem; }
-  .tracked td { padding: 0.7rem 0; border-bottom: 1px solid oklch(1 0 0 / 0.14); }
-  .ed { text-align: right; font-family: var(--font-mono); font-size: 0.78rem; }
-  .ed-light { color: var(--cyan); }
-  .ed-full { color: oklch(0.78 0.13 290); }
-  .never td { opacity: 0.6; border-bottom: 0; }
+  .feats li { border-bottom: 1px solid oklch(1 0 0 / 0.14); }
+  .feats li:first-child { border-top: 1px solid oklch(1 0 0 / 0.14); }
+  .feats a { display: block; padding-block: 1.1rem; }
+  .feats h3 { display: flex; align-items: center; gap: 0.75rem; font-size: 1.35rem; }
+  .feats p { margin-top: 0.4rem; font-size: 1rem; line-height: 1.5; opacity: 0.85; }
+  .feats a:hover { color: var(--cyan); }
+  .arrow { margin-left: auto; color: var(--cyan); }
+  .soon { padding: 0.15rem 0.5rem; border-radius: 0.25rem; background: var(--yellow); color: var(--navy); font-size: 0.72rem; font-weight: 500; letter-spacing: 0; }
 
   /* When your code is wrong: a darker navy than the scope section above, so the two dark sections read apart. */
   .safety { background: oklch(0.17 0.04 255); color: var(--paper); }
@@ -758,7 +741,7 @@ $ lps theme pull --env production`,
   .is-pull .stage { background: var(--cyan); color: var(--navy); }
   .timeline h3 { margin-top: 0.75rem; }
   .body { margin-top: 0.75rem; font-size: 1.05rem; line-height: 1.6; max-width: 36rem; }
-  .side pre { background: var(--navy); color: var(--paper); border-radius: 0.75rem; padding: 1.1rem 1.25rem; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.75; overflow-x: auto; }
+  .side :global(pre) { background: var(--navy); color: var(--paper); border-radius: 0.75rem; padding: 1.1rem 1.25rem; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.75; overflow-x: auto; }
   .side .aside { margin-top: 0.9rem; }
   @media (max-width: 639px) {
     .timeline li { padding-left: 2.75rem; padding-bottom: 3rem; }
@@ -766,7 +749,7 @@ $ lps theme pull --env production`,
     .timeline li.is-pull::after { left: 1.9rem; }
     .timeline h3 { font-size: 1.35rem; }
     .body { font-size: 1rem; }
-    .side pre { font-size: 0.72rem; padding: 1rem; }
+    .side :global(pre) { font-size: 0.72rem; padding: 1rem; }
   }
 
   /* Editions */

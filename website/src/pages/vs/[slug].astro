@@ -2,6 +2,7 @@
 // One comparison page per alternative (/vs/bedrock, ...), data in
 // components/site/alternatives.ts. Each page says when the other tool is the better pick, and
 // when to use both: a comparison that only flatters Loopress reads as an ad.
+import CodeBlock from "@/components/site/CodeBlock.astro";
 import DocPage from "@/components/site/DocPage.astro";
 import { alternatives, type Alternative } from "@/components/site/alternatives";
 
@@ -57,7 +58,7 @@ const breadcrumbs = [
         </div>
         <div>
           <p class="mono way">Loopress</p>
-          <pre>{a.task.us}</pre>
+          <CodeBlock code={a.task.us} />
         </div>
       </div>
     </>
@@ -119,7 +120,7 @@ const breadcrumbs = [
   .way { font-size: 0.8rem; margin-bottom: 0.75rem; }
   .ways ol { list-style: decimal; padding-left: 1.25rem; }
   .ways ol li + li { margin-top: 0.5rem; }
-  .ways pre { margin-top: 0; }
+  .ways :global(pre) { margin-top: 0; }
 
   /* Its h2s are first children, so DocPage drops their top margin: the block carries it. */
   .picks { margin-top: 3.5rem; display: grid; gap: 0 3rem; }

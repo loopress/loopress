@@ -3,6 +3,7 @@
 // installed, asking "what does this do with the CLI, and what's Full?". Facts from
 // wordpress-plugin/flavors/light/readme.txt and cli/src/commands/project/config.ts (the Full
 // install is a prompt, declining keeps Light).
+import CodeBlock from "@/components/site/CodeBlock.astro";
 import DocPage from "@/components/site/DocPage.astro";
 import Editions from "@/components/site/Editions.astro";
 
@@ -53,9 +54,9 @@ const breadcrumbs = [
   <p class="aside">no code, by design: light only moves configuration, through the same APIs you use by hand.</p>
 
   <h2>Three commands to start</h2>
-  <pre>$ npm i -g @loopress/cli
+  <CodeBlock code={`$ npm i -g @loopress/cli
 $ lps project config     # authorize in your browser
-$ lps pull               # your site's configuration, as files</pre>
+$ lps pull               # your site's configuration, as files`} />
   <p>
     <code>lps project config</code> will offer to install Loopress Full. Say no and you stay on Light,
     everything above keeps working.
