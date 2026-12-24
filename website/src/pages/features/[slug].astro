@@ -1,5 +1,6 @@
 ---
 // One page per feature (/features/config, ...), data in components/site/features.ts.
+import CodeBlock from "@/components/site/CodeBlock.astro";
 import DocPage from "@/components/site/DocPage.astro";
 import Rich from "@/components/site/Rich.astro";
 import { failures, features, type Feature } from "@/components/site/features";
@@ -63,7 +64,7 @@ const breadcrumbs = [
     <section>
       <h2>{s.title}</h2>
       <p><Rich text={s.body} /></p>
-      {s.code && <pre>{s.code}</pre>}
+      {s.code && <CodeBlock code={s.code} />}
       {s.note && <p class="aside note">{s.note}</p>}
     </section>
   ))}

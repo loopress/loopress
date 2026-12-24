@@ -7,6 +7,7 @@
 // and the Light / Full toggle. Earlier iterations live under /dev (astro dev only).
 // Every command, flag, path and behaviour shown here was checked in cli/ and the docs.
 import Layout from "@/layouts/Layout.astro";
+import CodeBlock from "@/components/site/CodeBlock.astro";
 import Header from "@/components/site/Header.astro";
 import Editions from "@/components/site/Editions.astro";
 import Footer from "@/components/site/Footer.astro";
@@ -504,7 +505,7 @@ $ lps theme pull --env production`,
                     <p class="body">{e.body}</p>
                   </div>
                   <div class="side">
-                    <pre>{e.code}</pre>
+                    <CodeBlock code={e.code} />
                     <p class="aside">{e.note}</p>
                     {e.more && <p class="aside"><a href={e.more.href} class="underline">{e.more.label} →</a></p>}
                   </div>
@@ -731,7 +732,7 @@ $ lps theme pull --env production`,
   .is-pull .stage { background: var(--cyan); color: var(--navy); }
   .timeline h3 { margin-top: 0.75rem; }
   .body { margin-top: 0.75rem; font-size: 1.05rem; line-height: 1.6; max-width: 36rem; }
-  .side pre { background: var(--navy); color: var(--paper); border-radius: 0.75rem; padding: 1.1rem 1.25rem; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.75; overflow-x: auto; }
+  .side :global(pre) { background: var(--navy); color: var(--paper); border-radius: 0.75rem; padding: 1.1rem 1.25rem; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.75; overflow-x: auto; }
   .side .aside { margin-top: 0.9rem; }
   @media (max-width: 639px) {
     .timeline li { padding-left: 2.75rem; padding-bottom: 3rem; }
@@ -739,7 +740,7 @@ $ lps theme pull --env production`,
     .timeline li.is-pull::after { left: 1.9rem; }
     .timeline h3 { font-size: 1.35rem; }
     .body { font-size: 1rem; }
-    .side pre { font-size: 0.72rem; padding: 1rem; }
+    .side :global(pre) { font-size: 0.72rem; padding: 1rem; }
   }
 
   /* Editions */

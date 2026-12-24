@@ -1,0 +1,77 @@
+---
+// Code sample with syntax colors, done at build time by Shiki (Astro's own <Code>): no JS shipped.
+// The host page styles the box (`pre`). It must do it with :global, the <pre> comes from Shiki.
+import { Code } from "astro:components";
+
+type Lang = "terminal" | "php" | "jsonc";
+const { code, lang } = Astro.props as { code: string; lang?: Lang };
+
+// The samples of the site are of three kinds, told apart by how they start.
+const guess = (text: string): Lang => {
+  if (text.startsWith("$ ")) return "terminal";
+  return /^(?:\/\/ .*\.json\n)?[{[]/.test(text) ? "jsonc" : "php";
+};
+
+// The palette of the site as hex, Shiki doesn't read oklch.
+const fg = "#f8f7f1";
+const cyan = "#00c6e8";
+const yellow = "#f9d544";
+const violet = "#b6a8ff";
+const green = "#75df8f";
+const red = "#fa8978";
+const gray = "#8c9aab";
+const theme = {
+  name: "loopress",
+  type: "dark" as const,
+  colors: { "editor.background": "#091b31", "editor.foreground": fg },
+  tokenColors: [
+    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: gray } },
+    { scope: ["string"], settings: { foreground: yellow } },
+    { scope: ["keyword", "storage", "support.type.property-name"], settings: { foreground: cyan } },
+    { scope: ["keyword.operator"], settings: { foreground: fg } },
+    { scope: ["entity.name.type", "entity.name.class", "support.class", "support.attribute"], settings: { foreground: violet } },
+    { scope: ["constant.numeric", "constant.language"], settings: { foreground: green } },
+  ],
+};
+
+// Shiki's terminal grammar misses the first command of a line, so terminal samples are colored here:
+// prompt, command, flags, strings, comments, and the added and removed lines of a `git diff`.
+const terminalLine = (text: string): [string, string][] => {
+  if (/^[+-] /.test(text)) return [[text, text.startsWith("+") ? green : red]];
+  if (text.startsWith("# ")) return [[text, gray]];
+  if (!text.startsWith("$ ")) return [[text, fg]];
+  let command = true; // the next word is a command: after the prompt, && or |
+  const words = text.slice(2).match(/\s+|#\s.*|"[^"]*"|[^\s"]+/g) ?? [];
+  const colored = words.map((word): [string, string] => {
+    if (!word.trim()) return [word, fg];
+    if (word.startsWith("# ")) return [word, gray];
+    if (word === "&&" || word === "|") {
+      command = true;
+      return [word, fg];
+    }
+    if (command) {
+      command = false;
+      return [word, cyan];
+    }
+    if (word.startsWith('"')) return [word, yellow];
+    return [word, word.startsWith("-") ? violet : fg];
+  });
+  return [["$ ", gray], ...colored];
+};
+
+const terminal = {
+  name: "terminal",
+  line(node: { children: unknown[] }, line: number) {
+    node.children = terminalLine(code.split("\n")[line - 1] ?? "").map(([value, color]) => ({
+      type: "element",
+      tagName: "span",
+      properties: { style: `color:${color}` },
+      children: [{ type: "text", value }],
+    }));
+  },
+};
+
+const kind: Lang = lang ?? guess(code);
+---
+
+<Code code={code} lang={kind === "terminal" ? "text" : kind} theme={theme} transformers={kind === "terminal" ? [terminal] : []} />
