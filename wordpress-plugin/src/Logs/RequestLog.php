@@ -235,7 +235,7 @@ final class RequestLog
 
     /**
      * One request's line. `sampleRate` only on a sampled one: each such line stands for
-     * 1 / sampleRate requests. `dbMs` only with SAVEQUERIES, `action` only for admin-ajax.php,
+     * 1 / sampleRate requests. `dbMs` only with every query timed (SAVEQUERIES), `action` only for admin-ajax.php,
      * `route` only for REST, `interrupted` only on code that never returned (exit, timeout, fatal).
      *
      * @param list<string> $reasons
@@ -265,7 +265,7 @@ final class RequestLog
         if (in_array('sample', $reasons, true)) {
             $record['sampleRate'] = $sampleRate;
         }
-        if (Profiler::savesQueries()) {
+        if (Profiler::timedEveryQuery()) {
             $record['dbMs'] = self::round(Profiler::queryTime(0) * 1000.0);
         }
 

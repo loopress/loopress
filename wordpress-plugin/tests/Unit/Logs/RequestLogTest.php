@@ -141,6 +141,27 @@ final class RequestLogTest extends BrainMonkeyTestCase
         self::assertStringContainsString('"reasons":["slow","sample"]', $line);
     }
 
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testNoDatabaseTimeWhenAPluginEmptiedTheTimedQueries(): void
+    {
+        define('SAVEQUERIES', true);
+        define('WP_CONTENT_DIR', '/site/wp-content');
+        define('ABSPATH', '/site/');
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        $GLOBALS['wpdb'] = new class() {
+            public int $num_queries = 2;
+
+            /** @var list<array{string, float, string, float, array<string, mixed>}> */
+            public array $queries = [['SELECT 1', 0.002, 'main', 0.0, []], ['SELECT 2', 0.003, 'main', 0.0, []]];
+        };
+        self::assertSame(5.0, RequestLog::record(12.0, ['slow'], 0.1)['dbMs'] ?? null);
+
+        $GLOBALS['wpdb']->queries = [];
+        self::assertArrayNotHasKey('dbMs', RequestLog::record(12.0, ['slow'], 0.1));
+    }
+
     public function testALineSaysWhetherItIsSlowSampledOrBoth(): void
     {
         self::assertSame(['slow'], RequestLog::reasons(300.0, 200.0, 0.0, 0.5));

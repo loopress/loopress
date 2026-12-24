@@ -283,6 +283,13 @@ final class Profiler
         return $time;
     }
 
+    // False where the total would leave queries out: Query Monitor empties $wpdb->queries for the
+    // visitors it shows nothing to.
+    public static function timedEveryQuery(): bool
+    {
+        return self::savesQueries() && count(self::savedQueries()) >= self::queryCount() - self::$queriesOffset;
+    }
+
     /**
      * $wpdb->queries, which WordPress declares with no default: null until a first query is saved,
      * and a db.php drop-in may never fill it.

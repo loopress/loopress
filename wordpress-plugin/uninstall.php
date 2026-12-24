@@ -39,6 +39,8 @@ $loopress_clear_profiling = static function (): void {
     foreach (['loopress_profile_threshold', 'loopress_profile_sample_rate', 'loopress_profile_automatic_rate', 'loopress_profile_debug_until'] as $loopress_option) {
         delete_option($loopress_option);
     }
+    // Says they exist (src/Shared/AutoloadedOptions.php): without it, a new install creates them again.
+    delete_option('loopress_autoloaded_options');
 };
 
 if (is_multisite()) {

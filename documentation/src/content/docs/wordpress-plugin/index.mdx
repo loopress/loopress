@@ -206,7 +206,19 @@ The value is a number of milliseconds, 0 or more. Anything else turns profiling 
 
 ### What is written, and where
 
-Slow and failed requests go to `wp-content/loopress/logs/profile.php`, sampled ones to `profile-sample.php` (a request that is both is in both), so the sample never pushes the slow ones out. Nothing goes to the database: profiling matters most when the database is the bottleneck. Each file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and is capped: past about 5 MB it becomes `profile.1.php` (or `profile-sample.1.php`) and a new one starts, so all four take about 20 MB at most. If PHP can't rename a full file, it stops writing to it. Requests running at the same time write whole lines, never mixed.
+Slow and failed requests go to `wp-content/loopress/logs/profile.php`, sampled ones to `profile-sample.php` (a request that is both is in both), so the sample never pushes the slow ones out. Nothing goes to the database: profiling matters most when the database is the bottleneck. Each file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and is capped: past about 5 MB it becomes `profile.1.php` (or `profile-sample.1.php`) and a new one starts, so all four take about 20 MB at most. If PHP can't rename a full file, it stops writing to it. Requests running at the same time write whole lines, never mixed. Uninstalling the plugin deletes the files and the settings.
+
+The first line only protects the files where the server runs PHP. If yours serves `.php` files under `wp-content` as plain text, anyone can read these logs (URLs, routes, timings). Open `https://example.com/wp-content/loopress/logs/profile-sample.php`: the page must be empty or refused. If you see the log, deny the folder. The **Performance** and **Logs** tabs still work.
+
+```nginx
+# nginx
+location ^~ /wp-content/loopress/logs/ { deny all; }
+```
+
+```apache
+# Apache: wp-content/loopress/logs/.htaccess
+Require all denied
+```
 
 The files are [JSON Lines](https://jsonlines.org/): one JSON object per request, after the guard line. `tail -n +2 profile.php | jq` reads it as is. Each line says why it was written (`reasons`), then the costliest code first (`code`):
 
@@ -216,7 +228,7 @@ The files are [JSON Lines](https://jsonlines.org/): one JSON object per request,
 
 `route` is the REST route as registered, so `/items/12` and `/items/13` count as one endpoint. `selfMs` and `selfQueries` leave out the code a piece of code triggers itself. `interrupted` marks code that never returned: it called `exit` (normal for a route that streams a file), ran out of time or memory, or hit a fatal error.
 
-`kind` is `rest`, `page`, `ajax` (with the `action` of `admin-ajax.php`) or `cron`. `sampleRate` is only on sampled lines, `dbMs` only in debug mode. `sql` lists up to five queries that ran more than once in the request, with every value replaced by `?`, so no email or token is written. `http.hosts` says which servers were called, never the full URL. The query string of `uri` is dropped: it can carry search terms or tokens. Its path is written as is: a route that takes a token or an email in its path (`/items/<token>`) writes it to the log, so prefer a query string or the request body for those.
+`kind` is `rest`, `page`, `ajax` (with the `action` of `admin-ajax.php`) or `cron`. `sampleRate` is only on sampled lines, `dbMs` only in debug mode, when every query was timed (Query Monitor drops the timings of visitors). `sql` lists up to five queries that ran more than once in the request, with every value replaced by `?`, so no email or token is written. `http.hosts` says which servers were called, never the full URL. The query string of `uri` is dropped: it can carry search terms or tokens. Its path is written as is: a route that takes a token or an email in its path (`/items/<token>`) writes it to the log, so prefer a query string or the request body for those.
 
 Besides time and SQL queries, a line has the response status, the peak memory and the outgoing HTTP calls (count and total time): a slow external API shows there, not in the queries. The request's total minus the Loopress lines is the time spent outside the code Loopress times: WordPress, the theme and the other plugins. What WordPress or a plugin does when your route calls it counts in your route. Time spent before PHP starts, such as waiting for a free PHP worker on a busy server, is not in the log.
 
