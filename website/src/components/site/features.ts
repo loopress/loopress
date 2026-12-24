@@ -123,7 +123,7 @@ pulled or pushed, this push would overwrite: header-menu.`,
       },
       {
         title: "Undo a push",
-        body: "Each push saves what it is about to replace, on your machine and on the site. So you can roll back from another laptop or from CI. Before restoring, the rollback checks whether the site changed again since.",
+        body: "Each push saves what it is about to replace, on your machine and on the site. So you can roll back from another laptop or from CI, except for app builds, kept on your machine only. Before restoring, the rollback checks whether the site changed again since.",
         code: `$ lps hook rollback --env production --list
 $ lps hook rollback --env production`,
       },
@@ -158,6 +158,7 @@ jobs:
       "Rolling back configuration restores what the push changed, but keeps what it created, such as a new post type: deleting it could hide content. The CLI lists what stays.",
       "A push is not atomic. If it fails halfway, what was already written stays, and the CLI tells you what and how to undo it.",
       "A snapshot is not a backup. It holds what one push replaced, never posts, orders or uploads, and the site keeps the last 10 per resource.",
+      "The snapshot of an app build stays on the machine that pushed it. From another laptop or a fresh CI job, check out the previous commit and push again.",
       "A push doesn't empty your page cache: do it from the cache plugin or your host.",
     ],
     faq: [
@@ -418,7 +419,11 @@ $ lps option push --env staging`,
       {
         title: "A hook is a method",
         body: "The attribute says which action or filter it runs on. No `add_filter` call to keep in sync.",
-        code: `// hooks/vat-notice.php
+        code: `<?php
+// hooks/vat-notice.php
+
+declare(strict_types=1);
+
 use Loopress\\Hooks\\Attribute\\Filter;
 
 class VatNotice
@@ -433,7 +438,11 @@ class VatNotice
       {
         title: "A route is a file",
         body: "The file path is the URL, the method name is the HTTP verb. Only administrators can call it until you open it.",
-        code: `// routes/hello-world.php
+        code: `<?php
+// routes/hello-world.php
+
+declare(strict_types=1);
+
 class HelloWorld
 {
     public function get(): array
@@ -637,7 +646,7 @@ $ lps plugin audit`,
       },
       {
         title: "Errors a visitor never reports",
-        body: "When a hook throws, Loopress catches it and the page still answers 200. The error will be listed anyway, with its type, its file and the line in your repo.",
+        body: "When a hook throws, Loopress catches it and the page still answers 200. The error will be logged anyway, with its type, its file and the line in your repo, at most once a minute per file if the request is otherwise fine.",
       },
       {
         title: "Repeated queries, slow APIs",

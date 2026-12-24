@@ -42,7 +42,7 @@ const terminalLine = (text: string): [string, string][] => {
   if (text.startsWith("# ")) return [[text, gray]];
   if (!text.startsWith("$ ")) return [[text, fg]];
   let command = true; // the next word is a command: after the prompt, && or |
-  const words = text.slice(2).match(/\s+|#\s.*|"[^"]*"|[^\s"]+/g) ?? [];
+  const words = text.slice(2).match(/\s+|#\s.*|"[^"]*"|[^\s"]+|"/g) ?? [];
   const colored = words.map((word): [string, string] => {
     if (!word.trim()) return [word, fg];
     if (word.startsWith("# ")) return [word, gray];
