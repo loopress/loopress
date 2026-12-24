@@ -115,6 +115,24 @@ final class RequestLogTest extends BrainMonkeyTestCase
         rmdir($dir);
     }
 
+    // The request that saves Off booted with profiling on: it must not write its own line.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testNothingIsWrittenOnceTheThresholdIsOff(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-content-' . bin2hex(random_bytes(4));
+        define('WP_CONTENT_DIR', $dir);
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        // A sample rate of 1: only the threshold can stop the line.
+        Functions\when('get_option')->alias(static fn(string $name): mixed => $name === RequestLog::THRESHOLD_OPTION ? RequestLog::OFF : 1);
+        Functions\when('wp_json_encode')->alias(static fn(mixed $data, int $flags = 0): string|false => json_encode($data, $flags));
+
+        RequestLog::logRequest();
+
+        self::assertDirectoryDoesNotExist($dir);
+    }
+
     public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
     {
         Functions\when('wp_doing_cron')->justReturn(false);

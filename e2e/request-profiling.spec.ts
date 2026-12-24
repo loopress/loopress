@@ -68,14 +68,16 @@ test('a slow request is logged with no wp-config.php change, and nothing once se
   const push = await runCli(['route', 'push'])
   expect(push.exitCode, push.stderr).toBe(0)
 
-  const url = `${wp.url}/wp-json/loopress-api/v1/${slug}`
+  const route = `/loopress-api/v1/${slug}`
+  const url = `${wp.url}/wp-json${route}`
+  // Exact counts below: the automatic rate may already be under 100% on a site that has run before.
+  expect((await restPut(request, wp, 'loopress/v1/logs/sample-rate', {sampleRate: 1})).status()).toBe(200)
   const counts = async () => {
-    const [slow, sampled] = [await logs(request, wp, 'profile'), await logs(request, wp, 'sample')]
-    return [slow, sampled].map(({lines}) => lines.filter((line) => line.includes(slug)).length)
+    const found = [await routeLines(request, wp, 'profile', route), await routeLines(request, wp, 'sample', route)]
+    return found.map((lines) => lines.length)
   }
 
   expect((await request.get(url)).status()).toBe(200)
-  // The automatic sample starts with every request.
   await expect.poll(counts).toEqual([1, 1])
 
   await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#settings`)
@@ -124,6 +126,7 @@ test('Server-Timing is sent to an administrator, never to a visitor', async ({re
 })
 
 test('a sampled request shows up in the Performance and Logs tabs', async ({page, request, wp}) => {
+  test.skip((await threshold(request, wp)).threshold === 'off', 'LOOPRESS_PROFILE turns profiling off, see e2e/README.md')
   await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#performance`)
   await page.getByRole('button', {name: 'Sampled requests'}).click()
   await page.getByRole('combobox', {name: 'Sampled requests'}).selectOption('1')
@@ -151,6 +154,7 @@ test('a sampled request shows up in the Performance and Logs tabs', async ({page
 })
 
 test('debug mode times the queries until it is turned off', async ({page, request, wp}) => {
+  test.skip((await threshold(request, wp)).threshold === 'off', 'LOOPRESS_PROFILE turns profiling off, see e2e/README.md')
   await restPut(request, wp, 'loopress/v1/logs/sample-rate', {sampleRate: 1})
   await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#performance`)
   const toggle = page.getByRole('checkbox', {name: 'Debug mode'})

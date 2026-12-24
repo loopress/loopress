@@ -59,6 +59,33 @@ final class ProfileLogTest extends BrainMonkeyTestCase
         rmdir($dir);
     }
 
+    public function testAnUnreadableFullLogStillRotates(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir . '/profile-sample.php';
+        file_put_contents($path, str_repeat('x', ProfileLog::MAX_LOG_BYTES));
+        chmod($path, 0o200);
+        if (is_readable($path)) {
+            unlink($path);
+            rmdir($dir);
+            self::markTestSkipped('This user reads every file (root).');
+        }
+        $rotations = 0;
+
+        // PHPUnit fails on the warning an unsilenced read raises.
+        ProfileLog::append($path, 'after rotation', static function () use (&$rotations): void {
+            $rotations++;
+        });
+
+        self::assertSame(0, $rotations);
+        self::assertSame(ProfileLog::LOG_GUARD . "after rotation\n", file_get_contents($path));
+        unlink($path);
+        unlink($dir . '/profile-sample.1.php');
+        unlink($dir . '/profile-sample.lock');
+        rmdir($dir);
+    }
+
     // Real processes that all saw the log full: only the one that rotates reports it.
     public function testRequestsRotatingAtOnceReportOneRotation(): void
     {

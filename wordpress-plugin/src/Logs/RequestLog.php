@@ -137,14 +137,16 @@ final class RequestLog
     /** @psalm-api a WordPress action callback */
     public static function logRequest(): void
     {
-        if (self::$logged) {
+        // Off can be saved by this very request, after boot() registered the callback.
+        $threshold = self::thresholdMs();
+        if (self::$logged || $threshold === null) {
             return;
         }
         self::$logged = true;
 
         $elapsed    = Profiler::elapsedMs();
         $sampleRate = self::sampleRate();
-        $reasons    = self::reasons($elapsed, self::thresholdMs() ?? INF, $sampleRate, random_int(0, 999_999) / 1_000_000);
+        $reasons    = self::reasons($elapsed, $threshold, $sampleRate, random_int(0, 999_999) / 1_000_000);
         if ($reasons === []) {
             return;
         }

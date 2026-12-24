@@ -107,7 +107,7 @@ final class ProfileLog
     private static function firstLineTime(string $path): ?int
     {
         // Far more than one line: a record caps its lists.
-        $start  = (string) file_get_contents($path, false, null, strlen(self::LOG_GUARD), 65536); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- the start of a local file on shutdown, where WP_Filesystem is not set up
+        $start  = (string) @file_get_contents($path, false, null, strlen(self::LOG_GUARD), 65536); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.PHP.NoSilencedErrors.Discouraged -- the start of a local file on shutdown, where WP_Filesystem is not set up; unreadable only skips the rate adjustment
         $record = json_decode(explode("\n", $start, 2)[0], true);
         $time   = is_array($record) && is_string($record['time'] ?? null) ? strtotime($record['time']) : false;
 
