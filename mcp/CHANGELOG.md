@@ -1,5 +1,37 @@
 # @loopress/mcp
 
+## 0.41.1
+
+### Patch Changes
+
+- 64e5358: A push, rm or rollback tool call that fails partway now keeps what the command wrote in the project, its rollback point under `.loopress/` included. Before, the items it had already written to the site could not be rolled back from the project. When a file cannot be copied back because the project changed meanwhile, the project's files are left as they are, the old name of a renamed file included, and the result names the folder that still holds the command's output (`writebackSnapshot`).
+- b7ebc41: The pull tools (`pull`, `option_pull`, `acf_pull`, `app_pull`, `theme_pull`, `plugin_pull`, `composer_pull` and the other `_pull` tools) now refuse a `path`, or a `rootDir` or resource directory in `loopress.json`, that resolves outside the working directory (symlinks followed), and a symlink pointing outside among the files they write. The pull of one resource only checks what that resource writes. Run such a pull with `lps`.
+- Updated dependencies [64e5358]
+- Updated dependencies [bf995fa]
+- Updated dependencies [bf995fa]
+- Updated dependencies [7f1a276]
+- Updated dependencies [7301bb7]
+- Updated dependencies [7301bb7]
+- Updated dependencies [9aa31a3]
+- Updated dependencies [1582e99]
+- Updated dependencies [bf995fa]
+- Updated dependencies [1582e99]
+- Updated dependencies [7301bb7]
+- Updated dependencies [1582e99]
+- Updated dependencies [7301bb7]
+- Updated dependencies [c7b7abb]
+- Updated dependencies [7301bb7]
+- Updated dependencies [bf995fa]
+- Updated dependencies [64e5358]
+- Updated dependencies [64e5358]
+- Updated dependencies [7301bb7]
+- Updated dependencies [0036f46]
+- Updated dependencies [7301bb7]
+- Updated dependencies [9aa31a3]
+- Updated dependencies [7301bb7]
+- Updated dependencies [64e5358]
+  - @loopress/cli@0.41.1
+
 ## 0.41.0
 
 ### Minor Changes
