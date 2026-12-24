@@ -18,27 +18,31 @@ export async function bootstrapLoopressFull(wp: WpClient, siteUrl: string, log: 
   const zipPath = await downloadLatestFullZip()
 
   log('Creating a temporary admin account to install it...')
-  const admin = await createTempAdmin(wp)
 
   // The temp account is a real administrator; it must never outlive this function, including
-  // when the process is interrupted mid-install (Ctrl-C, or a hung/killed headless browser).
-  // removeTempAdmin() memoises a single deletion so the normal path and either signal handler
-  // all await the same in-flight promise instead of racing or deleting twice.
+  // when the process is interrupted (Ctrl-C, or a hung/killed headless browser), from the request
+  // that creates it on: the site finishes that request even when the CLI is gone.
+  // removeTempAdmin() waits for the creation and memoises a single deletion, so the normal path
+  // and either signal handler all await the same in-flight promise instead of racing or deleting
+  // twice.
+  let creation: Promise<TempAdmin> | undefined
   let cleanupPromise: Promise<void> | undefined
   const removeTempAdmin = async (): Promise<void> => {
-    cleanupPromise ??= deleteTempAdmin(wp, admin)
+    cleanupPromise ??= Promise.resolve(creation).then(async (admin) => {
+      if (admin) await deleteTempAdmin(wp, admin)
+    })
     return cleanupPromise
   }
 
+  const interruption = {received: false}
   const onSignal = (signal: NodeJS.Signals): void => {
+    interruption.received = true
     // Finish (or start) the deletion, surface a manual-removal hint if it fails since the normal
     // error path below won't run, then re-raise the signal with our handler gone so Node's
     // default termination runs with the right exit code.
     removeTempAdmin()
       .catch((error: unknown) => {
-        log(
-          `Could not remove the temporary admin account "${admin.username}"; remove it manually in wp-admin. (${errorMessage(error)})`,
-        )
+        log(`Could not make sure the temporary admin account is gone, run \`lps doctor\` to check. (${errorMessage(error)})`)
       })
       .finally(() => {
         process.removeListener('SIGINT', onSignal)
@@ -49,6 +53,24 @@ export async function bootstrapLoopressFull(wp: WpClient, siteUrl: string, log: 
 
   process.once('SIGINT', onSignal)
   process.once('SIGTERM', onSignal)
+
+  let admin: TempAdmin
+  try {
+    creation = createTempAdmin(wp)
+    admin = await creation
+  } catch (error) {
+    process.removeListener('SIGINT', onSignal)
+    process.removeListener('SIGTERM', onSignal)
+    throw error
+  }
+
+  // Interrupted during the creation: the account is being removed, never log in with it. Never
+  // settles, the signal handler ends the process once the removal is done.
+  if (interruption.received) {
+    return new Promise<never>(() => {
+      // Left pending on purpose.
+    })
+  }
 
   let installError: unknown
   let cleanupError: unknown

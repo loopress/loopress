@@ -98,6 +98,17 @@ describe('createTempAdmin / deleteTempAdmin', () => {
     )
   })
 
+  it('throws, naming the account, when the caller cannot be looked up before the deletion', async () => {
+    const wp = await serve((_req, res) => {
+      res.writeHead(401)
+      res.end('{}')
+    })
+
+    await expect(deleteTempAdmin(wp, {id: 7, username: 'lps-temp-abc'})).rejects.toThrow(
+      /lps-temp-abc.*id 7/u,
+    )
+  })
+
   it('throws, naming the account, when the account still exists after deletion', async () => {
     const wp = await serve((req, res) => {
       if (req.url === '/wp-json/wp/v2/users/me') {

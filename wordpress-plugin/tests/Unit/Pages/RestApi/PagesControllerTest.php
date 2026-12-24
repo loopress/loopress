@@ -615,4 +615,22 @@ class PagesControllerTest extends BrainMonkeyTestCase
         $this->assertSame(5, self::at($this->writes[0]['postarr'], 'ID'));
         $this->assertSame('<p>back</p>', self::at($this->writes[0]['postarr'], 'meta_input', ManagedPage::HTML_META));
     }
+
+    public function test_slug_pattern_refuses_a_final_line_break(): void
+    {
+        $routes = [];
+        Functions\when('register_rest_route')->alias(
+            static function (string $restNamespace, string $route, array $args) use (&$routes): bool {
+                $routes[$route] = $args;
+
+                return true;
+            },
+        );
+
+        $this->controller->register_routes();
+        $pattern = self::stringAt($routes, '/pages', 1, 'args', 'slug', 'pattern');
+
+        $this->assertSame(1, preg_match("#{$pattern}#u", 'about-us'));
+        $this->assertSame(0, preg_match("#{$pattern}#u", "about-us\n"));
+    }
 }

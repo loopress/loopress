@@ -72,6 +72,7 @@ export function assertSecureSiteUrl(siteUrl: string, environment: undefined | {n
  */
 export class WpClient {
   private readonly client: Got
+  private readonly secrets: string[]
   private readonly siteUrl: string
 
   constructor(
@@ -81,8 +82,13 @@ export class WpClient {
   ) {
     assertSecureSiteUrl(siteUrl, environment)
     this.siteUrl = siteUrl
+    const basic = Buffer.from(token).toString('base64')
+    const password = token.slice(token.indexOf(':') + 1)
+    // An Application Password has 24 characters, but a Basic Auth plugin accepts the account's own.
+    // Under 8 characters, blanking the password alone would blank ordinary words.
+    this.secrets = [basic, token, ...(password.length >= 8 ? [password] : [])].filter((secret) => secret !== '')
     this.client = got.extend({
-      headers: {Authorization: `Basic ${Buffer.from(token).toString('base64')}`},
+      headers: {Authorization: `Basic ${basic}`},
       prefixUrl: `${siteUrl}/wp-json`,
       timeout: {request: REQUEST_TIMEOUT_MS},
     })
@@ -127,6 +133,24 @@ export class WpClient {
     return this.request<T>('put', path, json, options)
   }
 
+  // An error quotes the site's answer, and a debug page can echo the request's own headers: this
+  // text goes to the terminal, to CI logs and to a crash report.
+  private redact(message: string): string {
+    let text = message
+    for (const secret of this.secrets) text = text.replaceAll(secret, '[REDACTED]')
+    return text
+  }
+
+  // Each decoded string of a JSON body, not its raw text: PHP escapes `/` as `\/`, so a secret
+  // does not always read the same before decoding.
+  private redactBody(body: string): string {
+    try {
+      return JSON.stringify(JSON.parse(body, (_key, value: unknown) => (typeof value === 'string' ? this.redact(value) : value)))
+    } catch {
+      return this.redact(body)
+    }
+  }
+
   private async request<T>(
     method: HttpMethod,
     path: string,
@@ -142,7 +166,7 @@ export class WpClient {
       const refusal = wpErrorInSuccess(body)
       if (refusal !== undefined) {
         throw new WpErrorBodyError(
-          `Request failed on ${this.siteUrl}/wp-json/${path}: the site answered ${response.statusCode} with an error: ${refusal.message}`,
+          this.redact(`Request failed on ${this.siteUrl}/wp-json/${path}: the site answered ${response.statusCode} with an error: ${refusal.message}`),
           {status: refusal.status},
         )
       }
@@ -150,7 +174,17 @@ export class WpClient {
       return body
     } catch (error) {
       if (error instanceof WpErrorBodyError) throw error
-      throw new Error(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs), {cause: error})
+      // A JSON.parse error quotes a piece of the answer, maybe a cut credential `redact` cannot
+      // recognise: neither its message nor the error itself is kept.
+      if (error instanceof SyntaxError) {
+        // eslint-disable-next-line preserve-caught-error -- the cause is what would leak
+        throw new Error(`Request to ${this.siteUrl}/wp-json/${path} failed: the site's answer is not valid JSON.`)
+      }
+
+      // Callers also read the answer off `cause` and print parts of it (a 422's `error`).
+      const response = isRecord(error) ? error.response : undefined
+      if (isRecord(response) && typeof response.body === 'string') response.body = this.redactBody(response.body)
+      throw new Error(this.redact(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs)), {cause: error})
     }
   }
 }

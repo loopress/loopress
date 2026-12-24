@@ -16,6 +16,7 @@ import {
   isLocalHost,
   isNotFoundError,
   isTimeoutError,
+  unprocessableReason,
   WpClient,
 } from '../../../src/adapters/wordpress/wp-client.js'
 
@@ -191,6 +192,63 @@ describe('WpClient', () => {
     await expect(client.post('loopress/v1/composer/sync', {}, {timeoutMs: 100})).rejects.toThrow(
       /timed out after 0\.1s/u,
     )
+  })
+
+  it.each([500, 200])('never repeats its own credentials when the site echoes them in an error (%i)', async (status) => {
+    const {siteUrl} = await serve((req, res) => {
+      const header = req.headers.authorization ?? ''
+      const echo = `${header} ${Buffer.from(header.slice(6), 'base64').toString()} pw=abcd1234abcd1234abcd1234`
+      res.writeHead(status, {'Content-Type': 'application/json'})
+      res.end(JSON.stringify({code: 'debug', data: {status: 500}, message: `debug: ${echo}`}))
+    })
+    const client = new WpClient(siteUrl, 'admin:abcd1234abcd1234abcd1234', {name: 'local', type: 'local'})
+
+    const error = (await client.get('loopress/v1/options').catch((error_: unknown) => error_)) as Error
+
+    expect(error.message).toContain('debug: Basic [REDACTED] [REDACTED] pw=[REDACTED]')
+    expect(error.message).not.toContain('abcd1234')
+    expect(error.message).not.toContain(Buffer.from('admin:abcd1234abcd1234abcd1234').toString('base64'))
+  })
+
+  it('redacts its credentials from the reason of a 422 too', async () => {
+    const {siteUrl} = await serve((_req, res) => {
+      res.writeHead(422, {'Content-Type': 'application/json'})
+      res.end(JSON.stringify({error: 'bad reference, pw=abcd1234abcd1234abcd1234'}))
+    })
+    const client = new WpClient(siteUrl, 'admin:abcd1234abcd1234abcd1234', {name: 'local', type: 'local'})
+
+    const error = await client.get('loopress/v1/options/blogname').catch((error_: unknown) => error_)
+
+    expect(unprocessableReason(error)).toBe('bad reference, pw=[REDACTED]')
+  })
+
+  it.each([
+    ['a JSON-escaped password', 'abcd1234abcd1234abcd1234', String.raw`{"error":"pw=\u0061bcd1234abcd1234abcd1234"}`],
+    ['a slash escaped by PHP', 'abcd/1234/abcd', String.raw`{"error":"pw=abcd\/1234\/abcd"}`],
+    ['a short account password', 'Tr0ub4d0', '{"error":"pw=Tr0ub4d0"}'],
+  ])('redacts %s from the reason of a 422', async (_case, password, body) => {
+    const {siteUrl} = await serve((_req, res) => {
+      res.writeHead(422, {'Content-Type': 'application/json'})
+      res.end(body)
+    })
+    const client = new WpClient(siteUrl, `admin:${password}`, {name: 'local', type: 'local'})
+
+    const error = await client.get('loopress/v1/options/blogname').catch((error_: unknown) => error_)
+
+    expect(unprocessableReason(error)).toBe('pw=[REDACTED]')
+  })
+
+  it('never quotes an answer that is not JSON, in the message or in a cause', async () => {
+    const {siteUrl} = await serve((_req, res) => {
+      res.writeHead(200)
+      res.end('abcd1234abcd1234abcd1234')
+    })
+    const client = new WpClient(siteUrl, 'admin:abcd1234abcd1234abcd1234', {name: 'local', type: 'local'})
+
+    const error = (await client.get('loopress/v1/options').catch((error_: unknown) => error_)) as Error
+
+    expect(error.message).toBe(`Request to ${siteUrl}/wp-json/loopress/v1/options failed: the site's answer is not valid JSON.`)
+    expect(error.cause).toBeUndefined()
   })
 
   it('maps a 401 to a friendly credentials error', async () => {

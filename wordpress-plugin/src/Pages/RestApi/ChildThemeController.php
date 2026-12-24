@@ -48,16 +48,17 @@ final class ChildThemeController
     // can't tell the entries Loopress wrote from the parent's ones it copies in (see themeJson()).
     public const string MANIFEST = 'loopress-manifest.json';
 
+    // These patterns end with (?![\s\S]): $ also matches before a final line break, and \z is unknown to JSON Schema clients.
     // Mirrored in cli/src/utils/template-format.ts. sanitize_key()'s charset, not a page slug's:
     // the template hierarchy embeds post type and taxonomy slugs as is (taxonomy-download_tag).
-    private const string SLUG_PATTERN = '^[a-z0-9_-]+$';
+    private const string SLUG_PATTERN = '^[a-z0-9_-]+(?![\s\S])';
 
     // register_block_type()'s own rule. Also what keeps a block style file inside blocks/.
-    public const string BLOCK_NAME_PATTERN = '^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$';
+    public const string BLOCK_NAME_PATTERN = '^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*(?![\s\S])';
 
     // Fonts and images a url() of the CSS points at (cli/src/utils/theme-css.ts), never a script
     // or PHP: these files are served from the theme directory. No leading dot, so never "..".
-    public const string ASSET_PATH_PATTERN = '^assets/[A-Za-z0-9_-][A-Za-z0-9._-]*\\.(avif|eot|gif|jpe?g|otf|png|svg|ttf|webp|woff2?)$';
+    public const string ASSET_PATH_PATTERN = '^assets/[A-Za-z0-9_-][A-Za-z0-9._-]*\\.(avif|eot|gif|jpe?g|otf|png|svg|ttf|webp|woff2?)(?![\s\S])';
 
     private const string SIZE_FILTER_SUBJECT = 'templates';
 

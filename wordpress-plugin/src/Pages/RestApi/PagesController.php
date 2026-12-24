@@ -28,7 +28,7 @@ final class PagesController
     // wp_insert_post() runs post_name through sanitize_title(), which trims leading/trailing
     // hyphens and collapses repeated ones, so "-about" or "a--b" would be stored under another
     // slug than the file's and break the file/page identity.
-    private const string SLUG_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
+    private const string SLUG_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*(?![\s\S])';
 
     // pages/home.html is the site's front page, not a /home/ page: once published, pushing it
     // points Settings > Reading at it, replacing whatever was there (the file is the source).

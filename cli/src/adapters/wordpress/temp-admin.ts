@@ -47,9 +47,8 @@ export async function createTempAdmin(wp: WpClient): Promise<TempAdmin> {
  * target site, discoverable only by someone reading logs closely.
  */
 export async function deleteTempAdmin(wp: WpClient, admin: Pick<TempAdmin, 'id' | 'username'>): Promise<void> {
-  const me = await wp.get<WpUser>('wp/v2/users/me')
-
   try {
+    const me = await wp.get<WpUser>('wp/v2/users/me')
     await wp.delete(`wp/v2/users/${admin.id}?reassign=${me.id}&force=true`)
   } catch (error) {
     throw new Error(
