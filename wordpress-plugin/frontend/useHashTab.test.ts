@@ -42,6 +42,15 @@ describe('useHashTab', () => {
         expect(result.current.activeTab).toBe('b');
     });
 
+    test('goes back to the fallback tab when Back removes the hash', () => {
+        window.location.hash = '#b';
+        const { result } = renderHook(() => useHashTab(['a', 'b'], 'a'));
+
+        act(() => setHash(''));
+
+        expect(result.current.activeTab).toBe('a');
+    });
+
     test('ignores a hashchange to a tab name this hook does not know about', () => {
         const { result } = renderHook(() => useHashTab(['a', 'b'], 'a'));
 
