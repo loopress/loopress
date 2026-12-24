@@ -1,10 +1,13 @@
 import { describe, expect, test, beforeEach, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const apiFetchMock = vi.hoisted(() => vi.fn());
 
 vi.mock('./api', async (importOriginal) => {
     const actual = await importOriginal<typeof import('./api')>();
-    return { ...actual, apiFetch: vi.fn().mockResolvedValue({ entries: [], resources: [] }) };
+    return { ...actual, apiFetch: apiFetchMock };
 });
 
 function renderApp() {
@@ -36,6 +39,8 @@ function renderApp() {
 describe('LightApp', () => {
     beforeEach(() => {
         vi.resetModules();
+        apiFetchMock.mockReset().mockResolvedValue({ entries: [], resources: [] });
+        window.location.hash = '';
     });
 
     test('renders the Loopress heading with the edition, version and environment', async () => {
@@ -60,6 +65,21 @@ describe('LightApp', () => {
 
         expect(await screen.findByText('Connect your repository')).toBeInTheDocument();
         expect(screen.getByText(/lps project config/, { selector: 'pre' })).toBeInTheDocument();
+    });
+
+    test('the Overview says which declarations were skipped, the Config tab lists them', async () => {
+        apiFetchMock.mockImplementation(async (path: string) => {
+            if (path === '/pushes') return { entries: [], resources: [] };
+            return path === '/registered-roles' ? [{ slug: 'reviewer', name: 'Reviewer', source: 'theme', conflict: true }] : [];
+        });
+        await renderApp();
+
+        expect(await screen.findByText(/^Role reviewer: already registered/)).toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('link', { name: 'Config' }));
+
+        expect(await screen.findByRole('heading', { name: 'Roles' })).toBeInTheDocument();
+        expect(screen.queryByText('Connect your repository')).toBeNull();
     });
 
     test('the intro names what the Config tab lists, and links options to the docs', async () => {
