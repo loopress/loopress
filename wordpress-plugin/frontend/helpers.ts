@@ -23,6 +23,12 @@ export function timeAgo(iso: string, now = Date.now(), scheduled = false): strin
     return scheduled && seconds > 0 ? 'in less than a minute' : 'just now';
 }
 
+// The badge of the menu and the admin bar counts the questions left to answer
+// (assets/notifications.js): tells it to count again after an answer changed.
+export function refreshBadge(): void {
+    window.dispatchEvent(new Event('loopress:notifications-changed'));
+}
+
 // A list from the network, or an empty one when the answer has another shape: one malformed
 // endpoint must not crash the whole panel.
 export function asList<T>(data: T[] | undefined): T[] {

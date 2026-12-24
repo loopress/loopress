@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, ToggleControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
+import { refreshBadge } from '../helpers';
 import type { UsageStatsConsent } from '../types';
 import { ErrorNotice } from '../ui';
 import { USAGE_STATS_CONTENTS } from './consent';
@@ -19,7 +20,10 @@ export function UsageStatsSettings() {
             method: 'PUT',
             body: JSON.stringify({ enabled }),
         }),
-        onSuccess: (consent) => queryClient.setQueryData(['usage-stats-consent'], consent),
+        onSuccess: (consent) => {
+            queryClient.setQueryData(['usage-stats-consent'], consent);
+            refreshBadge();
+        },
     });
 
     return (

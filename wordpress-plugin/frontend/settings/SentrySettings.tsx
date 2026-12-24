@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, ToggleControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
+import { refreshBadge } from '../helpers';
 import type { SentryConsent } from '../types';
 import { ErrorNotice } from '../ui';
 import { CRASH_REPORT_CONTENTS } from './consent';
@@ -19,7 +20,10 @@ export function SentrySettings() {
             method: 'PUT',
             body: JSON.stringify({ enabled }),
         }),
-        onSuccess: (consent) => queryClient.setQueryData(['sentry-consent'], consent),
+        onSuccess: (consent) => {
+            queryClient.setQueryData(['sentry-consent'], consent);
+            refreshBadge();
+        },
     });
 
     return (

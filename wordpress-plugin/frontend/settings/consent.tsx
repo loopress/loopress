@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
+import { refreshBadge } from '../helpers';
 
 // What each data-sharing feature sends, written once so the question and the Settings toggle list
 // the same thing (rule 8: what is sent is listed where the admin decides). Keep each line in step
@@ -57,7 +58,7 @@ export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoi
         }),
         onSuccess: (consent) => {
             queryClient.setQueryData(queryKey, consent);
-            window.dispatchEvent(new Event('loopress:notifications-changed'));
+            refreshBadge();
         },
     });
 

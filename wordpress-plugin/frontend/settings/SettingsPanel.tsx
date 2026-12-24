@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
+import { refreshBadge } from '../helpers';
 import { ApiNamespaceSettings } from '../api-routes/ApiNamespaceSettings';
 import { Section } from '../ui';
 import { SampleRate } from '../performance/SampleRate';
@@ -26,6 +27,7 @@ export function SettingsPanel() {
             void queryClient.invalidateQueries({ queryKey: ['profile-sample-rate'] });
             void queryClient.invalidateQueries({ queryKey: ['profile-threshold'] });
             void queryClient.invalidateQueries({ queryKey: ['logs'] });
+            refreshBadge();
         },
     });
 
