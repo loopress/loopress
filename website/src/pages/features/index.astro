@@ -48,6 +48,7 @@ const breadcrumbs = [
   .list { display: grid; gap: 0 3rem; border-bottom: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
   .list > div { padding-block: 1.5rem; border-top: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
   .list p { margin-top: 0.5rem; }
+  @media (max-width: 767px), (pointer: coarse) { .list h2 a { display: inline-block; padding-block: 0.4rem; } }
   @media (min-width: 768px) { .list { grid-template-columns: 1fr 1fr; } }
   .list + section { margin-top: 3.5rem; }
   section + section { margin-top: 3.5rem; }

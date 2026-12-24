@@ -1,6 +1,7 @@
 ---
 // Code sample with syntax colors, done at build time by Shiki (Astro's own <Code>): no JS shipped.
 // The host page styles the box (`pre`). It must do it with :global, the <pre> comes from Shiki.
+// A long line scrolls sideways, on every page: wrapped, a command or a PHP line no longer reads as one.
 import { Code } from "astro:components";
 
 type Lang = "terminal" | "php" | "jsonc" | "yaml";
@@ -76,3 +77,11 @@ const kind: Lang = lang ?? guess(code);
 ---
 
 <Code code={code} lang={kind === "terminal" ? "text" : kind} theme={theme} transformers={kind === "terminal" ? [terminal] : []} />
+
+<style is:global>
+  /* A light edge on the side where code is hidden, gone once scrolled to the end: no JS. !important:
+     Shiki sets the background inline. */
+  pre.astro-code {
+    background: linear-gradient(to right, #091b31 40%, transparent) left / 2.5rem 100% no-repeat local, linear-gradient(to left, #091b31 40%, transparent) right / 2.5rem 100% no-repeat local, linear-gradient(to right, rgb(248 247 241 / 0.35), transparent) left / 0.9rem 100% no-repeat scroll, linear-gradient(to left, rgb(248 247 241 / 0.35), transparent) right / 0.9rem 100% no-repeat scroll, #091b31 !important;
+  }
+</style>

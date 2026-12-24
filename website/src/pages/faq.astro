@@ -2,6 +2,7 @@
 // The FAQ, rewritten for the loop positioning. No console, no paid tiers, solo devs as
 // the main audience. CLI facts checked in cli/ and the docs on 2026-10-01; the old
 // LOOPRESS_PRODUCTION_LOCK answer was dropped, the constant no longer exists.
+import { anchor } from "@/components/site/anchor";
 import DocPage from "@/components/site/DocPage.astro";
 
 export const prerender = true;
@@ -130,9 +131,6 @@ const structuredData = {
     })),
   ),
 };
-
-// Stable anchors so other pages can link one question, e.g. /faq#does-it-touch-my-content.
-const anchor = (q: string) => q.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const breadcrumbs = [
   { name: "Loopress", url: "https://loopress.dev/" },

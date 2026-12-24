@@ -76,6 +76,8 @@ export default defineConfig({
   adapter: vercel(),
   output: "server",
   trailingSlash: "never",
+  // The default ("jsx") drops the space between a word and a <code> or a link on the next line.
+  compressHTML: true,
   server: {
     port: 5432,
   },
