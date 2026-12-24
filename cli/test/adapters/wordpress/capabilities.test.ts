@@ -43,12 +43,12 @@ describe('getCapabilities', () => {
     expect(get).toHaveBeenCalledTimes(2)
   })
 
-  it('asks to update a plugin that predates the endpoint', async () => {
+  it('asks to activate or update a plugin that does not answer the endpoint', async () => {
     const {wp} = fakeWp(async () => {
       throw new Error('Endpoint not found (404).', {cause: {response: {statusCode: 404}}})
     })
 
-    await expect(getCapabilities(wp, 'staging')).rejects.toThrow('The Loopress plugin on staging is too old for this CLI. Update it, then try again.')
+    await expect(getCapabilities(wp, 'staging')).rejects.toThrow('The Loopress plugin on staging is not active, or is too old for this CLI. Activate or update it, then try again.')
   })
 
   it('keeps the 404 as the cause of the too-old error', async () => {
@@ -305,7 +305,7 @@ describe('capabilities, exact outputs', () => {
     const old = {get: vi.fn().mockResolvedValue({})}
     await expect(getCapabilities(old as never, 'staging')).rejects.toThrow('The Loopress plugin on staging is too old for this CLI. Update it, then try again.')
     const nf = {get: vi.fn().mockRejectedValue(new Error('x', {cause: {response: {statusCode: 404}}}))}
-    await expect(getCapabilities(nf as never, 'prod')).rejects.toThrow('The Loopress plugin on prod is too old for this CLI. Update it, then try again.')
+    await expect(getCapabilities(nf as never, 'prod')).rejects.toThrow('The Loopress plugin on prod is not active, or is too old for this CLI. Activate or update it, then try again.')
     expect(wp.get).toHaveBeenCalledWith('loopress/v1/capabilities')
   })
 })

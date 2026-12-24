@@ -36,6 +36,13 @@ export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult>
       got.get(`${siteUrl}/wp-json/`, {timeout: {request: REQUEST_TIMEOUT_MS}}).json<WpIndexResponse>(),
     )
   } catch (error) {
+    if (await hasPlainPermalinks(siteUrl)) {
+      return {
+        ok: false,
+        reason: `The WordPress REST API does not answer at ${siteUrl}/wp-json/, only at ${siteUrl}/?rest_route=/: the site uses Plain permalinks. Choose another structure in wp-admin (Settings > Permalinks) and save.`,
+      }
+    }
+
     return {
       ok: false,
       reason: `Could not reach the WordPress REST API at ${siteUrl}/wp-json/. The site may be unreachable, or a security plugin may be blocking it. (${errorMessage(error)})`,
@@ -58,6 +65,19 @@ export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult>
   }
 
   return {ok: true}
+}
+
+// WordPress always answers its REST API at `?rest_route=/`, and at `/wp-json/` only with a
+// permalink structure other than Plain.
+async function hasPlainPermalinks(siteUrl: string): Promise<boolean> {
+  try {
+    const index = await withSpinner(`Checking ${siteUrl}`, () =>
+      got.get(`${siteUrl}/?rest_route=/`, {timeout: {request: REQUEST_TIMEOUT_MS}}).json<unknown>(),
+    )
+    return isRecord(index) && Array.isArray(index.namespaces)
+  } catch {
+    return false
+  }
 }
 
 /**

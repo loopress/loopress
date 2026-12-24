@@ -49,7 +49,10 @@ export async function getCapabilities(wp: WpClient, site: string, fresh = false)
     capabilities = wp
       .get<SiteCapabilities>(CAPABILITIES_ENDPOINT)
       .catch((error: unknown) => {
-        if (isNotFoundError(error)) throw new Error(tooOld, {cause: error})
+        if (isNotFoundError(error)) {
+          throw new Error(`The Loopress plugin on ${site} is not active, or is too old for this CLI. Activate or update it, then try again.`, {cause: error})
+        }
+
         throw error
       })
       .then((result) => {

@@ -51,6 +51,33 @@ describe('diagnoseWpSite', () => {
     expect(result).toEqual({ok: false, reason: expect.stringContaining('wp-json')})
   })
 
+  it('names Plain permalinks when only ?rest_route= answers', async () => {
+    vi.mocked(got.get).mockReturnValueOnce({
+      async json() {
+        throw new Error('404')
+      },
+    } as never)
+    mockIndex({namespaces: ['wp/v2']})
+
+    const result = await diagnoseWpSite('https://example.com')
+
+    expect(result).toEqual({ok: false, reason: expect.stringContaining('uses Plain permalinks')})
+    expect(got.get).toHaveBeenLastCalledWith('https://example.com/?rest_route=/', expect.anything())
+  })
+
+  it('does not blame the permalinks when ?rest_route= does not answer the index either', async () => {
+    vi.mocked(got.get).mockReturnValueOnce({
+      async json() {
+        throw new Error('404')
+      },
+    } as never)
+    mockIndex({error: 'nope'})
+
+    const result = await diagnoseWpSite('https://example.com')
+
+    expect(result).toEqual({ok: false, reason: expect.stringContaining('Could not reach the WordPress REST API')})
+  })
+
   it('reports Application Passwords as unavailable when the index omits them (disabled by a filter, or WordPress older than 5.6)', async () => {
     mockIndex({authentication: {}})
 
