@@ -1,5 +1,5 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { InstalledPackages } from './InstalledPackages';
@@ -138,6 +138,46 @@ describe('InstalledPackages', () => {
 
         expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Remove guzzlehttp/guzzle?'));
         expect(apiFetchMock).not.toHaveBeenCalledWith('/composer/remove', expect.anything());
+    });
+
+    test('removes the chosen package once confirmed, and says so', async () => {
+        const packages: Package[] = [{ name: 'guzzlehttp/guzzle', version: '7.8.0' }, { name: 'monolog/monolog', version: '3.0.0' }];
+        window.confirm = vi.fn().mockReturnValue(true);
+        apiFetchMock.mockImplementation(async (path: string) => (path === '/composer/remove' ? { message: 'Removed.' } : packages));
+
+        render(<InstalledPackages />, { wrapper: wrapperWithPackages(packages) });
+        await userEvent.click(within(screen.getByRole('row', { name: /monolog/ })).getByRole('button', { name: 'Remove' }));
+
+        expect(await screen.findByText('monolog/monolog removed.')).toBeInTheDocument();
+        expect(apiFetchMock).toHaveBeenCalledWith('/composer/remove', {
+            method: 'POST',
+            body: JSON.stringify({ package: 'monolog/monolog' }),
+        });
+        expect(apiFetchMock.mock.calls.filter(([path]) => path === '/composer/remove')).toHaveLength(1);
+    });
+
+    test.each([
+        ['Remove', 'Failed to remove guzzlehttp/guzzle: disk full'],
+        ['Update', 'Failed to update guzzlehttp/guzzle: disk full'],
+    ])('%s reports its failure as one', async (button, message) => {
+        const packages: Package[] = [{ name: 'guzzlehttp/guzzle', version: '7.8.0' }];
+        window.confirm = vi.fn().mockReturnValue(true);
+        apiFetchMock.mockRejectedValue(new Error('disk full'));
+
+        render(<InstalledPackages />, { wrapper: wrapperWithPackages(packages, [{ name: 'guzzlehttp/guzzle', version: '7.8.0', latest: '7.9.0' }]) });
+        await userEvent.click(screen.getByRole('button', { name: button }));
+
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(screen.getByRole('alert')).toHaveAttribute('data-status', 'error');
+    });
+
+    test('offers no update on a dev package, which would move it out of require-dev', () => {
+        const packages: Package[] = [{ name: 'phpunit/phpunit', version: '11.0.0', dev: true }];
+
+        render(<InstalledPackages />, { wrapper: wrapperWithPackages(packages, [{ name: 'phpunit/phpunit', version: '11.0.0', latest: '12.0.0' }]) });
+
+        expect(screen.getByText('update: 12.0.0')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
     });
 
     test('offers no actions in read-only mode', () => {
