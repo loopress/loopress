@@ -53,6 +53,16 @@ describe('runMutatingTool', () => {
     mockedCreateSnapshot.mockReset().mockResolvedValue(SNAP)
   })
 
+  it('names the environment and its site, in the dry run and once applied, even when the call names none', async () => {
+    statusReply = {data: {environment: 'local', environmentType: 'local', url: 'http://site.test'}, ok: true}
+
+    const preview = await runMutatingTool('option_push', ['option', 'push'])
+    expect(preview).toMatchObject({environment: 'local', status: 'dryRun', url: 'http://site.test'})
+
+    const applied = await runMutatingTool('option_push', ['option', 'push'], preview.confirmation)
+    expect(applied).toMatchObject({environment: 'local', status: 'applied', url: 'http://site.test'})
+  })
+
   it('without a confirmation, runs a --dry-run preview from a fresh snapshot and returns a token', async () => {
     queued.push({data: {pushed: ['a'], status: 'dry-run'}, ok: true})
 
@@ -176,7 +186,7 @@ describe('runMutatingTool', () => {
 
     expect(mockedRunLps).toHaveBeenLastCalledWith(['snippet', 'push', 'demo/snippets', '--env', 'staging'], {cwd: SNAP})
     expect(mockedRemoveSnapshot).toHaveBeenCalledWith(SNAP)
-    expect(applied).toEqual({result: {pushed: ['a'], status: 'success'}, status: 'applied'})
+    expect(applied).toEqual({environment: 'staging', result: {pushed: ['a'], status: 'success'}, status: 'applied'})
     expect(mockedWriteBack).toHaveBeenCalledWith(SNAP)
   })
 
