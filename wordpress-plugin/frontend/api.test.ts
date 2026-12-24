@@ -23,4 +23,13 @@ describe('apiFetch', () => {
         expect(error).toBeInstanceOf(ApiError);
         expect(error).toMatchObject({ message: 'Failed to install <b>.', output: 'affected by ("PKSA-1"), it\'s &quot;', status: 500 });
     });
+
+    test.each(['<br /><b>Deprecated</b>: x<br />[{"filename":"a"}]', '<html>Maintenance</html>', ''])('refuses a 200 that is not JSON: %s', async (body) => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 200 })));
+
+        const error = await apiFetch('/hook-files').catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ApiError);
+        expect(error).toMatchObject({ message: expect.stringContaining('could not be read'), status: 200 });
+    });
 });

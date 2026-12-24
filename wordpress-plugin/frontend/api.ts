@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+
 export class ApiError extends Error {
     output?: string;
     status?: number;
@@ -31,12 +33,22 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
         },
     });
 
-    const body = await response.json().catch(() => ({})) as Record<string, unknown>;
+    const body = await response.json().catch(() => undefined) as Record<string, unknown> | undefined;
 
     if (!response.ok) {
         throw new ApiError(
-            typeof body.error === 'string' ? decodeEntities(body.error) : `HTTP ${response.status}`,
-            typeof body.output === 'string' ? decodeEntities(body.output) : undefined,
+            typeof body?.error === 'string' ? decodeEntities(body.error) : `HTTP ${response.status}`,
+            typeof body?.output === 'string' ? decodeEntities(body.output) : undefined,
+            response.status,
+        );
+    }
+
+    // A PHP notice printed before the JSON, a maintenance or login page: read as an empty answer,
+    // every list would say that nothing was pushed.
+    if (body === undefined) {
+        throw new ApiError(
+            __("This site's answer could not be read: it is not JSON. A PHP notice printed on the page (display_errors) or a maintenance page can cause it.", 'loopress'),
+            undefined,
             response.status,
         );
     }
