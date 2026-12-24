@@ -56,6 +56,7 @@ const blockFiles = (slug: string) => ({'block.json': blockJson(slug), 'render.ph
 const PUSHES: Array<{
   changed: string
   Command: Runnable
+  commandId?: string
   files: Record<string, string>
   match: string
   resource: string
@@ -70,7 +71,7 @@ const PUSHES: Array<{
   {changed: 'aaa', Command: PatternPush, files: {'aaa.html': '<p>a</p>\n', 'bbb.html': '<p>b</p>\n'}, match: 'aaa', resource: 'pattern', unchanged: {id: 'bbb', site: 1}},
   {changed: 'aaa', Command: RolePush, files: {'aaa.json': '{}', 'bbb.json': '{}'}, match: 'aaa', resource: 'role', unchanged: {id: 'bbb', site: 1}},
   {changed: 'aaa', Command: TaxonomyPush, files: {'aaa.json': '{}', 'bbb.json': '{}'}, match: 'aaa', resource: 'taxonomy', unchanged: {id: 'bbb', site: 1}},
-  {changed: 'tt', Command: ThemeStylePush, files: {'tt-global-styles.json': '{"settings":{},"styles":{}}'}, match: 'global-styles', resource: 'theme-style'},
+  {changed: 'tt', Command: ThemeStylePush, commandId: 'theme:style:push', files: {'tt-global-styles.json': '{"settings":{},"styles":{}}'}, match: 'global-styles', resource: 'theme-style'},
 ]
 
 let dir: string
@@ -93,12 +94,12 @@ function write(failOn?: string) {
   }
 }
 
-function makeCommand({Command, resource}: (typeof PUSHES)[number], failOn?: string) {
+function makeCommand({Command, commandId, resource}: (typeof PUSHES)[number], failOn?: string) {
   const cmd = new Command([dir], fakeOclifConfig)
   silenceLogs(cmd as never)
   Object.assign(cmd, {
     dryRun: false,
-    id: `${resource}:push`,
+    id: commandId ?? `${resource}:push`,
     localConfig: {rootDir: dir},
     overwrite: false,
     siteConfig: makeEnv('staging', 'https://acme.com'),
@@ -179,7 +180,7 @@ describe.each(PUSHES)('$resource push through the one apply', (entry) => {
   // wp-admin names the last push, and warns before an edit of something a push manages.
   it('tells the site that a push finished, not one that failed', async () => {
     await makeCommand(entry).run()
-    expect(pushLog).toEqual([{resource: `${entry.resource}:push`}])
+    expect(pushLog).toEqual([{resource: entry.commandId ?? `${entry.resource}:push`}])
 
     siteWritten = false
     await expect(makeCommand(entry, entry.match).run()).rejects.toThrow()
