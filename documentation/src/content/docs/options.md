@@ -48,7 +48,7 @@ Read the list before adding it: nothing is tracked by default and the guess can 
 
 - **Only tracked options are touched.** `lps option add` starts tracking one, pull and push never see the others. Push creates or updates, it never deletes an option you don't track.
 - **A push is refused when the option changed in between.** Right before writing each option, it reads the option again and compares it with the value the push read when it started (the one saved for `lps option rollback`), and WordPress also refuses the write if the option changes between that read and the write. A settings page saved while the push runs is never overwritten silently: that option fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
-- **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
+- **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback. Rollback does not support options that declare [`refs`](#options-that-point-to-a-page) yet, as it can write a page path where WordPress expects an ID: to put one back, push an earlier version of its file.
 
 ### Readonly options
 
