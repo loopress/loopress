@@ -46,13 +46,35 @@ describe('a setting that could not be saved says so', () => {
         expect(await screen.findByText('Disk is full')).toBeInTheDocument();
     });
 
+    test.each([
+        ['crash reports', SentrySettings, { enabled: false }, () => screen.findByLabelText(/Send crash reports/i), 'Failed to save the crash reports setting. (HTTP 500)'],
+        ['usage statistics', UsageStatsSettings, { enabled: false }, () => screen.findByLabelText(/Send anonymous usage/i), 'Failed to save the usage statistics setting. (HTTP 500)'],
+        ['console', SiteReportSettings, { connected: true, token: 'x', url: 'a', connectedUrl: 'a' }, () => screen.findByRole('button', { name: 'Disconnect' }), 'Failed to disconnect from the console. (HTTP 500)'],
+    ])('%s: a bare HTTP status names what failed, and the setting is read again', async (_name, Setting, data, control, message) => {
+        apiFetchMock.mockImplementation(async (_path: string, options?: RequestInit) => {
+            if (options) throw new ApiError('HTTP 500', undefined, 500);
+            return data;
+        });
+        render(<Setting />, { wrapper });
+
+        const element = await control();
+        await waitFor(() => expect(element).toBeEnabled());
+        apiFetchMock.mockClear();
+        await userEvent.setup().click(element);
+
+        // The notice also sends its text to the screen reader region.
+        expect((await screen.findAllByText(message)).length).toBeGreaterThan(0);
+        // The write, then a read.
+        await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(2));
+    });
+
     test('a consent answer', async () => {
         refuseWrites({ enabled: null });
         render(<SentryConsentAlert />, { wrapper });
 
         await userEvent.setup().click(await screen.findByRole('button', { name: 'No thanks' }));
 
-        expect(await screen.findByText('Your answer was not saved: Disk is full')).toBeInTheDocument();
+        expect(await screen.findByText('Could not confirm that your answer was saved: Disk is full')).toBeInTheDocument();
     });
 
     test('the reset', async () => {
@@ -62,7 +84,7 @@ describe('a setting that could not be saved says so', () => {
 
         await userEvent.setup().click(screen.getByRole('button', { name: 'Reset all settings to default' }));
 
-        expect(await screen.findByText('The settings were not reset: Disk is full')).toBeInTheDocument();
+        expect(await screen.findByText('Could not confirm that the settings were reset: Disk is full')).toBeInTheDocument();
     });
 
     test('disconnecting from the console', async () => {

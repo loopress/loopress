@@ -41,11 +41,14 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
         }),
         onSuccess: (data, packageName) => {
             setActionResult({ action: 'removed', name: packageName, output: data?.output, error: null });
-            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
-            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
         onError: (err, packageName) => {
             setActionResult({ action: 'removed', name: packageName, output: err.output, error: err.message });
+        },
+        // A failed answer may still have changed the packages: read again either way.
+        onSettled: () => {
+            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
+            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
     });
 
@@ -56,12 +59,15 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
         }),
         onSuccess: (data, { name }) => {
             setActionResult({ action: 'updated', name, output: data?.output, error: null });
-            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
-            void queryClient.invalidateQueries({ queryKey: ['outdated-packages'] });
-            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
         onError: (err, { name }) => {
             setActionResult({ action: 'updated', name, output: err.output, error: err.message });
+        },
+        // A failed answer may still have changed the packages: read again either way.
+        onSettled: () => {
+            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
+            void queryClient.invalidateQueries({ queryKey: ['outdated-packages'] });
+            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
     });
 

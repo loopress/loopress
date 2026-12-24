@@ -56,10 +56,9 @@ export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoi
             method: 'PUT',
             body: JSON.stringify({ enabled }),
         }),
-        onSuccess: (consent) => {
-            queryClient.setQueryData(queryKey, consent);
-            refreshBadge();
-        },
+        onSuccess: (consent) => queryClient.setQueryData(queryKey, consent),
+        onError: () => queryClient.invalidateQueries({ queryKey }),
+        onSettled: refreshBadge,
     });
 
     if (data?.enabled !== null) return null;
@@ -70,7 +69,7 @@ export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoi
                 <p style={{ marginTop: 0 }}>
                     <strong>{question}</strong> {contents}
                 </p>
-                {error && <p role="alert" style={{ color: '#cc1818' }}>{/* translators: %s: the error message. */ sprintf(__('Your answer was not saved: %s', 'loopress'), error.message)}</p>}
+                {error && <p role="alert" style={{ color: '#cc1818' }}>{/* translators: %s: the error message. */ sprintf(__('Could not confirm that your answer was saved: %s', 'loopress'), error.message)}</p>}
                 <ConsentButtons disabled={isPending} onAnswer={setEnabled} />
             </Notice>
         </div>

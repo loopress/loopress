@@ -20,15 +20,15 @@ export function SentrySettings() {
             method: 'PUT',
             body: JSON.stringify({ enabled }),
         }),
-        onSuccess: (consent) => {
-            queryClient.setQueryData(['sentry-consent'], consent);
-            refreshBadge();
-        },
+        onSuccess: (consent) => queryClient.setQueryData(['sentry-consent'], consent),
+        // A failed answer may still have saved: read again.
+        onError: () => queryClient.invalidateQueries({ queryKey: ['sentry-consent'] }),
+        onSettled: refreshBadge,
     });
 
     return (
         <div style={{ maxWidth: 640 }}>
-            {error && <Notice status="error" isDismissible={false}>{error.message}</Notice>}
+            {error && <Notice status="error" isDismissible={false}>{errorText(error, __('Failed to save the crash reports setting.', 'loopress'))}</Notice>}
             {isError && <ErrorNotice message={errorText(loadError, __('Failed to load the crash reports setting.', 'loopress'))} onRetry={() => void refetch()} />}
             <ToggleControl
                 label={__('Send crash reports to Loopress', 'loopress')}

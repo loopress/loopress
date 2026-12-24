@@ -19,15 +19,40 @@ class ComposerRunner
     // waits for them too, but is refused right away while another change runs.
     private const array READ_COMMANDS = ['audit', 'outdated'];
 
-    // What the last operation to take the lock wrote in it. Same length, so that one overwrites the
+    // What the holder of the lock wrote in it, `read` again once a change lets go. Same length, so that one overwrites the
     // other in place: the file never reads empty while two reads follow each other.
     private const string READ_MARK   = 'read';
     private const string CHANGE_MARK = 'edit';
 
     private const float READ_LOCK_TIMEOUT_SECONDS = 20.0;
 
+    /** @var resource|null the lock exclusively() holds, its runs take it no second time */
+    private $heldLock;
+
     /** @psalm-api built by the DI container */
     public function __construct(private readonly LoopressEnvironment $environment) {}
+
+    /**
+     * Holds the change lock over everything a change does around its Composer run: a sync writes the
+     * manifest, moves folders aside, and cleans up, none of which another change may interleave with.
+     *
+     * @template T
+     * @param callable(): T $change
+     * @return T
+     */
+    public function exclusively(callable $change): mixed
+    {
+        $this->environment->ensureInitialized();
+
+        $lockHandle     = $this->acquireLock(false);
+        $this->heldLock = $lockHandle;
+        try {
+            return $change();
+        } finally {
+            $this->heldLock = null;
+            $this->releaseLock($lockHandle);
+        }
+    }
 
     /**
      * @param string[] $args
@@ -41,7 +66,7 @@ class ComposerRunner
         // Serialize Composer runs: two concurrent install/require/update operations on the
         // same working directory corrupt vendor/ and composer.lock.
         $isRead     = in_array($args[0] ?? null, self::READ_COMMANDS, true);
-        $lockHandle = $this->acquireLock($isRead);
+        $lockHandle = $this->heldLock === null ? $this->acquireLock($isRead) : null;
 
         // Composer needs HOME and COMPOSER_HOME; web processes often have neither.
         // They point inside the Loopress folder, never into sys_get_temp_dir(): on a shared host
@@ -80,8 +105,9 @@ class ComposerRunner
             putenv($previousHome === false ? 'HOME' : "HOME={$previousHome}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
             putenv($previousComposerHome === false ? 'COMPOSER_HOME' : "COMPOSER_HOME={$previousComposerHome}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
             putenv($previousCacheDir === false ? 'COMPOSER_CACHE_DIR' : "COMPOSER_CACHE_DIR={$previousCacheDir}"); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Composer reads its home and cache directories from the environment, restored after the run
-            flock($lockHandle, LOCK_UN);
-            fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened above
+            if ($lockHandle !== null) {
+                $this->releaseLock($lockHandle);
+            }
         }
     }
 
@@ -170,7 +196,7 @@ class ComposerRunner
 
         $deadline = microtime(true) + self::READ_LOCK_TIMEOUT_SECONDS;
         while (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
-            // The holder wrote what it is: a change only waits for a read.
+            // The holder wrote what it is: a change does not wait for another change.
             $waits = $isRead || stream_get_contents($lockHandle, 4, 0) === self::READ_MARK;
             if ($waits && microtime(true) < $deadline) {
                 usleep(100_000);
@@ -183,10 +209,29 @@ class ComposerRunner
             );
         }
 
-        rewind($lockHandle);
-        fwrite($lockHandle, $isRead ? self::READ_MARK : self::CHANGE_MARK); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the lock file held by flock(), WP_Filesystem has no handle
-        fflush($lockHandle);
+        $this->writeMark($lockHandle, $isRead ? self::READ_MARK : self::CHANGE_MARK);
 
         return $lockHandle;
+    }
+
+    /**
+     * A change takes its mark back before it lets go: the next holder has not written its own yet, and
+     * a change that found it busy in between would take a read for a change.
+     *
+     * @param resource $lockHandle
+     */
+    private function releaseLock($lockHandle): void
+    {
+        $this->writeMark($lockHandle, self::READ_MARK);
+        flock($lockHandle, LOCK_UN);
+        fclose($lockHandle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the flock() handle opened by acquireLock()
+    }
+
+    /** @param resource $lockHandle */
+    private function writeMark($lockHandle, string $mark): void
+    {
+        rewind($lockHandle);
+        fwrite($lockHandle, $mark); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- the lock file held by flock(), WP_Filesystem has no handle
+        fflush($lockHandle);
     }
 }

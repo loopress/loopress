@@ -87,10 +87,16 @@
         });
     }
 
+    // Only the answer of the last call counts: an older one, slower, would bring back a question
+    // answered since.
+    var latest = 0;
+
     function load() {
+        var call = ++latest;
         fetch(cfg.url, { headers: { 'X-WP-Nonce': cfg.nonce }, credentials: 'same-origin' })
             .then(function (response) { return response.ok ? response.json() : null; })
             .then(function (data) {
+                if (call !== latest) return;
                 if (!data) return hide();
                 var groups = group(data.items);
                 document.querySelectorAll('[data-loopress-detail]').forEach(function (row) { row.remove(); });
@@ -109,7 +115,9 @@
                 var list = document.querySelector('#wp-admin-bar-loopress-default');
                 if (list) addDetail(list, groups);
             })
-            .catch(hide);
+            .catch(function () {
+                if (call === latest) hide();
+            });
     }
 
     load();

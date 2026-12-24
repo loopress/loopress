@@ -37,6 +37,7 @@ export function SiteReportSettings() {
             queryClient.setQueryData(['site-report'], state);
             connect.reset();
         },
+        onError: () => queryClient.invalidateQueries({ queryKey: ['site-report'] }),
     });
 
     const busy = !data || connect.isPending || disconnect.isPending;
@@ -45,7 +46,7 @@ export function SiteReportSettings() {
     return (
         <div style={{ maxWidth: 480 }}>
             {isError && <ErrorNotice message={errorText(loadError, __('Failed to load the console connection.', 'loopress'))} onRetry={() => void refetch()} />}
-            {disconnect.error && <Notice status="error" isDismissible={false}>{disconnect.error.message}</Notice>}
+            {disconnect.error && <Notice status="error" isDismissible={false}>{errorText(disconnect.error, __('Failed to disconnect from the console.', 'loopress'))}</Notice>}
             {data?.connected ? (
                 <>
                     <p style={{ marginTop: 0 }}>

@@ -137,8 +137,7 @@ class ComposerRunnerRunTest extends TestCase
     public function test_a_change_does_not_wait_for_another_change_after_a_read(): void
     {
         $this->runner->run(['outdated'], ['--direct' => true, '--format' => 'json']);
-        $this->runner->run(['validate']);
-        [$holder, $pipes] = $this->holdLock('');
+        [$holder, $pipes] = $this->holdLock('edit');
 
         try {
             $this->runner->run(['validate']);
@@ -149,6 +148,37 @@ class ComposerRunnerRunTest extends TestCase
             fclose($pipes[1]);
             proc_close($holder);
         }
+    }
+
+    // The next holder has the lock and has not written what it is yet: the change before it must not
+    // be read as still running.
+    public function test_a_change_that_ran_does_not_leave_its_mark_behind(): void
+    {
+        $this->runner->run(['validate']);
+        [$holder, $pipes] = $this->holdLock('');
+
+        $result = $this->runner->run(['validate']);
+
+        $this->assertStringContainsString('composer.json', $result['output']);
+        fclose($pipes[1]);
+        proc_close($holder);
+    }
+
+    public function test_exclusively_keeps_the_lock_between_its_runs(): void
+    {
+        $this->runner->exclusively(function (): void {
+            $this->assertSame(0, $this->runner->run(['validate'], ['--no-check-publish' => true])['exit_code']);
+
+            $other = fopen($this->dir . '.loopress.lock', 'r');
+            $this->assertNotFalse($other);
+            $this->assertFalse(flock($other, LOCK_EX | LOCK_NB));
+            fclose($other);
+        });
+
+        $other = fopen($this->dir . '.loopress.lock', 'r');
+        $this->assertNotFalse($other);
+        $this->assertTrue(flock($other, LOCK_EX | LOCK_NB));
+        fclose($other);
     }
 
     /** @return array{resource, array<int, resource>} another process holding the lock for 0.7 s */

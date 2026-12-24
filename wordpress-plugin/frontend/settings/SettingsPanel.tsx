@@ -19,7 +19,8 @@ export function SettingsPanel() {
 
     const { mutate: resetAll, isPending, error } = useMutation({
         mutationFn: () => apiFetch('/settings', { method: 'DELETE' }),
-        onSuccess: () => {
+        // A failed answer may still have reset them: read again either way.
+        onSettled: () => {
             void queryClient.invalidateQueries({ queryKey: ['sentry-consent'] });
             void queryClient.invalidateQueries({ queryKey: ['usage-stats-consent'] });
             void queryClient.invalidateQueries({ queryKey: ['api-namespace'] });
@@ -49,7 +50,7 @@ export function SettingsPanel() {
             </Section>
             {error && (
                 <Notice status="error" isDismissible={false}>
-                    {/* translators: %s: the error message. */ sprintf(__('The settings were not reset: %s', 'loopress'), error.message)}
+                    {/* translators: %s: the error message. */ sprintf(__('Could not confirm that the settings were reset: %s', 'loopress'), error.message)}
                 </Notice>
             )}
             <Button

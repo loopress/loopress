@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, ToggleControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
-import { apiFetch, ApiError } from '../api';
+import { apiFetch } from '../api';
 import { errorText, refreshBadge } from '../helpers';
 import type { UsageStatsConsent } from '../types';
 import { ErrorNotice } from '../ui';
@@ -20,17 +20,17 @@ export function UsageStatsSettings() {
             method: 'PUT',
             body: JSON.stringify({ enabled }),
         }),
-        onSuccess: (consent) => {
-            queryClient.setQueryData(['usage-stats-consent'], consent);
-            refreshBadge();
-        },
+        onSuccess: (consent) => queryClient.setQueryData(['usage-stats-consent'], consent),
+        // A failed answer may still have saved: read again.
+        onError: () => queryClient.invalidateQueries({ queryKey: ['usage-stats-consent'] }),
+        onSettled: refreshBadge,
     });
 
     return (
         <div style={{ maxWidth: 640, marginTop: 24 }}>
-            {error instanceof ApiError && (
+            {error && (
                 <Notice status="error" isDismissible={false}>
-                    {error.message}
+                    {errorText(error, __('Failed to save the usage statistics setting.', 'loopress'))}
                 </Notice>
             )}
             {isError && <ErrorNotice message={errorText(loadError, __('Failed to load the usage statistics setting.', 'loopress'))} onRetry={() => void refetch()} />}
