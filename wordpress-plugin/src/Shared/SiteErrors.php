@@ -41,7 +41,7 @@ final class SiteErrors
     /** @var \WeakMap<\Throwable, true>|null exceptions already counted: one crosses every measure() it is nested in */
     private static ?\WeakMap $seen = null;
 
-    /** @var array<string, true> "file:line" of every caught exception, as PHP gives them */
+    /** @var array<string, string> "file:line" of every caught exception, as PHP gives them => its key in $caught */
     private static array $origins = [];
 
     public static function caught(\Throwable $error, string $label): void
@@ -52,8 +52,10 @@ final class SiteErrors
         }
         self::$seen[$error] = true;
 
-        self::$origins[$error->getFile() . ':' . $error->getLine()] = true;
-        self::$caught = self::add(self::$caught, self::typeOf($error), self::locate($error), $label);
+        $type  = self::typeOf($error);
+        $place = self::locate($error);
+        self::$origins[$error->getFile() . ':' . $error->getLine()] = self::key($type, $place, $label);
+        self::$caught = self::add(self::$caught, $type, $place, $label);
     }
 
     // Kept apart: it fails on every request, so it never makes a request worth a line by itself.
@@ -101,7 +103,7 @@ final class SiteErrors
      */
     private static function add(array $errors, string $type, array $place, ?string $label): array
     {
-        $key = implode("\n", [$type, $place['file'], $place['line'], $label ?? '']);
+        $key = self::key($type, $place, $label);
         if (isset($errors[$key])) {
             ++$errors[$key]['count'];
         } elseif (count($errors) < self::MAX) {
@@ -111,9 +113,15 @@ final class SiteErrors
         return $errors;
     }
 
+    /** @param Place $place */
+    private static function key(string $type, array $place, ?string $label): string
+    {
+        return implode("\n", [$type, $place['file'], $place['line'], $label ?? '']);
+    }
+
     /**
      * The error that ended the request. An uncaught exception that crossed a measure() is already
-     * in $caught, with a better place: its trace was there.
+     * in $caught, with a better place: its trace was there. Unless $caught was full.
      *
      * @return list<Entry>
      */
@@ -126,7 +134,7 @@ final class SiteErrors
         }
 
         $uncaught = str_starts_with($last['message'], 'Uncaught ');
-        if ($uncaught && isset(self::$origins[$last['file'] . ':' . $last['line']])) {
+        if ($uncaught && isset(self::$caught[self::$origins[$last['file'] . ':' . $last['line']] ?? ''])) {
             return [];
         }
 
@@ -139,11 +147,11 @@ final class SiteErrors
     }
 
     // PHP writes a chain innermost first ("Uncaught A: ... Next B: ..."), and the file and line it
-    // gives are the last one's. Only a name that is a loaded exception class is kept: the message
-    // itself can hold "Next something:".
+    // gives are the last one's. The message itself can hold "Next something:", so a "Next" counts
+    // only after the end of a stack trace, and only with the name of a loaded exception class.
     private static function uncaughtClass(string $message): ?string
     {
-        preg_match_all('/(?:(?:\AUncaught )|(?:\n\nNext ))([A-Za-z_\x80-\xff][\w\\\\\x80-\xff]*(?:@anonymous)?)/', $message, $matches, PREG_SET_ORDER);
+        preg_match_all('/(?:(?:\AUncaught )|(?:#\d+ \{main\}\n\nNext ))([A-Za-z_\x80-\xff][\w\\\\\x80-\xff]*(?:@anonymous)?)/', $message, $matches, PREG_SET_ORDER);
         foreach (array_reverse(array_column($matches, 1)) as $name) {
             $class = explode('@', $name)[0];
             if ($name === 'class@anonymous' || (class_exists($class, false) && is_subclass_of($class, \Throwable::class))) {

@@ -187,6 +187,17 @@ final class SiteErrorsTest extends TestCase
             "throw new DomainException('Next Secret: x', 0, new TypeError(\"a\\n\\nNext Secret: b\"));",
             [['type' => 'DomainException', 'file' => 'hooks/end.php', 'line' => 3, 'count' => 1]],
         ];
+        yield 'a message that looks like a chain' => [
+            'throw new TypeError("a\\n\\nNext RuntimeException: b");',
+            [['type' => 'TypeError', 'file' => 'hooks/end.php', 'line' => 3, 'count' => 1]],
+        ];
+        yield 'the exception that ended the request, after five others filled the list' => [
+            "for (\$i = 0; \$i < 5; \$i++) { try { Loopress\\Shared\\Profiler::measure(\"r{\$i}\", static fn() => throw new LogicException()); } catch (LogicException) {} }\nLoopress\\Shared\\Profiler::measure('last', static fn() => throw new TypeError());",
+            [
+                ['type' => 'TypeError', 'file' => 'hooks/end.php', 'line' => 4, 'count' => 1],
+                ...array_map(static fn(int $i): array => ['type' => 'LogicException', 'file' => 'hooks/end.php', 'line' => 3, 'label' => "r{$i}", 'count' => 1], range(0, 3)),
+            ],
+        ];
         yield 'an anonymous class' => [
             "throw new class('x') extends Exception {};",
             [['type' => 'Exception@anonymous', 'file' => 'hooks/end.php', 'line' => 3, 'count' => 1]],

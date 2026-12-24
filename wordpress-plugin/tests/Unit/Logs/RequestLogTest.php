@@ -181,6 +181,27 @@ final class RequestLogTest extends BrainMonkeyTestCase
         exec('rm -rf ' . escapeshellarg($dir));
     }
 
+    // The request holding the lock writes a time later than the moment the waiting one arrived.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testARequestThatWaitedForTheThrottleSeesTheLineWrittenMeanwhile(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-content-' . bin2hex(random_bytes(4));
+        define('WP_CONTENT_DIR', $dir);
+        Functions\when('wp_json_encode')->alias(static fn(mixed $data, int $flags = 0): string|false => json_encode($data, $flags));
+        mkdir(dirname(ErrorThrottle::path()), 0o777, true);
+
+        $script = '$h = fopen($argv[1], "c+"); flock($h, LOCK_EX); echo "locked\n"; sleep(2);'
+            . ' fwrite($h, $argv[2] . json_encode(["hooks/a.php" => time()]));';
+        $other  = proc_open([PHP_BINARY, '-r', $script, ErrorThrottle::path(), ProfileLog::LOG_GUARD], [1 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($other);
+        self::assertSame("locked\n", fgets($pipes[1]));
+
+        self::assertFalse(ErrorThrottle::allows(['hooks/a.php']));
+        proc_close($other);
+        exec('rm -rf ' . escapeshellarg($dir));
+    }
+
     public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void
     {
         Functions\when('wp_doing_cron')->justReturn(false);

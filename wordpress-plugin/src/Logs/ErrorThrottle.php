@@ -23,8 +23,9 @@ final class ErrorThrottle
      * True when one of the files has had no line in the last minute, and counts this one for all.
      *
      * @param list<string> $files
+     * @param int|null $now read once the lock is held when null, so that no line is newer than it
      */
-    public static function allows(array $files, int $now): bool
+    public static function allows(array $files, ?int $now = null): bool
     {
         $dir = dirname(self::path());
         if ($files === [] || (!is_dir($dir) && !wp_mkdir_p($dir))) {
@@ -39,6 +40,7 @@ final class ErrorThrottle
         $allowed = false;
         // Two requests failing at once: the second one waits, then sees the first one's time.
         if (flock($handle, LOCK_EX)) {
+            $now ??= time();
             // Older ones no longer matter: the file stays as small as what fails right now.
             $recent  = array_filter(self::read($handle), static fn(int $at): bool => $at <= $now && $now - $at < self::INTERVAL);
             $allowed = array_diff($files, array_map('strval', array_keys($recent))) !== [];

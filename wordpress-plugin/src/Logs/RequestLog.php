@@ -210,7 +210,7 @@ final class RequestLog
     {
         $files = SiteErrors::filesToReport();
 
-        return $files !== [] && (array_diff($reasons, ['sample']) !== [] || ErrorThrottle::allows($files, time()));
+        return $files !== [] && (array_diff($reasons, ['sample']) !== [] || ErrorThrottle::allows($files));
     }
 
     // The share of requests drawn now, read at the end of the request.
