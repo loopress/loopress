@@ -208,3 +208,42 @@ describe('a push never reaches the site without its confirmation', {timeout: 60_
     expect(writes()).toEqual([])
   })
 })
+
+describe('what a tool cannot read is refused, never ignored', {timeout: 60_000}, () => {
+  it('refuses an input it does not have, on every tool', async () => {
+    const {tools} = await client.listTools()
+    expect(tools.length).toBeGreaterThan(100)
+    // The server's own check, so no `lps` runs: `environment` is a likely slip for `env`.
+    for (const {name} of tools) {
+      const {isError, text} = await call(name, {environment: 'live'})
+      expect(isError, name).toBe(true)
+      expect(text, name).toContain('environment')
+    }
+
+    expect(requests).toEqual([])
+  })
+
+  it.each([
+    ['acf_push', {path: '--overwrite'}],
+    ['acf_pull', {path: '--overwrite'}],
+    ['option_rm', {name: '--local-only'}],
+    ['content_copy', {from: '--yes'}],
+    ['plugin_pull', {plugins: ['akismet', '--overwrite']}],
+  ])('refuses a value that lps would read as a flag: %s %j', async (tool, args) => {
+    const {isError, text} = await call(tool, args)
+    expect(isError).toBe(true)
+    expect(text).toContain('must not start with')
+    expect(requests).toEqual([])
+  })
+
+  it('a diff that could not read the site is an error, not "no drift"', async () => {
+    await mkdir(join(project, 'acf', 'field-groups'))
+    await writeFile(join(project, 'acf', 'field-groups', 'group_new.json'), JSON.stringify({key: 'group_new', title: 'New'}))
+    expect((await call('diff', {only: ['acf']})).isError).toBe(false)
+
+    ANSWERS['acf/field-groups'] = {not: 'a list'}
+    const {isError, text} = await call('diff', {only: ['acf']})
+    expect(isError, text).toBe(true)
+    expect(text).toContain('could not compare: acf')
+  })
+})

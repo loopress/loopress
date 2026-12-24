@@ -30,11 +30,13 @@ import {registerTaxonomyTools} from './tools/taxonomy.js'
 import {registerThemeTools} from './tools/theme.js'
 import {registerThemeStyleTools} from './tools/theme-style.js'
 import {SERVER_INSTRUCTIONS} from './instructions.js'
+import {useStrictInputs} from './lib/strict-inputs.js'
 import {registerValidateTools} from './tools/validate.js'
 
 // Versioned together with the CLI (changesets `fixed`), so the package's own version is the truth.
 const {version} = createRequire(import.meta.url)('../package.json') as {version: string}
 const server = new McpServer({name: 'loopress', version}, {instructions: SERVER_INSTRUCTIONS})
+useStrictInputs(server)
 
 registerSnippetTools(server)
 registerRouteTools(server)
