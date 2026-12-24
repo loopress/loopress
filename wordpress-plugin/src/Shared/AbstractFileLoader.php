@@ -196,7 +196,7 @@ abstract class AbstractFileLoader
             // own tokens above, so it should always exist after a clean require, but a
             // conditional declaration (an `if` around the class) could still leave it missing:
             // none of these may ever fatal the request.
-            $this->fail($slug, 'failed to load: ' . $e->getMessage());
+            $this->fail($slug, 'failed to load: ' . $e->getMessage(), $e);
             $this->instances[$slug] = null;
             return null;
         }
@@ -209,8 +209,11 @@ abstract class AbstractFileLoader
     // both an error-log line (for a developer who checks it) and an entry in the load-errors
     // option (for one who doesn't). Informational notices that don't block registration (the
     // ABSPATH-guard warning above) are deliberately not routed through this.
-    protected function fail(string $slug, string $reason): void
+    protected function fail(string $slug, string $reason, ?\Throwable $error = null): void
     {
+        if ($error !== null) {
+            SiteErrors::notLoaded($error, "{$this->label()}/{$slug}.php");
+        }
         $this->log("{$this->label()}/{$slug}.php: {$reason}");
         $this->errors[$slug] = $reason;
     }

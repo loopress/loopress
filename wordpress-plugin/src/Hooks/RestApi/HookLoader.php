@@ -137,7 +137,7 @@ final class HookLoader extends AbstractFileLoader
             // Covers a throwing attribute constructor the same way the require/instantiate
             // try/catch in resolveInstance() covers a parse error: never let one file's bad
             // attribute skip every other file's hooks.
-            $this->fail($slug, 'failed to load: ' . $e->getMessage());
+            $this->fail($slug, 'failed to load: ' . $e->getMessage(), $e);
             return;
         }
 

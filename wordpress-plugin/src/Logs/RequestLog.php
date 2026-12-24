@@ -6,12 +6,14 @@ namespace Loopress\Logs;
 
 use Loopress\Shared\AutoloadedOptions;
 use Loopress\Shared\Profiler;
+use Loopress\Shared\SiteErrors;
 
 /**
  * One line per request worth a look, on by default: slow (over thresholdMs()), failed (status 500
- * or more), or drawn at random (sampleRate(): a fair picture of all the traffic, not only its slow
- * end). The line says which of the three. Covers cron, admin-ajax and pages, which no
- * Server-Timing header can.
+ * or more), drawn at random (sampleRate(): a fair picture of all the traffic, not only its slow
+ * end), or one where the site's code threw (`exception`: Loopress catches it, so the status can
+ * still be 200). The line says which. Covers cron, admin-ajax and pages, which no Server-Timing
+ * header can.
  *
  * On top of what Shared\Profiler times: the response status, the peak memory, the outgoing HTTP
  * calls (a slow external API is a classic cause no SQL count shows) and the repeated SQL queries.
@@ -147,6 +149,9 @@ final class RequestLog
         $elapsed    = Profiler::elapsedMs();
         $sampleRate = self::sampleRate();
         $reasons    = self::reasons($elapsed, $threshold, $sampleRate, random_int(0, 999_999) / 1_000_000);
+        if (self::hasErrorToLog($reasons)) {
+            $reasons[] = 'exception';
+        }
         if ($reasons === []) {
             return;
         }
@@ -195,6 +200,19 @@ final class RequestLog
         return $reasons;
     }
 
+    /**
+     * Throttled only when the error is what would write the line to the main log: a slow or failed
+     * request has its line anyway.
+     *
+     * @param list<string> $reasons
+     */
+    private static function hasErrorToLog(array $reasons): bool
+    {
+        $files = SiteErrors::filesToReport();
+
+        return $files !== [] && (array_diff($reasons, ['sample']) !== [] || ErrorThrottle::allows($files));
+    }
+
     // The share of requests drawn now, read at the end of the request.
     public static function sampleRate(): float
     {
@@ -238,10 +256,11 @@ final class RequestLog
     /**
      * One request's line. `sampleRate` only on a sampled one: each such line stands for
      * 1 / sampleRate requests. `dbMs` only with every query timed (SAVEQUERIES), `action` only for admin-ajax.php,
-     * `route` only for REST, `interrupted` only on code that never returned (exit, timeout, fatal).
+     * `route` only for REST, `interrupted` only on code that never returned (exit, timeout, fatal),
+     * `errors` only when there are some.
      *
      * @param list<string> $reasons
-     * @return array{time: string, reasons: list<string>, kind: string, action?: string, method: string, uri: string, route?: string, ms: float, queries: int, status: int|null, memoryMb: float, http: array{calls: int, ms: float, hosts: list<array{host: string, calls: int, ms: float}>}, sql: list<array{query: string, count: int, ms?: float, caller?: string}>, code: list<array{label: string, calls: int, totalMs: float, selfMs: float, selfQueries: int, interrupted?: true}>, sampleRate?: float, dbMs?: float}
+     * @return array{time: string, reasons: list<string>, kind: string, action?: string, method: string, uri: string, route?: string, ms: float, queries: int, status: int|null, memoryMb: float, http: array{calls: int, ms: float, hosts: list<array{host: string, calls: int, ms: float}>}, sql: list<array{query: string, count: int, ms?: float, caller?: string}>, code: list<array{label: string, calls: int, totalMs: float, selfMs: float, selfQueries: int, interrupted?: true}>, sampleRate?: float, dbMs?: float, errors?: list<array{type: string, file: string, line?: int, label?: string, count: int}>}
      */
     public static function record(float $elapsedMs, array $reasons, float $sampleRate): array
     {
@@ -269,6 +288,11 @@ final class RequestLog
         }
         if (Profiler::timedEveryQuery()) {
             $record['dbMs'] = self::round(Profiler::queryTime(0) * 1000.0);
+        }
+
+        $errors = SiteErrors::report();
+        if ($errors !== []) {
+            $record['errors'] = $errors;
         }
 
         foreach (Profiler::costliest() as $label => $stat) {

@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Button, Notice, ToggleControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { useLog, type LogsResponse } from '../logs/useLog';
 import { ErrorNotice, Pill, Row, Section, SettingsGear, Skeleton, Table } from '../ui';
 import { CELL, MONO, MUTED } from '../helpers';
 import { DebugMode } from './DebugMode';
-import { httpHosts, parseProfileLine, period, repeatedQueries, summarize, traffic, type ProfiledHost, type QueryTotal, type ProfiledRequest, type Total, type Traffic } from './profile';
+import { errorTotals, httpHosts, isSlowOrFailed, parseProfileLine, period, repeatedQueries, summarize, traffic, type ErrorTotal, type ProfiledHost, type QueryTotal, type ProfiledRequest, type Total, type Traffic } from './profile';
 import { SampleRate } from './SampleRate';
 
 // The plugin's own API (wp-admin's tabs, the CLI, this tab refreshing itself), not the site's
@@ -117,6 +117,23 @@ function QueriesTable({ rows }: Readonly<{ rows: QueryTotal[] }>) {
     );
 }
 
+function ErrorsTable({ rows }: Readonly<{ rows: ErrorTotal[] }>) {
+    return (
+        <Table columns={[__('Error', 'loopress'), __('File and line', 'loopress'), __('Code', 'loopress'), __('Seen', 'loopress'), __('Last seen', 'loopress')]}>
+            {rows.slice(0, 15).map((row) => (
+                <Row key={row.key}>
+                    <td style={{ ...MONO, wordBreak: 'break-word' }}>{row.type}</td>
+                    <td style={{ ...MONO, wordBreak: 'break-word' }}>{row.line === null ? row.file : `${row.file}:${row.line}`}</td>
+                    <td style={MONO}>{row.label ?? '-'}</td>
+                    {/* translators: %d: how many times the error was logged. */}
+                    <td style={CELL}>{sprintf(_n('at least %d time', 'at least %d times', row.count, 'loopress'), row.count)}</td>
+                    <td style={CELL}>{row.last === null ? '-' : new Date(row.last).toLocaleString()}</td>
+                </Row>
+            ))}
+        </Table>
+    );
+}
+
 function HostsTable({ rows }: Readonly<{ rows: ProfiledHost[] }>) {
     return (
         <Table columns={[__('Host', 'loopress'), __('Calls', 'loopress'), __('Average', 'loopress'), __('Total time', 'loopress')]}>
@@ -149,6 +166,8 @@ export function PerformancePanel() {
     const logged = useMemo(() => (hideLoopress ? allLogged.filter(isSiteRequest) : allLogged), [allLogged, hideLoopress]);
     const queries = useMemo(() => repeatedQueries(logged), [logged]);
     const hosts = useMemo(() => httpHosts(logged), [logged]);
+    // Never filtered: a hook that throws on every request can have its line on one of Loopress's own.
+    const errors = useMemo(() => errorTotals(allLogged), [allLogged]);
     const hidden = allLogged.length - logged.length;
     const refresh = (
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -184,13 +203,22 @@ export function PerformancePanel() {
                     ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No slow or failed request in this log.', 'loopress')}</p>
                     : (
                         <>
-                            <Period requests={slowRequests} />
+                            <Period requests={slowRequests.filter(isSlowOrFailed)} />
                             <TotalsTable title={__('Endpoint', 'loopress')} totals={profile.byEndpoint} perRequest />
                             <div style={{ height: 16 }} />
                             <TotalsTable title={__('Code', 'loopress')} totals={profile.byCode} />
                         </>
                     ))}
             </Section>
+
+            {errors.length > 0 && (
+                <Section
+                    title={__('Errors', 'loopress')}
+                    description={__('Errors thrown while the code Loopress runs was running, and the fatal errors of the whole site, most recent first. The line is the one in your repository. The message is in the PHP log. Repeats are logged at most once a minute per file.', 'loopress')}
+                >
+                    <ErrorsTable rows={errors} />
+                </Section>
+            )}
 
             {data?.profiling && (
                 <Section
