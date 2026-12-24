@@ -157,6 +157,17 @@ describe('composer pull', () => {
     expect(existsSync(join(dir, 'composer.lock'))).toBe(false)
   })
 
+  it('has nothing to pull when the site has no composer.json (DISALLOW_FILE_MODS keeps the plugin from writing one)', async () => {
+    const {cmd, get, log} = make(false)
+    get.mockRejectedValue(new Error('Request failed (404)', {
+      cause: {response: {body: JSON.stringify({error: 'composer.json not found'}), statusCode: 404}},
+    }))
+
+    await expect(cmd.run()).resolves.toEqual({status: 'success', wroteLock: false})
+    expect(log).toHaveBeenCalledWith('This site has no Composer dependencies, nothing written')
+    expect(existsSync(join(dir, 'composer.json'))).toBe(false)
+  })
+
   it('rethrows a non-404 error even when its body happens to match the missing-lock shape', async () => {
     const {cmd} = make(false)
     // isMissingComposerLock must check isNotFoundError() first: a 500 whose body coincidentally
