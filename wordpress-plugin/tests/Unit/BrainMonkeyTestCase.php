@@ -12,6 +12,8 @@ use PHPUnit\Framework\TestCase;
 // It stubs nothing itself, each test declares the WordPress functions it relies on.
 abstract class BrainMonkeyTestCase extends TestCase
 {
+    use RefusesUnexpectedCalls;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -20,7 +22,7 @@ abstract class BrainMonkeyTestCase extends TestCase
 
     protected function tearDown(): void
     {
-        Monkey\tearDown();
+        $this->tearDownMonkey();
         parent::tearDown();
     }
 }
