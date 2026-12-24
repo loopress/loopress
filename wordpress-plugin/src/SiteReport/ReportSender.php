@@ -54,11 +54,11 @@ final readonly class ReportSender
         $this->post($token, false);
     }
 
-    public static function endpoint(): string
+    public static function endpoint(string $path = '/site-reports'): string
     {
         $base = defined('LOOPRESS_API_URL') ? constant('LOOPRESS_API_URL') : self::DEFAULT_API_URL;
 
-        return rtrim(is_string($base) && $base !== '' ? $base : self::DEFAULT_API_URL, '/') . '/site-reports';
+        return rtrim(is_string($base) && $base !== '' ? $base : self::DEFAULT_API_URL, '/') . $path;
     }
 
     /** @return array<array-key, mixed>|\WP_Error|null null when the body is over the api's cap */

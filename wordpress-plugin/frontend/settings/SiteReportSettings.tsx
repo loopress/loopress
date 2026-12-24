@@ -42,6 +42,21 @@ export function SiteReportSettings() {
 
     return (
         <div style={{ maxWidth: 480 }}>
+            {data?.errorsOff === 'profiling' && (
+                <Notice status="info" isDismissible={false}>
+                    {__('Profiling is off, so nothing is measured and no errors are sent. Turn it on in Loopress, Logs.', 'loopress')}
+                </Notice>
+            )}
+            {data?.errorsOff === 'multisite' && (
+                <Notice status="info" isDismissible={false}>
+                    {__('No errors are sent from a multisite: its logs hold every site of the network.', 'loopress')}
+                </Notice>
+            )}
+            {data?.errorsProblem && (
+                <Notice status="error" isDismissible={false}>
+                    {/* translators: %s: why the console refused the report. */ sprintf(__('Errors are not sent: %s', 'loopress'), data.errorsProblem)}
+                </Notice>
+            )}
             {data?.connected ? (
                 <>
                     <p style={{ marginTop: 0 }}>

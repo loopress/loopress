@@ -10,7 +10,7 @@ use Loopress\Contract\Module;
 /**
  * Entry point of the site reports feature: with a site token pasted in the Settings tab, the
  * site sends its versions, installed plugins, pending updates, Site Health counts and the drift status of pushed resources to the
- * Loopress console twice a day. Full-only (see scripts/build-flavor.cjs): Loopress Light must
+ * Loopress console twice a day, and the errors of the profile logs every hour. Full-only (see scripts/build-flavor.cjs): Loopress Light must
  * never phone home.
  * @psalm-api
  */

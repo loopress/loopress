@@ -7,8 +7,8 @@ namespace Loopress\SiteReport;
 use Loopress\Contract\Module;
 
 /**
- * Registers the settings route and the twice-daily report. The event is scheduled when a token
- * is saved and cleared on disconnect, so boot never reads the (not autoloaded) token option.
+ * Registers the settings route, the twice-daily report and the hourly errors report. Their events
+ * are scheduled when a token is saved and cleared on disconnect, so boot never reads the (not autoloaded) token option.
  */
 final readonly class SiteReportModule implements Module
 {
@@ -21,6 +21,7 @@ final readonly class SiteReportModule implements Module
     {
         add_action('rest_api_init', fn() => $this->controller->register_routes());
         add_action(self::CRON_HOOK, [self::class, 'report']);
+        add_action(ErrorReporter::CRON_HOOK, [ErrorReporter::class, 'report']);
     }
 
     /** Static: a cron callback, run without the container. */
@@ -34,21 +35,24 @@ final readonly class SiteReportModule implements Module
             return;
         }
 
+        // A site connected before the hourly errors report existed gets its event here, without
+        // boot() reading the token on every request.
+        ErrorReporter::schedule();
         (new ReportSender())->sendInBackground($token);
     }
 
-    /** False when WordPress could not store the event: no report would ever follow. */
+    /** False when WordPress could not store an event: no report would ever follow. */
     public static function schedule(): bool
     {
-        if (wp_next_scheduled(self::CRON_HOOK) !== false) {
-            return true;
-        }
+        $twiceDaily = wp_next_scheduled(self::CRON_HOOK) !== false
+            || wp_schedule_event(time() + 12 * HOUR_IN_SECONDS, 'twicedaily', self::CRON_HOOK) === true;
 
-        return wp_schedule_event(time() + 12 * HOUR_IN_SECONDS, 'twicedaily', self::CRON_HOOK) === true;
+        return $twiceDaily && ErrorReporter::schedule();
     }
 
     public static function unschedule(): void
     {
         wp_clear_scheduled_hook(self::CRON_HOOK);
+        ErrorReporter::unschedule();
     }
 }

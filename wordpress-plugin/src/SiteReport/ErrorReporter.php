@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Loopress\SiteReport;
+
+use Loopress\Logs\RequestLog;
+use Loopress\Pushes\PushLog;
+use Loopress\Shared\Narrow;
+
+/**
+ * The hourly errors report, POST /performance-reports. It remembers the last hour the api accepted
+ * and sends every closed hour since, oldest first: WP-cron only runs when the site gets visits.
+ * Unlike the site report it waits for the answer, no visitor waits on a cron run.
+ *
+ * Nothing is sent on a multisite, whose logs hold every site of the network.
+ */
+final readonly class ErrorReporter
+{
+    public const string CRON_HOOK = 'loopress_error_report';
+
+    // Start of the last hour sent. Not autoloaded, like the one below.
+    public const string HOUR_OPTION = 'loopress_error_report_hour';
+
+    // Why the api refused the last report, shown in Settings, Console.
+    public const string PROBLEM_OPTION = 'loopress_error_report_problem';
+
+    private const int HOURS_PER_REQUEST = 12;
+
+    private const int REQUESTS_PER_RUN = 4;
+
+    private const int MAX_BODY_BYTES = 256 * 1024;
+
+    // The api keeps 30 days and refuses older hours.
+    private const int MAX_AGE = 30 * 24 * 3600 - 3600;
+
+    public function __construct(private PushLog $pushLog = new PushLog()) {}
+
+    /** False when WordPress could not store the event. */
+    public static function schedule(): bool
+    {
+        if (is_multisite() || wp_next_scheduled(self::CRON_HOOK) !== false) {
+            return true;
+        }
+        // Start from the current hour: what an older version logged may lack errors, and sending
+        // those hours as free of errors would be wrong. add_option() keeps a known hour.
+        add_option(self::HOUR_OPTION, self::currentHour(time()) - ErrorHours::HOUR, '', false);
+
+        return wp_schedule_event(time() + HOUR_IN_SECONDS, 'hourly', self::CRON_HOOK) === true;
+    }
+
+    public static function unschedule(): void
+    {
+        wp_clear_scheduled_hook(self::CRON_HOOK);
+        delete_option(self::HOUR_OPTION);
+        delete_option(self::PROBLEM_OPTION);
+    }
+
+    /** Static: a cron callback, run without the container. */
+    public static function report(): void
+    {
+        (new self())->send(time());
+    }
+
+    public function send(int $now): void
+    {
+        $token = SiteToken::get();
+        if ($token === '') {
+            self::unschedule();
+
+            return;
+        }
+        if (is_multisite()) {
+            return;
+        }
+
+        $current = self::currentHour($now);
+        // Nothing is measured with profiling off: those hours are never sent, not even as empty.
+        if (RequestLog::thresholdMs() === null) {
+            update_option(self::HOUR_OPTION, $current - ErrorHours::HOUR, false);
+
+            return;
+        }
+
+        $last = get_option(self::HOUR_OPTION);
+        // Gone (settings reset, then connected again before the event removed itself): start over.
+        if (!is_numeric($last)) {
+            update_option(self::HOUR_OPTION, $current - ErrorHours::HOUR, false);
+
+            return;
+        }
+        $from = max((int) $last + ErrorHours::HOUR, ErrorHours::firstCompleteHour(), self::currentHour($now - self::MAX_AGE) + ErrorHours::HOUR);
+        if ($from >= $current) {
+            return;
+        }
+
+        $hours  = ErrorHours::between($from, min($current, $from + self::REQUESTS_PER_RUN * self::HOURS_PER_REQUEST * ErrorHours::HOUR));
+        $pushes = $this->pushLog->dates();
+        foreach (array_chunk($hours, self::HOURS_PER_REQUEST) as $chunk) {
+            if (!$this->post($token, $pushes, $chunk)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * True when the api took the hours, which then are never sent again. A network error, a 429
+     * or a 5xx says nothing: the next run tries again. A 400, 401 or 409 does too, with its reason
+     * kept for the Settings tab until a report goes through.
+     *
+     * @param list<string> $pushes
+     * @param list<array{hour: string, errors: list<array<string, mixed>>}> $hours
+     */
+    private function post(string $token, array $pushes, array $hours): bool
+    {
+        $count = count($hours);
+        // Far over what 12 hours of 20 errors weigh, unless every name is huge: send fewer hours.
+        do {
+            $body = (string) wp_json_encode(['url' => home_url(), 'pushes' => $pushes, 'hours' => $hours], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $full = strlen($body) > self::MAX_BODY_BYTES && count($hours) > 1;
+            if ($full) {
+                array_pop($hours);
+            }
+        } while ($full);
+
+        $response = wp_remote_post(ReportSender::endpoint('/performance-reports'), [
+            'timeout'    => 5,
+            'user-agent' => 'Loopress/' . LOOPRESS_VERSION,
+            'headers'    => [
+                'Authorization' => 'Bearer ' . $token,
+                'Content-Type'  => 'application/json',
+            ],
+            'body'       => $body,
+        ]);
+        if (is_wp_error($response)) {
+            return false;
+        }
+
+        $code = (int) wp_remote_retrieve_response_code($response);
+        if ($code >= 200 && $code < 300) {
+            $sent = strtotime($hours[count($hours) - 1]['hour'] ?? '');
+            if ($sent !== false) {
+                update_option(self::HOUR_OPTION, $sent, false);
+            }
+            delete_option(self::PROBLEM_OPTION);
+
+            // Cut for its size: the rest goes on the next run, or hours would be jumped over.
+            return count($hours) === $count;
+        }
+
+        $expected = Narrow::string(Narrow::map(json_decode(wp_remote_retrieve_body($response), true))['expected'] ?? '');
+        $problem  = match ($code) {
+            400     => 'The console refused the report. Update Loopress Full to its latest version.',
+            401     => 'The token was revoked or rotated in the console. Paste the new one.',
+            409     => 'The token belongs to ' . ($expected !== '' ? $expected : 'another site') . ', not to this site.',
+            default => null,
+        };
+        if ($problem !== null) {
+            update_option(self::PROBLEM_OPTION, $problem, false);
+        }
+
+        return false;
+    }
+
+    private static function currentHour(int $time): int
+    {
+        return $time - $time % ErrorHours::HOUR;
+    }
+}
