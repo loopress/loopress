@@ -116,8 +116,8 @@ describe('option remove', () => {
     const full = makeCmd(['blogname', '--path', dir], {dryRun: true})
     const localOnly = makeCmd(['blogname', '--path', dir, '--local-only'], {dryRun: true})
 
-    expect(await full.cmd.run()).toEqual({deletedRemote: false, name: 'blogname', status: 'dry-run'})
-    await localOnly.cmd.run()
+    expect(await full.cmd.run()).toEqual({deletedRemote: false, deletesRemote: true, name: 'blogname', status: 'dry-run'})
+    expect(await localOnly.cmd.run()).toEqual({deletedRemote: false, deletesRemote: false, name: 'blogname', status: 'dry-run'})
 
     expect(full.logs.log).toHaveBeenCalledWith('[dry-run] Would untrack "blogname" locally and delete it from https://staging.acme.com')
     expect(localOnly.logs.log).toHaveBeenCalledWith('[dry-run] Would untrack "blogname" locally')
