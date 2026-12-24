@@ -5,13 +5,27 @@ import { features } from "@/components/site/features";
 
 export const prerender = true;
 
+// Released features only: the check in scripts/check-structured-data.mjs refuses a coming one.
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "@id": "https://loopress.dev/#software",
+  name: "Loopress",
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "Web",
+  url: "https://loopress.dev",
+  author: { "@id": "https://loopress.dev/#organization" },
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  featureList: features.filter((f) => !f.soon).map((f) => `${f.name}: ${f.line}`),
+};
+
 const breadcrumbs = [
   { name: "Loopress", url: "https://loopress.dev/" },
   { name: "Features", url: "https://loopress.dev/features" },
 ];
 ---
 
-<DocPage title="Loopress Features: WordPress Config, Code and Plugins in Git" description="What Loopress does for a WordPress site: configuration, code and dependencies in Git, deployed without SSH. Performance and Logs tabs are coming soon." kicker="features" heading="What Loopress does for a WordPress site." lede="Configuration, code and dependencies live in your Git repo and go to any environment over the REST API. Coming soon: what the site does with them once it's live. Each feature has its own tab in wp-admin." wide breadcrumbs={breadcrumbs}>
+<DocPage title="Loopress Features: WordPress Config, Code and Plugins in Git" description="What Loopress does for a WordPress site: configuration, code and dependencies in Git, deployed without SSH. Performance and Logs tabs are coming soon." kicker="features" heading="What Loopress does for a WordPress site." lede="Configuration, code and dependencies live in your Git repo and go to any environment over the REST API. Coming soon: what the site does with them once it's live. Each feature has its own tab in wp-admin." wide structuredData={structuredData} breadcrumbs={breadcrumbs}>
   <div class="list">
     {features.map((f) => (
       <div>
@@ -24,9 +38,9 @@ const breadcrumbs = [
   <section>
     <h2>What every push has in common</h2>
     <ul>
-      <li>It writes configuration and code, never posts, orders, users or media. The only pages it writes are the ones you keep as files.</li>
-      <li>It stops when a tracked item was edited on the site since you last pulled or pushed, and names it.</li>
-      <li>It saves a snapshot, so <code>rollback</code> can undo it.</li>
+      <li>It writes configuration and code, never posts, orders, users or media. The only pages it writes are those you keep as files.</li>
+      <li>It stops before overwriting an item edited on the site since you last pulled or pushed, and names it. A template edited in the Site Editor only gets a warning, because that edit keeps winning over your file.</li>
+      <li>It saves a snapshot when it changes something, so <code>rollback</code> can undo it, one resource at a time.</li>
       <li>It asks for a confirmation on production.</li>
       <li>It works from your terminal, from CI, or from an AI agent through the <a href="https://docs.loopress.dev/cli/mcp/">MCP server</a>.</li>
     </ul>
@@ -48,6 +62,7 @@ const breadcrumbs = [
   .list { display: grid; gap: 0 3rem; border-bottom: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
   .list > div { padding-block: 1.5rem; border-top: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
   .list p { margin-top: 0.5rem; }
+  @media (max-width: 767px), (pointer: coarse) { .list h2 a { display: inline-block; padding-block: 0.4rem; } }
   @media (min-width: 768px) { .list { grid-template-columns: 1fr 1fr; } }
   .list + section { margin-top: 3.5rem; }
   section + section { margin-top: 3.5rem; }

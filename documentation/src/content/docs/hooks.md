@@ -223,6 +223,7 @@ The **Code** tab of the **Loopress** admin page lists every hook file currently 
 
 ## Related
 
+- [Code](https://loopress.dev/features/code), the feature in one page
 - [Which one to use](/which-one/)
 - [Your WordPress Hooks Belong in Git, Not functions.php](/blog/wordpress-hooks-in-git/)
 - [Typo-Tolerant Instant Search in WooCommerce with Algolia](/cookbook/search-and-data-services/instant-search-algolia-woocommerce-hooks/)

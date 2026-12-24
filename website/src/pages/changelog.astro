@@ -21,10 +21,14 @@ export const prerender = true;
 
 <style>
   .jump { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: 0.85rem; }
-  .log { margin-top: 4rem; }
+  .log { margin-top: 4rem; overflow-wrap: anywhere; }
   /* Changesets markdown: h1 package, h2 version, h3 Minor/Patch. */
   .log :global(h1) { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; font-family: var(--font-mono); }
   .log :global(h2) { margin-top: 2.5rem; font-size: 1.4rem; font-family: var(--font-mono); }
   .log :global(h3) { margin-top: 1.25rem; font-size: 0.8rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; }
   .log :global(li) { font-size: 0.95rem; }
+  @media (max-width: 767px), (pointer: coarse) {
+    .jump a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+    .log :global(li) { font-size: 1rem; }
+  }
 </style>

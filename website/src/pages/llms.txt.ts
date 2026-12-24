@@ -17,7 +17,7 @@ export const GET: APIRoute = () => {
     "## Site",
     "",
     "- [Home](https://loopress.dev/): what Loopress is and how the loop works",
-    "- [Features](https://loopress.dev/features): everything Loopress covers, on one page",
+    "- [Features](https://loopress.dev/features): the overview, then one page per feature",
     ...features.map(
       (f) =>
         `- [${f.name}](https://loopress.dev/features/${f.slug}): ${f.soon ? "(coming soon, not released) " : ""}${f.summary}`,

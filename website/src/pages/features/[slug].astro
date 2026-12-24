@@ -1,5 +1,6 @@
 ---
 // One page per feature (/features/config, ...), data in components/site/features.ts.
+import { anchor } from "@/components/site/anchor";
 import CodeBlock from "@/components/site/CodeBlock.astro";
 import DocPage from "@/components/site/DocPage.astro";
 import Rich from "@/components/site/Rich.astro";
@@ -14,9 +15,11 @@ export function getStaticPaths() {
 const { f } = Astro.props as { f: Feature };
 
 // FAQPage from the same array the page renders, so the markup and the questions never drift.
+// `about` ties a released feature to the software. Not a coming one: it is not in the software yet.
 const structuredData = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
+  ...(f.soon ? {} : { about: { "@id": "https://loopress.dev/#software" } }),
   mainEntity: f.faq.map((item) => ({
     "@type": "Question",
     name: item.q,
@@ -26,6 +29,20 @@ const structuredData = {
 
 const example = f.resources?.[0].command;
 
+const tabTitle = `In wp-admin, the ${f.tabName ?? f.name} tab`;
+// The H2s in the order of the page, for the list of links on a phone.
+const toc = [
+  f.resources && "What it covers",
+  f.commands && "The commands",
+  ...f.sections.map((s) => s.title),
+  f.failures && "When your code is wrong",
+  example && "The same loop for each of them",
+  tabTitle,
+  "Limits and requirements",
+  "Questions",
+  "Go further",
+].filter((title) => typeof title === "string");
+
 const breadcrumbs = [
   { name: "Loopress", url: "https://loopress.dev/" },
   { name: "Features", url: "https://loopress.dev/features" },
@@ -34,7 +51,21 @@ const breadcrumbs = [
 ---
 
 <DocPage title={f.seoTitle} description={f.description} kicker={`features · ${f.name.toLowerCase()}`} badge={f.soon ? "Coming soon" : undefined} heading={f.heading} lede={f.lede} wide structuredData={structuredData} breadcrumbs={breadcrumbs}>
-  <nav class="tabs" aria-label="Features">
+  <div class="ctas ctas-top">
+    {f.soon ? (
+      <>
+        <a href="https://github.com/loopress/loopress/releases" class="btn">Follow the releases</a>
+        <a href="/features">What works today</a>
+      </>
+    ) : (
+      <>
+        <a href="https://docs.loopress.dev/getting-started/" class="btn">Get started</a>
+        <a href="/help">Get help setting it up</a>
+      </>
+    )}
+  </div>
+
+  <nav class="tabs tabs-top" aria-label="Features">
     {features.map((o) => (
       <a href={`/features/${o.slug}`} aria-current={o.slug === f.slug ? "page" : undefined}>{o.name}{o.soon && <small> soon</small>}</a>
     ))}
@@ -42,17 +73,22 @@ const breadcrumbs = [
 
   <p class="summary">{f.summary}</p>
 
+  <details class="toc">
+    <summary>On this page</summary>
+    <ul>{toc.map((title) => <li><a href={`#${anchor(title)}`}>{title}</a></li>)}</ul>
+  </details>
+
   {f.resources && (
     <section>
-      <h2>What it covers</h2>
-      <table class="covers">
-        <thead><tr><th scope="col">What</th><th scope="col">In your repo</th><th scope="col">Command</th></tr></thead>
-        <tbody>
+      <h2 id="what-it-covers">What it covers</h2>
+      <table class="covers" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">What</th><th scope="col" role="columnheader">In your repo</th><th scope="col" role="columnheader">Command</th></tr></thead>
+        <tbody role="rowgroup">
           {f.resources.map((r) => (
-            <tr>
-              <th scope="row"><a href={r.href}>{r.what}</a><p><Rich text={r.detail} /></p></th>
-              <td><code>{r.files}</code></td>
-              <td><code>{r.command}</code></td>
+            <tr role="row">
+              <th scope="row" role="rowheader"><a href={r.href}>{r.what}</a><p><Rich text={r.detail} /></p></th>
+              <td role="cell"><code>{r.files}</code></td>
+              <td role="cell"><code>{r.command}</code></td>
             </tr>
           ))}
         </tbody>
@@ -62,10 +98,10 @@ const breadcrumbs = [
 
   {f.commands && (
     <section>
-      <h2>The commands</h2>
-      <table class="fails">
-        <tbody>
-          {f.commands.map(([command, what, href]) => <tr><th scope="row"><a href={href}><code>{command}</code></a></th><td><Rich text={what} /></td></tr>)}
+      <h2 id="the-commands">The commands</h2>
+      <table class="fails" role="table">
+        <tbody role="rowgroup">
+          {f.commands.map(([command, what, href]) => <tr role="row"><th scope="row" role="rowheader"><a href={href}><code>{command}</code></a></th><td role="cell"><Rich text={what} /></td></tr>)}
         </tbody>
       </table>
     </section>
@@ -73,7 +109,7 @@ const breadcrumbs = [
 
   {f.sections.map((s) => (
     <section>
-      <h2>{s.title}</h2>
+      <h2 id={anchor(s.title)}>{s.title}</h2>
       <p><Rich text={s.body} /></p>
       {s.code && <CodeBlock code={s.code} />}
       {s.note && <p class="aside note">{s.note}</p>}
@@ -82,11 +118,11 @@ const breadcrumbs = [
 
   {f.failures && (
     <section>
-      <h2>When your code is wrong</h2>
+      <h2 id="when-your-code-is-wrong">When your code is wrong</h2>
       <p>You will push a bug one day. Here is what Loopress does with it.</p>
-      <table class="fails">
-        <tbody>
-          {failures.map(({ what, how }) => <tr><th scope="row">{what}</th><td><Rich text={how} /></td></tr>)}
+      <table class="fails" role="table">
+        <tbody role="rowgroup">
+          {failures.map(({ what, how }) => <tr role="row"><th scope="row" role="rowheader">{what}</th><td role="cell"><Rich text={how} /></td></tr>)}
         </tbody>
       </table>
     </section>
@@ -94,37 +130,39 @@ const breadcrumbs = [
 
   {example && (
     <section>
-      <h2>The same loop for each of them</h2>
+      <h2 id="the-same-loop-for-each-of-them">The same loop for each of them</h2>
       <p>Each command above has a <code>push</code> and a <code>rollback</code>. <a href="https://docs.loopress.dev/workflow/#what-each-command-covers">The full table</a> says what else each one has.</p>
       <ul>
         <li><code>{example} pull</code> writes what the site has into your repo.</li>
         <li><code>{example} push --dry-run</code> shows what would change, without changing it.</li>
-        <li><code>{example} push</code> sends your files to the site, after saving a snapshot.</li>
+        <li><code>{example} push</code> sends your files to the site, and saves a snapshot of what it replaced.</li>
         <li><code>{example} rollback</code> puts back what the last push replaced.</li>
       </ul>
-      <p>To do it for the whole project at once: <code>lps pull</code>, <code>lps diff</code> and <code>lps push</code>. In CI, <code>lps diff</code> exits 1 when the site and the repo differ.</p>
+      {f.slug === "dependencies"
+        ? <p><code>lps plugin status</code> and <code>lps theme status</code> compare a site with your pins, <code>lps diff</code> compares <code>composer.json</code> only.</p>
+        : <p>To do it for the whole project at once: <code>lps pull</code>, <code>lps diff</code> and <code>lps push</code>. In CI, <code>lps diff</code> exits 1 when the site and the repo differ.</p>}
     </section>
   )}
 
   <section>
-    <h2>In wp-admin, the {f.tabName ?? f.name} tab</h2>
+    <h2 id={anchor(tabTitle)}>{tabTitle}</h2>
     <p><Rich text={f.tab} /></p>
   </section>
 
   <section>
-    <h2>Limits and requirements</h2>
+    <h2 id="limits-and-requirements">Limits and requirements</h2>
     <ul>
       <li>{f.edition === "Light" ? "Works with both editions of the plugin, Loopress Light and Loopress Full." : <Fragment>{f.soon ? "It will be part of" : "Part of"} Loopress Full, the free edition that <code>lps project config</code> installs for you.</Fragment>}</li>
-      <li>WordPress 6.2+, PHP {f.soon ? "8.3+, the minimum of the release it ships in," : "8.2+"} and the REST API. Loopress is free, open source, and in alpha.</li>
+      <li>WordPress 6.2+, PHP {f.soon ? "8.3+, the minimum of the release it ships in," : "8.2+"} and the REST API. Multisite isn't supported. Loopress is free, open source, and in alpha.</li>
       {f.limits.map((limit) => <li><Rich text={limit} /></li>)}
     </ul>
   </section>
 
   <section>
-    <h2>Questions</h2>
+    <h2 id="questions">Questions</h2>
     <dl class="faq">
       {f.faq.map((item) => (
-        <div>
+        <div id={anchor(item.q)}>
           <dt>{item.q}</dt>
           <dd>{item.a}</dd>
         </div>
@@ -133,9 +171,15 @@ const breadcrumbs = [
   </section>
 
   <section>
-    <h2>Go further</h2>
+    <h2 id="go-further">Go further</h2>
     <ul>{f.guides.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
   </section>
+
+  <nav class="tabs tabs-end" aria-label="Features">
+    {features.map((o) => (
+      <a href={`/features/${o.slug}`} aria-current={o.slug === f.slug ? "page" : undefined}>{o.name}{o.soon && <small> soon</small>}</a>
+    ))}
+  </nav>
 
   <div class="ctas">
     <a href="https://docs.loopress.dev/getting-started/" class="btn">Get started</a>
@@ -150,6 +194,9 @@ const breadcrumbs = [
   .tabs a { padding: 0.35rem 0.9rem; border-radius: 0.4rem; background: color-mix(in oklch, var(--navy) 9%, transparent); font-family: var(--font-mono); font-size: 0.8rem; text-decoration: none; }
   .tabs a[aria-current] { background: var(--navy); color: var(--paper); }
   .tabs small { opacity: 0.7; }
+  .tabs-end { display: none; }
+  .toc { display: none; }
+  .toc summary:focus-visible { outline: 2px solid var(--cyan-ink); outline-offset: 2px; }
   /* DocPage drops the top margin of a first-child h2: the section carries it. */
   section { margin-top: 3.5rem; }
   .summary { border-left: 4px solid var(--cyan); padding-left: 1.25rem; font-size: 1.1rem; }
@@ -166,10 +213,26 @@ const breadcrumbs = [
   .faq dd { margin-top: 0.5rem; }
   .fails th { width: 34%; padding-right: 1.5rem; font-weight: 800; }
   .note { margin-top: 0.9rem; }
+  h2, .faq > div { scroll-margin-top: 1rem; }
   .ctas { margin-top: 3.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
   .btn { display: inline-flex; align-items: center; height: 2.9rem; padding-inline: 1.4rem; border-radius: 0.5rem; background: var(--navy); color: var(--paper); font-weight: 800; text-decoration: none !important; }
+  .ctas-top { margin: -1.5rem 0 3rem; }
+  @media (max-width: 767px), (pointer: coarse) { .tabs a { display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; } }
   @media (max-width: 640px) {
-    .covers thead { display: none; }
+    /* A phone reaches the other features from the menu or from the end of the page. */
+    .tabs-top { display: none; }
+    .tabs-end { display: grid; grid-template-columns: 1fr 1fr; margin: 3.5rem 0 0; }
+    .toc { display: block; margin-top: 2rem; border-block: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
+    .toc summary { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; cursor: pointer; font-weight: 800; }
+    .toc summary::after { content: "+"; font-family: var(--font-mono); }
+    .toc[open] summary::after { content: "−"; }
+    .toc ul { margin: 0 0 1rem; padding: 0; list-style: none; }
+    .toc li { margin: 0 !important; }
+    .toc li a { display: flex; align-items: center; min-height: 2.75rem; padding: 0; }
+    .covers th p { font-size: 1rem; }
+    .covers th a, .fails th a { display: inline-block; padding-block: 0.7rem; }
+    /* Hidden on screen only: the roles in the markup keep the table one for a screen reader. */
+    .covers thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .covers tr { display: block; padding-block: 0.85rem; border-bottom: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
     .covers tbody th { display: block; padding: 0 0 0.4rem; border: 0; }
     .covers td { display: inline-block; padding: 0 1.25rem 0 0; border: 0; }

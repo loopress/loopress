@@ -11,6 +11,7 @@ export const prerender = true;
 
 const synced = [
   ["ACF field groups, post types, taxonomies, options pages", "lps acf pull · push"],
+  ["Forms (WPForms)", "lps form pull · push"],
   ["Navigation menus and their items", "lps menu pull · push"],
   ["Custom post types, declared as JSON files", "lps cpt pull · push"],
   ["Taxonomies, attached to your post types", "lps taxonomy pull · push"],
@@ -64,14 +65,14 @@ $ lps pull               # your site's configuration, as files`} />
 
   <h2>Then, the loop</h2>
   <p>
-    Commit the files. Change a field group locally, open a PR, run <code>lps diff --env staging</code>
+    Commit the files (<a href="/features/config">what each one holds</a>). Change a field group locally, open a PR, run <code>lps diff --env staging</code>
     to see what would change, then <code>lps push</code>. When someone edits a menu in wp-admin,
     <code>lps pull</code> brings it back into the repo. A push writes configuration (and code, with Full), never posts, orders or users.
   </p>
 
   <h2>When you want Full</h2>
   <p>
-    Full is the same plugin with the code half switched on. It is free too. <a href="https://docs.loopress.dev/blog/loopress-light-on-wordpress-org/">WordPress.org doesn't host
+    Full is the same plugin with <a href="/features/code">the code half</a> switched on. It is free too. <a href="https://docs.loopress.dev/blog/loopress-light-on-wordpress-org/">WordPress.org doesn't host
     plugins that deploy code</a>, so Full ships from loopress.dev, and installing it replaces Light.
     Re-run <code>lps project config</code> and accept the prompt.
   </p>

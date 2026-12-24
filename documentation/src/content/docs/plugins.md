@@ -153,6 +153,7 @@ Updated 1 plugin(s) in loopress.json. Run `lps plugin push` to apply.
 
 ## Related
 
+- [Dependencies](https://loopress.dev/features/dependencies), the feature in one page
 - [Themes](/themes/), tracked the same way
 - [Composer](/composer/), for PHP libraries
 - [Rollback and Snapshots](/rollback/)

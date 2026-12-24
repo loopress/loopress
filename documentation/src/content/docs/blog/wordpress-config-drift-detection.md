@@ -164,4 +164,4 @@ For machine consumption, every variant takes `--json` and returns `{drift, left,
 npm install -g @loopress/cli
 ```
 
-The [CLI overview](/cli/) lists every resource `lps diff` covers. Composer, REST routes, hooks, forms, snippets, and static pages need [Loopress Full](/wordpress-plugin/); ACF, menus, and options work with Light too.
+The [CLI overview](/cli/) lists every resource `lps diff` covers. Composer, REST routes, hooks, snippets, and static pages need [Loopress Full](/wordpress-plugin/); [configuration](https://loopress.dev/features/config) (ACF, forms, menus, options, roles...) works with Light too.

@@ -4,6 +4,7 @@
 // when to use both: a comparison that only flatters Loopress reads as an ad.
 import CodeBlock from "@/components/site/CodeBlock.astro";
 import DocPage from "@/components/site/DocPage.astro";
+import { features } from "@/components/site/features";
 import { alternatives, type Alternative } from "@/components/site/alternatives";
 
 export const prerender = true;
@@ -13,6 +14,8 @@ export function getStaticPaths() {
 }
 
 const { a } = Astro.props as { a: Alternative };
+const feature = features.find((f) => f.slug === a.feature);
+if (!feature) throw new Error(`alternatives.ts: ${a.slug} names no feature of features.ts`);
 
 // FAQPage from the same array the page renders, so the markup and the questions never drift.
 const structuredData = {
@@ -36,13 +39,17 @@ const breadcrumbs = [
   {a.intro.map((p) => <p>{p}</p>)}
 
   <h2>{a.name} and Loopress, side by side</h2>
-  <table class="vs">
-    <thead>
-      <tr><th></th><th>{a.name}</th><th>Loopress</th></tr>
+  <table class="vs" role="table">
+    <thead role="rowgroup">
+      <tr role="row"><td role="cell"></td><th scope="col" role="columnheader">{a.name}</th><th scope="col" role="columnheader">Loopress</th></tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {a.rows.map(([topic, them, us]) => (
-        <tr><th scope="row">{topic}</th><td>{them}</td><td>{us}</td></tr>
+        <tr role="row">
+          <th scope="row" role="rowheader">{topic}</th>
+          <td role="cell"><span class="who" aria-hidden="true">{a.name}</span>{them}</td>
+          <td role="cell"><span class="who" aria-hidden="true">Loopress</span>{us}</td>
+        </tr>
       ))}
     </tbody>
   </table>
@@ -82,6 +89,12 @@ const breadcrumbs = [
     </>
   )}
 
+  <div class="ctas">
+    <a href="https://docs.loopress.dev/getting-started/" class="btn">Get started</a>
+    <a href={`/features/${feature.slug}`}>{feature.name} in Loopress</a>
+    <a href="/features">All features</a>
+  </div>
+
   <h2>Questions</h2>
   <dl class="faq">
     {a.faq.map((item) => (
@@ -117,13 +130,15 @@ const breadcrumbs = [
   .task { font-size: 1.15rem; }
   .ways { margin-top: 1.5rem; display: grid; gap: 1.5rem; }
   @media (min-width: 768px) { .ways { grid-template-columns: 1fr 1fr; } }
+  /* Lets a long command scroll in its box instead of widening the column. */
+  .ways > div { min-width: 0; }
   .way { font-size: 0.8rem; margin-bottom: 0.75rem; }
   .ways ol { list-style: decimal; padding-left: 1.25rem; }
   .ways ol li + li { margin-top: 0.5rem; }
   .ways :global(pre) { margin-top: 0; }
 
   /* Its h2s are first children, so DocPage drops their top margin: the block carries it. */
-  .picks { margin-top: 3.5rem; display: grid; gap: 0 3rem; }
+  .picks { margin-top: 3.5rem; display: grid; gap: 3.5rem 3rem; }
   @media (min-width: 768px) { .picks { grid-template-columns: 1fr 1fr; } }
 
   .vs { margin-top: 1.25rem; }
@@ -133,9 +148,16 @@ const breadcrumbs = [
   .faq dd { margin-top: 0.5rem; }
   .doc { font-size: 0.95rem; }
   .others { margin-top: 1.5rem; font-size: 0.95rem; }
+  .who { display: none; }
+  .ctas { margin-top: 2.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+  .btn { display: inline-flex; align-items: center; height: 2.9rem; padding-inline: 1.4rem; border-radius: 0.5rem; background: var(--navy); color: var(--paper); font-weight: 800; text-decoration: none !important; }
   @media (max-width: 640px) {
-    .vs thead { display: none; }
+    .vs, .doc, .others { font-size: 1rem; }
+    .others { line-height: 2.2; }
+    .vs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    /* The column titles are out of sight here: each cell says whose it is. */
+    .who { display: block; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; opacity: 0.7; }
     .vs tr { display: block; padding-block: 0.75rem; border-bottom: 1px solid color-mix(in oklch, currentColor 15%, transparent); }
-    .vs th, .vs td { display: block; border: 0; padding: 0.2rem 0; width: auto !important; }
+    .vs th, .vs td { display: block; border: 0; padding: 0.35rem 0; width: auto !important; }
   }
 </style>

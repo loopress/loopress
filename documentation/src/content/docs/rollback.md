@@ -80,5 +80,6 @@ Each rollback is also an [MCP tool](/cli/mcp/#tools) (`snippet_rollback`, `acf_r
 
 ## Related
 
+- [Deploy and rollback](https://loopress.dev/features/deploy-and-rollback), the feature in one page
 - [Safety](/safety/): what stops or asks before a change goes through
 - [Undo a Bad WordPress Deploy: lps diff and Rollback](/cookbook/site-as-code/undo-bad-deploy-lps-diff-rollback-wordpress/)

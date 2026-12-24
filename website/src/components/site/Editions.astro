@@ -41,6 +41,7 @@ const config = [
 const code = [
   ["Hooks", "hook"],
   ["REST routes", "route"],
+  ["Dynamic blocks", "block"],
   ["Apps", "app"],
   ["Pages", "page"],
   ["Templates", "theme child"],
@@ -312,6 +313,14 @@ Removing the temporary admin account...</pre>
   .tbl tbody th { font-weight: 800; }
   .tbl tbody th code { margin-left: 0.6rem; font-family: var(--e-mono); font-size: 0.7rem; font-weight: 500; opacity: 0.6; }
   .tbl td, .tbl thead th:not(:first-child) { text-align: center; width: 7.5rem; }
+  /* Three columns in 272px: the store names go, the command goes under its name. */
+  @media (max-width: 640px) {
+    .tbl { font-size: 1rem; }
+    .tbl th, .tbl td { padding-inline: 0; }
+    .tbl td, .tbl thead th:not(:first-child) { width: 4.5rem; }
+    .tbl thead small { display: none; }
+    .tbl tbody th code { display: block; margin-left: 0; }
+  }
   .c-light { color: var(--e-cyan-ink); }
   .c-full { color: var(--e-violet); }
   .grp td { font-family: var(--e-mono); font-size: 0.72rem; opacity: 0.65; padding-top: 1.25rem; text-align: left !important; }
@@ -378,6 +387,7 @@ Removing the temporary admin account...</pre>
   .tg-in:checked + .tg-sw .tg-track { background: var(--e-violet); }
   .tg-in:checked + .tg-sw .tg-knob { transform: translateX(1.5rem); }
   .tg-in:focus-visible + .tg-sw .tg-track { outline: 2px solid var(--e-navy); outline-offset: 2px; }
+  @media (max-width: 767px), (pointer: coarse) { .tg-sw { min-height: 2.75rem; } }
   .tg-l { color: var(--e-cyan-ink); }
   .tg-f { opacity: 0.45; }
   .tg:has(.tg-in:checked) .tg-l { opacity: 0.45; color: inherit; }

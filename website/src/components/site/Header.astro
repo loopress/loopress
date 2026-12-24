@@ -1,5 +1,6 @@
 ---
 // Shared site header (home and content pages). Absolute links only, so it works on every page.
+// Under 768px the nav is a <details> menu: it opens without JS, the script only adds Escape.
 import Logo from "@/components/site/Logo.astro";
 
 const nav = [
@@ -13,16 +14,49 @@ const nav = [
 ---
 
 <header class="wrap flex items-center justify-between gap-4 py-6">
-  <a href="/" class="text-lg font-extrabold"><Logo class="h-9 w-9" /></a>
-  <nav class="topnav hidden text-sm font-medium md:flex">
-    {nav.map(([label, href]) => <a href={href}>{label}</a>)}
+  <a href="/" class="tap text-lg font-extrabold"><Logo class="h-9 w-9" /></a>
+  <nav class="topnav hidden text-sm font-medium md:flex" aria-label="Main">
+    {nav.map(([label, href]) => <a href={href} class="tap">{label}</a>)}
   </nav>
-  <a href="https://github.com/loopress/loopress" class="mono text-xs">★ GitHub</a>
+  <div class="right">
+    <a href="https://github.com/loopress/loopress" class="tap gh mono text-xs">★ GitHub</a>
+    <details class="menu md:hidden">
+      <summary class="tap mono">Menu</summary>
+      <nav aria-label="Main">
+        {[...nav, ["GitHub", "https://github.com/loopress/loopress"]].map(([label, href]) => <a href={href}>{label}</a>)}
+      </nav>
+    </details>
+  </div>
 </header>
+
+<script>
+  document.addEventListener("keydown", (event) => {
+    const menu = event.key === "Escape" && document.querySelector<HTMLDetailsElement>("header .menu[open]");
+    if (!menu) return;
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+  });
+</script>
 
 <style>
   /* Scoped styles of the pages don't reach this component, so it carries its own. */
-  .wrap { margin-inline: auto; max-width: 72rem; padding-inline: 1.5rem; }
+  .wrap { position: relative; z-index: 10; margin-inline: auto; max-width: 72rem; padding-inline: 1.5rem; }
   .mono { font-family: var(--font-mono); }
   .topnav { gap: 1.75rem; }
+  .right { display: flex; align-items: center; gap: 1.25rem; }
+  .tap { display: inline-flex; align-items: center; }
+  @media (max-width: 767px), (pointer: coarse) { .tap { min-height: 2.75rem; } }
+  .gh { white-space: nowrap; }
+  /* In the menu on a small phone. */
+  @media (max-width: 479px) { .gh { display: none; } }
+  .menu summary { cursor: pointer; list-style: none; padding-inline: 0.9rem; border: 2px solid var(--navy); border-radius: 0.5rem; font-size: 0.85rem; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu summary::after { content: "+"; margin-left: 0.5rem; }
+  .menu[open] summary { background: var(--navy); color: var(--paper); }
+  .menu[open] summary::after { content: "−"; }
+  .menu:not([open]) nav { display: none; }
+  .menu nav { position: absolute; inset-inline: 1.5rem; top: calc(100% - 0.75rem); display: grid; grid-template-columns: 1fr 1fr; padding: 0.5rem; border-radius: 0.75rem; background: var(--navy); color: var(--paper); box-shadow: 0 1rem 2rem oklch(0.22 0.05 255 / 0.3); }
+  .menu nav a { display: flex; align-items: center; min-height: 3rem; padding-inline: 1rem; font-weight: 600; }
+  .menu summary:focus-visible { outline: 2px solid var(--cyan-ink); outline-offset: 2px; }
+  .menu a:focus-visible { outline: 2px solid var(--yellow); outline-offset: -2px; }
 </style>

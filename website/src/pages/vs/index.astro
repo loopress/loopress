@@ -26,11 +26,12 @@ const breadcrumbs = [
   {tables.map((t) => (
     <>
       <h2>{t.title}</h2>
-      <div class="scroll">
+      <p class="hint">Scroll the table sideways to see every column.</p>
+      <div class="scroll" role="region" aria-label={t.title} tabindex="0">
         <table class="matrix">
           <thead>
             <tr>
-              <th></th>
+              <td></td>
               {t.cols.map((c) => <th scope="col">{c}</th>)}
             </tr>
           </thead>
@@ -62,6 +63,9 @@ const breadcrumbs = [
 
 <style>
   .scroll { margin-top: 1.25rem; overflow-x: auto; }
+  .scroll:focus-visible { outline: 2px solid var(--cyan-ink); outline-offset: 2px; }
+  .hint { display: none; }
+  @media (max-width: 767px) { .hint { display: block; } }
   .matrix { width: 100%; min-width: 44rem; font-size: 0.85rem; }
   .matrix th, .matrix td { padding: 0.8rem 0.75rem 0.8rem 0; border-bottom: 1px solid color-mix(in oklch, currentColor 15%, transparent); text-align: left; vertical-align: top; }
   .matrix thead th { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 500; }
@@ -69,6 +73,14 @@ const breadcrumbs = [
   .kind { display: block; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 500; opacity: 0.6; }
   .us th, .us td { background: color-mix(in oklch, var(--cyan) 14%, transparent); }
   .us th { padding-left: 0.75rem; }
+  /* The names stay in sight while the columns scroll. */
+  @media (max-width: 767px) {
+    .matrix tbody th { position: sticky; left: 0; min-width: 7.5rem; max-width: 7.5rem; background: var(--paper); }
+    .matrix .us th { background: color-mix(in srgb, var(--cyan) 14%, var(--paper)); }
+    .matrix tbody th a { display: inline-block; padding-block: 0.7rem; }
+    .matrix td { padding-left: 0.75rem; }
+    .matrix thead th { padding-left: 0.75rem; }
+  }
   .y { font-weight: 800; }
   .n { opacity: 0.45; }
   .m { font-style: italic; }

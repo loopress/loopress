@@ -79,8 +79,16 @@ const { title, description, kicker, badge, heading, lede, wide = false, structur
   .body :global(li + li) { margin-top: 0.5rem; }
   .body :global(a) { text-decoration: underline; text-underline-offset: 3px; }
   .body :global(code) { font-family: var(--font-mono); font-size: 0.85em; }
-  .body :global(pre) { margin-top: 1.25rem; background: var(--navy); color: var(--paper); border-radius: 0.75rem; padding: 1.25rem 1.5rem; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.75; white-space: pre-wrap; }
+  .body :global(pre) { margin-top: 1.25rem; background: var(--navy); color: var(--paper); border-radius: 0.75rem; padding: 1.25rem 1.5rem; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.75; overflow-x: auto; }
+  .body :global(pre + p), .body :global(table + p) { margin-top: 1.25rem; }
+  .body :global(pre:focus-visible) { outline: 2px solid var(--cyan-ink); outline-offset: 2px; }
   .body :global(pre code) { font-size: inherit; }
+  /* A link alone on its line and a button are touch targets, a link inside a sentence is not. */
+  @media (max-width: 767px), (pointer: coarse) {
+    .body :global(.ctas a) { display: inline-flex; align-items: center; min-height: 2.75rem; }
+    .body :global(li > a:only-child) { padding-block: 0.8rem; }
+    .body :global(li:has(> a:only-child) + li) { margin-top: 1rem; }
+  }
   .body :global(.aside) { font-weight: 500; color: var(--cyan-ink); }
   .body :global(.aside)::before { content: "// "; font-family: var(--font-mono); opacity: 0.7; }
 </style>

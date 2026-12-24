@@ -2,6 +2,7 @@
 // The FAQ, rewritten for the loop positioning. No console, no paid tiers, solo devs as
 // the main audience. CLI facts checked in cli/ and the docs on 2026-10-01; the old
 // LOOPRESS_PRODUCTION_LOCK answer was dropped, the constant no longer exists.
+import { anchor } from "@/components/site/anchor";
 import DocPage from "@/components/site/DocPage.astro";
 
 export const prerender = true;
@@ -46,7 +47,7 @@ const sections = [
       },
       {
         q: "Can I put a site that already exists in Git?",
-        a: "Yes, that is the usual case. lps project config connects it, lps pull writes its configuration and code as files, and you commit. Posts, orders, users and media are not pulled.",
+        a: "Yes, that is the usual case for Loopress, a site you inherited included. lps project config connects it, lps pull writes its configuration and code as files, and you commit. Posts, orders, users and media are not pulled.",
         link: { href: "https://docs.loopress.dev/existing-site/", label: "Take over an existing site" },
       },
       {
@@ -56,15 +57,15 @@ const sections = [
       },
       {
         q: "Light or Full?",
-        a: "Same plugin, two builds. Light puts your configuration in Git (ACF field groups, forms, menus, custom post types, taxonomies, post meta keys, roles, options, block theme styles) and is on WordPress.org. Full adds code: hooks, API routes, apps, pages, block templates and patterns, and the plugin lockfile. WordPress.org does not host plugins that deploy code, so Full ships from loopress.dev, and lps project config installs it for you.",
+        a: "Same plugin, two builds. Light puts your configuration in Git (ACF field groups, forms, menus, custom post types, taxonomies, post meta keys, roles, options, block theme styles) and is on WordPress.org. Full adds code: hooks, REST routes, dynamic blocks, apps, pages, block templates and patterns, plugin and theme versions, and Composer packages. WordPress.org does not host plugins that deploy code, so Full ships from loopress.dev, and lps project config installs it for you.",
       },
       {
         q: "How do I connect a site?",
-        a: "lps project config. By default it opens your browser and WordPress creates an Application Password for you, with manual entry as a fallback. Credentials stay on your machine. HTTPS is required, except for a local environment.",
+        a: "lps project config. By default it opens your browser and WordPress creates an Application Password for you. That needs WordPress 7.0 or later: on an older version, you create it in wp-admin and paste it. Credentials stay on your machine. HTTPS is required, except for a local environment.",
       },
       {
         q: "Several sites, several environments?",
-        a: "Yes. Each project has its own environments (local, staging, production), and lps project switch moves between them. lps push --env production ships the files in your working tree, so run both pushes from a clean checkout of the same commit.",
+        a: "Yes. With Loopress, each client site is a project with its own Git repo and its own environments (local, staging, production), and lps project switch moves between them. lps push --env production ships the files in your working tree, so run both pushes from a clean checkout of the same commit.",
       },
       {
         q: "What if I stop using Loopress?",
@@ -87,7 +88,7 @@ const sections = [
       },
       {
         q: "How does the plugin lockfile work?",
-        a: "lps plugin pull writes the plugins installed on the site, each pinned to its running version, into loopress.json (or composer.json if your repo has one). lps plugin push installs the same set through Composer and WPackagist, keeps inactive plugins inactive, and uninstalls what you removed, after a confirmation.",
+        a: "lps plugin pull writes the plugins you choose among those installed on the site, each pinned to its running version, into loopress.json. lps plugin push installs the same set through Composer and WPackagist, keeps inactive plugins inactive, and uninstalls what you removed, after a confirmation.",
       },
       {
         q: "Can I use Composer packages?",
@@ -95,7 +96,7 @@ const sections = [
       },
       {
         q: "Can an AI agent use it?",
-        a: "Your site is files, so any coding agent can edit it, and you still review the diff. To let the agent pull and push as well, the MCP server exposes the CLI as tools: claude mcp add loopress -- lps-mcp.",
+        a: "Yes. Loopress turns the configuration and code of a WordPress site into files, so any coding agent can edit them and you still review the diff. To let the agent pull and push as well, the Loopress MCP server exposes the CLI as tools: claude mcp add loopress -- lps-mcp. The tools that change a site refuse an environment marked as production.",
       },
     ],
   },
@@ -130,9 +131,6 @@ const structuredData = {
     })),
   ),
 };
-
-// Stable anchors so other pages can link one question, e.g. /faq#does-it-touch-my-content.
-const anchor = (q: string) => q.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const breadcrumbs = [
   { name: "Loopress", url: "https://loopress.dev/" },

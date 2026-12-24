@@ -219,4 +219,5 @@ When none of the watched resource directories exist yet, `lps dev` stops with "N
 
 ## Related
 
+- [Deploy and rollback](https://loopress.dev/features/deploy-and-rollback), the feature in one page
 - [I Deleted 5,000 Lines of a Feature That Worked](/blog/removing-a-feature/)
