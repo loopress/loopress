@@ -74,6 +74,11 @@ test.describe('lps plugin status', () => {
     expect(status.exitCode).toBe(1)
     expect(status.stdout).toContain('Not installed: e2e-not-a-real-plugin')
     expect(status.stdout).toContain('Installed outside Loopress (run `plugin push --force`): advanced-custom-fields')
+
+    // A script or an agent reads the same report, not only the exit code.
+    const json = await runCli(['plugin', 'status', '--json'])
+    expect(json.exitCode).toBe(1)
+    expect(JSON.parse(json.stdout)).toMatchObject({collisions: ['advanced-custom-fields'], drift: true, missing: ['e2e-not-a-real-plugin'], status: 'drift'})
   })
 
   test('a composer.json of libraries does not change what plugin status reads', async ({projectDir, runCli}) => {
