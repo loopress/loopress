@@ -1,14 +1,16 @@
 ---
 // Footer shared by the home and the content pages. Variants (see the dev gallery, /dev/gallery):
-// - columns (default, in use): logo + licenses left, three link columns right.
+// - columns (default, in use): logo + licenses left, four link columns right.
 // - inline: one line, logo, links, licenses. The old site's Ft2.
 // - dark: navy band that doubles as the closing CTA, install line on top, links below.
 // - wordmark: links on one row, then the wordmark set huge across the full width.
 import Logo from "@/components/site/Logo.astro";
+import { features } from "@/components/site/features";
 
 const { variant = "columns" } = Astro.props as { variant?: "columns" | "inline" | "dark" | "wordmark" };
 
 const groups = [
+  features.map((f) => [f.name, `/features/${f.slug}`]),
   [["Docs", "https://docs.loopress.dev"], ["Cookbook", "https://docs.loopress.dev/cookbook/"], ["Changelog", "/changelog"], ["GitHub", "https://github.com/loopress/loopress"]],
   [["Loopress Light", "/light"], ["Compare", "/vs"], ["FAQ", "/faq"]],
   [["Brand", "/brand-assets"], ["Contact", "/contact"], ["Privacy", "/privacy"], ["Terms", "/terms"]],

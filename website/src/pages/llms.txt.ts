@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { alternatives } from "@/components/site/alternatives";
+import { features } from "@/components/site/features";
 
 export const prerender = true;
 
@@ -16,6 +17,11 @@ export const GET: APIRoute = () => {
     "## Site",
     "",
     "- [Home](https://loopress.dev/): what Loopress is and how the loop works",
+    "- [Features](https://loopress.dev/features): everything Loopress covers, on one page",
+    ...features.map(
+      (f) =>
+        `- [${f.name}](https://loopress.dev/features/${f.slug}): ${f.soon ? "(coming soon, not released) " : ""}${f.summary}`,
+    ),
     "- [Loopress Light](https://loopress.dev/light): the plugin from WordPress.org",
     "- [Plugin updates](https://loopress.dev/plugin-updates): pin plugin versions in Git and install updates on a throwaway WordPress",
     "- [FAQ](https://loopress.dev/faq): common questions",

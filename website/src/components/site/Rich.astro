@@ -1,0 +1,6 @@
+---
+// Text where `code` between backticks renders as <code>.
+const { text } = Astro.props as { text: string };
+---
+
+{text.split("`").map((part, i) => (i % 2 ? <code class="mono">{part}</code> : part))}

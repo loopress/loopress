@@ -1,0 +1,58 @@
+---
+// Overview of the features, each one links to its page. Data in components/site/features.ts.
+import DocPage from "@/components/site/DocPage.astro";
+import Rich from "@/components/site/Rich.astro";
+import { features } from "@/components/site/features";
+
+export const prerender = true;
+
+const breadcrumbs = [
+  { name: "Loopress", url: "https://loopress.dev/" },
+  { name: "Features", url: "https://loopress.dev/features" },
+];
+---
+
+<DocPage title="Loopress Features: WordPress Config, Code and Plugins in Git" description="What Loopress does for a WordPress site: configuration, code and dependencies in Git, deployed without SSH. Performance and Logs tabs are coming soon." kicker="features" heading="What Loopress does for a WordPress site." lede="Configuration, code and dependencies live in your Git repo and go to any environment over the REST API. Coming soon: what the site does with them once it's live. Each feature has its own tab in wp-admin." wide breadcrumbs={breadcrumbs}>
+  {features.map((f) => (
+    <section>
+      <h2><a href={`/features/${f.slug}`}>{f.name}</a>{f.soon && <span class="badge">Coming soon</span>}</h2>
+      <p>{f.summary}</p>
+      <ul>
+        {f.resources
+          ? f.resources.map((r) => <li><strong>{r.what}</strong> (<code>{r.command}</code>): <Rich text={r.detail} /></li>)
+          : f.sections.map((s) => <li><strong>{s.title}</strong>: <Rich text={s.body} /></li>)}
+      </ul>
+      <p><a href={`/features/${f.slug}`}>{f.name} in detail</a></p>
+    </section>
+  ))}
+
+  <section>
+    <h2>What every push has in common</h2>
+    <ul>
+      <li>It writes configuration and code, never posts, orders, users or media. The only pages it writes are the ones you keep as files.</li>
+      <li>It stops when a tracked item was edited on the site since you last pulled or pushed, and names it.</li>
+      <li>It saves a snapshot, so <code>rollback</code> can undo it.</li>
+      <li>It asks for a confirmation on production.</li>
+      <li>It works from your terminal, from CI, or from an AI agent through the <a href="https://docs.loopress.dev/cli/mcp/">MCP server</a>.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Light or Full?</h2>
+    <p>Config works with <a href="/light">Loopress Light</a>, the edition on WordPress.org. The other features need Loopress Full, which <code>lps project config</code> installs for you. Both are free and open source.</p>
+  </section>
+
+  <div class="ctas">
+    <a href="https://docs.loopress.dev/getting-started/" class="btn">Get started</a>
+    <a href="/vs">Compare with other tools</a>
+    <a href="/faq">FAQ</a>
+  </div>
+</DocPage>
+
+<style>
+  ul + p { margin-top: 1rem; }
+  section + section { margin-top: 3.5rem; }
+  .badge { display: inline-block; margin-left: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 0.25rem; background: var(--yellow); font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0; vertical-align: middle; }
+  .ctas { margin-top: 3.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+  .btn { display: inline-flex; align-items: center; height: 2.9rem; padding-inline: 1.4rem; border-radius: 0.5rem; background: var(--navy); color: var(--paper); font-weight: 800; text-decoration: none !important; }
+</style>
