@@ -362,6 +362,42 @@ test('rollback restores an option whose local file is gone, without reading it a
   expect(await remote.json()).toMatchObject({value: 'one'})
 })
 
+// Restored without its refs, the page's path was written as is where WordPress expects an ID.
+test('rollback puts a page reference back as the page ID, with or without the local file', async ({projectDir, request, runCli, wp}) => {
+  const stamp = Date.now()
+  const [first, second] = [`e2e-front-a-${stamp}`, `e2e-front-b-${stamp}`]
+  const ids: number[] = []
+  for (const slug of [first, second]) {
+    const page = await restPost(request, wp, 'wp/v2/pages', {slug, status: 'publish', title: slug})
+    const {id} = (await page.json()) as {id: number}
+    createdPages.push(id)
+    ids.push(id)
+  }
+
+  const front = 'loopress/v1/options/page_on_front'
+  const {value: original} = (await (await restGet(request, wp, front)).json()) as {value: unknown}
+  const stored = async () => ((await (await restGet(request, wp, front)).json()) as {value: unknown}).value
+
+  try {
+    for (const removeFile of [false, true]) {
+      for (const value of [first, second]) {
+        writeOption(projectDir, {autoload: 'on', name: 'page_on_front', refs: {'.': 'page'}, value})
+        const push = await runCli(['option', 'push', '--overwrite'])
+        expect(push.exitCode, output(push)).toBe(0)
+      }
+
+      expect(Number(await stored())).toBe(ids[1])
+      if (removeFile) rmSync(optionFile(projectDir, 'page_on_front'))
+
+      const rollback = await runCli(['option', 'rollback', '--yes'])
+      expect(rollback.exitCode, output(rollback)).toBe(0)
+      expect(Number(await stored())).toBe(ids[0])
+    }
+  } finally {
+    await restPut(request, wp, front, {value: original})
+  }
+})
+
 test('a first push protects the site and rolls back from a checkout that never pushed', async ({projectDir, request, runCli, wp}) => {
   const name = uniqueName()
   created.push(name)

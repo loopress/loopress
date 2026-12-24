@@ -6,7 +6,7 @@ import type {ResourceStateProvider} from '../../ports/resource-state-provider.js
 import {loadFiles} from '../../adapters/files/load-files.js'
 import {isNotFoundError, SITE_REQUEST_CONCURRENCY} from '../../adapters/wordpress/wp-client.js'
 import {isRecord} from '../../utils/narrow.js'
-import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from './format.js'
+import {defaultRefsFor, type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption, snapshotRefs} from './format.js'
 
 const WORDPRESS_DECIDED_AUTOLOAD = new Set(['auto', 'auto-off', 'auto-on'])
 
@@ -56,20 +56,26 @@ export const optionStateProvider: ResourceStateProvider = {
       }),
     )
   },
-  async remote(wp, onWarn, dir, ids = []) {
+  async remote(wp, onWarn, dir, ids, payload) {
     const files = await loadFiles<LocalOption>(dir, {
       extension: '.json',
       onSkip: onWarn,
       parse: parseLocalOption,
     })
     const named = new Set(files.map(({name}) => name))
-    const tracked: Array<Pick<LocalOption, 'name' | 'refs'>> = [...files, ...ids.filter((id) => !named.has(id)).map((name) => ({name}))]
+    const saved = snapshotRefs(payload)
+    // An item of the snapshot is read with the snapshot's refs, whatever its file declares today.
+    const snapshotIds = new Set(payload ? ids : [])
+    const tracked: Array<Pick<LocalOption, 'name' | 'refs'>> = [
+      ...files.map(({name, refs}) => ({name, refs: snapshotIds.has(name) ? saved.get(name) : refs})),
+      ...(ids ?? []).filter((id) => !named.has(id)).map((name) => ({name, refs: saved.get(name)})),
+    ]
 
     const options = await pMap(
       tracked,
       async ({name, refs}) => {
         try {
-          // With the file's refs, so post references compare as paths on both sides.
+          // With its refs, so post references compare as paths on both sides.
           const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
           return [name, {autoload: option.autoload, value: option.value}] as const
         } catch (error) {
@@ -85,5 +91,15 @@ export const optionStateProvider: ResourceStateProvider = {
     return new Map(options.filter((option) => option !== null))
   },
   resource: 'option',
+  async snapshotPayload(dir, ids = []) {
+    // The files left out were already reported when the state was read.
+    const files = await loadFiles<LocalOption>(dir, {extension: '.json', onSkip() {/* reported */}, parse: parseLocalOption})
+    const named = new Set(files.map(({name}) => name))
+    const refs = Object.fromEntries([
+      ...files.map((file) => [file.name, file.refs] as const),
+      ...ids.filter((id) => !named.has(id)).map((id) => [id, defaultRefsFor(id)] as const),
+    ].filter(([, declared]) => declared !== undefined))
+    return {refs}
+  },
   title: 'Options',
 }

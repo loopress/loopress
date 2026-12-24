@@ -581,14 +581,16 @@ export abstract class PushCommand extends LoopressCommand {
       // `rollback`'s default target, so none is stored. The baseline below is still refreshed.
       const changed = !isDeepStrictEqual(afterState, beforeState)
       if (changed) {
+        const payload = await provider.snapshotPayload?.(dir)
         this.restorePoint = await writeSnapshot({
           afterState,
           beforeState,
           environment: this.siteConfig.name,
+          ...(payload && {payload}),
           resource: provider.resource,
           rootDir: resolve(process.cwd(), this.rootDir),
         })
-        await sendSiteSnapshot(this.siteSnapshots, {afterState, beforeState, resource: provider.resource})
+        await sendSiteSnapshot(this.siteSnapshots, {afterState, beforeState, ...(payload && {payload}), resource: provider.resource})
       }
 
       await this.refreshLastSeen(provider, afterState)

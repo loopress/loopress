@@ -105,7 +105,7 @@ describe('resourceRollbackCommand', () => {
 
     await cmd.run()
 
-    expect(remote.remote).toHaveBeenCalledWith(expect.anything(), expect.any(Function), expect.any(String), ['a', 'b'])
+    expect(remote.remote).toHaveBeenCalledWith(expect.anything(), expect.any(Function), expect.any(String), ['a', 'b'], undefined)
   })
 
   it('renders the drift and the restore as indented patches, and reads the site once without a prompt', async () => {

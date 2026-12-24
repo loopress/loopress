@@ -33,7 +33,12 @@ export type ResourceStateProvider = {
   matchSite?(local: ResourceState, remote: ResourceState): ResourceState
   // `ids`: items to read even when no local file names them (a rollback's snapshot). Only for a
   // provider that reads what `dir` tracks, the others return their full inventory anyway.
-  remote(wp: WpClient, onWarn: (message: string) => void, dir: string, ids?: string[]): Promise<ResourceState>
+  // `payload`: that snapshot's payload, for a provider with a `snapshotPayload`.
+  remote(wp: WpClient, onWarn: (message: string) => void, dir: string, ids?: string[], payload?: Record<string, unknown>): Promise<ResourceState>
   resource: string
+  // What only the files say and a rollback needs to read and write the state back (options: their
+  // `refs`), saved with the snapshot. Not in the state: declaring it is no change of the site.
+  // `ids`: the items of a snapshot saved without a payload, to fill in when no file names them.
+  snapshotPayload?(dir: string, ids?: string[]): Promise<Record<string, unknown>>
   title: string
 }

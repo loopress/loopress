@@ -7,8 +7,9 @@ import {isRecord} from '../../utils/narrow.js'
 // share. Here, not in rollback-materialize.ts, so a resource does not import the module that
 // dispatches to it.
 
-// Writes one snapshot entry back to `dir` in the layout `<resource> pull` produces.
-export type Materializer = (id: string, value: unknown, dir: string) => Promise<void>
+// Writes one snapshot entry back to `dir` in the layout `<resource> pull` produces. `payload` is
+// the snapshot's, see ResourceStateProvider.snapshotPayload.
+export type Materializer = (id: string, value: unknown, dir: string, payload?: Record<string, unknown>) => Promise<void>
 
 export async function writeJson(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), {recursive: true})
