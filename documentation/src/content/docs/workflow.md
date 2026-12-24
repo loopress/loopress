@@ -127,6 +127,10 @@ Files the environment excludes in `loopress.json` are left alone on it, never pu
 
 Like every push, it never deletes what you don't have locally unless asked (except `routes/` and `hooks/`, which mirror the repo, and the explicit `--prune` of `plugin push` and `snippet push`) ([push never deletes by default](/concepts/#push-never-deletes-by-default)), asks for confirmation when the target is of type `production` and before uninstalling or pruning anything (`--yes` in CI), and saves snapshots that [`rollback`](/rollback/) can restore, for the resources that support it. Run `lps diff` or `lps push --dry-run` first to see what will change.
 
+### Behind a page cache
+
+A push does not empty a page cache (WP Super Cache, W3 Total Cache, a CDN). A pushed page is a normal WordPress post update, which cache plugins watch, but a hook, a menu, an option, a block or a stylesheet can stay invisible to visitors until the cached pages expire. Empty the cache after such a push, from the cache plugin or your host.
+
 ## `lps diff`
 
 Show what differs between your local tracked files and a WordPress environment, or between two environments.

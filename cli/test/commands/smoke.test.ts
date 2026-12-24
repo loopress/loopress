@@ -26,7 +26,8 @@ function make(replies: Record<string, Reply>, remote: {hooks?: unknown; pages?: 
   vi.stubGlobal(
     'fetch',
     vi.fn(async (target: string) => {
-      const reply = replies[target] ?? {status: 200}
+      const {origin, pathname} = new URL(target)
+      const reply = replies[pathname === '/' ? origin : origin + pathname] ?? {status: 200}
       return {status: reply.status, text: async () => reply.body ?? 'ok'}
     }),
   )
@@ -221,7 +222,10 @@ describe('smoke report', () => {
 
       await cmd.run()
 
-      expect(fetchMock).toHaveBeenCalledWith('https://acme.test', {signal: expect.any(AbortSignal)})
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/acme\.test\/\?lps_smoke=\d+$/u), {
+        headers: {'Cache-Control': 'no-cache'},
+        signal: expect.any(AbortSignal),
+      })
       expect(logs.log.mock.calls.map((call) => call[0])).toEqual(['✗ https://acme.test  connect ECONNREFUSED', '✓ hooks', '', '1 check failed.'])
     })
   })

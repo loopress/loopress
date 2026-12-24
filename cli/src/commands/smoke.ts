@@ -29,9 +29,17 @@ export function judgeResponse(status: number, body: string): string | undefined 
   return undefined
 }
 
+// A page cache answers without running WordPress, so without the code just pushed: a query string
+// it does not know and `no-cache` make it step aside.
+function uncached(target: string): string {
+  const url = new URL(target)
+  url.searchParams.set('lps_smoke', String(Date.now()))
+  return url.href
+}
+
 async function probe(target: string): Promise<SmokeCheck> {
   try {
-    const response = await fetch(target, {signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)})
+    const response = await fetch(uncached(target), {headers: {'Cache-Control': 'no-cache'}, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)})
     const problem = judgeResponse(response.status, await response.text())
     return {...(problem && {message: problem}), ok: !problem, status: response.status, target}
   } catch (error) {
