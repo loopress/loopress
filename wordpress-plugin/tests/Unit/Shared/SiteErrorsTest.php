@@ -51,7 +51,7 @@ final class SiteErrorsTest extends TestCase
     /** @return callable(callable(): void): void */
     private function code(string $path, string $code = self::GUARDLESS): callable
     {
-        $callback = require $this->file($path, $code);
+        $callback = require_once $this->file($path, $code);
         self::assertIsCallable($callback);
 
         return $callback;
@@ -158,7 +158,7 @@ final class SiteErrorsTest extends TestCase
     {
         $file = $this->file('wp-content/loopress/api/broken.php', FileWriter::withGuard("<?php\ndeclare(strict_types=1);\nfinal class Broken {\n    public \$ = 1;\n}\n"));
         try {
-            require $file;
+            require_once $file;
         } catch (\ParseError $e) {
             SiteErrors::notLoaded($e, 'api/broken.php');
         }

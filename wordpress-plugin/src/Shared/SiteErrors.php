@@ -143,7 +143,7 @@ final class SiteErrors
     // itself can hold "Next something:".
     private static function uncaughtClass(string $message): ?string
     {
-        preg_match_all('/(?:\AUncaught |\n\nNext )([A-Za-z_\x80-\xff][\w\\\\\x80-\xff]*(?:@anonymous)?)/', $message, $matches, PREG_SET_ORDER);
+        preg_match_all('/(?:(?:\AUncaught )|(?:\n\nNext ))([A-Za-z_\x80-\xff][\w\\\\\x80-\xff]*(?:@anonymous)?)/', $message, $matches, PREG_SET_ORDER);
         foreach (array_reverse(array_column($matches, 1)) as $name) {
             $class = explode('@', $name)[0];
             if ($name === 'class@anonymous' || (class_exists($class, false) && is_subclass_of($class, \Throwable::class))) {
@@ -207,7 +207,7 @@ final class SiteErrors
         $content = self::contentDir();
         $vendor  = self::under($content . '/loopress/vendor', $file);
         if ($vendor !== null) {
-            // <vendor>/<package>/..., less for Composer's own files.
+            // <vendor>/<package>/..., less for the autoloader's own files.
             return 'vendor ' . implode('/', array_slice(explode('/', $vendor), 0, max(1, min(2, substr_count($vendor, '/')))));
         }
 
