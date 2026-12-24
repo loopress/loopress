@@ -121,6 +121,18 @@ describe('menu pull', () => {
       expect(existsSync(join(dir, 'menus', 'menu-locations.json'))).toBe(false)
     })
 
+    it('removes the locations file once the theme registers none, so a push cannot bring it back', async () => {
+      await makeRunCmd().cmd.run()
+      expect(existsSync(join(dir, 'menus', 'menu-locations.json'))).toBe(true)
+
+      const {cmd, get} = makeRunCmd()
+      get.mockImplementation(async (path: string) => (path === 'loopress/v1/menus' ? [menu] : {}))
+      await cmd.run()
+
+      expect(existsSync(join(dir, 'menus', 'menu-locations.json'))).toBe(false)
+      expect(existsSync(join(dir, 'menus', 'main.json'))).toBe(true)
+    })
+
     it('does not write anything on a dry run', async () => {
       const {cmd, logs} = makeRunCmd()
       ;(cmd as unknown as {dryRun: boolean}).dryRun = true
