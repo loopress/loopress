@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Logs;
 
 use Brain\Monkey\Functions;
+use Loopress\Logs\ErrorThrottle;
 use Loopress\Logs\ProfileLog;
 use Loopress\Logs\RequestLog;
 use Loopress\Logs\SqlQueries;
 use Loopress\Shared\Profiler;
+use Loopress\Shared\SiteErrors;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
 final class RequestLogTest extends BrainMonkeyTestCase
@@ -18,7 +20,8 @@ final class RequestLogTest extends BrainMonkeyTestCase
         parent::setUp();
         // Static, request-scoped state: each test is a new request.
         foreach ([
-            Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0],
+            Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0, 'interruptedLabel' => null],
+            SiteErrors::class => ['caught' => [], 'notLoaded' => [], 'seen' => null, 'origins' => []],
             SqlQueries::class => ['shapes' => [], 'debugging' => false],
             RequestLog::class => ['route' => null, 'request' => null, 'logged' => false],
         ] as $class => $properties) {
@@ -131,6 +134,51 @@ final class RequestLogTest extends BrainMonkeyTestCase
         RequestLog::logRequest();
 
         self::assertDirectoryDoesNotExist($dir);
+    }
+
+    // A hook that throws: Loopress catches it and the page still answers 200.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testARequestWithACaughtErrorIsLoggedOnceAMinutePerFile(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-content-' . bin2hex(random_bytes(4));
+        define('WP_CONTENT_DIR', $dir);
+        define('LOOPRESS_PROFILE', 60_000_000);
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        Functions\when('get_option')->justReturn(0);
+        Functions\when('wp_json_encode')->alias(static fn(mixed $data, int $flags = 0): string|false => json_encode($data, $flags));
+
+        // Nothing to say: no line. A file that does not load fails on every request: no line either.
+        SiteErrors::notLoaded(new \ParseError('x'), 'api/broken.php');
+        RequestLog::logRequest();
+        self::assertFileDoesNotExist(ProfileLog::logPath());
+
+        for ($i = 0; $i < 3; $i++) {
+            (new \ReflectionProperty(RequestLog::class, 'logged'))->setValue(null, false);
+            try {
+                Profiler::measure('action cart.php::count', static fn(): never => throw new \TypeError('jane@example.com in ' . __FILE__));
+            } catch (\TypeError $e) {
+                self::assertStringContainsString('jane', $e->getMessage()); // caught, as HookLoader does
+            }
+            RequestLog::logRequest();
+        }
+
+        $line = substr((string) file_get_contents(ProfileLog::logPath()), strlen(ProfileLog::LOG_GUARD));
+        self::assertSame(1, substr_count($line, "\n"));
+        self::assertStringNotContainsString('jane', $line);
+        self::assertStringNotContainsString(__DIR__, $line);
+        $record = json_decode($line, true);
+        self::assertIsArray($record);
+        self::assertSame(['exception'], $record['reasons']);
+        self::assertIsArray($record['errors']);
+        self::assertSame(['TypeError', 'ParseError'], array_column($record['errors'], 'type'));
+
+        // Another file has its own minute, and this one gets a line again after it.
+        self::assertTrue(ErrorThrottle::allows(['hooks/other.php'], time()));
+        self::assertFalse(ErrorThrottle::allows(['hooks/other.php'], time()));
+        self::assertTrue(ErrorThrottle::allows(['hooks/other.php'], time() + 61));
+        exec('rm -rf ' . escapeshellarg($dir));
     }
 
     public function testTheLogLineCarriesStatusMemoryAndOutgoingHttpCalls(): void

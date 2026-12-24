@@ -29,6 +29,9 @@ final class Profiler
      */
     private static array $open = [];
 
+    // The innermost code still running when the request ended: where a fatal error or a timeout hit.
+    private static ?string $interruptedLabel = null;
+
     private static bool $booted = false;
 
     private static int $httpCalls = 0;
@@ -65,6 +68,10 @@ final class Profiler
 
         try {
             return $callback();
+        } catch (\Throwable $e) {
+            SiteErrors::caught($e, $label);
+
+            throw $e;
         } finally {
             // Already closed when the callback itself fired `shutdown`.
             if (count(self::$open) > $depth) {
@@ -112,8 +119,14 @@ final class Profiler
     public static function closeInterrupted(): void
     {
         while (self::$open !== []) {
+            self::$interruptedLabel ??= self::$open[count(self::$open) - 1]['label'];
             self::close(true);
         }
+    }
+
+    public static function interruptedLabel(): ?string
+    {
+        return self::$interruptedLabel;
     }
 
     // Called once, before Plugin boots: Loopress's own boot is the first label.

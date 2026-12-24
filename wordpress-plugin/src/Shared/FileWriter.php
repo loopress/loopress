@@ -78,6 +78,19 @@ final class FileWriter
         return $offset === null ? $code : substr_replace($code, '', $offset, strlen(self::GUARD));
     }
 
+    // The line in the repo of a line of the deployed $code: the guard moves what follows it down.
+    public static function repoLine(string $code, int $line): int
+    {
+        $offset = self::guardOffset($code);
+        if ($offset === null) {
+            return $line;
+        }
+
+        $guardLine = substr_count($code, "\n", 0, $offset) + 1;
+
+        return $line <= $guardLine ? $line : max($guardLine, $line - substr_count(self::GUARD, "\n"));
+    }
+
     // Where withGuard() put the guard in $code, or null when it is not there.
     private static function guardOffset(string $code): ?int
     {

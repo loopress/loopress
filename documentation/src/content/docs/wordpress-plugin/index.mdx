@@ -187,7 +187,7 @@ It times the code Loopress runs, not every PHP function: it tells you which rout
 - **REST responses** carry a `Server-Timing` header for administrators (users who can `manage_options`). Your browser's developer tools show it under **Network → Timing**, with the 10 costliest pieces of code. A route called without a nonce runs as a visitor, so it has no header: use the log below.
 - **A log line per request worth a look** (Loopress Full only), for every kind of web request (REST, pages, `admin-ajax.php`, WP-Cron; WP-CLI commands are not logged). **On by default**, in files on your own server: nothing is sent anywhere.
 
-A request gets a line when it is **slow** (500 ms or more by default), **failed** (status 500 or more), or **sampled**: a random share of all requests, slow or not, to show the whole traffic and what a typical request costs.
+A request gets a line when it is **slow** (500 ms or more by default), **failed** (status 500 or more), hit an **error** (see [Errors](#errors)), or **sampled**: a random share of all requests, slow or not, to show the whole traffic and what a typical request costs.
 
 ### Reduce it or turn it off
 
@@ -206,7 +206,7 @@ The value is a number of milliseconds, 0 or more. Anything else turns profiling 
 
 ### What is written, and where
 
-Slow and failed requests go to `wp-content/loopress/logs/profile.php`, sampled ones to `profile-sample.php` (a request that is both is in both), so the sample never pushes the slow ones out. Nothing goes to the database: profiling matters most when the database is the bottleneck. Each file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and is capped: past about 5 MB it becomes `profile.1.php` (or `profile-sample.1.php`) and a new one starts, so all four take about 20 MB at most. If PHP can't rename a full file, it stops writing to it. Requests running at the same time write whole lines, never mixed. Uninstalling the plugin deletes the files and the settings.
+Slow and failed requests, and those with an error, go to `wp-content/loopress/logs/profile.php`, sampled ones to `profile-sample.php` (a request that is both is in both), so the sample never pushes the slow ones out. Nothing goes to the database: profiling matters most when the database is the bottleneck. Each file starts with `<?php exit; ?>`, so opening it in a browser shows nothing, and is capped: past about 5 MB it becomes `profile.1.php` (or `profile-sample.1.php`) and a new one starts, so all four take about 20 MB at most. If PHP can't rename a full file, it stops writing to it. Requests running at the same time write whole lines, never mixed. Uninstalling the plugin deletes the files and the settings.
 
 The first line only protects the files where the server runs PHP. If yours serves `.php` files under `wp-content` as plain text, anyone can read these logs (URLs, routes, timings). Open `https://example.com/wp-content/loopress/logs/profile-sample.php`: the page must be empty or refused. If you see the log, deny the folder. The **Performance** and **Logs** tabs still work.
 
@@ -232,6 +232,21 @@ The files are [JSON Lines](https://jsonlines.org/): one JSON object per request,
 
 Besides time and SQL queries, a line has the response status, the peak memory and the outgoing HTTP calls (count and total time): a slow external API shows there, not in the queries. The request's total minus the Loopress lines is the time spent outside the code Loopress times: WordPress, the theme and the other plugins. What WordPress or a plugin does when your route calls it counts in your route. Time spent before PHP starts, such as waiting for a free PHP worker on a busy server, is not in the log.
 
+### Errors
+
+A hook or a block that throws is caught by Loopress and the page still answers 200, so nothing looks broken from the outside. Such a request gets a line too, with `exception` in its `reasons`, and `errors` says what was thrown and where to look:
+
+```json
+"errors":[{"type":"TypeError","file":"api/catalog.php","line":42,"label":"route Catalog::get","count":1}]
+```
+
+- `type` is the class of the exception, or `Fatal error` and the like when PHP stopped without one. The message is never written, it can hold an email or a token: read it in the PHP log or with `lps hook list`.
+- `file` is relative to `wp-content/loopress/` and `line` is the line in your repository, without the guard a push adds. When the error is thrown outside your code, they point to the line of your code that led to it. When none did, `file` only says whose code it is (`wordpress`, `plugin <slug>`, `theme <slug>`, `vendor <package>` or `other`) and there is no `line`.
+- `label` is the code that was running, `load <file>` for a file that did not load.
+- `count` is how many times it happened in that request. A line lists five errors at most.
+
+A request logged only for its error is written at most once a minute per file, so a hook that throws on every request does not push the slow requests out of the log. A file that does not load fails on every request: it is listed on the lines written for another reason, and never adds one. Loopress sees the errors of the code it runs, and of the rest of the site only the fatal ones.
+
 ### Debug mode
 
 Counting queries is always on; timing them is not, because it slows every request a little. Turn on **Debug mode** in the **Performance** tab to do it for 15 minutes, for every request on the site. It turns itself off. Meanwhile each line lists the five costliest queries instead of the repeated ones, with their time (`ms`) and the code that ran them (`caller`), often enough to recognise a plugin. The few queries WordPress runs before Loopress loads are counted but not timed.
@@ -240,7 +255,7 @@ Debug mode is WordPress's own `SAVEQUERIES`. If `wp-config.php` or another plugi
 
 ### Reading the log
 
-The **Performance** tab sums the lines up: slow and failed requests per endpoint and per piece of code, and the sampled traffic per endpoint (share of all SQL queries, estimated requests, median time), with the period the counts cover. Pages served from a cache never reach PHP, so they are not counted. `admin-ajax.php` requests are grouped by their action. The plugin's own requests (`/loopress/` routes, such as the tab refreshing itself) are hidden unless you turn off **Hide Loopress requests**: your site's routes under `loopress-api/` always show.
+The **Performance** tab sums the lines up: slow and failed requests per endpoint and per piece of code, and the sampled traffic per endpoint (share of all SQL queries, estimated requests, median time), with the period the counts cover. Its **Errors** table lists each error with its file and line, the code it ran in, when it was last seen and how many times at least, since repeats are limited. Pages served from a cache never reach PHP, so they are not counted. `admin-ajax.php` requests are grouped by their action. The plugin's own requests (`/loopress/` routes, such as the tab refreshing itself) are hidden unless you turn off **Hide Loopress requests**: your site's routes under `loopress-api/` always show.
 
 ## Leaving Loopress
 

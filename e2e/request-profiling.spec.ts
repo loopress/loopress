@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import type {WpCredentials} from './helpers/environment.js'
 
 import {expect, test} from './helpers/environment.js'
-import {restGet, restPut, uniqueSlug} from './helpers/rest.js'
+import {restDelete, restGet, restPut, uniqueSlug} from './helpers/rest.js'
 
 interface Logs {
   debug: {locked: boolean; until: null | number}
@@ -178,4 +178,59 @@ test('debug mode times the queries until it is turned off', async ({page, reques
   await request.get(`${wp.url}/wp-json/wp/v2/posts`)
   await expect.poll(async () => (await postsLines(request, wp)).length).toBeGreaterThan(before)
   expect((await postsLines(request, wp)).at(-1)).not.toHaveProperty('dbMs')
+})
+
+test('a hook that throws shows in the Performance tab with its line in the repo, while the page answers 200', async ({
+  page,
+  projectDir,
+  request,
+  runCli,
+  wp,
+}) => {
+  test.skip((await threshold(request, wp)).threshold === 'off', 'LOOPRESS_PROFILE turns profiling off, see e2e/README.md')
+  const slug = `throws-${Date.now()}`
+  const code = [
+    '<?php',
+    '',
+    'declare(strict_types=1);',
+    '',
+    'use Loopress\\Hooks\\Attribute\\Filter;',
+    '',
+    `final class Throws${Date.now()}`,
+    '{',
+    "    #[Filter('robots_txt')]",
+    '    public function edit(string $text): string',
+    '    {',
+    "        throw new \\DomainException('jane@example.com');",
+    '    }',
+    '}',
+    '',
+  ]
+  mkdirSync(join(projectDir, 'hooks'), {recursive: true})
+  writeFileSync(join(projectDir, 'hooks', `${slug}.php`), code.join('\n'))
+
+  try {
+    const push = await runCli(['hook', 'push'])
+    expect(push.exitCode, push.stderr).toBe(0)
+
+    // Loopress catches the error: nothing shows from the outside.
+    const response = await request.get(`${wp.url}/?robots=1`)
+    expect(response.status()).toBe(200)
+
+    const place = `hooks/${slug}.php:${code.findIndex((line) => line.includes('throw new')) + 1}`
+    await expect(async () => {
+      await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#performance`)
+      await page.reload()
+      const row = page.getByRole('row').filter({hasText: place})
+      await expect(row).toContainText('DomainException', {timeout: 3000})
+      await expect(row).toContainText(`filter ${slug}.php::edit`)
+      await expect(row).toContainText('at least 1 time')
+    }).toPass({timeout: 20_000})
+
+    const {lines} = await logs(request, wp, 'profile')
+    expect(lines.join('\n')).not.toContain('jane@example.com')
+  } finally {
+    const removed = await restDelete(request, wp, `loopress/v1/hook-files?filename=${encodeURIComponent(slug)}`)
+    expect([200, 404]).toContain(removed.status())
+  }
 })

@@ -105,4 +105,31 @@ class FileWriterTest extends TestCase
 
         $this->assertSame($code, FileWriter::stripGuard($code));
     }
+
+    // ── repoLine ─────────────────────────────────────────────────────────────
+
+    /** @return iterable<string, array{string}> */
+    public static function guardedSources(): iterable
+    {
+        yield 'declare only' => ["<?php\n// A\ndeclare(strict_types=1);\n\nfinal class Hello\n{\n}\n"];
+        yield 'a namespace' => ["<?php\ndeclare(strict_types=1);\n\nnamespace Acme;\n\nfinal class Hello\n{\n}\n"];
+        yield 'Windows line endings' => ["<?php\r\ndeclare(strict_types=1);\r\n\r\nfinal class Hello\r\n{\r\n}\r\n"];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('guardedSources')]
+    public function test_repoLine_finds_every_line_of_the_repo_back_from_the_deployed_file(string $code): void
+    {
+        $guarded  = FileWriter::withGuard($code);
+        $deployed = array_map('trim', explode("\n", $guarded));
+
+        foreach (array_map('trim', explode("\n", $code)) as $index => $text) {
+            if ($text === '' || $text === '}') {
+                continue;
+            }
+            $line = (int) array_search($text, $deployed, true) + 1;
+            $this->assertSame($index + 1, FileWriter::repoLine($guarded, $line), $text);
+            // Deployed through git or rsync: no guard, nothing to take off.
+            $this->assertSame($index + 1, FileWriter::repoLine($code, $index + 1));
+        }
+    }
 }

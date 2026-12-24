@@ -329,7 +329,7 @@ final class RouteLoader extends AbstractFileLoader
             // Covers a throwing #[Permission] attribute constructor the same way the
             // require/instantiate try/catch in resolveInstance() covers a parse error: never
             // fatal rest_api_init for every other file over one file's bad attribute.
-            $this->fail($slug, 'failed to load: ' . $e->getMessage());
+            $this->fail($slug, 'failed to load: ' . $e->getMessage(), $e);
             return;
         }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { httpHosts, parseProfileLine, period, repeatedQueries, summarize, traffic } from './profile';
+import { errorTotals, httpHosts, parseProfileLine, period, repeatedQueries, summarize, traffic } from './profile';
 
 const line = (record: Record<string, unknown>) => JSON.stringify({
     time: '2026-12-22T20:33:02Z', reasons: ['slow'], kind: 'rest', method: 'GET', uri: '/wp-json/loopress-api/v1/catalog',
@@ -22,7 +22,7 @@ const SAMPLED = (ms: number, reasons = ['sample']) => line({ reasons, sampleRate
 describe('parseProfileLine', () => {
     test('reads a request and each piece of code', () => {
         expect(parseProfileLine(CATALOG)).toEqual({
-            sql: [], hosts: [], time: Date.UTC(2026, 11, 22, 20, 33, 2), route: null, kind: 'rest', action: null, method: 'GET', uri: '/wp-json/loopress-api/v1/catalog', ms: 60.1, queries: 118, dbMs: 9.8,
+            sql: [], hosts: [], errors: [], time: Date.UTC(2026, 11, 22, 20, 33, 2), route: null, kind: 'rest', action: null, method: 'GET', uri: '/wp-json/loopress-api/v1/catalog', ms: 60.1, queries: 118, dbMs: 9.8,
             status: 200, memoryMb: 11.2, httpCalls: 0, httpMs: 0, slow: true, error: false, sampleRate: null,
             entries: [
                 { label: 'route Catalog::get', calls: 1, selfMs: 16.4, queries: 93, interrupted: true },
@@ -113,4 +113,26 @@ test('outgoing calls add up per host, slowest first', () => {
         { host: 'b.test', calls: 1, ms: 50 },
         { host: 'a.test', calls: 3, ms: 30 },
     ]);
+});
+
+describe('errorTotals', () => {
+    const THROWN = { type: 'TypeError', file: 'api/catalog.php', line: 42, label: 'route Catalog::get', count: 1 };
+    const at = (time: string, errors: unknown) => parseProfileLine(line({ time, reasons: ['exception'], errors }))!;
+
+    test('adds the same error up, most recent first', () => {
+        const rows = errorTotals([
+            at('2026-12-22T20:00:00Z', [THROWN, { type: 'LogicException', file: 'plugin woocommerce', count: 2 }]),
+            at('2026-12-22T21:00:00Z', [{ ...THROWN, count: 3 }]),
+            at('2026-12-22T20:30:00Z', 'nonsense'),
+        ]);
+
+        expect(rows).toMatchObject([
+            { ...THROWN, count: 4, last: Date.UTC(2026, 11, 22, 21) },
+            { type: 'LogicException', file: 'plugin woocommerce', line: null, label: null, count: 2 },
+        ]);
+    });
+
+    test('a request logged only for its error is neither slow nor failed', () => {
+        expect(summarize([at('2026-12-22T20:00:00Z', [THROWN])]).byEndpoint).toEqual([]);
+    });
 });

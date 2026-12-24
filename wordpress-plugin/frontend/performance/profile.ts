@@ -1,12 +1,14 @@
 // Reads the JSON Lines Logs\RequestLog::record() writes, one object per slow, failed or sampled
-// request. Slow and failed ones are summed up per endpoint and per piece of the site's code;
+// request, or one where the site's code threw. Slow and failed ones are summed up per endpoint and per piece of the site's code;
 // sampled ones, a fair slice of all the traffic, give its volume and median time.
 
 export type ProfileEntry = { label: string; calls: number; selfMs: number; queries: number; interrupted: boolean };
 export type ProfiledQuery = { query: string; count: number; ms: number | null; caller: string | null };
 export type ProfiledHost = { host: string; calls: number; ms: number };
+// file: relative to wp-content/loopress/, or only whose code it is (`plugin woocommerce`), then with no line.
+export type ProfiledError = { type: string; file: string; line: number | null; label: string | null; count: number };
 export type ProfiledRequest = {
-    sql: ProfiledQuery[]; hosts: ProfiledHost[];
+    sql: ProfiledQuery[]; hosts: ProfiledHost[]; errors: ProfiledError[];
     time: number | null; route: string | null;
     kind: string; action: string | null; method: string; uri: string; ms: number; queries: number; dbMs: number | null;
     status: number | null; memoryMb: number | null; httpCalls: number; httpMs: number; entries: ProfileEntry[];
@@ -16,7 +18,7 @@ export type ProfiledRequest = {
 type RawRecord = {
     time?: unknown; route?: unknown;
     reasons?: unknown; kind?: unknown; action?: unknown; method?: unknown; uri?: unknown; ms?: unknown; queries?: unknown;
-    dbMs?: unknown; status?: unknown; memoryMb?: unknown; sampleRate?: unknown; sql?: unknown; http?: { calls?: unknown; ms?: unknown; hosts?: unknown }; code?: unknown;
+    dbMs?: unknown; status?: unknown; memoryMb?: unknown; sampleRate?: unknown; sql?: unknown; http?: { calls?: unknown; ms?: unknown; hosts?: unknown }; code?: unknown; errors?: unknown;
 };
 
 const num = (value: unknown): number | null => (typeof value === 'number' ? value : null);
@@ -41,6 +43,7 @@ export function parseProfileLine(line: string): ProfiledRequest | null {
     return {
         sql: list(raw.sql).map((row) => ({ query: str(row.query) ?? '?', count: num(row.count) ?? 0, ms: num(row.ms), caller: str(row.caller) })),
         hosts: list(raw.http?.hosts).map((row) => ({ host: str(row.host) ?? '?', calls: num(row.calls) ?? 0, ms: num(row.ms) ?? 0 })),
+        errors: list(raw.errors).map((row) => ({ type: str(row.type) ?? '?', file: str(row.file) ?? '?', line: num(row.line), label: str(row.label), count: num(row.count) ?? 1 })),
         time: Number.isNaN(time) ? null : time, route: str(raw.route),
         kind: str(raw.kind) ?? '?', action: str(raw.action), method: str(raw.method) ?? '?', uri: str(raw.uri) ?? '',
         ms, queries: num(raw.queries) ?? 0, dbMs: num(raw.dbMs), status: num(raw.status), memoryMb: num(raw.memoryMb),
@@ -86,7 +89,7 @@ function endpoint(request: ProfiledRequest): string {
 export function summarize(requests: ProfiledRequest[]): { byEndpoint: Total[]; byCode: Total[] } {
     const byEndpoint = new Map<string, Total>();
     const byCode = new Map<string, Total>();
-    for (const request of requests.filter((candidate) => candidate.slow || candidate.error)) {
+    for (const request of requests.filter(isSlowOrFailed)) {
         add(byEndpoint, endpoint(request), request.ms, request.queries, request, true);
         for (const entry of request.entries) {
             const total = add(byCode, entry.label, entry.selfMs, entry.queries, request, false);
@@ -129,6 +132,27 @@ export function httpHosts(requests: ProfiledRequest[]): ProfiledHost[] {
     }
     return [...totals.values()].sort((a, b) => b.ms - a.ms);
 }
+
+export type ErrorTotal = ProfiledError & { key: string; last: number | null };
+
+// The same error in the same code is one row, most recent first. The counts are a minimum: a
+// request logged only for its error gets one line a minute per file.
+export function errorTotals(requests: ProfiledRequest[]): ErrorTotal[] {
+    const totals = new Map<string, ErrorTotal>();
+    for (const request of requests) {
+        for (const row of request.errors) {
+            const key = [row.type, row.file, row.line, row.label].join('\n');
+            const total = totals.get(key) ?? { ...row, key, count: 0, last: null };
+            total.count += row.count;
+            if (request.time !== null) total.last = Math.max(total.last ?? 0, request.time);
+            totals.set(key, total);
+        }
+    }
+    return [...totals.values()].sort((a, b) => (b.last ?? 0) - (a.last ?? 0));
+}
+
+// Logged as slow or failed, not only for an error or for the sample.
+export const isSlowOrFailed = (request: ProfiledRequest) => request.slow || request.error;
 
 export type Traffic = { key: string; sampled: number; estimated: number; medianMs: number; queries: number; estimatedQueries: number; queryShare: number };
 
