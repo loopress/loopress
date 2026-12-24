@@ -8,11 +8,6 @@ import {isNotFoundError, SITE_REQUEST_CONCURRENCY} from '../../adapters/wordpres
 import {isRecord} from '../../utils/narrow.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} from './format.js'
 
-// Unlike most providers, remote() has no "everything" endpoint to read: GET /options only
-// lists names, never values (by design, see OptionsController), so both sides compare exactly
-// the locally tracked set, read from `dir` on the remote side too (see ResourceStateProvider's
-// docstring). `readonly` is a local policy flag with no WordPress counterpart, left out of both
-// sides so it can never itself show up as drift.
 const WORDPRESS_DECIDED_AUTOLOAD = new Set(['auto', 'auto-off', 'auto-on'])
 
 const AUTOLOAD_BEFORE_6_6 = new Map([
@@ -20,12 +15,18 @@ const AUTOLOAD_BEFORE_6_6 = new Map([
   ['yes', 'on'],
 ])
 
+const currentAutoload = (autoload: string) => AUTOLOAD_BEFORE_6_6.get(autoload) ?? autoload
+
 function isSameAutoload(file: unknown, site: unknown): boolean {
   if (typeof file !== 'string' || typeof site !== 'string') return false
-  const current = (autoload: string) => AUTOLOAD_BEFORE_6_6.get(autoload) ?? autoload
-  return WORDPRESS_DECIDED_AUTOLOAD.has(file) || current(file) === current(site)
+  return WORDPRESS_DECIDED_AUTOLOAD.has(file) || currentAutoload(file) === currentAutoload(site)
 }
 
+// Unlike most providers, remote() has no "everything" endpoint to read: GET /options only
+// lists names, never values (by design, see OptionsController), so both sides compare exactly
+// the locally tracked set, read from `dir` on the remote side too (see ResourceStateProvider's
+// docstring). `readonly` is a local policy flag with no WordPress counterpart, left out of both
+// sides so it can never itself show up as drift.
 export const optionStateProvider: ResourceStateProvider = {
   dirKind: 'option',
   fileExtension: '.json',
