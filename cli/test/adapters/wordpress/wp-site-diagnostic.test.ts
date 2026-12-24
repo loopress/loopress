@@ -78,6 +78,14 @@ describe('diagnoseWpSite', () => {
     expect(result).toEqual({ok: false, reason: expect.stringContaining('Could not reach the WordPress REST API')})
   })
 
+  it('does not look at the WordPress version when no browser authorization follows', async () => {
+    mockIndex(APP_PASSWORDS_INDEX)
+    mockVersionSources('<generator>https://wordpress.org/?v=6.2</generator>')
+
+    expect(await diagnoseWpSite('https://example.com', {browserAuth: false})).toEqual({ok: true, wpUrl: 'https://example.com'})
+    expect(got.get).toHaveBeenCalledTimes(1)
+  })
+
   it('returns where WordPress is installed when it lives in its own directory', async () => {
     mockIndex({...APP_PASSWORDS_INDEX, url: 'https://example.com/wp'})
     mockVersionSources('<generator>https://wordpress.org/?v=7.0</generator>')

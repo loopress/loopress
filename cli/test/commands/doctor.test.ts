@@ -55,6 +55,7 @@ describe('doctor', () => {
 
     const result = await cmd.run()
 
+    expect(diagnoseWpSite).toHaveBeenCalledWith('https://acme.com', {browserAuth: false})
     expect(logs.log).toHaveBeenCalledWith('✓ WordPress REST API reachable')
     expect(logs.log).toHaveBeenCalledWith('✓ Loopress plugin installed (loopress/v1 endpoints)')
     expect(logs.log).toHaveBeenCalledWith('✓ Credentials accepted (authenticated request)')

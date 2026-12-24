@@ -44,7 +44,7 @@ export default class Doctor extends LoopressCommand {
     let capabilities: SiteCapabilities | undefined
 
     const isReachable = await this.check('WordPress REST API reachable', async () => {
-      const diagnostic = await diagnoseWpSite(url)
+      const diagnostic = await diagnoseWpSite(url, {browserAuth: false})
       if (!diagnostic.ok) throw new Error(diagnostic.reason)
     })
 

@@ -20,7 +20,7 @@ export type DiagnosticResult = {ok: false; reason: string} | {ok: true; wpUrl: s
 type WpIndexResponse = undefined | {authentication?: Record<string, unknown>; url?: unknown}
 
 /**
- * Pre-flight checks run before starting the browser authorization flow, so failures
+ * Pre-flight checks run by `lps doctor`, and before the browser authorization flow so that failures
  * (unreachable site, blocked REST API, Application Passwords disabled) surface as an
  * actionable message instead of a confusing timeout once the browser is already open.
  *
@@ -30,8 +30,11 @@ type WpIndexResponse = undefined | {authentication?: Record<string, unknown>; ur
  * can't be probed for this instead, it sits behind the admin login wall, so an unauthenticated
  * request just gets redirected to wp-login.php and never reaches the check that would say
  * whether the feature is disabled.
+ *
+ * `browserAuth`: also check that WordPress is recent enough for that browser flow, which says
+ * nothing about a site whose credentials are already stored.
  */
-export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult> {
+export async function diagnoseWpSite(siteUrl: string, {browserAuth = true}: {browserAuth?: boolean} = {}): Promise<DiagnosticResult> {
   let index: WpIndexResponse
   try {
     index = await withSpinner(`Checking ${siteUrl}`, () =>
@@ -58,7 +61,7 @@ export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult>
     }
   }
 
-  const version = await detectWpVersion(siteUrl)
+  const version = browserAuth ? await detectWpVersion(siteUrl) : undefined
   if (version && Number(version.split('.', 1)[0]) < MIN_BROWSER_AUTH_MAJOR) {
     return {
       ok: false,
