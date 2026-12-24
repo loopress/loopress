@@ -37,7 +37,7 @@ describe('diagnoseWpSite', () => {
 
     const result = await diagnoseWpSite('https://example.local')
 
-    expect(result).toEqual({ok: true})
+    expect(result).toEqual({ok: true, wpUrl: 'https://example.local'})
     expect(got.get).toHaveBeenCalledWith('https://example.local/wp-json/', expect.objectContaining({timeout: expect.anything()}))
   })
 
@@ -78,6 +78,13 @@ describe('diagnoseWpSite', () => {
     expect(result).toEqual({ok: false, reason: expect.stringContaining('Could not reach the WordPress REST API')})
   })
 
+  it('returns where WordPress is installed when it lives in its own directory', async () => {
+    mockIndex({...APP_PASSWORDS_INDEX, url: 'https://example.com/wp'})
+    mockVersionSources('<generator>https://wordpress.org/?v=7.0</generator>')
+
+    expect(await diagnoseWpSite('https://example.com')).toEqual({ok: true, wpUrl: 'https://example.com/wp'})
+  })
+
   it('reports Application Passwords as unavailable when the index omits them (disabled by a filter, or WordPress older than 5.6)', async () => {
     mockIndex({authentication: {}})
 
@@ -110,7 +117,7 @@ describe('diagnoseWpSite', () => {
 
     const result = await diagnoseWpSite('https://example.com')
 
-    expect(result).toEqual({ok: true})
+    expect(result).toEqual({ok: true, wpUrl: 'https://example.com'})
   })
 
   describe('WordPress version gate (loopback success_url only accepted from 7.0)', () => {
@@ -128,7 +135,7 @@ describe('diagnoseWpSite', () => {
       mockIndex(APP_PASSWORDS_INDEX)
       mockVersionSources('<generator>https://wordpress.org/?v=7.0</generator>')
 
-      expect(await diagnoseWpSite('https://example.com')).toEqual({ok: true})
+      expect(await diagnoseWpSite('https://example.com')).toEqual({ok: true, wpUrl: 'https://example.com'})
     })
 
     it('falls back to the home page generator meta when the feed is unavailable', async () => {
@@ -145,7 +152,7 @@ describe('diagnoseWpSite', () => {
       mockIndex(APP_PASSWORDS_INDEX)
       mockVersionSources('<rss></rss>', '<html></html>')
 
-      expect(await diagnoseWpSite('https://example.com')).toEqual({ok: true})
+      expect(await diagnoseWpSite('https://example.com')).toEqual({ok: true, wpUrl: 'https://example.com'})
     })
   })
 })

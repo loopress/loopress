@@ -522,7 +522,7 @@ describe('project config', () => {
 
     vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('browser')
     vi.mocked(input).mockResolvedValueOnce('mon site').mockResolvedValueOnce('production').mockResolvedValueOnce('https://example.com')
-    vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true})
+    vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true, wpUrl: 'https://example.com/wp'})
     vi.mocked(authorizeWithBrowser).mockResolvedValueOnce({password: 'app-pass-1234', userLogin: 'admin'})
 
     const cmd = make()
@@ -530,7 +530,7 @@ describe('project config', () => {
     await cmd.run()
 
     expect(diagnoseWpSite).toHaveBeenCalledWith('https://example.com')
-    expect(authorizeWithBrowser).toHaveBeenCalledWith('https://example.com', expect.any(Function))
+    expect(authorizeWithBrowser).toHaveBeenCalledWith('https://example.com/wp', expect.any(Function))
     expect(input).not.toHaveBeenCalledWith(expect.objectContaining({message: 'Username'}))
     expect(passwordPrompt).not.toHaveBeenCalled()
     expect(setProject).toHaveBeenCalledWith(
@@ -589,7 +589,7 @@ describe('project config', () => {
       .mockResolvedValueOnce('https://example.com')
       .mockResolvedValueOnce('admin')
     vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-    vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true})
+    vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true, wpUrl: 'https://example.com'})
     vi.mocked(authorizeWithBrowser).mockRejectedValueOnce(
       new Error('Authorization rejected in WordPress. You can enter credentials manually instead.'),
     )
@@ -840,7 +840,7 @@ describe('project config', () => {
       vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
       vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('browser')
       vi.mocked(input).mockResolvedValueOnce('mon site').mockResolvedValueOnce('production').mockResolvedValueOnce('https://example.com')
-      vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true})
+      vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true, wpUrl: 'https://example.com'})
       vi.mocked(authorizeWithBrowser).mockImplementationOnce(async (_url, log) => {
         log('Open https://example.com/wp-admin/authorize-application.php')
         return {password: 'p', userLogin: 'admin'}

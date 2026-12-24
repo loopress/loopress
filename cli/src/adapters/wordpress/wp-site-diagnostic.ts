@@ -2,6 +2,7 @@ import got from 'got'
 
 import {withSpinner} from '../../render/spinner.js'
 import {errorMessage, isRecord} from '../../utils/narrow.js'
+import {installUrl} from './install-url.js'
 
 export const REQUEST_TIMEOUT_MS = 10_000
 
@@ -13,9 +14,10 @@ export const REQUEST_TIMEOUT_MS = 10_000
  */
 const MIN_BROWSER_AUTH_MAJOR = 7
 
-export type DiagnosticResult = {ok: false; reason: string} | {ok: true}
+// `wpUrl`: where WordPress itself is installed, see `installUrl`.
+export type DiagnosticResult = {ok: false; reason: string} | {ok: true; wpUrl: string}
 
-type WpIndexResponse = undefined | {authentication?: Record<string, unknown>}
+type WpIndexResponse = undefined | {authentication?: Record<string, unknown>; url?: unknown}
 
 /**
  * Pre-flight checks run before starting the browser authorization flow, so failures
@@ -64,7 +66,7 @@ export async function diagnoseWpSite(siteUrl: string): Promise<DiagnosticResult>
     }
   }
 
-  return {ok: true}
+  return {ok: true, wpUrl: installUrl(index, siteUrl)}
 }
 
 // WordPress always answers its REST API at `?rest_route=/`, and at `/wp-json/` only with a

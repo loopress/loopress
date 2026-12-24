@@ -7,6 +7,7 @@ import {isInteractive} from '../../adapters/prompts/interactive.js'
 import {bootstrapLoopressFull} from '../../adapters/wordpress/bootstrap-full-install.js'
 import {getCapabilities} from '../../adapters/wordpress/capabilities.js'
 import {environmentTypeMismatch} from '../../adapters/wordpress/environment-type.js'
+import {installUrl} from '../../adapters/wordpress/install-url.js'
 import {isLoopressFullActive} from '../../adapters/wordpress/plugin-detection.js'
 import {sweepTempAdmins} from '../../adapters/wordpress/temp-admin.js'
 import {authorizeWithBrowser} from '../../adapters/wordpress/wp-authorize-flow.js'
@@ -170,9 +171,10 @@ export default class Config extends Command {
     })
     if (!isProceed) return
 
+    const wpUrl = installUrl(await wp.get<unknown>('').catch((): unknown => null), url)
     try {
       await withSpinner('Installing Loopress Full', async () =>
-        bootstrapLoopressFull(wp, url, (message) => {
+        bootstrapLoopressFull(wp, wpUrl, (message) => {
           this.log(message)
         }),
       )
@@ -234,7 +236,7 @@ export default class Config extends Command {
     }
 
     try {
-      const {password, userLogin} = await authorizeWithBrowser(url, (message) => { this.log(message); })
+      const {password, userLogin} = await authorizeWithBrowser(diagnostic.wpUrl, (message) => { this.log(message); })
       return {appPassword: password, user: userLogin}
     } catch (error) {
       this.warn(`${errorMessage(error)}\nFalling back to manual credential entry.`)
