@@ -73,14 +73,15 @@ vi.mock('@wordpress/components', () => ({
             {label}
         </label>
     ),
-    SelectControl: ({ label, value, options, onChange }: any) => (
+    SelectControl: ({ label, value, options, onChange, disabled, help }: any) => (
         <div>
             <label htmlFor="select-control">{label}</label>
-            <select id="select-control" aria-label={label} value={value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}>
+            <select id="select-control" aria-label={label} value={value} disabled={disabled} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}>
                 {options?.map((opt: any) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
             </select>
+            {help && <p>{help}</p>}
         </div>
     ),
     ComboboxControl: ({ label, value, options, onChange, onFilterValueChange, placeholder }: any) => (

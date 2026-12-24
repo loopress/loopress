@@ -5,6 +5,7 @@ import { apiFetch } from '../api';
 import { ApiNamespaceSettings } from '../api-routes/ApiNamespaceSettings';
 import { Section } from '../ui';
 import { SampleRate } from '../performance/SampleRate';
+import { Threshold } from '../performance/Threshold';
 import { SentrySettings } from './SentrySettings';
 import { SiteReportSettings } from './SiteReportSettings';
 import { UsageStatsSettings } from './UsageStatsSettings';
@@ -23,6 +24,7 @@ export function SettingsPanel() {
             void queryClient.invalidateQueries({ queryKey: ['api-namespace'] });
             void queryClient.invalidateQueries({ queryKey: ['site-report'] });
             void queryClient.invalidateQueries({ queryKey: ['profile-sample-rate'] });
+            void queryClient.invalidateQueries({ queryKey: ['profile-threshold'] });
             void queryClient.invalidateQueries({ queryKey: ['logs'] });
         },
     });
@@ -36,6 +38,7 @@ export function SettingsPanel() {
                 <SiteReportSettings />
             </Section>
             <Section title={__('Request profiling', 'loopress')} description={__('What the request profiler writes to its log on this site, for the Performance tab. Nothing is sent anywhere.', 'loopress')}>
+                <Threshold />
                 <SampleRate />
             </Section>
             <Section title={__('Data sharing', 'loopress')} description={__('What this site sends to Loopress.', 'loopress')}>
@@ -47,7 +50,7 @@ export function SettingsPanel() {
                 size="small"
                 disabled={isPending}
                 onClick={() => {
-                    if (window.confirm(__('Reset every Loopress setting to its default, including the REST routes namespace, the console connection and the share of requests sampled?', 'loopress'))) resetAll();
+                    if (window.confirm(__('Reset every Loopress setting to its default, including the REST routes namespace, the console connection and request profiling, which turns back on?', 'loopress'))) resetAll();
                 }}
             >
                 {__('Reset all settings to default', 'loopress')}

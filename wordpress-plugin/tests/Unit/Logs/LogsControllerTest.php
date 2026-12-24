@@ -6,6 +6,7 @@ namespace Loopress\Tests\Unit\Logs;
 
 use Brain\Monkey\Functions;
 use Loopress\Logs\LogsController;
+use Loopress\Logs\RequestLog;
 use Loopress\Logs\SqlQueries;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 
@@ -92,6 +93,40 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         $request = new \WP_REST_Request('PUT', '/loopress/v1/logs/debug');
         $request->set_param('enabled', true);
         self::assertSame(500, (new LogsController())->updateDebug($request)->status);
+    }
+
+    public function testTheThresholdIsSavedAndTurnedOff(): void
+    {
+        $saved = 500;
+        Functions\when('update_option')->alias(static function (string $name, mixed $value) use (&$saved): bool {
+            self::assertSame(RequestLog::THRESHOLD_OPTION, $name);
+            $saved = $value;
+            return true;
+        });
+        Functions\when('get_option')->alias(static function () use (&$saved): mixed {
+            return $saved;
+        });
+
+        $request = new \WP_REST_Request('PUT', '/loopress/v1/logs/threshold');
+        $request->set_param('threshold', 1000);
+        self::assertSame(['threshold' => 1000.0, 'locked' => false], (new LogsController())->updateThreshold($request)->data);
+
+        $request->set_param('threshold', 'off');
+        self::assertSame(['threshold' => 'off', 'locked' => false], (new LogsController())->updateThreshold($request)->data);
+        self::assertSame('off', $saved);
+    }
+
+    // Its own process: a constant can't be undefined for the next test.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testTheThresholdIsLockedByTheConstant(): void
+    {
+        define('LOOPRESS_PROFILE', 200);
+        Functions\expect('update_option')->never();
+
+        $request = new \WP_REST_Request('PUT', '/loopress/v1/logs/threshold');
+        $request->set_param('threshold', 'off');
+        self::assertSame(409, (new LogsController())->updateThreshold($request)->status);
     }
 
     public function testOnAMultisiteOnlyTheNetworkAdministratorReadsTheLogs(): void

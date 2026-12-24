@@ -41,7 +41,8 @@ wp plugin install advanced-custom-fields insert-headers-and-footers seo-by-rank-
 wp plugin install code-snippets
 ```
 
-`request-profiling.spec.ts` needs the profile log on, it is skipped without it (CI defines it):
+Request profiling is on by default. In `request-profiling.spec.ts`, the test of that default is
+skipped where `LOOPRESS_PROFILE` is defined, and the test of the locked setting where it is not:
 
 ```bash
 wp config set LOOPRESS_PROFILE 0 --raw

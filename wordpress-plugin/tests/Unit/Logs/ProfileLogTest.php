@@ -59,6 +59,38 @@ final class ProfileLogTest extends BrainMonkeyTestCase
         rmdir($dir);
     }
 
+    // Real processes that all saw the log full: only the one that rotates reports it.
+    public function testRequestsRotatingAtOnceReportOneRotation(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path  = $dir . '/profile-sample.php';
+        $first = json_encode(['time' => gmdate('Y-m-d\\TH:i:s\\Z', time() - 3600)]);
+        file_put_contents($path, ProfileLog::LOG_GUARD . $first . "\n" . str_repeat("x\n", intdiv(ProfileLog::MAX_LOG_BYTES, 2)));
+        $code = 'require $argv[1]; while (microtime(true) < (float) $argv[3]) {} Loopress\Logs\ProfileLog::append($argv[2], "{}", static function (int $seconds) use ($argv): void { file_put_contents($argv[2] . ".rotations", $seconds . "\n", FILE_APPEND); });';
+
+        $processes = [];
+        $start     = (string) (microtime(true) + 0.5);
+        for ($i = 0; $i < 12; $i++) {
+            $pipes       = [];
+            $processes[] = proc_open([PHP_BINARY, '-r', $code, '--', dirname(__DIR__, 3) . '/src/Logs/ProfileLog.php', $path, $start], [], $pipes);
+        }
+        foreach ($processes as $process) {
+            self::assertIsResource($process);
+            self::assertSame(0, proc_close($process));
+        }
+
+        $rotations = file($path . '.rotations', FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($rotations);
+        self::assertCount(1, $rotations);
+        self::assertEqualsWithDelta(3600, (int) $rotations[0], 10);
+
+        foreach ([$path, $path . '.rotations', $dir . '/profile-sample.1.php', $dir . '/profile-sample.lock'] as $file) {
+            unlink($file);
+        }
+        rmdir($dir);
+    }
+
     public function testAFullLogThatCannotRotateStopsGrowing(): void
     {
         $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));

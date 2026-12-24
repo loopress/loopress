@@ -8,10 +8,10 @@ use Loopress\Shared\AutoloadedOptions;
 use Loopress\Shared\Profiler;
 
 /**
- * One line per request worth a look, once LOOPRESS_PROFILE is a number of ms (thresholdMs()): slow (over LOOPRESS_PROFILE
- * ms), failed (status 500 or more), or drawn at random (the SAMPLE_OPTION share, one in ten by
- * default: a fair picture of all the traffic, not only its slow end). The line says which of the
- * three. Covers cron, admin-ajax and pages, which no Server-Timing header can.
+ * One line per request worth a look, on by default: slow (over thresholdMs()), failed (status 500
+ * or more), or drawn at random (sampleRate(): a fair picture of all the traffic, not only its slow
+ * end). The line says which of the three. Covers cron, admin-ajax and pages, which no
+ * Server-Timing header can.
  *
  * On top of what Shared\Profiler times: the response status, the peak memory, the outgoing HTTP
  * calls (a slow external API is a classic cause no SQL count shows) and the repeated SQL queries.
@@ -20,9 +20,27 @@ use Loopress\Shared\Profiler;
  */
 final class RequestLog
 {
+    // A number of ms, or OFF.
+    public const string THRESHOLD_OPTION = 'loopress_profile_threshold';
+
+    // Many WordPress pages take more than 200 ms: a lower default would log nearly all of them.
+    public const int DEFAULT_THRESHOLD_MS = 500;
+
+    public const string OFF = 'off';
+
+    // A share between 0 and 1, or AUTOMATIC.
     public const string SAMPLE_OPTION = 'loopress_profile_sample_rate';
 
-    public const float DEFAULT_SAMPLE_RATE = 0.1;
+    public const string AUTOMATIC = 'auto';
+
+    // The share AUTOMATIC draws now. An option of its own: a rotation never overwrites the choice
+    // an administrator is saving.
+    public const string AUTOMATIC_RATE_OPTION = 'loopress_profile_automatic_rate';
+
+    private const float MIN_AUTOMATIC_RATE = 0.01;
+
+    // How long AUTOMATIC wants a full sample log to last.
+    private const float FULL_LOG_SECONDS = 86400.0;
 
     // The REST route that answers this request, as registered (`/shop/v1/items/(?P<id>[^/]+)`).
     private static ?string $route = null;
@@ -38,8 +56,10 @@ final class RequestLog
     public static function boot(): void
     {
         add_filter(AutoloadedOptions::FILTER, static fn(array $options): array => $options + [
-            self::SAMPLE_OPTION      => self::DEFAULT_SAMPLE_RATE,
-            SqlQueries::DEBUG_OPTION => 0,
+            self::THRESHOLD_OPTION      => self::DEFAULT_THRESHOLD_MS,
+            self::SAMPLE_OPTION         => self::AUTOMATIC,
+            self::AUTOMATIC_RATE_OPTION => 1.0,
+            SqlQueries::DEBUG_OPTION    => 0,
         ]);
         // WP-CLI sets REQUEST_METHOD to GET: its commands would be logged as pages, and the log
         // folder it creates, often as root, is one PHP can no longer write to.
@@ -144,7 +164,7 @@ final class RequestLog
                 ProfileLog::append(ProfileLog::logPath(), $line);
             }
             if (in_array('sample', $reasons, true)) {
-                ProfileLog::append(ProfileLog::samplePath(), $line);
+                ProfileLog::append(ProfileLog::samplePath(), $line, [self::class, 'adjustAutomaticRate']);
             }
         }
     }
@@ -173,12 +193,44 @@ final class RequestLog
         return $reasons;
     }
 
-    // Read only once profiling is on (LOOPRESS_PROFILE), at the end of the request.
+    // The share of requests drawn now, read at the end of the request.
     public static function sampleRate(): float
     {
-        $rate = get_option(self::SAMPLE_OPTION, self::DEFAULT_SAMPLE_RATE);
+        $rate = self::sampleSetting();
 
-        return is_numeric($rate) ? max(0.0, min(1.0, (float) $rate)) : self::DEFAULT_SAMPLE_RATE;
+        return is_float($rate) ? $rate : self::automaticRate();
+    }
+
+    /** @return float|'auto' */
+    public static function sampleSetting(): float|string
+    {
+        $rate = get_option(self::SAMPLE_OPTION, self::AUTOMATIC);
+
+        return is_numeric($rate) ? max(0.0, min(1.0, (float) $rate)) : self::AUTOMATIC;
+    }
+
+    private static function automaticRate(): float
+    {
+        $rate = get_option(self::AUTOMATIC_RATE_OPTION, 1.0);
+
+        return is_numeric($rate) ? max(self::MIN_AUTOMATIC_RATE, min(1.0, (float) $rate)) : 1.0;
+    }
+
+    /**
+     * ProfileLog calls it when the sample log rotates, under the rotation lock: one write per
+     * rotation, never one per request.
+     */
+    public static function adjustAutomaticRate(int $secondsCovered): void
+    {
+        if (self::sampleSetting() === self::AUTOMATIC) {
+            update_option(self::AUTOMATIC_RATE_OPTION, self::nextRate(self::automaticRate(), $secondsCovered), true);
+        }
+    }
+
+    // The rate at which the log that just filled up would have lasted FULL_LOG_SECONDS.
+    public static function nextRate(float $rate, int $secondsCovered): float
+    {
+        return max(self::MIN_AUTOMATIC_RATE, min(1.0, round($rate * (float) $secondsCovered / self::FULL_LOG_SECONDS, 4)));
     }
 
     /**
@@ -262,13 +314,19 @@ final class RequestLog
     }
 
     /**
-     * LOOPRESS_PROFILE in ms, null when profiling is off: undefined, or anything but a number of
-     * 0 or more. `false` turns it off rather than log every request, and `true` names no
-     * threshold, so it is off too.
+     * In ms, null when profiling is off. The LOOPRESS_PROFILE constant wins over the option.
+     * Anything but a number of 0 or more is off: `false` turns it off rather than log every
+     * request, and `true` names no threshold.
      */
     public static function thresholdMs(): ?float
     {
-        return self::threshold(defined('LOOPRESS_PROFILE') ? constant('LOOPRESS_PROFILE') : null);
+        return self::threshold(self::thresholdLocked() ? constant('LOOPRESS_PROFILE') : get_option(self::THRESHOLD_OPTION, self::DEFAULT_THRESHOLD_MS));
+    }
+
+    // The site sets the threshold in wp-config.php: the option then changes nothing.
+    public static function thresholdLocked(): bool
+    {
+        return defined('LOOPRESS_PROFILE');
     }
 
     public static function threshold(mixed $value): ?float

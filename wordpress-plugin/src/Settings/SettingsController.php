@@ -32,7 +32,9 @@ final class SettingsController
         // The cron event unschedules itself on its next run once the token is gone.
         SiteToken::OPTION,
         SiteToken::URL_OPTION,
+        RequestLog::THRESHOLD_OPTION,
         RequestLog::SAMPLE_OPTION,
+        RequestLog::AUTOMATIC_RATE_OPTION,
         SqlQueries::DEBUG_OPTION,
     ];
 
