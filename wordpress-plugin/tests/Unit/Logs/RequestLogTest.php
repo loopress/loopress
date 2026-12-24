@@ -150,15 +150,16 @@ final class RequestLogTest extends BrainMonkeyTestCase
         define('ABSPATH', '/site/');
         Functions\when('wp_doing_cron')->justReturn(false);
         Functions\when('wp_doing_ajax')->justReturn(false);
-        $GLOBALS['wpdb'] = new class() {
+        $wpdb = new class() {
             public int $num_queries = 2;
 
             /** @var list<array{string, float, string, float, array<string, mixed>}> */
             public array $queries = [['SELECT 1', 0.002, 'main', 0.0, []], ['SELECT 2', 0.003, 'main', 0.0, []]];
         };
+        $GLOBALS['wpdb'] = $wpdb;
         self::assertSame(5.0, RequestLog::record(12.0, ['slow'], 0.1)['dbMs'] ?? null);
 
-        $GLOBALS['wpdb']->queries = [];
+        $wpdb->queries = [];
         self::assertArrayNotHasKey('dbMs', RequestLog::record(12.0, ['slow'], 0.1));
     }
 

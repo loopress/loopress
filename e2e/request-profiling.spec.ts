@@ -83,13 +83,18 @@ test('a slow request is logged with no wp-config.php change, and nothing once se
   await expect.poll(async () => (await threshold(request, wp)).threshold).toBe('off')
 
   expect((await request.get(url)).status()).toBe(200)
-  // The line lands just after the response: leave it the time to, then check there is none.
-  await page.waitForTimeout(1000)
-  expect(await counts()).toEqual([1, 1])
 
   await page.goto(`${wp.url}/wp-admin/admin.php?page=loopress#performance`)
   await page.getByRole('link', {name: 'Turn it on in Settings'}).click()
-  await expect(page.getByRole('combobox', {name: 'Log requests slower than'})).toHaveValue('off')
+  const field = page.getByRole('combobox', {name: 'Log requests slower than'})
+  await expect(field).toHaveValue('off')
+  // A line lands just after its response: the page load above left it the time to.
+  expect(await counts()).toEqual([1, 1])
+
+  await field.selectOption('500')
+  await expect.poll(async () => (await threshold(request, wp)).threshold).toBe(500)
+  expect((await request.get(url)).status()).toBe(200)
+  await expect.poll(counts).toEqual([2, 2])
 })
 
 test('the threshold is locked where wp-config.php sets it', async ({page, request, wp}) => {
