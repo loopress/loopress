@@ -334,6 +334,34 @@ test('option diff flags a WordPress-side change, and rollback undoes the last pu
 
 // The state before a first push is empty, which PHP sends as `[]`: read as no snapshot at all, the
 // site's copy protected nothing and could not be rolled back.
+test('autoload "yes" in the file matches "on" on the site: no drift, nothing pushed again', async ({projectDir, runCli}) => {
+  const name = uniqueName()
+  created.push(name)
+  writeOption(projectDir, {autoload: 'yes', name, value: 'a'})
+  const push = await runCli(['option', 'push'])
+  expect(push.exitCode, output(push)).toBe(0)
+
+  const diff = await runCli(['option', 'diff'])
+  expect(diff.exitCode, output(diff)).toBe(0)
+})
+
+test('rollback restores an option whose local file is gone, without reading it as an outside change', async ({projectDir, request, runCli, wp}) => {
+  const name = uniqueName()
+  created.push(name)
+  for (const value of ['one', 'two']) {
+    writeOption(projectDir, {autoload: 'on', name, value})
+    const push = await runCli(['option', 'push'])
+    expect(push.exitCode, output(push)).toBe(0)
+  }
+
+  rmSync(optionFile(projectDir, name))
+
+  const rollback = await runCli(['option', 'rollback', '--yes'])
+  expect(rollback.exitCode, output(rollback)).toBe(0)
+  const remote = await restGet(request, wp, `loopress/v1/options/${name}`)
+  expect(await remote.json()).toMatchObject({value: 'one'})
+})
+
 test('a first push protects the site and rolls back from a checkout that never pushed', async ({projectDir, request, runCli, wp}) => {
   const name = uniqueName()
   created.push(name)
