@@ -12,7 +12,7 @@ import {getCapabilities, type SiteCapabilities} from '../adapters/wordpress/capa
 import {assertLocalTypeMatchesSite, environmentTypeMismatch} from '../adapters/wordpress/environment-type.js'
 import {assertSiteSupportsResource, autoRotate, ciRefreshHint, resolveEnvironment} from '../adapters/wordpress/site-connection.js'
 import {WpClient} from '../adapters/wordpress/wp-client.js'
-import {errorMessage} from '../utils/narrow.js'
+import {errorMessage, isRecord} from '../utils/narrow.js'
 import {type DirectoryPullHooks, type DirectoryPullOptions, type FilesPull, type PullApplyContext, pullDirectory, pullFiles, refuseOrGoOn, removeOrphanedFiles} from './pull-apply.js'
 import {commitLastSeen, type PendingSeen} from './pull-baseline.js'
 import {applyRm, type RemoveOptions, removeWithSnapshot, type RmContext} from './rm-apply.js'
@@ -380,6 +380,15 @@ export abstract class LoopressCommand extends Command {
   // See core/rm-apply.ts.
   protected async removeWithSnapshot(options: RemoveOptions): Promise<boolean> {
     return removeWithSnapshot(this.rmContext, options)
+  }
+
+  // oclif copies every property of an error into the JSON. A usage error (a missing argument, an
+  // unknown flag) holds its whole parser context there, the command manifest included: over 1 MB.
+  protected override toErrorJson(error: unknown): unknown {
+    const json: unknown = super.toErrorJson(error)
+    if (!isRecord(json) || !isRecord(json.error) || !('parse' in json.error)) return json
+    const {message, name, oclif} = json.error
+    return {...json, error: {message, name, oclif}}
   }
 
   override warn(input: Error | string): Error | string {
