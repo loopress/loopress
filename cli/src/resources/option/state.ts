@@ -15,6 +15,17 @@ import {type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption} f
 // sides so it can never itself show up as drift.
 const WORDPRESS_DECIDED_AUTOLOAD = new Set(['auto', 'auto-off', 'auto-on'])
 
+const AUTOLOAD_BEFORE_6_6 = new Map([
+  ['no', 'off'],
+  ['yes', 'on'],
+])
+
+function isSameAutoload(file: unknown, site: unknown): boolean {
+  if (typeof file !== 'string' || typeof site !== 'string') return false
+  const current = (autoload: string) => AUTOLOAD_BEFORE_6_6.get(autoload) ?? autoload
+  return WORDPRESS_DECIDED_AUTOLOAD.has(file) || current(file) === current(site)
+}
+
 export const optionStateProvider: ResourceStateProvider = {
   dirKind: 'option',
   fileExtension: '.json',
@@ -33,13 +44,13 @@ export const optionStateProvider: ResourceStateProvider = {
     return state
   },
   // "auto" spellings mean WordPress decides, and reports what it decided: equal to the site's value
-  // by design, but only against the site (remote() keeps the raw value for snapshots and diffs
-  // between two sites).
+  // by design. `yes`/`no` are how WordPress stores `on`/`off` before 6.6. Only against the site:
+  // remote() keeps the raw value for snapshots and diffs between two sites.
   matchSite(local, remote) {
     return new Map(
       [...local].map(([name, entry]) => {
         const siteEntry = remote.get(name)
-        if (!isRecord(entry) || !isRecord(siteEntry) || typeof entry.autoload !== 'string' || !WORDPRESS_DECIDED_AUTOLOAD.has(entry.autoload)) return [name, entry]
+        if (!isRecord(entry) || !isRecord(siteEntry) || !isSameAutoload(entry.autoload, siteEntry.autoload)) return [name, entry]
         return [name, {...entry, autoload: siteEntry.autoload}]
       }),
     )

@@ -71,7 +71,7 @@ Per-post SEO meta and redirects are content, edited in wp-admin, and are not ver
 
 ### Autoload
 
-`autoload` accepts `on`/`yes`, `off`/`no`, and `auto`, `auto-on`, `auto-off`. The three `auto` spellings are what `lps option add` writes when WordPress chose the autoload itself: on push they leave the decision to WordPress, which may reevaluate it when the value changes, and `lps diff` does not report the site's own choice as drift. Any other string is refused with a 422.
+`autoload` accepts `on`/`yes`, `off`/`no` (the same thing, WordPress before 6.6 stores `yes` and `no`: `lps diff` reads them as equal), and `auto`, `auto-on`, `auto-off`. The three `auto` spellings are what `lps option add` writes when WordPress chose the autoload itself: on push they leave the decision to WordPress, which may reevaluate it when the value changes, and `lps diff` does not report the site's own choice as drift. Any other string is refused with a 422.
 
 ### Options that point to a page
 
