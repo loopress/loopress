@@ -25,6 +25,10 @@ final readonly class ErrorReporter
     // Why the api refused the last report, shown in Settings, Console.
     public const string PROBLEM_OPTION = 'loopress_error_report_problem';
 
+    // The hours nobody measured, profiling being off: [first, last] starts of hour, the last one
+    // null while it is still off. Kept apart from HOUR_OPTION, which a late answer writes.
+    public const string GAPS_OPTION = 'loopress_error_report_gaps';
+
     private const int HOURS_PER_REQUEST = 12;
 
     private const int REQUESTS_PER_RUN = 4;
@@ -57,16 +61,23 @@ final readonly class ErrorReporter
         wp_clear_scheduled_hook(self::CRON_HOOK);
         delete_option(self::HOUR_OPTION);
         delete_option(self::PROBLEM_OPTION);
+        delete_option(self::GAPS_OPTION);
     }
 
     /**
-     * Profiling turned back on: nobody measured the hours since it was turned off, this one
-     * included, so none of them is sent.
+     * The hours profiling was off, the one it is turned off in and the one it is turned on in
+     * included, are never sent. The measured hours still waiting before them are.
      */
     public static function thresholdChanged(mixed $before, mixed $after): void
     {
-        if ($before === RequestLog::OFF && $after !== RequestLog::OFF && get_option(self::HOUR_OPTION) !== false) {
-            update_option(self::HOUR_OPTION, self::currentHour(time()), false);
+        $last = get_option(self::HOUR_OPTION);
+        if (!is_numeric($last) || ($before === RequestLog::OFF) === ($after === RequestLog::OFF)) {
+            return;
+        }
+        if ($after === RequestLog::OFF) {
+            self::openGap(self::currentHour(time()), (int) $last);
+        } else {
+            self::closeGap(self::currentHour(time()));
         }
     }
 
@@ -87,15 +98,9 @@ final readonly class ErrorReporter
         if (is_multisite()) {
             return;
         }
+        $connection = SiteToken::connection();
 
         $current = self::currentHour($now);
-        // Nothing is measured with profiling off: those hours are never sent, not even as empty.
-        if (RequestLog::thresholdMs() === null) {
-            update_option(self::HOUR_OPTION, $current - ErrorHours::HOUR, false);
-
-            return;
-        }
-
         $last = get_option(self::HOUR_OPTION);
         // Gone (settings reset, then connected again before the event removed itself): start over.
         if (!is_numeric($last)) {
@@ -103,21 +108,44 @@ final readonly class ErrorReporter
 
             return;
         }
+        // Profiling turned off by LOOPRESS_PROFILE in wp-config.php calls no hook: seen here only.
+        if (RequestLog::thresholdMs() === null) {
+            self::openGap((int) $last + ErrorHours::HOUR, (int) $last);
+
+            return;
+        }
+        $gaps = self::gaps();
+        if ($gaps !== [] && end($gaps)[1] === null) {
+            self::closeGap($current);
+            $gaps = self::gaps();
+        }
         // Taken before anything is read from the logs.
         $logs = ErrorHours::rotationStamp();
         $from = max((int) $last + ErrorHours::HOUR, ErrorHours::firstCompleteHour(), self::currentHour($now - self::MAX_AGE) + ErrorHours::HOUR);
+        foreach ($gaps as [$first, $end]) {
+            if ($end !== null && $from >= $first && $from <= $end) {
+                $from = $end + ErrorHours::HOUR;
+            }
+        }
         if ($from >= $current) {
             return;
         }
+        // Up to the next gap only: the run after this one starts over it.
+        $until = min($current, $from + self::REQUESTS_PER_RUN * self::HOURS_PER_REQUEST * ErrorHours::HOUR);
+        foreach ($gaps as [$first]) {
+            if ($first > $from) {
+                $until = min($until, $first);
+            }
+        }
 
-        $hours  = ErrorHours::between($from, min($current, $from + self::REQUESTS_PER_RUN * self::HOURS_PER_REQUEST * ErrorHours::HOUR));
+        $hours  = ErrorHours::between($from, $until);
         $pushes = $this->pushLog->dates();
         // A log rotated while it was read: lines may be missing, the next run reads again.
         if (ErrorHours::rotationStamp() !== $logs) {
             return;
         }
         foreach (array_chunk($hours, self::HOURS_PER_REQUEST) as $chunk) {
-            if (!$this->post($token, $pushes, $chunk)) {
+            if (!$this->post($token, $connection, $pushes, $chunk)) {
                 return;
             }
         }
@@ -131,7 +159,7 @@ final readonly class ErrorReporter
      * @param list<string> $pushes
      * @param list<array{hour: string, errors: list<array<string, mixed>>}> $hours
      */
-    private function post(string $token, array $pushes, array $hours): bool
+    private function post(string $token, string $connection, array $pushes, array $hours): bool
     {
         $count = count($hours);
         // Far over what 12 hours of 20 errors weigh, unless every name is huge: send fewer hours.
@@ -155,7 +183,7 @@ final readonly class ErrorReporter
         // Disconnected, or another token saved, while the api answered: this answer is about a
         // connection that is gone, and nothing more is sent with its token.
         wp_cache_delete(SiteToken::OPTION, 'options');
-        if (is_wp_error($response) || SiteToken::get() !== $token) {
+        if (is_wp_error($response) || SiteToken::get() !== $token || SiteToken::connection() !== $connection) {
             return false;
         }
 
@@ -183,6 +211,45 @@ final readonly class ErrorReporter
         }
 
         return false;
+    }
+
+    /** @return list<array{int, ?int}> oldest first */
+    private static function gaps(): array
+    {
+        $stored = get_option(self::GAPS_OPTION, []);
+        $gaps   = [];
+        foreach (is_array($stored) ? $stored : [] as $gap) {
+            if (is_array($gap) && is_int($gap[0] ?? null)) {
+                $gaps[] = [$gap[0], is_int($gap[1] ?? null) ? $gap[1] : null];
+            }
+        }
+
+        return $gaps;
+    }
+
+    private static function openGap(int $first, int $lastSent): void
+    {
+        $gaps = self::gaps();
+        if ($gaps !== [] && end($gaps)[1] === null) {
+            return;
+        }
+        // Those already behind the last hour sent are of no use anymore.
+        $gaps   = array_values(array_filter($gaps, static fn(array $gap): bool => $gap[1] > $lastSent));
+        $gaps[] = [$first, null];
+        update_option(self::GAPS_OPTION, $gaps, false);
+    }
+
+    private static function closeGap(int $end): void
+    {
+        $gaps = self::gaps();
+        $open = array_pop($gaps);
+        // None open: turned off before gaps were recorded, so since an unknown hour.
+        if ($open !== null && $open[1] !== null) {
+            $gaps[] = $open;
+            $open   = null;
+        }
+        $gaps[] = [$open[0] ?? 0, $end];
+        update_option(self::GAPS_OPTION, $gaps, false);
     }
 
     private static function currentHour(int $time): int

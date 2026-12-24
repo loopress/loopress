@@ -235,7 +235,8 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
         $this->options[RequestLog::THRESHOLD_OPTION] = RequestLog::OFF;
         $this->send();
         // The hours measured by nobody are not sent once profiling is back on.
-        self::assertSame(strtotime('2026-12-24T11:00:00Z'), $this->options[ErrorReporter::HOUR_OPTION]);
+        unset($this->options[RequestLog::THRESHOLD_OPTION]);
+        $this->send();
 
         unset($this->options[SiteToken::OPTION]);
         $this->send();
@@ -282,13 +283,45 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
     public function testSkipsTheHoursProfilingWasOff(): void
     {
         $this->lastSent('2026-12-24T08:00:00Z');
+        $this->options[ErrorReporter::GAPS_OPTION] = [[strtotime('2026-12-24T10:00:00Z'), strtotime('2026-12-24T10:00:00Z')]];
+
+        // The hour still waiting before the gap goes first, the one after it on the next run.
+        $this->send();
+        $this->send();
+
+        self::assertSame(['2026-12-24T09:00:00Z'], array_column($this->hours(0), 'hour'));
+        self::assertSame(['2026-12-24T11:00:00Z'], array_column($this->hours(1), 'hour'));
+    }
+
+    public function testRecordsWhenProfilingIsOffWithoutMovingTheLastHourSent(): void
+    {
+        $this->lastSent('2026-12-24T08:00:00Z');
+        $before = time();
 
         ErrorReporter::thresholdChanged(500, RequestLog::OFF);
-        self::assertSame(strtotime('2026-12-24T08:00:00Z'), $this->options[ErrorReporter::HOUR_OPTION]);
-
-        $before = time();
         ErrorReporter::thresholdChanged(RequestLog::OFF, 500);
-        self::assertGreaterThanOrEqual($before - $before % self::HOUR, $this->options[ErrorReporter::HOUR_OPTION]);
+
+        self::assertSame(strtotime('2026-12-24T08:00:00Z'), $this->options[ErrorReporter::HOUR_OPTION]);
+        $hour = $before - $before % self::HOUR;
+        self::assertGreaterThanOrEqual($hour, self::at($this->options[ErrorReporter::GAPS_OPTION], 0, 0));
+        self::assertGreaterThanOrEqual($hour, self::at($this->options[ErrorReporter::GAPS_OPTION], 0, 1));
+    }
+
+    public function testKeepsNothingFromARequestAnsweredAfterAReconnectionWithTheSameToken(): void
+    {
+        $this->lastSent('2026-12-23T20:00:00Z');
+        Functions\when('wp_remote_post')->alias(function (): array {
+            $this->posted[] = [];
+            $this->options[SiteToken::CONNECTION_OPTION] = 'another';
+            $this->lastSent('2026-12-24T11:00:00Z');
+
+            return ['code' => 204, 'body' => ''];
+        });
+
+        $this->send();
+
+        self::assertCount(1, $this->posted);
+        self::assertSame(strtotime('2026-12-24T11:00:00Z'), $this->options[ErrorReporter::HOUR_OPTION]);
     }
 
     public function testStoresTheHourEvenWhenTheEventIsStillScheduled(): void

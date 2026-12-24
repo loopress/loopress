@@ -33,8 +33,10 @@ final class SettingsController
         // The cron events unschedule themselves on their next run once the token is gone.
         SiteToken::OPTION,
         SiteToken::URL_OPTION,
+        SiteToken::CONNECTION_OPTION,
         ErrorReporter::HOUR_OPTION,
         ErrorReporter::PROBLEM_OPTION,
+        ErrorReporter::GAPS_OPTION,
     ];
 
     // On a multisite these feed the logs every site shares: network administrators only, as in
