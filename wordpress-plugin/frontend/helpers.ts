@@ -1,5 +1,7 @@
 // Plain values and functions shared by every panel, see ui.tsx for the components.
 
+import { ApiError } from './api';
+
 export const MUTED = '#646970';
 
 export const CELL: React.CSSProperties = { padding: 8, verticalAlign: 'top' };
@@ -21,6 +23,13 @@ export function timeAgo(iso: string, now = Date.now(), scheduled = false): strin
         if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
     }
     return scheduled && seconds > 0 ? 'in less than a minute' : 'just now';
+}
+
+// The reason the site gives ("ACF is not active", "reload the page") says more than a generic
+// failure. Without one, what failed, and the status when the site answered.
+export function errorText(error: Error | null | undefined, fallback: string): string {
+    if (!(error instanceof ApiError) || error.message === '') return fallback;
+    return error.message === `HTTP ${error.status}` ? `${fallback} (${error.message})` : error.message;
 }
 
 // The badge of the menu and the admin bar counts the questions left to answer

@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Notice, ToggleControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
-import { refreshBadge } from '../helpers';
+import { errorText, refreshBadge } from '../helpers';
 import type { UsageStatsConsent } from '../types';
 import { ErrorNotice } from '../ui';
 import { USAGE_STATS_CONTENTS } from './consent';
@@ -10,7 +10,7 @@ import { USAGE_STATS_CONTENTS } from './consent';
 export function UsageStatsSettings() {
     const queryClient = useQueryClient();
 
-    const { data, isError, refetch } = useQuery<UsageStatsConsent>({
+    const { data, isError, error: loadError, refetch } = useQuery<UsageStatsConsent>({
         queryKey: ['usage-stats-consent'],
         queryFn: () => apiFetch<UsageStatsConsent>('/usage-stats/consent'),
     });
@@ -33,7 +33,7 @@ export function UsageStatsSettings() {
                     {error.message}
                 </Notice>
             )}
-            {isError && <ErrorNotice message={__('Failed to load the usage statistics setting.', 'loopress')} onRetry={() => void refetch()} />}
+            {isError && <ErrorNotice message={errorText(loadError, __('Failed to load the usage statistics setting.', 'loopress'))} onRetry={() => void refetch()} />}
             <ToggleControl
                 label={__('Send anonymous usage statistics', 'loopress')}
                 checked={data?.enabled ?? false}

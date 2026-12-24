@@ -19,6 +19,13 @@ function decodeEntities(text: string): string {
     return holder.value;
 }
 
+function errorMessage(body: Record<string, unknown> | undefined, status: number): string {
+    if (typeof body?.error === 'string') return decodeEntities(body.error);
+    // WordPress's own refusal, not the plugin's: the nonce printed in the page lives a day at most.
+    if (body?.code === 'rest_cookie_invalid_nonce') return __('This page has been open for too long, reload it.', 'loopress');
+    return `HTTP ${status}`;
+}
+
 export async function apiFetch<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
     if (!window.loopressData) {
         throw new ApiError('Loopress data unavailable. Please reload the page.');
@@ -40,7 +47,7 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
 
     if (!response.ok) {
         throw new ApiError(
-            typeof body?.error === 'string' ? decodeEntities(body.error) : `HTTP ${response.status}`,
+            errorMessage(body, response.status),
             typeof body?.output === 'string' ? decodeEntities(body.output) : undefined,
             response.status,
         );

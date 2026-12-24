@@ -3,7 +3,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { Pill, ResourceSection, Row, SourceDrawer, Table } from '../ui';
-import { asList, CELL, MONO, MUTED, timeAgo } from '../helpers';
+import { asList, CELL, errorText, MONO, MUTED, timeAgo } from '../helpers';
 import type { HookBinding, HookFile } from '../types';
 
 function bindingLabel(binding: HookBinding): string {
@@ -32,7 +32,7 @@ export function HooksPanel() {
             query={query}
             onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
-            errorText={__('Failed to load hooks.', 'loopress')}
+            errorText={errorText(query.error, __('Failed to load hooks.', 'loopress'))}
             empty={createInterpolateElement(__('No hook files pushed yet. Push some with <code>lps hook push</code>.', 'loopress'), { code: <code /> })}
         >
             <Table columns={[__('File', 'loopress'), __('Bound to', 'loopress')]}>

@@ -4,7 +4,7 @@ import { Button, Notice, Spinner } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import { ErrorNotice, Pill, Row, Section, Skeleton, Table } from '../ui';
-import { asList, CELL, MONO, MUTED } from '../helpers';
+import { asList, CELL, errorText, MONO, MUTED } from '../helpers';
 import { ComposerOutput } from './ComposerOutput';
 import type { Package, OutdatedPackage, ComposerResult } from '../types';
 
@@ -19,7 +19,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
     const queryClient = useQueryClient();
     const [actionResult, setActionResult] = useState<ActionState | null>(null);
 
-    const { data: packagesData, isPending, isFetching, isError, refetch } = useQuery<Package[]>({
+    const { data: packagesData, isPending, isFetching, isError, error, refetch } = useQuery<Package[]>({
         queryKey: ['installed-packages'],
         queryFn: () => apiFetch<Package[]>('/composer/installed'),
         staleTime: 30_000,
@@ -68,7 +68,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
     return (
         <Section title={__('Composer packages', 'loopress')} busy={isFetching && !isPending}>
 
-            {isError && <ErrorNotice message={__('Failed to load installed packages.', 'loopress')} onRetry={() => void refetch()} />}
+            {isError && <ErrorNotice message={errorText(error, __('Failed to load installed packages.', 'loopress'))} onRetry={() => void refetch()} />}
 
             {isPending && <Skeleton />}
 

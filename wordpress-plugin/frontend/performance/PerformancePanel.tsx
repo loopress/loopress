@@ -4,7 +4,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useLog, type LogsResponse } from '../logs/useLog';
 import { ErrorNotice, Pill, Row, Section, SettingsGear, Skeleton, Table } from '../ui';
-import { CELL, MONO, MUTED } from '../helpers';
+import { CELL, errorText, MONO, MUTED } from '../helpers';
 import { DebugMode } from './DebugMode';
 import { errorTotals, httpHosts, isSlowOrFailed, parseProfileLine, period, repeatedQueries, summarize, traffic, type ErrorTotal, type ProfiledHost, type QueryTotal, type ProfiledRequest, type Total, type Traffic } from './profile';
 import { SampleRate } from './SampleRate';
@@ -197,7 +197,7 @@ export function PerformancePanel() {
                         )}
                     </Notice>
                 )}
-                {slowQuery.isError && <ErrorNotice message={__('Failed to load the profile log.', 'loopress')} onRetry={() => void slowQuery.refetch()} />}
+                {slowQuery.isError && <ErrorNotice message={errorText(slowQuery.error, __('Failed to load the profile log.', 'loopress'))} onRetry={() => void slowQuery.refetch()} />}
                 {slowQuery.isPending && <Skeleton />}
                 {data && (profile.byEndpoint.length === 0
                     ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No slow or failed request in this log.', 'loopress')}</p>
@@ -226,7 +226,7 @@ export function PerformancePanel() {
                     description={__('A random share of all requests, slow or not: the counts are estimates over the period below, the median is what a typical request costs. Heaviest on the database first. Pages served from a cache never reach PHP and are not counted.', 'loopress')}
                     actions={<SettingsGear label={__('Sampled requests', 'loopress')}><SampleRate /></SettingsGear>}
                 >
-                    {sampleQuery.isError && <ErrorNotice message={__('Failed to load the sample log.', 'loopress')} onRetry={() => void sampleQuery.refetch()} />}
+                    {sampleQuery.isError && <ErrorNotice message={errorText(sampleQuery.error, __('Failed to load the sample log.', 'loopress'))} onRetry={() => void sampleQuery.refetch()} />}
                     {sampleQuery.isPending && <Skeleton />}
                     {sampleQuery.data && (sampled.length === 0
                         ? (

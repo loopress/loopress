@@ -24,6 +24,13 @@ describe('apiFetch', () => {
         expect(error).toMatchObject({ message: 'Failed to install <b>.', output: 'affected by ("PKSA-1"), it\'s &quot;', status: 500 });
     });
 
+    // Try again can never work with the nonce of a page left open for a day.
+    test('says to reload the page when its nonce has expired', async () => {
+        answer(403, { code: 'rest_cookie_invalid_nonce', message: 'Cookie check failed', data: { status: 403 } });
+
+        await expect(apiFetch('/hook-files')).rejects.toThrow('This page has been open for too long, reload it.');
+    });
+
     test.each([
         ['https://site.test/wp-json/loopress/v1', 'https://site.test/wp-json/loopress/v1/logs?source=sample'],
         ['https://site.test/index.php?rest_route=/loopress/v1', 'https://site.test/index.php?rest_route=/loopress/v1/logs&source=sample'],
