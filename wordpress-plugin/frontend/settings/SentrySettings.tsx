@@ -1,19 +1,20 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ToggleControl } from '@wordpress/components';
+import { Notice, ToggleControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import type { SentryConsent } from '../types';
+import { ErrorNotice } from '../ui';
 import { CRASH_REPORT_CONTENTS } from './consent';
 
 export function SentrySettings() {
     const queryClient = useQueryClient();
 
-    const { data } = useQuery<SentryConsent>({
+    const { data, isError, refetch } = useQuery<SentryConsent>({
         queryKey: ['sentry-consent'],
         queryFn: () => apiFetch<SentryConsent>('/sentry/consent'),
     });
 
-    const { mutate: setEnabled, isPending } = useMutation({
+    const { mutate: setEnabled, isPending, error } = useMutation({
         mutationFn: (enabled: boolean) => apiFetch<SentryConsent>('/sentry/consent', {
             method: 'PUT',
             body: JSON.stringify({ enabled }),
@@ -23,6 +24,8 @@ export function SentrySettings() {
 
     return (
         <div style={{ maxWidth: 640 }}>
+            {error && <Notice status="error" isDismissible={false}>{error.message}</Notice>}
+            {isError && <ErrorNotice message={__('Failed to load the crash reports setting.', 'loopress')} onRetry={() => void refetch()} />}
             <ToggleControl
                 label={__('Send crash reports to Loopress', 'loopress')}
                 checked={data?.enabled ?? false}

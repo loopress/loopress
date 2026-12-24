@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 
 // What each data-sharing feature sends, written once so the question and the Settings toggle list
@@ -50,7 +50,7 @@ export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoi
         queryFn: () => apiFetch(`/${endpoint}/consent`),
     });
 
-    const { mutate: setEnabled, isPending } = useMutation({
+    const { mutate: setEnabled, isPending, error } = useMutation({
         mutationFn: (enabled: boolean) => apiFetch<{ enabled: boolean | null }>(`/${endpoint}/consent`, {
             method: 'PUT',
             body: JSON.stringify({ enabled }),
@@ -69,6 +69,7 @@ export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoi
                 <p style={{ marginTop: 0 }}>
                     <strong>{question}</strong> {contents}
                 </p>
+                {error && <p role="alert" style={{ color: '#cc1818' }}>{/* translators: %s: the error message. */ sprintf(__('Your answer was not saved: %s', 'loopress'), error.message)}</p>}
                 <ConsentButtons disabled={isPending} onAnswer={setEnabled} />
             </Notice>
         </div>

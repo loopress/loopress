@@ -3,12 +3,13 @@ import { Notice, ToggleControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import type { UsageStatsConsent } from '../types';
+import { ErrorNotice } from '../ui';
 import { USAGE_STATS_CONTENTS } from './consent';
 
 export function UsageStatsSettings() {
     const queryClient = useQueryClient();
 
-    const { data } = useQuery<UsageStatsConsent>({
+    const { data, isError, refetch } = useQuery<UsageStatsConsent>({
         queryKey: ['usage-stats-consent'],
         queryFn: () => apiFetch<UsageStatsConsent>('/usage-stats/consent'),
     });
@@ -28,6 +29,7 @@ export function UsageStatsSettings() {
                     {error.message}
                 </Notice>
             )}
+            {isError && <ErrorNotice message={__('Failed to load the usage statistics setting.', 'loopress')} onRetry={() => void refetch()} />}
             <ToggleControl
                 label={__('Send anonymous usage statistics', 'loopress')}
                 checked={data?.enabled ?? false}

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { Button, Notice } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { ApiNamespaceSettings } from '../api-routes/ApiNamespaceSettings';
 import { Section } from '../ui';
@@ -16,7 +16,7 @@ import { UsageStatsSettings } from './UsageStatsSettings';
 export function SettingsPanel() {
     const queryClient = useQueryClient();
 
-    const { mutate: resetAll, isPending } = useMutation({
+    const { mutate: resetAll, isPending, error } = useMutation({
         mutationFn: () => apiFetch('/settings', { method: 'DELETE' }),
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: ['sentry-consent'] });
@@ -45,6 +45,11 @@ export function SettingsPanel() {
                 <SentrySettings />
                 <UsageStatsSettings />
             </Section>
+            {error && (
+                <Notice status="error" isDismissible={false}>
+                    {/* translators: %s: the error message. */ sprintf(__('The settings were not reset: %s', 'loopress'), error.message)}
+                </Notice>
+            )}
             <Button
                 variant="tertiary"
                 size="small"
