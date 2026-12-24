@@ -50,9 +50,9 @@ While profiling is on, the site also sends the errors found in its [profile logs
 | `hours` | Each finished hour, even one without errors |
 | `errors` | For each error: its type (such as `TypeError`), the file relative to `wp-content/loopress/` (or only which plugin, theme or package threw it), the line, the code that was running, how many times, and when it was first and last seen. 20 per hour at most |
 
-The first report covers the hour in which the site was connected, or updated to a version that sends errors. After a period without visits, the hours that waited are sent, up to 48 per run, for at most the last 30 days. An hour the logs no longer hold in full is left out. A site connected before this feature starts within 12 hours of the update, without pasting the token again.
+The first report covers the hour in which the site was connected. A site connected before this feature starts with the hour of its first site report after the update. After a period without visits, the hours that waited are sent, up to 48 per run, for at most the last 30 days. An hour the logs no longer hold in full is left out. That site report comes within 12 hours on a site with visits, without pasting the token again. Hours when profiling was off are never sent.
 
-If the console cannot be reached, the next run sends the same hours. If it refuses them, **Loopress → Settings → Console** shows why. Nothing is sent from a multisite, whose logs hold every site of the network.
+If the console cannot be reached, the next run sends the same hours. If it refuses them because of the token or the report (HTTP 400, 401 or 409), **Loopress → Settings → Console** shows why. After any other answer, the next run simply tries again. Nothing is sent from a multisite, whose logs hold every site of the network.
 
 ## What is never sent
 

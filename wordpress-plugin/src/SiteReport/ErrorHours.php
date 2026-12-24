@@ -48,6 +48,19 @@ final class ErrorHours
         return (int) ceil($horizon / self::HOUR) * self::HOUR;
     }
 
+    /** Changes when a log rotates: its previous file is then another file. */
+    public static function rotationStamp(): string
+    {
+        $stamp = '';
+        foreach ([ProfileLog::logPath(), ProfileLog::samplePath()] as $path) {
+            $previous = self::previous($path);
+            clearstatcache(true, $previous);
+            $stamp .= (is_file($previous) ? (string) fileinode($previous) : '') . '|';
+        }
+
+        return $stamp;
+    }
+
     /**
      * Every hour of [$from, $to), oldest first, without errors too: that says the site was watched.
      *

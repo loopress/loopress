@@ -39,12 +39,15 @@ final readonly class ErrorReporter
     /** False when WordPress could not store the event. */
     public static function schedule(): bool
     {
-        if (is_multisite() || wp_next_scheduled(self::CRON_HOOK) !== false) {
+        if (is_multisite()) {
             return true;
         }
         // Start from the current hour: what an older version logged may lack errors, and sending
         // those hours as free of errors would be wrong. add_option() keeps a known hour.
         add_option(self::HOUR_OPTION, self::currentHour(time()) - ErrorHours::HOUR, '', false);
+        if (wp_next_scheduled(self::CRON_HOOK) !== false) {
+            return true;
+        }
 
         return wp_schedule_event(time() + HOUR_IN_SECONDS, 'hourly', self::CRON_HOOK) === true;
     }
@@ -54,6 +57,17 @@ final readonly class ErrorReporter
         wp_clear_scheduled_hook(self::CRON_HOOK);
         delete_option(self::HOUR_OPTION);
         delete_option(self::PROBLEM_OPTION);
+    }
+
+    /**
+     * Profiling turned back on: nobody measured the hours since it was turned off, this one
+     * included, so none of them is sent.
+     */
+    public static function thresholdChanged(mixed $before, mixed $after): void
+    {
+        if ($before === RequestLog::OFF && $after !== RequestLog::OFF && get_option(self::HOUR_OPTION) !== false) {
+            update_option(self::HOUR_OPTION, self::currentHour(time()), false);
+        }
     }
 
     /** Static: a cron callback, run without the container. */
@@ -89,6 +103,8 @@ final readonly class ErrorReporter
 
             return;
         }
+        // Taken before anything is read from the logs.
+        $logs = ErrorHours::rotationStamp();
         $from = max((int) $last + ErrorHours::HOUR, ErrorHours::firstCompleteHour(), self::currentHour($now - self::MAX_AGE) + ErrorHours::HOUR);
         if ($from >= $current) {
             return;
@@ -96,6 +112,10 @@ final readonly class ErrorReporter
 
         $hours  = ErrorHours::between($from, min($current, $from + self::REQUESTS_PER_RUN * self::HOURS_PER_REQUEST * ErrorHours::HOUR));
         $pushes = $this->pushLog->dates();
+        // A log rotated while it was read: lines may be missing, the next run reads again.
+        if (ErrorHours::rotationStamp() !== $logs) {
+            return;
+        }
         foreach (array_chunk($hours, self::HOURS_PER_REQUEST) as $chunk) {
             if (!$this->post($token, $pushes, $chunk)) {
                 return;
@@ -132,7 +152,10 @@ final readonly class ErrorReporter
             ],
             'body'       => $body,
         ]);
-        if (is_wp_error($response)) {
+        // Disconnected, or another token saved, while the api answered: this answer is about a
+        // connection that is gone, and nothing more is sent with its token.
+        wp_cache_delete(SiteToken::OPTION, 'options');
+        if (is_wp_error($response) || SiteToken::get() !== $token) {
             return false;
         }
 

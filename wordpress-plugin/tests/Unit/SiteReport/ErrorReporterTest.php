@@ -7,6 +7,7 @@ namespace Loopress\Tests\Unit\SiteReport;
 use Brain\Monkey\Functions;
 use Loopress\Logs\ProfileLog;
 use Loopress\Logs\RequestLog;
+use Loopress\Pushes\PushLog;
 use Loopress\SiteReport\ErrorReporter;
 use Loopress\SiteReport\SiteToken;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
@@ -61,6 +62,7 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
             return true;
         });
         Functions\when('is_multisite')->alias(fn(): bool => $this->multisite);
+        Functions\when('wp_cache_delete')->justReturn(true);
         Functions\when('home_url')->justReturn('https://example.com');
         Functions\when('wp_json_encode')->alias('json_encode');
         Functions\when('is_wp_error')->alias(static fn(mixed $value): bool => $value instanceof \WP_Error);
@@ -240,6 +242,66 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
 
         self::assertSame([], $this->posted);
         self::assertArrayNotHasKey(ErrorReporter::HOUR_OPTION, $this->options);
+    }
+
+    public function testStopsAndKeepsNothingWhenDisconnectedDuringARequest(): void
+    {
+        $this->lastSent('2026-12-23T20:00:00Z');
+        Functions\when('wp_remote_post')->alias(function (): array {
+            $this->posted[] = [];
+            unset($this->options[SiteToken::OPTION], $this->options[ErrorReporter::HOUR_OPTION]);
+
+            return ['code' => 204, 'body' => ''];
+        });
+
+        $this->send();
+
+        self::assertCount(1, $this->posted);
+        self::assertArrayNotHasKey(ErrorReporter::HOUR_OPTION, $this->options);
+    }
+
+    public function testSendsNothingWhenALogRotatesWhileItIsRead(): void
+    {
+        $this->lastSent('2026-12-24T10:00:00Z');
+        $this->line(ProfileLog::logPath(), '2026-12-24T11:05:00Z', [$this->error()]);
+        // The pushes are read after the logs, before the check.
+        Functions\when('get_option')->alias(function (string $name, mixed $fallback = false): mixed {
+            if ($name === PushLog::OPTION && is_file(ProfileLog::logPath())) {
+                rename(ProfileLog::logPath(), substr(ProfileLog::logPath(), 0, -4) . '.1.php');
+            }
+
+            return $this->options[$name] ?? $fallback;
+        });
+
+        $this->send();
+
+        self::assertSame([], $this->posted);
+        self::assertSame(strtotime('2026-12-24T10:00:00Z'), $this->options[ErrorReporter::HOUR_OPTION]);
+    }
+
+    public function testSkipsTheHoursProfilingWasOff(): void
+    {
+        $this->lastSent('2026-12-24T08:00:00Z');
+
+        ErrorReporter::thresholdChanged(500, RequestLog::OFF);
+        self::assertSame(strtotime('2026-12-24T08:00:00Z'), $this->options[ErrorReporter::HOUR_OPTION]);
+
+        $before = time();
+        ErrorReporter::thresholdChanged(RequestLog::OFF, 500);
+        self::assertGreaterThanOrEqual($before - $before % self::HOUR, $this->options[ErrorReporter::HOUR_OPTION]);
+    }
+
+    public function testStoresTheHourEvenWhenTheEventIsStillScheduled(): void
+    {
+        Functions\when('add_option')->alias(function (string $name, mixed $value): bool {
+            $this->options[$name] ??= $value;
+
+            return true;
+        });
+        Functions\when('wp_next_scheduled')->justReturn(time());
+
+        self::assertTrue(ErrorReporter::schedule());
+        self::assertArrayHasKey(ErrorReporter::HOUR_OPTION, $this->options);
     }
 
     public function testStartsFromTheCurrentHourWithoutAKnownOne(): void

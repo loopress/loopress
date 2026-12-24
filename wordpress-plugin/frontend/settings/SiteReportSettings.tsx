@@ -44,7 +44,7 @@ export function SiteReportSettings() {
         <div style={{ maxWidth: 480 }}>
             {data?.errorsOff === 'profiling' && (
                 <Notice status="info" isDismissible={false}>
-                    {__('Profiling is off, so nothing is measured and no errors are sent. Turn it on in Loopress, Logs.', 'loopress')}
+                    {__('Profiling is off, so nothing is measured and no errors are sent. Turn it on under Request profiling, on this page.', 'loopress')}
                 </Notice>
             )}
             {data?.errorsOff === 'multisite' && (
