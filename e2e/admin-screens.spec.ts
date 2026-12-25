@@ -27,12 +27,12 @@ test('the logs load through the REST URL of plain permalinks', async ({page, wp}
     Object.assign((window as unknown as {loopressData: object}).loopressData, {apiUrl})
   }, `${wp.url}/index.php?rest_route=/loopress/v1`)
 
-  const answer = page.waitForResponse((response) => response.url().includes('source=sample'))
+  const answer = page.waitForResponse((response) => response.url().includes('rest_route=/loopress/v1/performance'))
   await root(page).getByRole('link', {name: 'Performance'}).click()
 
   expect((await answer).status()).toBe(200)
   await expect(root(page).getByText('Slow and failed requests')).toBeVisible()
-  await expect(root(page).getByText(/Failed to load the (profile|sample) log/)).toHaveCount(0)
+  await expect(root(page).getByText('Failed to load the profile log.')).toHaveCount(0)
 })
 
 test('a list that could not be read is an error, never "nothing pushed yet"', async ({page, wp}) => {

@@ -2,7 +2,7 @@ import {mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, test} from './helpers/environment.js'
-import {restPut, uniqueSlug} from './helpers/rest.js'
+import {uniqueSlug} from './helpers/rest.js'
 
 test('lps performance names the repo file and the repeated query of a pushed route', async ({projectDir, request, runCli, wp}) => {
   const slug = uniqueSlug('looped')
@@ -10,21 +10,16 @@ test('lps performance names the repo file and the repeated query of a pushed rou
   mkdirSync(join(projectDir, 'routes'), {recursive: true})
   writeFileSync(
     join(projectDir, 'routes', `${slug}.php`),
+    // Slower than the default threshold, which LOOPRESS_PROFILE may lock: see request-profiling.spec.ts.
     `<?php\ndeclare(strict_types=1);\n\nuse Loopress\\Api\\Attribute\\Permission;\n\nfinal class ${className}\n{\n` +
       `    #[Permission(public: true)]\n    public function get(WP_REST_Request $request): array\n    {\n` +
-      `        global $wpdb;\n        for ($i = 0; $i < 20; $i++) {\n            $wpdb->get_var($wpdb->prepare("SELECT %d AS ${className}", $i));\n        }\n` +
+      `        usleep(600000);\n        global $wpdb;\n        for ($i = 0; $i < 20; $i++) {\n            $wpdb->get_var($wpdb->prepare("SELECT %d AS ${className}", $i));\n        }\n` +
       `        return ['ok' => true];\n    }\n}\n`,
   )
   const push = await runCli(['route', 'push'])
   expect(push.exitCode, push.stderr).toBe(0)
 
-  // Every request is slow then, whatever this machine's speed.
-  expect((await restPut(request, wp, 'loopress/v1/logs/threshold', {threshold: 0})).status()).toBe(200)
-  try {
-    expect((await request.get(`${wp.url}/wp-json/loopress-api/v1/${slug}`)).status()).toBe(200)
-  } finally {
-    await restPut(request, wp, 'loopress/v1/logs/threshold', {threshold: 500})
-  }
+  expect((await request.get(`${wp.url}/wp-json/loopress-api/v1/${slug}`)).status()).toBe(200)
 
   const performance = await runCli(['performance', '--endpoint', slug, '--since', 'push', '--json'])
 
