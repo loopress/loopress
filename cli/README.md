@@ -104,6 +104,7 @@ How `src/` is laid out and which folder may import which: [ARCHITECTURE.md](ARCH
 * [`lps init`](#lps-init)
 * [`lps login`](#lps-login)
 * [`lps logout`](#lps-logout)
+* [`lps logs`](#lps-logs)
 * [`lps menu diff [PATH]`](#lps-menu-diff-path)
 * [`lps menu list`](#lps-menu-list)
 * [`lps menu pull [PATH]`](#lps-menu-pull-path)
@@ -382,6 +383,43 @@ EXAMPLES
 ```
 
 _See code: [src/commands/acf/rollback.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/acf/rollback.ts)_
+
+## `lps logs`
+
+Read the end of the site's PHP log files (Loopress Full, administrator). The plugin removes secrets, emails and IP addresses; other personal data can remain, so prefer a local or staging site.
+
+```
+USAGE
+  $ lps logs [--json] [--env <value>] [--grep <value>] [--lines <value>] [--since <value>] [--source
+    php|debug|profile|sample]
+
+FLAGS
+  --env=<value>      Environment by name (default: "local", or the project's only environment)
+  --grep=<value>     Keep the entries holding this text, case ignored
+  --lines=<value>    [default: 100] Lines to show at most, the last ones
+  --since=<value>    Only entries since a duration (10m, 2h, 7d), a date (UTC without an offset) or "push", the last
+                     push recorded on the site
+  --source=<option>  Log to read (default: the PHP log)
+                     <options: php|debug|profile|sample>
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Read the end of the site's PHP log files (Loopress Full, administrator). The plugin removes secrets, emails and IP
+  addresses; other personal data can remain, so prefer a local or staging site.
+
+EXAMPLES
+  $ lps logs
+
+  $ lps logs --since push
+
+  $ lps logs --since 10m --grep Fatal
+
+  $ lps logs --source debug --lines 500 --env staging
+```
+
+_See code: [src/commands/logs.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/logs.ts)_
 
 ## `lps route diff [PATH]`
 

@@ -17,6 +17,7 @@ import {registerSmokeTools} from './tools/smoke.js'
 import {registerFormTools} from './tools/form.js'
 import {registerBlockTools} from './tools/block.js'
 import {registerHookTools} from './tools/hooks.js'
+import {registerLogsTools} from './tools/logs.js'
 import {registerMenuTools} from './tools/menu.js'
 import {registerMetaTools} from './tools/meta.js'
 import {registerOptionTools} from './tools/option.js'
@@ -63,6 +64,7 @@ registerStatusTools(server)
 registerDiffTools(server)
 registerDoctorTools(server)
 registerSmokeTools(server)
+registerLogsTools(server)
 registerValidateTools(server)
 registerProjectResources(server)
 

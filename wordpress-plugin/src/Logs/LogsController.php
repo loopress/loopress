@@ -197,6 +197,8 @@ final class LogsController
             'lines'   => $source === null ? [] : $this->lines($sources[$source]),
             'profiling' => RequestLog::thresholdMs() !== null,
             'debug'     => $this->debug(),
+            // The clock that dates the lines, for `lps logs --since 10m`.
+            'now'       => time(),
         ], 200);
     }
 

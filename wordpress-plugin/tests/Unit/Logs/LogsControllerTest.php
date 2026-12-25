@@ -206,4 +206,17 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         Functions\when('is_multisite')->justReturn(true);
         self::assertFalse($allowed());
     }
+
+    // `lps logs --since 10m` counts from the site's clock.
+    public function testTheAnswerCarriesTheClockOfTheSite(): void
+    {
+        Functions\when('wp_upload_dir')->justReturn(['basedir' => sys_get_temp_dir()]);
+        $request = self::createStub(\WP_REST_Request::class);
+        $before = time();
+
+        $data = (array) (new LogsController())->read($request)->get_data();
+
+        self::assertGreaterThanOrEqual($before, $data['now'] ?? 0);
+        self::assertLessThanOrEqual(time(), $data['now'] ?? 0);
+    }
 }

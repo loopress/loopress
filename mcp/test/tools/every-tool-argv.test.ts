@@ -59,6 +59,7 @@ const EXPECTED: Record<string, [string, string]> = {
   hook_push: ['hook push', 'hook push path --env env --overwrite --no-prune'],
   hook_rm: ['hook rm slug --yes', 'hook rm slug --env env --yes'],
   hook_rollback: ['hook rollback --yes', 'hook rollback path --env env --overwrite --to to --yes'],
+  logs: ['logs', 'logs --env env --grep=grep --lines=lines --since=since --source=php'],
   menu_list: ['menu list', 'menu list --env env'],
   menu_pull: ['menu pull', 'menu pull path --env env --overwrite'],
   menu_push: ['menu push', 'menu push path --env env --overwrite'],
