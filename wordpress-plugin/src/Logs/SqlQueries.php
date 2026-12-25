@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Logs;
 
 use Loopress\Shared\Profiler;
+use Loopress\Shared\SqlValues;
 
 /**
  * The SQL side of a profiled request: which queries repeat, by their shape (never a value), and in
@@ -76,25 +77,17 @@ final class SqlQueries
     }
 
     /**
-     * A query with each value replaced by `?`: the same query run for 44 posts is one shape, and
-     * no email or token reaches the log. Values are found in one left-to-right pass, so a quote
-     * inside a comment or a `name` can't shift where a string starts. A string cut short by the
-     * length cap is a value up to the end. So is one holding a backslash then a quote: that quote
-     * ends the string or not depending on MySQL's NO_BACKSLASH_ESCAPES, and a wrong guess would
-     * write the next value.
+     * A query with each value replaced by `?` (SqlValues): the same query run for 44 posts is one
+     * shape, and no email or token reaches the log.
      */
     public static function shape(string $query): string
     {
-        $shape = preg_replace(
-            [
-                '~`[^`]*+`(*SKIP)(*FAIL)|/\*.*?(?:\*/|$)|(?:--\s|\#)[^\n]*+|\'(?:[^\'\\\\]|\\\\[^\']|\'\')*+(?:\'|\\\\?$|\\\\\'.*)|"(?:[^"\\\\]|\\\\[^"]|"")*+(?:"|\\\\?$|\\\\".*)|\b0x[0-9a-f]+\b|\b0b[01]+\b|\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b~is',
-                '~\s+~',
-                // IN (1, 2, 3) and VALUES (1, 2), (3, 4): the number of values isn't the shape.
-                '~\(\s?\?(?:\s?,\s?\?)+\s?\)~',
-                '~\(\?\)(?:\s?,\s?\(\?\))+~',
-            ],
-            ['?', ' ', '(?)', '(?)'],
-            substr($query, 0, 4000),
+        $values = SqlValues::mask(substr($query, 0, 4000));
+        // IN (1, 2, 3) and VALUES (1, 2), (3, 4): the number of values isn't the shape.
+        $shape = $values === null ? null : preg_replace(
+            ['~\s+~', '~\(\s?\?(?:\s?,\s?\?)+\s?\)~', '~\(\?\)(?:\s?,\s?\(\?\))+~'],
+            [' ', '(?)', '(?)'],
+            $values,
         );
 
         // Null when the pattern fails: say so rather than write the query as is.

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Loopress\Options\Service;
+namespace Loopress\Shared;
 
-// Credential formats refused in option values on read, keyed by gitleaks rule id so a refusal
-// can name the format without echoing the value.
+// Credential formats refused in option values on read and removed from the logs (LogRedactor),
+// keyed by gitleaks rule id so a refusal can name the format without echoing the value.
 //
 // Copied from gitleaks' default config (https://github.com/gitleaks/gitleaks, config/gitleaks.toml
 // at 5f6ec56c, MIT, Copyright (c) 2019 Zachary Rice), keeping only the rules a fixed prefix or
@@ -45,9 +45,9 @@ final class CredentialPatterns
         'easypost-api-token' => '%\\bEZAK(?i)[a-z0-9]{54}\\b%',
         'easypost-test-api-token' => '%\\bEZTK(?i)[a-z0-9]{54}\\b%',
         'facebook-page-access-token' => '%\\b(EAA[MC](?i)[a-z0-9]{100,})(?:[\\x60\'"\\s;]|\\\\[nr]|$)%',
+        'flutterwave-secret-key' => '%FLWSECK_TEST-(?i)[a-h0-9]{32}-X%',
         'flutterwave-encryption-key' => '%FLWSECK_TEST-(?i)[a-h0-9]{12}%',
         'flutterwave-public-key' => '%FLWPUBK_TEST-(?i)[a-h0-9]{32}-X%',
-        'flutterwave-secret-key' => '%FLWSECK_TEST-(?i)[a-h0-9]{32}-X%',
         'flyio-access-token' => '%\\b((?:fo1_[\\w-]{43}|fm1[ar]_[a-zA-Z0-9+\\/]{100,}={0,3}|fm2_[a-zA-Z0-9+\\/]{100,}={0,3}))(?:[\\x60\'"\\s;]|\\\\[nr]|$)%',
         'frameio-api-token' => '%fio-u-(?i)[a-z0-9\\-_=]{64}%',
         'gcp-api-key' => '%\\b(AIza[\\w-]{35})(?:[\\x60\'"\\s;]|\\\\[nr]|$)%',
@@ -63,12 +63,12 @@ final class CredentialPatterns
         'gitlab-incoming-mail-token' => '%glimt-[0-9a-zA-Z_\\-]{25}%',
         'gitlab-kubernetes-agent-token' => '%glagent-[0-9a-zA-Z_\\-]{50}%',
         'gitlab-oauth-app-secret' => '%gloas-[0-9a-zA-Z_\\-]{64}%',
-        'gitlab-pat' => '%glpat-[\\w-]{20}%',
         'gitlab-pat-routable' => '%\\bglpat-[0-9a-zA-Z_-]{27,300}\\.[0-9a-z]{2}[0-9a-z]{7}\\b%',
+        'gitlab-pat' => '%glpat-[\\w-]{20}%',
         'gitlab-ptt' => '%glptt-[0-9a-f]{40}%',
         'gitlab-rrt' => '%GR1348941[\\w-]{20}%',
-        'gitlab-runner-authentication-token' => '%glrt-[0-9a-zA-Z_\\-]{20}%',
         'gitlab-runner-authentication-token-routable' => '%\\bglrt-t\\d_[0-9a-zA-Z_\\-]{27,300}\\.[0-9a-z]{2}[0-9a-z]{7}\\b%',
+        'gitlab-runner-authentication-token' => '%glrt-[0-9a-zA-Z_\\-]{20}%',
         'gitlab-scim-token' => '%glsoat-[0-9a-zA-Z_\\-]{20}%',
         'gitlab-session-cookie' => '%_gitlab_session=[0-9a-z]{32}%',
         'grafana-api-key' => '%(?i)\\b(eyJrIjoi[A-Za-z0-9]{70,400}={0,3})(?:[\\x60\'"\\s;]|\\\\[nr]|$)%',

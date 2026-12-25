@@ -21,6 +21,8 @@ final class LogsControllerTest extends BrainMonkeyTestCase
             define('WP_CONTENT_DIR', sys_get_temp_dir() . '/loopress-logs-test-' . getmypid());
         }
         $this->file = (string) tempnam(sys_get_temp_dir(), 'loopress-log');
+        // No site token saved.
+        Functions\when('get_option')->justReturn('');
     }
 
     protected function tearDown(): void
@@ -45,6 +47,62 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         self::assertSame('last line', end($lines));
         self::assertLessThan(70_000, count($lines));
         self::assertSame(['old line', 'last line'], array_values(array_unique($lines)));
+    }
+
+    // A key cut at both ends: no BEGIN in the window, and no END anywhere.
+    public function testKeyLinesLeftAtTheStartOfACutWindowAreDropped(): void
+    {
+        $body  = str_repeat('MIIEowIB', 8);
+        $entry = '[25-Dec-2026 10:00:00 UTC] ';
+        file_put_contents($this->file, "old line\n{$body}\n{$entry}{$body}\n{$entry}next\n{$body}\n");
+        $size = (int) filesize($this->file);
+
+        // Only there: elsewhere such a line is not known to be a key.
+        self::assertSame([$entry . 'next', $body], (new LogsController())->lines($this->file, $size - 9));
+        clearstatcache();
+        self::assertSame(['old line', $body, $entry . $body, $entry . 'next', $body], (new LogsController())->lines($this->file));
+    }
+
+    public function testTheRestOfACutEntryIsDroppedFromADatedLog(): void
+    {
+        $entry = '[25-Dec-2026 10:00:00 UTC] ';
+        $tail  = "('opaque-value') made by f\n{$entry}next\n";
+        file_put_contents($this->file, "{$entry}WordPress database error Oops for query INSERT INTO t VALUES\n{$tail}");
+
+        self::assertSame([$entry . 'next'], (new LogsController())->lines($this->file, strlen($tail)));
+
+        // Even when nothing else is in the window.
+        file_put_contents($this->file, "{$entry}WordPress database error Oops for query INSERT INTO t VALUES\n('opaque-value')\n");
+        clearstatcache();
+        self::assertSame([], (new LogsController())->lines($this->file, 17));
+    }
+
+    public function testTheRestOfAnEntryIsDroppedFromALogOneByteLargerThanTheWindow(): void
+    {
+        $entry = '[25-Dec-2026 10:00:00 UTC] ';
+        file_put_contents($this->file, "{$entry}WordPress database error Oops for query INSERT INTO t VALUES\n('opaque-value') made by f\n{$entry}next\n");
+
+        self::assertSame([$entry . 'next'], (new LogsController())->lines($this->file, (int) filesize($this->file) - 1));
+    }
+
+    public function testALongCutEntryIsDroppedQuickly(): void
+    {
+        $entry = '[25-Dec-2026 10:00:00 UTC] ';
+        file_put_contents($this->file, "{$entry}first\n" . str_repeat("\n", 300_000) . "{$entry}next\n");
+
+        $start = microtime(true);
+        self::assertSame([$entry . 'next'], (new LogsController())->lines($this->file, 300_000));
+        // Dropped one by one, these lines take many seconds.
+        self::assertLessThan(2.0, microtime(true) - $start);
+    }
+
+    public function testTheLinesAreRedactedBeforeTheyLeaveTheSite(): void
+    {
+        $token = 'lps_site_' . str_repeat('ab', 16);
+        Functions\when('get_option')->justReturn($token);
+        file_put_contents($this->file, "sent {$token}\nto jane@example.test\n");
+
+        self::assertSame(['sent [redacted: site-token]', 'to [redacted: email]'], (new LogsController())->lines($this->file));
     }
 
     public function testDebugModeIsTurnedOnForALimitedTimeAndOffAgain(): void

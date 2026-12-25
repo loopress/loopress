@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Loopress\Logs;
 
+use Loopress\Shared\LogRedactor;
 use Loopress\Shared\RestApi\MapsServiceExceptions;
+use Loopress\SiteReport\SiteToken;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -23,6 +25,9 @@ final class LogsController
     use MapsServiceExceptions;
 
     private const int TAIL_BYTES = 512 * 1024;
+
+    // A line of a PEM key body, on its own or written as its own log entry.
+    private const string KEY_BODY = '~^(?:\[[^\]]*\] (?:PHP )?\s*)?[A-Za-z0-9+/]{32,}={0,2}\s*$~D';
 
     public function register_routes(): void
     {
@@ -228,7 +233,8 @@ final class LogsController
 
     /**
      * The last $bytes of a log. Just after a profile log rotated, its current file is short: the
-     * end of the previous one fills the rest, so the tab never starts from an empty file.
+     * end of the previous one fills the rest, so the tab never starts from an empty file. Secrets,
+     * emails and IP addresses are removed (LogRedactor): the raw lines never leave the site.
      *
      * @return list<string>
      */
@@ -241,7 +247,11 @@ final class LogsController
         }
 
         // The guard line that keeps the profile log from being served.
-        return array_values(array_filter($lines, static fn(string $line): bool => $line . "\n" !== ProfileLog::LOG_GUARD));
+        $lines = array_filter($lines, static fn(string $line): bool => $line . "\n" !== ProfileLog::LOG_GUARD);
+        // As one text: a private key covers several lines.
+        $redacted = (new LogRedactor(['site-token' => SiteToken::get()]))->redact(implode("\n", $lines));
+
+        return $redacted === '' ? [] : explode("\n", $redacted);
     }
 
     /** @return array{lines: list<string>, size: int} */
@@ -257,6 +267,8 @@ final class LogsController
         // From one byte earlier: what comes before the first line break is then never a whole
         // line, and is empty when the window starts exactly on one.
         $offset = max(0, $size - $bytes - 1);
+        // A PHP log dates every entry: its first line tells whether this file is one.
+        $dated = $size > $bytes && preg_match(LogRedactor::TIMESTAMP, (string) fgets($handle, 64)) === 1;
         fseek($handle, $offset);
         // Up to that size, a log can grow while it is read.
         $content = (string) stream_get_contents($handle, $size - $offset);
@@ -264,7 +276,19 @@ final class LogsController
 
         $lines = explode("\n", $content);
         if ($size > $bytes) {
-            array_shift($lines);
+            // Counted, then cut once: array_shift() renumbers every line that is left.
+            $first = 1;
+            // The rest of an entry cut by the window: without its first line, nothing tells that
+            // these are values of a database query.
+            while ($dated && isset($lines[$first]) && preg_match(LogRedactor::TIMESTAMP, $lines[$first]) !== 1) {
+                ++$first;
+            }
+            // The window can start inside a key whose BEGIN is cut off and which never ends:
+            // nothing else tells these lines apart, so they are dropped here only.
+            while (isset($lines[$first]) && preg_match(self::KEY_BODY, $lines[$first]) === 1) {
+                ++$first;
+            }
+            $lines = array_slice($lines, $first);
         }
 
         return ['lines' => array_values(array_filter($lines, static fn(string $line): bool => $line !== '')), 'size' => $size];

@@ -8,6 +8,7 @@ use Loopress\Options\Exception\OptionWriteException;
 use Loopress\Options\Exception\ProtectedOptionException;
 use Loopress\Options\Exception\ReservedOptionNameException;
 use Loopress\Options\Exception\UnsupportedOptionValueException;
+use Loopress\Shared\CredentialPatterns;
 use Loopress\Shared\Revision;
 use Loopress\Shared\StaleRevisionException;
 
