@@ -1,6 +1,7 @@
 import {Flags} from '@oclif/core'
+import {sep} from 'node:path'
 
-import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
+import {resolveResourceDir, type ResourceDirKind} from '../adapters/files/resource-dirs.js'
 import {isFirewallBlock, isForbiddenError, isNotFoundError} from '../adapters/wordpress/wp-client.js'
 import {LoopressCommand} from '../core/base.js'
 import {parseSince, type Since} from '../core/site-logs.js'
@@ -68,11 +69,9 @@ export default class Performance extends LoopressCommand {
 
     const response = await this.read(since, flags.endpoint)
     const environment = this.siteConfig.name
-    const dirs = {
-      blocks: resolveResourceDir('block', this.localConfig),
-      hooks: resolveResourceDir('hook', this.localConfig),
-      routes: resolveResourceDir('route', this.localConfig),
-    }
+    // Repo paths are written with `/`, on Windows too.
+    const dir = (kind: ResourceDirKind): string => resolveResourceDir(kind, this.localConfig).split(sep).join('/')
+    const dirs = {blocks: dir('block'), hooks: dir('hook'), routes: dir('route')}
     const tables = repoTables(response, dirs)
     const notes = performanceNotes(response, environment)
     const from = response.since === null ? undefined : new Date(response.since * 1000).toISOString()
