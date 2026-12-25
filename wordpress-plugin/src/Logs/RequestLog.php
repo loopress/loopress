@@ -17,8 +17,9 @@ use Loopress\Shared\SiteErrors;
  *
  * On top of what Shared\Profiler times: the response status, the peak memory, the outgoing HTTP
  * calls (a slow external API is a classic cause no SQL count shows) and the repeated SQL queries.
- * Written by ProfileLog, read by the Performance and Logs tabs. Nothing leaves the site, and no
- * value of a SQL query is written, only its shape.
+ * Written by ProfileLog, read by the Performance and Logs tabs. Only its errors leave the site, once
+ * it is connected to the console (SiteReport\ErrorReporter). No value of a SQL query is written,
+ * only its shape.
  */
 final class RequestLog
 {

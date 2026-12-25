@@ -1,9 +1,9 @@
 ---
 title: Connect a site to the console
-description: Paste a site token in Loopress Full so the site reports its WordPress, PHP and plugin versions, pending updates and Site Health to the console.
+description: Paste a site token in Loopress Full so the site reports its WordPress, PHP and plugin versions, pending updates, Site Health and errors to the console.
 ---
 
-Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates, Site Health and which pushed resources changed since their last push.
+Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates, Site Health and which pushed resources changed since their last push. With [profiling](/wordpress-plugin/#request-profiling) on, it also reports its errors every hour.
 
 The data flows out of the site: Loopress never holds a WordPress credential and never calls into your site. This is a Loopress Full feature, Loopress Light never sends anything.
 
@@ -39,15 +39,30 @@ Reports are sent by WP-cron, which by default runs only when the site gets traff
 
 Available updates come from what WordPress already stored after its own update checks, and Site Health counts from its own last run: the plugin never triggers an update check or runs the Site Health tests itself.
 
+## Errors, every hour
+
+While profiling is on, the site also sends the errors found in its [profile logs](/wordpress-plugin/#request-profiling), summed by hour:
+
+| Field | Content |
+| --- | --- |
+| `url` | The site URL |
+| `pushes` | The dates of the last 50 pushes from the CLI, nothing else about them |
+| `hours` | Each finished hour, even one without errors |
+| `errors` | For each error: its type (such as `TypeError`), the file relative to `wp-content/loopress/` (or only which plugin, theme or package threw it), the line, the code that was running, how many times, and when it was first and last seen. 20 per hour at most |
+
+The first report covers the hour in which the site was connected. A site connected before this feature starts with the hour of its first site report after the update. After a period without visits, the hours that waited are sent, up to 48 per run, for at most the last 30 days. An hour the logs no longer hold in full is left out. That site report comes within 12 hours on a site with visits, without pasting the token again. Hours when profiling was off are never sent.
+
+If the console cannot be reached, the next run sends the same hours. If it refuses them because of the token or the report (HTTP 400, 401 or 409), **Loopress → Settings → Console** shows why. After any other answer, the next run simply tries again. Nothing is sent from a multisite, whose logs hold every site of the network.
+
 ## What is never sent
 
-Content, users, email addresses (including the admin email), options, and plugin settings.
+Content, users, email addresses (including the admin email), options, plugin settings, error messages and log lines.
 
 ## Disconnect
 
-Click **Disconnect** under **Loopress → Settings → Console**: the token is deleted from the site and the reports stop. **Reset all settings to default** also disconnects the site. Revoking the token from the console makes the console reject the reports, but the site keeps sending them until you disconnect it in WordPress.
+Click **Disconnect** under **Loopress → Settings → Console**: the token is deleted from the site and both reports stop. **Reset all settings to default** also disconnects the site. Revoking the token from the console makes the console reject the reports, but the site keeps sending them until you disconnect it in WordPress.
 
-Uninstalling Loopress Full deletes the token and the scheduled report.
+Uninstalling Loopress Full deletes the token and the scheduled reports.
 
 ## Local development
 

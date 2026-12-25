@@ -14,8 +14,8 @@ import { ApiError } from '../api';
 import { SiteReportSettings } from './SiteReportSettings';
 
 const TOKEN = 'lps_site_0123456789abcdef';
-const disconnected = { connected: false, token: null, connectedUrl: null, url: 'https://example.com' };
-const connected = { connected: true, token: 'lps_site_…cdef', connectedUrl: 'https://example.com', url: 'https://example.com' };
+const disconnected = { connected: false, token: null, connectedUrl: null, url: 'https://example.com', errorsOff: null, errorsProblem: null };
+const connected = { connected: true, token: 'lps_site_…cdef', connectedUrl: 'https://example.com', url: 'https://example.com', errorsOff: null, errorsProblem: null };
 
 function wrapper({ children }: { children: React.ReactNode }) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -38,7 +38,7 @@ describe('SiteReportSettings', () => {
 
         await screen.findByLabelText(/^Site token/);
         const list = screen.getByText(/Nothing is sent until you connect/);
-        for (const item of [/versions/, /plugin/, /pending updates/, /Site Health/, /changed since/]) {
+        for (const item of [/versions/, /plugin/, /pending updates/, /Site Health/, /changed since/, /errors and performance data/]) {
             expect(list).toHaveTextContent(item);
         }
     });
@@ -84,6 +84,16 @@ describe('SiteReportSettings', () => {
         render(<SiteReportSettings />, { wrapper });
 
         expect(await screen.findByText(/This site token was connected from https:\/\/prod.example.com/)).toBeInTheDocument();
+    });
+
+    test('says when profiling is off and why errors were refused', async () => {
+        apiFetchMock.mockResolvedValue({ ...connected, errorsOff: 'profiling', errorsProblem: 'The token was revoked or rotated in the console.' });
+
+        render(<SiteReportSettings />, { wrapper });
+
+        // The Notice also speaks its text to screen readers, hence more than one match.
+        expect((await screen.findAllByText(/Profiling is off/)).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(/Errors are not sent: The token was revoked/).length).toBeGreaterThan(0);
     });
 
     test('disconnect clears it', async () => {

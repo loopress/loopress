@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\SiteReport;
 
 use Brain\Monkey\Functions;
+use Loopress\SiteReport\ErrorReporter;
 use Loopress\SiteReport\ReportPayload;
 use Loopress\SiteReport\ReportSender;
 use Loopress\SiteReport\SiteReportModule;
@@ -34,7 +35,17 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        if (!defined('HOUR_IN_SECONDS')) {
+            define('HOUR_IN_SECONDS', 3600);
+        }
         Functions\when('home_url')->justReturn('https://example.com');
+        Functions\when('is_multisite')->justReturn(false);
+        Functions\when('add_option')->alias(function (string $name, mixed $value): bool {
+            $known = array_key_exists($name, $this->options);
+            $this->options[$name] ??= $value;
+
+            return !$known;
+        });
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
             $this->options[$name] = $value;
@@ -57,8 +68,8 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
         Functions\when('wp_remote_retrieve_body')->alias(static fn(array $response): mixed => $response['body']);
         Functions\when('wp_next_scheduled')->alias(fn(): int|false => $this->scheduled ? 1 : false);
         Functions\when('wp_schedule_event')->alias(function (int $time, string $recurrence, string $hook): bool {
-            $this->assertSame('twicedaily', $recurrence);
-            $this->assertSame(SiteReportModule::CRON_HOOK, $hook);
+            $this->assertSame($hook === SiteReportModule::CRON_HOOK ? 'twicedaily' : 'hourly', $recurrence);
+            $this->assertContains($hook, [SiteReportModule::CRON_HOOK, ErrorReporter::CRON_HOOK]);
             $this->scheduled = true;
 
             return true;
@@ -96,6 +107,8 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
             'token'        => 'lps_site_…cdef',
             'connectedUrl' => 'https://example.com',
             'url'          => 'https://example.com',
+            'errorsOff'     => null,
+            'errorsProblem' => null,
         ], $response->get_data());
         $this->assertSame(self::TOKEN, $this->options[SiteToken::OPTION]);
         $this->assertTrue($this->scheduled);
@@ -103,6 +116,30 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
         $this->assertSame(5, $this->posted[0]['timeout']);
         $this->assertSame('https://api.loopress.dev/site-reports', $this->posted[0]['url']);
         $this->assertSame('Bearer ' . self::TOKEN, self::at($this->posted, 0, 'headers', 'Authorization'));
+    }
+
+    public function test_a_new_token_keeps_the_waiting_hours_of_the_same_site_only(): void
+    {
+        $this->apiResponse = ['code' => 204, 'body' => ''];
+        foreach (['https://example.com' => true, 'https://prod.example.com' => false] as $url => $kept) {
+            $this->options = [
+                SiteToken::OPTION          => self::TOKEN,
+                SiteToken::URL_OPTION      => $url,
+                ErrorReporter::HOUR_OPTION => 3600,
+                ErrorReporter::GAPS_OPTION => [[7200, 7200]],
+            ];
+
+            $before = time();
+            $this->connect();
+
+            // The clone starts from its connection: the hour before it counts as sent.
+            if ($kept) {
+                $this->assertSame(3600, $this->options[ErrorReporter::HOUR_OPTION]);
+            } else {
+                $this->assertGreaterThanOrEqual($before - $before % 3600 - 3600, $this->options[ErrorReporter::HOUR_OPTION]);
+            }
+            $this->assertSame($kept, isset($this->options[ErrorReporter::GAPS_OPTION]));
+        }
     }
 
     public function test_a_failed_scheduling_returns_500_and_keeps_no_token(): void
@@ -180,7 +217,7 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
 
         $data = $this->controller()->disconnect()->get_data();
 
-        $this->assertSame(['connected' => false, 'token' => null, 'connectedUrl' => null, 'url' => 'https://example.com'], $data);
+        $this->assertSame(['connected' => false, 'token' => null, 'connectedUrl' => null, 'url' => 'https://example.com', 'errorsOff' => null, 'errorsProblem' => null], $data);
         $this->assertSame([], $this->options);
         $this->assertFalse($this->scheduled);
     }
