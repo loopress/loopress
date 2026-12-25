@@ -15,6 +15,7 @@ class ContentServiceTest extends BrainMonkeyTestCase
 {
     private FakeContentWpdb $wpdb;
     private ContentService $service;
+    private int $cacheFlushes = 0;
 
     protected function setUp(): void
     {
@@ -34,7 +35,11 @@ class ContentServiceTest extends BrainMonkeyTestCase
         Functions\when('get_option')->justReturn(['home' => 'https://prod.test', 'uploadsUrl' => 'https://prod.test/wp-content/uploads']);
         Functions\when('get_current_user_id')->justReturn(7);
         Functions\when('update_option')->justReturn(true);
-        Functions\when('wp_cache_flush')->justReturn(true);
+        Functions\when('wp_cache_flush')->alias(function (): bool {
+            $this->cacheFlushes++;
+
+            return true;
+        });
         Functions\when('get_theme_mod')->justReturn(false);
         Functions\when('delete_option')->justReturn(true);
         Functions\when('clean_taxonomy_cache')->justReturn(null);
@@ -136,10 +141,10 @@ class ContentServiceTest extends BrainMonkeyTestCase
 
     public function test_reset_deletes_local_content_and_remembers_the_source_site(): void
     {
-        $this->wpdb->columns = [['1', '2'], ['5']];
+        $this->wpdb->columns = [['1', '2'], ['5'], ['50']];
         $saved               = null;
-        Functions\when('update_option')->alias(static function (string $name, mixed $value) use (&$saved): bool {
-            $saved = [$name, $value];
+        Functions\when('update_option')->alias(static function (string $name, mixed $value, ?bool $autoload = null) use (&$saved): bool {
+            $saved = [$name, $value, $autoload];
 
             return true;
         });
@@ -147,11 +152,21 @@ class ContentServiceTest extends BrainMonkeyTestCase
         $result = $this->service->reset('https://prod.test', 'https://prod.test/up');
 
         $this->assertSame(['posts' => 2, 'terms' => 1], $result);
-        $this->assertSame(['loopress_content_source', ['home' => 'https://prod.test', 'uploadsUrl' => 'https://prod.test/up']], $saved);
-        $deletes = implode("\n", array_filter($this->wpdb->queries, static fn(string $q): bool => str_starts_with($q, 'DELETE')));
-        $this->assertStringContainsString('DELETE FROM wp_posts WHERE ID IN (1,2)', $deletes);
-        $this->assertStringContainsString('DELETE FROM wp_postmeta WHERE post_id IN (1,2)', $deletes);
-        $this->assertStringContainsString('DELETE FROM wp_terms WHERE term_id IN (5)', $deletes);
+        $this->assertSame(['loopress_content_source', ['home' => 'https://prod.test', 'uploadsUrl' => 'https://prod.test/up'], false], $saved);
+        $this->assertSame([
+            "SELECT ID FROM wp_posts WHERE post_type IN ('post','page')",
+            'DELETE FROM wp_postmeta WHERE post_id IN (1,2)',
+            'DELETE FROM wp_term_relationships WHERE object_id IN (1,2)',
+            'DELETE FROM wp_posts WHERE ID IN (1,2)',
+            "SELECT DISTINCT term_id FROM wp_term_taxonomy WHERE taxonomy IN ('category')",
+            'SELECT term_taxonomy_id FROM wp_term_taxonomy WHERE term_id IN (5)',
+            'DELETE FROM wp_termmeta WHERE term_id IN (5)',
+            'DELETE FROM wp_terms WHERE term_id IN (5)',
+            'DELETE FROM wp_term_relationships WHERE term_taxonomy_id IN (50)',
+            'DELETE FROM wp_term_taxonomy WHERE term_taxonomy_id IN (50)',
+        ], $this->wpdb->queries);
+        // An object cache would keep serving the deleted content.
+        $this->assertSame(1, $this->cacheFlushes);
     }
 
     public function test_reset_leaves_what_is_not_public_content_alone(): void
@@ -255,6 +270,7 @@ class ContentServiceTest extends BrainMonkeyTestCase
         );
 
         $this->assertSame(['posts' => 1], $count);
+        $this->assertSame(1, $this->cacheFlushes);
         $this->assertContains('DELETE FROM wp_posts WHERE ID IN (3)', $this->wpdb->queries);
 
         [$table, $row] = $this->wpdb->inserted[0];
@@ -275,8 +291,8 @@ class ContentServiceTest extends BrainMonkeyTestCase
             try {
                 $this->service->importPosts($posts, [], []);
                 $this->fail('Expected InvalidContentRowException');
-            } catch (InvalidContentRowException) {
-                $this->addToAssertionCount(1);
+            } catch (InvalidContentRowException $e) {
+                $this->assertContains($e->getMessage(), ['Each row must be a JSON object with a "ID".', 'Column "post_title" must be a scalar or null.']);
             }
         }
     }
@@ -311,10 +327,90 @@ class ContentServiceTest extends BrainMonkeyTestCase
         );
 
         $this->assertSame(['terms' => 1], $result);
+        $this->assertSame(1, $this->cacheFlushes);
         $tables = array_column($this->wpdb->inserted, 0);
         $this->assertSame(['wp_terms', 'wp_term_taxonomy', 'wp_termmeta'], $tables);
         $this->assertSame('https://local.test/p', $this->wpdb->inserted[2][1]['meta_value']);
         $this->assertSame(['category'], $cleaned);
         $this->assertContains('DELETE FROM wp_term_taxonomy WHERE term_taxonomy_id IN (4,8,40)', $this->wpdb->queries);
+    }
+
+    public function test_export_posts_reads_only_public_content(): void
+    {
+        Functions\when('get_taxonomies')->justReturn(['category' => 'category', 'post_tag' => 'post_tag']);
+        $this->wpdb->results = [[['ID' => '3'], ['ID' => '9']], [], []];
+
+        $this->service->exportPosts(2, 50);
+
+        $this->assertSame([
+            "SELECT * FROM wp_posts WHERE ID > 2 AND post_type IN ('post','page') AND post_status NOT IN ('auto-draft', 'trash') ORDER BY ID LIMIT 50",
+            "SELECT post_id, meta_key, meta_value FROM wp_postmeta WHERE post_id IN (3,9) AND meta_key NOT IN ('_edit_lock','_edit_last')",
+            "SELECT tr.object_id, tr.term_taxonomy_id, tr.term_order FROM wp_term_relationships tr INNER JOIN wp_term_taxonomy tt ON tt.term_taxonomy_id = tr.term_taxonomy_id WHERE tr.object_id IN (3,9) AND tt.taxonomy IN ('category','post_tag')",
+        ], $this->wpdb->queries);
+    }
+
+    public function test_export_terms_reads_only_public_taxonomies(): void
+    {
+        Functions\when('get_taxonomies')->justReturn(['category' => 'category', 'post_tag' => 'post_tag']);
+        $this->wpdb->results = [[['term_id' => '4'], ['term_id' => '6']], [], []];
+
+        $this->service->exportTerms(1, 50);
+
+        $this->assertSame([
+            "SELECT DISTINCT t.* FROM wp_terms t INNER JOIN wp_term_taxonomy tt ON tt.term_id = t.term_id WHERE t.term_id > 1 AND tt.taxonomy IN ('category','post_tag') ORDER BY t.term_id LIMIT 50",
+            "SELECT * FROM wp_term_taxonomy WHERE term_id IN (4,6) AND taxonomy IN ('category','post_tag')",
+            'SELECT term_id, meta_key, meta_value FROM wp_termmeta WHERE term_id IN (4,6)',
+        ], $this->wpdb->queries);
+    }
+
+    public function test_export_terms_reads_nothing_more_once_there_is_no_term_left(): void
+    {
+        $this->service->exportTerms(6, 50);
+
+        $this->assertCount(1, $this->wpdb->queries);
+    }
+
+    public function test_reset_deletes_in_batches_of_500(): void
+    {
+        $ids                 = array_map(strval(...), range(1, 501));
+        $this->wpdb->columns = [$ids, $ids, $ids, []];
+
+        $this->assertSame(['posts' => 501, 'terms' => 501], $this->service->reset('https://prod.test', 'u'));
+
+        $first = 'IN (' . implode(',', range(1, 500)) . ')';
+        foreach (['wp_posts WHERE ID', 'wp_terms WHERE term_id', 'wp_term_taxonomy WHERE term_taxonomy_id'] as $table) {
+            $this->assertContains("DELETE FROM {$table} {$first}", $this->wpdb->queries);
+            $this->assertContains("DELETE FROM {$table} IN (501)", $this->wpdb->queries);
+        }
+    }
+
+    // The IDs go into the queries as is: only their number may reach them.
+    public function test_import_never_puts_an_id_from_the_request_in_a_query_as_text(): void
+    {
+        $this->service->importPosts([['ID' => '3) OR (1=1']], [], []);
+        $this->service->importTerms([['term_id' => '4) OR (1=1']], [['term_taxonomy_id' => '5) OR (1=1', 'term_id' => 4]], []);
+
+        $this->assertContains('DELETE FROM wp_posts WHERE ID IN (3)', $this->wpdb->queries);
+        $this->assertContains('DELETE FROM wp_terms WHERE term_id IN (4)', $this->wpdb->queries);
+        $this->assertContains('DELETE FROM wp_term_taxonomy WHERE term_taxonomy_id IN (5)', $this->wpdb->queries);
+        $this->assertStringNotContainsString('1=1', implode("\n", $this->wpdb->queries));
+    }
+
+    public function test_import_terms_writes_only_the_columns_of_the_tables_and_deletes_each_row_once(): void
+    {
+        // The local site already has this term, under the same IDs.
+        $this->wpdb->columns = [['4']];
+
+        $this->service->importTerms(
+            [['term_id' => 4, 'name' => 'News', 'evil' => 'x']],
+            [['term_taxonomy_id' => 4, 'term_id' => 4, 'taxonomy' => 'category', 'evil' => 'x']],
+            [],
+        );
+
+        $this->assertSame([
+            ['wp_terms', ['term_id' => 4, 'name' => 'News']],
+            ['wp_term_taxonomy', ['term_taxonomy_id' => 4, 'term_id' => 4, 'taxonomy' => 'category']],
+        ], $this->wpdb->inserted);
+        $this->assertContains('DELETE FROM wp_term_taxonomy WHERE term_taxonomy_id IN (4)', $this->wpdb->queries);
     }
 }

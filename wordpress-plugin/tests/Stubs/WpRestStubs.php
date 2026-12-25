@@ -225,7 +225,13 @@ if (!class_exists('WP_Error')) {
         public function __construct(
             private readonly string $code = '',
             private readonly string $message = '',
+            private readonly mixed $data = '',
         ) {}
+
+        public function get_error_data(): mixed
+        {
+            return $this->data;
+        }
 
         public function get_error_message(): string
         {
