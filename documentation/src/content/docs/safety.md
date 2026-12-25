@@ -1,6 +1,6 @@
 ---
 title: Safe by Default
-description: What Loopress does when a hook, an REST route or a cron job you pushed is wrong, and what it cannot catch.
+description: What Loopress does when a hook, a REST route or a cron job you pushed is wrong, and what it cannot catch.
 edition: full
 ---
 

@@ -419,7 +419,7 @@ describe('push', () => {
       const {cmd} = make({capabilities: makeCapabilities({integrations: {snippets: false}})})
 
       await expect(cmd.run()).rejects.toThrow(
-        /Nothing was pushed[\s\S]*snippets: no supported snippet plugin is active on staging\. Declare code-snippets \(or insert-headers-and-footers\) \("code-snippets" in loopress\.json plugins\), then activate it/u,
+        /Nothing was pushed[\s\S]*snippets: no supported snippet plugin is active on staging\. Add code-snippets \(or insert-headers-and-footers\) to the project: `lps plugin add code-snippets`/u,
       )
       expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
     })
@@ -461,7 +461,7 @@ describe('push', () => {
         localConfig: {plugins: {'advanced-custom-fields': {active: false, version: '6.8.10'}}},
       })
 
-      await expect(cmd.run()).rejects.toThrow(/ACF: ACF is not active on staging\. The project declares advanced-custom-fields, activate it/u)
+      await expect(cmd.run()).rejects.toThrow(/ACF: ACF is not active on staging\. The project declares advanced-custom-fields: remove its "active": false/u)
     })
 
     it('names every blocked resource at once, dry run included', async () => {
@@ -635,7 +635,7 @@ describe('push', () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('boom'))
     const {cmd, logs} = make()
 
-    await expect(cmd.run()).rejects.toThrow('post types failed to push: boom. Not attempted: taxonomies, post meta,')
+    await expect(cmd.run()).rejects.toThrow('post types failed to push: boom. Already pushed, and still on the site: plugins. Not attempted: taxonomies, post meta,')
 
     expect(fakeOclifConfig.runCommand).toHaveBeenCalledTimes(2)
     expect(logs.log).toHaveBeenCalledWith('✗ post types failed: boom')
@@ -663,7 +663,7 @@ describe('push', () => {
     calls.mockRejectedValueOnce(new Error('bang'))
     const {cmd} = make()
 
-    await expect(cmd.run()).rejects.toThrow(/^snippets failed to push: bang\.$/u)
+    await expect(cmd.run()).rejects.toThrow(/^snippets failed to push: bang\. Already pushed, and still on the site: [^.]*, options\.$/u)
   })
 
   it('announces each resource, confirms what pushed and says what it skipped', async () => {
@@ -692,7 +692,7 @@ describe('push', () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('boom'))
     const {cmd} = make({argv: ['--skip', 'taxonomy']})
 
-    await expect(cmd.run()).rejects.toThrow(/^post types failed to push: boom\. Not attempted: post meta, /u)
+    await expect(cmd.run()).rejects.toThrow(/^post types failed to push: boom\. Already pushed, and still on the site: plugins\. Not attempted: post meta, /u)
   })
 
   it('warns with the held back resources before stopping on a failure under --skip-unsupported', async () => {

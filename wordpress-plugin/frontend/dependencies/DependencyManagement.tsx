@@ -37,7 +37,8 @@ export function DependencyManagement() {
                 body: JSON.stringify({ package: packageName, version }),
             });
         },
-        onSuccess: () => {
+        // Read again after a failure too: the answer may be unreadable and the package installed.
+        onSettled: () => {
             // Fire and forget: the refetch runs in the background, the mutation does not wait for it.
             void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
             // A new package can bring a new advisory or platform issue: refresh the banners too.

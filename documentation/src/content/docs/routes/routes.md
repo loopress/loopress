@@ -1,6 +1,6 @@
 ---
 title: Writing REST Routes
-description: The complete reference for REST REST route files, request handling, responses, authentication, CORS, namespaces, and the security model.
+description: The complete reference for REST route files, request handling, responses, authentication, CORS, namespaces, and the security model.
 edition: full
 ---
 

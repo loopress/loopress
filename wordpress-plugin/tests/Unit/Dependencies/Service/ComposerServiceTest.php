@@ -38,6 +38,7 @@ class ComposerServiceTest extends BrainMonkeyTestCase
 
         $this->environment    = $this->createMock(LoopressEnvironment::class);
         $this->runner   = $this->createMock(ComposerRunner::class);
+        $this->runner->method('exclusively')->willReturnCallback(static fn (callable $change): mixed => $change());
         $this->packagist = $this->createMock(PackagistClient::class);
         $this->httpClient = new FakeHttpClient();
 
@@ -55,6 +56,22 @@ class ComposerServiceTest extends BrainMonkeyTestCase
             $this->httpClient,
             new LibraryCollisionDetector(),
         );
+    }
+
+    // Another change waits for a read too: between writing the manifest and cleaning up, a sync must
+    // be the only one, or it installs another's manifest and restores over it.
+    public function test_sync_writes_the_manifest_only_once_it_holds_the_lock(): void
+    {
+        $held   = ['message' => 'held', 'output' => '', 'composerJson' => '', 'composerLock' => null, 'removed' => [], 'lockDrift' => []];
+        $runner = $this->createMock(ComposerRunner::class);
+        $runner->expects($this->once())->method('exclusively')->willReturn($held);
+        $runner->expects($this->never())->method('run');
+        $this->environment->expects($this->never())->method('writeComposerJson');
+        $this->environment->expects($this->never())->method('stageManagedDir');
+
+        $service = new ComposerService($this->environment, $runner, $this->packagist, $this->httpClient, new LibraryCollisionDetector());
+
+        $this->assertSame($held, $service->sync([], null, false));
     }
 
     // ── ensureInitialized (lib/ autoload dump-autoload) ──────────────────────

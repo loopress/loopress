@@ -4,7 +4,7 @@ import { Button, Notice, Spinner } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import { ErrorNotice, Pill, Row, Section, Skeleton, Table } from '../ui';
-import { asList, CELL, MONO, MUTED } from '../helpers';
+import { asList, CELL, errorText, MONO, MUTED } from '../helpers';
 import { ComposerOutput } from './ComposerOutput';
 import type { Package, OutdatedPackage, ComposerResult } from '../types';
 
@@ -19,7 +19,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
     const queryClient = useQueryClient();
     const [actionResult, setActionResult] = useState<ActionState | null>(null);
 
-    const { data: packagesData, isPending, isFetching, isError, refetch } = useQuery<Package[]>({
+    const { data: packagesData, isPending, isFetching, isError, error, refetch } = useQuery<Package[]>({
         queryKey: ['installed-packages'],
         queryFn: () => apiFetch<Package[]>('/composer/installed'),
         staleTime: 30_000,
@@ -41,11 +41,14 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
         }),
         onSuccess: (data, packageName) => {
             setActionResult({ action: 'removed', name: packageName, output: data?.output, error: null });
-            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
-            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
         onError: (err, packageName) => {
             setActionResult({ action: 'removed', name: packageName, output: err.output, error: err.message });
+        },
+        // A failed answer may still have changed the packages: read again either way.
+        onSettled: () => {
+            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
+            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
     });
 
@@ -56,19 +59,22 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
         }),
         onSuccess: (data, { name }) => {
             setActionResult({ action: 'updated', name, output: data?.output, error: null });
-            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
-            void queryClient.invalidateQueries({ queryKey: ['outdated-packages'] });
-            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
         onError: (err, { name }) => {
             setActionResult({ action: 'updated', name, output: err.output, error: err.message });
+        },
+        // A failed answer may still have changed the packages: read again either way.
+        onSettled: () => {
+            void queryClient.invalidateQueries({ queryKey: ['installed-packages'] });
+            void queryClient.invalidateQueries({ queryKey: ['outdated-packages'] });
+            void queryClient.invalidateQueries({ queryKey: ['audit'] });
         },
     });
 
     return (
         <Section title={__('Composer packages', 'loopress')} busy={isFetching && !isPending}>
 
-            {isError && <ErrorNotice message={__('Failed to load installed packages.', 'loopress')} onRetry={() => void refetch()} />}
+            {isError && <ErrorNotice message={errorText(error, __('Failed to load installed packages.', 'loopress'))} onRetry={() => void refetch()} />}
 
             {isPending && <Skeleton />}
 
@@ -93,7 +99,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                     {update && <Pill tone="warning">{/* translators: %s: the latest version of a package. */ sprintf(__('update: %s', 'loopress'), update.latest)}</Pill>}
                                 </td>
                                 {!readOnly && (
-                                    <td style={{ ...CELL, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                    <td style={{ ...CELL, textAlign: 'end', whiteSpace: 'nowrap' }}>
                                         {/* Update runs `composer require`, which would move a dev package into `require`. */}
                                         {update && !pkg.dev && (
                                             <Button
@@ -101,7 +107,7 @@ export function InstalledPackages({ readOnly = false }: Readonly<{ readOnly?: bo
                                                 size="small"
                                                 disabled={updating || removing}
                                                 onClick={() => updatePackage({ name: pkg.name, version: update.latest })}
-                                                style={{ marginRight: 8 }}
+                                                style={{ marginInlineEnd: 8 }}
                                             >
                                                 {isUpdating ? <Spinner /> : __('Update', 'loopress')}
                                             </Button>

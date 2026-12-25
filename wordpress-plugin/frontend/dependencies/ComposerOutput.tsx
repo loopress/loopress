@@ -6,7 +6,7 @@ interface Props {
 export function ComposerOutput({ output }: Readonly<Props>) {
     if (!output) return null;
     return (
-        <pre style={{
+        <pre dir="ltr" style={{
             background: '#1e1e1e', color: '#d4d4d4',
             padding: '10px 14px', borderRadius: 4,
             maxHeight: 300, overflowY: 'auto',

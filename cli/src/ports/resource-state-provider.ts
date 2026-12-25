@@ -26,6 +26,9 @@ export type ResourceStateProvider = {
   // files by name, so a menu's `menu/<slug>` is recorded as `<slug>`. Unset, the id itself.
   lastSeenKey?(id: string): string
   local(dir: string, onWarn: (message: string) => void, wp?: WpClient): Promise<ResourceState>
+  // Rewrites the baseline of the outside-edit check where the site differs from it without an edit
+  // (menus: a location the active theme or a hook registered since).
+  matchBaseline?(baseline: ResourceState, remote: ResourceState): ResourceState
   // Rewrites the local state so it reads like the site's where the files leave a decision to the
   // site (options: an "auto" autoload). Only for a comparison of the local files against the site
   // (diff, push preview, outside-edit check), never for snapshots or two-site comparisons, which

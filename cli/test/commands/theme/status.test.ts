@@ -95,6 +95,29 @@ describe('theme status', () => {
     expect(logs.log).toHaveBeenCalledWith('Version drift: generatepress is 3.0.0, loopress.json pins 3.4.0')
   })
 
+  it('returns the whole report with --json, exit code 1, instead of a bare "EEXIT: 1"', async () => {
+    const {cmd} = make(
+      {themes: {astra: '4.0.0', generatepress: '3.4.0', kadence: '1.0.0'}},
+      getWith([native('generatepress', '3.0.0'), native('kadence', '1.0.0'), native('oldtheme', '2.0.0')], lockManaging('theme', 'generatepress', 'oldtheme')),
+    )
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+    const {exitCode} = process
+
+    try {
+      expect(await cmd.run()).toEqual({
+        collisions: ['kadence'],
+        drift: true,
+        missing: ['astra'],
+        removed: ['oldtheme'],
+        status: 'drift',
+        wrongVersion: [{live: '3.0.0', pinned: '3.4.0', slug: 'generatepress'}],
+      })
+      expect(process.exitCode).toBe(1)
+    } finally {
+      process.exitCode = exitCode
+    }
+  })
+
   it('flags a theme managed by Loopress but dropped from loopress.json', async () => {
     const {cmd, logs} = make({}, getWith([native('astra', '4.0.0')], lockManaging('theme', 'astra')))
 

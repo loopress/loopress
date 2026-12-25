@@ -227,7 +227,7 @@ $ lps plugin push --env production`,
       body: "Status spots it. Keep it, and a pull pins it into the lockfile at the version running on the site. Or don't, and the next push with --prune deactivates it.",
       code: `$ lps plugin status --env production
 Active but untracked: hello-dolly
-$ lps plugin pull --env production`,
+$ lps plugin pull --plugin hello-dolly --env production`,
       note: "keep it or prune it, never leave it untracked.",
     },
     {
@@ -274,7 +274,7 @@ $ lps diff --env staging --only route`,
 $ lps app push timetable --env production
 
 [loopress_app name="timetable"]`,
-      note: "apps have their own build, so they ship with their own command.",
+      note: "an app is built on your machine, the site only gets the bundle.",
     },
     {
       stage: "Pull back", when: "Thursday 9:20", site: "school",

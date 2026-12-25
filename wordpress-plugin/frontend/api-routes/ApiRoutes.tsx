@@ -3,7 +3,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { CopyButton, Pill, ResourceSection, Row, SettingsGear, SourceDrawer, Table } from '../ui';
-import { asList, CELL, MONO } from '../helpers';
+import { asList, CELL, errorText, MONO } from '../helpers';
 import { ApiNamespaceSettings } from './ApiNamespaceSettings';
 import type { ApiFile, ApiNamespace } from '../types';
 
@@ -33,7 +33,7 @@ export function ApiRoutes() {
             query={query}
             onRetry={() => void query.refetch()}
             isEmpty={files.length === 0}
-            errorText={__('Failed to load REST routes.', 'loopress')}
+            errorText={errorText(query.error, __('Failed to load REST routes.', 'loopress'))}
             empty={createInterpolateElement(__('No REST route files pushed yet. Push some with <code>lps route push</code>.', 'loopress'), { code: <code /> })}
         >
             <Table columns={[__('File', 'loopress'), __('Route', 'loopress')]}>
