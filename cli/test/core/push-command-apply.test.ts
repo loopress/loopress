@@ -1,5 +1,5 @@
 import {Listr} from 'listr2'
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -831,7 +831,8 @@ describe('PushCommand apply', () => {
     })
 
     it('is false when the records cannot be read', async () => {
-      writeFileSync(join(rootDir, '.loopress'), 'a file where the directory should be')
+      // A directory in place of the record: EISDIR on every OS, where a file in its path is only ENOTDIR on POSIX.
+      mkdirSync(join(rootDir, '.loopress', 'last-seen', 'snippet', 'test.json'), {recursive: true})
 
       expect(await make().idsFromElsewhere('snippet')).toBe(false)
     })

@@ -1,4 +1,4 @@
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -79,10 +79,11 @@ describe('commitLastSeen()', () => {
   })
 
   it('only warns when the record cannot be written', async () => {
-    writeFileSync(join(rootDir, '.loopress'), 'a file where the directory should be')
+    // A directory in place of the record: EISDIR on every OS, where a file in its path is only ENOTDIR on POSIX.
+    mkdirSync(join(rootDir, '.loopress', 'last-seen', 'snippet', 'test.json'), {recursive: true})
 
-    await expect(commit('snippet', {keys: []})).rejects.toThrow('ENOTDIR')
+    await expect(commit('snippet', {keys: []})).rejects.toThrow('EISDIR')
 
-    expect(warnings).toEqual([expect.stringMatching(/^Could not record what https:\/\/acme\.com holds for snippet: ENOTDIR/u)])
+    expect(warnings).toEqual([expect.stringMatching(/^Could not record what https:\/\/acme\.com holds for snippet: EISDIR/u)])
   })
 })

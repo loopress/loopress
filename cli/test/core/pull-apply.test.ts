@@ -58,7 +58,8 @@ describe('the apply of a pull', () => {
 
   beforeEach(() => {
     const created = mkdtempSync(join(tmpdir(), 'lps-pull-apply-'))
-    root = realpathSync(created)
+    // The long name Git prints: on Windows, tmpdir() is a short one that only a native realpath expands.
+    root = realpathSync.native(created)
     dir = join(root, 'res')
     logs = []
     baselines = []

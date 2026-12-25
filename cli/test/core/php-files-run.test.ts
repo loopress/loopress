@@ -225,7 +225,7 @@ describe('push', () => {
 
       await expect(cmd.run()).rejects.toThrow('boom')
 
-      expect(warnings()).toEqual(['The routes were not pushed and the API namespace could not be restored: it is still set by this push, run `lps api push` again or set it back to old/v1'])
+      expect(warnings()).toEqual(['The routes were not pushed and the API namespace could not be restored: it is still set by this push, run `lps route push` again or set it back to old/v1'])
     })
 
     it('leaves alone a namespace it did not change', async () => {
