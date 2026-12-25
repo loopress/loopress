@@ -18,11 +18,15 @@ class FakeOptionsWpdb
 
     public function prepare(string $query, mixed ...$args): string
     {
-        foreach ($args as $arg) {
-            $query = preg_replace('/%s/', "'" . addslashes(Narrow::string($arg)) . "'", $query, 1) ?? $query;
-        }
+        $i = 0;
 
-        return $query;
+        return (string) preg_replace_callback(
+            '/%s/',
+            static function () use (&$i, $args): string {
+                return "'" . addslashes(Narrow::string($args[$i++])) . "'";
+            },
+            $query,
+        );
     }
 
     public function esc_like(string $text): string
@@ -30,21 +34,54 @@ class FakeOptionsWpdb
         return addcslashes($text, '_%\\');
     }
 
-    /** @return array<int, array<string, string>> */
+    /**
+     * Applies the query's own NOT LIKE conditions and ORDER BY, like MySQL: a wrong pattern or a
+     * missing clause shows in the rows.
+     *
+     * @return array<int, array<string, string>>
+     */
     public function get_results(string $query, string $output = 'ARRAY_A'): array
     {
-        $results = [];
-        foreach ($this->rows as $name => $autoload) {
-            if (str_starts_with($name, '_transient_') || str_starts_with($name, '_site_transient_')) {
-                continue;
-            }
-
-            $results[] = ['option_name' => $name, 'autoload' => $autoload];
+        if (!str_starts_with($query, "SELECT option_name, autoload FROM {$this->options} WHERE ")) {
+            return [];
         }
 
-        ksort($results);
+        preg_match_all("/option_name NOT LIKE '([^']*)'/", $query, $matches);
+        $excluded = array_map(self::likeToRegex(...), $matches[1]);
+
+        $rows = $this->rows;
+        if (str_ends_with($query, ' ORDER BY option_name')) {
+            ksort($rows);
+        }
+
+        $results = [];
+        foreach ($rows as $name => $autoload) {
+            foreach ($excluded as $pattern) {
+                if (preg_match($pattern, (string) $name) === 1) {
+                    continue 2;
+                }
+            }
+
+            $results[] = ['option_name' => (string) $name, 'autoload' => $autoload];
+        }
 
         return $results;
+    }
+
+    // \% and \_ are literal, a bare % is any text and a bare _ any character.
+    private static function likeToRegex(string $quoted): string
+    {
+        $regex = preg_replace_callback(
+            '/\\\\(.)|(%)|(_)|(.)/s',
+            static fn(array $m): string => match ($m[0]) {
+                '%'     => '.*',
+                '_'     => '.',
+                default => preg_quote($m[1] !== '' ? $m[1] : $m[0], '/'),
+            },
+            stripslashes($quoted),
+        );
+
+        return "/^{$regex}$/s";
     }
 
     public function get_var(string $query): ?string
