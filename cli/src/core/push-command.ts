@@ -178,7 +178,7 @@ export abstract class PushCommand extends LoopressCommand {
   protected async applyPush(
     options: {
       beforeState: ResourceState | undefined
-      changes?: PushChange[]
+      changes?: PushChange[] | undefined
       dir: string
       failed: (count: number) => string
       leftOutFiles?: boolean
@@ -222,7 +222,7 @@ export abstract class PushCommand extends LoopressCommand {
     if (this.failedCount > 0) this.error(options.failed(this.failedCount))
 
     if (options.leftOutFiles) this.failOnLeftOutFiles()
-    await this.recordSuccess()
+    if (!this.dryRun) await this.recordSuccess()
   }
 
   // Reads `provider`'s remote state right before a real push, for `writeAfterPushSnapshot` to
@@ -683,9 +683,9 @@ export abstract class PushCommand extends LoopressCommand {
   // site unchanged: nothing is recorded as written and applyPush saves no snapshot. A dry run writes
   // nothing. `removes`: the ids the same request deletes.
   protected async writePlannedBatch<T>(batch: {id: (item: T) => string; items: T[]; plural: string; removes: string[]; write: (items: T[]) => Promise<void>}): Promise<void> {
+    if (this.dryRun) return
     const apply = this.activeApply
     const write = this.skipUnchanged(batch.items, batch.id, batch.plural, apply?.changes ?? this.previewChanges)
-    if (this.dryRun) return
     if (apply) apply.touched = new Set([...batch.removes, ...write.map((item) => batch.id(item))])
     try {
       await batch.write(write)
