@@ -508,7 +508,7 @@ describe('hook push', () => {
       expect(result).toEqual({
         changes: [
           {id: 'hello', status: 'unchanged'},
-          {id: 'info', status: 'changed'},
+          {id: 'info', site: expect.any(String), status: 'changed'},
           {id: 'new', status: 'created'},
         ],
         pruned: ['other'],

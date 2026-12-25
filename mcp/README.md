@@ -167,12 +167,16 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 `env` picks the environment for that call, instead of the project's default (`local`, or its only one). `path` overrides the directory
 configured in `loopress.json` for that feature. `type` (ACF) is an optional
 array that scopes the operation to specific object types, matching the CLI's `--type` flag. `diff`'s `only`/`skip` are optional arrays of resource names
-(`snippet`, `form`, `acf`, `route`, `hook`, `template`, `part`, `page`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`,
+(`snippet`, `form`, `acf`, `route`, `hook`, `block`, `app`, `template`, `part`, `page`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`,
 `theme-style`, `composer`) and `against`
 compares two environments instead of an environment against local files. Each `_rollback` tool
 restores the snapshot its resource's `_push` tool saved automatically right before the last real
 push; `list: true` shows what's available (id, timestamp, environment) instead of rolling back,
 and `to` picks an older snapshot than the most recent one.
+
+An input a tool does not have is refused, and so is a value that starts with `-`, which the CLI would
+read as a flag. A `diff` that could not read a side is an error (`INCONCLUSIVE_DIFF`) naming the
+resources it could not compare.
 
 ## Deliberately not exposed
 
@@ -191,12 +195,12 @@ Every mutating tool (anything that reaches a real WordPress site) requires two c
 1. **Call without `confirmation`**: runs `lps ... --dry-run`, returns the dry run plus a
    single-use `confirmation` (UUID, expires after 5 minutes, capped at 100 pending confirmations
    process-wide). Most push dry runs list each item they write under `changes`, as created,
-   changed or unchanged against the site (not the plugin, theme version, composer and app
-   pushes, whose dry runs have their own shape).
+   changed or unchanged against the site (not the plugin, theme version and composer
+   pushes, whose dry runs have their own shape). The answer also names the `environment` and its `url`.
 2. **Call again with that `confirmation`**: re-runs that same `--dry-run` once more against the
    frozen copy taken at dry run time; if it reports anything different from the original dry run
    (e.g. a rollback's `drift` field has changed because something else touched the environment
-   since), the call is refused (`STALE_PREVIEW`) instead of applying against stale data, call
+   since, or an item to overwrite was edited again), the call is refused (`STALE_PREVIEW`) instead of applying against stale data, call
    again without `confirmation` for a fresh dry run. Otherwise it runs the real command, using the
    args and local files captured at dry run time, not whatever the second call resends or whatever
    is on disk by then, so those two inputs can never drift from what the dry run showed.

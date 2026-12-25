@@ -24,9 +24,9 @@ describe('SERVER_INSTRUCTIONS', () => {
     expect(SERVER_INSTRUCTIONS).not.toMatch(/\bapi\//)
   })
 
-  // An app_push dry run lists no apps, so it cannot tell what a partial push sent.
-  it('sends a partial app push to app_list, not to a dry run', () => {
-    expect(SERVER_INSTRUCTIONS).toMatch(/except after app_push[^.]*app_list/)
+  // app_list only gives the committed build: files sent before a failure do not show there.
+  it('sends a partial app push to a new dry run, not to app_list', () => {
+    expect(SERVER_INSTRUCTIONS).toMatch(/dry run again\. After app_push, that dry run lists[^.]*app_list does not show it/)
   })
 
   // It said apps have no rollback, long after app_rollback shipped.
