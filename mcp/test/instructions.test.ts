@@ -24,6 +24,11 @@ describe('SERVER_INSTRUCTIONS', () => {
     expect(SERVER_INSTRUCTIONS).not.toMatch(/\bapi\//)
   })
 
+  // An app_push dry run lists no apps, so it cannot tell what a partial push sent.
+  it('sends a partial app push to app_list, not to a dry run', () => {
+    expect(SERVER_INSTRUCTIONS).toMatch(/except after app_push[^.]*app_list/)
+  })
+
   // It said apps have no rollback, long after app_rollback shipped.
   it('says every resource can be rolled back, which the tools allow', async () => {
     const names: string[] = []
