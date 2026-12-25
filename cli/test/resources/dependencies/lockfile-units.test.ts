@@ -542,10 +542,13 @@ describe('the order of plugin switches', () => {
       running -= 1
       return {}
     })
-    const states = (version: string): Record<string, unknown> => Object.fromEntries([
-      ...slugs.map((slug) => [slug, {active: true, locked: version, version}]),
-      ...['x', 'y', 'z'].map((slug) => [slug, {active: false, locked: '1.0.0', version: '1.0.0'}]),
-    ])
+    const states = (version: string): Record<string, unknown> => {
+      const all: Record<string, unknown> = {}
+      for (const slug of slugs) all[slug] = {active: true, locked: version, version}
+      for (const slug of ['x', 'y', 'z']) all[slug] = {active: false, locked: '1.0.0', version: '1.0.0'}
+      return all
+    }
+
     const current = new Map(Object.entries(states('2.0.0')))
 
     await restorePlugins(context(wp, current, states('1.0.0')))
