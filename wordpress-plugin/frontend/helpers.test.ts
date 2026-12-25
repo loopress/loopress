@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { highlightPhp, rollbackCommand, timeAgo } from './helpers';
+import { ApiError } from './api';
+import { errorText, highlightPhp, rollbackCommand, timeAgo } from './helpers';
 
 const NOW = Date.parse('2026-10-09T12:00:00Z');
 
@@ -48,5 +49,16 @@ describe('timeAgo scheduled runs', () => {
         const soon = '2026-01-01T00:00:45Z';
         expect(timeAgo(soon, now, true)).toBe('in less than a minute');
         expect(timeAgo(soon, now)).toBe('just now');
+    });
+});
+
+describe('errorText', () => {
+    test.each([
+        ['the reason the site gives', new ApiError('ACF is not active.', undefined, 400), 'ACF is not active.'],
+        ['what failed with the status', new ApiError('HTTP 500', undefined, 500), 'Failed to load menus. (HTTP 500)'],
+        ['no browser message', new TypeError('Failed to fetch'), 'Failed to load menus.'],
+        ['no error yet', null, 'Failed to load menus.'],
+    ])('%s', (_name, error, expected) => {
+        expect(errorText(error, 'Failed to load menus.')).toBe(expected);
     });
 });

@@ -113,15 +113,82 @@ class ComposerRunnerRunTest extends TestCase
     // site's packages are not shown.
     public function test_a_read_waits_for_the_operation_that_runs(): void
     {
-        $script = '$lock = fopen($argv[1], "c"); flock($lock, LOCK_EX); echo "held"; usleep(700000);';
-        $holder = proc_open([PHP_BINARY, '-r', $script, $this->dir . '.loopress.lock'], [1 => ['pipe', 'w']], $pipes);
-        $this->assertNotFalse($holder);
-        $this->assertSame('held', fread($pipes[1], 4));
+        [$holder, $pipes] = $this->holdLock('');
 
         $result = $this->runner->run(['outdated'], ['--direct' => true, '--format' => 'json']);
 
         $this->assertSame(0, $result['exit_code'], $result['output']);
         fclose($pipes[1]);
         proc_close($holder);
+    }
+
+    // The Dependencies tab runs both reads when it opens: a package removed meanwhile was refused.
+    public function test_a_change_waits_for_a_read_that_runs(): void
+    {
+        [$holder, $pipes] = $this->holdLock('read');
+
+        $result = $this->runner->run(['validate']);
+
+        $this->assertStringContainsString('composer.json', $result['output']);
+        fclose($pipes[1]);
+        proc_close($holder);
+    }
+
+    public function test_a_change_does_not_wait_for_another_change_after_a_read(): void
+    {
+        $this->runner->run(['outdated'], ['--direct' => true, '--format' => 'json']);
+        [$holder, $pipes] = $this->holdLock('edit');
+
+        try {
+            $this->runner->run(['validate']);
+            $this->fail('Expected ConcurrentOperationException');
+        } catch (ConcurrentOperationException $e) {
+            $this->assertStringContainsString('Another Composer operation', $e->getMessage());
+        } finally {
+            fclose($pipes[1]);
+            proc_close($holder);
+        }
+    }
+
+    // The next holder has the lock and has not written what it is yet: the change before it must not
+    // be read as still running.
+    public function test_a_change_that_ran_does_not_leave_its_mark_behind(): void
+    {
+        $this->runner->run(['validate']);
+        [$holder, $pipes] = $this->holdLock('');
+
+        $result = $this->runner->run(['validate']);
+
+        $this->assertStringContainsString('composer.json', $result['output']);
+        fclose($pipes[1]);
+        proc_close($holder);
+    }
+
+    public function test_exclusively_keeps_the_lock_between_its_runs(): void
+    {
+        $this->runner->exclusively(function (): void {
+            $this->assertSame(0, $this->runner->run(['validate'], ['--no-check-publish' => true])['exit_code']);
+
+            $other = fopen($this->dir . '.loopress.lock', 'r');
+            $this->assertNotFalse($other);
+            $this->assertFalse(flock($other, LOCK_EX | LOCK_NB));
+            fclose($other);
+        });
+
+        $other = fopen($this->dir . '.loopress.lock', 'r');
+        $this->assertNotFalse($other);
+        $this->assertTrue(flock($other, LOCK_EX | LOCK_NB));
+        fclose($other);
+    }
+
+    /** @return array{resource, array<int, resource>} another process holding the lock for 0.7 s */
+    private function holdLock(string $mark): array
+    {
+        $script = '$lock = fopen($argv[1], "c"); flock($lock, LOCK_EX); fwrite($lock, $argv[2]); echo "held"; usleep(700000);';
+        $holder = proc_open([PHP_BINARY, '-r', $script, $this->dir . '.loopress.lock', $mark], [1 => ['pipe', 'w']], $pipes);
+        $this->assertNotFalse($holder);
+        $this->assertSame('held', fread($pipes[1], 4));
+
+        return [$holder, $pipes];
     }
 }

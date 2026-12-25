@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button, SelectControl, TextControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { ResourceSection } from '../ui';
+import { errorText } from '../helpers';
 import { useLog } from './useLog';
 
 // Plenty to scroll through, few enough for the DOM: the filter reaches the rest.
@@ -38,7 +39,7 @@ export function LogsPanel() {
             query={query}
             onRetry={() => void query.refetch()}
             isEmpty={(data?.sources.length ?? 0) === 0}
-            errorText={__('Failed to load the logs.', 'loopress')}
+            errorText={errorText(query.error, __('Failed to load the logs.', 'loopress'))}
             empty={__('No readable PHP log on this site. Turn on WP_DEBUG_LOG in wp-config.php to get one.', 'loopress')}
         >
             <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', marginBottom: 12 }}>
@@ -61,7 +62,7 @@ export function LogsPanel() {
                     __nextHasNoMarginBottom
                 />
             </div>
-            <pre style={{ maxHeight: 480, overflow: 'auto', background: '#f6f7f7', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>
+            <pre dir="ltr" style={{ maxHeight: 480, overflow: 'auto', background: '#f6f7f7', padding: 12, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all', margin: 0 }}>
                 {shown.length > 0 ? shown.join('\n') : __('No matching line.', 'loopress')}
             </pre>
         </ResourceSection>
