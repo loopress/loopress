@@ -168,7 +168,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps theme activate [slug]` | Activate a theme, see below. |
 | `lps theme style pull [path]` | Write the active theme's Global Styles to a `.json` file. `--dry-run` / `-d`. |
 | `lps theme style push [path]` | Upload the local Global Styles file. `--dry-run` / `-d`. |
-| `lps theme style diff [path]` | What differs between the file and an environment, or between two with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only theme-style`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps theme style diff [path]` | What differs between the file and an environment, or between two with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only theme-style`). Exits `0` when nothing differs, `1` on drift, `2` when the comparison failed. |
 | `lps theme style rollback` | Restore the Global Styles from the snapshot saved before an earlier push. `--list`, `--to <id>`. |
 | `lps theme child push` | Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Supports `--dry-run`. Refuses with "Nothing to push" when the project has no template, part or CSS directory. |
 | `lps theme child list` | Show the child theme: active or not, its templates and parts, and those edited in the Site Editor. |

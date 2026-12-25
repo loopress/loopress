@@ -182,7 +182,7 @@ jobs:
           config: ${{ secrets.LOOPRESS_CONFIG_PRODUCTION }}
 ```
 
-Both jobs deploy from the same commit. The resulting site state can still differ, since environment exclusions can hold resources back and a push leaves existing resources in place. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `account-token`, `cli-version`) are the ones used above.
+Both jobs push the same commit. The resulting site state can still differ, since environment exclusions can hold resources back and a push leaves existing resources in place. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `account-token`, `cli-version`) are the ones used above.
 
 ## Preview what a pull request will change
 
