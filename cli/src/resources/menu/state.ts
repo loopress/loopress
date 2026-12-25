@@ -78,6 +78,15 @@ export const menuStateProvider: ResourceStateProvider = {
 
     return state
   },
+  // The site lists every registered location, null when it holds no menu: one registered since the
+  // baseline (a hook, a theme switch) reads as unassigned there too, and one gone is no edit.
+  matchBaseline(baseline, remote) {
+    const registered = remote.get(MENU_LOCATIONS_FILE)
+    if (!isRecord(registered)) return baseline
+    const before = baseline.get(MENU_LOCATIONS_FILE)
+    const known = isRecord(before) ? before : {}
+    return new Map(baseline).set(MENU_LOCATIONS_FILE, Object.fromEntries(Object.keys(registered).map((location) => [location, known[location] ?? null])))
+  },
   // A kept file may name locations the active theme does not register (a theme switch): `menu
   // push` leaves them out, so they are no difference either.
   matchSite(local, remote) {

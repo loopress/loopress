@@ -253,7 +253,7 @@ test('pushes and pulls the active theme menu locations, mapping to a menu slug n
   writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({[LOCATION]: slug}))
 
   const pushResult = await runCli(['menu', 'push'])
-  expect(pushResult.exitCode).toBe(0)
+  expect(pushResult.exitCode, output(pushResult)).toBe(0)
 
   const onSite = await request.get(`${wp.url}/wp-json/wp/v2/menu-locations/${LOCATION}`, {headers: {Authorization: authHeader(wp)}})
   expect((await onSite.json()) as {menu: number}).toMatchObject({menu: await findMenuTermId(request, wp, slug)})
