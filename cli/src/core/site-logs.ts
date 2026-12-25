@@ -57,10 +57,16 @@ export type Since = {at: number; kind: 'date';} | {kind: 'duration'; ms: number}
 const DAY = /^\d{4}-\d{2}-\d{2}$/u
 const TIME = /^\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?=Z$|[+-]|$)/u
 
+// Date.parse rolls a day the month does not have into the next one: 2026-02-30 into March 2.
+function isCalendarDay(day: string): boolean {
+  const at = Date.parse(`${day}T00:00Z`)
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(day)
+}
+
 // A date without an offset is read as UTC, the zone the site logs in.
 function parseDate(value: string): number {
   const [day = '', rest, ...others] = value.split(/[T ]/u)
-  if (!DAY.test(day) || others.length > 0) return NaN
+  if (!DAY.test(day) || others.length > 0 || !isCalendarDay(day)) return NaN
   if (rest === undefined) return Date.parse(`${day}T00:00Z`)
   const time = TIME.exec(rest)?.[0]
   if (time === undefined) return NaN

@@ -233,16 +233,11 @@ final class LogsController
         );
 
         foreach ([ProfileLog::logPath() => false, ProfileLog::samplePath() => true] as $path => $sample) {
-            // The previous file first: the lines stay oldest first.
-            foreach ([substr($path, 0, -4) . '.1.php', $path] as $file) {
-                $handle = is_file($file) && is_readable($file) ? fopen($file, 'rb') : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- read line by line, WP_Filesystem reads whole files
-                if ($handle === false) {
-                    continue;
-                }
+            foreach (ProfileLog::open($path) as $handle) {
                 for ($line = fgets($handle); $line !== false; $line = fgets($handle)) {
                     $sums->add($line, $sample);
                 }
-                fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- pairs the fopen() above
+                fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- pairs the fopen() of ProfileLog::open()
             }
         }
 

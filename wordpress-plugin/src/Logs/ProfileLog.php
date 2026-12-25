@@ -37,6 +37,36 @@ final class ProfileLog
     }
 
     /**
+     * The previous and current files, oldest first, opened under the rotation lock: one rotating in
+     * between would leave the reader without the file that was current.
+     *
+     * @return list<resource>
+     */
+    public static function open(string $path): array
+    {
+        $base = substr($path, 0, -4);
+        // Without the lock (a folder PHP may not write in) nothing rotates either.
+        $lock = @fopen($base . '.lock', 'c'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen, WordPress.PHP.NoSilencedErrors.Discouraged -- the same lock file as rotate()
+        if ($lock !== false) {
+            flock($lock, LOCK_SH);
+        }
+
+        $handles = [];
+        foreach ([$base . '.1.php', $path] as $file) {
+            $handle = is_file($file) && is_readable($file) ? fopen($file, 'rb') : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- read line by line, WP_Filesystem reads whole files
+            if ($handle !== false) {
+                $handles[] = $handle;
+            }
+        }
+
+        if ($lock !== false) {
+            fclose($lock); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- pairs the fopen() above, releases the lock
+        }
+
+        return $handles;
+    }
+
+    /**
      * A failure to write must never break the request it describes.
      *
      * @param null|callable(int): void $onRotated called once per rotation, under its lock, with the seconds the full file covered

@@ -45,6 +45,9 @@ final class ProfileSums
     /** @var array<string, true> the lines of profile.php, to count a request written to both logs once */
     private array $seen = [];
 
+    /** @var array<string, string> the label of each code row before redaction, which names its file */
+    private array $labels = [];
+
     /** @var array<string, string> */
     private array $redacted = [];
 
@@ -144,7 +147,7 @@ final class ProfileSums
             'periods'   => $this->periods,
             'hidden'    => $this->hidden,
             'endpoints' => array_slice($endpoints, 0, self::MAX_ROWS),
-            'code'      => array_map(static fn(array $row): array => $row + self::location($row['key']), array_slice($code, 0, self::MAX_ROWS)),
+            'code'      => array_map(fn(array $row): array => $row + $this->redactedLocation($this->labels[$row['key']] ?? $row['key']), array_slice($code, 0, self::MAX_ROWS)),
             'traffic'   => array_slice($this->traffic(), 0, self::MAX_ROWS),
             'queries'   => array_slice($queries, 0, self::MAX_ROWS),
             'hosts'     => array_slice($hosts, 0, self::MAX_ROWS),
@@ -241,7 +244,9 @@ final class ProfileSums
         $this->endpoints[$endpoint] = $row;
 
         foreach (self::rows($record['code'] ?? null) as $entry) {
-            $label = Narrow::string($entry['label'] ?? '?');
+            $raw   = Narrow::string($entry['label'] ?? '?');
+            $label = $this->redact($raw);
+            $this->labels[$label] ??= $raw;
             $total = self::counted($this->code[$label] ?? self::emptyTotal($label), self::number($entry['selfMs'] ?? null) ?? 0.0, Narrow::int($entry['selfQueries'] ?? 0), $slow, $failed);
             $total['interrupted'] += ($entry['interrupted'] ?? false) === true ? 1 : 0;
             $this->code[$label]    = $total;
@@ -294,10 +299,10 @@ final class ProfileSums
     private function addErrors(array $record, ?int $time): void
     {
         foreach (self::rows($record['errors'] ?? null) as $error) {
-            $type  = Narrow::string($error['type'] ?? '?');
-            $file  = Narrow::string($error['file'] ?? '?');
+            $type  = $this->redact(Narrow::string($error['type'] ?? '?'));
+            $file  = $this->redact(Narrow::string($error['file'] ?? '?'));
             $line  = is_int($error['line'] ?? null) ? $error['line'] : null;
-            $label = is_string($error['label'] ?? null) ? $error['label'] : null;
+            $label = is_string($error['label'] ?? null) ? $this->redact($error['label']) : null;
             $key   = implode("\n", [$type, $file, $line ?? '', $label ?? '']);
             $row   = $this->errors[$key] ?? ['type' => $type, 'file' => $file, 'line' => $line, 'label' => $label, 'count' => 0, 'key' => $key, 'last' => null];
 
@@ -307,6 +312,17 @@ final class ProfileSums
             }
             $this->errors[$key] = $row;
         }
+    }
+
+    /** @return array{file: string|null, line: int|null} */
+    private function redactedLocation(string $label): array
+    {
+        $location = self::location($label);
+        if ($location['file'] !== null) {
+            $location['file'] = $this->redact($location['file']);
+        }
+
+        return $location;
     }
 
     /**

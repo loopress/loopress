@@ -3,8 +3,9 @@ import {z} from 'zod'
 
 // Text inputs become arguments of the `lps` command line, where a leading "-" makes one a flag:
 // `path: "--yes"` would confirm a prompt instead of naming a directory. Only a searched text can
-// legitimately start with one, and its tool passes it as `--grep=<value>`, which stays a value.
-const FREE_TEXT = new Set(['grep'])
+// legitimately start with one, and its tool passes it as `--grep=<value>` or `--endpoint=<value>`,
+// which stays a value.
+const FREE_TEXT = new Set(['endpoint', 'grep'])
 function readAsFlag(value: unknown): boolean {
   return Array.isArray(value) ? value.some(readAsFlag) : typeof value === 'string' && value.startsWith('-')
 }

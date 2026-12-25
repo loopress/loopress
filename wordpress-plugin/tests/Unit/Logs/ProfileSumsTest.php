@@ -72,6 +72,18 @@ final class ProfileSumsTest extends BrainMonkeyTestCase
         self::assertStringNotContainsString('jane@example.com', (string) json_encode($sums->result()));
     }
 
+    public function testCodeAndErrorsAreRedactedAsInTheLogs(): void
+    {
+        $sums = new ProfileSums(new LogRedactor(['site-token' => 'tok-4f9a8b7c6d5e']));
+        $sums->add('{"reasons":["slow","error"],"kind":"page","ms":900,"code":[{"label":"action tok-4f9a8b7c6d5e.php::run","selfMs":5}],"errors":[{"type":"Error","file":"/srv/tok-4f9a8b7c6d5e.php","line":3,"label":"tok-4f9a8b7c6d5e"}]}', false);
+        $result = $sums->result();
+
+        self::assertStringNotContainsString('tok-4f9a8b7c6d5e', (string) json_encode($result));
+        $file = self::rows($result, 'code')[0]['file'] ?? null;
+        self::assertIsString($file);
+        self::assertStringStartsWith('hooks/', $file);
+    }
+
     public function testAHookLabelNamesItsFile(): void
     {
         $files = array_column(self::rows(self::sums()->result(), 'code'), 'file', 'key');

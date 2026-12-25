@@ -40,6 +40,9 @@ describe('site logs', () => {
     expect(parseSince('2026-12-25 10:00')).toEqual({at, kind: 'date'})
     expect(parseSince('push')).toEqual({kind: 'push'})
     expect(() => parseSince('yesterday')).toThrow('Invalid --since')
+    expect(() => parseSince('2026-02-30')).toThrow('Invalid --since')
+    expect(() => parseSince('2026-02-29T10:00+01:00')).toThrow('Invalid --since')
+    expect(parseSince('2028-02-29')).toMatchObject({kind: 'date'})
   })
 
   it('removes escape sequences and control characters, not tabs', () => {
