@@ -78,6 +78,7 @@ describe('push', () => {
 
     expect(await cmd.run()).toEqual({path: dir, pushed: ['book', 'movie'], status: 'success'})
 
+    expect(outputsOf(0)).toEqual(['Pushed: book', 'Pushed: movie'])
     expect(sent()).toEqual([
       {args: {label: 'Books'}, expectedRevision: 'r1', slug: 'book'},
       {args: {label: 'Movies'}, expectedRevision: undefined, slug: 'movie'},
@@ -192,6 +193,18 @@ describe('pull', () => {
   })
 })
 
+it('a pull names each item as it writes it', async () => {
+  remote = [{args: {label: 'Books'}, revision: 'r1', slug: 'book'}, {args: {}, revision: 'r1', slug: 'movie'}]
+  const Pull = declaredPullCommand(CPT_SPEC, 'Pull')
+  const cmd = new Pull([dir], fakeOclifConfig)
+  silenceLogs(cmd)
+  Object.assign(cmd, {localConfig: {rootDir: dir}, siteConfig: makeEnv('staging', 'https://acme.com'), wpClient: {get: async () => remote}})
+
+  await cmd.run()
+
+  expect(titlesOf(0)).toEqual(['Pull book', 'Pull movie'])
+})
+
 describe('list', () => {
   it('names the capabilities Loopress grants to a built-in role, and nothing without any', async () => {
     const role = {conflict: false, count: 0, managed: true, source: 'wordpress'}
@@ -214,4 +227,29 @@ it('every command prints JSON with --json', () => {
   const commands = [declaredPushCommand(CPT_SPEC, 'Push'), declaredPullCommand(CPT_SPEC, 'Pull'), declaredListCommand(CPT_SPEC, 'List', String), declaredRmCommand(CPT_SPEC, 'Remove', '')]
 
   expect(commands.map((Command) => (Command as unknown as {enableJsonFlag: boolean}).enableJsonFlag)).toEqual([true, true, true, true])
+})
+
+describe('the help of the commands', () => {
+  type Statics = {aliases?: string[]; args: Record<string, {description?: string; required?: boolean}>; description: string; examples: string[]; flags: Record<string, unknown>}
+  const statics = (Command: unknown): Statics => Command as Statics
+
+  it('names the topic, the folder and the flags of the resource', () => {
+    const Push = statics(declaredPushCommand(CPT_SPEC, 'Push post types'))
+    expect(Push.args.path?.description).toBe('Path to the cpt directory (overrides project config)')
+    expect(Push.description).toBe('Push post types')
+    expect(Push.examples).toEqual(['$ lps cpt push'])
+    expect(Object.keys(Push.flags)).toEqual(expect.arrayContaining(['dry-run', 'yes']))
+
+    const Pull = statics(declaredPullCommand(CPT_SPEC, 'Pull post types'))
+    expect(Pull.examples).toEqual(['$ lps cpt pull'])
+    expect(Object.keys(Pull.flags)).toEqual(expect.arrayContaining(['dry-run', 'overwrite', 'yes']))
+
+    expect(statics(declaredListCommand(CPT_SPEC, 'List', String)).examples).toEqual(['$ lps cpt list'])
+
+    const Rm = statics(declaredRmCommand(CPT_SPEC, 'Remove', ''))
+    expect(Rm.aliases).toEqual(['cpt:remove'])
+    expect(Rm.args.slug).toMatchObject({description: 'The post type slug, its cpt/ file name without .json', required: true})
+    expect(Rm.examples).toEqual(['$ lps cpt rm <slug>', '$ lps cpt remove <slug> --yes'])
+    expect(Object.keys(Rm.flags)).toEqual(expect.arrayContaining(['dry-run', 'yes']))
+  })
 })
