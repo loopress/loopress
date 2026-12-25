@@ -137,9 +137,15 @@ export default class Pull extends LoopressCommand {
 
   // The site unreachable or the theme list refused: let the step run and report it itself.
   private async globalStylesSkipNote(): Promise<string | undefined> {
-    const dir = resolveResourceDir('theme-style', this.localConfig)
-    // Stryker disable next-line StringLiteral: 'pull' only differs from any other value for 'push'
-    return globalStylesSkipNote(this.wp, dir, 'pull').catch(() => {})
+    let note: string | undefined
+    try {
+      // Stryker disable next-line StringLiteral: 'pull' only differs from any other value for 'push'
+      note = await globalStylesSkipNote(this.wp, resolveResourceDir('theme-style', this.localConfig), 'pull')
+    } catch {
+      // No note: the step runs.
+    }
+
+    return note
   }
 
   // Composer has no directory: counted as unused, see missingFor.

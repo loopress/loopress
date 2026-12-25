@@ -3,8 +3,6 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import type PullCommand from '../../src/commands/pull.js'
-
 import {type SiteCapabilities} from '../../src/adapters/wordpress/capabilities.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
@@ -66,7 +64,7 @@ describe('pull, target by target', () => {
     vi.resetModules()
     const {LoopressCommand} = await import('../../src/core/base.js')
     base = LoopressCommand as unknown as PlanCheck
-    const {default: Pull} = (await import('../../src/commands/pull.js'))
+    const {default: Pull} = await import('../../src/commands/pull.js')
     const cmd = new Pull([], fakeOclifConfig)
     stubCapabilities(cmd, capabilities)
     const pullFiles = vi.fn(async () => ({changes}))

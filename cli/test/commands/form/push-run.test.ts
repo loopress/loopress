@@ -48,7 +48,7 @@ describe('form push, against a site that keeps its forms', () => {
 
   const wpClient = {
     async get(path: string): Promise<unknown> {
-      if (path === 'loopress/v1/forms') return [...forms.values()]
+      if (path === 'loopress/v1/forms') return forms.values().toArray()
       const found = forms.get(Number(path.split('/').at(-1)))
       if (!found) throw notFoundError()
       return {...found, revision: 'r1'}
