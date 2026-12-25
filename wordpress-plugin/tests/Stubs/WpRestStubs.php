@@ -307,7 +307,7 @@ if (!class_exists('WP_Theme_JSON_Resolver')) {
 
         public static function clean_cached_data(): void
         {
-            // No cache in the stub, nothing to clean.
+            \Loopress\Tests\Stubs\UserGlobalStyles::$cacheCleaned++;
         }
     }
 }
