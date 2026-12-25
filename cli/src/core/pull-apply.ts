@@ -92,14 +92,11 @@ export async function pullDirectory<T>(
   options: DirectoryPullOptions<T>,
 ): Promise<{kept: string[]; orphans: string[]}> {
   const {keep, matcher, resource, scope = ''} = options.orphans
-  const rendered = ctx.dryRun
-    ? undefined
-    : await Promise.all(items.map(async (item) => (await options.files(item)).map(({content, path}) => ({content: typeof content === 'string' ? Buffer.from(content) : content, path}))))
-  const extra = ctx.dryRun || options.extraFiles === undefined ? [] : await options.extraFiles()
-  const plan = await planDirectoryPull(ctx, dir, {files: rendered && [...rendered.flat(), ...extra], keep, matcher, resource, scope})
+  const rendered = ctx.dryRun ? undefined : await renderPull(items, options)
+  const plan = await planDirectoryPull(ctx, dir, {files: rendered && [...rendered.items.flatMap(({files}) => files), ...rendered.extra], keep, matcher, resource, scope})
   logPlanNotes(ctx, plan)
 
-  if (ctx.dryRun) {
+  if (rendered === undefined) {
     ctx.log(`[dry-run] ${options.dryRunMessage}`)
     if (plan.orphans.length > 0) {
       ctx.log(`[dry-run] Would remove ${pluralize(plan.orphans.length, 'local file')} ${options.orphanReason}: ${plan.orphans.join(', ')}`)
@@ -120,10 +117,10 @@ export async function pullDirectory<T>(
 
   await withoutSpinner(async () => {
     await new Listr(
-      items.map((item, index) => ({
+      rendered.items.map(({files, item}) => ({
         // Typed by what it uses: the wrapper Listr passes depends on the renderer chosen at runtime.
         async task(_ctx: unknown, task: {output: string}) {
-          await Promise.all((rendered?.[index] ?? []).map(async ({path}) => write(path)))
+          await Promise.all(files.map(async ({path}) => write(path)))
           task.output = `Pulled: ${options.title(item)}`
         },
         title: `Pull ${options.title(item)}`,
@@ -132,7 +129,7 @@ export async function pullDirectory<T>(
     ).run()
   })
 
-  await Promise.all(extra.map(async ({path}) => write(path)))
+  await Promise.all(rendered.extra.map(async ({path}) => write(path)))
   await Promise.all(plan.removals.map(async (path) => rm(join(dir, path), {force: true})))
   const removed = await ctx.removeOrphanedFiles(dir, plan.orphans, options.orphanReason)
   ctx.recordPullBaseline(resource, plan.seenKeys, scope, removed ? undefined : plan.orphanKeys)
@@ -140,6 +137,12 @@ export async function pullDirectory<T>(
 
   ctx.log(options.pulledMessage)
   return {kept: plan.kept, orphans: plan.orphans}
+}
+
+// The files of a pull: each item with its own, then the ones outside the list.
+async function renderPull<T>(items: T[], options: DirectoryPullOptions<T>): Promise<{extra: PlannedFile[]; items: Array<{files: Array<{content: Uint8Array; path: string}>; item: T}>}> {
+  const rendered = await Promise.all(items.map(async (item) => ({files: (await options.files(item)).map(({content, path}) => ({content: Buffer.from(content), path})), item})))
+  return {extra: (await options.extraFiles?.()) ?? [], items: rendered}
 }
 
 // The apply of a pull that writes a few named files rather than one per item of a list:
@@ -151,13 +154,13 @@ export async function pullDirectory<T>(
 // `dir` the pull is about (the project root holds far more than composer.json), every file
 // under `dir` by default. `files` left out (a dry run): only the guarded files are listed.
 // `replace`: folders replaced as a whole (a block): a file under one that `files` does not hold
-// is removed. Files whose content is read on demand are fetched and written one at a time.
+// is removed. Files are written one at a time: the content of some is only read then.
 export async function pullFiles(ctx: PullApplyContext, dir: string, pull: FilesPull): Promise<PullPlan> {
   const plan = await planDirectoryPull(ctx, dir, {
     files: pull.files,
+    only: pull.only,
+    replace: pull.replace,
     scope: '',
-    ...(pull.only && {only: pull.only}),
-    ...(pull.replace && {replace: pull.replace}),
     ...(pull.orphans && {keep: pull.orphans.keep, keyed: pull.orphans.keyed, resource: pull.orphans.resource}),
   })
   logPlanNotes(ctx, plan, pull.noun)
@@ -167,11 +170,8 @@ export async function pullFiles(ctx: PullApplyContext, dir: string, pull: FilesP
   if (ctx.planOnly) return plan
 
   // A replaced folder gets new files, never writes through a link that was there.
-  const replaced = (path: string) => pull.replace?.some((folder) => path.startsWith(`${folder}/`)) === true
-  await Promise.all(plan.changes.filter(({path}) => replaced(path)).map(async ({path}) => rm(join(dir, path), {force: true})))
-  const deferred = plan.changes.filter((change) => 'read' in change)
-  await Promise.all(plan.changes.filter((change) => !('read' in change)).map(async (change) => writePlanned(dir, change)))
-  await pMap(deferred, async (change) => writePlanned(dir, change), {concurrency: 1})
+  await Promise.all(plan.changes.filter(({path}) => isUnder(path, pull.replace)).map(async ({path}) => rm(join(dir, path), {force: true})))
+  await pMap(plan.changes, async (change) => writePlanned(dir, change), {concurrency: 1})
   await Promise.all(plan.removals.map(async (path) => rm(join(dir, path), {force: true})))
   return plan
 }
@@ -191,7 +191,7 @@ export async function removeOrphanedFiles(
   ctx: Pick<PullApplyContext, 'log' | 'planOnly' | 'warn' | 'yes'>,
   dir: string,
   orphans: string[],
-  {noun = 'local file', reason}: {noun?: string | undefined; reason: string},
+  {noun, reason}: {noun: string; reason: string},
 ): Promise<boolean> {
   if (orphans.length === 0 || ctx.planOnly) return true
 
@@ -239,8 +239,9 @@ function logPlanNotes(ctx: Pick<PullApplyContext, 'dryRun' | 'log'>, plan: PullP
 }
 
 // Before a plan reads or writes anything: every file of a pull stays under its directory.
-function assertFilesInside(dir: string, {files = [], only = []}: {files?: PlannedFile[] | undefined; only?: string[]}): void {
-  for (const path of [...files.map((file) => file.path), ...only]) fileInside(dir, path)
+function assertFilesInside(dir: string, {files, only}: {files: PlannedFile[] | undefined; only?: string[] | undefined}): void {
+  if (files) for (const {path} of files) fileInside(dir, path)
+  if (only) for (const path of only) fileInside(dir, path)
 }
 
 // Reads what planPull needs for `dir`: its files, the orphan candidates, the last-seen keys and
@@ -250,7 +251,7 @@ async function planDirectoryPull(
   dir: string,
   // `only`: the files under `dir` the pull is about, the only ones protected. `keyed`: the orphan
   // candidates when the caller knows them (the tracked options), `matcher` finds them otherwise.
-  pull: {files: PlannedFile[] | undefined; keep?: Set<string>; keyed?: Array<{file: string; key: string}>; matcher?: OrphanMatcher; only?: string[]; replace?: string[]; resource?: string; scope: string},
+  pull: {files: PlannedFile[] | undefined; keep?: Set<string>; keyed?: Array<{file: string; key: string}>; matcher?: OrphanMatcher; only?: string[] | undefined; replace?: string[] | undefined; resource?: string; scope: string},
 ): Promise<PullPlan> {
   assertFilesInside(dir, pull)
   const base = resolve(dir)
@@ -261,49 +262,52 @@ async function planDirectoryPull(
     ? (await listFiles([dir])).map((file) => relativeToDir(file))
     : (await Promise.all(only.map(async (path) => ((await readOptional(join(base, path))) === undefined ? [] : [path])))).flat()
   // A replaced folder: every file under it the pull does not write must go.
-  const written = new Set((pull.files ?? []).map(({path}) => path))
-  const stale = pull.files === undefined || pull.replace === undefined
-    ? []
-    : listed.filter((path) => !written.has(path) && pull.replace?.some((folder) => path.startsWith(`${folder}/`))).map((path): PlannedFile => ({content: null, path}))
+  const written = new Set(pull.files?.map(({path}) => path))
+  const stale = listed.filter((path) => !written.has(path) && isUnder(path, pull.replace)).map((path): PlannedFile => ({content: null, path}))
   const files = pull.files && [...pull.files, ...stale]
   const onDisk = new Map<string, Uint8Array>()
   const onDiskSha256 = new Map<string, string>()
-  await Promise.all((files ?? []).filter((file) => !('read' in file)).map(async ({path}) => {
-    const content = await readOptional(join(base, path))
-    if (content !== undefined) onDisk.set(path, content)
-  }))
-  // Hashed one at a time, never held: an app can ship hundreds of assets.
-  await pMap((files ?? []).filter((file) => 'read' in file), async ({path}) => {
-    const sha256 = await sha256Of(join(base, path))
-    if (sha256 !== undefined) onDiskSha256.set(path, sha256)
-  }, {concurrency: 1})
-  const guardedPaths = only === undefined ? [dir] : only.map((path) => join(dir, path))
-  const changes = ctx.overwrite ? {dirty: [], status: 'clean' as const} : findLocalChanges(guardedPaths)
-  const git: PullPlanInput['git'] =
-    changes.status === 'no-git'
-      ? {names: new Map(listed.map((path) => [path, relative(process.cwd(), join(base, path))])), status: 'none'}
-      : {dirty: await dirtyUnder(base, changes), status: 'repo'}
+  for (const file of files ?? []) {
+    // eslint-disable-next-line no-await-in-loop -- one file in memory at a time: an app can ship hundreds of assets
+    const content = await readOptional(join(base, file.path))
+    if (content === undefined) continue
+    // A deferred file is hashed, never held.
+    if ('read' in file) onDiskSha256.set(file.path, createHash('sha256').update(content).digest('hex'))
+    else onDisk.set(file.path, content)
+  }
+
   const recorded = pull.resource === undefined ? new Set<string>() : ((await readLastSeen(resolve(process.cwd(), ctx.rootDir), pull.resource, ctx.envName))?.keys ?? new Set<string>())
   return planPull({
-    git,
+    git: ctx.overwrite ? undefined : await whereGitStands(base, only, listed),
     keep: pull.keep ?? new Set(),
     keyed: pull.keyed ?? (pull.matcher ? await keyedFiles(dir, pull.matcher) : []),
     onDisk,
     onDiskSha256,
-    overwrite: ctx.overwrite,
     scope: pull.scope,
     seen: recorded,
     ...(files && {files}),
   })
 }
 
+// What Git cannot bring back under `base` (or among `only`, relative to it): its uncommitted files,
+// or outside a repository every file of `listed`.
+async function whereGitStands(base: string, only: string[] | undefined, listed: string[]): Promise<PullPlanInput['git']> {
+  const changes = findLocalChanges(only?.map((path) => join(base, path)) ?? [base])
+  return changes.status === 'no-git'
+    ? {names: new Map(listed.map((path) => [path, relative(process.cwd(), join(base, path))])), status: 'none'}
+    : {dirty: await dirtyUnder(base, changes), status: 'repo'}
+}
+
+function isUnder(path: string, folders: string[] | undefined): boolean {
+  return folders?.some((folder) => path.startsWith(`${folder}/`)) === true
+}
+
 // The uncommitted files by path relative to `base`, with the name Git gives them. Git reports its
 // root as a real path, `base` may not be (a symlinked directory, a Windows 8.3 short name): both
 // are compared once resolved.
-async function dirtyUnder(base: string, {dirty, root}: {dirty: string[]; root?: string}): Promise<Map<string, string>> {
-  if (root === undefined || dirty.length === 0) return new Map()
+async function dirtyUnder(base: string, {dirty, root = base}: {dirty: string[]; root?: string}): Promise<Map<string, string>> {
   const realBase = await realpathThroughAncestor(base)
-  const realRoot = await realpath(root).catch(() => root)
+  const realRoot = await realpathThroughAncestor(root)
   return new Map(dirty.map((name) => [relative(realBase, resolve(realRoot, name)).split(sep).join('/'), name]))
 }
 
@@ -323,12 +327,6 @@ async function writePlanned(dir: string, change: PlannedWrite): Promise<void> {
   const content = 'read' in change ? await change.read() : change.content
   await mkdir(dirname(file), {recursive: true})
   await writeFile(file, content)
-}
-
-// The SHA-256 (hex) of a file, read alone. Undefined when there is no file.
-async function sha256Of(file: string): Promise<string | undefined> {
-  const content = await readOptional(file)
-  return content === undefined ? undefined : createHash('sha256').update(content).digest('hex')
 }
 
 // The real path of `path`, or when it does not exist (its directory was deleted) of its nearest

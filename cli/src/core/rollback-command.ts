@@ -3,6 +3,7 @@ import {Args, Flags, ux} from '@oclif/core'
 import {mkdtemp, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 
 import type {WpClient} from '../adapters/wordpress/wp-client.js'
 
@@ -13,7 +14,7 @@ import {clearSnapshots, recordToState, type Snapshot, type SnapshotSummary} from
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
-import {compareStates, isEmptyDiff, type ResourceState, type StateDiff} from './diff-state.js'
+import {indentPatch, type ResourceState, type StateDiff} from './diff-state.js'
 import {guardProductionPush} from './guard-production-push.js'
 import {stdoutToStderr} from './json-delegation.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
@@ -38,14 +39,6 @@ export type RollbackResult = {
 
 function summarize(diff: StateDiff): {added: string[]; changed: string[]; removed: string[]} {
   return {added: diff.added, changed: diff.changed.map((change) => change.id), removed: diff.removed}
-}
-
-function indentPatch(patch: string): string {
-  return patch
-    .split('\n')
-    .map((line) => (line === '' ? line : `    ${line}`))
-    .join('\n')
-    .trimEnd()
 }
 
 // Builds the `lps <resource> rollback` command for one resource-state-backed resource (the 9
@@ -175,7 +168,7 @@ export function resourceRollbackCommand(
         labels: {expected: `expected (right after the ${snapshot.createdAt} push)`, snapshot: `snapshot ${snapshot.id}`},
         mirror: options.mirror === true,
         overwrite: this.overwrite,
-        removable: options.removable?.(snapshot) ?? [],
+        removable: options.removable?.(snapshot),
         restore: recordToState(snapshot.beforeState),
         yes: this.yes,
       })
@@ -298,7 +291,7 @@ export function resourceRollbackCommand(
     // A prompt can wait for minutes: refuse to apply a plan built on a state that moved meanwhile.
     private async ensureUnchanged(planned: ResourceState, read: () => Promise<ResourceState>): Promise<void> {
       const latest = await read()
-      if (!isEmptyDiff(compareStates(planned, latest, {left: 'planned', right: 'now'}))) {
+      if (!isDeepStrictEqual(planned, latest)) {
         this.error('The environment changed while waiting for confirmation. Nothing was rolled back, re-run the rollback.')
       }
     }

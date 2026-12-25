@@ -34,7 +34,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   let checked = 0
 
   const localConfig = await readConfig(cwd, problems)
-  const rootDir = typeof localConfig.rootDir === 'string' ? localConfig.rootDir : '.'
+  const rootDir = typeof localConfig.rootDir === 'string' ? localConfig.rootDir : ''
   const dirOf = (kind: ResourceDirKind): string =>
     join(cwd, rootDir, kind === 'route' ? resolveRouteDir(localConfig, rootDir, cwd) : (configuredResourceDir(kind, localConfig) ?? RESOURCE_DIR_DEFAULTS[kind]))
 
@@ -116,14 +116,9 @@ async function projectFiles(root: string): Promise<string[][]> {
       throw error
     }
 
-    const subdirs: string[] = []
-    for (const entry of entries) {
-      const path = join(dir, entry.name)
-      if (!entry.isDirectory()) files.push(relative(root, path).split(sep))
-      else if (entry.name !== 'node_modules' && entry.name !== '.git') subdirs.push(path)
-    }
-
-    await Promise.all(subdirs.map((subdir) => walk(subdir)))
+    for (const entry of entries) if (!entry.isDirectory()) files.push(relative(root, join(dir, entry.name)).split(sep))
+    const subdirs = entries.filter((entry) => entry.isDirectory() && entry.name !== 'node_modules' && entry.name !== '.git')
+    await Promise.all(subdirs.map((subdir) => walk(join(dir, subdir.name))))
   }
 
   await walk(root)
@@ -174,7 +169,7 @@ function checkLoopressJson(localConfig: Record<string, unknown>, problems: Probl
 async function readConfig(cwd: string, problems: Problem[]): Promise<Record<string, unknown>> {
   let raw: string
   try {
-    raw = await readFile(join(cwd, 'loopress.json'), 'utf8')
+    raw = (await readFile(join(cwd, 'loopress.json'))).toString()
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return {}
     throw error

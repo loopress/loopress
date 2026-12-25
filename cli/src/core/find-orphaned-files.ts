@@ -36,7 +36,7 @@ export async function findUnpushedFiles(dir: string, keep: Set<string>, matcher:
 const EVERY_KEY = {has: () => true}
 
 async function orphanPlan(dir: string, keep: Set<string>, matcher: OrphanMatcher, seen: Pick<Set<string>, 'has'>): Promise<PullPlan> {
-  return planPull({git: {dirty: new Map(), status: 'repo'}, keep, keyed: await keyedFiles(dir, matcher), onDisk: new Map(), overwrite: true, scope: '', seen})
+  return planPull({git: undefined, keep, keyed: await keyedFiles(dir, matcher), onDisk: new Map(), scope: '', seen})
 }
 
 export async function keyedFiles(dir: string, matcher: OrphanMatcher): Promise<Array<{file: string; key: string}>> {

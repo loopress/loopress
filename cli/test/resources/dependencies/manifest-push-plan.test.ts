@@ -95,3 +95,33 @@ describe('an unmanaged item matching its pin', () => {
     expect(themes.changes).toEqual([{id: 'foo', status: 'changed'}])
   })
 })
+
+describe('what a refusal says', () => {
+  it('tells a folder installed outside Loopress from a downgrade', async () => {
+    const plugins = await planPlugins({down: '1.0.0', out: '1.0.0'}, [plugin('down', '2.0.0'), plugin('out', '1.0.0')], lockManaging('plugin', 'down'), false)
+    const themes = await planThemeVersions({down: '1.0.0', out: '1.0.0'}, [theme('down', '2.0.0'), theme('out', '1.0.0')], lockManaging('theme', 'down'), false)
+
+    const refused = [{flag: '--force', id: 'out', reason: 'installed outside Loopress'}, {flag: '--force', id: 'down', reason: 'downgrade'}]
+    expect(plugins.refused).toEqual(refused)
+    expect(themes.refused).toEqual(refused)
+  })
+
+  it('is empty with --force, and lists the changes by name either way', async () => {
+    const plugins = await planPlugins({b: '1.0.0', c: '1.0.0'}, [plugin('b', '2.0.0')], lockManaging('plugin', 'a', 'b'), true)
+    const themes = await planThemeVersions({b: '1.0.0', c: '1.0.0'}, [theme('b', '2.0.0')], lockManaging('theme', 'a', 'b'), true)
+
+    const changes = [{id: 'a', status: 'removed'}, {id: 'b', status: 'changed'}, {id: 'c', status: 'created'}]
+    expect(plugins).toMatchObject({changes, refused: []})
+    expect(themes).toMatchObject({changes, refused: []})
+  })
+})
+
+describe('a lock that manages an item the site no longer lists', () => {
+  it('installs it again', async () => {
+    const plugins = await planPlugins({gone: '1.0.0'}, [], lockManaging('plugin', 'gone'), false)
+    const themes = await planThemeVersions({gone: 'latest'}, [], lockManaging('theme', 'gone'), false)
+
+    expect(plugins).toMatchObject({changes: [{id: 'gone', status: 'created'}], diff: {toInstall: [{slug: 'gone', version: '1.0.0'}]}})
+    expect(themes).toMatchObject({changes: [{id: 'gone', status: 'created'}], diff: {toInstall: [{slug: 'gone', version: 'latest'}]}})
+  })
+})

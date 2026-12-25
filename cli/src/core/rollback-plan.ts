@@ -28,7 +28,7 @@ export type RollbackPlanInput = {
   // --overwrite
   overwrite: boolean
   // The items the snapshot's push created, removed by the restore when they are still there.
-  removable: string[]
+  removable?: string[] | undefined
   // What the snapshot puts back (`beforeState`).
   restore: ResourceState
   yes: boolean

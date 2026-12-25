@@ -36,6 +36,6 @@ export function parseSelectionFlag(raw: string[] | undefined, flagName: 'only' |
 
 // `only` narrows `all`, `skip` then removes from whatever that is, so a combined
 // `--only=a,b --skip=b` reads as: a, b, then drop b. The result always follows `all`'s order.
-export function selectResources<T extends string>(all: readonly T[], only: readonly string[] = [], skip: readonly string[] = []): T[] {
-  return all.filter((id) => (only.length === 0 || only.includes(id)) && !skip.includes(id))
+export function selectResources<T extends string>(all: readonly T[], only: readonly string[] = [], skip?: readonly string[]): T[] {
+  return all.filter((id) => (only.length === 0 || only.includes(id)) && !skip?.includes(id))
 }

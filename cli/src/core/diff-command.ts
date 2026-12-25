@@ -15,7 +15,7 @@ import {composerLocalState, composerRemoteState, normalizeComposerState} from '.
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
-import {compareStates, isEmptyDiff, type ResourceState, type StateChange, type StateDiff} from './diff-state.js'
+import {compareStates, indentPatch, isEmptyDiff, type ResourceState, type StateChange, type StateDiff} from './diff-state.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 
 const c = ux.colorize
@@ -77,6 +77,9 @@ export type DiffSides = {
   rightLabel: string
   warn: (message: string) => void
 }
+
+// `stateDiff` is set for a resource that was compared, `json.error` for one that could not be.
+type ComputedDiff = {json: ResourceDiffJson; resource: string; skipped?: boolean; stateDiff?: StateDiff; title: string; unsupported?: DiffTarget['unsupported']}
 
 // Shared machinery for `lps diff` and the per-resource `lps <resource> diff` commands: the
 // `--against` flag, resolving the two sides, turning a provider into a comparison target, and
@@ -179,7 +182,6 @@ export abstract class DiffCommand extends LoopressCommand {
       this.out(c('red', `error (${failedTitles.join(', ')}): ${sharedError}`))
     }
 
-    const resources: Record<string, ResourceDiffJson> = {}
     let drift = false
     let failed = false
     let compared = 0
@@ -189,9 +191,7 @@ export abstract class DiffCommand extends LoopressCommand {
 
     const checked = results.filter((result) => !result.skipped)
     for (const result of checked) {
-      resources[result.resource] = result.json
-
-      if (result.json.error !== undefined) {
+      if (result.stateDiff === undefined) {
         failed = true
         this.renderFailure(result.title, result.json.error, sharedError)
         continue
@@ -201,14 +201,13 @@ export abstract class DiffCommand extends LoopressCommand {
       added += result.json.added.length
       removed += result.json.removed.length
       changed += result.json.changed.length
-      if (result.stateDiff) this.renderSection(result.title, result.stateDiff)
-      if (result.drift) drift = true
+      this.renderSection(result.title, result.stateDiff)
+      if (!isEmptyDiff(result.stateDiff)) drift = true
     }
 
     this.renderHeldBack(checked, sides.leftLabel)
 
-    const skipped = results.filter((result) => result.skipped)
-    const unsupported = this.renderSkipped(skipped, resources)
+    const unsupported = this.renderSkipped(results.filter((result) => result.skipped))
 
     this.out(`\n${compared} compared: ${changed} changed, ${added} added, ${removed} removed`)
     if (failed) this.out(c('red', 'Some resources could not be compared; this run is inconclusive.'))
@@ -219,8 +218,7 @@ export abstract class DiffCommand extends LoopressCommand {
     if (failed) process.exitCode = 2
     else if (drift) process.exitCode = 1
 
-    // `renderSkipped` adds the skipped resources last: put every key back in target order.
-    return {drift, left: sides.leftLabel, resources: inOrder(resources, results.map((result) => result.resource)), right: sides.rightLabel}
+    return {drift, left: sides.leftLabel, resources: Object.fromEntries(results.map((result) => [result.resource, result.json])), right: sides.rightLabel}
   }
 
   // Best-effort, like `recordDeployment`: when a token is present, sends the console the verdict
@@ -269,12 +267,20 @@ export abstract class DiffCommand extends LoopressCommand {
   private async computeResource(
     target: DiffTarget,
     sides: DiffSides,
-  ): Promise<{drift: boolean; json: ResourceDiffJson; resource: string; skipped?: boolean; stateDiff?: StateDiff; title: string; unsupported?: DiffTarget['unsupported']}> {
+  ): Promise<ComputedDiff> {
     const empty = {added: [], changed: [], removed: []}
-    if (target.skip) return {drift: false, json: empty, resource: target.resource, skipped: true, title: target.title, unsupported: target.unsupported}
+    if (target.skip) {
+      return {
+        json: {...empty, reason: target.unsupported?.reason ?? 'not configured', status: 'skipped'},
+        resource: target.resource,
+        skipped: true,
+        title: target.title,
+        unsupported: target.unsupported,
+      }
+    }
 
     if (target.unsupportedError) {
-      return {drift: false, json: {...empty, error: target.unsupportedError}, resource: target.resource, title: target.title}
+      return {json: {...empty, error: target.unsupportedError}, resource: target.resource, title: target.title}
     }
 
     try {
@@ -291,7 +297,6 @@ export abstract class DiffCommand extends LoopressCommand {
       const heldBack = [...heldBackItems, ...heldBackFiles].toSorted((a, b) => a.localeCompare(b))
       const stateDiff = compareStates(leftState, target.matchSite?.(rightState, leftState) ?? rightState, {left: `${sides.leftLabel} (site)`, right: sides.againstWp ? `${sides.rightLabel} (site)` : sides.rightLabel})
       return {
-        drift: !isEmptyDiff(stateDiff),
         json: {added: stateDiff.added, changed: stateDiff.changed, removed: stateDiff.removed, ...(heldBack.length > 0 && {heldBack})},
         resource: target.resource,
         stateDiff,
@@ -299,7 +304,7 @@ export abstract class DiffCommand extends LoopressCommand {
       }
     } catch (error) {
       const message = errorMessage(error)
-      return {drift: false, json: {...empty, error: message}, resource: target.resource, title: target.title}
+      return {json: {...empty, error: message}, resource: target.resource, title: target.title}
     }
   }
 
@@ -307,20 +312,20 @@ export abstract class DiffCommand extends LoopressCommand {
     if (!this.jsonEnabled()) this.log(message)
   }
 
-  private renderFailure(title: string, error: string, sharedError: string | undefined): void {
+  private renderFailure(title: string, error: string | undefined, sharedError: string | undefined): void {
     // Already printed once by `report` when every failure is the same.
     if (sharedError !== undefined) return
-    const errorLabel = c('red', `error: ${error}`)
+    const errorLabel = c('red', `error: ${String(error)}`)
     this.out(`${c('bold', title)}  ${errorLabel}`)
   }
 
   // Its own group, after the comparison: excluded items are never drift, but a feature held back
   // from an environment must stay visible there.
   private renderHeldBack(results: Array<{json: ResourceDiffJson; title: string}>, envName: string): void {
-    const held = results.filter((result) => (result.json.heldBack ?? []).length > 0)
+    const held = results.flatMap(({json: {heldBack}, title}) => (heldBack ? [{heldBack, title}] : []))
     if (held.length === 0) return
     this.out(c('bold', `\nHeld back from ${envName} (exclude in loopress.json), not compared`))
-    for (const result of held) this.out(c('dim', `  ${result.title}: ${(result.json.heldBack ?? []).join(', ')}`))
+    for (const {heldBack, title} of held) this.out(c('dim', `  ${title}: ${heldBack.join(', ')}`))
   }
 
   private renderSection(title: string, stateDiff: StateDiff): void {
@@ -338,22 +343,16 @@ export abstract class DiffCommand extends LoopressCommand {
     }
   }
 
-  // The skipped resources' lines. Returns the --skip-unsupported ones for the final warning, and
-  // adds them to the JSON result as skipped, with their reason.
-  private renderSkipped(
-    skipped: Array<{resource: string; title: string; unsupported?: DiffTarget['unsupported']}>,
-    resources: Record<string, ResourceDiffJson>,
-  ): string[] {
+  // The skipped resources' lines. Returns the --skip-unsupported ones for the final warning.
+  private renderSkipped(skipped: ComputedDiff[]): string[] {
     const warnings: string[] = []
-    for (const {resource, title, unsupported} of skipped) {
+    for (const {title, unsupported} of skipped) {
       if (!unsupported) {
         this.out(`${c('bold', title)}  ${c('dim', 'not configured, skipped')}`)
-        resources[resource] = {added: [], changed: [], reason: 'not configured', removed: [], status: 'skipped'}
         continue
       }
 
       const {fix, reason} = unsupported
-      resources[resource] = {added: [], changed: [], reason, removed: [], status: 'skipped'}
       const note = `${reason}, skipped`
       this.out(`${c('bold', title)}  ${c('dim', note)}`)
       const fixSentence = fix ? ` ${fix}.` : ''
@@ -428,16 +427,6 @@ export function excludedFileFor(dir: string, id: string, provider: Pick<Resource
   return extensions.some((extension) => isExcluded(join(dir, `${id}${extension}`)))
 }
 
-// Indents an already-formatted change block (a per-field list or a header-less unified diff)
-// so it sits visually under the `~ id` line.
-function indentPatch(patch: string): string {
-  return patch
-    .split('\n')
-    .map((line) => (line === '' ? line : `    ${line}`))
-    .join('\n')
-    .trimEnd()
-}
-
 // The one error every failed resource shares, when more than one failed (see `report`).
 function sharedFailure(errors: Array<string | undefined>): string | undefined {
   const failures = errors.filter((error) => error !== undefined)
@@ -468,12 +457,4 @@ export function sharedReads(wp: WpClient): WpClient {
       return value
     },
   })
-}
-
-function inOrder(resources: Record<string, ResourceDiffJson>, order: string[]): Record<string, ResourceDiffJson> {
-  const entries = order.flatMap((resource): Array<[string, ResourceDiffJson]> => {
-    const json = resources[resource]
-    return json === undefined ? [] : [[resource, json]]
-  })
-  return Object.fromEntries(entries)
 }

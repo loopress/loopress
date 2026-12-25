@@ -86,11 +86,11 @@ export default class Push extends PushCommand {
     const refused = planRefusals(files, formStateId, (file) => this.refusal(file, beforeState), this.overwrite)
     // A form the site would strip is refused even when the site holds the stripped copy, and
     // listed first.
-    const stripping = new Set(files.filter(({data}) => !this.overwrite && strippedStrings(data, this.allowNotifications).length > 0))
+    const isStripped = ({data}: FormFile): boolean => !this.overwrite && strippedStrings(data, this.allowNotifications).length > 0
     await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'form')} failed to push.`, leftOutFiles: true, provider}, async () => {
       await this.writePlanned({
         id: formStateId,
-        items: [...files.filter((file) => stripping.has(file)), ...files.filter((file) => !stripping.has(file))],
+        items: [...files.filter((file) => isStripped(file)), ...files.filter((file) => !isStripped(file))],
         label: ({data}) => getFormTitle(data),
         plural: 'forms',
         refused,
@@ -169,25 +169,28 @@ export default class Push extends PushCommand {
       // That read alone would take in an edit made since this push started (one form after the
       // other), so the form is first compared with the state the push checked and saved for
       // rollback: an edit no snapshot holds is never overwritten.
-      this.refuseChangedDuringPush(id, current)
-      const expectedRevision = current?.revision
-      const putPayload = expectedRevision === undefined ? payload : {...payload, expectedRevision}
-
+      if (current !== undefined) this.refuseChangedDuringPush(String(id), current)
       const {body, created} = await putOrCreate(this.wp, {
         id,
-        payload: putPayload,
+        // Undefined for a form the site does not have, which JSON leaves out.
+        payload: {...payload, expectedRevision: current?.revision},
         postEndpoint: FORM_ENDPOINT,
         postPayload: payload,
         putEndpoint: formEndpoint,
       })
 
       const canonicalId = created ? getFormId(body) : id
-      // A form this push just created is never the target of another file: a later file that
-      // claims its id holds a stale one (the id did not exist before this push), so it is created too.
-      if (created && canonicalId !== null) this.releaseClaimsOn(canonicalId, filePath)
-      // The id is read from the file, not its name: without it the next push creates the form again.
-      if (created && canonicalId !== null) await writeFileAtomic(filePath, JSON.stringify({...data, id: canonicalId}, null, 2) + '\n')
-      if (canonicalId !== null) await this.ensureCanonicalFilename(filePath, canonicalId, title)
+      if (canonicalId !== null) {
+        if (created) {
+          // A form this push just created is never the target of another file: a later file that
+          // claims its id holds a stale one (the id did not exist before this push), so it is created too.
+          this.releaseClaimsOn(canonicalId, filePath)
+          // The id is read from the file, not its name: without it the next push creates the form again.
+          await writeFileAtomic(filePath, JSON.stringify({...data, id: canonicalId}, null, 2) + '\n')
+        }
+
+        await this.ensureCanonicalFilename(filePath, canonicalId, title)
+      }
 
       if (task) task.output = `Pushed: ${title}`
     } catch (error) {
@@ -205,8 +208,8 @@ export default class Push extends PushCommand {
     if (stripped.length > 0) return `${formatStrippedStrings(title, stripped)}\nRemove it from the file, or pass --overwrite to push without it.`
 
     const id = getFormId(data)
-    const current = id === null ? undefined : remote?.get(String(id))
-    if (id === null || !isRecord(current) || !this.idsUnverified || getFormTitle(current) === title) return undefined
+    const current = remote?.get(String(id))
+    if (!isRecord(current) || !this.idsUnverified || getFormTitle(current) === title) return undefined
     return (
       `${basename(filePath)} has id ${id}, but form ${id} on this site is "${getFormTitle(current)}", not "${title}": the id may come from another site. ` +
       'Pass --overwrite to replace it anyway.'
@@ -217,9 +220,9 @@ export default class Push extends PushCommand {
   // what the site holds now is in no rollback snapshot, so overwriting it would lose it.
   // `--overwrite` skips it, like the outside-change check it extends.
   // A form absent now is created again by the write, nothing on the site is lost.
-  private refuseChangedDuringPush(id: null | number, current: RemoteForm | undefined): void {
-    if (id === null || current === undefined || this.overwrite || this.beforeState === undefined) return
-    const before = this.beforeState.get(String(id))
+  private refuseChangedDuringPush(id: string, current: RemoteForm): void {
+    if (this.overwrite) return
+    const before = this.beforeState?.get(id)
     // A form the list read did not return (one WPForms leaves out of its list, a draft for
     // example) has nothing to compare with: the revision precondition alone guards that write.
     if (!isRecord(before) || isDeepStrictEqual(canonicalRemoteForm(current), canonicalRemoteForm(before))) return
