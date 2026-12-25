@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import Push from '../../../src/commands/app/push.js'
+import {loadAppManifest} from '../../../src/resources/app/manifest.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -350,6 +351,26 @@ describe('app push', () => {
 
       expect(put).not.toHaveBeenCalled()
       expect(result.status).toBe('dry-run')
+    })
+
+    it('lists on a dry run what each app would become on the site', async () => {
+      for (const name of ['known', 'new', 'same']) scaffoldApp(appsRoot, name)
+      const same = await loadAppManifest(join(appsRoot, 'same'), 'same')
+      const {cmd, get} = make()
+      ;(cmd as unknown as {dryRun: boolean}).dryRun = true
+      get.mockImplementation(async (path: string) => {
+        if (path.includes('/same/')) return {...same.manifest, crossOrigin: null, intact: true}
+        if (path.includes('/known/')) return {...same.manifest, buildId: 'older', files: [], intact: true, name: 'known'}
+        throw new Error('Not found', notFound)
+      })
+
+      const {changes} = await cmd.run()
+
+      expect(changes).toEqual([
+        {files: expect.any(Number), id: 'known', site: 'older', status: 'changed'},
+        {files: expect.any(Number), id: 'new', status: 'created'},
+        {id: 'same', status: 'unchanged'},
+      ])
     })
 
     it('narrows to the single named app given as an argument', async () => {

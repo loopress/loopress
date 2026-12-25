@@ -641,6 +641,22 @@ describe('PushCommand', () => {
       expect(beforeState).toBeUndefined()
     })
 
+    // `--overwrite` skips the outside-edit check: the dry run is all that tells a second edit from the first.
+    it('captureBeforePushState lists another change on a dry run once the site changed again', async () => {
+      const listChanges = async (onSite: string) => {
+        const cmd = makeWithClient(true, SITE)
+        cmd.setOverwrite(true)
+        vi.spyOn(cmd, 'log').mockImplementation(() => {})
+        await cmd.testCaptureBeforePushState(fakeProvider({local: async () => new Map([['1', 'mine']]), remote: async () => new Map([['1', onSite]])}), rootDir)
+        return (cmd as unknown as {previewChanges: unknown[]}).previewChanges
+      }
+
+      const first = await listChanges('first edit')
+      expect(first).toEqual([expect.objectContaining({id: '1', status: 'changed'})])
+      expect(await listChanges('first edit')).toEqual(first)
+      expect(await listChanges('second edit')).not.toEqual(first)
+    })
+
     it('captureBeforePushState warns when a dry run cannot read the local files to list changes', async () => {
       const cmd = makeWithClient(true, SITE)
       const warn = vi.spyOn(cmd, 'warn').mockImplementation(() => '')

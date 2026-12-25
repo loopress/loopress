@@ -53,6 +53,37 @@ describe('runMutatingTool', () => {
     mockedCreateSnapshot.mockReset().mockResolvedValue(SNAP)
   })
 
+  it('names the environment and its site, in the dry run and once applied, even when the call names none', async () => {
+    statusReply = {data: {environment: 'local', environmentType: 'local', url: 'http://site.test'}, ok: true}
+
+    const preview = await runMutatingTool('option_push', ['option', 'push'])
+    expect(preview).toMatchObject({environment: 'local', status: 'dryRun', url: 'http://site.test'})
+
+    const applied = await runMutatingTool('option_push', ['option', 'push'], preview.confirmation)
+    expect(applied).toMatchObject({environment: 'local', status: 'applied', url: 'http://site.test'})
+  })
+
+  it('resolves the target of a confirmed call from the snapshot it runs from', async () => {
+    const preview = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'])
+    mockedRunLps.mockClear()
+
+    await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'], preview.confirmation)
+
+    expect(mockedRunLps).toHaveBeenCalledWith(['status', '--env', 'staging'], {cwd: SNAP})
+  })
+
+  it('refuses a confirmed call when the environment points at another site since the preview', async () => {
+    statusReply = {data: {environment: 'staging', environmentType: 'staging', url: 'http://first.test'}, ok: true}
+    const preview = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'])
+    statusReply = {data: {environment: 'staging', environmentType: 'staging', url: 'http://second.test'}, ok: true}
+
+    const result = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'], preview.confirmation)
+
+    expect(result.error?.name).toBe('STALE_PREVIEW')
+    expect(mockedRunLps).not.toHaveBeenCalledWith(['option', 'push', '--env', 'staging'], expect.anything())
+    expect(mockedRemoveSnapshot).toHaveBeenCalledWith(SNAP)
+  })
+
   it('without a confirmation, runs a --dry-run preview from a fresh snapshot and returns a token', async () => {
     queued.push({data: {pushed: ['a'], status: 'dry-run'}, ok: true})
 
@@ -178,7 +209,7 @@ describe('runMutatingTool', () => {
 
     expect(mockedRunLps).toHaveBeenLastCalledWith(['snippet', 'push', 'demo/snippets', '--env', 'staging'], {cwd: SNAP})
     expect(mockedRemoveSnapshot).toHaveBeenCalledWith(SNAP)
-    expect(applied).toEqual({result: {pushed: ['a'], status: 'success'}, status: 'applied'})
+    expect(applied).toEqual({environment: 'staging', result: {pushed: ['a'], status: 'success'}, status: 'applied'})
     expect(mockedWriteBack).toHaveBeenCalledWith(SNAP)
   })
 
@@ -216,7 +247,7 @@ describe('runMutatingTool', () => {
     mockedWriteBack.mockRejectedValueOnce(new Error('disk full'))
     const applied = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'], preview.confirmation)
 
-    expect(applied).toEqual({result: {status: 'success'}, status: 'applied', writebackError: 'disk full', writebackSnapshot: SNAP})
+    expect(applied).toEqual({environment: 'staging', result: {status: 'success'}, status: 'applied', writebackError: 'disk full', writebackSnapshot: SNAP})
     // The only copy of the command's output.
     expect(mockedRemoveSnapshot).not.toHaveBeenCalled()
   })

@@ -24,7 +24,7 @@ import {errorMessage, isRecord} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {guardProductionPush} from './guard-production-push.js'
-import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, siteOnlyPruned, splitUnchanged} from './push-plan.js'
+import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, siteOnlyPruned, splitUnchanged, withSiteFingerprints} from './push-plan.js'
 
 type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
 
@@ -245,7 +245,9 @@ export abstract class PushCommand extends LoopressCommand {
       try {
         const local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
         this.previewStates = {local, remote}
-        this.previewChanges = planPush({local, overwrite: this.overwrite, remote, writes}).changes.map((change) => this.previewChange(change))
+        const {changes} = planPush({local, overwrite: this.overwrite, remote, writes})
+        // Fingerprints last: previewChange() can turn an item into a `changed` one.
+        this.previewChanges = withSiteFingerprints(changes.map((change) => this.previewChange(change)), remote)
       } catch (error) {
         // The push reports the unreadable files itself, but an empty `changes` must not read as
         // "nothing changes".

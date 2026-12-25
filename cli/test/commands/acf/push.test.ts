@@ -305,7 +305,7 @@ describe('acf push', () => {
       const result = await cmd.run()
 
       expect(result.changes).toEqual([
-        {fields: {added: ['sku'], changed: ['price'], removed: ['weight']}, id: 'field-groups/group_product', status: 'changed'},
+        {fields: {added: ['sku'], changed: ['price'], removed: ['weight']}, id: 'field-groups/group_product', site: expect.any(String), status: 'changed'},
         {id: 'field-groups/group_same', status: 'unchanged'},
         {id: 'taxonomies/taxonomy_new', status: 'created'},
       ])

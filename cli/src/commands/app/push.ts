@@ -5,6 +5,7 @@ import {join, resolve} from 'node:path'
 import pMap from 'p-map'
 
 import type {ResourceState} from '../../core/diff-state.js'
+import type {PushChange} from '../../core/push-plan.js'
 
 import {withoutExcluded} from '../../adapters/files/exclude.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
@@ -31,7 +32,11 @@ type PushedApp = {
   uploaded: number
 }
 
+// `files`: how many files the push would upload. `site`: the build the site holds now, see PushChange.
+type AppChange = PushChange & {files?: number}
+
 type PushResult = {
+  changes?: AppChange[]
   pushed: PushedApp[]
   status: 'dry-run' | 'success'
 }
@@ -63,6 +68,8 @@ export default class Push extends PushCommand {
   // What `lps app rollback` needs from this push (see writeAppSnapshot): the apps it created,
   // the bundles it sent, the ones it replaced, and why a replaced one has no copy.
   private readonly buildFailures: string[] = []
+  // A dry run's preview, one entry per app.
+  private readonly changes: AppChange[] = []
   private readonly createdApps: string[] = []
   // Every app on the site before this push, committed or not: the others are the ones it creates.
   private readonly existingApps = new Set<string>()
@@ -102,7 +109,7 @@ export default class Push extends PushCommand {
       this.error(`${pluralize(this.failedCount, 'app')} failed to push.${details}`)
     }
 
-    if (this.dryRun) return {pushed, status: 'dry-run'}
+    if (this.dryRun) return {changes: this.changes, pushed, status: 'dry-run'}
 
     await this.recordSuccess()
     this.log(this.inSync ? 'All apps already up to date.' : 'All apps pushed.')
@@ -186,6 +193,14 @@ export default class Push extends PushCommand {
     }
   }
 
+  private previewApp({buildId, name}: AppManifest, remote: RemoteAppManifest | undefined, {files, upToDate}: {files: number; upToDate: boolean}, task?: {output: string}): void {
+    this.changes.push(upToDate ? {id: name, status: 'unchanged'} : appChange(name, files, remote))
+    if (!task) return
+    task.output = upToDate
+      ? `[dry-run] ${name}: up to date (build ${buildId})`
+      : `[dry-run] ${name}: would upload ${pluralize(files, 'file')}, then commit build ${buildId}`
+  }
+
   private async pushApp(appDir: string, dirName: string, task?: {output: string}): Promise<PushedApp | undefined> {
     let manifest: AppManifest
     let distDir: string
@@ -206,13 +221,7 @@ export default class Push extends PushCommand {
     const upToDate = isCommitted(manifest, remote)
 
     if (this.dryRun) {
-      if (task) {
-        task.output =
-          upToDate
-            ? `[dry-run] ${manifest.name}: up to date (build ${manifest.buildId})`
-            : `[dry-run] ${manifest.name}: would upload ${pluralize(changed.length, 'file')}, then commit build ${manifest.buildId}`
-      }
-
+      this.previewApp(manifest, remote, {files: changed.length, upToDate}, task)
       return undefined
     }
 
@@ -311,4 +320,9 @@ export default class Push extends PushCommand {
       this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
     }
   }
+}
+
+function appChange(id: string, files: number, remote: RemoteAppManifest | undefined): AppChange {
+  if (!remote) return {files, id, status: 'created'}
+  return {files, id, ...(remote.buildId !== undefined && {site: remote.buildId}), status: 'changed'}
 }

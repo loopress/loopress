@@ -162,9 +162,14 @@ describe('InstalledPackages', () => {
     ])('%s reports its failure as one', async (button, message) => {
         const packages: Package[] = [{ name: 'guzzlehttp/guzzle', version: '7.8.0' }];
         window.confirm = vi.fn().mockReturnValue(true);
-        apiFetchMock.mockRejectedValue(new Error('disk full'));
+        const outdated: OutdatedPackage[] = [{ name: 'guzzlehttp/guzzle', version: '7.8.0', latest: '7.9.0' }];
+        // Only the action fails: the lists are read again after it.
+        apiFetchMock.mockImplementation(async (path: string, options?: RequestInit) => {
+            if (options?.method === 'POST') throw new Error('disk full');
+            return path === '/composer/outdated' ? outdated : packages;
+        });
 
-        render(<InstalledPackages />, { wrapper: wrapperWithPackages(packages, [{ name: 'guzzlehttp/guzzle', version: '7.8.0', latest: '7.9.0' }]) });
+        render(<InstalledPackages />, { wrapper: wrapperWithPackages(packages, outdated) });
         await userEvent.click(screen.getByRole('button', { name: button }));
 
         expect(await screen.findByText(message)).toBeInTheDocument();
