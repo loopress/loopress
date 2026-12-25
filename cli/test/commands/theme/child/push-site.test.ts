@@ -223,7 +223,7 @@ describe('theme child push, against a site that keeps its child theme', () => {
 
       const snapshot = await readSnapshot(dir, CHILD_THEME_RESOURCE, 'staging')
       expect(Object.keys(snapshot.beforeState)).toEqual(['stylesheet'])
-      expect(Object.keys(snapshot.afterState).sort()).toEqual(['stylesheet', 'templates/index'])
+      expect(new Set(Object.keys(snapshot.afterState))).toEqual(new Set(['stylesheet', 'templates/index']))
       expect(Object.keys(snapshot.payload ?? {})).toEqual(['afterCss'])
     })
 

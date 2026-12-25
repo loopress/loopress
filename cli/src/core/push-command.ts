@@ -222,7 +222,7 @@ export abstract class PushCommand extends LoopressCommand {
     if (this.failedCount > 0) this.error(options.failed(this.failedCount))
 
     if (options.leftOutFiles) this.failOnLeftOutFiles()
-    if (!this.dryRun) await this.recordSuccess()
+    await this.recordSuccess()
   }
 
   // Reads `provider`'s remote state right before a real push, for `writeAfterPushSnapshot` to
