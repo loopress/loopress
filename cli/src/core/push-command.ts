@@ -799,6 +799,8 @@ export abstract class PushCommand extends LoopressCommand {
       return
     }
 
+    expected = provider.matchBaseline?.(expected, remote) ?? expected
+
     // Unreadable files are skipped with a warning, so a failure here is the site's (ACF's
     // normalize route): the check can't run, and a push must not go on unchecked.
     try {

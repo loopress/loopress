@@ -5,7 +5,10 @@ import {describe, expect, it} from 'vitest'
 
 import type {WpClient} from '../../../src/adapters/wordpress/wp-client.js'
 
+import {outsideEdits} from '../../../src/core/push-plan.js'
 import {menuStateProvider} from '../../../src/resources/menu/state.js'
+
+type Locations = Record<string, null | string>
 
 const item = (overrides: Record<string, unknown>) => ({
   children: [],
@@ -41,5 +44,25 @@ describe('menuStateProvider', () => {
     const local = await menuStateProvider.local(dir, () => {}, {} as WpClient)
 
     expect(local.get('menu/main')).toMatchObject({items: [{object: 'page', objectSlug: 'about'}]})
+  })
+
+  describe('the menu locations of the outside-edit check', () => {
+    const edits = (file: Locations, site: Locations, seen?: Locations) => {
+      const state = (value?: Locations) => new Map<string, unknown>(value ? [['menu-locations', value]] : [])
+      const remote = state(site)
+      return outsideEdits(state(file), remote, menuStateProvider.matchBaseline?.(state(seen), remote) ?? new Map<string, unknown>())
+    }
+
+    it('a location a hook or a theme registered since is no edit, while it holds no menu', () => {
+      expect(edits({footer: 'main'}, {footer: null})).toEqual([])
+      expect(edits({footer: 'main', primary: 'main'}, {footer: null, primary: 'main'}, {primary: 'main'})).toEqual([])
+      expect(edits({header: 'main'}, {header: null}, {primary: 'main'})).toEqual([])
+    })
+
+    it('a menu assigned, replaced or taken off on the site is one', () => {
+      expect(edits({footer: 'main'}, {footer: 'other'})).toEqual(['menu-locations'])
+      expect(edits({primary: 'main'}, {primary: 'other'}, {primary: 'main'})).toEqual(['menu-locations'])
+      expect(edits({primary: 'main'}, {primary: null}, {primary: 'main'})).toEqual(['menu-locations'])
+    })
   })
 })
