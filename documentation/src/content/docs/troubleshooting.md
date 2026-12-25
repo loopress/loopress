@@ -18,7 +18,7 @@ The `loopress.json` at the root of your project is not parseable, or is valid JS
 
 ```
 lps init asks its questions interactively and needs a terminal. In CI or scripts, commit a loopress.json instead ...
-lps project config asks its questions interactively and needs a terminal. Configure the project on your machine, then target environments in CI with --env.
+lps project config asks its questions interactively and needs a terminal. Configure the project on your machine, then use environments in CI with --env.
 ```
 
 `lps init` and `lps project config` prompt for answers and refuse to run without a TTY. In CI, commit a `loopress.json` and pass the site with `--env`, see [Common Flags, Dry Runs and CI](/cli/common-flags/).
@@ -37,7 +37,7 @@ Without `--env`, a command targets the environment named `local`, or the only en
 Invalid site URL: <url>
 ```
 
-The `url` of the environment is not an absolute URL. Check it in `loopress.json` or in your project config: it needs its scheme, for example `https://example.com`.
+The `url` of the environment is not an absolute URL. Check it with `lps project config` (the URL is in your machine's config, never in `loopress.json`): it needs its scheme, for example `https://example.com`.
 
 ## `Could not fetch existing projects from the API` / `No API environment id resolved` / `No API project id resolved`
 

@@ -51,7 +51,7 @@ const sections = [
       },
       {
         q: "Can I undo a client's change?",
-        a: "Yes. Push your version back: a push stops first when the site changed since your last pull or push, names what it would overwrite, and goes ahead with --overwrite. That check relies on what your working copy last saw, so from a new clone or CI, pull or diff first. A push is additive, so something the client created is not removed. Most pushes can also be rolled back.",
+        a: "Yes. Push your version back: a push stops first when the site changed since your last pull or push, names what it would overwrite, and goes ahead with --overwrite. A new clone or a CI job compares with the last snapshot kept on the site, and stops when it cannot check. A push is additive, so something the client created is not removed. Most pushes can also be rolled back.",
         link: { href: "https://docs.loopress.dev/existing-site/#undoing-a-change-made-on-the-site", label: "Undoing a change made on the site" },
       },
       {
@@ -68,7 +68,7 @@ const sections = [
       },
       {
         q: "What if I stop using Loopress?",
-        a: "Everything stays in your Git repo: configuration as plain files, hooks and API routes as plain PHP classes, nothing locked on our side. On the site, it depends on the resource. Options, menus, ACF, forms, snippets, plugins, themes and templates are plain WordPress data and survive removing the plugin. Post types, taxonomies, roles, hooks, API routes, blocks, apps, the pages managed from your files and theme CSS are registered by the plugin and stop with it. The Leaving Loopress page of the docs lists every resource and how to move it out by hand.",
+        a: "Everything stays in your Git repo: configuration as plain files, hooks and API routes as plain PHP classes, nothing locked on our side. On the site, it depends on the resource. Options, menus, ACF, forms, snippets, plugins, themes and templates are plain WordPress data and survive removing the plugin. Post types, taxonomies, roles, hooks, API routes, blocks, apps, the pages managed from your files and theme CSS are registered by the plugin and stop with it. The Leaving Loopress page of the docs lists every resource, and lps eject turns the project into one standard plugin that runs without Loopress.",
         link: { href: "https://docs.loopress.dev/leaving-loopress/", label: "Leaving Loopress" },
       },
     ],
@@ -87,7 +87,7 @@ const sections = [
       },
       {
         q: "How does the plugin lockfile work?",
-        a: "lps plugin pull writes the plugins installed on the site, each pinned to its running version, into loopress.json (or composer.json if your repo has one). lps plugin push installs the same set through Composer and WPackagist, keeps inactive plugins inactive, and uninstalls what you removed, after a confirmation.",
+        a: "lps plugin pull writes the plugins installed on the site, each pinned to its running version, into loopress.json. lps plugin push installs the same set through Composer and WPackagist, keeps inactive plugins inactive, and uninstalls what you removed, after a confirmation.",
       },
       {
         q: "Can I use Composer packages?",

@@ -18,9 +18,10 @@ steps:
 |---|---|---|
 | `wp-version` | WordPress version, for example `6.6`. Falls back to `runtime.wordpress` in `loopress.json`, then `latest` | |
 | `php-version` | PHP version, for example `8.1`. Falls back to `runtime.php` in `loopress.json`, then the image's PHP | |
-| `site-id` | Loopress site ID | `ci` |
+| `project-id` | Loopress project ID | `ci` |
 | `port` | WordPress port on the runner | `8080` |
-| `token` | Optional Loopress account token (not needed to push) | |
+| `account-token` | Optional Loopress account token (not needed to push) | |
+| `install-cli` | Install `@loopress/cli`. Set to `false` when the job already has it | `true` |
 
 ## Outputs
 
@@ -42,7 +43,7 @@ steps:
     with:
       wp-version: "6.5"
       port: "9090"
-      token: ${{ secrets.LOOPRESS_ACCOUNT_TOKEN }}
+      account-token: ${{ secrets.LOOPRESS_ACCOUNT_TOKEN }}
 
   - run: lps push
 ```
@@ -96,7 +97,7 @@ jobs:
           env: production
           config: ${{ secrets.LOOPRESS_CONFIG }}
           # Optional: only for the cloud features (deployment record)
-          token: ${{ secrets.LOOPRESS_ACCOUNT_TOKEN }}
+          account-token: ${{ secrets.LOOPRESS_ACCOUNT_TOKEN }}
 ```
 
 A deployment from CI is recorded only when the exported config carries the link to Loopress, so run `lps project link` before exporting. Store the secret with `cfg=$(lps project export --env production) && gh secret set LOOPRESS_CONFIG --body "$cfg"`; see [Refreshing the secret](/ci/#refreshing-the-secret) for the 90-day rotation.
@@ -181,7 +182,7 @@ jobs:
           config: ${{ secrets.LOOPRESS_CONFIG_PRODUCTION }}
 ```
 
-Both jobs deploy from the same commit. The resulting site state can still differ, since environment exclusions can hold resources back and a push leaves existing resources in place. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `token`, `cli-version`) are the ones used above.
+Both jobs deploy from the same commit. The resulting site state can still differ, since environment exclusions can hold resources back and a push leaves existing resources in place. Each job only carries its own environment's credentials. The inputs of `loopress/setup-ci/deploy` (`env`, `config`, `account-token`, `cli-version`) are the ones used above.
 
 ## Preview what a pull request will change
 

@@ -448,7 +448,7 @@ $ lps option push --env production`,
         "Its own: core in web/wp, code in web/app, settings in .env",
         "The stock wp-content layout your host already runs",
       ],
-      ["Plugins", "Composer, in your repo", "A lockfile in loopress.json, or your composer.json"],
+      ["Plugins", "Composer, in your repo", "A lockfile in loopress.json"],
       [
         "Configuration in the database (menus, options)",
         "Not covered",
