@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Loopress\Logs;
 
+use Loopress\Shared\LogRedactor;
 use Loopress\Shared\RestApi\MapsServiceExceptions;
+use Loopress\SiteReport\SiteToken;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -228,7 +230,8 @@ final class LogsController
 
     /**
      * The last $bytes of a log. Just after a profile log rotated, its current file is short: the
-     * end of the previous one fills the rest, so the tab never starts from an empty file.
+     * end of the previous one fills the rest, so the tab never starts from an empty file. Secrets,
+     * emails and IP addresses are removed (LogRedactor): the raw lines never leave the site.
      *
      * @return list<string>
      */
@@ -241,7 +244,11 @@ final class LogsController
         }
 
         // The guard line that keeps the profile log from being served.
-        return array_values(array_filter($lines, static fn(string $line): bool => $line . "\n" !== ProfileLog::LOG_GUARD));
+        $lines = array_filter($lines, static fn(string $line): bool => $line . "\n" !== ProfileLog::LOG_GUARD);
+        // As one text: a private key covers several lines.
+        $redacted = (new LogRedactor(['site-token' => SiteToken::get()]))->redact(implode("\n", $lines));
+
+        return $redacted === '' ? [] : explode("\n", $redacted);
     }
 
     /** @return array{lines: list<string>, size: int} */

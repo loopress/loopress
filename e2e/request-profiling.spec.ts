@@ -33,7 +33,10 @@ async function logs(request: APIRequestContext, wp: WpCredentials, source: strin
 async function routeLines(request: APIRequestContext, wp: WpCredentials, source: string, route: string): Promise<ProfileLine[]> {
   const log = await logs(request, wp, source)
   if (log.source !== source) return []
-  return log.lines.map((line) => JSON.parse(line) as ProfileLine).filter((line) => line.route === route)
+  // By its end: a site's own secrets are removed from the logs by value, and the test sites'
+  // database password can be `loopress`, part of the namespace.
+  const end = route.replace('/loopress-api/', '/')
+  return log.lines.map((line) => JSON.parse(line) as ProfileLine).filter((line) => line.route?.endsWith(end))
 }
 
 function postsLines(request: APIRequestContext, wp: WpCredentials): Promise<ProfileLine[]> {

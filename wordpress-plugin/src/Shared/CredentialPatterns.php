@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Loopress\Options\Service;
+namespace Loopress\Shared;
 
-// Credential formats refused in option values on read, keyed by gitleaks rule id so a refusal
-// can name the format without echoing the value.
+// Credential formats refused in option values on read and removed from the logs (LogRedactor),
+// keyed by gitleaks rule id so a refusal can name the format without echoing the value.
 //
 // Copied from gitleaks' default config (https://github.com/gitleaks/gitleaks, config/gitleaks.toml
 // at 5f6ec56c, MIT, Copyright (c) 2019 Zachary Rice), keeping only the rules a fixed prefix or

@@ -21,6 +21,8 @@ final class LogsControllerTest extends BrainMonkeyTestCase
             define('WP_CONTENT_DIR', sys_get_temp_dir() . '/loopress-logs-test-' . getmypid());
         }
         $this->file = (string) tempnam(sys_get_temp_dir(), 'loopress-log');
+        // No site token saved.
+        Functions\when('get_option')->justReturn('');
     }
 
     protected function tearDown(): void
@@ -45,6 +47,15 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         self::assertSame('last line', end($lines));
         self::assertLessThan(70_000, count($lines));
         self::assertSame(['old line', 'last line'], array_values(array_unique($lines)));
+    }
+
+    public function testTheLinesAreRedactedBeforeTheyLeaveTheSite(): void
+    {
+        $token = 'lps_site_' . str_repeat('ab', 16);
+        Functions\when('get_option')->justReturn($token);
+        file_put_contents($this->file, "sent {$token}\nto jane@example.test\n");
+
+        self::assertSame(['sent [redacted: site-token]', 'to [redacted: email]'], (new LogsController())->lines($this->file));
     }
 
     public function testDebugModeIsTurnedOnForALimitedTimeAndOffAgain(): void
