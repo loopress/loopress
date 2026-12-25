@@ -87,6 +87,16 @@ describe('form push, against a site that keeps its forms', () => {
     return {cmd, lines: () => log.mock.calls.map(([line]) => line), warnings: () => warn.mock.calls.map(([line]) => line)}
   }
 
+  it('keeps every local file with --overwrite when a stripped form would take a stale id', async () => {
+    write('100-contact.json', form(100, 'Contact'))
+    write('z-new.json', form(undefined, 'Contact', {code: '<style>.x{}</style>'}))
+    nextId = 100
+
+    await make({overwrite: true}).cmd.run()
+
+    expect(files()).toEqual(['100-contact.json', '101-contact.json'])
+  })
+
   it('prints JSON with --json', () => {
     expect(Push.enableJsonFlag).toBe(true)
   })

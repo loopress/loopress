@@ -65,7 +65,7 @@ type EjectedHook = {bindings: HookBinding[]; className: string; content: string;
 type Context = {config: LoopressLocalConfig; cwd: string; root: string; unsupported: string[]}
 
 export async function planEject(cwd: string, config: LoopressLocalConfig, slug: string): Promise<EjectPlan> {
-  const root = join(cwd, config.rootDir ?? '')
+  const root = resolve(cwd, config.rootDir ?? '')
   const ctx: Context = {config, cwd, root, unsupported: []}
 
   const taxonomies = await readDeclared(ctx, TAXONOMY_SPEC)

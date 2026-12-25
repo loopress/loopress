@@ -86,7 +86,7 @@ export default class Push extends PushCommand {
     const refused = planRefusals(files, formStateId, (file) => this.refusal(file, beforeState), this.overwrite)
     // A form the site would strip is refused even when the site holds the stripped copy, and
     // listed first.
-    const isStripped = ({data}: FormFile): boolean => strippedStrings(data, this.allowNotifications).length > 0
+    const isStripped = ({data}: FormFile): boolean => !this.overwrite && strippedStrings(data, this.allowNotifications).length > 0
     await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'form')} failed to push.`, leftOutFiles: true, provider}, async () => {
       await this.writePlanned({
         id: formStateId,
