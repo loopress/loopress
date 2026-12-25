@@ -471,6 +471,19 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
         self::assertSame(['2026-12-24T09:00:00Z', '2026-12-24T10:00:00Z', '2026-12-24T11:00:00Z'], array_column($this->hours(), 'hour'));
     }
 
+    public function testSendsNothingAgainFromBeforeTheOldestPauseStillKnown(): void
+    {
+        unset($this->options[ErrorReporter::FORMAT_OPTION]);
+        $this->lastSent('2026-12-24T11:00:00Z');
+        // An earlier pause may have been dropped when this one was recorded.
+        $this->options[ErrorReporter::GAPS_OPTION] = [[strtotime('2026-12-24T09:00:00Z'), strtotime('2026-12-24T09:00:00Z')]];
+        $this->request(ProfileLog::logPath(), '2026-12-24T07:30:00Z', ['slow']);
+
+        $this->send();
+
+        self::assertSame(['2026-12-24T10:00:00Z', '2026-12-24T11:00:00Z'], array_column($this->hours(), 'hour'));
+    }
+
     public function testSendsNothingAgainOnASiteThatJustConnected(): void
     {
         unset($this->options[ErrorReporter::FORMAT_OPTION]);

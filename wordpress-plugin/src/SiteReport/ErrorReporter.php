@@ -138,7 +138,7 @@ final readonly class ErrorReporter
             $gaps = self::gaps();
         }
         if (Narrow::int(get_option(self::FORMAT_OPTION, 0)) < self::FORMAT) {
-            $last = self::rewind((int) $last);
+            $last = self::rewind((int) $last, $gaps);
         }
         // Taken before anything is read from the logs.
         $logs = ReportHours::rotationStamp();
@@ -236,12 +236,18 @@ final readonly class ErrorReporter
         return false;
     }
 
-    /** The last hour sent, moved back to before the oldest line the logs hold, once. */
-    private static function rewind(int $last): int
+    /**
+     * The last hour sent, moved back to before the oldest line the logs hold, once. Never before
+     * the end of the first pause still recorded: openGap() may have dropped older ones.
+     *
+     * @param list<array{int, ?int}> $gaps
+     */
+    private static function rewind(int $last, array $gaps): int
     {
         $oldest = ReportHours::oldestHour();
-        if ($oldest !== null && $oldest - ReportHours::HOUR < $last) {
-            $last = $oldest - ReportHours::HOUR;
+        $back   = $oldest === null ? $last : max($oldest - ReportHours::HOUR, $gaps[0][1] ?? 0);
+        if ($back < $last) {
+            $last = $back;
             update_option(self::HOUR_OPTION, $last, false);
         }
         update_option(self::FORMAT_OPTION, self::FORMAT, false);

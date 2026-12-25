@@ -291,7 +291,12 @@ final class RequestLog
             $record['route'] = self::$route;
         }
         // Without it the route or action is a visitor's own text, which SiteReport never sends.
-        if (($record['kind'] === 'rest' && self::$registered) || ($record['kind'] === 'ajax' && self::ajaxRegistered())) {
+        $action = $record['kind'] === 'ajax' ? self::registeredAjaxAction() : null;
+        if ($action !== null) {
+            // As registered: sanitize_key() would merge `loadMore` with `loadmore`.
+            $record['action'] = $action;
+        }
+        if (($record['kind'] === 'rest' && self::$registered) || $action !== null) {
             $record['registered'] = true;
         }
         if (in_array('sample', $reasons, true)) {
@@ -339,11 +344,11 @@ final class RequestLog
     }
 
     // As admin-ajax.php builds the hook's name, from the action as received.
-    private static function ajaxRegistered(): bool
+    private static function registeredAjaxAction(): ?string
     {
-        $action = $_REQUEST['action'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- only compared with the registered hooks
+        $action = $_REQUEST['action'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- kept only when it names a registered hook
 
-        return is_string($action) && (has_action("wp_ajax_{$action}") !== false || has_action("wp_ajax_nopriv_{$action}") !== false);
+        return is_string($action) && (has_action("wp_ajax_{$action}") !== false || has_action("wp_ajax_nopriv_{$action}") !== false) ? $action : null;
     }
 
     // admin-ajax.php serves every plugin's ajax from one URL: its action tells them apart.

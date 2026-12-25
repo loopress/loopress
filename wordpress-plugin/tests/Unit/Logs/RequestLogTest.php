@@ -308,7 +308,10 @@ final class RequestLogTest extends BrainMonkeyTestCase
         Functions\when('wp_doing_ajax')->justReturn(true);
         foreach (['loadMore' => true, 'a@b.com' => null] as $action => $registered) {
             $_REQUEST['action'] = $action;
-            self::assertSame($registered, RequestLog::record(1.0, ['slow'], 1.0)['registered'] ?? null);
+            $record = RequestLog::record(1.0, ['slow'], 1.0);
+            self::assertSame($registered, $record['registered'] ?? null);
+            // The registered action keeps its own name, a visitor's text is sanitized.
+            self::assertSame($registered === true ? 'loadMore' : 'abcom', $record['action'] ?? null);
         }
         unset($_REQUEST['action']);
         Functions\when('wp_doing_ajax')->justReturn(false);
