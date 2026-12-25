@@ -7,6 +7,7 @@ namespace Loopress\Tests\Unit;
 /** Reads what the code under test sends to error_log(), which phpunit.xml otherwise drops. */
 trait CapturesErrorLog
 {
+    /** @param callable(): mixed $work */
     private function errorLogOf(callable $work): string
     {
         $log      = (string) tempnam(sys_get_temp_dir(), 'loopress-log-');
