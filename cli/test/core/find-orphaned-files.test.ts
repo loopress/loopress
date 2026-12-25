@@ -3,7 +3,14 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
 
-import {basenameKey, findOrphanedFiles} from '../../src/core/find-orphaned-files.js'
+import {basenameKey, findOrphanedFiles, numericPrefixKey} from '../../src/core/find-orphaned-files.js'
+
+describe('numericPrefixKey', () => {
+  it('reads the id a file name starts with, never a number inside it', () => {
+    expect(numericPrefixKey('12-contact')).toBe('12')
+    expect(numericPrefixKey('form-12-contact')).toBeNull()
+  })
+})
 
 describe('findOrphanedFiles', () => {
   let dir: string

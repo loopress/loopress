@@ -21,7 +21,6 @@ function input(overrides: Partial<PullPlanInput> = {}): PullPlanInput {
     keep: new Set(),
     keyed: [],
     onDisk: new Map(),
-    overwrite: false,
     scope: '',
     seen: new Set(),
     ...overrides,
@@ -98,7 +97,7 @@ describe('planPull', () => {
   it('keeps every orphan outside Git, removes it with --overwrite', () => {
     const base = {keyed: [{file: 'gone.json', key: 'gone'}], seen: new Set(['gone'])}
     const outside = planPull(input({...base, git: {names: new Map([['gone.json', 'options/gone.json']]), status: 'none'}}))
-    const overwritten = planPull(input({...base, git: {dirty: new Map([['gone.json', 'gone.json']]), status: 'repo'}, overwrite: true}))
+    const overwritten = planPull(input({...base, git: undefined}))
 
     expect(outside.refused).toBeUndefined()
     expect(outside.kept).toEqual(['gone.json'])
@@ -155,14 +154,35 @@ describe('planPull', () => {
   it('refuses and guards nothing with --overwrite', () => {
     const plan = planPull(input({
       files: [{content: SITE, path: 'a.json'}],
-      git: {dirty: new Map([['a.json', 'a.json']]), status: 'repo'},
+      git: undefined,
       onDisk: new Map([['a.json', MINE]]),
-      overwrite: true,
     }))
 
     expect(plan.refused).toBeUndefined()
     expect(plan.guarded).toBeUndefined()
     expect(plan.changes).toHaveLength(1)
+  })
+
+  it('compares a file read on demand by its hash', () => {
+    const read = async () => NEW
+    const files = ['new', 'same', 'edited'].map((path) => ({path, read, sha256: 'site'}))
+
+    expect(planPull(input({files, onDiskSha256: new Map([['edited', 'local'], ['same', 'site']])})).changes).toEqual([
+      {path: 'new', read, status: 'create'},
+      {path: 'edited', read, status: 'change'},
+    ])
+    expect(planPull(input({files: files.slice(0, 1)})).changes).toEqual([{path: 'new', read, status: 'create'}])
+  })
+
+  it('gives the recorded keys of the orphans only, with their scope', () => {
+    const plan = planPull(input({
+      keep: new Set(['here']),
+      keyed: [{file: 'gone.json', key: 'gone'}, {file: 'here.json', key: 'here'}],
+      scope: 'menu/',
+      seen: new Set(['menu/gone', 'menu/here']),
+    }))
+
+    expect([...plan.orphanKeys]).toEqual(['menu/gone'])
   })
 
   it('writes nothing in a dry run, which renders no file', () => {
