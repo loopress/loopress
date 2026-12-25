@@ -6,7 +6,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 
 vi.mock('@wordpress/components', () => ({
-    Button: ({ children, onClick, disabled, variant, isDestructive, size, type, style, icon, label, ...rest }: any) => (
+    Button: ({ children, onClick, disabled, variant, isDestructive, isBusy, size, type, style, icon, label, ...rest }: any) => (
         <button onClick={onClick} disabled={disabled} type={type ?? 'button'} style={style} aria-label={label} data-variant={variant} {...rest}>
             {children}
         </button>
@@ -159,12 +159,13 @@ vi.mock('@wordpress/element', async (importOriginal) => ({
 // tests. Stubbed here so tests exercise Loopress's own code, not admin-ui's internals;
 // AppShell.tsx itself is untouched and still renders the real Page component in production.
 vi.mock('@wordpress/admin-ui', () => ({
-    Page: ({ title, visual, badges, children, className, navigation }: any) => (
+    Page: ({ title, visual, badges, actions, children, className, navigation }: any) => (
         <div className={`wrap ${className ?? ''}`}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 {visual}
                 <h1>{title}</h1>
                 {badges}
+                {actions}
                 {navigation && (
                     <nav aria-label={navigation.ariaLabel}>
                         <ul>

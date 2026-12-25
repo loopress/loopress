@@ -94,9 +94,12 @@ final class FakeSnapshotsWpdb
         $rows = array_filter($this->rows, static fn(array $row): bool => $row['site_url'] === $url
             && ($resource === null || $row['resource'] === $resource)
             && ($id === null || Narrow::string($row['id']) === $id));
-        usort($rows, static fn(array $a, array $b): int => $b['id'] <=> $a['id']);
+        // Rows come in insertion order, like a table read by its primary key, unless the query sorts them.
+        if (str_contains($query, 'ORDER BY id DESC')) {
+            $rows = array_reverse($rows);
+        }
 
-        return $rows;
+        return array_values($rows);
     }
 
     private function match(string $pattern, string $query): ?string

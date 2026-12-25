@@ -66,7 +66,7 @@ includes:
 parameters:
     level: 6
     paths:
-        - api
+        - routes
     bootstrapFiles:
         - vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
 ```

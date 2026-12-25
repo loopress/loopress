@@ -22,13 +22,14 @@ export function useHashTab(tabNames: string[], fallback: string) {
         const names = tabKey.split('|');
         const onHashChange = () => {
             const fromHash = currentHash();
-            if (names.includes(fromHash)) {
-                setActiveTab(fromHash);
+            // No hash: Back to the page as the menu opens it, which shows the fallback tab.
+            if (fromHash === '' || names.includes(fromHash)) {
+                setActiveTab(fromHash || fallback);
             }
         };
         window.addEventListener('hashchange', onHashChange);
         return () => window.removeEventListener('hashchange', onHashChange);
-    }, [tabKey]);
+    }, [tabKey, fallback]);
 
     return { activeTab };
 }

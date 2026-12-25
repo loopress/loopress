@@ -156,7 +156,7 @@ npm --prefix apps/ticket run build
 lps app push ticket
 ```
 
-The full app (about forty lines of React) is in the [demo project](https://github.com/loopress/demo/tree/main/qr-code-generation-wordpress-rest-api/apps/ticket).
+The full app (about forty lines of React) is in the [demo project](https://github.com/loopress/cookbook/tree/master/qr-code-generation-wordpress-rest-api/apps/ticket).
 
 ## A missing package is scoped to this route
 

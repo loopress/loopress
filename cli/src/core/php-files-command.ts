@@ -257,7 +257,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         },
       )
       if (this.dryRun) {
-        const warnings = this.warnAbout(files)
+        const warnings = this.warnAbout(files, [spec.sourceWarnings, spec.localWarnings])
         return {
           changes: this.previewChanges,
           pruned: pruneList,
@@ -267,7 +267,9 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         }
       }
 
-      const {pruned, pushed, warnings} = batch
+      // All loaded files, not only the sent ones: an unchanged file is just as idle.
+      const {pruned, pushed} = batch
+      const warnings = [...batch.warnings, ...this.warnAbout(files, [spec.localWarnings])]
       this.log(this.inSync ? `All ${spec.label} already up to date.` : `All ${spec.label} pushed.`)
       return {pruned, pushed, status: 'success', ...(warnings.length > 0 && {warnings})}
     }
@@ -405,7 +407,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         await this.wp.put(API_NAMESPACE_ENDPOINT, {namespace: previous})
         this.warn(`The routes were not pushed: API namespace restored to ${previous}`)
       } catch {
-        this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps api push\` again or set it back to ${previous}`)
+        this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps route push\` again or set it back to ${previous}`)
       }
     }
 
@@ -417,8 +419,8 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       if (task) task.output = `Validated: ${file.filename}`
     }
 
-    private warnAbout(files: PhpFile[]): string[] {
-      const warnings = files.flatMap((file) => spec.sourceWarnings?.(file.filename, file.content) ?? [])
+    private warnAbout(files: PhpFile[], checks: Array<((filename: string, content: string) => string[]) | undefined>): string[] {
+      const warnings = files.flatMap((file) => checks.flatMap((check) => check?.(file.filename, file.content) ?? []))
       for (const warning of warnings) this.warn(warning)
       return warnings
     }

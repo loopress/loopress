@@ -119,7 +119,7 @@ The mistake isn't picking the wrong one of these. It's never asking the question
 
 ---
 
-Try it on your own site: one PHP file in `api/`, one `lps api push`.
+Try it on your own site: one PHP file in `api/`, one `lps route push`.
 
 ```bash
 npm install -g @loopress/cli

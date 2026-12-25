@@ -5,7 +5,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import { Pill, ResourceSection, Row, Table } from '../ui';
-import { asList, CELL, MONO, MUTED } from '../helpers';
+import { asList, CELL, errorText, MONO, MUTED } from '../helpers';
 
 // Mirrors the plugin's list endpoints (AcfService::list(), MenuService::exportMenu(),
 // PostTypeService::registered(), TaxonomyService::registered(), PostMetaService::registered(),
@@ -65,12 +65,6 @@ const ACF_TYPES = [
     { route: 'taxonomies', label: __('Taxonomy', 'loopress') },
     { route: 'options-pages', label: __('Options page', 'loopress') },
 ];
-
-// The error the endpoint itself gives ("ACF is not active", "WPForms is not active"...) says
-// more than a generic failure.
-function errorText(error: Error | null, fallback: string): string {
-    return error?.message || fallback;
-}
 
 // ACF (400) and the forms endpoint (409) refuse with that reason when their plugin isn't
 // installed: an optional integration, not a failure, so it reads as a note, not a red error.

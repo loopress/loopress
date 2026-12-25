@@ -159,7 +159,8 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
         $failingSwap = new class() extends Filesystem {
             public function rename(string $origin, string $target, bool $overwrite = false): void
             {
-                if (str_contains($origin, '-staging')) {
+                // The staging directory itself, not the files written into it before the swap.
+                if (str_ends_with($origin, '-staging')) {
                     throw new \Symfony\Component\Filesystem\Exception\IOException('disk full');
                 }
                 parent::rename($origin, $target, $overwrite);

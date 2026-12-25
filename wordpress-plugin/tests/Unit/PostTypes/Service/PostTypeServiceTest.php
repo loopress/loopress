@@ -142,6 +142,18 @@ class PostTypeServiceTest extends BrainMonkeyTestCase
         $this->assertSame([], $this->service->list());
     }
 
+    public function test_writing_or_deleting_one_declaration_keeps_the_others(): void
+    {
+        $this->service->upsert('book', ['public' => true]);
+        $this->service->upsert('movie', ['public' => true]);
+        $this->service->upsert('song', []);
+
+        $this->service->upsert('movie', ['public' => false]);
+        $this->service->delete('song');
+
+        $this->assertSame(['book' => ['public' => true], 'movie' => ['public' => false]], $this->options[PostTypeService::OPTION]);
+    }
+
     public function test_register_skips_a_slug_something_else_already_registered(): void
     {
         $this->options[PostTypeService::OPTION] = ['book' => ['label' => 'Ours'], 'movie' => ['label' => 'Movies']];

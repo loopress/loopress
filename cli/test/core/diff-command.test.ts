@@ -1,5 +1,5 @@
 import {stripVTControlCharacters} from 'node:util'
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {DiffCommand, type DiffJson, type DiffTarget} from '../../src/core/diff-command.js'
 import {type ResourceState} from '../../src/core/diff-state.js'
@@ -44,6 +44,44 @@ async function report(targets: DiffTarget[], argv: string[] = []) {
   const lines = logs.log.mock.calls.flatMap(([text]) => stripVTControlCharacters(String(text)).split('\n'))
   return {lines, result}
 }
+
+// Outside of a comparison: `lps diff` exits 1 on drift only.
+describe('DiffCommand.catch', () => {
+  afterEach(() => {
+    process.exitCode = undefined
+  })
+
+  // What init() throws on a loopress.json that is not valid JSON.
+  const broken = () => new Error('loopress.json is not valid JSON.')
+
+  it('exits 2, not the 1 of drift, on an error without an exit code', async () => {
+    const cmd = new TestReport([], fakeOclifConfig)
+
+    await expect(cmd.catch(broken())).rejects.toMatchObject({message: 'loopress.json is not valid JSON.', oclif: {exit: 2}})
+    expect(process.exitCode).toBe(2)
+  })
+
+  it('exits 2 with --json too, and prints the error', async () => {
+    const cmd = new TestReport(['--json'], fakeOclifConfig)
+    const logs = silenceLogs(cmd)
+    const logJson = vi.spyOn(cmd as unknown as {logJson: (json: unknown) => void}, 'logJson').mockReturnValue()
+
+    await cmd.catch(broken())
+
+    expect(process.exitCode).toBe(2)
+    expect(logJson.mock.calls).toMatchObject([[{error: {message: 'loopress.json is not valid JSON.'}}]])
+    expect(logs.log).not.toHaveBeenCalled()
+  })
+
+  it('keeps the exit code an error carries', async () => {
+    const cmd = new TestReport([], fakeOclifConfig)
+
+    const error = Object.assign(new Error('x'), {oclif: {exit: 130}})
+
+    await expect(cmd.catch(error)).rejects.toMatchObject({oclif: {exit: 130}})
+    expect(process.exitCode).toBe(130)
+  })
+})
 
 describe('DiffCommand.report', () => {
   afterEach(() => {

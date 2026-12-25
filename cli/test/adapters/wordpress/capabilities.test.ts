@@ -153,15 +153,15 @@ describe('missingIntegration', () => {
 describe('integrationFix', () => {
   const snippets = {plugins: ['code-snippets', 'insert-headers-and-footers'], reason: 'no supported snippet plugin is active'}
 
-  it('asks to declare the plugin in loopress.json', () => {
+  it('gives the commands that add the plugin', () => {
     expect(integrationFix(snippets, [])).toBe(
-      'Declare code-snippets (or insert-headers-and-footers) ("code-snippets" in loopress.json plugins), then activate it: "code-snippets": {"active": true, ...} in loopress.json, then `lps plugin push`',
+      'Add code-snippets (or insert-headers-and-footers) to the project: `lps plugin add code-snippets`, then `lps plugin push`',
     )
   })
 
   it('asks to activate a plugin the project already declares', () => {
     expect(integrationFix(snippets, ['insert-headers-and-footers'])).toBe(
-      'The project declares insert-headers-and-footers, activate it: "insert-headers-and-footers": {"active": true, ...} in loopress.json, then `lps plugin push`',
+      'The project declares insert-headers-and-footers: remove its "active": false from loopress.json if it has one, then run `lps plugin push`',
     )
   })
 
@@ -265,10 +265,10 @@ describe('capabilities, exact outputs', () => {
   })
 
   it('words the fix for a missing integration', () => {
-    expect(integrationFix({plugins: ['a', 'b'], reason: 'r'}, [])).toBe('Declare a (or b) ("a" in loopress.json plugins), then activate it: "a": {"active": true, ...} in loopress.json, then `lps plugin push`')
-    expect(integrationFix({plugins: ['a', 'b', 'c'], reason: 'r'}, [])).toBe('Declare a (or b, c) ("a" in loopress.json plugins), then activate it: "a": {"active": true, ...} in loopress.json, then `lps plugin push`')
-    expect(integrationFix({plugins: ['a'], reason: 'r'}, [])).toBe('Declare a ("a" in loopress.json plugins), then activate it: "a": {"active": true, ...} in loopress.json, then `lps plugin push`')
-    expect(integrationFix({plugins: ['a', 'b'], reason: 'r'}, ['b'])).toBe('The project declares b, activate it: "b": {"active": true, ...} in loopress.json, then `lps plugin push`')
+    expect(integrationFix({plugins: ['a', 'b'], reason: 'r'}, [])).toBe('Add a (or b) to the project: `lps plugin add a`, then `lps plugin push`')
+    expect(integrationFix({plugins: ['a', 'b', 'c'], reason: 'r'}, [])).toBe('Add a (or b, c) to the project: `lps plugin add a`, then `lps plugin push`')
+    expect(integrationFix({plugins: ['a'], reason: 'r'}, [])).toBe('Add a to the project: `lps plugin add a`, then `lps plugin push`')
+    expect(integrationFix({plugins: ['a', 'b'], reason: 'r'}, ['b'])).toBe('The project declares b: remove its "active": false from loopress.json if it has one, then run `lps plugin push`')
     expect(integrationFix({plugins: [], reason: 'r'}, [])).toBeUndefined()
     expect(integrationFix({reason: 'r'}, ['a'])).toBeUndefined()
     expect(integrationFix({fix: 'F', plugins: ['a'], reason: 'r'}, ['a'])).toBe('F')

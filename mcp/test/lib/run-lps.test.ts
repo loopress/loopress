@@ -140,6 +140,21 @@ describe('runLps', () => {
     expect(result).toEqual({error: {message: 'No composer.json found', name: 'Error'}, ok: false})
   })
 
+  it.each([1, 2])('reads the error envelope whatever the non-zero exit code (%i)', async (exitCode) => {
+    exits(exitCode, '{"error":{"message":"boom","name":"Error"}}')
+
+    expect(await runLps(['snippet', 'push'])).toEqual({error: {message: 'boom', name: 'Error'}, ok: false})
+  })
+
+  it('keeps what a push that stopped partway wrote, next to its error', async () => {
+    const partialPush = {failed: ['blogdescription'], restorePoint: '1732000000000', written: ['blogname']}
+    exits(2, JSON.stringify({error: {message: '1 option failed to push.', name: 'Error'}, partialPush}))
+
+    const result = await runLps(['option', 'push'])
+
+    expect(result).toEqual({error: {message: '1 option failed to push.', name: 'Error'}, ok: false, partialPush})
+  })
+
   it('returns the payload of a non-zero exit that is not an error envelope (e.g. diff exiting 1 on drift)', async () => {
     exits(1, '{"drift":true,"resources":{}}')
 

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Notice } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
+import { refreshBadge } from '../helpers';
 
 // What each data-sharing feature sends, written once so the question and the Settings toggle list
 // the same thing (rule 8: what is sent is listed where the admin decides). Keep each line in step
@@ -50,15 +51,14 @@ export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoi
         queryFn: () => apiFetch(`/${endpoint}/consent`),
     });
 
-    const { mutate: setEnabled, isPending } = useMutation({
+    const { mutate: setEnabled, isPending, error } = useMutation({
         mutationFn: (enabled: boolean) => apiFetch<{ enabled: boolean | null }>(`/${endpoint}/consent`, {
             method: 'PUT',
             body: JSON.stringify({ enabled }),
         }),
-        onSuccess: (consent) => {
-            queryClient.setQueryData(queryKey, consent);
-            window.dispatchEvent(new Event('loopress:notifications-changed'));
-        },
+        onSuccess: (consent) => queryClient.setQueryData(queryKey, consent),
+        onError: () => queryClient.invalidateQueries({ queryKey }),
+        onSettled: refreshBadge,
     });
 
     if (data?.enabled !== null) return null;
@@ -69,6 +69,7 @@ export function ConsentAlert({ endpoint, question, contents }: Readonly<{ endpoi
                 <p style={{ marginTop: 0 }}>
                     <strong>{question}</strong> {contents}
                 </p>
+                {error && <p role="alert" style={{ color: '#cc1818' }}>{/* translators: %s: the error message. */ sprintf(__('Could not confirm that your answer was saved: %s', 'loopress'), error.message)}</p>}
                 <ConsentButtons disabled={isPending} onAnswer={setEnabled} />
             </Notice>
         </div>

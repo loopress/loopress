@@ -15,8 +15,8 @@ export type Problem = {file: string; message: string}
 
 // A resource's part of `lps validate`: checks the files in `dir`, pushes what is wrong to
 // `problems`, returns how many files it checked. `dirOf` resolves another directory it also owns
-// (template reads the parts with the templates).
-export type ResourceValidator = (dir: string, problems: Problem[], dirOf: (kind: ResourceDirKind) => string) => Promise<number>
+// (template reads the parts with the templates). `warnings`: worth a look, but push-ready.
+export type ResourceValidator = (dir: string, problems: Problem[], dirOf: (kind: ResourceDirKind) => string, warnings?: Problem[]) => Promise<number>
 
 // The same for a resource kept in loopress.json (`localConfig`) or in root files under `cwd`.
 export type ConfigValidator = (localConfig: Record<string, unknown>, problems: Problem[], cwd: string) => Promise<number>

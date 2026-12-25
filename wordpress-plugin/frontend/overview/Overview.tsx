@@ -35,7 +35,7 @@ function ConnectCli() {
                 <p style={{ marginTop: 0, fontSize: 13 }}>
                     {__('Nothing has been pushed to this site yet. Install the Loopress CLI, then point it at this site:', 'loopress')}
                 </p>
-                <pre style={{
+                <pre dir="ltr" style={{
                     background: '#1e1e1e', color: '#d4d4d4', padding: '10px 14px', borderRadius: 4,
                     fontSize: 12, lineHeight: 1.8, margin: 0, whiteSpace: 'pre-wrap',
                 }}>

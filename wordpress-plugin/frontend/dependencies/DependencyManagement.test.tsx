@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DependencyManagement } from './DependencyManagement';
 
@@ -82,6 +83,53 @@ describe('DependencyManagement', () => {
         expect(screen.queryByLabelText(/search a composer package/i)).toBeNull();
         expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
         expect(screen.getByText('guzzlehttp/guzzle')).toBeInTheDocument();
+    });
+
+    describe('installing a package', () => {
+        beforeEach(() => {
+            vi.stubGlobal('fetch', vi.fn(async () => Response.json({ results: [{ name: 'acme/tool', description: '' }] })));
+        });
+
+        afterEach(() => {
+            vi.unstubAllGlobals();
+        });
+
+        async function installTool(install: () => Promise<unknown>) {
+            apiFetchMock.mockImplementation(async (path: string) => {
+                if (path === '/composer/require') return install();
+                if (path.startsWith('/composer/versions')) return [{ version: '1.2.0', php_compatible: true, php_constraint: '>=8.1' }];
+                if (path === '/composer/audit') return { advisories: {}, abandoned: {} };
+                if (path === '/composer/diagnostics') return { php_version: '8.2.29', platform_php: '8.2.29', issues: [] };
+                return [];
+            });
+            const user = userEvent.setup();
+            render(<DependencyManagement />, { wrapper: makeWrapper() });
+            await user.click(screen.getByLabelText(/search a composer package/i));
+            await user.paste('acme');
+            await user.click(await screen.findByRole('button', { name: 'acme/tool' }));
+            await user.click(await screen.findByRole('button', { name: 'Install 1.2.0' }));
+        }
+
+        const requestsTo = (endpoint: string) => apiFetchMock.mock.calls.filter(([path]) => path === endpoint);
+
+        test('sends the chosen version, then checks the advisories again', async () => {
+            await installTool(async () => ({ message: 'Installed.' }));
+
+            const notice = await screen.findByText('acme/tool v1.2.0 installed successfully.');
+            expect(notice).toHaveAttribute('data-status', 'success');
+            expect(requestsTo('/composer/require')).toEqual([
+                ['/composer/require', { method: 'POST', body: JSON.stringify({ package: 'acme/tool', version: '1.2.0' }) }],
+            ]);
+            await waitFor(() => expect(requestsTo('/composer/audit')).toHaveLength(2));
+        });
+
+        test('shows a failed install as a failure', async () => {
+            await installTool(async () => {
+                throw new Error('disk full');
+            });
+
+            expect(await screen.findByText('Failed to install acme/tool v1.2.0: disk full')).toHaveAttribute('data-status', 'error');
+        });
     });
 
     // What AdminPageModule prints on a production site: the data as JSON, booleans kept.

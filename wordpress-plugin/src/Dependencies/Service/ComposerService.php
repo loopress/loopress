@@ -354,6 +354,15 @@ class ComposerService
 
         $this->ensureInitialized();
 
+        return $this->composerRunner->exclusively(fn (): array => $this->syncLocked($intent, $clientLock, $force));
+    }
+
+    /**
+     * @param array{libraries?: array<string, string>, librariesDev?: array<string, string>, plugins?: array<string, string>, themes?: array<string, string>} $intent
+     * @return array{message: string, output: string, composerJson: string, composerLock: ?string, removed: list<string>, lockDrift: list<array{name: string, from: ?string, to: ?string}>}
+     */
+    private function syncLocked(array $intent, ?string $clientLock, bool $force): array
+    {
         $previousJson = $this->environment->readComposerJson();
         $previousLock = $this->environment->readComposerLock();
 

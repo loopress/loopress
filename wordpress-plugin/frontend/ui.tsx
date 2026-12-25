@@ -26,7 +26,7 @@ export function Pill({ tone = 'neutral', title, children }: Readonly<{
             title={title}
             style={{
                 ...PILL_TONES[tone],
-                marginLeft: 8, fontSize: 11, fontWeight: 600, fontFamily: 'inherit',
+                marginInlineStart: 8, fontSize: 11, fontWeight: 600, fontFamily: 'inherit',
                 borderRadius: 12, padding: '2px 8px', whiteSpace: 'nowrap',
             }}
         >
@@ -140,9 +140,10 @@ export function Table({ columns, children }: Readonly<{ columns: string[]; child
         <div className="lp-table-scroll">
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
-                <tr style={{ borderBottom: '1px solid #dcdcde', textAlign: 'left', color: MUTED }}>
+                <tr style={{ borderBottom: '1px solid #dcdcde', color: MUTED }}>
                     {columns.map((column) => (
-                        <th key={column} style={{ padding: '6px 8px', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600 }}>{column}</th>
+                        // On the cell: a `start` inherited from the row leaves the browser's own centered headers.
+                        <th key={column} style={{ textAlign: 'start', padding: '6px 8px', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600 }}>{column}</th>
                     ))}
                 </tr>
             </thead>
@@ -193,7 +194,7 @@ export function CopyButton({ text, label = __('Copy', 'loopress') }: Readonly<{ 
         >
             {label}
         </Button>
-        <span role="status" aria-live="polite" style={{ marginLeft: 6, fontSize: 12 }}>{ANNOUNCE[status]}</span>
+        <span role="status" aria-live="polite" style={{ marginInlineStart: 6, fontSize: 12 }}>{ANNOUNCE[status]}</span>
         </>
     );
 }
@@ -234,7 +235,7 @@ export function SourceDrawer({ title, content }: Readonly<{ title: string; conte
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
                         <CopyButton label={__('Copy source', 'loopress')} text={content} />
                     </div>
-                    <pre style={{
+                    <pre dir="ltr" style={{
                         flex: 1, background: '#1e1e1e', color: '#d4d4d4', padding: '10px 14px', borderRadius: 4,
                         overflow: 'auto', fontSize: 12, margin: 0,
                     }}>

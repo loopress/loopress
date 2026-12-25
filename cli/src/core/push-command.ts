@@ -245,7 +245,7 @@ export abstract class PushCommand extends LoopressCommand {
       try {
         const local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
         this.previewStates = {local, remote}
-        this.previewChanges = planPush({local, overwrite: this.overwrite, remote, writes}).changes
+        this.previewChanges = planPush({local, overwrite: this.overwrite, remote, writes}).changes.map((change) => this.previewChange(change))
       } catch (error) {
         // The push reports the unreadable files itself, but an empty `changes` must not read as
         // "nothing changes".
@@ -295,7 +295,7 @@ export abstract class PushCommand extends LoopressCommand {
     try {
       const local = matchSite(provider, await provider.local(dir, () => {/* no progress output */}, this.wp), remote)
       this.previewStates = {local, remote}
-      this.previewChanges = planPush({local, overwrite: this.overwrite, remote, writes}).changes
+      this.previewChanges = planPush({local, overwrite: this.overwrite, remote, writes}).changes.map((change) => this.previewChange(change))
     } catch {
       this.previewChanges = []
     }
@@ -357,6 +357,12 @@ export abstract class PushCommand extends LoopressCommand {
   override async init(): Promise<void> {
     await super.init()
     await this.guardProductionPush()
+  }
+
+  // What the push does to one item, as planned from the states, for a resource whose state doesn't tell a creation from a
+  // change (Global Styles).
+  protected previewChange(change: PushChange): PushChange {
+    return change
   }
 
   // A dry run used to stay local, so it announced "pushed" for a resource the site would refuse
@@ -793,6 +799,8 @@ export abstract class PushCommand extends LoopressCommand {
       await this.guardFromPushLog(provider, dir, remote, {prunes, writes})
       return
     }
+
+    expected = provider.matchBaseline?.(expected, remote) ?? expected
 
     // Unreadable files are skipped with a warning, so a failure here is the site's (ACF's
     // normalize route): the check can't run, and a push must not go on unchecked.

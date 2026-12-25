@@ -23,8 +23,11 @@ class ContentServiceTest extends BrainMonkeyTestCase
         $GLOBALS['wpdb']    = $this->wpdb;
         $this->service      = new ContentService();
 
-        Functions\when('get_post_types')->justReturn(['post' => 'post', 'page' => 'page']);
-        Functions\when('get_taxonomies')->justReturn(['category' => 'category']);
+        // Like WordPress: every registered name unless the caller asks for the public ones.
+        Functions\when('get_post_types')->alias(static fn(array $args = []): array => ['post' => 'post', 'page' => 'page']
+            + (($args['public'] ?? null) === true ? [] : ['nav_menu_item' => 'nav_menu_item', 'wp_global_styles' => 'wp_global_styles']));
+        Functions\when('get_taxonomies')->alias(static fn(array $args = []): array => ['category' => 'category']
+            + (($args['public'] ?? null) === true ? [] : ['nav_menu' => 'nav_menu']));
         Functions\when('home_url')->justReturn('https://local.test');
         Functions\when('wp_get_upload_dir')->justReturn(['baseurl' => 'https://local.test/wp-content/uploads']);
         Functions\when('wp_get_environment_type')->justReturn('local');
@@ -149,6 +152,24 @@ class ContentServiceTest extends BrainMonkeyTestCase
         $this->assertStringContainsString('DELETE FROM wp_posts WHERE ID IN (1,2)', $deletes);
         $this->assertStringContainsString('DELETE FROM wp_postmeta WHERE post_id IN (1,2)', $deletes);
         $this->assertStringContainsString('DELETE FROM wp_terms WHERE term_id IN (5)', $deletes);
+    }
+
+    public function test_reset_leaves_what_is_not_public_content_alone(): void
+    {
+        $this->wpdb->columns = [['1'], ['5']];
+
+        $this->service->reset('https://prod.test', 'https://prod.test/up');
+
+        $this->assertStringContainsString("post_type IN ('post','page')", $this->wpdb->queries[0]);
+        $this->assertStringContainsString("taxonomy IN ('category')", implode("\n", $this->wpdb->queries));
+        $this->assertStringNotContainsString('nav_menu', implode("\n", $this->wpdb->queries));
+    }
+
+    public function test_export_posts_leaves_out_the_trash_and_the_automatic_drafts(): void
+    {
+        $this->service->exportPosts(0, 10);
+
+        $this->assertStringContainsString("post_status NOT IN ('auto-draft', 'trash')", $this->wpdb->queries[0]);
     }
 
     public function test_reset_takes_the_source_logo_and_icon_and_clears_a_logo_the_source_has_not(): void

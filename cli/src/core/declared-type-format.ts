@@ -10,8 +10,7 @@ import {CPT, META, PATTERN, ROLE, TAXONOMY} from '../resources/declared-type/des
 // (`lps taxonomy`, taxonomies/), post meta keys (`lps meta`, meta/) and roles (`lps role`, roles/)
 // as JSON, block patterns (`lps pattern`, patterns/) as HTML. A JSON file is the plain arguments
 // of its `register_*()` call, named after the slug, never repeated inside. Mirrors
-// the plugin's AbstractDeclaredTypeService and its subclasses, which stay the authority (they also
-// refuse reserved slugs).
+// the plugin's AbstractDeclaredTypeService and its subclasses, which stay the authority.
 export type DeclaredTypeSpec = {
   // Arguments WordPress uses as arrays without checking first (a fatal error on every request
   // otherwise), with the other values each accepts.
@@ -39,6 +38,9 @@ export type DeclaredTypeSpec = {
   registeredEndpoint: string
   // What `register_*()` the file feeds, for messages.
   registerFunction: string
+  // Slugs WordPress keeps for itself, with any `wp_` one: a copy of the plugin's reservedSlugs(),
+  // compared with it by a test.
+  reservedSlugs: string[]
   slugMaxLength: number
   // Arguments that make WordPress create terms (content), which Loopress doesn't sync.
   termArgs: string[]
@@ -57,6 +59,10 @@ export const CPT_SPEC: DeclaredTypeSpec = {
   plural: 'post types',
   registeredEndpoint: 'loopress/v1/registered-post-types',
   registerFunction: 'register_post_type()',
+  reservedSlugs: [
+    'post', 'page', 'attachment', 'revision', 'nav_menu_item', 'custom_css', 'customize_changeset',
+    'oembed_cache', 'user_request', 'action', 'author', 'order', 'theme',
+  ],
   slugMaxLength: 20,
   termArgs: [],
   title: 'Post types',
@@ -75,6 +81,12 @@ export const TAXONOMY_SPEC: DeclaredTypeSpec = {
   plural: 'taxonomies',
   registeredEndpoint: 'loopress/v1/registered-taxonomies',
   registerFunction: 'register_taxonomy()',
+  reservedSlugs: [
+    'category', 'post_tag', 'nav_menu', 'link_category', 'post_format',
+    'attachment', 'author', 'cat', 'day', 'feed', 'hour', 'm', 'minute', 'monthnum', 'name', 'order',
+    'orderby', 'p', 'page', 'paged', 'post', 'post_type', 's', 'search', 'second', 'status', 'tag',
+    'taxonomy', 'term', 'theme', 'type', 'w', 'year',
+  ],
   slugMaxLength: 32,
   // register_taxonomy() creates the default term when it doesn't exist yet.
   termArgs: ['default_term'],
@@ -144,6 +156,7 @@ export const META_SPEC: DeclaredTypeSpec = {
   plural: 'post meta',
   registeredEndpoint: 'loopress/v1/registered-post-meta',
   registerFunction: 'register_post_meta()',
+  reservedSlugs: [],
   slugMaxLength: 20,
   termArgs: [],
   title: 'Post meta',
@@ -187,6 +200,8 @@ export const ROLE_SPEC: DeclaredTypeSpec = {
   plural: 'roles',
   registeredEndpoint: 'loopress/v1/registered-roles',
   registerFunction: 'add_role()',
+  // A built-in role takes `grant`, which checkRoleArgs() checks.
+  reservedSlugs: [],
   slugMaxLength: 50,
   termArgs: [],
   title: 'Roles',
@@ -259,6 +274,7 @@ export const PATTERN_SPEC: DeclaredTypeSpec = {
   plural: 'patterns',
   registeredEndpoint: 'loopress/v1/registered-patterns',
   registerFunction: 'register_block_pattern()',
+  reservedSlugs: [],
   slugMaxLength: 100,
   termArgs: [],
   title: 'Patterns',
@@ -318,6 +334,10 @@ export function declaredFileChecker(spec: DeclaredTypeSpec): (raw: string, fileP
     const slug = basename(filePath, fileExtension(spec))
     if (!/^[a-z0-9_-]+$/u.test(slug) || slug.length > spec.slugMaxLength) {
       throw new Error(`"${slug}" is not a valid ${spec.noun} slug: 1 to ${spec.slugMaxLength} lowercase letters, digits, "_" or "-"`)
+    }
+
+    if (spec.reservedSlugs.includes(slug) || slug.startsWith('wp_')) {
+      throw new Error(`the ${spec.noun} slug "${slug}" is reserved by WordPress: rename the file`)
     }
 
     const {args} = parseDeclaredFile(spec, filePath, raw)

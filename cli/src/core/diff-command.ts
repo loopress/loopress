@@ -94,6 +94,13 @@ export abstract class DiffCommand extends LoopressCommand {
 
   static override honorsExclude = true
 
+  // An error with no exit code of its own (a broken loopress.json) would end with oclif's default,
+  // 1, which means drift here: nothing was compared, so it is 2.
+  override async catch(err: Error & {exitCode?: number; oclif?: {exit?: number}}): Promise<unknown> {
+    if (err.oclif?.exit === undefined && err.exitCode === undefined) err.oclif = {...err.oclif, exit: 2}
+    return super.catch(err)
+  }
+
   protected composerTarget(sides: DiffSides): DiffTarget {
     // resolve(), not join(): an absolute `rootDir` in loopress.json must stay absolute rather
     // than being prefixed with the cwd, so Composer is read from the same place as the

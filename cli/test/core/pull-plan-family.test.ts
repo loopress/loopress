@@ -29,6 +29,14 @@ import {notFoundError} from '../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
+// No terminal by default: only the test of a declined removal answers a prompt.
+const terminal = vi.hoisted(() => ({confirm: vi.fn(), interactive: false}))
+vi.mock('@inquirer/prompts', () => ({confirm: terminal.confirm}))
+vi.mock('../../src/adapters/prompts/interactive.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  isInteractive: () => terminal.interactive,
+}))
+
 vi.mock('listr2', async () => {
   const {createListrMock} = await import('../helpers/listr.js')
   return createListrMock()
@@ -134,6 +142,23 @@ describe.each(Object.entries(FAMILY))('%s pull through the pull plan', (_name, C
 
     await expect(pull()).resolves.not.toThrow()
     expect(readFileSync(notes, 'utf8')).toBe('mine\n')
+  })
+
+  it('asks again at the next pull about a file whose removal was declined', async () => {
+    const files = filesUnder(dir).filter((file) => !file.endsWith('menu-locations.json'))
+    site = []
+    terminal.interactive = true
+    try {
+      terminal.confirm.mockResolvedValue(false)
+      await pull()
+      for (const file of files) expect(existsSync(file)).toBe(true)
+
+      terminal.confirm.mockResolvedValue(true)
+      await pull()
+      for (const file of files) expect(existsSync(file)).toBe(false)
+    } finally {
+      terminal.interactive = false
+    }
   })
 
   it('keeps an uncommitted orphan and goes on', async () => {

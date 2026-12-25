@@ -5,9 +5,13 @@ import {LoopressCommand} from '../../core/base.js'
 import {diffPlugins, lockedWpackagistSlugs, parseInstalledPlugins} from '../../resources/dependencies/plugins.js'
 
 type StatusResult = {
+  // Installed outside Loopress.
+  collisions?: string[]
   drift: boolean
   inactive: string[]
   missing: string[]
+  // Managed by Loopress but dropped from loopress.json.
+  removed?: string[]
   status: 'clean' | 'drift'
   // Recorded as inactive in loopress.json but active on the site.
   unexpectedlyActive?: string[]
@@ -64,14 +68,18 @@ export default class Status extends LoopressCommand {
       this.log(`Managed by Loopress but dropped from loopress.json: ${diff.toRemove.join(', ')}`)
     if (untrackedActive.length > 0) this.log(`Active but untracked: ${untrackedActive.join(', ')}`)
 
-    if (drift) this.exit(1)
+    // exit() throws before oclif prints the --json result, which a CI or an agent reading it needs most here.
+    if (drift) {
+      if (this.jsonEnabled()) process.exitCode = 1
+      else this.exit(1)
+    }
 
     return {
+      ...(drift && {collisions, removed: diff.toRemove}),
       drift,
       inactive,
       missing,
-      // Drift exits with code 1 above, so only the untracked-active report gets here.
-      status: 'clean',
+      status: drift ? 'drift' : 'clean',
       unexpectedlyActive,
       untrackedActive,
       wrongVersion,

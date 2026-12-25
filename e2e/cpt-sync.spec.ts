@@ -168,8 +168,12 @@ test('push --dry-run registers nothing', async ({projectDir, request, runCli, wp
   expect((await restGet(request, wp, `loopress/v1/post-types/${slug}`)).status()).toBe(404)
 })
 
-test('WordPress refuses a reserved slug, and the push fails naming it', async ({projectDir, runCli}) => {
+test('WordPress refuses a reserved slug, and the push fails naming it, which lps validate also flags offline', async ({projectDir, runCli}) => {
   writeCpt(projectDir, 'attachment', cptArgs('E2E Reserved'))
+
+  const validate = await runCli(['validate'])
+  expect(validate.exitCode).toBe(1)
+  expect(output(validate)).toContain('the post type slug "attachment" is reserved by WordPress')
 
   const push = await runCli(['cpt', 'push'])
 

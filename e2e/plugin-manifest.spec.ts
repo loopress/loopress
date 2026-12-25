@@ -74,6 +74,11 @@ test.describe('lps plugin status', () => {
     expect(status.exitCode).toBe(1)
     expect(status.stdout).toContain('Not installed: e2e-not-a-real-plugin')
     expect(status.stdout).toContain('Installed outside Loopress (run `plugin push --force`): advanced-custom-fields')
+
+    // A script or an agent reads the same report, not only the exit code.
+    const json = await runCli(['plugin', 'status', '--json'])
+    expect(json.exitCode).toBe(1)
+    expect(JSON.parse(json.stdout)).toMatchObject({collisions: ['advanced-custom-fields'], drift: true, missing: ['e2e-not-a-real-plugin'], status: 'drift'})
   })
 
   test('a composer.json of libraries does not change what plugin status reads', async ({projectDir, runCli}) => {
@@ -164,19 +169,18 @@ test.describe('lps plugin audit', () => {
   })
 
   // #335: api.wordpress.org returns `last_updated` as "2015-03-04 10:00am GMT", a form
-  // Date.parse() can't read. Hello Dolly hasn't been updated in years, so the audit must say so.
+  // Date.parse() can't read. Limit Login Attempts has not been updated since 2023: if it ever is,
+  // this test fails and needs another plugin, a skip would hide it.
   test('flags a plugin not updated in years as possibly abandoned', async ({projectDir, request, runCli}) => {
-    const info = await request.get('https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request[slug]=hello-dolly')
-    const {last_updated: lastUpdated} = (await info.json()) as {last_updated: string}
-    // The form parseWordPressDate() in audit.ts expects; checked even when the age check below skips.
+    const info = await request.get('https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request[slug]=limit-login-attempts')
+    const {last_updated: lastUpdated, version} = (await info.json()) as {last_updated: string; version: string}
+    // The form parseWordPressDate() in audit.ts expects.
     expect(lastUpdated).toMatch(/^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}(am|pm) GMT$/)
-    const ageInYears = (Date.now() - Date.parse(lastUpdated.slice(0, 10))) / (365 * 24 * 3600 * 1000)
-    test.skip(ageInYears <= 2.1, `hello-dolly was updated on ${lastUpdated}, too recently for this check`)
 
-    setPlugins(projectDir, {'hello-dolly': '1.7.2'})
+    setPlugins(projectDir, {'limit-login-attempts': version})
     const audit = await runCli(['plugin', 'audit'])
 
-    expect(audit.stdout, output(audit)).toContain(`· hello-dolly: last updated ${lastUpdated.slice(0, 10)} (possibly abandoned)`)
+    expect(audit.stdout, output(audit)).toContain(`· limit-login-attempts: last updated ${lastUpdated.slice(0, 10)} (possibly abandoned)`)
   })
 })
 
