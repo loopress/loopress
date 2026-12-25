@@ -7,6 +7,7 @@ namespace Loopress\Tests\Unit\Blocks;
 use Brain\Monkey\Functions;
 use Loopress\Blocks\BlockFilesController;
 use Loopress\Blocks\BlocksDirectory;
+use Loopress\Shared\Narrow;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
@@ -73,12 +74,14 @@ class BlockFilesControllerTest extends BrainMonkeyTestCase
         $this->push(['slug' => 'hero', 'files' => ['block.json' => self::BLOCK_JSON, 'render.php' => '<p>hi</p>']]);
         $revision = $this->directory->renderRevision('hero');
         $this->options[BlocksDirectory::LOAD_ERRORS_OPTION]    = ['hero' => 'bad block.json'];
-        $this->options[BlocksDirectory::RUNTIME_ERRORS_OPTION] = ['hero' => ['revision' => $revision, 'message' => 'Undefined variable', 'at' => 0]];
+        $this->options[BlocksDirectory::RUNTIME_ERRORS_OPTION] = ['hero' => ['revision' => $revision, 'message' => 'Undefined variable', 'at' => 86400]];
 
-        $listed = $this->controller->list_blocks()->data;
+        $response = $this->controller->list_blocks();
+        $listed   = $response->data;
+        $this->assertSame(200, $response->status);
 
         $this->assertSame('bad block.json', self::at($listed, 0, 'error'));
-        $this->assertSame(['message' => 'Undefined variable', 'at' => '1970-01-01T00:00:00+00:00'], self::at($listed, 0, 'runtimeError'));
+        $this->assertSame(['message' => 'Undefined variable', 'at' => '1970-01-02T00:00:00+00:00'], self::at($listed, 0, 'runtimeError'));
 
         // Pushing a fixed render.php makes the stored error stale: it is not reported anymore.
         $this->push(['slug' => 'hero', 'files' => ['block.json' => self::BLOCK_JSON, 'render.php' => '<p>fixed</p>']]);
@@ -131,5 +134,49 @@ class BlockFilesControllerTest extends BrainMonkeyTestCase
 
         $this->assertSame(404, $this->controller->delete_block(RestRequest::with(['slug' => 'hero']))->status);
         $this->assertSame(400, $this->controller->delete_block(RestRequest::with(['slug' => '../etc']))->status);
+    }
+
+    public function test_a_refusal_names_the_exact_problem(): void
+    {
+        $refusal = fn(string $render, string $file = 'render.php'): mixed => self::at(
+            $this->push(['slug' => 'hero', 'files' => ['block.json' => self::BLOCK_JSON, 'render.php' => '', $file => $render]])->data,
+            'error',
+        );
+
+        $this->assertStringEndsWith(
+            'unsupported file "evil.php", a block folder holds only ' . implode(', ', BlocksDirectory::FILES) . '.',
+            Narrow::string($refusal('x', 'evil.php')),
+        );
+        $this->assertStringEndsWith(
+            'render.php: PHP Parse error: syntax error, unexpected token ";" on line 3',
+            Narrow::string($refusal("<?php\n\n\$a = ;")),
+        );
+        $this->assertSame(
+            ['error' => 'Invalid block slug'],
+            $this->controller->delete_block(RestRequest::with(['slug' => '../etc']))->data,
+        );
+    }
+
+    public function test_a_file_at_the_size_limit_is_accepted_and_one_byte_more_is_not(): void
+    {
+        $limit = BlocksDirectory::maxFileBytes();
+        $files = static fn(int $bytes): array => ['block.json' => self::BLOCK_JSON, 'render.php' => str_repeat('x', $bytes)];
+
+        $this->assertSame(200, $this->push(['slug' => 'hero', 'files' => $files($limit)])->status);
+
+        $refused = $this->push(['slug' => 'hero', 'files' => $files($limit + 1)]);
+        $this->assertSame(400, $refused->status);
+        $this->assertStringContainsString("render.php is over the {$limit} byte limit.", self::stringAt($refused->data, 'error'));
+    }
+
+    // "function" with no name after it is a closure, whatever stands between it and its "(".
+    public function test_only_a_named_function_is_refused(): void
+    {
+        $push = fn(string $render): int => $this->push(['slug' => 'hero', 'files' => ['block.json' => self::BLOCK_JSON, 'render.php' => $render]])->status;
+
+        $this->assertSame(200, $push('<?php $f = function /* no name */ () { return 1; }; $g = function &() { static $x; return $x; }; echo $f();'));
+        $this->assertSame(200, $push('<?php $f = function(int $x) { return $x; }; echo $f(1);'));
+        $this->assertSame(400, $push('<?php function /* named */ helper() { return 1; }'));
+        $this->assertSame(200, $push('<?php echo implode(",", array_map(static function($x) { return $x; }, [1]));'));
     }
 }
