@@ -6,6 +6,9 @@ import {stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
+const rotate = vi.hoisted(() => vi.fn())
+vi.mock('../../src/adapters/wordpress/rotate-app-password.js', async (original) => ({...(await original<Record<string, unknown>>()), rotateAppPassword: rotate}))
+
 class TestLogs extends Logs {
   setup(siteConfig: EnvironmentConfig) {
     this.siteConfig = siteConfig
@@ -42,6 +45,17 @@ describe('logs', () => {
     expect(logs.log).toHaveBeenCalledWith(`${stamp(60)} recent red`)
   })
 
+  it('rotates no application password, as it only reads', async () => {
+    const {cmd} = make([], answer())
+
+    vi.stubEnv('CI', '')
+    cmd.setup(makeEnv('local', 'http://localhost', 'user:pass', '2020-01-01T00:00:00.000Z'))
+    await (cmd as unknown as {maybeAutoRotate: () => Promise<void>}).maybeAutoRotate()
+
+    expect(rotate).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
+  })
+
   it('reads since the last push recorded on the site', async () => {
     const pushed = new Date((now - 600) * 1000).toISOString()
     const {cmd} = make(['--since', 'push'], answer(), {entries: [{at: pushed}]})
@@ -75,7 +89,7 @@ describe('logs', () => {
   })
 
   it('reads debug.log under the php source when both are one file', async () => {
-    const {cmd} = make(['--source', 'debug'], answer({sources: [{id: 'php', path: '/wp-content/debug.log', size: 1}]}))
+    const {cmd} = make(['--source', 'debug'], answer({debugLogSource: 'php', sources: [{id: 'php', path: '/var/log/site-errors.log', size: 1}]}))
 
     expect((await cmd.run()).lines).toHaveLength(2)
   })

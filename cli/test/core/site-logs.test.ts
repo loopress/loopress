@@ -20,6 +20,10 @@ describe('site logs', () => {
     expect(lineDate('#0 routes/catalog.php(3)')).toBeUndefined()
   })
 
+  it('dates a PHP line just before the clocks change', () => {
+    expect(lineDate('[29-Mar-2026 01:30:00 Europe/Paris] x')).toBe(Date.parse('2026-03-29T00:30:00Z'))
+  })
+
   it('keeps a stack trace with its dated line, for since and grep', () => {
     expect(selectLines(lines, {limit: 100, since: at}).lines).toEqual(lines.slice(1))
     expect(selectLines(lines, {grep: 'CATALOG', limit: 100}).lines).toEqual(lines.slice(1, 4))

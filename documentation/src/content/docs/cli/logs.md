@@ -3,7 +3,7 @@ title: lps logs
 description: Read the end of the site's PHP log files from the terminal, or give them to an AI agent.
 ---
 
-`lps logs` prints the end of the PHP log of a site, the same lines as the Logs tab of the plugin. It only sends `GET` requests, and it needs no SSH, Loopress account or token. It needs [Loopress Full](/loopress-light/), and the Application Password's user must be an administrator (a network administrator on a multisite).
+`lps logs` prints the end of the PHP log of a site, the same lines as the Logs tab of the plugin. It only sends `GET` requests, and it needs no SSH, Loopress account or token. It needs [Loopress Full](/wordpress-plugin/), and the Application Password's user must be an administrator (a network administrator on a multisite).
 
 ```bash
 lps logs
@@ -17,7 +17,7 @@ lps logs --source debug --lines 500 --env staging
 | Option | What it does |
 |--------|--------------|
 | `--source` | `php` (default), `debug` (`wp-content/debug.log`, when it is another file), `profile` or `sample` (the request profiling logs) |
-| `--since` | A duration (`30s`, `10m`, `2h`, `7d`) counted from the site's clock, a date (`2026-01-31`, `2026-01-31T14:00:00+01:00`, UTC without an offset), or `push` for the last push recorded on the site |
+| `--since` | A duration (`30s`, `10m`, `2h`, `7d`) counted from the site's clock, a date (`2026-01-31`, `2026-01-31T14:00:00+01:00`, UTC without an offset), or `push` for the last push recorded on the site (from when it ended: lines logged while it ran can be older, use a duration to see them) |
 | `--grep` | Keeps the entries holding this text, case ignored |
 | `--lines` | Lines shown at most, the last ones (default 100) |
 | `--json` | Returns `lines`, `notes`, `source`, `sources`, `since` and `environment` |

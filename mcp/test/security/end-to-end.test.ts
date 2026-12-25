@@ -268,6 +268,11 @@ describe('what a tool cannot read is refused, never ignored', {timeout: 60_000},
     expect(requests).toEqual([])
   })
 
+  it('takes a searched text that starts with a dash', async () => {
+    const {text} = await call('logs', {grep: '-failed'})
+    expect(text).not.toContain('must not start with')
+  })
+
   it('a diff that could not read the site is an error, not "no drift"', async () => {
     await mkdir(join(project, 'acf', 'field-groups'))
     await writeFile(join(project, 'acf', 'field-groups', 'group_new.json'), JSON.stringify({key: 'group_new', title: 'New'}))

@@ -30,7 +30,9 @@ function phpDate(line: string): number | undefined {
   if (index === -1) return undefined
   const [hour = 0, minute = 0, second = 0] = time.split(':').map(Number)
   const utc = Date.UTC(Number(year), index, Number(day), hour, minute, second)
-  return zone === 'UTC' ? utc : utc - zoneOffset(utc, zone)
+  if (zone === 'UTC') return utc
+  // The offset at the instant first guessed, not at `utc`: the clocks can change in between.
+  return utc - zoneOffset(utc - zoneOffset(utc, zone), zone)
 }
 
 export function lineDate(line: string): number | undefined {

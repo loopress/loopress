@@ -10,6 +10,8 @@ import {stripTerminalControls} from '../utils/strip-terminal-controls.js'
 const SOURCES = ['php', 'debug', 'profile', 'sample'] as const
 
 type LogsResponse = {
+  // The source listing wp-content/debug.log, whatever path the site reaches that file by.
+  debugLogSource?: null | string
   lines: string[]
   // The site's clock, in seconds.
   now: number
@@ -32,10 +34,10 @@ const TAIL_BYTES = 512 * 1024
 
 // Without a PHP log the plugin answers with whatever it has, the profile log for one: its silence
 // about errors would mean nothing. It lists a file once: with WP_DEBUG_LOG on, debug.log is `php`.
-function isWanted(source: string, asked: string | undefined, {sources}: LogsResponse): boolean {
+function isWanted(source: string, asked: string | undefined, {debugLogSource}: LogsResponse): boolean {
   if (source === asked) return true
   if (asked === undefined) return source === 'php' || source === 'debug'
-  return asked === 'debug' && source === 'php' && sources.some(({id, path}) => id === 'php' && path.endsWith('/debug.log'))
+  return asked === 'debug' && source === debugLogSource
 }
 
 function noLogNote(environment: string, asked: string | undefined, sources: string[]): string {
@@ -81,6 +83,11 @@ export default class Logs extends LoopressCommand {
     lines: Flags.integer({default: 100, description: 'Lines to show at most, the last ones', min: 1}),
     since: Flags.string({description: 'Only entries since a duration (10m, 2h, 7d), a date (UTC without an offset) or "push", the last push recorded on the site'}),
     source: Flags.string({description: 'Log to read (default: the PHP log)', options: [...SOURCES]}),
+  }
+
+  // A rotation revokes and creates a password: this command only reads.
+  protected override async maybeAutoRotate(): Promise<void> {
+    // Nothing to do.
   }
 
   async run(): Promise<LogsResult> {

@@ -207,6 +207,27 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         self::assertFalse($allowed());
     }
 
+    // With debug.log a link to the PHP log, the file is listed once, under `php`.
+    public function testTheAnswerSaysWhichSourceHoldsTheDebugLog(): void
+    {
+        Functions\when('wp_upload_dir')->justReturn(['basedir' => sys_get_temp_dir()]);
+        if (!is_dir(WP_CONTENT_DIR)) {
+            mkdir(WP_CONTENT_DIR);
+        }
+        $debug = WP_CONTENT_DIR . '/debug.log';
+        symlink($this->file, $debug);
+        $previous = (string) ini_set('error_log', $this->file); // phpcs:ignore WordPress.PHP.IniSet.Risky -- the PHP log is what error_log points at, restored right after
+
+        try {
+            $data = (array) (new LogsController())->read(self::createStub(\WP_REST_Request::class))->get_data();
+        } finally {
+            ini_set('error_log', $previous); // phpcs:ignore WordPress.PHP.IniSet.Risky -- the PHP log is what error_log points at, restored right after
+            unlink($debug);
+        }
+
+        self::assertSame('php', $data['debugLogSource'] ?? null);
+    }
+
     // `lps logs --since 10m` counts from the site's clock.
     public function testTheAnswerCarriesTheClockOfTheSite(): void
     {
