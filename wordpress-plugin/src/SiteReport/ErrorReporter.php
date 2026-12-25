@@ -253,11 +253,12 @@ final readonly class ErrorReporter
         $open  = array_pop($gaps);
         $first = $open[0] ?? 0;
         // None open: turned off since an unknown hour, but not before the end of the last gap, when
-        // it was on. That gap may be this very one, closed by the cron before the option's hook ran.
+        // it was on. That gap may be this very one, closed by the cron before the option's hook ran,
+        // in this hour or just before it turned: it is complete then, and this hour is measured.
         if ($open !== null && $open[1] !== null) {
             $gaps[] = $open;
             $first  = $open[1];
-            if ($first >= $end) {
+            if ($first >= $end - ErrorHours::HOUR) {
                 return;
             }
         }

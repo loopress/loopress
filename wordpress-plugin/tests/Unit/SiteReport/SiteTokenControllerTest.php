@@ -40,7 +40,12 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
         }
         Functions\when('home_url')->justReturn('https://example.com');
         Functions\when('is_multisite')->justReturn(false);
-        Functions\when('add_option')->justReturn(true);
+        Functions\when('add_option')->alias(function (string $name, mixed $value): bool {
+            $known = array_key_exists($name, $this->options);
+            $this->options[$name] ??= $value;
+
+            return !$known;
+        });
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
             $this->options[$name] = $value;
@@ -124,9 +129,15 @@ class SiteTokenControllerTest extends BrainMonkeyTestCase
                 ErrorReporter::GAPS_OPTION => [[7200, 7200]],
             ];
 
+            $before = time();
             $this->connect();
 
-            $this->assertSame($kept, isset($this->options[ErrorReporter::HOUR_OPTION]));
+            // The clone starts from its connection: the hour before it counts as sent.
+            if ($kept) {
+                $this->assertSame(3600, $this->options[ErrorReporter::HOUR_OPTION]);
+            } else {
+                $this->assertGreaterThanOrEqual($before - $before % 3600 - 3600, $this->options[ErrorReporter::HOUR_OPTION]);
+            }
             $this->assertSame($kept, isset($this->options[ErrorReporter::GAPS_OPTION]));
         }
     }

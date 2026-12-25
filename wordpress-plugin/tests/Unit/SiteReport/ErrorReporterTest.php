@@ -316,7 +316,7 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
         return array_values($gaps);
     }
 
-    public function testClosingTheSameGapTwiceKeepsTheHoursBeforeIt(): void
+    public function testClosingTheSameGapTwiceChangesNothing(): void
     {
         $this->lastSent('2026-12-24T08:00:00Z');
         $hour = time() - time() % self::HOUR;
@@ -327,11 +327,20 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
 
             ErrorReporter::thresholdChanged(RequestLog::OFF, 500);
 
-            $gaps = $this->gaps();
-            self::assertSame($gap, $gaps[0]);
-            self::assertGreaterThanOrEqual($closed, self::at($gaps, count($gaps) - 1, 1));
-            self::assertNotContains(0, array_column($gaps, 0));
+            self::assertSame([$gap], $this->gaps());
         }
+    }
+
+    public function testAnUnknownPauseStartsAtTheEndOfTheLastGap(): void
+    {
+        $this->lastSent('2026-12-24T08:00:00Z');
+        $hour = time() - time() % self::HOUR;
+        $gap  = [$hour - 6 * self::HOUR, $hour - 5 * self::HOUR];
+        $this->options[ErrorReporter::GAPS_OPTION] = [$gap];
+
+        ErrorReporter::thresholdChanged(RequestLog::OFF, 500);
+
+        self::assertSame([$gap, [$gap[1], $hour]], $this->gaps());
     }
 
     public function testNeverMovesTheLastHourSentBackwards(): void
