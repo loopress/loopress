@@ -291,7 +291,7 @@ describe('pull', () => {
     expect(fakeOclifConfig.runCommand).not.toHaveBeenCalledWith('snippet:pull', expect.anything())
     expect(result.results).toContainEqual({label: 'snippets', reason: 'no supported snippet plugin is active on staging', status: 'skipped'})
     expect(logs.log).toHaveBeenCalledWith('\n→ snippets: no supported snippet plugin is active, skipped (--skip-unsupported)')
-    expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('snippets: no supported snippet plugin is active on staging. Declare code-snippets'))
+    expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('snippets: no supported snippet plugin is active on staging. Add code-snippets'))
     vi.mocked(process.cwd).mockRestore()
     rmSync(dir, {force: true, recursive: true})
   })

@@ -284,6 +284,29 @@ describe('hook push', () => {
       expect(logs.warn).toHaveBeenCalledTimes(1)
     })
 
+    it('warns on a push and on a dry run about a hook that imports no Loopress attribute', async () => {
+      writeFileSync(join(dir, 'hello.php'), "<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {\n    #[Action('init')]\n    public function run(): void {}\n}\n")
+      const idle = expect.stringContaining('hooks/hello.php: #[Action] is not imported')
+
+      const push = make([dir])
+      expect((await push.cmd.run()).warnings).toEqual([idle])
+      expect(push.logs.warn).toHaveBeenCalledWith(idle)
+
+      const dry = make([dir])
+      ;(dry.cmd as unknown as {dryRun: boolean}).dryRun = true
+      expect((await dry.cmd.run()).warnings).toEqual([idle])
+    })
+
+    it('still warns about an idle hook file the site already holds', async () => {
+      const content = "<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {\n    #[Action('init')]\n    public function run(): void {}\n}\n"
+      writeFileSync(join(dir, 'hello.php'), content)
+      const {cmd, get, post} = make([dir])
+      get.mockResolvedValue([{content, filename: 'hello'}])
+
+      expect((await cmd.run()).warnings).toEqual([expect.stringContaining('#[Action] is not imported')])
+      expect(post).not.toHaveBeenCalled()
+    })
+
     it('sends expectedRevision end to end, computed from the remote listing read for the rollback snapshot (#234)', async () => {
       const remoteContent = '<?php\n\ndeclare(strict_types=1);\n\nfinal class OldHello {}\n'
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')

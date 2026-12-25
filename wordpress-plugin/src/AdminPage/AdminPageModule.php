@@ -36,7 +36,7 @@ final readonly class AdminPageModule implements Module
     // is reserved by the server so the badge arriving later never shifts the menu (layout shift).
     private function badgePlaceholder(): string
     {
-        return '<span class="loopress-badge is-loading" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:18px;height:18px;margin-left:6px;padding:0;border-radius:9px;background:#2271b1;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center"></span>';
+        return '<span class="loopress-badge is-loading" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:18px;height:18px;margin-inline-start:6px;padding:0;border-radius:9px;background:#2271b1;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center"></span>';
     }
 
     /** @psalm-api a WordPress filter callback: WordPress reads the return value */
@@ -85,7 +85,7 @@ final readonly class AdminPageModule implements Module
 
         $bar->add_node([
             'id'    => 'loopress',
-            'title' => '<img src="' . esc_url(LOOPRESS_PLUGIN_URL . 'assets/logo.svg') . '" alt="" style="width:16px;height:16px;margin:0 6px 0 0" />Loopress' . $this->badgePlaceholder(),
+            'title' => '<img src="' . esc_url(LOOPRESS_PLUGIN_URL . 'assets/logo.svg') . '" alt="" style="width:16px;height:16px;margin-inline-end:6px" />Loopress' . $this->badgePlaceholder(),
             'href'  => admin_url('admin.php?page=loopress'),
         ]);
 

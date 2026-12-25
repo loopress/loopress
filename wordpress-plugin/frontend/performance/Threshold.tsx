@@ -3,6 +3,7 @@ import { Notice, SelectControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import { ErrorNotice } from '../ui';
+import { errorText } from '../helpers';
 
 // locked: LOOPRESS_PROFILE is defined in wp-config.php, and wins over the option.
 type ThresholdResponse = { threshold: number | 'off'; locked: boolean };
@@ -18,7 +19,7 @@ const THRESHOLDS = [
 export function Threshold() {
     const queryClient = useQueryClient();
 
-    const { data, isError, refetch } = useQuery<ThresholdResponse>({
+    const { data, isError, error: loadError, refetch } = useQuery<ThresholdResponse>({
         queryKey: ['profile-threshold'],
         queryFn: () => apiFetch<ThresholdResponse>('/logs/threshold'),
     });
@@ -41,7 +42,7 @@ export function Threshold() {
     return (
         <div style={{ maxWidth: 640, marginBottom: 16 }}>
             {error instanceof ApiError && <Notice status="error" isDismissible={false}>{error.message}</Notice>}
-            {isError && <ErrorNotice message={__('Failed to load the request profiling threshold.', 'loopress')} onRetry={() => void refetch()} />}
+            {isError && <ErrorNotice message={errorText(loadError, __('Failed to load the request profiling threshold.', 'loopress'))} onRetry={() => void refetch()} />}
             <SelectControl
                 label={__('Log requests slower than', 'loopress')}
                 value={current}

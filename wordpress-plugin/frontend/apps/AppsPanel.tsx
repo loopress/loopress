@@ -3,7 +3,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
 import { CopyButton, Pill, ResourceSection, Row, Table } from '../ui';
-import { asList, CELL, MONO, MUTED, timeAgo } from '../helpers';
+import { asList, CELL, errorText, MONO, MUTED, timeAgo } from '../helpers';
 import type { RemoteApp } from '../types';
 import { AppsDiagnosticsBanner } from './AppsDiagnosticsBanner';
 
@@ -31,7 +31,7 @@ export function AppsPanel() {
             query={query}
             onRetry={() => void query.refetch()}
             isEmpty={apps.length === 0}
-            errorText={__('Failed to load apps.', 'loopress')}
+            errorText={errorText(query.error, __('Failed to load apps.', 'loopress'))}
             empty={createInterpolateElement(__('No apps pushed yet. Push a built bundle with <code>lps app push</code>.', 'loopress'), { code: <code /> })}
         >
             <Table columns={[__('App', 'loopress'), __('Build', 'loopress'), __('Files', 'loopress'), __('Pushed', 'loopress')]}>

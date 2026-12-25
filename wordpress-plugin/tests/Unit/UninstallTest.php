@@ -16,6 +16,8 @@ use PHPUnit\Framework\TestCase;
 // copying it is cheaper than adding an abstraction it doesn't otherwise need.
 class UninstallTest extends TestCase
 {
+    use RefusesUnexpectedCalls;
+
     #[RunInSeparateProcess]
     public function test_returns_early_without_fataling_when_vendor_autoload_is_missing(): void
     {
@@ -81,11 +83,14 @@ class UninstallTest extends TestCase
         Functions\expect('get_option')->once()->with('loopress_hooks_scheduled_crons', [])->andReturn($scheduledHookCrons);
         Functions\expect('delete_option')->once()->with('loopress_hooks_scheduled_crons');
         Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_sweep_temp_admins');
+        foreach (['loopress_profile_threshold', 'loopress_profile_sample_rate', 'loopress_profile_automatic_rate', 'loopress_profile_debug_until', 'loopress_autoloaded_options'] as $option) {
+            Functions\expect('delete_option')->once()->with($option);
+        }
     }
 
     protected function tearDown(): void
     {
-        Monkey\tearDown();
+        $this->tearDownMonkey();
         parent::tearDown();
     }
 

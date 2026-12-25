@@ -120,6 +120,33 @@ describe('plugin status', () => {
     expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Pinned but inactive'))
   })
 
+  it('returns the whole report with --json, exit code 1, instead of a bare "EEXIT: 1"', async () => {
+    const {cmd} = make(
+      {plugins: {acme: '1.0.0', akismet: '5.3.3', 'hello-dolly': '1.7.2', woocommerce: '9.0.0'}},
+      getWith(
+        [native('acme'), native('akismet', '5.0.0'), native('hello-dolly', '1.7.2', 'inactive'), native('jetpack')],
+        lockManaging('plugin', 'akismet', 'hello-dolly', 'jetpack'),
+      ),
+    )
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+    const {exitCode} = process
+
+    try {
+      expect(await cmd.run()).toMatchObject({
+        collisions: ['acme'],
+        drift: true,
+        inactive: ['hello-dolly'],
+        missing: ['woocommerce'],
+        removed: ['jetpack'],
+        status: 'drift',
+        wrongVersion: [{live: '5.0.0', pinned: '5.3.3', slug: 'akismet'}],
+      })
+      expect(process.exitCode).toBe(1)
+    } finally {
+      process.exitCode = exitCode
+    }
+  })
+
   it('flags a plugin managed by Loopress but dropped from loopress.json', async () => {
     const {cmd, logs} = make({}, getWith([native('akismet', '5.3.3', 'active')], lockManaging('plugin', 'akismet')))
 

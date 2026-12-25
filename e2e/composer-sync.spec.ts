@@ -3,6 +3,10 @@ import {join} from 'node:path'
 
 import {expect, test} from './helpers/environment.js'
 
+// Every test runs Composer on the server, which downloads from Packagist: a few seconds on a good
+// day, over the default 30 s on a slow one.
+test.describe.configure({timeout: 180_000})
+
 // Regression coverage: `composer pull` used to treat the plugin's own `{"error": "composer.lock
 // not found"}` response (a legitimate "nothing pushed yet" 404) the same as a route genuinely
 // missing (plugin absent/outdated), always failing with "Is the required plugin installed?"

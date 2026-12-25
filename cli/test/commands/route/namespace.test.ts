@@ -1,3 +1,6 @@
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Pull from '../../../src/commands/route/pull.js'
@@ -44,6 +47,29 @@ describe('route namespace', () => {
 
       await (cmd as unknown as {restoreNamespace(previous: string): Promise<void>}).restoreNamespace('old-api/v1')
       expect(wp.put).toHaveBeenLastCalledWith('loopress/v1/api-namespace', {namespace: 'old-api/v1'})
+    })
+
+    it('puts the previous namespace back when the site refuses the routes', async () => {
+      const root = mkdtempSync(join(tmpdir(), 'lps-namespace-'))
+      try {
+        writeFileSync(join(root, 'hello.php'), "<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello\n{\n}\n")
+        const cmd = new Push([root], fakeOclifConfig)
+        const {wp} = setup(cmd, 'old-api/v1', {rootDir: root, route: {namespace: 'my-api/v2'}})
+        wp.get = vi.fn(async (path: string) => (path === 'loopress/v1/api-namespace' ? {namespace: 'old-api/v1'} : []))
+        const post = vi.fn().mockRejectedValue(new Error('boom'))
+        Object.assign(wp, {post})
+        Object.assign(cmd, {overwrite: true})
+
+        await expect(cmd.run()).rejects.toThrow('boom')
+
+        expect(post).toHaveBeenCalledWith('loopress/v1/api-files/batch', expect.anything())
+        expect(wp.put.mock.calls).toEqual([
+          ['loopress/v1/api-namespace', {namespace: 'my-api/v2'}],
+          ['loopress/v1/api-namespace', {namespace: 'old-api/v1'}],
+        ])
+      } finally {
+        rmSync(root, {force: true, recursive: true})
+      }
     })
 
     it('sends nothing when the site already uses it', async () => {

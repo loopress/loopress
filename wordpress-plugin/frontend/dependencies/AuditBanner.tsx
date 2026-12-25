@@ -42,7 +42,7 @@ export function AuditBanner() {
                                         <p style={{ margin: 0, fontSize: 13 }}>
                                             {advisory.title}
                                             {advisory.cve && (
-                                                <span style={{ marginLeft: 8, fontSize: 11, color: '#cc1818', fontWeight: 600 }}>
+                                                <span style={{ marginInlineStart: 8, fontSize: 11, color: '#cc1818', fontWeight: 600 }}>
                                                     {advisory.cve}
                                                 </span>
                                             )}

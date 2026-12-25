@@ -26,6 +26,15 @@ export default class Push extends PushCommand {
     ...PushCommand.yesFlag,
   }
 
+  // The local file holds no customization: this push clears the site's.
+  private reset = false
+
+  // The active theme always has a Global Styles record: an uncustomized one has no state entry,
+  // yet the push updates it, it never creates one. A reset of an uncustomized site changes nothing.
+  protected override previewChange(change: PushChange): PushChange {
+    return change.status === 'created' ? {...change, status: this.reset ? 'unchanged' : 'changed'} : change
+  }
+
   async run(): Promise<ThemeStylePushResult> {
     const {args} = await this.parse(Push)
     const {url} = this.siteConfig
@@ -59,21 +68,17 @@ export default class Push extends PushCommand {
     // An empty file has no state entry, like an uncustomized site, so diff reports no drift. For
     // this push it is a reset that clears the site's customizations: the outside-edits guard and
     // the dry run must see it, so the push's local state keeps it.
-    let reset = false
     const provider: ResourceStateProvider = {
       ...stored,
-      async local(localDir, onWarn, wp) {
+      local: async (localDir, onWarn, wp) => {
         const state = await stored.local(localDir, onWarn, wp)
-        reset = !state.has(stylesheet)
-        if (reset) state.set(stylesheet, canonicalGlobalStyles({settings, styles}))
+        this.reset = !state.has(stylesheet)
+        if (this.reset) state.set(stylesheet, canonicalGlobalStyles({settings, styles}))
         return state
       },
     }
     const beforeState = await this.captureBeforePushState(provider, dir, (name) => name === stylesheet)
 
-    // The active theme always has a Global Styles record: an uncustomized one has no state entry,
-    // yet the push updates it, it never creates one. A reset of an uncustomized site changes nothing.
-    this.previewChanges = this.previewChanges.map((change): PushChange => (change.status === 'created' ? {...change, status: reset ? 'unchanged' : 'changed'} : change))
     if (this.dryRun) return {changes: this.previewChanges, file, status: 'dry-run'}
 
     // A second Global Styles write of the same values still adds a revision on the site (skipped

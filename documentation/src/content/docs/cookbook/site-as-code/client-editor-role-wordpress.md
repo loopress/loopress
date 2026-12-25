@@ -120,7 +120,7 @@ In wp-admin, `post-new.php` and `upload.php` open, while `plugins.php`, `plugin-
 
 - **The file wins.** Loopress adds the role on every request and never saves it into the database, so a role editor plugin cannot loosen it behind your back: change the file and push, see [how the role is stored](/roles/#how-the-role-is-stored).
 - **Plugins can add their own screens.** A plugin whose settings page asks for `edit_posts` instead of `manage_options` stays reachable by this role. Check the plugins you ship, and add a `false` for any custom capability they define.
-- **Test it as the client.** The point of the role is what it refuses, so log in as a user that has it once after each change to the file, as the [demo project's test](https://github.com/loopress/demo/tree/main/client-editor-role-wordpress) does.
+- **Test it as the client.** The point of the role is what it refuses, so log in as a user that has it once after each change to the file, as the [demo project's test](https://github.com/loopress/cookbook/tree/master/client-editor-role-wordpress) does.
 - **Rollback.** A bad push of the role is undone with `lps role rollback`, see [Rollback and Snapshots](/rollback/).
 
 To see how the rest of a site is declared the same way, start with the [events catalog](/cookbook/site-as-code/upcoming-events-custom-post-type-wordpress-rest-api/).

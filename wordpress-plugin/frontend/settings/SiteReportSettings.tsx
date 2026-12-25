@@ -4,7 +4,9 @@ import { Button, Notice, TextControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
+import { errorText } from '../helpers';
 import type { SiteReportState } from '../types';
+import { ErrorNotice } from '../ui';
 import { SITE_REPORT_CONTENTS } from './consent';
 
 // Saving sends one report right away, so the answer tells the admin whether the token works:
@@ -13,7 +15,7 @@ export function SiteReportSettings() {
     const queryClient = useQueryClient();
     const [draft, setDraft] = useState('');
 
-    const { data } = useQuery<SiteReportState>({
+    const { data, isError, error: loadError, refetch } = useQuery<SiteReportState>({
         queryKey: ['site-report'],
         queryFn: () => apiFetch<SiteReportState>('/site-report'),
     });
@@ -35,6 +37,7 @@ export function SiteReportSettings() {
             queryClient.setQueryData(['site-report'], state);
             connect.reset();
         },
+        onError: () => queryClient.invalidateQueries({ queryKey: ['site-report'] }),
     });
 
     const busy = !data || connect.isPending || disconnect.isPending;
@@ -42,6 +45,8 @@ export function SiteReportSettings() {
 
     return (
         <div style={{ maxWidth: 480 }}>
+            {isError && <ErrorNotice message={errorText(loadError, __('Failed to load the console connection.', 'loopress'))} onRetry={() => void refetch()} />}
+            {disconnect.error && <Notice status="error" isDismissible={false}>{errorText(disconnect.error, __('Failed to disconnect from the console.', 'loopress'))}</Notice>}
             {data?.connected ? (
                 <>
                     <p style={{ marginTop: 0 }}>

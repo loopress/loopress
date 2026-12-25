@@ -19,7 +19,8 @@ export type ValidateResult = {
   checked: number
   problems: Problem[]
   valid: boolean
-  // Worth a look but push-ready: an exclude glob matching no file.
+  // Worth a look but push-ready: an exclude glob matching no file, a key loopress.json doesn't
+  // have, a hook that registers nothing.
   warnings: Problem[]
 }
 
@@ -38,6 +39,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
     join(cwd, rootDir, kind === 'route' ? resolveRouteDir(localConfig, rootDir, cwd) : (configuredResourceDir(kind, localConfig) ?? RESOURCE_DIR_DEFAULTS[kind]))
 
   checkLoopressJson(localConfig, problems)
+  const warnings = await unknownKeys(localConfig)
   checked += 1
 
   // Problems come out in the push order (RESOURCE_IDS), so one resource at a time.
@@ -45,13 +47,27 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   for (const resource of RESOURCES) {
     const behavior: ResourceBehavior = RESOURCE_BEHAVIORS[resource.id]
     if (behavior.validateConfig) checked += await behavior.validateConfig(localConfig, problems, cwd)
-    if (behavior.validate && isResourceDirKind(resource.id)) checked += await behavior.validate(dirOf(resource.id), problems, dirOf)
+    if (behavior.validate && isResourceDirKind(resource.id)) checked += await behavior.validate(dirOf(resource.id), problems, dirOf, warnings)
   }
   /* eslint-enable no-await-in-loop */
 
-  const warnings = await checkExcludes(localConfig, join(cwd, rootDir), problems)
+  warnings.push(...(await checkExcludes(localConfig, join(cwd, rootDir), problems)))
 
   return {checked, problems, valid: problems.length === 0, warnings}
+}
+
+const CONFIG_SCHEMA = z.object({properties: z.record(z.string(), z.unknown())})
+
+// A key the CLI never reads, likely a typo (`hooksDir` for `hookDir`): every command ignores it
+// without a word, so its setting has no effect. A warning: the rest of the file still works.
+async function unknownKeys(localConfig: Record<string, unknown>): Promise<Problem[]> {
+  const keys = Object.keys(localConfig)
+  if (keys.length === 0) return []
+  const schema = await readFile(new URL('../../schemas/project-config.schema.json', import.meta.url), 'utf8')
+  const known = Object.keys(CONFIG_SCHEMA.parse(JSON.parse(schema)).properties)
+  return keys
+    .filter((key) => !known.includes(key))
+    .map((key) => ({file: 'loopress.json', message: `unknown key "${key}", ignored. Known keys: ${known.filter((name) => name !== '$schema').join(', ')}`}))
 }
 
 // `environments.<name>.exclude` (adapters/files/exclude.ts): a list of globs per environment. A glob that

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { CopyButton, ResourceSection, SourceDrawer } from './ui';
+import { CopyButton, ResourceSection, SourceDrawer, Table } from './ui';
 
 describe('CopyButton', () => {
     afterEach(() => {
@@ -98,5 +98,20 @@ describe('ResourceSection', () => {
         );
 
         expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    });
+});
+
+describe('right-to-left admin languages', () => {
+    test('a table header starts on the same side as its column', () => {
+        render(<Table columns={['File']}><tr><td>hello.php</td></tr></Table>);
+
+        expect(screen.getByRole('columnheader', { name: 'File' })).toHaveStyle({ textAlign: 'start' });
+    });
+
+    test('source code stays left to right', async () => {
+        render(<SourceDrawer title="hello.php" content="echo" />);
+        await userEvent.setup().click(screen.getByRole('button', { name: 'View source' }));
+
+        expect(screen.getByText('echo', { selector: 'pre *' }).closest('pre')).toHaveAttribute('dir', 'ltr');
     });
 });

@@ -95,6 +95,8 @@ describe('runMutatingTool', () => {
     expect(result.status).toBe('dryRun')
     expect(result.dryRun).toEqual({pushed: ['a'], status: 'dry-run'})
     expect(result.confirmation).toEqual(expect.any(String))
+    // The agent is told until when: a date to come.
+    expect(Date.parse(result.expiresAt ?? '')).toBeGreaterThan(Date.now())
   })
 
   it('refuses a path outside the working directory at the dry run, before any snapshot', async () => {
@@ -225,6 +227,44 @@ describe('runMutatingTool', () => {
     expect(mockedRemoveSnapshot).toHaveBeenCalledWith(SNAP)
   })
 
+  it('tells the agent what a push that stopped partway wrote, and the snapshot that undoes it', async () => {
+    const partialPush = {failed: ['blogdescription'], restorePoint: '1732000000000', written: ['blogname']}
+    queued.push({data: {status: 'dry-run'}, ok: true})
+    const preview = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'])
+    queued.push({data: {status: 'dry-run'}, ok: true})
+    queued.push({error: {message: '1 option failed to push.', name: 'Error'}, ok: false, partialPush})
+
+    const applied = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'], preview.confirmation)
+
+    expect(applied).toEqual({error: {message: '1 option failed to push.', name: 'Error'}, partialPush, status: 'error'})
+  })
+
+  it('keeps the copy and says why when what the command wrote could not be copied back', async () => {
+    queued.push({data: {status: 'dry-run'}, ok: true})
+    const preview = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'])
+    queued.push({data: {status: 'dry-run'}, ok: true})
+    queued.push({data: {status: 'success'}, ok: true})
+    mockedWriteBack.mockRejectedValueOnce(new Error('disk full'))
+    const applied = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'], preview.confirmation)
+
+    expect(applied).toEqual({environment: 'staging', result: {status: 'success'}, status: 'applied', writebackError: 'disk full', writebackSnapshot: SNAP})
+    // The only copy of the command's output.
+    expect(mockedRemoveSnapshot).not.toHaveBeenCalled()
+  })
+
+  it('refuses a confirmed call when the environment type can no longer be read', async () => {
+    queued.push({data: {status: 'dry-run'}, ok: true})
+    const preview = await runMutatingTool('hook_rm', ['hook', 'rm', 'hello', '--yes', '--env', 'staging'])
+
+    statusReply = {error: {message: 'Environment "staging" not found', name: 'Error'}, ok: false}
+    queued.push({data: {status: 'dry-run'}, ok: true})
+    const applied = await runMutatingTool('hook_rm', ['hook', 'rm', 'hello', '--yes', '--env', 'staging'], preview.confirmation)
+
+    expect(applied).toEqual({error: {message: 'Environment "staging" not found', name: 'Error'}, status: 'error'})
+    expect(mockedRunLps).not.toHaveBeenCalledWith(['hook', 'rm', 'hello', '--yes', '--env', 'staging'], {cwd: SNAP})
+    expect(mockedRemoveSnapshot).toHaveBeenCalledWith(SNAP)
+  })
+
   it('reports files it could not copy back to the project', async () => {
     queued.push({data: {status: 'dry-run'}, ok: true})
     const preview = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'])
@@ -236,7 +276,8 @@ describe('runMutatingTool', () => {
     expect(applied.status).toBe('applied')
     expect(applied.writebackConflicts).toEqual(['snippets/5-a.json'])
     // The output that did not reach the project stays on disk.
-    expect(applied.writebackSnapshot).toEqual(expect.any(String))
+    expect(applied.writebackSnapshot).toBe(SNAP)
+    expect(mockedRemoveSnapshot).not.toHaveBeenCalled()
   })
 
   it('refuses a confirmed call when the environment became production since the preview', async () => {

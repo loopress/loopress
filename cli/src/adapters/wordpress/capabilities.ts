@@ -130,21 +130,19 @@ export function missingIntegration(kind: ResourceDirKind, capabilities: SiteCapa
   return INTEGRATION_CHECKS[kind]?.(capabilities)
 }
 
-const activateFix = (plugin: string): string => `"${plugin}": {"active": true, ...} in loopress.json, then \`lps plugin push\``
-
 // How to fix a missing integration, given the plugins loopress.json declares: declared but
-// inactive needs activating, otherwise declaring.
+// inactive needs activating, otherwise declaring (an added plugin is active by default).
 export function integrationFix(missing: MissingIntegration, declared: string[]): string | undefined {
   if (missing.fix) return missing.fix
   if (!missing.plugins) return undefined
 
   const plugin = missing.plugins.find((candidate) => declared.includes(candidate))
-  if (plugin) return `The project declares ${plugin}, activate it: ${activateFix(plugin)}`
+  if (plugin) return `The project declares ${plugin}: remove its "active": false from loopress.json if it has one, then run \`lps plugin push\``
 
   const [first, ...alternatives] = missing.plugins
   if (first === undefined) return undefined
   const or = alternatives.length > 0 ? ` (or ${alternatives.join(', ')})` : ''
-  return `Declare ${first}${or} ("${first}" in loopress.json plugins), then activate it: ${activateFix(first)}`
+  return `Add ${first}${or} to the project: \`lps plugin add ${first}\`, then \`lps plugin push\``
 }
 
 // The command topics that act on one kind of resource the site may be unable to hold

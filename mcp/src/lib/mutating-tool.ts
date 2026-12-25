@@ -1,7 +1,7 @@
 import {findPathOutside, outsideMessage} from './confine-paths.js'
 import {consumeConfirmation, createConfirmation} from './confirm-tokens.js'
 import {fingerprintPreview} from './preview-fingerprint.js'
-import {LpsError, RunLpsOptions, runLps} from './run-lps.js'
+import {LpsError, PartialPush, RunLpsOptions, runLps} from './run-lps.js'
 import {createSnapshot, removeSnapshot, writeBack} from './snapshot.js'
 
 export interface MutatingToolResult {
@@ -11,6 +11,8 @@ export interface MutatingToolResult {
   dryRun?: unknown
   // The environment the change goes to, named or not by the call, and its site.
   environment?: string
+  // Present when a push stopped partway: what reached the site, and the snapshot that undoes it.
+  partialPush?: PartialPush
   result?: unknown
   status: 'applied' | 'dryRun' | 'error'
   url?: string
@@ -193,7 +195,14 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
   // A run that fails partway may still have written to the site, and then saved its rollback
   // snapshot and baseline under .loopress/ in the copy: bring them back like on success, or the
   // items it did write could not be rolled back from the project.
-  if (!result.ok) return {error: result.error, status: 'error', ...(await copyBack(consumed.snapshotDir))}
+  if (!result.ok) {
+    return {
+      error: result.error,
+      ...(result.partialPush && {partialPush: result.partialPush}),
+      status: 'error',
+      ...(await copyBack(consumed.snapshotDir)),
+    }
+  }
 
   return {...targetOf(target), result: result.data, status: 'applied', ...(await copyBack(consumed.snapshotDir))}
 }
