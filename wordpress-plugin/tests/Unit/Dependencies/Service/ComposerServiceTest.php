@@ -831,16 +831,18 @@ class ComposerServiceTest extends BrainMonkeyTestCase
         if (!defined('WP_CONTENT_DIR')) {
             define('WP_CONTENT_DIR', sys_get_temp_dir() . '/loopress-composer-service-' . uniqid());
         }
+        // Other tests define WP_PLUGIN_DIR for the whole process, and the service prefers it.
+        $pluginDir  = defined('WP_PLUGIN_DIR') ? (string) constant('WP_PLUGIN_DIR') : WP_CONTENT_DIR . '/plugins';
         $namespace  = 'LoopressServiceTest' . bin2hex(random_bytes(6));
         $filesystem = new Filesystem();
-        foreach (['loopress' => '7.9.2', 'plugins/other' => '6.5.8'] as $folder => $version) {
-            $vendor = WP_CONTENT_DIR . "/{$folder}/vendor";
+        foreach ([WP_CONTENT_DIR . '/loopress' => '7.9.2', $pluginDir . '/other' => '6.5.8'] as $folder => $version) {
+            $vendor = "{$folder}/vendor";
             $filesystem->dumpFile("{$vendor}/acme/http/src/Client.php", "<?php\nnamespace {$namespace};\nfinal class Client {}\n");
             $filesystem->dumpFile("{$vendor}/composer/installed.json", (string) json_encode(['packages' => [
                 ['name' => 'acme/http', 'version' => $version, 'autoload' => ['psr-4' => [$namespace . '\\' => 'src/']]],
             ],]));
         }
-        require_once WP_CONTENT_DIR . '/plugins/other/vendor/acme/http/src/Client.php';
+        require_once $pluginDir . '/other/vendor/acme/http/src/Client.php';
         Functions\when('get_plugins')->justReturn(['hello.php' => ['Name' => 'Hello'], 'other/other.php' => ['Name' => 'Other Plugin']]);
         $this->environment->method('readComposerJson')->willReturn([]);
         $this->environment->method('getLoopressDir')->willReturn(WP_CONTENT_DIR . '/loopress/');
@@ -849,7 +851,7 @@ class ComposerServiceTest extends BrainMonkeyTestCase
         try {
             $diagnostics = $this->service->getDiagnostics();
         } finally {
-            $filesystem->remove([WP_CONTENT_DIR . '/loopress', WP_CONTENT_DIR . '/plugins']);
+            $filesystem->remove([WP_CONTENT_DIR . '/loopress', $pluginDir . '/other']);
         }
 
         $this->assertCount(1, $diagnostics['collisions']);
