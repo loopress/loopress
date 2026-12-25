@@ -3,12 +3,43 @@ import type {APIRequestContext} from '@playwright/test'
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-import type {WpCredentials} from './helpers/environment.js'
+import type {CliResult, WpCredentials} from './helpers/environment.js'
 
 import {expect, output, test, unwrap} from './helpers/environment.js'
 
 function authHeader(wp: WpCredentials): string {
   return `Basic ${Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')}`
+}
+
+// Core's block themes register no menu location: a hook does, on whatever theme is active.
+const LOCATION = 'e2e-location'
+const LOCATION_HOOK = 'menu-location'
+
+async function registerLocation(projectDir: string, runCli: (args: string[]) => Promise<CliResult>): Promise<void> {
+  const hooksDir = join(projectDir, 'hooks')
+  mkdirSync(hooksDir, {recursive: true})
+  writeFileSync(
+    join(hooksDir, `${LOCATION_HOOK}.php`),
+    [
+      '<?php',
+      '',
+      'declare(strict_types=1);',
+      '',
+      'use Loopress\\Hooks\\Attribute\\Action;',
+      '',
+      'final class E2eMenuLocation',
+      '{',
+      "    #[Action('after_setup_theme')]",
+      '    public function register(): void',
+      '    {',
+      `        register_nav_menu('${LOCATION}', 'E2E location');`,
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  )
+  const push = await runCli(['hook', 'push'])
+  expect(push.exitCode, output(push)).toBe(0)
 }
 
 async function createPage(request: APIRequestContext, wp: WpCredentials, slug: string, title: string): Promise<number> {
@@ -55,6 +86,10 @@ function menuFile(slug: string, name: string, items: unknown[]): string {
 // push records a clean starting point.
 test.beforeEach(async ({runCli}) => {
   await runCli(['menu', 'push', '--overwrite'])
+})
+
+test.afterEach(async ({projectDir, runCli}) => {
+  if (existsSync(join(projectDir, 'hooks'))) await runCli(['hook', 'rm', LOCATION_HOOK, '--yes'])
 })
 
 test('pushes a menu whose items resolve to the real object ids on this environment, verified via the native wp/v2/menu-items endpoint', async ({
@@ -214,26 +249,22 @@ test('pushes and pulls the active theme menu locations, mapping to a menu slug n
   writeFileSync(join(dir, `${slug}.json`), menuFile(slug, 'E2E Location Menu', []))
   expect((await runCli(['menu', 'push'])).exitCode).toBe(0)
 
-  const locationsResponse = await request.get(`${wp.url}/wp-json/loopress/v1/menu-locations`, {
-    headers: {Authorization: authHeader(wp)},
-  })
-  expect(locationsResponse.ok()).toBe(true)
-  const registered = Object.keys((await locationsResponse.json()) as Record<string, null | string>)
-  test.skip(registered.length === 0, 'the active theme on this environment registers no nav menu locations')
-
-  const location = registered[0]
-  writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({[location]: slug}))
+  await registerLocation(projectDir, runCli)
+  writeFileSync(join(dir, 'menu-locations.json'), JSON.stringify({[LOCATION]: slug}))
 
   const pushResult = await runCli(['menu', 'push'])
   expect(pushResult.exitCode).toBe(0)
 
+  const onSite = await request.get(`${wp.url}/wp-json/wp/v2/menu-locations/${LOCATION}`, {headers: {Authorization: authHeader(wp)}})
+  expect((await onSite.json()) as {menu: number}).toMatchObject({menu: await findMenuTermId(request, wp, slug)})
+
   const listResult = await runCli(['menu', 'list'])
   expect(listResult.exitCode).toBe(0)
-  expect(listResult.stdout).toContain(`${location}: ${slug}`)
+  expect(listResult.stdout).toContain(`${LOCATION}: ${slug}`)
 
   expect((await runCli(['menu', 'pull'])).exitCode).toBe(0)
   const pulledLocations = JSON.parse(readFileSync(join(dir, 'menu-locations.json'), 'utf8')) as Record<string, null | string>
-  expect(pulledLocations[location]).toBe(slug)
+  expect(pulledLocations[LOCATION]).toBe(slug)
 })
 
 test('menu diff reports no drift after a push + pull, then flags a local edit', async ({projectDir, runCli}) => {
@@ -341,44 +372,15 @@ test('a locations file holding only locations the theme does not register is ski
 
   const diff = await runCli(['menu', 'diff'])
   // Other menus of this shared site may differ: only the locations file must not be reported.
-  // (This site's theme registers no location yet: the next test adds one with a hook.)
   expect(diff.stdout + diff.stderr).not.toContain('menu-locations')
 })
 
 test('a location pointing at a menu that does not exist answers a 4xx naming the menu', async ({projectDir, request, runCli, wp}) => {
-  // The default theme registers no location: a hook registers one.
-  const hooksDir = join(projectDir, 'hooks')
-  mkdirSync(hooksDir, {recursive: true})
-  writeFileSync(
-    join(hooksDir, 'menu-location.php'),
-    [
-      '<?php',
-      '',
-      'declare(strict_types=1);',
-      '',
-      'use Loopress\\Hooks\\Attribute\\Action;',
-      '',
-      'final class E2eMenuLocation',
-      '{',
-      "    #[Action('after_setup_theme')]",
-      '    public function register(): void',
-      '    {',
-      "        register_nav_menu('e2e-location', 'E2E location');",
-      '    }',
-      '}',
-      '',
-    ].join('\n'),
-  )
-  const hookPush = await runCli(['hook', 'push'])
-  expect(hookPush.exitCode, hookPush.stdout + hookPush.stderr).toBe(0)
-
-  const locations = await request.get(`${wp.url}/wp-json/loopress/v1/menu-locations`, {headers: {Authorization: authHeader(wp)}})
-  const registered = Object.keys((await locations.json()) as Record<string, null | string>)
-  test.skip(registered.length === 0, 'the active theme on this environment registers no nav menu locations')
+  await registerLocation(projectDir, runCli)
 
   const missing = `e2e-no-such-menu-${Date.now()}`
   const response = await request.put(`${wp.url}/wp-json/loopress/v1/menu-locations`, {
-    data: {[registered[0]]: missing},
+    data: {[LOCATION]: missing},
     headers: {Authorization: authHeader(wp)},
   })
 
