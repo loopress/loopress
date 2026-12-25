@@ -152,4 +152,24 @@ describe('resourceRollbackCommand, its output and its temporary directory', () =
     expect(warnings()).toEqual([`Could not remove the temporary directory "${pushedDir()}": EBUSY`])
     rmSync(pushedDir(), {recursive: true})
   })
+
+  it('documents itself with the topic and the folder of its resource', () => {
+    const Command = resourceRollbackCommand('theme-style', {command: 'theme style', description: 'Roll back the styles', downgrades: () => [], pathNoun: 'styles directory'})
+
+    expect(Command.args.path?.description).toBe('Path to styles directory (overrides project config)')
+    expect(Command.description).toBe('Roll back the styles')
+    expect(Command.enableJsonFlag).toBe(true)
+    expect(Command.examples).toEqual([
+      '$ lps theme style rollback',
+      '$ lps theme style rollback --list',
+      '$ lps theme style rollback --to 1732000000000',
+      '$ lps theme style rollback --dry-run',
+      '$ lps theme style rollback --clear',
+    ])
+    expect(Command.flags.clear?.description).toBe('Delete the snapshots of this resource, on this machine and on the site, instead of rolling back')
+    expect(Command.flags.force).toMatchObject({default: false, description: 'Roll back even when it downgrades a package (database migrations are not undone)'})
+    expect(Command.flags.list?.description).toBe('List available snapshots instead of rolling back')
+    expect(Command.flags.overwrite?.description).toBe('Roll back even over changes made on the site outside Loopress since that push, which the rollback otherwise refuses, naming them')
+    expect(Command.flags.to?.description).toBe('Roll back to this snapshot id instead of the most recent one')
+  })
 })

@@ -56,4 +56,11 @@ describe('validateLocal, the files an exclude glob can match', () => {
 
     await expect(validateLocal(dir)).resolves.toMatchObject({valid: true, warnings: [UNMATCHED]})
   })
+
+  it('takes no folder for a file, even one with the name of a file', async () => {
+    mkdirSync(join(dir, 'cpt', 'games.json'), {recursive: true})
+    configure(EXCLUDE)
+
+    await expect(validateLocal(dir)).resolves.toMatchObject({valid: true, warnings: [UNMATCHED]})
+  })
 })

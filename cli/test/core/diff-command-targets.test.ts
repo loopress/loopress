@@ -7,7 +7,8 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {type sendCloudReport} from '../../src/adapters/cloud/cloud.js'
 import {activateExclusions} from '../../src/adapters/files/exclude.js'
-import {SITE_REQUEST_CONCURRENCY, type WpClient} from '../../src/adapters/wordpress/wp-client.js'
+import {SITE_REQUEST_CONCURRENCY, WpClient} from '../../src/adapters/wordpress/wp-client.js'
+import {configManager} from '../../src/config/project-config.manager.js'
 import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget, excludedFileFor, resourceDiffCommand, sharedReads} from '../../src/core/diff-command.js'
 import {type ResourceState} from '../../src/core/diff-state.js'
 import {type ResourceStateProvider} from '../../src/core/resource-state.js'
@@ -357,5 +358,36 @@ describe('sharedReads', () => {
 
     expect(wp.get.mock.calls).toEqual([['a', options], ['a', options]])
     expect(await shared.post('a', {})).toBe('posted')
+  })
+})
+
+describe('what a diff command says of itself and refuses', () => {
+  it('documents the topic and the folder of its resource', () => {
+    const Command = resourceDiffCommand('theme-style', {command: 'theme style', description: 'Compare the styles', pathNoun: 'styles directory'})
+
+    expect(Command.args.path?.description).toBe('Path to styles directory (overrides project config)')
+    expect(Command.description).toBe('Compare the styles')
+    expect(Command.enableJsonFlag).toBe(true)
+    expect(Command.examples).toEqual(['$ lps theme style diff', '$ lps theme style diff --env staging', '$ lps theme style diff --env staging --against production'])
+    expect(Command.flags.against?.description).toBe('Compare the primary environment against this second environment instead of against local files')
+    expect(resourceDiffCommand('hook', {description: 'Compare the hooks', pathNoun: 'hooks directory'}).examples[0]).toBe('$ lps hook diff')
+  })
+
+  it('refuses a path together with --against', () => {
+    const {cmd, sides} = make()
+    const provider: ResourceStateProvider = {dirKind: 'hook', local: async () => state({}), remote: async () => state({}), resource: 'hook', title: 'Hooks'}
+
+    expect(() => cmd.providerTarget(provider, sides(site({})), 'hooks')).toThrow('A [PATH] argument cannot be combined with --against: --against compares two environments, not local files.')
+  })
+
+  it('compares with an environment that has credentials, and asks for them otherwise', () => {
+    const {cmd} = make()
+    const wpFor = (environment: string): unknown => (cmd as unknown as {wpForEnvironment(name: string): unknown}).wpForEnvironment(environment)
+    const getEnvironment = vi.spyOn(configManager, 'getEnvironment')
+
+    getEnvironment.mockReturnValue(makeEnv('production', 'https://acme.com'))
+    expect(wpFor('production')).toBeInstanceOf(WpClient)
+    getEnvironment.mockReturnValue({...makeEnv('production', 'https://acme.com'), appPassword: ''})
+    expect(() => wpFor('production')).toThrow('No credentials configured for "production". Run `lps project config` to add them.')
   })
 })

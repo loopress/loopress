@@ -74,6 +74,16 @@ describe('applyRm', () => {
     expect(remove).not.toHaveBeenCalled()
   })
 
+  it('asks before it removes from production', async () => {
+    prompt.interactive = true
+    prompt.confirm.mockResolvedValue(false)
+
+    await expect(apply({}, {siteConfig: {...makeEnv('production', 'https://acme.com'), type: 'production'}})).rejects.toThrow('Aborted.')
+
+    expect(prompt.confirm).toHaveBeenCalledExactlyOnceWith({default: true, message: 'Remove from production (https://acme.com)?'})
+    expect(remove).not.toHaveBeenCalled()
+  })
+
   it('removes with no question for a resource that has no refusal', async () => {
     expect(await apply({refusal: undefined})).toEqual({removed: true, status: 'success'})
     expect(logs).toEqual(['Removed a.', 'Undo with `lps option rollback`.'])
