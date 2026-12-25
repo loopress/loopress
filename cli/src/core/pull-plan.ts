@@ -92,7 +92,7 @@ export function planPull(input: PullPlanInput): PullPlan {
 
   // Protected: under Git, the uncommitted files (#529). Outside Git, every existing file.
   const outsideGit = git?.status === 'none'
-  const byGit = git?.status === 'none' ? git.names : git?.dirty
+  const byGit = git?.status === 'repo' ? git.dirty : git?.names
   const protectedNames = byGit ?? new Map<string, string>()
   const guarded = protectedNames.size === 0 ? undefined : {names: protectedNames.values().toArray(), outsideGit}
   // A folder holds local work when any file under it does.

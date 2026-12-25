@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 
-import {parseSelectionFlag, selectResources} from '../../src/core/resource-selection.js'
+import {parseSelectionFlag, selectionFlags, selectResources} from '../../src/core/resource-selection.js'
 
 const fail = (message: string): never => {
   throw new Error(message)
@@ -27,13 +27,25 @@ describe('parseSelectionFlag', () => {
     expect(parseSelectionFlag(['acf,page', ' menu '], 'only', ['acf', 'page', 'menu'], fail)).toEqual(['acf', 'page', 'menu'])
   })
 
+  it('ignores the blanks a stray comma leaves', () => {
+    expect(parseSelectionFlag(['acf, ,page,'], 'only', ['acf', 'page'], fail)).toEqual(['acf', 'page'])
+  })
+
   it('selects nothing without the flag', () => {
     expect(parseSelectionFlag(undefined, 'only', ['acf'], fail)).toEqual([])
   })
 
   it('rejects an unknown id', () => {
-    expect(() => parseSelectionFlag(['nope'], 'skip', ['acf'], fail)).toThrow('Unknown resource "nope" in --skip')
+    expect(() => parseSelectionFlag(['nope'], 'skip', ['acf'], fail)).toThrow('Unknown resource "nope" in --skip. Valid resources: acf')
+    expect(() => parseSelectionFlag(['nope'], 'only', ['acf', 'page'], fail)).toThrow('Unknown resource "nope" in --only. Valid resources: acf, page')
   })
+})
+
+it('selectionFlags() describes both flags for the command, each repeatable', () => {
+  const {only, skip} = selectionFlags('push', ['acf', 'page'])
+
+  expect(only).toMatchObject({description: 'Only push these resources (comma-separated or repeated): acf, page', multiple: true})
+  expect(skip).toMatchObject({description: 'Push every resource except these (comma-separated or repeated)', multiple: true})
 })
 
 describe('selectResources', () => {

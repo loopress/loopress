@@ -36,6 +36,7 @@ type Exposed = {
   projectEnvironments: EnvironmentConfig[]
   projectId: string | undefined
   recordPullBaseline(resource: string, keys: Set<string>, scope: string, seenOnly?: Set<string>): void
+  recordPulledKeys(resource: string, keys: Iterable<string>, seenOnly?: Iterable<string>): void
   recordWrittenStateId(resource: string, id: string): void
   refuseOrGoOn(plan: PullPlan): void
   rootDir: string
@@ -148,6 +149,7 @@ describe('LoopressCommand', () => {
       const byDefault = await init(OfflineCommand)
       expect(byDefault.siteConfig?.name).toBe('local')
       expect(byDefault.projectId).toBe('id-acme')
+      expect(byDefault.projectEnvironments.map(({name}) => name)).toEqual(['local', 'staging'])
       expect((await init(OfflineCommand, ['--env', 'staging'])).siteConfig?.name).toBe('staging')
     })
 
@@ -232,6 +234,17 @@ describe('LoopressCommand', () => {
       expect((await seen())?.keys).toEqual(new Set(['declined', 'main']))
 
       cmd.recordPullBaseline('menu', new Set(['main']), '')
+      await cmd.commitLastSeen(rootDir)
+      expect((await seen())?.keys).toEqual(new Set(['main']))
+    })
+
+    it('records the keys a pull wrote on its own, and the ones it only saw', async () => {
+      const cmd = pulling()
+      cmd.recordPulledKeys('menu', ['main'], ['declined'])
+      await cmd.commitLastSeen(rootDir)
+      expect((await seen())?.keys).toEqual(new Set(['declined', 'main']))
+
+      cmd.recordPulledKeys('menu', ['main'])
       await cmd.commitLastSeen(rootDir)
       expect((await seen())?.keys).toEqual(new Set(['main']))
     })
