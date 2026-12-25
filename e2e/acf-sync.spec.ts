@@ -351,8 +351,12 @@ test.describe('Secure Custom Fields instead of ACF', () => {
   })
 
   test.afterAll(async ({requestUtils}) => {
-    await requestUtils.rest({data: {status: 'inactive'}, method: 'PUT', path: `/wp/v2/plugins/${SCF}`})
-    await setPluginActive(requestUtils, 'advanced-custom-fields', true)
+    // A failed install leaves no SCF to deactivate: that error must not leave ACF inactive.
+    try {
+      await requestUtils.rest({data: {status: 'inactive'}, method: 'PUT', path: `/wp/v2/plugins/${SCF}`})
+    } finally {
+      await setPluginActive(requestUtils, 'advanced-custom-fields', true)
+    }
   })
 
   // With ACF Pro or SCF, ACF's clone filter replaces a seamless clone with copies of the fields it

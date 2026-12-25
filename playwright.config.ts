@@ -8,6 +8,7 @@ export default defineConfig({
   expect: {timeout: 15_000},
   forbidOnly: Boolean(process.env.CI),
   fullyParallel: false,
+  globalTeardown: './e2e/helpers/remove-manifest.ts',
   // Surfaces the slowest spec files at the end of a run (default threshold is 5 min, too high
   // to ever fire here): the data needed to rebalance CI shards when one becomes the long pole.
   reportSlowTests: {max: 10, threshold: 20_000},

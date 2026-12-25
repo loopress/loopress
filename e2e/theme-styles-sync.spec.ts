@@ -78,9 +78,16 @@ test.describe('theme style sync (block theme)', () => {
       expect(result.exitCode).not.toBe(0)
       expect(unwrap(result.stderr)).toContain('classic theme')
     } finally {
-      await requestUtils.activateTheme(BLOCK_THEME)
-      await request.delete(route, {headers})
-      await runCli(['route', 'rm', slug, '--yes'])
+      // The fixture theme and its route go even when the block theme cannot be restored. Soft
+      // assertions, so that a cleanup failure does not hide the test's own.
+      try {
+        await requestUtils.activateTheme(BLOCK_THEME)
+      } finally {
+        const deleted = await request.delete(route, {headers})
+        const removed = await runCli(['route', 'rm', slug, '--yes'])
+        expect.soft(deleted.status()).toBe(200)
+        expect.soft(removed.exitCode, removed.stderr).toBe(0)
+      }
     }
   })
 

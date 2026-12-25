@@ -88,8 +88,12 @@ test.beforeEach(async ({runCli}) => {
   await runCli(['menu', 'push', '--overwrite'])
 })
 
-test.afterEach(async ({projectDir, runCli}) => {
-  if (existsSync(join(projectDir, 'hooks'))) await runCli(['hook', 'rm', LOCATION_HOOK, '--yes'])
+// The location is unassigned while the hook still registers it: the site refuses to afterwards, and
+// a retry on the same site would find the old menu there.
+test.afterEach(async ({projectDir, request, runCli, wp}) => {
+  if (!existsSync(join(projectDir, 'hooks'))) return
+  await request.put(`${wp.url}/wp-json/loopress/v1/menu-locations`, {data: {[LOCATION]: null}, headers: {Authorization: authHeader(wp)}})
+  await runCli(['hook', 'rm', LOCATION_HOOK, '--yes'])
 })
 
 test('pushes a menu whose items resolve to the real object ids on this environment, verified via the native wp/v2/menu-items endpoint', async ({
