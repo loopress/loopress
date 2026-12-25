@@ -16,6 +16,7 @@ $loopress_clear_site_report = static function (): void {
     delete_option('loopress_error_report_hour');
     delete_option('loopress_error_report_problem');
     delete_option('loopress_error_report_gaps');
+    delete_option('loopress_error_report_format');
     wp_clear_scheduled_hook('loopress_error_report');
 
     // Snapshots (src/Snapshots/): the table holds replaced option values, nothing of it survives.

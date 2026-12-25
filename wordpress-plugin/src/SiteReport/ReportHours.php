@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace Loopress\SiteReport;
 
 use Loopress\Logs\ProfileLog;
+use Loopress\Logs\RequestLog;
+use Loopress\Logs\TrafficSums;
 use Loopress\Shared\Narrow;
 
 /**
- * The errors of the profile logs, summed by UTC hour, as POST /performance-reports takes them:
- * type, relative file, line, label and count, never a message (the logs hold none).
+ * The profile logs summed by UTC hour, as POST /performance-reports takes them: the errors (type,
+ * relative file, line, label and count, never a message, the logs hold none), then the traffic and
+ * the costly code (Logs\TrafficSums).
  *
- * A request can be in both logs: the sample log only counts the lines that are in it alone.
+ * A request can be in both logs: its errors are counted once.
  */
-final class ErrorHours
+final class ReportHours
 {
     public const int HOUR = 3600;
 
@@ -28,24 +31,31 @@ final class ErrorHours
     private const array TYPES = ['Parse error' => 'Compile error', 'User error' => 'Fatal error'];
 
     /**
-     * The first hour the logs still hold in full. Once a log has rotated, what came before the
-     * oldest line of its previous file is gone. 0 when neither has: nothing was dropped.
+     * The first hour a log still holds in full. Once it has rotated, what came before the oldest
+     * line of its previous file is gone. 0 when it has not: nothing was dropped.
      */
-    public static function firstCompleteHour(): int
+    public static function firstCompleteHour(string $path): int
     {
-        $horizon = 0;
+        $previous = self::previous($path);
+        $time     = is_file($previous) ? ProfileLog::firstLineTime($previous) : null;
+
+        return (int) ceil(($time ?? 0) / self::HOUR) * self::HOUR;
+    }
+
+    /** The hour of the oldest line either log holds, null when they hold none. */
+    public static function oldestHour(): ?int
+    {
+        $times = [];
         foreach ([ProfileLog::logPath(), ProfileLog::samplePath()] as $path) {
-            $previous = self::previous($path);
-            if (!is_file($previous)) {
-                continue;
-            }
-            $time = ProfileLog::firstLineTime($previous);
-            if ($time !== null) {
-                $horizon = max($horizon, $time);
+            foreach ([self::previous($path), $path] as $file) {
+                $time = is_file($file) ? ProfileLog::firstLineTime($file) : null;
+                if ($time !== null) {
+                    $times[] = $time;
+                }
             }
         }
 
-        return (int) ceil($horizon / self::HOUR) * self::HOUR;
+        return $times === [] ? null : min($times) - min($times) % self::HOUR;
     }
 
     /** Changes when a log rotates: its previous file is then another file. */
@@ -63,21 +73,35 @@ final class ErrorHours
 
     /**
      * Every hour of [$from, $to), oldest first, without errors too: that says the site was watched.
+     * $from is an hour profile.php holds in full. `endpoints` is left out of one the sample log no
+     * longer holds in full, and of all of them with sampling turned off: no request is counted then,
+     * which is not zero requests.
      *
-     * @return list<array{hour: string, errors: list<array<string, mixed>>}>
+     * @return list<array{hour: string, errors: list<array<string, mixed>>, thresholdMs?: float, endpoints?: list<array<string, mixed>>, code: list<array<string, mixed>>}>
      */
     public static function between(int $from, int $to): array
     {
+        $sampleFrom = RequestLog::sampleSetting() === 0.0 ? PHP_INT_MAX : self::firstCompleteHour(ProfileLog::samplePath());
+        $threshold  = RequestLog::thresholdMs();
+        /** @var array<int, TrafficSums> $traffic */
+        $traffic = [];
         /** @var array<int, array<string, array{type: string, file: string, line: int|null, label: string|null, count: int, firstAt: int, lastAt: int}>> $hours */
         $hours = [];
         foreach ([ProfileLog::logPath() => false, ProfileLog::samplePath() => true] as $path => $sample) {
             foreach ([self::previous($path), $path] as $file) {
                 foreach (self::records($file) as $record) {
                     $time = strtotime(Narrow::string($record['time'] ?? ''));
-                    if ($time === false || $time < $from || $time >= $to || ($sample && ($record['reasons'] ?? null) !== ['sample'])) {
+                    if ($time === false || $time < $from || $time >= $to) {
                         continue;
                     }
                     $hour = $time - $time % self::HOUR;
+                    if (!$sample || $hour >= $sampleFrom) {
+                        ($traffic[$hour] ??= new TrafficSums())->add($record, $sample);
+                    }
+                    // A line in both logs: its errors are read from profile.php.
+                    if ($sample && ($record['reasons'] ?? null) !== ['sample']) {
+                        continue;
+                    }
                     $errors = $record['errors'] ?? null;
                     foreach (is_array($errors) ? $errors : [] as $error) {
                         $entry = self::entry(Narrow::map($error));
@@ -105,7 +129,8 @@ final class ErrorHours
             $errors = array_values($hours[$hour] ?? []);
             // Over the cap: the site's own code first (it has a line), then the most frequent.
             usort($errors, static fn(array $a, array $b): int => [$b['line'] !== null, $b['count']] <=> [$a['line'] !== null, $a['count']]);
-            $report[] = [
+            $sums  = $traffic[$hour] ?? new TrafficSums();
+            $entry = [
                 'hour'   => self::date($hour),
                 'errors' => array_map(static fn(array $error): array => array_filter([
                     'type'    => $error['type'],
@@ -117,6 +142,14 @@ final class ErrorHours
                     'lastAt'  => self::date($error['lastAt']),
                 ], static fn(mixed $value): bool => $value !== null), array_slice($errors, 0, self::MAX_ERRORS_PER_HOUR)),
             ];
+            if ($threshold !== null) {
+                $entry['thresholdMs'] = $threshold;
+            }
+            if ($hour >= $sampleFrom) {
+                $entry['endpoints'] = $sums->endpoints();
+            }
+            $entry['code'] = $sums->code();
+            $report[]      = $entry;
         }
 
         return $report;
@@ -148,7 +181,7 @@ final class ErrorHours
     }
 
     /**
-     * The lines that have errors, one at a time: a log is never loaded whole.
+     * The lines of one log file, one at a time: a log is never loaded whole.
      *
      * @return \Generator<int, array<array-key, mixed>>
      */
@@ -160,11 +193,7 @@ final class ErrorHours
         }
 
         while (!feof($file)) {
-            $line = (string) fgets($file);
-            if (!str_contains($line, '"errors":')) {
-                continue;
-            }
-            $record = json_decode($line, true);
+            $record = json_decode((string) fgets($file), true);
             if (is_array($record)) {
                 yield $record;
             }

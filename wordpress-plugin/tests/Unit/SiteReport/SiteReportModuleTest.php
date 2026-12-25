@@ -63,7 +63,7 @@ class SiteReportModuleTest extends BrainMonkeyTestCase
         Functions\when('get_option')->justReturn('');
         Functions\expect('wp_clear_scheduled_hook')->once()->with(SiteReportModule::CRON_HOOK);
         Functions\expect('wp_clear_scheduled_hook')->once()->with(ErrorReporter::CRON_HOOK);
-        Functions\expect('delete_option')->times(3);
+        Functions\expect('delete_option')->times(4);
         Functions\expect('wp_remote_post')->never();
 
         SiteReportModule::report();

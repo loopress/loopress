@@ -59,6 +59,7 @@ class SettingsControllerTest extends BrainMonkeyTestCase
             ErrorReporter::HOUR_OPTION,
             ErrorReporter::PROBLEM_OPTION,
             ErrorReporter::GAPS_OPTION,
+            ErrorReporter::FORMAT_OPTION,
             RequestLog::THRESHOLD_OPTION,
             RequestLog::SAMPLE_OPTION,
             RequestLog::AUTOMATIC_RATE_OPTION,

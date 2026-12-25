@@ -37,6 +37,7 @@ final class SettingsController
         ErrorReporter::HOUR_OPTION,
         ErrorReporter::PROBLEM_OPTION,
         ErrorReporter::GAPS_OPTION,
+        ErrorReporter::FORMAT_OPTION,
     ];
 
     // On a multisite these feed the logs every site shares: network administrators only, as in

@@ -17,7 +17,7 @@ use Loopress\Shared\SiteErrors;
  *
  * On top of what Shared\Profiler times: the response status, the peak memory, the outgoing HTTP
  * calls (a slow external API is a classic cause no SQL count shows) and the repeated SQL queries.
- * Written by ProfileLog, read by the Performance and Logs tabs. Only its errors leave the site, once
+ * Written by ProfileLog, read by the Performance and Logs tabs. Only sums of it leave the site, once
  * it is connected to the console (SiteReport\ErrorReporter). No value of a SQL query is written,
  * only its shape.
  */
@@ -47,6 +47,9 @@ final class RequestLog
 
     // The REST route that answers this request, as registered (`/shop/v1/items/(?P<id>[^/]+)`).
     private static ?string $route = null;
+
+    // Set once $route is one WordPress matched, not only the requested path.
+    private static bool $registered = false;
 
     // The request WordPress answers. Its code can dispatch others itself (rest_do_request()), even in
     // its permission check, and WordPress embeds more in the response (`_embed`).
@@ -112,7 +115,8 @@ final class RequestLog
     public static function matchRoute($result, $request, $route)
     {
         if ($request === self::$request && is_string($route)) {
-            self::$route = $route;
+            self::$route      = $route;
+            self::$registered = true;
         }
 
         return $result;
@@ -131,7 +135,8 @@ final class RequestLog
     public static function answerRoute($response, $_server, $request)
     {
         if ($request === self::$request && $response instanceof \WP_REST_Response && $response->get_matched_route() !== '') {
-            self::$route = $response->get_matched_route();
+            self::$route      = $response->get_matched_route();
+            self::$registered = true;
         }
 
         return $response;
@@ -257,11 +262,12 @@ final class RequestLog
     /**
      * One request's line. `sampleRate` only on a sampled one: each such line stands for
      * 1 / sampleRate requests. `dbMs` only with every query timed (SAVEQUERIES), `action` only for admin-ajax.php,
-     * `route` only for REST, `interrupted` only on code that never returned (exit, timeout, fatal),
+     * `route` only for REST, `registered` only when
+     * that route or action exists, `interrupted` only on code that never returned (exit, timeout, fatal),
      * `errors` only when there are some.
      *
      * @param list<string> $reasons
-     * @return array{time: string, reasons: list<string>, kind: string, action?: string, method: string, uri: string, route?: string, ms: float, queries: int, status: int|null, memoryMb: float, http: array{calls: int, ms: float, hosts: list<array{host: string, calls: int, ms: float}>}, sql: list<array{query: string, count: int, ms?: float, caller?: string}>, code: list<array{label: string, calls: int, totalMs: float, selfMs: float, selfQueries: int, interrupted?: true}>, sampleRate?: float, dbMs?: float, errors?: list<array{type: string, file: string, line?: int, label?: string, count: int}>}
+     * @return array{time: string, reasons: list<string>, kind: string, action?: string, method: string, uri: string, route?: string, registered?: true, ms: float, queries: int, status: int|null, memoryMb: float, http: array{calls: int, ms: float, hosts: list<array{host: string, calls: int, ms: float}>}, sql: list<array{query: string, count: int, ms?: float, caller?: string}>, code: list<array{label: string, calls: int, totalMs: float, selfMs: float, selfQueries: int, interrupted?: true}>, sampleRate?: float, dbMs?: float, errors?: list<array{type: string, file: string, line?: int, label?: string, count: int}>}
      */
     public static function record(float $elapsedMs, array $reasons, float $sampleRate): array
     {
@@ -283,6 +289,15 @@ final class RequestLog
         ];
         if ($record['kind'] === 'rest' && self::$route !== null) {
             $record['route'] = self::$route;
+        }
+        // Without it the route or action is a visitor's own text, which SiteReport never sends.
+        $action = $record['kind'] === 'ajax' ? self::registeredAjaxAction() : null;
+        if ($action !== null) {
+            // As registered: sanitize_key() would merge `loadMore` with `loadmore`.
+            $record['action'] = $action;
+        }
+        if (($record['kind'] === 'rest' && self::$registered) || $action !== null) {
+            $record['registered'] = true;
         }
         if (in_array('sample', $reasons, true)) {
             $record['sampleRate'] = $sampleRate;
@@ -326,6 +341,14 @@ final class RequestLog
         }
 
         return ['calls' => $http['calls'], 'ms' => self::round($http['time'] * 1000.0), 'hosts' => $hosts];
+    }
+
+    // As admin-ajax.php builds the hook's name, from the action as received.
+    private static function registeredAjaxAction(): ?string
+    {
+        $action = $_REQUEST['action'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- kept only when it names a registered hook
+
+        return is_string($action) && (has_action("wp_ajax_{$action}") !== false || has_action("wp_ajax_nopriv_{$action}") !== false) ? $action : null;
     }
 
     // admin-ajax.php serves every plugin's ajax from one URL: its action tells them apart.

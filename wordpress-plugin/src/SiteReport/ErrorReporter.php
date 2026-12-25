@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Loopress\SiteReport;
 
+use Loopress\Logs\ProfileLog;
 use Loopress\Logs\RequestLog;
 use Loopress\Pushes\PushLog;
 use Loopress\Shared\Narrow;
 
 /**
- * The hourly errors report, POST /performance-reports. It remembers the last hour the api accepted
+ * The hourly report of errors and performance, POST /performance-reports. It remembers the last hour the api accepted
  * and sends every closed hour since, oldest first: WP-cron only runs when the site gets visits.
  * Unlike the site report it waits for the answer, no visitor waits on a cron run.
  *
@@ -28,6 +29,12 @@ final readonly class ErrorReporter
     // The hours nobody measured, profiling being off: [first, last] starts of hour, the last one
     // null while it is still off. Kept apart from HOUR_OPTION, which a late answer writes.
     public const string GAPS_OPTION = 'loopress_error_report_gaps';
+
+    // What the last hours sent held. Below FORMAT, those the logs still hold are sent again.
+    public const string FORMAT_OPTION = 'loopress_error_report_format';
+
+    // 2: traffic and code, with the errors.
+    private const int FORMAT = 2;
 
     private const int HOURS_PER_REQUEST = 12;
 
@@ -48,7 +55,10 @@ final readonly class ErrorReporter
         }
         // Start from the current hour: what an older version logged may lack errors, and sending
         // those hours as free of errors would be wrong. add_option() keeps a known hour.
-        add_option(self::HOUR_OPTION, self::currentHour(time()) - ErrorHours::HOUR, '', false);
+        // A site that had no hour yet has none to send again.
+        if (add_option(self::HOUR_OPTION, self::currentHour(time()) - ReportHours::HOUR, '', false)) {
+            add_option(self::FORMAT_OPTION, self::FORMAT, '', false);
+        }
         if (wp_next_scheduled(self::CRON_HOOK) !== false) {
             return true;
         }
@@ -68,6 +78,7 @@ final readonly class ErrorReporter
         delete_option(self::HOUR_OPTION);
         delete_option(self::PROBLEM_OPTION);
         delete_option(self::GAPS_OPTION);
+        delete_option(self::FORMAT_OPTION);
     }
 
     /**
@@ -110,13 +121,14 @@ final readonly class ErrorReporter
         $last = get_option(self::HOUR_OPTION);
         // Gone (settings reset, then connected again before the event removed itself): start over.
         if (!is_numeric($last)) {
-            update_option(self::HOUR_OPTION, $current - ErrorHours::HOUR, false);
+            update_option(self::HOUR_OPTION, $current - ReportHours::HOUR, false);
+            update_option(self::FORMAT_OPTION, self::FORMAT, false);
 
             return;
         }
         // Profiling turned off by LOOPRESS_PROFILE in wp-config.php calls no hook: seen here only.
         if (RequestLog::thresholdMs() === null) {
-            self::openGap((int) $last + ErrorHours::HOUR, (int) $last);
+            self::openGap((int) $last + ReportHours::HOUR, (int) $last);
 
             return;
         }
@@ -125,29 +137,32 @@ final readonly class ErrorReporter
             self::closeGap($current);
             $gaps = self::gaps();
         }
+        if (Narrow::int(get_option(self::FORMAT_OPTION, 0)) < self::FORMAT) {
+            $last = self::rewind((int) $last, $gaps);
+        }
         // Taken before anything is read from the logs.
-        $logs = ErrorHours::rotationStamp();
-        $from = max((int) $last + ErrorHours::HOUR, ErrorHours::firstCompleteHour(), self::currentHour($now - self::MAX_AGE) + ErrorHours::HOUR);
+        $logs = ReportHours::rotationStamp();
+        $from = max((int) $last + ReportHours::HOUR, ReportHours::firstCompleteHour(ProfileLog::logPath()), self::currentHour($now - self::MAX_AGE) + ReportHours::HOUR);
         foreach ($gaps as [$first, $end]) {
             if ($end !== null && $from >= $first && $from <= $end) {
-                $from = $end + ErrorHours::HOUR;
+                $from = $end + ReportHours::HOUR;
             }
         }
         if ($from >= $current) {
             return;
         }
         // Up to the next gap only: the run after this one starts over it.
-        $until = min($current, $from + self::REQUESTS_PER_RUN * self::HOURS_PER_REQUEST * ErrorHours::HOUR);
+        $until = min($current, $from + self::REQUESTS_PER_RUN * self::HOURS_PER_REQUEST * ReportHours::HOUR);
         foreach ($gaps as [$first]) {
             if ($first > $from) {
                 $until = min($until, $first);
             }
         }
 
-        $hours  = ErrorHours::between($from, $until);
+        $hours  = ReportHours::between($from, $until);
         $pushes = $this->pushLog->dates();
         // A log rotated while it was read: lines may be missing, the next run reads again.
-        if (ErrorHours::rotationStamp() !== $logs) {
+        if (ReportHours::rotationStamp() !== $logs) {
             return;
         }
         foreach (array_chunk($hours, self::HOURS_PER_REQUEST) as $chunk) {
@@ -163,12 +178,12 @@ final readonly class ErrorReporter
      * kept for the Settings tab until a report goes through.
      *
      * @param list<string> $pushes
-     * @param list<array{hour: string, errors: list<array<string, mixed>>}> $hours
+     * @param list<array{hour: string, errors: list<array<string, mixed>>, ...}> $hours
      */
     private function post(string $token, string $connection, array $pushes, array $hours): bool
     {
         $count = count($hours);
-        // Far over what 12 hours of 20 errors weigh, unless every name is huge: send fewer hours.
+        // 12 full hours weigh about 150 KB, unless the names are huge: send fewer hours.
         do {
             $body = (string) wp_json_encode(['url' => home_url(), 'pushes' => $pushes, 'hours' => $hours], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $full = strlen($body) > self::MAX_BODY_BYTES && count($hours) > 1;
@@ -221,6 +236,25 @@ final readonly class ErrorReporter
         return false;
     }
 
+    /**
+     * The last hour sent, moved back to before the oldest line the logs hold, once. Never before
+     * the end of the first pause still recorded: openGap() may have dropped older ones.
+     *
+     * @param list<array{int, ?int}> $gaps
+     */
+    private static function rewind(int $last, array $gaps): int
+    {
+        $oldest = ReportHours::oldestHour();
+        $back   = $oldest === null ? $last : max($oldest - ReportHours::HOUR, $gaps[0][1] ?? 0);
+        if ($back < $last) {
+            $last = $back;
+            update_option(self::HOUR_OPTION, $last, false);
+        }
+        update_option(self::FORMAT_OPTION, self::FORMAT, false);
+
+        return $last;
+    }
+
     /** @return list<array{int, ?int}> oldest first */
     private static function gaps(): array
     {
@@ -258,7 +292,7 @@ final readonly class ErrorReporter
         if ($open !== null && $open[1] !== null) {
             $gaps[] = $open;
             $first  = $open[1];
-            if ($first >= $end - ErrorHours::HOUR) {
+            if ($first >= $end - ReportHours::HOUR) {
                 return;
             }
         }
@@ -268,6 +302,6 @@ final readonly class ErrorReporter
 
     private static function currentHour(int $time): int
     {
-        return $time - $time % ErrorHours::HOUR;
+        return $time - $time % ReportHours::HOUR;
     }
 }

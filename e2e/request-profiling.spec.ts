@@ -16,9 +16,11 @@ interface Logs {
 }
 
 interface ProfileLine {
+  action?: string
   dbMs?: number
   ms: number
   reasons: string[]
+  registered?: boolean
   route?: string
   sql: {caller?: string; query: string}[]
 }
@@ -123,6 +125,31 @@ test('Server-Timing is sent to an administrator, never to a visitor', async ({re
 
   const refused = await request.get(`${wp.url}/wp-json/loopress/v1/logs`)
   expect(refused.status()).toBe(401)
+})
+
+// What an hourly report to the console may name: never a path or an action a visitor made up.
+test('a line says its route or ajax action exists only when it does', async ({request, wp}) => {
+  test.skip((await threshold(request, wp)).threshold === 'off', 'LOOPRESS_PROFILE turns profiling off, see e2e/README.md')
+  expect((await restPut(request, wp, 'loopress/v1/logs/sample-rate', {sampleRate: 1})).status()).toBe(200)
+  const nobody = uniqueSlug('nobody')
+
+  await request.get(`${wp.url}/wp-json/wp/v2/posts`)
+  await request.get(`${wp.url}/wp-json/wp/v2/${nobody}`)
+  await request.get(`${wp.url}/wp-admin/admin-ajax.php?action=heartbeat`)
+  await request.get(`${wp.url}/wp-admin/admin-ajax.php?action=${nobody}`)
+
+  const marks = async () => {
+    const lines = (await logs(request, wp, 'sample')).lines.map((line) => JSON.parse(line) as ProfileLine)
+    const mark = (match: (line: ProfileLine) => boolean) => lines.findLast(match)?.registered ?? (lines.some(match) ? false : null)
+    return [
+      mark((line) => line.route === '/wp/v2/posts'),
+      mark((line) => line.route === `/wp/v2/${nobody}`),
+      mark((line) => line.action === 'heartbeat'),
+      mark((line) => line.action === nobody),
+    ]
+  }
+
+  await expect.poll(marks).toEqual([true, false, true, false])
 })
 
 test('a sampled request shows up in the Performance and Logs tabs', async ({page, request, wp}) => {
