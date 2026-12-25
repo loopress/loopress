@@ -85,14 +85,14 @@ const JSON_OBJECT = z.record(z.string(), z.unknown())
 const isObject = (value: unknown): value is Record<string, unknown> => JSON_OBJECT.safeParse(value).success
 
 // register_post_meta()'s `type` values, each with the schema its `default` must pass.
-const META_TYPES: Record<string, z.ZodType> = {
-  array: z.array(z.unknown()),
-  boolean: z.boolean(),
-  integer: z.int(),
-  number: z.number(),
-  object: JSON_OBJECT,
-  string: z.string(),
-}
+const META_TYPES = new Map<unknown, z.ZodType>([
+  ['array', z.array(z.unknown())],
+  ['boolean', z.boolean()],
+  ['integer', z.int()],
+  ['number', z.number()],
+  ['object', JSON_OBJECT],
+  ['string', z.string()],
+])
 
 function checkMetaRest(key: string, type: string, rest: unknown): void {
   if (typeof rest !== 'boolean' && !isObject(rest)) throw new Error(`"${key}": "show_in_rest" must be true, false or an object`)
@@ -115,12 +115,10 @@ function checkMetaKey(key: string, meta: unknown): void {
   const code = ['sanitize_callback', 'auth_callback'].find((name) => Object.hasOwn(meta, name))
   if (code) throw new Error(`"${key}": "${code}" runs PHP code, use a hook instead of a file for it`)
 
-  const {type} = meta
-  const schema = typeof type === 'string' && Object.hasOwn(META_TYPES, type) ? META_TYPES[type] : undefined
-  if (typeof type !== 'string' || !schema) {
-    throw new Error(`"${key}": "type" must be one of ${Object.keys(META_TYPES).join(', ')}`)
-  }
+  const schema = META_TYPES.get(meta.type)
+  if (!schema) throw new Error(`"${key}": "type" must be one of ${META_TYPES.keys().toArray().join(', ')}`)
 
+  const type = String(meta.type)
   if (Object.hasOwn(meta, 'single') && typeof meta.single !== 'boolean') throw new Error(`"${key}": "single" must be true or false`)
   checkMetaRest(key, type, Object.hasOwn(meta, 'show_in_rest') ? meta.show_in_rest : false)
   if (Object.hasOwn(meta, 'default') && !schema.safeParse(meta.default).success) throw new Error(`"${key}": "default" must be a ${type}`)
@@ -207,9 +205,6 @@ const PATTERN_HEADER = {
   'viewport-width': {key: 'viewportWidth', type: 'integer'},
 } as const
 
-// Typed lookups by header name: a plain object index needs `keyof typeof` on a string.
-const PATTERN_HEADER_BY_NAME = new Map(Object.entries(PATTERN_HEADER))
-
 function readPatternValue(header: string, type: string, value: string): unknown {
   if (type === 'list') return value.split(',').map((item) => item.trim()).filter(Boolean)
   if (type === 'boolean') {
@@ -230,9 +225,8 @@ export function parsePatternFile(slug: string, raw: string): DeclaredArgs {
   const {body, meta} = parseHtmlHeader(raw, Object.keys(PATTERN_HEADER))
   const args: DeclaredArgs = {title: titleFromSlug(slug)}
   for (const [header, value] of Object.entries(meta)) {
-    // parseHtmlHeader already refuses any other header name.
-    const spec = PATTERN_HEADER_BY_NAME.get(header)
-    if (spec) args[spec.key] = readPatternValue(header, spec.type, value)
+    // In the order of the file. parseHtmlHeader already refuses any other header name.
+    for (const [name, {key, type}] of Object.entries(PATTERN_HEADER)) if (name === header) args[key] = readPatternValue(header, type, value)
   }
 
   args.content = body
@@ -320,11 +314,9 @@ export function parseDeclaredArgs(raw: string): DeclaredArgs {
 // `lps validate`'s check of one file: the file name is a valid slug, array arguments are arrays,
 // and no argument is code.
 export function declaredFileChecker(spec: DeclaredTypeSpec): (raw: string, filePath: string) => void {
-  const slugPattern = new RegExp(`^[a-z0-9_-]{1,${spec.slugMaxLength}}$`, 'u')
-
   return (raw, filePath) => {
     const slug = basename(filePath, fileExtension(spec))
-    if (!slugPattern.test(slug)) {
+    if (!/^[a-z0-9_-]+$/u.test(slug) || slug.length > spec.slugMaxLength) {
       throw new Error(`"${slug}" is not a valid ${spec.noun} slug: 1 to ${spec.slugMaxLength} lowercase letters, digits, "_" or "-"`)
     }
 

@@ -27,6 +27,18 @@ describe('declared-type-format', () => {
     expect(() => parseDeclaredArgs(raw)).toThrow('not a JSON object')
   })
 
+  it.each([[['string']], [undefined], ['text']])('refuses a meta key of type %j', (type) => {
+    expect(() => {
+      checkMetaFile(JSON.stringify({color: {type}}), 'post.json')
+    }).toThrow(new Error('"color": "type" must be one of array, boolean, integer, number, object, string'))
+  })
+
+  it('names the built-in roles, the only ones a grant works on', () => {
+    expect(() => {
+      declaredFileChecker(ROLE_SPEC)('{"grant": ["read"]}', 'shop-manager.json')
+    }).toThrow(new Error('"grant" only works on a built-in role (administrator, author, contributor, editor, subscriber)'))
+  })
+
   it('accepts a valid file', () => {
     expect(() => { checkCptFile('{"public": true}', 'cpt/book.json'); }).not.toThrow()
   })
