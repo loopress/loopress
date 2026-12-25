@@ -22,7 +22,7 @@ final readonly class ApiModule implements Module
     {
         // Push log entries reported by this feature's `lps` command (the shared Pushes module
         // reads them through this filter, never referenced from here by class).
-        add_filter('loopress_push_resources', static fn(array $resources): array => $resources + ['api:push' => ['label' => 'REST routes', 'routes' => ['/api-files']]]);
+        add_filter('loopress_push_resources', static fn(array $resources): array => $resources + ['route:push' => ['label' => 'REST routes', 'routes' => ['/api-files']]]);
 
         add_filter('loopress_notifications', fn(array $items): array => $this->controller->addLoadErrorNotifications($items, __('REST route', 'loopress'), 'lps route push'));
         add_action('rest_api_init', function (): void {
