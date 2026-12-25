@@ -780,6 +780,20 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
         $this->assertSame(hash('sha256', $content), self::at($response->data, 'files', 0, 'revision'));
     }
 
+    public function test_push_batch_refuses_a_stale_revision_and_leaves_the_directory_unchanged(): void
+    {
+        $this->directory->method('readStaged')->with('hello')->willReturn("<?php\ndeclare(strict_types=1);\nfinal class EditedOnTheSite {}\n");
+        $this->directory->expects($this->never())->method('stageWrite');
+        $this->directory->expects($this->once())->method('abortBatch');
+        $this->directory->expects($this->never())->method('commitBatch');
+
+        $request  = RestRequest::with(['files' => [$this->validFile() + ['expectedRevision' => 'the-one-last-pulled']]]);
+        $response = $this->controller->push_batch($request);
+
+        $this->assertSame(412, $response->status);
+        $this->assertStringContainsString('changed on WordPress since it was last read', self::stringAt($response->data, 'error'));
+    }
+
     public function test_push_batch_aborts_and_stops_staging_further_files_when_one_fails_validation(): void
     {
         $this->directory->expects($this->once())->method('beginBatch');

@@ -94,6 +94,47 @@ describe('App', () => {
         expect(apiFetchMock).not.toHaveBeenCalledWith('/composer/repair', expect.anything());
     });
 
+    test('asks both consent questions, and offers the update check, whichever tab is open', async () => {
+        const quiet = apiFetchMock.getMockImplementation()!;
+        apiFetchMock.mockImplementation(async (path: string) => (path.endsWith('/consent') ? { enabled: null } : quiet(path)));
+        window.location.hash = '#settings';
+
+        await renderApp(null);
+
+        expect(await screen.findByText('Send crash reports to Loopress?')).toBeInTheDocument();
+        expect(await screen.findByText('Send anonymous usage statistics to Loopress?')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Check for updates' })).toBeInTheDocument();
+    });
+
+    test('announces the next minimum PHP to a site below it', async () => {
+        await renderApp(null, { nextPhp: { version: '8.3', from: 'January 2027', securityEnd: 'December 31, 2026' } });
+
+        expect(screen.getByText('Loopress will need PHP 8.3 from its first release of January 2027')).toBeInTheDocument();
+    });
+
+    test('repeats at the top of Overview what another tab warns about', async () => {
+        const quiet = apiFetchMock.getMockImplementation()!;
+        apiFetchMock.mockImplementation(async (path: string) =>
+            path === '/composer/audit' ? { advisories: {}, abandoned: { 'acme/tool': null } } : quiet(path),
+        );
+
+        await renderApp(null);
+
+        expect(await screen.findByText(/acme\/tool/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Overview', current: 'page' })).toBeInTheDocument();
+    });
+
+    test('the Code tab has a section for everything pushed as code', async () => {
+        window.location.hash = '#code';
+
+        await renderApp(null);
+
+        await screen.findByRole('heading', { name: 'Snippets' });
+        expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
+            'REST routes', 'Hooks', 'Single-page apps', 'Pages', 'Patterns', 'Block templates', 'Dynamic blocks', 'Snippets',
+        ]);
+    });
+
     test('triggers the auto-repair flow when the autoload is broken', async () => {
         await renderApp('vendor/autoload.php is corrupted');
 

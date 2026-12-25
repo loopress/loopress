@@ -11,6 +11,7 @@ use Loopress\Logs\SqlQueries;
 use Loopress\Sentry\Consent;
 use Loopress\Settings\SettingsController;
 use Loopress\Shared\AutoloadedOptions;
+use Loopress\SiteReport\SiteToken;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Update\UsageStats;
 
@@ -46,10 +47,22 @@ class SettingsControllerTest extends BrainMonkeyTestCase
     public function test_reset_deletes_every_known_loopress_option(): void
     {
         Functions\when('is_multisite')->justReturn(false);
-        Functions\expect('delete_option')->once()->with(Consent::OPTION)->andReturn(true);
-        Functions\expect('delete_option')->once()->with(ApiNamespace::OPTION)->andReturn(true);
-        Functions\expect('delete_option')->once()->with(UsageStats::OPTION)->andReturn(true);
-        Functions\expect('delete_option')->once()->with(AutoloadedOptions::MARKER_OPTION)->andReturn(true);
+        $options = [
+            Consent::OPTION,
+            ApiNamespace::OPTION,
+            ApiNamespace::PREVIOUS_OPTION,
+            UsageStats::OPTION,
+            SiteToken::OPTION,
+            SiteToken::URL_OPTION,
+            RequestLog::THRESHOLD_OPTION,
+            RequestLog::SAMPLE_OPTION,
+            RequestLog::AUTOMATIC_RATE_OPTION,
+            SqlQueries::DEBUG_OPTION,
+            AutoloadedOptions::MARKER_OPTION,
+        ];
+        foreach ($options as $option) {
+            Functions\expect('delete_option')->once()->with($option)->andReturn(true);
+        }
 
         $response = $this->controller->reset();
 
