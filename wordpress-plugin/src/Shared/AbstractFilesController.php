@@ -601,7 +601,7 @@ abstract class AbstractFilesController
             try {
                 token_get_all($code, TOKEN_PARSE);
             } catch (\ParseError $e) {
-                return ['status' => 'error', 'message' => 'PHP Parse error: ' . $e->getMessage() . ' on line ' . $e->getLine()];
+                return ['status' => 'error', 'message' => 'PHP Parse error: ' . $e->getMessage() . ' on line ' . FileWriter::repoLine($code, $e->getLine())];
             }
         }
 
@@ -623,8 +623,19 @@ abstract class AbstractFilesController
             return ['status' => 'unavailable', 'message' => null];
         }
 
-        // The first line is the error; the rest is a footer repeating the temp filename.
-        return ['status' => 'error', 'message' => $lines[0] ?? 'Unknown syntax error.'];
+        return ['status' => 'error', 'message' => $this->lintError($joined, $code)];
+    }
+
+    // The line that names the error, at its line in the repo: `php -l` read a temp file (whose path
+    // says nothing to the developer) with the guard in it, prints a blank line first when
+    // display_errors is on, and a footer after.
+    private function lintError(string $output, string $code): string
+    {
+        if (preg_match('/^(?<error>.*(?:Parse|Fatal) error.*?)(?: in \S+ on line (?<line>\d+))?$/m', $output, $match) !== 1) {
+            return 'Unknown syntax error.';
+        }
+
+        return isset($match['line']) ? "{$match['error']} on line " . FileWriter::repoLine($code, (int) $match['line']) : $match['error'];
     }
 
     /**

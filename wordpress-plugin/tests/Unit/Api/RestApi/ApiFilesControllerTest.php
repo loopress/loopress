@@ -383,7 +383,55 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
         $response = $this->controller->push_file($request);
 
         $this->assertSame(400, $response->status);
-        $this->assertStringContainsString('syntax', strtolower(self::stringAt($response->data, 'error')));
+        // Line 6 of the pushed file, not of the deployed one, which holds the guard too.
+        $this->assertMatchesRegularExpression('/^File has invalid PHP syntax: PHP Parse error: syntax error, .+ on line 6$/', self::stringAt($response->data, 'error'));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function phpErrorSettings(): array
+    {
+        return [
+            'errors logged'                        => ["display_errors=0\nlog_errors=1\n"],
+            'errors displayed, after a blank line' => ["display_errors=1\nlog_errors=0\n"],
+        ];
+    }
+
+    // PHP's parser accepts it, only `php -l` compiles the file and sees it.
+    #[DataProvider('phpErrorSettings')]
+    public function test_push_file_returns_400_with_the_reason_when_only_php_lint_refuses_the_file(string $ini): void
+    {
+        $this->directory->expects($this->never())->method('write');
+        $iniDir = sys_get_temp_dir() . '/loopress-ini-' . uniqid();
+        mkdir($iniDir);
+        file_put_contents($iniDir . '/errors.ini', $ini);
+        putenv('PHP_INI_SCAN_DIR=:' . $iniDir);
+
+        try {
+            $response = $this->controller->push_file(RestRequest::with([
+                'filename' => 'twice',
+                'content'  => "<?php\ndeclare(strict_types=1);\nfinal class Twice {\n    public function get() {}\n    public function get() {}\n}\n",
+            ]));
+        } finally {
+            putenv('PHP_INI_SCAN_DIR');
+            unlink($iniDir . '/errors.ini');
+            rmdir($iniDir);
+        }
+
+        $this->assertSame(400, $response->status);
+        $this->assertMatchesRegularExpression('/^File has invalid PHP syntax: .*Fatal error: +Cannot redeclare Twice::get\(\) on line 5$/', self::stringAt($response->data, 'error'));
+    }
+
+    public function test_push_file_leaves_no_temporary_file_behind(): void
+    {
+        $pattern = sys_get_temp_dir() . '/loopress-api-*';
+        $files   = static fn(): array => (array) glob($pattern);
+        $before  = $files();
+
+        $response = $this->controller->push_file(RestRequest::with($this->validFile()));
+
+        // No 'syntax_check' => 'skipped': `php -l` ran and accepted the file.
+        $this->assertSame(['filename', 'revision', 'public'], array_keys(self::arrayAt($response->data)));
+        $this->assertSame([], array_diff($files(), $before));
     }
 
     public function test_push_file_returns_400_when_content_declares_no_class(): void
@@ -967,5 +1015,230 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
         $response = $this->controller->push_batch($request);
 
         $this->assertSame(400, $response->status);
+    }
+
+    // ── what a refusal says, and what does not hide the next file ─────────────
+
+    public function test_a_filename_that_leaves_the_directory_is_refused_with_its_reason(): void
+    {
+        $request = RestRequest::with(['filename' => '../../../wp-config', 'content' => '<?php']);
+        $this->directory->expects($this->never())->method('delete');
+
+        $this->assertSame(['error' => 'Invalid filename'], $this->controller->push_file($request)->data);
+        $this->assertSame(['error' => 'Invalid filename'], $this->controller->delete_file($request)->data);
+    }
+
+    public function test_deleting_an_absent_file_says_so(): void
+    {
+        $this->directory->method('delete')->willReturn(false);
+
+        $response = $this->controller->delete_file(RestRequest::with(['filename' => 'gone']));
+
+        $this->assertSame(404, $response->status);
+        $this->assertSame(['error' => 'File not found'], $response->data);
+    }
+
+    public function test_list_files_reports_an_oversized_file_and_still_lists_the_others(): void
+    {
+        $limit   = 512 * 1024;
+        $content = "<?php\ndeclare(strict_types=1);\nfinal class Hello {}\n";
+        $this->directory->method('listSlugs')->willReturn(['too-big', 'gone', 'at-the-limit', 'unknown-size']);
+        $this->directory->method('fileSize')->willReturnMap([['too-big', $limit + 1], ['gone', null], ['at-the-limit', $limit], ['unknown-size', null]]);
+        $this->directory->method('read')->willReturnMap([['too-big', $content], ['gone', null], ['at-the-limit', $content], ['unknown-size', $content]]);
+
+        $files = self::arrayAt($this->controller->list_files()->data);
+
+        $this->assertSame(['too-big', 'at-the-limit', 'unknown-size'], array_column($files, 'filename'));
+        $this->assertSame(['filename' => 'too-big', 'error' => 'file is 524289 bytes, over the 524288 byte limit'], $files[0]);
+        $this->assertSame([$content, $content], array_column($files, 'content'));
+    }
+
+    public function test_push_file_accepts_a_file_of_exactly_the_size_limit(): void
+    {
+        $content   = "<?php\ndeclare(strict_types=1);\nfinal class Hello {}\n";
+        $directory = $this->createMock(ApiDirectory::class);
+        $directory->method('exclusively')->willReturnCallback(static fn (callable $work): mixed => $work());
+        $directory->method('maxFileBytes')->willReturn(strlen($content));
+        $directory->expects($this->once())->method('write');
+
+        $response = (new ApiFilesController($directory))->push_file(RestRequest::with(['filename' => 'hello', 'content' => $content]));
+
+        $this->assertSame(200, $response->status);
+    }
+
+    public function test_a_stale_revision_is_refused_with_both_revisions(): void
+    {
+        $live = "<?php\ndeclare(strict_types=1);\nfinal class EditedOnTheSite {}\n";
+        $this->directory->method('read')->willReturn($live);
+
+        $response = $this->controller->push_file(RestRequest::with($this->validFile() + ['expectedRevision' => 'old']));
+
+        $this->assertSame(412, $response->status);
+        $this->assertSame(
+            '"hello.php" changed on WordPress since it was last read (expected revision "old", but its revision is now "' . hash('sha256', $live) . '"). Re-read the file and try again.',
+            self::at($response->data, 'error'),
+        );
+    }
+
+    // ── class collisions ─────────────────────────────────────────────────────
+
+    public function test_push_file_finds_a_collision_past_the_files_it_skips(): void
+    {
+        $limit = 512 * 1024;
+        $taken = "<?php\ndeclare(strict_types=1);\nfinal class Hello {}\n";
+        $this->directory->method('listSlugs')->willReturn(['hello', 'too-big', 'gone', 'at-the-limit']);
+        $this->directory->method('fileSize')->willReturnMap([['too-big', $limit + 1], ['gone', null], ['at-the-limit', $limit]]);
+        // The loader skips 'too-big', so the class it declares is not taken.
+        $this->directory->method('read')->willReturnMap([['hello', $taken], ['too-big', $taken], ['gone', null], ['at-the-limit', $taken]]);
+        $this->directory->expects($this->never())->method('write');
+
+        $response = $this->controller->push_file(RestRequest::with($this->validFile()));
+
+        $this->assertSame(400, $response->status);
+        $this->assertSame('Class Hello is already declared by api/at-the-limit.php', self::at($response->data, 'error'));
+    }
+
+    public function test_push_file_ignores_the_class_of_an_oversized_file(): void
+    {
+        $this->directory->method('listSlugs')->willReturn(['too-big']);
+        $this->directory->method('fileSize')->willReturn(512 * 1024 + 1);
+        $this->directory->method('read')->willReturnMap([['too-big', $this->validFile()['content']], ['hello', null]]);
+
+        $this->assertSame(200, $this->controller->push_file(RestRequest::with($this->validFile()))->status);
+    }
+
+    public function test_push_file_counts_the_class_of_a_file_whose_size_is_unknown(): void
+    {
+        $this->directory->method('listSlugs')->willReturn(['other']);
+        $this->directory->method('fileSize')->willReturn(null);
+        $this->directory->method('read')->willReturnMap([['other', $this->validFile()['content']]]);
+
+        $this->assertSame(400, $this->controller->push_file(RestRequest::with($this->validFile()))->status);
+    }
+
+    // Autoloading it would run code of another plugin in the middle of a push.
+    public function test_push_file_never_autoloads_the_pushed_class(): void
+    {
+        $asked = [];
+        $spy   = static function (string $className) use (&$asked): void {
+            $asked[] = $className;
+        };
+        spl_autoload_register($spy);
+        try {
+            $response = $this->controller->push_file(RestRequest::with($this->validFile('hello', 'NeverLoadedByAPush')));
+        } finally {
+            spl_autoload_unregister($spy);
+        }
+
+        $this->assertSame(200, $response->status);
+        $this->assertNotContains('NeverLoadedByAPush', $asked);
+    }
+
+    // ── push_batch, entry by entry ───────────────────────────────────────────
+
+    public function test_push_batch_never_writes_to_the_live_directory(): void
+    {
+        $this->directory->expects($this->once())->method('stageWrite');
+        $this->directory->expects($this->never())->method('write');
+
+        $this->assertSame(200, $this->controller->push_batch(RestRequest::with(['files' => [$this->validFile()]]))->status);
+    }
+
+    public function test_push_batch_names_every_filename_both_pushed_and_pruned(): void
+    {
+        $response = $this->controller->push_batch(RestRequest::with([
+            'files' => [$this->validFile('one'), $this->validFile('two'), $this->validFile('three')],
+            'prune' => ['three', 'one'],
+        ]));
+
+        $this->assertSame(400, $response->status);
+        $this->assertSame('Cannot push and prune the same filename in one batch: one, three', self::at($response->data, 'error'));
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function refusedBatches(): array
+    {
+        $content = "<?php\ndeclare(strict_types=1);\nfinal class Hello {}\n";
+
+        return [
+            'no filename'                  => [['files' => [['content' => $content]]], 'Each file needs a string "filename" and "content".'],
+            'no content'                   => [['files' => [['filename' => 'hello']]], 'Each file needs a string "filename" and "content".'],
+            'a revision that is no string' => [['files' => [['filename' => 'hello', 'content' => $content, 'expectedRevision' => 12]]], '"hello": if present, "expectedRevision" must be a string.'],
+            'a pruned path'                => [['prune' => ['../../wp-config']], 'Invalid filename to prune: ../../wp-config'],
+            'a pruned number'              => [['prune' => [12]], 'Invalid filename to prune: int'],
+        ];
+    }
+
+    /** @param array<string, mixed> $params */
+    #[DataProvider('refusedBatches')]
+    public function test_push_batch_refuses_a_malformed_entry_and_says_why(array $params, string $error): void
+    {
+        $this->directory->expects($this->once())->method('abortBatch');
+        $this->directory->expects($this->never())->method('commitBatch');
+
+        $response = $this->controller->push_batch(RestRequest::with($params));
+
+        $this->assertSame(400, $response->status);
+        $this->assertSame($error, self::at($response->data, 'error'));
+    }
+
+    /** @return array<string, array{int, int}> size of the known file, expected status */
+    public static function budgets(): array
+    {
+        return ['exactly the budget' => [800, 200], 'one byte over' => [801, 413]];
+    }
+
+    #[DataProvider('budgets')]
+    public function test_push_batch_counts_a_file_of_unknown_size_as_nothing(int $size, int $status): void
+    {
+        $this->directory->method('listStagedSlugs')->willReturn(['vanished', 'kept']);
+        $this->directory->method('stagedFileSize')->willReturnMap([['vanished', null], ['kept', $size]]);
+        $this->directory->method('maxTotalBytes')->willReturn(800);
+
+        $this->assertSame($status, $this->controller->push_batch(RestRequest::with(['files' => [$this->validFile()]]))->status);
+    }
+
+    public function test_push_batch_reads_the_staged_size_not_the_live_one(): void
+    {
+        // Over the limit once staged, so the loader will skip it: its class is free.
+        $this->directory->method('listStagedSlugs')->willReturn(['other']);
+        $this->directory->method('stagedFileSize')->willReturn(512 * 1024 + 1);
+        $this->directory->method('fileSize')->willReturn(10);
+        $this->directory->method('readStaged')->willReturnMap([['other', $this->validFile()['content']], ['hello', null]]);
+        $this->directory->method('maxTotalBytes')->willReturn(8 * 1024 * 1024);
+
+        $this->assertSame(200, $this->controller->push_batch(RestRequest::with(['files' => [$this->validFile()]]))->status);
+    }
+
+    /** @return array<string, array{array<string, string>, array<string, string>, int}> paths, contents, status */
+    public static function liveFilesDeclaringWpPost(): array
+    {
+        $wpPost  = "<?php\ndeclare(strict_types=1);\nfinal class WP_Post {}\n";
+        $another = "<?php\ndeclare(strict_types=1);\nfinal class Another {}\n";
+        // Any file this process required stands for one the loader required at boot.
+        $required = __FILE__;
+        $skipped  = dirname(__DIR__, 4) . '/phpunit.xml';
+
+        return [
+            'on the server, but PHP never required it' => [['a' => $skipped], ['a' => $wpPost], 400],
+            'required, but it declares another class'  => [['a' => $required], ['a' => $another], 400],
+            'required, after a file PHP skipped'       => [['a' => $skipped, 'b' => $required], ['a' => $another, 'b' => $wpPost], 200],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $paths
+     * @param array<string, string> $contents
+     */
+    #[DataProvider('liveFilesDeclaringWpPost')]
+    public function test_push_batch_only_moves_a_class_that_a_live_file_loaded(array $paths, array $contents, int $status): void
+    {
+        $this->directory->method('listSlugs')->willReturn(array_keys($paths));
+        $this->directory->method('filePath')->willReturnCallback(static fn (string $slug): string => $paths[$slug]);
+        $this->directory->method('read')->willReturnCallback(static fn (string $slug): ?string => $contents[$slug] ?? null);
+
+        $response = $this->controller->push_batch(RestRequest::with(['files' => [$this->validFile('moved', 'WP_Post')]]));
+
+        $this->assertSame($status, $response->status);
     }
 }
