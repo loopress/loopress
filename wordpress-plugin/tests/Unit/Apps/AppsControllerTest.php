@@ -9,6 +9,7 @@ use Loopress\Apps\AppsController;
 use Loopress\Apps\AppsDiagnostics;
 use Loopress\Apps\Infrastructure\AppStore;
 use Loopress\Apps\Infrastructure\AppsDirectory;
+use Loopress\Shared\Narrow;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
@@ -500,5 +501,126 @@ class AppsControllerTest extends BrainMonkeyTestCase
         $request->set_param('name', 'search');
 
         $this->assertSame(500, $this->controller->commit($request)->status);
+    }
+
+    // ── what the CLI reads ──────────────────────────────────────────────────
+
+    public function test_get_manifest_answers_the_whole_stored_record_and_intact_when_the_disk_matches(): void
+    {
+        $record = [
+            'buildId'            => 'abc123def456',
+            'routing'            => 'history',
+            'mountSelector'      => '#root',
+            'crossOrigin'        => 'same-origin',
+            'crossOriginApplied' => true,
+            'entry'              => ['scripts' => ['a.js'], 'styles' => ['b.css']],
+            'files'              => [
+                ['path' => 'a.js', 'sha256' => self::HASH_JS, 'size' => 10],
+                ['path' => 'b.css', 'sha256' => self::HASH_CSS, 'size' => 20],
+            ],
+        ];
+        $this->store->method('get')->willReturn($record);
+        $this->directory->method('listAssets')->willReturn([
+            'a.js'  => ['sha256' => self::HASH_JS, 'size' => 10],
+            'b.css' => ['sha256' => self::HASH_CSS, 'size' => 20],
+        ]);
+
+        $response = $this->controller->get_manifest(RestRequest::with(['name' => 'search']));
+
+        $this->assertSame(200, $response->status);
+        $expected = ['name' => 'search', 'intact' => true] + $record;
+        $actual   = self::arrayAt($response->data);
+        ksort($expected);
+        ksort($actual);
+        $this->assertSame($expected, $actual);
+    }
+
+    public function test_get_manifest_of_a_record_with_only_a_build_id_answers_empty_defaults(): void
+    {
+        $this->store->method('get')->willReturn(['buildId' => 'abc123def456']);
+        $this->directory->method('listAssets')->willReturn([]);
+
+        $data = $this->controller->get_manifest(RestRequest::with(['name' => 'search']))->data;
+
+        $this->assertSame('hash', self::at($data, 'routing'));
+        $this->assertSame(['scripts' => [], 'styles' => []], self::at($data, 'entry'));
+        $this->assertSame([], self::at($data, 'files'));
+        $this->assertTrue(self::at($data, 'crossOriginApplied'), 'no policy asked, nothing left to apply');
+    }
+
+    public function test_refusals_name_the_problem_and_the_path(): void
+    {
+        $errorOf = static fn(\WP_REST_Response $response): mixed => self::at($response->data, 'error');
+        $badName = RestRequest::with(['name' => 'Bad_Name', 'path' => 'assets/x.js']);
+        $target  = ['name' => 'search', 'path' => 'assets/x.js'];
+
+        $this->assertSame('Unsafe or unsupported asset path: Bad_Name/assets/x.js', $errorOf($this->controller->get_asset($badName)));
+        $this->assertSame('Invalid app name', $errorOf($this->controller->put_asset($badName)));
+        $this->assertSame('Invalid app name', $errorOf($this->controller->commit($badName)));
+        // Valid base64 on purpose: the encoding is what is refused.
+        $this->assertSame('Only base64 encoding is supported', $errorOf($this->controller->put_asset(RestRequest::with(['content' => $this->b64('x'), 'encoding' => 'gzip'] + $target))));
+
+        $malformed = Narrow::string($errorOf($this->controller->commit(RestRequest::with(['buildId' => 'nope'] + $target))));
+        $this->assertStringStartsWith('Invalid manifest: ', $malformed);
+        $this->assertGreaterThan(strlen('Invalid manifest: '), strlen($malformed), 'the reason follows');
+    }
+
+    public function test_an_asset_exactly_at_the_size_cap_is_written_whatever_the_case_of_its_encoding(): void
+    {
+        Functions\when('apply_filters')->justReturn(4);
+        $this->directory->expects($this->once())->method('writeAsset')->with('search', 'assets/x.js', 'four');
+
+        $response = $this->controller->put_asset(RestRequest::with([
+            'name' => 'search', 'path' => 'assets/x.js', 'content' => $this->b64('four'), 'encoding' => 'BASE64',
+        ]));
+
+        $this->assertSame(['path' => 'assets/x.js', 'size' => 4], $response->data);
+    }
+
+    public function test_put_asset_returns_400_when_the_directory_refuses_the_path(): void
+    {
+        $this->directory->method('writeAsset')->willThrowException(new \InvalidArgumentException('outside the app folder'));
+
+        $response = $this->controller->put_asset(RestRequest::with([
+            'name' => 'search', 'path' => 'assets/x.js', 'content' => $this->b64('x'), 'encoding' => 'base64',
+        ]));
+
+        $this->assertSame([400, ['error' => 'outside the app folder']], [$response->status, $response->data]);
+    }
+
+    public function test_get_asset_and_delete_answer_what_they_acted_on(): void
+    {
+        $this->directory->method('readAsset')->willReturn('body{}');
+        $this->directory->method('hasApp')->willReturn(true);
+
+        $this->assertSame('assets/x.css', self::at($this->controller->get_asset(RestRequest::with(['name' => 'search', 'path' => 'assets/x.css']))->data, 'path'));
+        $this->assertSame(['name' => 'search', 'deleted' => true], $this->controller->delete_app(RestRequest::with(['name' => 'search']))->data);
+    }
+
+    // Two files on each side: every file of the new and of the previous build stays, every older
+    // one goes.
+    public function test_commit_keeps_all_files_of_two_builds_and_reports_all_the_removed_ones(): void
+    {
+        $file   = static fn(string $path, string $hash): array => ['path' => $path, 'sha256' => str_repeat($hash, 64), 'size' => 1];
+        $onDisk = [];
+        foreach (['old1.js' => '1', 'old2.js' => '2', 'older1.js' => '3', 'older2.js' => '4'] as $path => $hash) {
+            $onDisk[$path] = ['sha256' => str_repeat($hash, 64), 'size' => 1];
+        }
+        $onDisk['assets/index-x.js']  = ['sha256' => self::HASH_JS, 'size' => 10];
+        $onDisk['assets/index-y.css'] = ['sha256' => self::HASH_CSS, 'size' => 20];
+        $this->directory->method('listAssets')->willReturn($onDisk);
+        $this->store->method('get')->willReturn(['files' => [$file('old1.js', '1'), $file('old2.js', '2')]]);
+
+        $request = RestRequest::with($this->validManifestBody());
+        $request->set_param('name', 'search');
+        $response = $this->controller->commit($request);
+
+        $this->assertSame([
+            'name'        => 'search',
+            'buildId'     => '9f2a1c7b4e10',
+            'fileCount'   => 2,
+            'crossOrigin' => null,
+            'removed'     => ['older1.js', 'older2.js'],
+        ], $response->data);
     }
 }
