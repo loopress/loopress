@@ -499,3 +499,58 @@ describe('restore edge cases', () => {
     expect(ctx.log.mock.calls).toEqual([['Running Composer on the server, this can take a few minutes...']])
   })
 })
+
+describe('restoreComposer on a local environment', () => {
+  const composerJson = JSON.stringify({require: {'acme/lib': '^1.0'}, 'require-dev': {'acme/dev': '^2.0'}})
+
+  it.each([
+    {expected: {libraries: {'acme/dev': '^2.0', 'acme/lib': '^1.0'}, librariesDev: {'acme/dev': '^2.0'}}, type: 'local'},
+    {expected: {libraries: {'acme/lib': '^1.0'}}, type: 'staging'},
+  ])('sends the dev packages to a $type site only when it is local', async ({expected, type}) => {
+    const wp = fakeWp({})
+    await restoreComposer({...context(wp, new Map(), {'composer.json': composerJson}), environment: {type}})
+
+    const [, body] = wp.post.mock.calls[0] as [string, {intent: Record<string, unknown>}]
+    expect(body.intent).toMatchObject(expected)
+    expect('librariesDev' in body.intent).toBe(type === 'local')
+  })
+})
+
+describe('the order of plugin switches', () => {
+  // WordPress writes `active_plugins` whole: two switches at the same time lose one of them.
+  it('never sends two at the same time', async () => {
+    let running = 0
+    let most = 0
+    let synced = false
+    const slugs = ['a', 'b', 'c']
+    const wp = fakeWp({
+      'wp/v2/plugins': () => [
+        ...slugs.map((slug) => nativePlugin(slug, synced ? '1.0.0' : '2.0.0', synced ? 'inactive' : 'active')),
+        ...['x', 'y', 'z'].map((slug) => nativePlugin(slug, '1.0.0')),
+      ],
+    })
+    wp.post.mockImplementation(async () => {
+      synced = true
+      return {output: ''}
+    })
+    wp.put.mockImplementation(async () => {
+      running += 1
+      most = Math.max(most, running)
+      await new Promise((resolve) => {
+        setImmediate(resolve)
+      })
+      running -= 1
+      return {}
+    })
+    const states = (version: string): Record<string, unknown> => Object.fromEntries([
+      ...slugs.map((slug) => [slug, {active: true, locked: version, version}]),
+      ...['x', 'y', 'z'].map((slug) => [slug, {active: false, locked: '1.0.0', version: '1.0.0'}]),
+    ])
+    const current = new Map(Object.entries(states('2.0.0')))
+
+    await restorePlugins(context(wp, current, states('1.0.0')))
+
+    expect(wp.put).toHaveBeenCalledTimes(9)
+    expect(most).toBe(1)
+  })
+})
