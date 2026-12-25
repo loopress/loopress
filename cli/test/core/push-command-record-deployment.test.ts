@@ -8,7 +8,18 @@ import {authManager} from '../../src/config/auth.manager.js'
 import {PushCommand} from '../../src/core/push-command.js'
 
 vi.mock('cross-spawn', () => ({spawnSync: vi.fn()}))
-vi.mock('../../src/adapters/files/executable.js', () => ({findExecutable: () => '/usr/bin/git'}))
+const executables = vi.hoisted(() => {
+  const paths: {git: string | undefined} = {git: '/usr/bin/git'}
+  return paths
+})
+vi.mock('../../src/adapters/files/executable.js', () => ({findExecutable: (name: string) => (name === 'git' ? executables.git : undefined)}))
+const spinner = vi.hoisted(() => ({messages: [] as string[]}))
+vi.mock('../../src/render/spinner.js', () => ({
+  async withSpinner(message: string, work: () => Promise<unknown>) {
+    spinner.messages.push(message)
+    return work()
+  },
+}))
 vi.mock('got', () => ({default: {post: vi.fn()}}))
 
 // The real recordDeployment(), which push-command.test.ts stubs out on its TestPush.
@@ -121,6 +132,64 @@ describe('PushCommand.recordDeployment()', () => {
     expect(options.json).not.toHaveProperty('commit')
     expect(options.json).not.toHaveProperty('dirty')
     expect(options.json).not.toHaveProperty('commitSubject')
+  })
+
+  describe('the Git state', () => {
+    const git: Record<string, {error?: Error; status?: number; stdout: string}> = {}
+
+    beforeEach(() => {
+      vi.stubEnv('LOOPRESS_TOKEN', 'env-token')
+      executables.git = '/usr/bin/git'
+      Object.assign(git, {log: {stdout: 'feat: x\n'}, 'rev-parse': {stdout: 'abc123\n'}, status: {stdout: ''}})
+      vi.mocked(spawnSync).mockImplementation(((_cmd: string, args: string[]) => ({status: 0, ...git[args[0] ?? '']})) as never)
+    })
+
+    afterEach(() => {
+      executables.git = '/usr/bin/git'
+    })
+
+    async function sent(): Promise<Record<string, unknown>> {
+      await new TestPush([], {} as never).testRecordDeployment('success')
+      const [, options] = vi.mocked(got.post).mock.calls[0] as unknown as [string, {json: Record<string, unknown>}]
+      return Object.fromEntries(Object.entries(options.json).filter(([key]) => ['commit', 'commitSubject', 'dirty'].includes(key)))
+    }
+
+    it('reads the HEAD commit, its subject and the uncommitted changes, silently and within 2 seconds', async () => {
+      spinner.messages = []
+      expect(await sent()).toEqual({commit: 'abc123', commitSubject: 'feat: x', dirty: false})
+
+      const options = {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000}
+      expect(vi.mocked(spawnSync).mock.calls).toEqual([
+        ['/usr/bin/git', ['rev-parse', 'HEAD'], options],
+        ['/usr/bin/git', ['log', '-1', '--format=%s'], options],
+        ['/usr/bin/git', ['status', '--porcelain', '--untracked-files=normal'], options],
+      ])
+      expect(spinner.messages).toEqual(['Recording the deployment'])
+    })
+
+    it('cuts the subject at the 255 characters the api accepts', async () => {
+      git.log = {stdout: 'x'.repeat(300)}
+      expect((await sent()).commitSubject).toBe('x'.repeat(255))
+    })
+
+    it('is left out when git is not installed', async () => {
+      executables.git = undefined
+      expect(await sent()).toEqual({})
+    })
+
+    it('is left out when there is no HEAD commit', async () => {
+      git['rev-parse'] = {stdout: '\n'}
+      expect(await sent()).toEqual({})
+    })
+
+    it.each(['rev-parse', 'log', 'status'])('is left out when git %s fails or times out', async (command) => {
+      git[command] = {status: 1, stdout: 'partial'}
+      expect(await sent()).toEqual({})
+
+      vi.mocked(got.post).mockClear()
+      git[command] = {error: new Error('ETIMEDOUT'), status: 0, stdout: 'partial'}
+      expect(await sent()).toEqual({})
+    })
   })
 
   it('sends the plugins of loopress.json after a plugin:push', async () => {

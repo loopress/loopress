@@ -29,29 +29,26 @@ import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type P
 type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
 
 // `drift` is the old name of `changedOutside`, still sent by a plugin one release behind.
-const changedOutside = (entry: PushLogEntry | undefined) => entry?.changedOutside ?? entry?.drift
+const changedOutside = (entry: PushLogEntry) => entry.changedOutside ?? entry.drift
 
 // The Git state the deployment record carries: the HEAD commit, its subject line and whether the
 // working tree has uncommitted changes. Empty outside a Git repository (or without git), so nothing is sent then.
 function gitState(): {commit?: string; commitSubject?: string; dirty?: boolean} {
-  try {
-    const gitPath = findExecutable('git')
-    if (gitPath === undefined) return {}
-    const git = (args: string[]) => {
-      const result = spawnSync(gitPath, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000})
-      if (result.error) throw result.error
-      if (result.status !== 0) throw new Error(`git ${args[0]} failed`)
-      return result.stdout.trim()
-    }
-
-    const commit = git(['rev-parse', 'HEAD'])
-    if (!commit) return {}
-    // The api caps the subject at 255 characters and rejects the whole record above it.
-    const commitSubject = git(['log', '-1', '--format=%s']).slice(0, 255)
-    return {commit, ...(commitSubject && {commitSubject}), dirty: git(['status', '--porcelain', '--untracked-files=normal']) !== ''}
-  } catch {
-    return {}
+  const gitPath = findExecutable('git')
+  if (gitPath === undefined) return {}
+  // Undefined when the command failed: then nothing is sent.
+  const git = (args: string[]): string | undefined => {
+    const result = spawnSync(gitPath, args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000})
+    return Boolean(result.error) || result.status !== 0 ? undefined : result.stdout.trim()
   }
+
+  const commit = git(['rev-parse', 'HEAD'])
+  if (!commit) return {}
+  const commitSubject = git(['log', '-1', '--format=%s'])
+  const changes = git(['status', '--porcelain', '--untracked-files=normal'])
+  if (commitSubject === undefined || changes === undefined) return {}
+  // The api caps the subject at 255 characters and rejects the whole record above it.
+  return {commit, ...(commitSubject && {commitSubject: commitSubject.slice(0, 255)}), dirty: changes !== ''}
 }
 
 export type DeploymentStep = {command: string; status: 'failed' | 'pushed' | 'skipped'}
@@ -120,7 +117,7 @@ export class ChangedDuringPushError extends Error {
 // as failed for the final error, never as a write that stopped partway. `untouched`: a batch
 // request the site refused as a whole (writePlannedBatch), so nothing of it reached the site.
 // `touched`: the only ids a batch request wrote or removed, unset for a push made of single writes.
-type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; refused: string[]; skipped: string[]; touched?: ReadonlySet<string>; untouched?: boolean; written: string[]}
+type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; refused: string[]; skipped: Set<string>; touched?: ReadonlySet<string>; untouched?: boolean; written: string[]}
 
 export function logChanges(log: (message: string) => void, changes: Array<{id: string; status: string}>, prefix = ''): void {
   for (const change of changes) log(`[dry-run] ${change.status}: ${prefix}${change.id}`)
@@ -158,13 +155,13 @@ export abstract class PushCommand extends LoopressCommand {
   private refusedByGuard = false
   // The rollback snapshot writeAfterPushSnapshot saved, if any.
   private restorePoint: string | undefined
-  // What skipUnchanged kept (to write) and left out (already on the site), over every call.
-  private readonly skipCounts = {changed: 0, unchanged: 0}
+  // Whether skipUnchanged kept something (to write) and left something out (already on the site), over every call.
+  private readonly seen = {changed: false, unchanged: false}
 
   // True when skipUnchanged left out every item: the push wrote nothing, which `lps push` sums up
   // as "Nothing to push".
   protected get inSync(): boolean {
-    return !this.dryRun && this.skipCounts.changed === 0 && this.skipCounts.unchanged > 0
+    return !this.dryRun && !this.seen.changed && this.seen.unchanged
   }
 
   // The one apply of a push, once captureBeforePushState read the site and planned it: the plan's
@@ -189,7 +186,7 @@ export abstract class PushCommand extends LoopressCommand {
     },
     writes: () => Promise<void>,
   ): Promise<void> {
-    const apply: ActiveApply = {changes: options.changes, failed: [], refused: [], skipped: [], written: []}
+    const apply = newApply(options.changes)
     this.logRemovals(options.changes)
     this.activeApply = apply
     this.restorePoint = undefined
@@ -219,14 +216,13 @@ export abstract class PushCommand extends LoopressCommand {
       this.reportPartialPush(options.provider, apply)
       if (aborted) throw aborted.error
       if (this.failedCount === 0) throw apply.firstError
-      this.error(options.failed(this.failedCount))
     }
 
-    // Only refusals: nothing stopped partway, the push wrote everything else.
+    // With only refusals, nothing stopped partway: the push wrote everything else.
     if (this.failedCount > 0) this.error(options.failed(this.failedCount))
 
     if (options.leftOutFiles) this.failOnLeftOutFiles()
-    if (!this.dryRun) await this.recordSuccess()
+    await this.recordSuccess()
   }
 
   // Reads `provider`'s remote state right before a real push, for `writeAfterPushSnapshot` to
@@ -308,8 +304,8 @@ export abstract class PushCommand extends LoopressCommand {
   // Counts writes and skips made outside skipUnchanged (a prune, a push with its own comparison),
   // for inSync.
   protected countPush(changed: number, unchanged = 0): void {
-    this.skipCounts.changed += changed
-    this.skipCounts.unchanged += unchanged
+    this.seen.changed ||= changed > 0
+    this.seen.unchanged ||= unchanged > 0
   }
 
   protected failOnLeftOutFiles(): void {
@@ -425,7 +421,7 @@ export abstract class PushCommand extends LoopressCommand {
     const restorePoint = this.restorePoint ?? null
     this.partialPush = {failed: apply.failed, restorePoint, written: apply.written}
     if (this.dryRun) return
-    const command = `lps ${(this.id ?? provider.resource).replace(/:push$/u, '').replaceAll(':', ' ')} rollback`
+    const command = `lps ${topicOf(this.id ?? provider.resource)} rollback`
     const env = shellWord(this.siteConfig.name)
     const undo = restorePoint === null ? 'No restore point was saved by this push.' : `Restore point: snapshot ${restorePoint}, undo with \`${command} --env ${env} --to ${restorePoint}\`.`
     const written = apply.written.length > 0 ? apply.written.join(', ') : 'nothing'
@@ -541,7 +537,7 @@ export abstract class PushCommand extends LoopressCommand {
     provider: ResourceStateProvider,
     dir: string,
     beforeState: ResourceState | undefined,
-    omitted: ((id: string) => boolean) | Iterable<string> = [],
+    omitted: ((id: string) => boolean) | Iterable<string>,
   ): Promise<void> {
     if (!beforeState || this.dryRun) return
 
@@ -605,20 +601,20 @@ export abstract class PushCommand extends LoopressCommand {
   // id recorded as written or failed for the report. Returns the ids written.
   protected async writePlanned<T>(batch: PushBatch<T>): Promise<string[]> {
     // Outside an apply (a resource's step run alone), nothing is recorded for a report.
-    const apply = this.activeApply ?? {changes: undefined, failed: [], refused: [], skipped: [], written: []}
-    const refused = new Map((batch.refused ?? []).map((refusal) => [refusal.id, refusal.reason]))
+    const apply = this.activeApply ?? newApply()
+    const refused = new Map(batch.refused?.map((refusal) => [refusal.id, refusal.reason]))
     const kept = (item: T) => refused.has(batch.id(item)) || (batch.alwaysWrite?.(item) ?? false)
     let {items} = batch
     if (!this.dryRun) {
       const planned = items.filter((item) => !kept(item))
-      const {unchanged, write} = splitUnchanged(planned, batch.id, apply.changes ?? this.previewChanges)
-      apply.skipped.push(...leftOut(planned, write, batch.id))
-      if (unchanged > 0 && batch.plural !== undefined) this.log(`${batch.plural}: ${unchanged} unchanged`)
       const changes = apply.changes ?? this.previewChanges
-      // A kept item the plan sees as changed is written too (an alwaysWrite one, e.g. `home`).
-      const keptChanged = items.filter((item) => kept(item) && !refused.has(batch.id(item)) && changes.some((change) => change.id === batch.id(item) && change.status !== 'unchanged')).length
-      this.countPush(write.length + keptChanged, unchanged)
+      const {unchanged, write} = splitUnchanged(planned, batch.id, changes)
+      for (const id of leftOut(planned, write, batch.id)) apply.skipped.add(id)
+      if (unchanged > 0 && batch.plural !== undefined) this.log(`${batch.plural}: ${unchanged} unchanged`)
       const toWrite = new Set(write)
+      const differs = new Set(changes.filter((change) => change.status !== 'unchanged').map((change) => change.id))
+      // A kept item the plan sees as changed is written too (an alwaysWrite one, e.g. `home`).
+      this.countPush(items.filter((item) => toWrite.has(item) || (!refused.has(batch.id(item)) && differs.has(batch.id(item)))).length, unchanged)
       items = items.filter((item) => kept(item) || toWrite.has(item))
     }
 
@@ -668,11 +664,11 @@ export abstract class PushCommand extends LoopressCommand {
   // every item unchanged and nothing else asks for it (`force`). A failed write changed nothing on
   // the site, so its error is the push's, with no partial report. Returns whether it ran.
   protected async writePlannedAll(write: () => Promise<void>, force = false): Promise<boolean> {
-    const apply = this.activeApply ?? {changes: undefined, failed: [], refused: [], skipped: [], written: []}
+    const apply = this.activeApply ?? newApply()
     const changes = apply.changes ?? this.previewChanges
     const changed = changes.filter((change) => change.status !== 'unchanged').map((change) => change.id)
     if (!force && changes.length > 0 && changed.length === 0) {
-      apply.skipped.push(...changes.map((change) => change.id))
+      for (const change of changes) apply.skipped.add(change.id)
       return false
     }
 
@@ -689,7 +685,6 @@ export abstract class PushCommand extends LoopressCommand {
   protected async writePlannedBatch<T>(batch: {id: (item: T) => string; items: T[]; plural: string; removes: string[]; write: (items: T[]) => Promise<void>}): Promise<void> {
     const apply = this.activeApply
     const write = this.skipUnchanged(batch.items, batch.id, batch.plural, apply?.changes ?? this.previewChanges)
-    apply?.skipped.push(...leftOut(batch.items, write, batch.id))
     if (this.dryRun) return
     if (apply) apply.touched = new Set([...batch.removes, ...write.map((item) => batch.id(item))])
     try {
@@ -742,7 +737,7 @@ export abstract class PushCommand extends LoopressCommand {
     const message =
       `${provider.title} changed on ${this.siteConfig.url} since the last push${since}. ` +
       (pruned.length > 0 ? `This push would delete: ${pruned.join(', ')}. ` : '') +
-      `Run \`lps ${this.id.replace(/:push$/u, '').replaceAll(':', ' ')} pull\` to keep the change, or pass --overwrite.`
+      `Run \`lps ${topicOf(this.id)} pull\` to keep the change, or pass --overwrite.`
     if (this.dryRun) {
       this.warn(message)
       return
@@ -833,7 +828,8 @@ export abstract class PushCommand extends LoopressCommand {
   }
 
   // applyPush lists the plan's removals before any write (rule 6), not on a dry run.
-  private logRemovals(changes: PushChange[] = []): void {
+  private logRemovals(changes: PushChange[] | undefined): void {
+    if (!changes) return
     const removed = changes.filter((change) => change.status === 'removed').map((change) => change.id)
     if (!this.dryRun && removed.length > 0) this.log(`Removing what the project no longer has: ${removed.join(', ')}`)
   }
@@ -870,6 +866,15 @@ export abstract class PushCommand extends LoopressCommand {
     if (message.startsWith('Skipping "')) this.skipFile(message)
     else this.warn(message)
   }
+}
+
+function newApply(changes?: PushChange[]): ActiveApply {
+  return {changes, failed: [], refused: [], skipped: new Set(), written: []}
+}
+
+// `theme:child:push` as the user types its topic: `theme child`.
+function topicOf(id: string): string {
+  return id.split(':').filter((part) => part !== 'push').join(' ')
 }
 
 // The ids of `items` not in `kept`.
