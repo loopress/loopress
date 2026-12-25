@@ -404,6 +404,7 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
         $iniDir = sys_get_temp_dir() . '/loopress-ini-' . uniqid();
         mkdir($iniDir);
         file_put_contents($iniDir . '/errors.ini', $ini);
+        $previous = getenv('PHP_INI_SCAN_DIR');
         putenv('PHP_INI_SCAN_DIR=:' . $iniDir);
 
         try {
@@ -412,7 +413,7 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
                 'content'  => "<?php\ndeclare(strict_types=1);\nfinal class Twice {\n    public function get() {}\n    public function get() {}\n}\n",
             ]));
         } finally {
-            putenv('PHP_INI_SCAN_DIR');
+            putenv(false === $previous ? 'PHP_INI_SCAN_DIR' : 'PHP_INI_SCAN_DIR=' . $previous);
             unlink($iniDir . '/errors.ini');
             rmdir($iniDir);
         }
