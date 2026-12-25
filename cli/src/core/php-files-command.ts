@@ -332,6 +332,11 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         }
       }
 
+      for (const warning of files.flatMap((file) => spec.localWarnings?.(file.filename, file.content) ?? [])) {
+        this.warn(warning)
+        warnings.push(warning)
+      }
+
       for (const filename of result.pruned) this.log(`Pruned: ${filename}`)
 
       return {pruned: result.pruned, pushed: result.files.map((file) => file.filename), warnings}
@@ -405,7 +410,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         await this.wp.put(API_NAMESPACE_ENDPOINT, {namespace: previous})
         this.warn(`The routes were not pushed: API namespace restored to ${previous}`)
       } catch {
-        this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps api push\` again or set it back to ${previous}`)
+        this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps route push\` again or set it back to ${previous}`)
       }
     }
 
@@ -418,7 +423,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
     }
 
     private warnAbout(files: PhpFile[]): string[] {
-      const warnings = files.flatMap((file) => spec.sourceWarnings?.(file.filename, file.content) ?? [])
+      const warnings = files.flatMap((file) => [...(spec.sourceWarnings?.(file.filename, file.content) ?? []), ...(spec.localWarnings?.(file.filename, file.content) ?? [])])
       for (const warning of warnings) this.warn(warning)
       return warnings
     }

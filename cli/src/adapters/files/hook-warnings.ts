@@ -49,3 +49,14 @@ export function securityHookWarnings(filename: string, content: string): string[
 
   return warnings
 }
+
+const HOOK_ATTRIBUTE = /#\[[^\]]*\b(?<name>Action|Filter|Cron)\b/u
+
+// A hook file with `#[Action]` but without its `use` line registers nothing: PHP takes it for an
+// attribute of an unknown class, and says nothing. Looks at the raw text, comments included: a
+// missed warning is better than one on a file that works.
+export function idleHookWarnings(filename: string, content: string): string[] {
+  const name = HOOK_ATTRIBUTE.exec(content)?.groups?.name
+  if (name === undefined || /\bLoopress\\Hooks\b/iu.test(content)) return []
+  return [`hooks/${filename}.php: #[${name}] is not imported, so nothing in the file will run. Add \`use Loopress\\Hooks\\Attribute\\${name};\` above the class.`]
+}

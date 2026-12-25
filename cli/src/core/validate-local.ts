@@ -20,7 +20,7 @@ export type ValidateResult = {
   problems: Problem[]
   valid: boolean
   // Worth a look but push-ready: an exclude glob matching no file, a key loopress.json doesn't
-  // have.
+  // have, a hook that registers nothing.
   warnings: Problem[]
 }
 
@@ -47,7 +47,7 @@ export async function validateLocal(cwd: string): Promise<ValidateResult> {
   for (const resource of RESOURCES) {
     const behavior: ResourceBehavior = RESOURCE_BEHAVIORS[resource.id]
     if (behavior.validateConfig) checked += await behavior.validateConfig(localConfig, problems, cwd)
-    if (behavior.validate && isResourceDirKind(resource.id)) checked += await behavior.validate(dirOf(resource.id), problems, dirOf)
+    if (behavior.validate && isResourceDirKind(resource.id)) checked += await behavior.validate(dirOf(resource.id), problems, dirOf, warnings)
   }
   /* eslint-enable no-await-in-loop */
 
