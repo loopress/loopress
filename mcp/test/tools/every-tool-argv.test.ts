@@ -84,6 +84,7 @@ const EXPECTED: Record<string, [string, string]> = {
   pattern_push: ['pattern push', 'pattern push path --env env --overwrite'],
   pattern_rm: ['pattern rm slug --yes', 'pattern rm slug --env env --yes'],
   pattern_rollback: ['pattern rollback --yes', 'pattern rollback path --env env --overwrite --to to --yes'],
+  performance: ['performance', 'performance --env env --endpoint=endpoint --since=since'],
   plugin_add: ['plugin add slug', 'plugin add slug --version version'],
   plugin_audit: ['plugin audit', 'plugin audit'],
   plugin_outdated: ['plugin outdated', 'plugin outdated'],

@@ -24,13 +24,13 @@ export function DebugMode({ debug }: Readonly<{ debug: DebugState }>) {
     const queryClient = useQueryClient();
     const { mutate, isPending, error } = useMutation({
         mutationFn: (enabled: boolean) => apiFetch<DebugState>('/logs/debug', { method: 'PUT', body: JSON.stringify({ enabled }) }),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['logs'] }),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['performance'] }),
     });
 
     // Debug mode ends on the server: ask again then, or the toggle would stay on.
     useEffect(() => {
         if (debug.secondsLeft === null) return;
-        const timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['logs'] }), (debug.secondsLeft + 1) * 1000);
+        const timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['performance'] }), (debug.secondsLeft + 1) * 1000);
         return () => clearTimeout(timer);
     }, [debug, queryClient]);
 
