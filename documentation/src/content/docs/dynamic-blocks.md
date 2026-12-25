@@ -57,7 +57,7 @@ A block folder holds only these four files. Its name is the block's slug: lowerc
 
 ### block.json
 
-The [standard WordPress `block.json`](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-metadata/). Its `name` must be `loopress/<folder name>`. Assets are referenced with `file:./`, as in a plugin:
+The [standard WordPress `block.json`](https://developer.wordpress.org/block-editor/reference-guides/block-api/block-metadata/). Its `name` must be `loopress/<folder name>`. Assets are referenced with `file:./`, as in a plugin (leave out `style` or `viewScriptModule` when the folder has no such file):
 
 ```json
 {

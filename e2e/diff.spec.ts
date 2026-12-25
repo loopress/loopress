@@ -112,3 +112,15 @@ test('the aggregate `lps diff` evaluates every selected resource and isolates dr
   expect(plain).toContain('REST routes in sync')
   expect(plain).toMatch(/~ \d+/)
 })
+
+// 1 is drift: a CI job that alerts on it must not read a broken project file as a changed site.
+test('exits 2, not 1, when loopress.json is not valid JSON', async ({projectDir, runCli}) => {
+  writeFileSync(join(projectDir, 'loopress.json'), '{"projectId": "x",}')
+
+  const text = await runCli(['diff'])
+  expect(text.exitCode, text.stdout + text.stderr).toBe(2)
+  expect(unwrap(text.stderr)).toContain('loopress.json is not valid JSON')
+
+  const json = await runCli(['hook', 'diff', '--json'])
+  expect(json.exitCode, json.stdout + json.stderr).toBe(2)
+})

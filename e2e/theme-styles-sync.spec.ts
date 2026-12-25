@@ -149,6 +149,17 @@ test.describe('theme style sync (block theme)', () => {
     expect(diffResult.stdout).toContain('in sync')
   })
 
+  test('a dry run on a site never customized does not announce a creation', async ({requestUtils, runCli}) => {
+    await requestUtils.resetThemeGlobalStyles()
+    expect((await runCli(['theme', 'style', 'pull'])).exitCode).toBe(0)
+
+    const dryRun = await runCli(['theme', 'style', 'push', '--dry-run'])
+
+    expect(dryRun.exitCode, dryRun.stdout + dryRun.stderr).toBe(0)
+    expect(dryRun.stdout).toContain(`unchanged: ${BLOCK_THEME}`)
+    expect(dryRun.stdout).not.toContain('created')
+  })
+
   test('theme style diff reports no drift right after a pull', async ({runCli}) => {
     const pullResult = await runCli(['theme', 'style', 'pull'])
     expect(pullResult.exitCode).toBe(0)

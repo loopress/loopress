@@ -47,6 +47,24 @@ describe('validateLocal', () => {
     expect(result.warnings).toEqual([{file: 'loopress.json', message: 'environments.production.exclude: "hooks/typo.php" matches no file'}])
   })
 
+  it('warns about a loopress.json key the CLI never reads, without failing', async () => {
+    write('loopress.json', JSON.stringify({$schema: 'x', hookDir: 'code', hooksDir: 'code', rootDir: '.'}))
+
+    const result = await validateLocal(dir)
+
+    expect(result.valid).toBe(true)
+    expect(result.warnings).toEqual([{file: 'loopress.json', message: expect.stringMatching(/^unknown key "hooksDir", ignored\. Known keys: rootDir, .*\bhookDir\b/u)}])
+  })
+
+  it('warns about a hook that registers nothing, without failing', async () => {
+    write('hooks/notice.php', "<?php\ndeclare(strict_types=1);\nfinal class Notice {\n    #[Action('init')]\n    public function run(): void {}\n}\n")
+
+    const result = await validateLocal(dir)
+
+    expect(result.valid).toBe(true)
+    expect(result.warnings).toEqual([{file: join(dir, 'hooks/notice.php'), message: expect.stringContaining('nothing in the file will run')}])
+  })
+
   it('reports a malformed environments entry as a problem', async () => {
     write('loopress.json', JSON.stringify({environments: {production: {exclude: 'cpt/games.json'}}}))
 

@@ -17,9 +17,8 @@ const breadcrumbs = [
   <h2>Versions are pinned in the repo</h2>
   <p>
     Plugins are listed with their version in <code>loopress.json</code>. Every environment installs
-    exactly that version, and an update is a one-line diff. This applies to projects without a
-    <code>composer.json</code>: when one exists, <code>lps plugin push</code> uses Composer's versions and
-    <code>lps plugin status</code> does not compare these pins, so update plugins through Composer instead.
+    exactly that version, and an update is a one-line diff. A <code>composer.json</code> in the same
+    repo holds your PHP libraries, never the plugins.
   </p>
   <CodeBlock code={`$ lps plugin update --minor
 $ git diff loopress.json

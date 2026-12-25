@@ -40,8 +40,6 @@ class ContentHooks
 }
 ```
 
-Saved as `hooks/content-hooks.php` and pushed, `appendNotice()` filters `the_content` at priority 20, and `onSave()` runs on `save_post`.
-
 Saved as `hooks/content-hooks.php` and pushed, `appendNotice()` filters `the_content` at priority 20, and `onSave()` runs on `save_post`:
 
 ```bash
@@ -58,6 +56,8 @@ lps hook push
 ## File format
 
 ### Anatomy of a hook file
+
+The `use Loopress\Hooks\Attribute\...;` lines matter: without them PHP takes `#[Action]` for another attribute, says nothing, and the hook never runs. `lps validate` and `lps hook push` warn about it.
 
 Two things tie everything together:
 

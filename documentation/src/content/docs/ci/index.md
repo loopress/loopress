@@ -8,16 +8,16 @@ description: Bootstrap a full WordPress environment in CI with a single step and
 ## How it works
 
 1. Starts MySQL 8 and WordPress via Docker Compose
-2. Waits for WordPress to respond (up to 90 seconds)
+2. Waits for WordPress to respond (up to 3 minutes)
 3. Installs WP-CLI inside the WordPress container
-4. Runs `wp core install` and creates an application password
+4. Runs `wp core install`, installs Loopress Full and creates an application password
 5. Exports a clean database snapshot so you can reset back to it later between groups of tests, see each platform's "Restoring between groups of tests" section
 6. Writes `$XDG_CONFIG_HOME/loopress/config.json` (or `~/.config/loopress/config.json`) with the site credentials (the Application Password is the environment's `appPassword` field; a secret that still calls it `token` keeps working)
 7. Installs `@loopress/cli`
 
 ## Account token
 
-No account token is required to push, locally, in CI, or to a real site. `LOOPRESS_ACCOUNT_TOKEN` is only read for best-effort cloud features (deployment record, publish). Get one at [console.loopress.dev/settings?tab=tokens](https://console.loopress.dev/settings?tab=tokens) if you want them. The former name `LOOPRESS_TOKEN` still works with a deprecation warning.
+No account token is required to push, locally, in CI, or to a real site. `LOOPRESS_ACCOUNT_TOKEN` is only read for best-effort cloud features (deployment record, drift report). Get one at [console.loopress.dev/settings?tab=tokens](https://console.loopress.dev/settings?tab=tokens) if you want them. The former name `LOOPRESS_TOKEN` still works with a deprecation warning.
 
 ## Deploying to a real environment
 
@@ -52,7 +52,6 @@ An application password is rotated every 90 days: the next `lps` command on your
 
 - [GitHub Actions](/ci/github-actions/)
 - [GitLab CI](/ci/gitlab/)
-- [Drift detection](/ci/drift-detection/)
 - [Plugin update PRs](/ci/plugin-update-prs/)
 - [Drift detection](/ci/drift-detection/) (scheduled GitHub Actions job)
 
@@ -62,4 +61,4 @@ An application password is rotated every 90 days: the next `lps` command on your
 
 ## Full example
 
-[github.com/loopress/demo](https://github.com/loopress/demo) is a small but complete reference project: `loopress.json`, versioned snippets, CI wired up on both GitHub Actions and GitLab CI, and a Playwright E2E suite.
+[github.com/loopress/cookbook](https://github.com/loopress/cookbook) is a small but complete reference project: `loopress.json`, versioned snippets, CI wired up on both GitHub Actions and GitLab CI, and a Playwright E2E suite.

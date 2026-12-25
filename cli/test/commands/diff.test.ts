@@ -333,7 +333,7 @@ describe('diff', () => {
     expect(result.resources.form).toEqual({added: [], changed: [], reason: 'no supported form plugin is active on staging', removed: [], status: 'skipped'})
     expect(process.exitCode).toBe(0)
     expect(logs.log).toHaveBeenCalledWith(expect.stringMatching(/Forms.*no supported form plugin is active on staging, skipped$/u))
-    expect(logs.warn).toHaveBeenCalledWith(expect.stringMatching(/Forms: no supported form plugin is active on staging\. Declare wpforms-lite/u))
+    expect(logs.warn).toHaveBeenCalledWith(expect.stringMatching(/Forms: no supported form plugin is active on staging\. Add wpforms-lite/u))
   })
 
   it('without --skip-unsupported, reports the capability reason for a used resource the site cannot hold, without asking the site', async () => {

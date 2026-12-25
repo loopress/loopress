@@ -104,7 +104,7 @@ Menus path: menus
  ›   files, or pass --overwrite.
 ```
 
-You now choose. If the client's link should stay, bring it into the repository with `lps menu pull --yes`, review the change in Git and push. If it should go, pass `--overwrite`. Nothing was lost either way, and nothing was decided for you. See [changes made outside Loopress](/concepts/#changes-made-outside-loopress) for what is and is not detected (a first push from a new clone or from CI has no snapshot to compare with, so it is not checked).
+You now choose. If the client's link should stay, bring it into the repository with `lps menu pull --yes`, review the change in Git and push. If it should go, pass `--overwrite`. Nothing was lost either way, and nothing was decided for you. See [changes made outside Loopress](/concepts/#changes-made-outside-loopress) for what is and is not detected (a new clone or a CI job compares with the last snapshot kept on the site).
 
 Here the link stays:
 
@@ -204,7 +204,7 @@ Your local files are not changed by a rollback. Fix `menus/main.json` in Git (`g
 ## Good to know
 
 - **If the site changed after the push you are undoing**, the rollback shows the difference and stops: pass `--overwrite` to roll back anyway. Nothing is overwritten by surprise, in either direction.
-- **A configuration rollback creates and updates, it does not delete.** An object created by the push you undo stays, and the command warns about it. Remove it by hand if it should go. Code rollbacks (`lps hook rollback`, `lps api rollback`) are the exception: they delete what the push added, after a confirmation.
+- **A configuration rollback creates and updates, it does not delete.** An object created by the push you undo stays, and the command warns about it. Remove it by hand if it should go. Code rollbacks (`lps hook rollback`, `lps route rollback`) are the exception: they delete what the push added, after a confirmation.
 - **Snapshots live on the site**, and the last 10 are kept. A push run in CI saves its snapshot there too, so you can undo a CI deploy from your laptop with the same `rollback` command.
 - **`lps diff` in CI** exits `1` whenever the site and your files differ, including for the change you are about to deploy, so it cannot be an unconditional gate before the deploy job: it would block every normal deploy. It tells you the two sides differ, not who changed what. Use it on a schedule against the deployed branch to spot outside edits, where there should be no pending change. For all resources at once, drop `--only menu`, see [`lps diff`](/workflow/#lps-diff).
 - **Every resource has its own rollback.** An ACF field group that broke a form is `lps acf rollback`, a bad role is `lps role rollback`. A deploy that pushed three resources is undone with three commands, see [Rollback and Snapshots](/rollback/).

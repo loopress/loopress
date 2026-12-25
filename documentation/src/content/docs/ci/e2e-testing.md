@@ -94,4 +94,4 @@ npx playwright test
 
 ## Full example
 
-[github.com/loopress/demo](https://github.com/loopress/demo) is a working project wired up exactly like this: `lps snippet push` runs in CI via `loopress/setup-ci` on both GitHub Actions and GitLab CI, and `tests/e2e/` runs the Playwright suite above against the same ephemeral instance.
+[github.com/loopress/cookbook](https://github.com/loopress/cookbook) is a working project with both halves, in separate workflows: its recipes are pushed with `lps` on an instance booted by `loopress/setup-ci` (GitHub Actions and GitLab CI), and its E2E workflow boots another one and runs the Playwright suite in `tests/e2e/` against it.
