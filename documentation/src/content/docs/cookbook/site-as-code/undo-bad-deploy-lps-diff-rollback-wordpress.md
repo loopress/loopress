@@ -104,7 +104,7 @@ Menus path: menus
  ›   files, or pass --overwrite.
 ```
 
-You now choose. If the client's link should stay, bring it into the repository with `lps menu pull --yes`, review the change in Git and push. If it should go, pass `--overwrite`. Nothing was lost either way, and nothing was decided for you. See [changes made outside Loopress](/concepts/#changes-made-outside-loopress) for what is and is not detected (a first push from a new clone or from CI has no snapshot to compare with, so it is not checked).
+You now choose. If the client's link should stay, bring it into the repository with `lps menu pull --yes`, review the change in Git and push. If it should go, pass `--overwrite`. Nothing was lost either way, and nothing was decided for you. See [changes made outside Loopress](/concepts/#changes-made-outside-loopress) for what is and is not detected (a new clone or a CI job compares with the last snapshot kept on the site).
 
 Here the link stays:
 
