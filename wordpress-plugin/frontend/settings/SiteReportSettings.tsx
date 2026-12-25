@@ -47,12 +47,12 @@ export function SiteReportSettings() {
         <div style={{ maxWidth: 480 }}>
             {data?.errorsOff === 'profiling' && (
                 <Notice status="info" isDismissible={false}>
-                    {__('Profiling is off, so nothing is measured and no errors are sent. Turn it on under Request profiling, on this page.', 'loopress')}
+                    {__('Profiling is off, so nothing is measured, and no errors or performance data are sent. Turn it on under Request profiling, on this page.', 'loopress')}
                 </Notice>
             )}
             {data?.errorsOff === 'multisite' && (
                 <Notice status="info" isDismissible={false}>
-                    {__('No errors are sent from a multisite: its logs hold every site of the network.', 'loopress')}
+                    {__('No errors or performance data are sent from a multisite: its logs hold every site of the network.', 'loopress')}
                 </Notice>
             )}
             {data?.errorsProblem && (

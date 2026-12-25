@@ -1,9 +1,9 @@
 ---
 title: Connect a site to the console
-description: Paste a site token in Loopress Full so the site reports its WordPress, PHP and plugin versions, pending updates, Site Health and errors to the console.
+description: Paste a site token in Loopress Full so the site reports its WordPress, PHP and plugin versions, pending updates, Site Health, errors and performance to the console.
 ---
 
-Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates, Site Health and which pushed resources changed since their last push. With [profiling](/wordpress-plugin/#request-profiling) on, it also reports its errors every hour.
+Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates, Site Health and which pushed resources changed since their last push. With [profiling](/wordpress-plugin/#request-profiling) on, it also reports its errors and performance every hour.
 
 The data flows out of the site: Loopress never holds a WordPress credential and never calls into your site. This is a Loopress Full feature, Loopress Light never sends anything.
 
@@ -39,9 +39,9 @@ Reports are sent by WP-cron, which by default runs only when the site gets traff
 
 Available updates come from what WordPress already stored after its own update checks, and Site Health counts from its own last run: the plugin never triggers an update check or runs the Site Health tests itself.
 
-## Errors, every hour
+## Errors and performance, every hour
 
-While profiling is on, the site also sends the errors found in its [profile logs](/wordpress-plugin/#request-profiling), summed by hour:
+While profiling is on, the site also sends what its [profile logs](/wordpress-plugin/#request-profiling) hold, summed by hour:
 
 | Field | Content |
 | --- | --- |
@@ -49,14 +49,21 @@ While profiling is on, the site also sends the errors found in its [profile logs
 | `pushes` | The dates of the last 50 pushes from the CLI, nothing else about them |
 | `hours` | Each finished hour, even one without errors |
 | `errors` | For each error: its type (such as `TypeError`), the file relative to `wp-content/loopress/` (or only which plugin, theme or package threw it), the line, the code that was running, how many times, and when it was first and last seen. 20 per hour at most |
+| `thresholdMs` | The duration from which a request counts as slow |
+| `endpoints` | For each endpoint: its kind (REST, ajax, page or cron), the request method, its name, how many sampled lines were read, the estimated numbers of requests and SQL queries, the requests by duration, and how many were slow or failed. 50 per hour at most, the rest summed as `other` |
+| `code` | For each of your routes, hooks and blocks, on slow and failed requests only: its name, how many of those requests ran it, its own time and SQL queries, and how many times it never returned. 20 per hour at most, the rest summed as `other` |
 
-The first report covers the hour in which the site was connected. A site connected before this feature starts with the hour of its first site report after the update. After a period without visits, the hours that waited are sent, up to 48 per run, for at most the last 30 days. An hour the logs no longer hold in full is left out. That site report comes within 12 hours on a site with visits, without pasting the token again. Hours when profiling was off are never sent.
+An endpoint's name is the registered REST route (such as `/shop/v1/items/(?P<id>[^/]+)`) or the registered ajax action. A route or action that does not exist is counted as `unmatched`, so nothing a visitor typed leaves the site. Pages and cron have no name: pages are counted together by request method, cron as one row.
+
+The first report covers the hour in which the site was connected. After a period without visits, the hours that waited are sent, up to 48 per run, for at most the last 30 days. A site connected before the performance data was added sends again, once, the hours its logs still hold. Lines written before that update do not say whether their route or action exists, so they are counted as `unmatched`. That site report comes within 12 hours on a site with visits, without pasting the token again.
+
+The two profile logs rotate separately. An hour the slow and failed requests' log no longer holds in full is left out. One only the sampled requests' log no longer holds in full is sent without `endpoints`, as is every hour with sampling set to 0. Hours when profiling was off are never sent.
 
 If the console cannot be reached, the next run sends the same hours. If it refuses them because of the token or the report (HTTP 400, 401 or 409), **Loopress → Settings → Console** shows why. After any other answer, the next run simply tries again. Nothing is sent from a multisite, whose logs hold every site of the network.
 
 ## What is never sent
 
-Content, users, email addresses (including the admin email), options, plugin settings, error messages and log lines.
+Content, users, email addresses (including the admin email), options, plugin settings, requested URLs and paths, query strings, SQL (even its shape), outgoing hosts, error messages and log lines.
 
 ## Disconnect
 

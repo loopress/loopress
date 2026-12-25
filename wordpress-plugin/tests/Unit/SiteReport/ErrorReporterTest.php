@@ -49,7 +49,8 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
             mkdir(dirname(ProfileLog::logPath()), 0o777, true);
         }
 
-        $this->options = [SiteToken::OPTION => self::TOKEN];
+        // FORMAT_OPTION: nothing to send again after an update, except in the test about that.
+        $this->options = [SiteToken::OPTION => self::TOKEN, ErrorReporter::FORMAT_OPTION => 2];
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
             $this->options[$name] = $value;
@@ -153,6 +154,9 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
                     ['type' => 'TypeError', 'file' => 'api/catalog.php', 'line' => 42, 'label' => 'route Catalog::get', 'count' => 6, 'firstAt' => '2026-12-24T11:05:00Z', 'lastAt' => '2026-12-24T11:50:00Z'],
                     ['type' => 'Compile error', 'file' => 'api/catalog.php', 'line' => 42, 'label' => 'route Catalog::get', 'count' => 1, 'firstAt' => '2026-12-24T11:05:00Z', 'lastAt' => '2026-12-24T11:05:00Z'],
                 ],
+                'thresholdMs' => 500,
+                'endpoints'   => [],
+                'code'        => [],
             ],
         ], $this->hours());
         self::assertStringNotContainsString('secret', (string) json_encode($this->posted));
@@ -398,5 +402,95 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
 
         self::assertSame([], $this->posted);
         self::assertSame(strtotime('2026-12-24T11:00:00Z'), $this->options[ErrorReporter::HOUR_OPTION]);
+    }
+
+    /**
+     * A line as RequestLog writes it, for a REST request no route matched.
+     *
+     * @param list<string> $reasons
+     * @param array<string, mixed> $fields
+     */
+    private function request(string $path, string $time, array $reasons, array $fields = []): void
+    {
+        $record = $fields + ['time' => $time, 'reasons' => $reasons, 'kind' => 'rest', 'method' => 'GET', 'uri' => '/wp-json/a@b.com', 'route' => '/a@b.com', 'ms' => 30.0, 'queries' => 4, 'sampleRate' => 0.5, 'code' => []];
+        file_put_contents($path, (is_file($path) ? '' : ProfileLog::LOG_GUARD) . json_encode($record) . "\n", FILE_APPEND);
+    }
+
+    public function testNoRequestedPathOrActionIsInTheBody(): void
+    {
+        $this->lastSent('2026-12-24T10:00:00Z');
+        $this->request(ProfileLog::samplePath(), '2026-12-24T11:05:00Z', ['sample']);
+        $this->request(ProfileLog::logPath(), '2026-12-24T11:06:00Z', ['slow'], ['kind' => 'ajax', 'action' => 'abcom']);
+        $this->request(ProfileLog::logPath(), '2026-12-24T11:07:00Z', ['slow'], ['kind' => 'page', 'uri' => '/a@b.com']);
+
+        $this->send();
+
+        $body = (string) json_encode($this->posted);
+        self::assertStringNotContainsString('a@b.com', $body);
+        self::assertStringNotContainsString('abcom', $body);
+        self::assertSame('unmatched', self::at($this->hours(), 0, 'endpoints', 0, 'name'));
+        self::assertSame(2, self::at($this->hours(), 0, 'endpoints', 0, 'requests'));
+    }
+
+    public function testLeavesTheEndpointsOutOfAnHourOnlyTheSampleLogLost(): void
+    {
+        $this->lastSent('2026-12-24T09:00:00Z');
+        $previous = substr(ProfileLog::samplePath(), 0, -4) . '.1.php';
+        $this->request($previous, '2026-12-24T10:30:00Z', ['sample']);
+        $this->request(ProfileLog::logPath(), '2026-12-24T10:40:00Z', ['slow'], ['code' => [['label' => 'route Catalog::get', 'selfMs' => 800.0, 'selfQueries' => 4]]]);
+        $this->request(ProfileLog::samplePath(), '2026-12-24T11:10:00Z', ['sample']);
+
+        $this->send();
+
+        [$lost, $held] = $this->hours();
+        self::assertArrayNotHasKey('endpoints', $lost);
+        self::assertSame('route Catalog::get', self::at($lost, 'code', 0, 'label'));
+        self::assertSame(1, self::at($held, 'endpoints', 0, 'sampled'));
+    }
+
+    public function testCountsNoEndpointWithSamplingOff(): void
+    {
+        $this->lastSent('2026-12-24T10:00:00Z');
+        $this->options[RequestLog::SAMPLE_OPTION] = 0;
+
+        $this->send();
+
+        self::assertArrayNotHasKey('endpoints', $this->hours()[0] ?? []);
+    }
+
+    public function testSendsTheHoursStillHeldAgainAfterAnUpdate(): void
+    {
+        unset($this->options[ErrorReporter::FORMAT_OPTION]);
+        $this->lastSent('2026-12-24T11:00:00Z');
+        $this->request(ProfileLog::logPath(), '2026-12-24T09:30:00Z', ['slow']);
+
+        $this->send();
+        $this->send();
+
+        self::assertCount(1, $this->posted);
+        self::assertSame(['2026-12-24T09:00:00Z', '2026-12-24T10:00:00Z', '2026-12-24T11:00:00Z'], array_column($this->hours(), 'hour'));
+    }
+
+    public function testSendsNothingAgainOnASiteThatJustConnected(): void
+    {
+        unset($this->options[ErrorReporter::FORMAT_OPTION]);
+        Functions\when('add_option')->alias(function (string $name, mixed $value): bool {
+            if (isset($this->options[$name])) {
+                return false;
+            }
+            $this->options[$name] = $value;
+
+            return true;
+        });
+        Functions\when('wp_next_scheduled')->justReturn(time());
+
+        // Already connected before the update: its hours are still to send again.
+        $this->lastSent('2026-12-24T11:00:00Z');
+        ErrorReporter::schedule();
+        self::assertArrayNotHasKey(ErrorReporter::FORMAT_OPTION, $this->options);
+
+        unset($this->options[ErrorReporter::HOUR_OPTION]);
+        ErrorReporter::schedule();
+        self::assertSame(2, $this->options[ErrorReporter::FORMAT_OPTION]);
     }
 }
