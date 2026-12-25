@@ -7,7 +7,7 @@ import {expect, output, test, unwrap, type WpCredentials} from './helpers/enviro
 import {restGet, restPost} from './helpers/rest.js'
 import {findAcfFieldGroupRow, setPluginActive, trashAcfFieldGroup} from './helpers/wp-admin.js'
 
-const SCF = 'secure-custom-fields'
+const SCF = 'secure-custom-fields/secure-custom-fields'
 
 function writeFieldGroup(dir: string, key: string, title: string): void {
   mkdirSync(dir, {recursive: true})
@@ -345,15 +345,13 @@ test.describe('Secure Custom Fields instead of ACF', () => {
   test.beforeAll(async ({requestUtils}) => {
     await setPluginActive(requestUtils, 'advanced-custom-fields', false)
     const plugins = await requestUtils.rest<Array<{plugin: string}>>({path: '/wp/v2/plugins'})
-    if (!plugins.some(({plugin}) => plugin.startsWith(`${SCF}/`))) {
-      await requestUtils.rest({data: {slug: SCF}, method: 'POST', path: '/wp/v2/plugins'})
-    }
-
-    await setPluginActive(requestUtils, SCF, true)
+    await (plugins.some(({plugin}) => plugin === SCF)
+      ? requestUtils.rest({data: {status: 'active'}, method: 'PUT', path: `/wp/v2/plugins/${SCF}`})
+      : requestUtils.rest({data: {slug: 'secure-custom-fields', status: 'active'}, method: 'POST', path: '/wp/v2/plugins'}))
   })
 
   test.afterAll(async ({requestUtils}) => {
-    await setPluginActive(requestUtils, SCF, false)
+    await requestUtils.rest({data: {status: 'inactive'}, method: 'PUT', path: `/wp/v2/plugins/${SCF}`})
     await setPluginActive(requestUtils, 'advanced-custom-fields', true)
   })
 
