@@ -486,7 +486,7 @@ final class PagesController
         );
         if ($inChild) {
             $message .= sprintf(
-                ' It exists in the inactive Loopress child theme "%s": set "activateChildTheme": true in loopress.json, or run `lps theme child activate`.',
+                ' It exists in the inactive Loopress child theme "%s": set "activateChildTheme": true in loopress.json, or run `lps theme activate`.',
                 $child->get_stylesheet()
             );
         }

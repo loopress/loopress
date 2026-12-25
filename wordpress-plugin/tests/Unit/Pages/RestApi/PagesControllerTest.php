@@ -352,7 +352,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
         $this->assertSame(422, $response->status);
         $error = self::stringAt($response->get_data(), 'error');
         $this->assertStringContainsString('templates/blank.php', $error);
-        $this->assertStringContainsString('lps theme child activate', $error);
+        $this->assertStringContainsString('lps theme activate', $error);
         $this->assertSame('invalid_page_template', self::stringAt($response->get_data(), 'code'));
         // wp_insert_post() would create the page before refusing its template.
         $this->assertSame([], $this->writes);
@@ -410,7 +410,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
         rmdir($directory . '/templates');
         rmdir($directory);
         $this->assertSame(422, $response->status);
-        $this->assertStringContainsString('lps theme child activate', self::stringAt($response->get_data(), 'error'));
+        $this->assertStringContainsString('lps theme activate', self::stringAt($response->get_data(), 'error'));
     }
 
     public function test_holds_a_named_lock_around_the_push_and_releases_it(): void
