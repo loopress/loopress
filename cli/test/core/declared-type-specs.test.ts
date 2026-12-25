@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
 
 import {
@@ -193,7 +194,9 @@ describe('declaredFileChecker messages', () => {
     ['PostTypeService', CPT_SPEC],
     ['TaxonomyService', TAXONOMY_SPEC],
   ])('has the reserved slugs of the plugin\'s %s', (service, spec) => {
-    const php = readFileSync(new URL(`../../../wordpress-plugin/src/PostTypes/Service/${service}.php`, import.meta.url), 'utf8')
+    // Not a relative path: Stryker runs a copy of cli/ from cli/.stryker-tmp/.
+    const repo = import.meta.dirname.split('/cli/', 1)[0] ?? ''
+    const php = readFileSync(join(repo, 'wordpress-plugin/src/PostTypes/Service', `${service}.php`), 'utf8')
     const list = /function reservedSlugs\(\): array\s*\{\s*return \[([^\]]*)\]/u.exec(php)?.[1] ?? ''
     expect(spec.reservedSlugs).toEqual(list.matchAll(/'([^']+)'/gu).map(([, slug]) => slug).toArray())
   })
