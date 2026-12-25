@@ -717,7 +717,8 @@ describe('PushCommand apply', () => {
       await cmd.captureBeforePushState(provider({local: {a: 1}, remote: {a: 0}}), rootDir)
 
       expect(cmd.previewStates).toEqual({local: stateOf({a: 1}), remote: stateOf({a: 0})})
-      expect(cmd.previewChanges).toEqual([{id: 'a', status: 'changed', ...(dryRun && {site: expect.stringMatching(/^[0-9a-f]{16}$/u)})}])
+      const site: unknown = expect.stringMatching(/^[0-9a-f]{16}$/u)
+      expect(cmd.previewChanges).toEqual([{id: 'a', status: 'changed', ...(dryRun && {site})}])
       expect(logs).toEqual(dryRun ? ['[dry-run] changed: a'] : [])
     })
 
