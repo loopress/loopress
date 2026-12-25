@@ -44,7 +44,7 @@ export async function applyRm(
   ctx: RmContext,
   item: RemoveOptions & {dryRun: string; question: string; refusal: string | undefined},
 ): Promise<{removed: boolean; status: 'aborted' | 'dry-run' | 'success'}> {
-  const plan = planRm({dryRun: ctx.dryRun, interactive: isInteractive(), unattended: item.refusal === undefined ? 'remove' : 'refuse', yes: ctx.yes})
+  const plan = planRm({dryRun: ctx.dryRun, interactive: isInteractive(), needsYes: item.refusal !== undefined, yes: ctx.yes})
   if (plan.action === 'dry-run') {
     ctx.log(item.dryRun)
     return {removed: false, status: 'dry-run'}
@@ -58,17 +58,14 @@ export async function applyRm(
     yes: ctx.yes,
   })
 
-  if (plan.action === 'refuse') ctx.error(item.refusal ?? '')
+  if (plan.action === 'refuse') ctx.error(String(item.refusal))
 
   if (plan.confirm && !(await confirm({default: false, message: item.question}))) {
     ctx.log('Aborted.')
     return {removed: false, status: 'aborted'}
   }
 
-  if (plan.snapshotFirst) return {removed: await removeWithSnapshot(ctx, item), status: 'success'}
-  const removed = await item.remove()
-  if (removed) ctx.log(item.removed)
-  return {removed, status: 'success'}
+  return {removed: await removeWithSnapshot(ctx, item), status: 'success'}
 }
 
 // Runs the deletion of an `rm` command (`remove`, which returns whether it deleted anything)
@@ -106,15 +103,9 @@ export async function removeWithSnapshot(ctx: RmContext, options: RemoveOptions)
   }
 
   try {
-    await writeSnapshot({
-      afterState,
-      beforeState,
-      environment: ctx.siteConfig.name,
-      ...(payload !== undefined && {payload}),
-      resource: provider.resource,
-      rootDir: resolve(process.cwd(), ctx.rootDir),
-    })
-    await sendSiteSnapshot(ctx.siteSnapshots(), {afterState, beforeState, ...(payload !== undefined && {payload}), resource: provider.resource})
+    const snapshot = {afterState, beforeState, ...(payload && {payload}), resource: provider.resource}
+    await writeSnapshot({...snapshot, environment: ctx.siteConfig.name, rootDir: resolve(process.cwd(), ctx.rootDir)})
+    await sendSiteSnapshot(ctx.siteSnapshots(), snapshot)
   } catch (error) {
     ctx.warn(`Could not save a rollback snapshot after this removal: ${errorMessage(error)}`)
     return true
