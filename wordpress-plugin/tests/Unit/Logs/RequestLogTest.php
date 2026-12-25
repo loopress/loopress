@@ -23,7 +23,7 @@ final class RequestLogTest extends BrainMonkeyTestCase
             Profiler::class   => ['stats' => [], 'open' => [], 'httpCalls' => 0, 'httpTime' => 0.0, 'httpStart' => null, 'httpHosts' => [], 'queriesOffset' => 0, 'interruptedLabel' => null],
             SiteErrors::class => ['caught' => [], 'notLoaded' => [], 'seen' => null, 'origins' => []],
             SqlQueries::class => ['shapes' => [], 'debugging' => false],
-            RequestLog::class => ['route' => null, 'request' => null, 'logged' => false],
+            RequestLog::class => ['route' => null, 'registered' => false, 'request' => null, 'logged' => false],
         ] as $class => $properties) {
             foreach ($properties as $property => $value) {
                 (new \ReflectionProperty($class, $property))->setValue(null, $value);
@@ -292,6 +292,37 @@ final class RequestLogTest extends BrainMonkeyTestCase
 
         self::assertSame($refused, RequestLog::answerRoute($refused, null, $request));
         self::assertSame('/shop/v1/private/(?P<id>[^/]+)', self::route());
+    }
+
+    // Its own process: REST_REQUEST can't be undefined for the next test.
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+    #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
+    public function testALineSaysItsRouteOrActionExistsOnlyWhenItDoes(): void
+    {
+        Functions\when('wp_doing_cron')->justReturn(false);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+        Functions\when('sanitize_key')->alias(static fn(string $key): string => strtolower((string) preg_replace('/[^a-z0-9_\-]/i', '', $key)));
+        Functions\when('has_action')->alias(static fn(string $hook): bool => $hook === 'wp_ajax_nopriv_loadMore');
+
+        // Ajax: the hook admin-ajax.php runs is named with the action as received, not as logged.
+        Functions\when('wp_doing_ajax')->justReturn(true);
+        foreach (['loadMore' => true, 'a@b.com' => null] as $action => $registered) {
+            $_REQUEST['action'] = $action;
+            $record = RequestLog::record(1.0, ['slow'], 1.0);
+            self::assertSame($registered, $record['registered'] ?? null);
+            // The registered action keeps its own name, a visitor's text is sanitized.
+            self::assertSame($registered === true ? 'loadMore' : 'abcom', $record['action'] ?? null);
+        }
+        unset($_REQUEST['action']);
+        Functions\when('wp_doing_ajax')->justReturn(false);
+
+        define('REST_REQUEST', true);
+        $request = new \WP_REST_Request('GET', '/shop/v1/a@b.com');
+        RequestLog::startRoute(null, null, $request);
+        self::assertArrayNotHasKey('registered', RequestLog::record(1.0, ['slow'], 1.0));
+
+        RequestLog::matchRoute(null, $request, '/shop/v1/(?P<id>[^/]+)');
+        self::assertTrue(RequestLog::record(1.0, ['slow'], 1.0)['registered'] ?? null);
     }
 
     private static function route(): mixed

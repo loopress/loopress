@@ -193,6 +193,9 @@ export interface SiteReportState {
     // one's database, whose reports the console rejects.
     connectedUrl: string | null;
     url: string;
+    // Why no errors are sent, null when they are, and why the console refused the last report of them.
+    errorsOff: 'multisite' | 'profiling' | null;
+    errorsProblem: string | null;
     // Only in the answer to a save: the first report reached the console, or the api was down.
     result?: 'connected' | 'unreachable';
 }

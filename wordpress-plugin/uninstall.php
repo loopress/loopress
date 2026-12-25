@@ -6,12 +6,18 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
     exit;
 }
 
-// Site reports (src/SiteReport/): the console token and the twice-daily event. Literal names,
+// Site reports (src/SiteReport/): the console token, the twice-daily and hourly events. Literal names,
 // the autoloader is not loaded yet and these need nothing from it.
 $loopress_clear_site_report = static function (): void {
     delete_option('loopress_site_token');
     delete_option('loopress_site_token_url');
+    delete_option('loopress_site_connection');
     wp_clear_scheduled_hook('loopress_site_report');
+    delete_option('loopress_error_report_hour');
+    delete_option('loopress_error_report_problem');
+    delete_option('loopress_error_report_gaps');
+    delete_option('loopress_error_report_format');
+    wp_clear_scheduled_hook('loopress_error_report');
 
     // Snapshots (src/Snapshots/): the table holds replaced option values, nothing of it survives.
     global $wpdb;

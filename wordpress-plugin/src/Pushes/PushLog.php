@@ -148,6 +148,16 @@ class PushLog
         return ['entries' => $log['entries'], 'resources' => array_values($resources)];
     }
 
+    /**
+     * When each logged push happened, latest first, and nothing else about it.
+     *
+     * @return list<string>
+     */
+    public function dates(): array
+    {
+        return array_column($this->read()['entries'], 'at');
+    }
+
     /** @return array{resource: string, label: string, at: string, user: string, appPassword: ?string}|null The latest push of $command (of any resource when null), null when never pushed. */
     public function lastPush(?string $command = null): ?array
     {

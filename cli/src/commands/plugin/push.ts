@@ -107,7 +107,7 @@ export default class Push extends PushCommand {
     }
 
     if (isNoop(diff, toPrune)) this.log('Refreshing plugins not pinned to an exact version to their newest releases.')
-    logPlan(this, diff, toPrune, force)
+    logPlan(this, diff, toPrune)
 
     if (this.dryRun) {
       return this.result(diff, {includeCollisions: true, pruneSkipped, pruned: toPrune, removed: diff.toRemove, status: 'dry-run'})
@@ -453,7 +453,7 @@ function isNoop(diff: PluginDiff, toPrune: string[]): boolean {
   )
 }
 
-function logPlan(cmd: Push, diff: PluginDiff, prune: string[], force: boolean): void {
+function logPlan(cmd: Push, diff: PluginDiff, prune: string[]): void {
   const section = (label: string, lines: string[]): void => {
     if (lines.length === 0) return
     cmd.log(`\n${label} (${lines.length}):`)
@@ -464,11 +464,11 @@ function logPlan(cmd: Push, diff: PluginDiff, prune: string[], force: boolean): 
     'To install',
     diff.toInstall.map((a) => `+ ${a.slug} ${a.version}`),
   )
-  if (force)
-    section(
-      'To take over',
-      diff.collisions.map((c) => `! ${c.slug} (installed outside Loopress)`),
-    )
+  // Only with --force: without it, a collision has already refused the push.
+  section(
+    'To take over',
+    diff.collisions.map((c) => `! ${c.slug} (installed outside Loopress)`),
+  )
   section(
     'To re-pin',
     diff.toPin.map((p) => `~ ${p.slug} ${p.from} to ${p.to}`),
@@ -492,6 +492,5 @@ function logPlan(cmd: Push, diff: PluginDiff, prune: string[], force: boolean): 
 }
 
 function isClosed(info: Record<string, unknown>): boolean {
-  const {error} = info
-  return error === 'closed'
+  return info.error === 'closed'
 }

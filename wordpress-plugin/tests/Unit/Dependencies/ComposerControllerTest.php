@@ -13,6 +13,7 @@ use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 
 // Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
@@ -56,6 +57,8 @@ class ComposerControllerTest extends BrainMonkeyTestCase
         $this->assertFalse($validate('no-slash'));
         $this->assertTrue($validate('vendor/package'));
         $this->assertTrue($validate('guzzlehttp/guzzle'));
+        $this->assertTrue($validate('Vendor/Package'), 'Composer reads names in any case');
+        $this->assertFalse($validate('vendor/package --with-dependencies'));
     }
 
     public function test_version_arg_rejects_invalid_constraints(): void
@@ -64,6 +67,7 @@ class ComposerControllerTest extends BrainMonkeyTestCase
         $this->assertIsCallable($validate);
         $this->assertFalse($validate('; rm -rf /'));
         $this->assertFalse($validate('$(evil)'));
+        $this->assertFalse($validate(['^1.0']));
         $this->assertTrue($validate('^1.0'));
         $this->assertTrue($validate('*'));
         $this->assertTrue($validate('1.2.3'));
@@ -122,7 +126,9 @@ class ComposerControllerTest extends BrainMonkeyTestCase
         $callbacks = $this->permissionCallbacks();
 
         foreach (['/composer/require', '/composer/remove', '/composer/repair', '/composer/sync'] as $route) {
-            $this->assertInstanceOf(\WP_Error::class, $callbacks[$route](), $route);
+            $refusal = $callbacks[$route]();
+            $this->assertInstanceOf(\WP_Error::class, $refusal, $route);
+            $this->assertSame(['status' => 403], $refusal->get_error_data());
         }
         // Read-only routes stay available, so the admin still sees what is installed.
         $this->assertTrue($callbacks['/composer/installed']());
@@ -146,7 +152,7 @@ class ComposerControllerTest extends BrainMonkeyTestCase
         return ['production' => ['production'], 'staging' => ['staging'], 'unset defaults to production' => ['production']];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('nonLocalEnvironments')]
+    #[DataProvider('nonLocalEnvironments')]
     public function test_require_remove_repair_are_refused_outside_local_environments(string $type): void
     {
         Functions\when('current_user_can')->justReturn(true);
@@ -158,6 +164,7 @@ class ComposerControllerTest extends BrainMonkeyTestCase
             $result = $callbacks[$route]();
             $this->assertInstanceOf(\WP_Error::class, $result, $route);
             $this->assertSame('loopress_composer_local_only', $result->get_error_code());
+            $this->assertSame(['status' => 403], $result->get_error_data());
             $this->assertStringContainsString('lps composer push', $result->get_error_message());
         }
         // Reading and `lps composer push` (sync) keep working everywhere.
@@ -389,5 +396,125 @@ class ComposerControllerTest extends BrainMonkeyTestCase
             ->willThrowException(new \RuntimeException('Audit failed.'));
         $response = $this->controller->get_audit();
         $this->assertSame(500, $response->status);
+    }
+
+    // ── what the CLI and wp-admin print ──────────────────────────────────────
+
+    /** @return array<string, array{string, string, \RuntimeException, int, array<string, string>}> controller method, service method, failure, status, body */
+    public static function refusals(): array
+    {
+        $busy   = new ConcurrentOperationException('Another Composer operation is already running.');
+        $failed = new \RuntimeException('Your requirements could not be resolved.');
+        $isBusy = ['error' => 'Another Composer operation is already running.'];
+        $output = ['output' => 'Your requirements could not be resolved.'];
+
+        return [
+            'require while busy'  => ['require_package', 'requirePackage', $busy, 409, $isBusy],
+            'require that failed' => ['require_package', 'requirePackage', $failed, 500, ['error' => 'Failed to install vendor/pkg:^1.0.'] + $output],
+            'remove while busy'   => ['remove_package', 'removePackage', $busy, 409, $isBusy],
+            'remove that failed'  => ['remove_package', 'removePackage', $failed, 500, ['error' => 'Failed to remove vendor/pkg.'] + $output],
+            'repair while busy'   => ['repair', 'repair', $busy, 409, $isBusy],
+            'repair that failed'  => ['repair', 'repair', $failed, 500, ['error' => 'Repair failed.'] + $output],
+            'push while busy'     => ['sync', 'sync', $busy, 409, $isBusy],
+            'push that failed'    => ['sync', 'sync', $failed, 500, ['error' => 'Composer push failed.'] + $output],
+            'audit while busy'    => ['get_audit', 'audit', $busy, 409, $isBusy],
+        ];
+    }
+
+    /** @param array<string, string> $body */
+    #[DataProvider('refusals')]
+    public function test_a_failure_answers_its_status_and_its_reason(string $method, string $service, \RuntimeException $failure, int $status, array $body): void
+    {
+        $this->composerService->method($service)->willThrowException($failure);
+
+        $response = $this->answer($method);
+
+        $this->assertSame($status, $response->status);
+        $this->assertSame($body, $response->data);
+    }
+
+    /** @return array<string, array{string, string, string}> controller method, service method, message */
+    public static function changes(): array
+    {
+        return [
+            'require' => ['require_package', 'requirePackage', 'vendor/pkg:^1.0 installed successfully.'],
+            'remove'  => ['remove_package', 'removePackage', 'vendor/pkg removed successfully.'],
+            'repair'  => ['repair', 'repair', 'Dependencies repaired successfully.'],
+        ];
+    }
+
+    #[DataProvider('changes')]
+    public function test_a_change_answers_what_was_done_and_composers_output(string $method, string $service, string $message): void
+    {
+        $this->composerService->method($service)->willReturn('Generating autoload files');
+
+        $response = $this->answer($method);
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame(['message' => $message, 'output' => 'Generating autoload files'], $response->data);
+    }
+
+    private function answer(string $method): \WP_REST_Response
+    {
+        $request = RestRequest::with(['package' => 'vendor/pkg', 'version' => '^1.0', 'intent' => ['plugins' => []]]);
+
+        return match ($method) {
+            'require_package' => $this->controller->require_package($request),
+            'remove_package'  => $this->controller->remove_package($request),
+            'repair'          => $this->controller->repair(),
+            'sync'            => $this->controller->sync($request),
+            'get_audit'       => $this->controller->get_audit(),
+            default           => throw new \LogicException($method),
+        };
+    }
+
+    public function test_sync_passes_the_known_sections_the_lock_and_the_force_flag(): void
+    {
+        $this->composerService->expects($this->once())->method('sync')
+            ->with(['libraries' => ['monolog/monolog' => '^3.0'], 'themes' => ['generatepress' => '3.5.1']], '{"packages":[]}', true)
+            ->willReturn(['message' => 'ok', 'output' => '', 'composerJson' => '{}', 'composerLock' => null, 'removed' => [], 'lockDrift' => []]);
+
+        $response = $this->controller->sync(RestRequest::with([
+            'intent' => ['themes' => ['generatepress' => '3.5.1'], 'libraries' => ['monolog/monolog' => '^3.0'], 'unknown' => ['a' => 'b']],
+            'lock'   => '{"packages":[]}',
+            'force'  => true,
+        ]));
+
+        $this->assertSame(200, $response->status);
+    }
+
+    public function test_sync_says_which_part_of_the_intent_is_wrong(): void
+    {
+        $this->composerService->expects($this->never())->method('sync');
+
+        $this->assertSame(
+            ['error' => 'Invalid intent: expected an object.'],
+            $this->controller->sync(RestRequest::with(['intent' => 'nope']))->data,
+        );
+        $this->assertSame(
+            ['error' => 'Invalid intent.themes: expected an object of slug => version.'],
+            $this->controller->sync(RestRequest::with(['intent' => ['themes' => 'generatepress']]))->data,
+        );
+    }
+
+    /** @return array<string, array{bool, string, bool}> file changes allowed, environment, writable */
+    public static function sites(): array
+    {
+        return [
+            'local'                      => [true, 'local', true],
+            'production'                 => [true, 'production', false],
+            'local, files are read-only' => [false, 'local', false],
+        ];
+    }
+
+    #[DataProvider('sites')]
+    public function test_wp_admin_offers_changes_only_where_the_routes_accept_them(bool $fileMods, string $type, bool $writable): void
+    {
+        Functions\when('current_user_can')->justReturn(true);
+        Functions\when('wp_is_file_mod_allowed')->justReturn($fileMods);
+        Functions\when('wp_get_environment_type')->justReturn($type);
+
+        $this->assertSame($writable, ComposerController::composerWritable());
+        $this->assertSame($writable, $this->permissionCallbacks()['/composer/require']() === true);
     }
 }

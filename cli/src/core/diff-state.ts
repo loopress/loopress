@@ -37,9 +37,9 @@ export type StateDiff = {
 const MAX_VALUE_LENGTH = 200
 
 function formatValue(value: unknown): string {
-  // JSON.stringify gives undefined, despite its string type, for `undefined` (a removed field), a function or a symbol.
-  const unserializable = value === undefined || typeof value === 'function' || typeof value === 'symbol'
-  const text = unserializable ? String(value) : JSON.stringify(value)
+  // JSON.stringify gives undefined, despite its string type, for `undefined` (a field one side does not have).
+  const json = JSON.stringify(value) as string | undefined
+  const text = json ?? 'undefined'
   return text.length > MAX_VALUE_LENGTH ? `${text.slice(0, MAX_VALUE_LENGTH - 1)}…` : text
 }
 
@@ -55,15 +55,14 @@ function ensureTrailingNewline(text: string): string {
 function renderTextChange(id: string, left: string, right: string, labels: {left: string; right: string}): string {
   const patch = createTwoFilesPatch(id, id, ensureTrailingNewline(left), ensureTrailingNewline(right), labels.left, labels.right)
   const lines = patch.split('\n')
-  const start = lines.findIndex((line) => line.startsWith('--- '))
-  return (start === -1 ? lines : lines.slice(start)).join('\n').trimEnd()
+  return lines.slice(lines.findIndex((line) => line.startsWith('--- '))).join('\n').trimEnd()
 }
 
 // Two objects: microdiff walks them structurally and returns one entry per changed leaf, so
 // key ordering never matters and a big nested blob (a WPForms definition, an ACF group)
 // reduces to just the fields that moved.
 function objectFieldChanges(left: Record<string, unknown>, right: Record<string, unknown>): FieldChange[] {
-  return microdiff(left, right, {cyclesFix: false}).map((change) => {
+  return microdiff(left, right).map((change) => {
     const path = change.path.join('.')
     // microdiff types leaf values as `any`.
     if (change.type === 'CREATE') return {kind: 'added', path, to: change.value as unknown}
@@ -123,6 +122,14 @@ export function compareStates(left: ResourceState, right: ResourceState, labels:
   diff.removed.sort((a, b) => a.localeCompare(b))
   diff.changed.sort((a, b) => a.id.localeCompare(b.id))
   return diff
+}
+
+// A change's `patch` (a per-field list or a header-less unified diff) indented under its `~ id` line.
+export function indentPatch(patch: string): string {
+  return patch
+    .split('\n')
+    .map((line) => `    ${line}`)
+    .join('\n')
 }
 
 export function isEmptyDiff(diff: StateDiff): boolean {

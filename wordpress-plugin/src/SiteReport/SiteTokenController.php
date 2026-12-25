@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\SiteReport;
 
+use Loopress\Logs\RequestLog;
 use Loopress\Shared\Narrow;
 use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use WP_REST_Request;
@@ -77,12 +78,20 @@ final readonly class SiteTokenController
             ], 409);
         }
 
+        $sameSite = get_option(SiteToken::URL_OPTION, '') === home_url();
         // Connected, or the api could not be reached: kept either way, the cron retries.
         SiteToken::save($token);
+        // Connected from another URL until now, a clone: the hours still waiting are the other
+        // site's. After save(), so that a late answer to the old connection cannot write them back.
+        if (!$sameSite) {
+            ErrorReporter::forget();
+        }
+        // A reason the previous token was refused for no longer holds.
+        delete_option(ErrorReporter::PROBLEM_OPTION);
         if (!SiteReportModule::schedule()) {
             SiteToken::clear();
 
-            return new WP_REST_Response(['error' => 'The token is valid, but WordPress could not schedule the twice-daily report. Check that WP-cron is writable, then connect again.'], 500);
+            return new WP_REST_Response(['error' => 'The token is valid, but WordPress could not schedule the reports. Check that WP-cron is writable, then connect again.'], 500);
         }
 
         return new WP_REST_Response(['result' => $sent['result']] + $this->state(), 200);
@@ -96,11 +105,13 @@ final readonly class SiteTokenController
         return new WP_REST_Response($this->state(), 200);
     }
 
-    /** @return array{connected: bool, token: ?string, connectedUrl: ?string, url: string} */
+    /** @return array{connected: bool, token: ?string, connectedUrl: ?string, url: string, errorsOff: 'multisite'|'profiling'|null, errorsProblem: ?string} */
     private function state(): array
     {
         $token = SiteToken::get();
         $url   = Narrow::string(get_option(SiteToken::URL_OPTION, ''));
+
+        $problem = Narrow::string(get_option(ErrorReporter::PROBLEM_OPTION, ''));
 
         return [
             'connected'    => $token !== '',
@@ -109,6 +120,13 @@ final readonly class SiteTokenController
             // reports for the original environment, and the api answers 409.
             'connectedUrl' => $token !== '' && $url !== '' ? $url : null,
             'url'          => home_url(),
+            // Why no errors are sent, null when they are.
+            'errorsOff'     => match (true) {
+                is_multisite() => 'multisite',
+                RequestLog::thresholdMs() === null => 'profiling',
+                default => null,
+            },
+            'errorsProblem' => $token !== '' && $problem !== '' ? $problem : null,
         ];
     }
 }

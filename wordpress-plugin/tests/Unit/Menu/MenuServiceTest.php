@@ -6,10 +6,12 @@ namespace Loopress\Tests\Unit\Menu;
 
 use Brain\Monkey\Functions;
 use Loopress\Menu\MenuService;
+use Loopress\Shared\InvalidRequestException;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
 use Loopress\Tests\Unit\FakesWordPressText;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WP_Post;
 use WP_Term;
 
@@ -301,6 +303,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
     public function test_upsert_menu_rejects_an_unsupported_item_type(): void
     {
         $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage(esc_html('Menu item type "post_type_archive" is not supported. Use one of: post_type, taxonomy, custom.'));
         $this->service->upsertMenu('main', 'Main', [['type' => 'post_type_archive']]);
     }
 
@@ -699,7 +702,244 @@ class MenuServiceTest extends BrainMonkeyTestCase
         $this->assertSame(['name' => 'Main \d', 'title' => 'A \ B', 'description' => 'C:\temp'], $written);
     }
 
+    // ── the whole menu, read and written ─────────────────────────────────────
+
+    public function test_get_menu_orders_the_items_by_their_position_whatever_the_order_they_come_in(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([
+            $this->fakeItemPost(3, 'Third', '', 3),
+            $this->fakeItemPost(1, 'First', '', 1),
+            // Its parent is no longer in the menu: it shows at the top.
+            $this->fakeItemPost(2, 'Second', '', 2),
+        ]);
+        $this->stubItemMeta([
+            1 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/1', '_menu_item_menu_item_parent' => '0'],
+            2 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/2', '_menu_item_menu_item_parent' => '99'],
+            3 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/3', '_menu_item_menu_item_parent' => '0'],
+        ]);
+
+        $this->assertSame(['First', 'Second', 'Third'], array_column(self::arrayAt($this->service->getMenu('main'), 'items'), 'title'));
+    }
+
+    public function test_get_menu_keeps_an_item_under_the_nearest_parent_it_can_export(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([
+            $this->fakeItemPost(1, 'Shop', '', 1),
+            $this->fakeItemPost(2, 'Archive', '', 2),
+            $this->fakeItemPost(3, 'Sale', '', 3),
+        ]);
+        $this->stubItemMeta([
+            1 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/shop', '_menu_item_menu_item_parent' => '0'],
+            2 => ['_menu_item_type' => 'post_type_archive', '_menu_item_menu_item_parent' => '1'],
+            3 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/sale', '_menu_item_menu_item_parent' => '2'],
+        ]);
+
+        $menu = $this->service->getMenu('main');
+
+        $this->assertCount(1, self::arrayAt($menu, 'items'));
+        $this->assertSame('Sale', self::at($menu, 'items', 0, 'children', 0, 'title'));
+    }
+
+    public function test_get_menu_leaves_out_the_empty_classes_wordpress_stores(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
+        $this->stubItemMeta([1 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/x', '_menu_item_classes' => ['', 'cta', '', 'wide']]]);
+
+        $this->assertSame(['cta', 'wide'], self::at($this->service->getMenu('main'), 'items', 0, 'classes'));
+    }
+
+    public function test_upsert_menu_writes_every_field_of_every_item(): void
+    {
+        $this->installFreshMenuCreation(10);
+        Functions\when('wp_get_nav_menu_items')->justReturn([]);
+        Functions\when('get_page_by_path')->justReturn($this->fakePost(42, 'about', 'About', 'page'));
+        $calls = [];
+        Functions\when('wp_update_nav_menu_item')->alias(static function (int $menuId, int $itemId, array $args) use (&$calls): int {
+            $calls[] = [$menuId, $itemId, $args];
+
+            return 100 + count($calls);
+        });
+
+        $this->service->upsertMenu('main', 'Main', [
+            ['type' => 'custom', 'url' => '/shop', 'title' => 'Shop', 'children' => ['a' => ['type' => 'custom', 'url' => '/sale']]],
+            [
+                'type' => 'post_type', 'object' => 'page', 'objectSlug' => 'about', 'title' => 'About us', 'description' => 'Who we are',
+                'target' => '_blank', 'xfn' => 'me', 'classes' => ['cta', 'wide'],
+            ],
+        ]);
+
+        $custom = static fn(string $url, string $title, int $position, int $parentId): array => [
+            'menu-item-classes'     => '',
+            'menu-item-description' => '',
+            'menu-item-position'    => $position,
+            'menu-item-status'      => 'publish',
+            'menu-item-target'      => '',
+            'menu-item-title'       => $title,
+            'menu-item-type'        => 'custom',
+            'menu-item-xfn'         => '',
+            'menu-item-object'      => '',
+            'menu-item-object-id'   => 0,
+            'menu-item-url'         => $url,
+            'menu-item-parent-id'   => $parentId,
+        ];
+        // Item 0 always: WordPress then creates the item instead of changing one of another menu.
+        $this->assertSame([
+            [10, 0, $custom('/shop', 'Shop', 1, 0)],
+            [10, 0, $custom('/sale', '', 1, 101)],
+            [10, 0, [
+                'menu-item-classes'     => 'cta wide',
+                'menu-item-description' => 'Who we are',
+                'menu-item-position'    => 2,
+                'menu-item-status'      => 'publish',
+                'menu-item-target'      => '_blank',
+                'menu-item-title'       => 'About us',
+                'menu-item-type'        => 'post_type',
+                'menu-item-xfn'         => 'me',
+                'menu-item-object'      => 'page',
+                'menu-item-object-id'   => 42,
+                'menu-item-url'         => '',
+                'menu-item-parent-id'   => 0,
+            ],],
+        ], $calls);
+    }
+
+    public function test_upsert_menu_reports_the_warnings_of_the_push_then_those_of_the_site(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
+        Functions\when('home_url')->justReturn('https://this-site.example');
+        Functions\when('wp_update_nav_menu_item')->justReturn(20);
+        Functions\when('wp_delete_post')->justReturn($this->fakePost(1, 'x', 'x'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([$this->fakeItemPost(1, '', '', 1)]);
+        $this->stubItemMeta([1 => ['_menu_item_type' => 'post_type_archive']]);
+
+        $menu = $this->service->upsertMenu('main', 'Main', [
+            ['type' => 'custom', 'url' => 'https://a.example/x'],
+            ['type' => 'custom', 'url' => 'https://b.example/x'],
+        ]);
+
+        $this->assertSame([
+            'Custom menu item URL "https://a.example/x" points to a different domain ("a.example") than this environment ("this-site.example"). Check that this is intentional before syncing it to another environment.',
+            'Custom menu item URL "https://b.example/x" points to a different domain ("b.example") than this environment ("this-site.example"). Check that this is intentional before syncing it to another environment.',
+            'Menu item 1 has an unsupported type "post_type_archive" and was skipped. Only post_type, taxonomy, and custom items are synced.',
+        ], $menu['warnings']);
+    }
+
+    /** @return array<string, array{array<string, string>, string}> item, error */
+    public static function itemsWithNoTarget(): array
+    {
+        $noTarget = 'A "post_type" menu item must include a non-empty "object" and "objectSlug".';
+
+        return [
+            'no slug'                  => [['type' => 'post_type', 'object' => 'page'], $noTarget],
+            'no object'                => [['type' => 'post_type', 'objectSlug' => 'about'], $noTarget],
+            'a page this site has not' => [
+                ['type' => 'post_type', 'object' => 'page', 'objectSlug' => 'ghost'],
+                'No "page" post with slug "ghost" was found on this environment. Menu items are resolved by identity, they cannot reference content that does not exist here.',
+            ],
+            'a term this site has not' => [
+                ['type' => 'taxonomy', 'object' => 'category', 'objectSlug' => 'ghost'],
+                'No "category" term with slug "ghost" was found on this environment. Menu items are resolved by identity, they cannot reference content that does not exist here.',
+            ],
+        ];
+    }
+
+    /** @param array<string, string> $item */
+    #[DataProvider('itemsWithNoTarget')]
+    public function test_upsert_menu_says_why_an_item_points_at_nothing(array $item, string $error): void
+    {
+        $this->siteHasMenus();
+        Functions\when('get_page_by_path')->justReturn(null);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage(esc_html($error));
+        $this->service->upsertMenu('main', 'Main', [$item]);
+    }
+
+    public function test_upsert_menu_gives_wordpress_own_reason_when_an_item_is_refused(): void
+    {
+        $this->installFreshMenuCreation(10);
+        Functions\when('wp_get_nav_menu_items')->justReturn([]);
+        Functions\when('wp_update_nav_menu_item')->justReturn(new \WP_Error('invalid', 'The given object ID is not valid.'));
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Failed to create menu item: The given object ID is not valid.');
+        $this->service->upsertMenu('main', 'Main', [['type' => 'custom', 'url' => '/x']]);
+    }
+
+    public function test_a_stale_revision_names_what_the_site_holds_now(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Renamed Elsewhere'));
+        Functions\when('wp_get_nav_menu_items')->justReturn([]);
+        $revision = self::stringAt($this->service->getMenu('main'), 'revision');
+
+        $this->assertSame(
+            "\"main\" changed on WordPress since it was last read (expected revision \"old\", but its revision is now \"{$revision}\"). Re-read the menu and try again.",
+            $this->staleMessage(),
+        );
+
+        $this->siteHasMenus();
+        $this->assertSame(
+            '"main" changed on WordPress since it was last read (expected revision "old", but it no longer exists). Re-read the menu and try again.',
+            $this->staleMessage(),
+        );
+    }
+
+    private function staleMessage(): string
+    {
+        try {
+            $this->service->upsertMenu('main', 'Main', [], 'old');
+        } catch (StaleRevisionException $e) {
+            return $e->getMessage();
+        }
+        $this->fail('Expected a StaleRevisionException.');
+    }
+
     // ── locations ───────────────────────────────────────────────────────────
+
+    public function test_get_locations_never_asks_wordpress_for_the_menu_of_an_empty_location(): void
+    {
+        Functions\when('get_registered_nav_menus')->justReturn(['footer' => 'Footer', 'primary' => 'Primary']);
+        Functions\when('get_nav_menu_locations')->justReturn(['primary' => 0]);
+        Functions\expect('wp_get_nav_menu_object')->never();
+
+        $this->assertSame(['footer' => null, 'primary' => null], $this->service->getLocations());
+    }
+
+    public function test_set_locations_handles_every_location_after_one_it_empties(): void
+    {
+        Functions\when('get_registered_nav_menus')->justReturn(['footer' => 'Footer', 'primary' => 'Primary']);
+        Functions\when('get_nav_menu_locations')->justReturn(['footer' => 8]);
+        $this->siteHasMenus($this->fakeTerm(10, 'main', 'Main'));
+        $stored = null;
+        Functions\when('set_theme_mod')->alias(static function (string $name, mixed $value) use (&$stored): void {
+            $stored = [$name, $value];
+        });
+
+        $this->service->setLocations(['footer' => null, 'primary' => 'main']);
+
+        $this->assertSame(['nav_menu_locations', ['primary' => 10]], $stored);
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function slugsThatAreNone(): array
+    {
+        return ['an empty string' => [''], 'a menu ID' => [10]];
+    }
+
+    #[DataProvider('slugsThatAreNone')]
+    public function test_set_locations_refuses_what_is_not_a_slug(mixed $slug): void
+    {
+        Functions\when('get_registered_nav_menus')->justReturn(['primary' => 'Primary']);
+        Functions\when('get_nav_menu_locations')->justReturn([]);
+        $this->siteHasMenus();
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage(esc_html('Location "primary" must map to a menu slug string or null.'));
+        $this->service->setLocations(['primary' => $slug]);
+    }
 
     public function test_get_locations_includes_every_registered_location_and_resolves_assigned_slugs(): void
     {

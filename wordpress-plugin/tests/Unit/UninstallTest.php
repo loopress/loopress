@@ -80,6 +80,10 @@ class UninstallTest extends TestCase
         Functions\expect('delete_option')->once()->with('loopress_site_token');
         Functions\expect('delete_option')->once()->with('loopress_site_token_url');
         Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_site_report');
+        foreach (['loopress_site_connection', 'loopress_error_report_hour', 'loopress_error_report_problem', 'loopress_error_report_gaps', 'loopress_error_report_format'] as $option) {
+            Functions\expect('delete_option')->once()->with($option);
+        }
+        Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_error_report');
         Functions\expect('get_option')->once()->with('loopress_hooks_scheduled_crons', [])->andReturn($scheduledHookCrons);
         Functions\expect('delete_option')->once()->with('loopress_hooks_scheduled_crons');
         Functions\expect('wp_clear_scheduled_hook')->once()->with('loopress_sweep_temp_admins');

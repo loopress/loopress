@@ -85,6 +85,14 @@ describe('planEject', () => {
     rmSync(dir, {force: true, recursive: true})
   })
 
+  it('finds the REST routes and lib classes under an absolute rootDir outside the project', async () => {
+    write('site/api/hello.php', '<?php\nclass Hello {}\n')
+    write('site/lib/Greeter.php', '<?php\nclass Greeter {}\n')
+
+    const plan = await planEject(join(dir, 'project'), {rootDir: join(dir, 'site')}, 'my-site')
+    expect(plan.files.map((file) => file.path)).toEqual(expect.arrayContaining(['api/hello.php', 'lib/Greeter.php']))
+  })
+
   it('generates one plugin with the native call of every runtime resource', async () => {
     write('cpt/book.json', JSON.stringify({public: true, supports: ['title']}))
     write('taxonomies/genre.json', JSON.stringify({hierarchical: true, object_type: ['book']}))

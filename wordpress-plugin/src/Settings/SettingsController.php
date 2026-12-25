@@ -10,6 +10,7 @@ use Loopress\Logs\SqlQueries;
 use Loopress\Sentry\Consent;
 use Loopress\Shared\AutoloadedOptions;
 use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
+use Loopress\SiteReport\ErrorReporter;
 use Loopress\SiteReport\SiteToken;
 use Loopress\Update\UsageStats;
 use WP_REST_Response;
@@ -29,9 +30,14 @@ final class SettingsController
         ApiNamespace::OPTION,
         ApiNamespace::PREVIOUS_OPTION,
         UsageStats::OPTION,
-        // The cron event unschedules itself on its next run once the token is gone.
+        // The cron events unschedule themselves on their next run once the token is gone.
         SiteToken::OPTION,
         SiteToken::URL_OPTION,
+        SiteToken::CONNECTION_OPTION,
+        ErrorReporter::HOUR_OPTION,
+        ErrorReporter::PROBLEM_OPTION,
+        ErrorReporter::GAPS_OPTION,
+        ErrorReporter::FORMAT_OPTION,
     ];
 
     // On a multisite these feed the logs every site shares: network administrators only, as in

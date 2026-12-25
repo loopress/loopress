@@ -6,6 +6,7 @@ namespace Loopress\Tests\Unit\Api\Infrastructure;
 
 use Brain\Monkey\Functions;
 use Loopress\Api\Infrastructure\ApiDirectory;
+use Loopress\Shared\OpcacheInvalidator;
 use Loopress\Tests\Stubs\FixtureException;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -371,6 +372,8 @@ class ApiDirectoryTest extends BrainMonkeyTestCase
 
         $this->assertSame('<?php untouched', $dir->read('keep'));
         $this->assertSame('<?php brand new', $dir->read('new-file'));
+        // The previous set is moved aside during the swap, and does not stay on the server.
+        $this->assertSame([$this->apiPath()], glob(WP_CONTENT_DIR . '/loopress/*', GLOB_ONLYDIR | GLOB_MARK));
     }
 
     public function test_commitBatch_removes_a_live_file_that_was_staged_for_deletion(): void
@@ -393,6 +396,7 @@ class ApiDirectoryTest extends BrainMonkeyTestCase
         $dir->write('hello', '<?php still here');
 
         $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('call beginBatch() first');
 
         try {
             $dir->commitBatch();
@@ -648,6 +652,111 @@ class ApiDirectoryTest extends BrainMonkeyTestCase
 
         $this->assertSame([], $warnings);
         $this->assertDirectoryDoesNotExist($this->apiPath());
+    }
+
+    // A crash between the two renames leaves the files under this name only: it is what
+    // restoreInterruptedSwap() looks for.
+    #[AllowMockObjectsWithoutExpectations]
+    public function test_commitBatch_moves_the_live_files_where_a_restore_finds_them(): void
+    {
+        /** @var list<string> $moves */
+        $moves      = [];
+        $filesystem = $this->getMockBuilder(Filesystem::class)->onlyMethods(['rename'])->getMock();
+        $filesystem->method('rename')->willReturnCallback(static function (string $from, string $to) use (&$moves): void {
+            $moves[] = $to;
+            rename($from, $to);
+        });
+        $dir = new ApiDirectory($filesystem);
+        $dir->write('hello', '<?php old content');
+        $dir->beginBatch();
+
+        $dir->commitBatch();
+
+        // The last two: write() renames its temporary file too.
+        $moves = array_slice($moves, -2);
+        $this->assertCount(2, $moves);
+        $this->assertMatchesRegularExpression('#^' . preg_quote(WP_CONTENT_DIR, '#') . '/loopress/api\.old-[0-9a-f.]+/$#', $moves[0]);
+        $this->assertSame($this->apiPath(), $moves[1]);
+    }
+
+    public function test_exclusively_waits_for_the_push_that_holds_the_lock(): void
+    {
+        $lockPath = WP_CONTENT_DIR . '/loopress/api.lock';
+        mkdir(dirname($lockPath), 0755, true);
+        // Another PHP process: it says when it has the lock, and keeps it for a moment.
+        $code    = '$h = fopen($argv[1], "c"); flock($h, LOCK_EX); echo "locked"; usleep(200000);';
+        $process = proc_open([PHP_BINARY, '-r', $code, '--', $lockPath], [1 => ['pipe', 'w']], $pipes);
+        $this->assertIsResource($process);
+        $this->assertSame('locked', fread($pipes[1], 6));
+
+        $written = (new ApiDirectory())->exclusively(static fn (): bool => file_exists($lockPath));
+
+        proc_close($process);
+        $this->assertTrue($written);
+    }
+
+    public function test_a_first_write_under_the_lock_also_blocks_the_directory_listing(): void
+    {
+        $directory = new ApiDirectory();
+
+        $directory->exclusively(static fn () => $directory->write('hello', '<?php'));
+
+        $this->assertFileExists($this->apiPath() . 'index.php');
+    }
+
+    public function test_the_lock_is_not_taken_for_granted_once_the_work_is_over(): void
+    {
+        $directory = new ApiDirectory();
+        $directory->exclusively(static fn (): bool => true);
+
+        $push = fopen(WP_CONTENT_DIR . '/loopress/api.lock', 'c');
+        $this->assertNotFalse($push);
+        $this->assertTrue(flock($push, LOCK_EX));
+        try {
+            $directory->ensureExists();
+            $this->assertDirectoryDoesNotExist($this->apiPath());
+        } finally {
+            fclose($push);
+        }
+    }
+
+    // A partial mock: the Filesystem methods it does not replace stay real, which a stub can't do.
+    #[AllowMockObjectsWithoutExpectations]
+    public function test_restoreInterruptedSwap_reports_nothing_restored_when_the_move_fails(): void
+    {
+        $filesystem = $this->getMockBuilder(Filesystem::class)->onlyMethods(['rename'])->getMock();
+        $filesystem->method('rename')->willThrowException(new IOException('simulated permission error'));
+        $this->interruptSwap(new ApiDirectory());
+
+        $this->assertNull((new ApiDirectory($filesystem))->restoreInterruptedSwap());
+    }
+
+    // OPcache would otherwise keep serving what it knew of these paths before the crash.
+    public function test_restored_files_are_read_again_by_opcache(): void
+    {
+        $this->interruptSwap(new ApiDirectory());
+        $invalidated = [];
+        OpcacheInvalidator::recordWith(static function (string $path) use (&$invalidated): void {
+            $invalidated[] = $path;
+        });
+
+        try {
+            (new ApiDirectory())->restoreInterruptedSwap();
+        } finally {
+            OpcacheInvalidator::recordWith(null);
+        }
+
+        $this->assertContains($this->apiPath() . 'orders.php', $invalidated);
+    }
+
+    public function test_listSlugs_ignores_what_is_not_a_php_file(): void
+    {
+        $dir = new ApiDirectory();
+        $dir->write('hello', '<?php');
+        file_put_contents($this->apiPath() . 'notes.txt', 'not a route');
+        symlink($this->apiPath() . 'gone-target', $this->apiPath() . 'dangling.php');
+
+        $this->assertSame(['hello'], $dir->listSlugs());
     }
 
     /**

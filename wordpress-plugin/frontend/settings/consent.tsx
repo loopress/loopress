@@ -20,9 +20,9 @@ export const USAGE_STATS_CONTENTS = __(
     'loopress',
 );
 
-// src/SiteReport/ReportPayload.php.
+// src/SiteReport/ReportPayload.php, ReportHours.php and Logs/TrafficSums.php.
 export const SITE_REPORT_CONTENTS = __(
-    'Twice a day, this site sends the Loopress console: its URL, the WordPress, PHP and Loopress versions, a pending WordPress update, the active theme and every plugin with their versions, active state and pending updates, the Site Health counts (good, recommended, critical), and for each resource the CLI pushed, the date of its last push and whether it changed since. Never your content or user data.',
+    'Twice a day, this site sends the Loopress console: its URL, the WordPress, PHP and Loopress versions, a pending WordPress update, the active theme and every plugin with their versions, active state and pending updates, the Site Health counts (good, recommended, critical), and for each resource the CLI pushed, the date of its last push and whether it changed since. With profiling on, it also sends every hour its errors and performance data, with the dates of the latest pushes: the error type, file, line, code that was running, how many times and when first and last seen; per registered REST route or ajax action, and for pages and cron as a whole, the request method, how many requests, their durations, SQL query counts, slow and failed ones; the time and queries of your routes, hooks and blocks on those slow and failed requests; and the slow threshold. Never a URL or path someone requested, SQL, an outgoing host, an error message, a log line, your content or user data.',
     'loopress',
 );
 

@@ -18,6 +18,8 @@ final class FakeSnapshotsWpdb
     public array $rows = [];
     /** @var list<string> */
     public array $queries = [];
+    /** @var list<string> Every table written to or read from. */
+    public array $tables = [];
 
     public function prepare(string $query, mixed ...$args): string
     {
@@ -26,6 +28,9 @@ final class FakeSnapshotsWpdb
 
         return (string) preg_replace_callback('/%[sdi]/', function (array $m) use (&$i, $args): string {
             $value = $args[$i++];
+            if ($m[0] === '%i') {
+                $this->tables[] = Narrow::string($value);
+            }
 
             return match ($m[0]) {
                 '%d'    => Narrow::string(Narrow::int($value)),
@@ -38,6 +43,7 @@ final class FakeSnapshotsWpdb
     /** @param array<string, mixed> $data */
     public function insert(string $table, array $data): int|false
     {
+        $this->tables[] = $table;
         if ($this->refuseInserts) {
             return false;
         }

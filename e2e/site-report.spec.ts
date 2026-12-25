@@ -7,7 +7,7 @@ import {expect, test} from './helpers/environment.js'
 test('the site token route rejects a malformed token and never stores it', async ({request, wp}) => {
   const initial = await restGet(request, wp, 'loopress/v1/site-report')
   expect(initial.status()).toBe(200)
-  expect(await initial.json()).toMatchObject({connected: false, token: null})
+  expect(await initial.json()).toMatchObject({connected: false, token: null, errorsOff: null, errorsProblem: null})
 
   const rejected = await restPut(request, wp, 'loopress/v1/site-report', {token: 'lps_not_a_site_token'})
   expect(rejected.status()).toBe(400)

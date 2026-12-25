@@ -737,4 +737,133 @@ describe('plugin push', () => {
 
     await expect(cmd.run()).rejects.toThrow(/^Invalid loopress\.json: [^;]*akismet[^;]*; [^;]*woocommerce[^;]*\. Fix it, then push again\.$/u)
   })
+
+  it('prints JSON with --json', () => {
+    expect(Push.enableJsonFlag).toBe(true)
+  })
+
+  it('answers with nothing done when the site already matches', async () => {
+    const {cmd, get, post} = make({plugins: {akismet: '5.3.3'}})
+    site({get, post}, {after: [], before: [native('akismet', '5.3.3')], locked: ['akismet']})
+
+    expect(await cmd.run()).toEqual({activated: [], deactivated: [], installed: [], pinned: [], pruned: [], pruneSkipped: [], removed: [], status: 'clean'})
+  })
+
+  it('still refreshes the floating pins of a manifest that mixes them with exact ones', async () => {
+    const {cmd, get, logs, post} = make({plugins: {akismet: '5.3.3', woocommerce: 'latest'}})
+    const plugins = [native('akismet', '5.3.3'), native('woocommerce', '9.4.2')]
+    site({get, post}, {after: plugins, before: plugins, locked: ['akismet', 'woocommerce']})
+
+    await cmd.run()
+
+    expect(post.mock.calls.filter(([path]) => path === 'loopress/v1/composer/sync')).toHaveLength(1)
+    expect(logs.log).toHaveBeenCalledWith('Refreshing plugins not pinned to an exact version to their newest releases.')
+  })
+
+  it('only switches a plugin off when that is the one change', async () => {
+    const {cmd, get, logs, post, put} = make({plugins: {akismet: {active: false, version: '5.3.3'}}})
+    site({get, post}, {after: [], before: [native('akismet', '5.3.3')], locked: ['akismet']})
+
+    expect(await cmd.run()).toMatchObject({deactivated: ['akismet'], status: 'success'})
+
+    expect(statusCalls(put)).toEqual(['akismet inactive'])
+    expect(logs.log).toHaveBeenCalledWith('\nTo deactivate (1):')
+    expect(logs.log).toHaveBeenCalledWith('  ↓ akismet')
+    expect(logs.log.mock.calls.flat().filter((line) => String(line).startsWith('\n'))).toHaveLength(1)
+  })
+
+  it('activates an inactive plugin it moves to another version, and no other inactive one', async () => {
+    const before = [native('akismet', '5.3.2', 'inactive'), native('off', '1.0.0', 'inactive'), native('stray', '1.0.0', 'inactive')]
+    const {cmd, get, logs, post, put} = make({plugins: {akismet: '5.3.3', off: {active: false, version: '1.0.0'}}})
+    site({get, post}, {after: [], before, locked: ['akismet', 'off']})
+
+    expect(await cmd.run()).toMatchObject({activated: ['akismet'], pinned: ['akismet']})
+
+    expect(statusCalls(put)).toEqual(['akismet active'])
+    expect(logs.log).toHaveBeenCalledWith('  ⊙ activating akismet')
+  })
+
+  it('switches a plugin it took over back on once, beside one it re-pinned', async () => {
+    const {cmd, get, post, put} = make({plugins: {akismet: '5.3.3', woocommerce: '9.4.2'}}, ['--force', '--yes'])
+    site(
+      {get, post},
+      {after: [native('akismet', '5.3.3', 'inactive'), native('woocommerce', '9.4.2', 'inactive')], before: [native('akismet', '5.3.2'), native('woocommerce', '9.4.2')], locked: ['akismet']},
+    )
+
+    await cmd.run()
+
+    expect(statusCalls(put)).toEqual(['akismet inactive', 'woocommerce inactive', 'akismet active', 'woocommerce active'])
+  })
+
+  // WordPress writes `active_plugins` whole: two switches at the same time lose one of them.
+  it('never switches two plugins at the same time', async () => {
+    const slugs = ['a', 'b', 'c']
+    const {cmd, get, post, put} = make({plugins: Object.fromEntries(slugs.map((slug) => [slug, '2.0.0']))})
+    site({get, post}, {after: [], before: slugs.map((slug) => native(slug)), locked: slugs})
+    let running = 0
+    let most = 0
+    put.mockImplementation(async () => {
+      running += 1
+      most = Math.max(most, running)
+      await new Promise((resolve) => {
+        setImmediate(resolve)
+      })
+      running -= 1
+    })
+
+    await cmd.run()
+
+    expect(put).toHaveBeenCalledTimes(6)
+    expect(most).toBe(1)
+  })
+
+  it('says which plugins cannot be activated, what they need, and how to add it', async () => {
+    const {cmd, get, post, put} = make({plugins: {a: 'latest', b: 'latest'}})
+    site({get, post}, {after: [native('a', '1.0.0', 'inactive'), native('b', '1.0.0', 'inactive')], before: [], locked: []})
+    const refusal = (needs: string[]) => {
+      const body = JSON.stringify({additional_data: [{not_installed: Object.fromEntries(needs.map((slug) => [slug, slug]))}], code: 'plugin_missing_dependencies'})
+      return new Error('500', {cause: {response: {body, statusCode: 500}}})
+    }
+
+    put.mockImplementation(async (path: string) => {
+      throw refusal(path.includes('/a/') ? ['woocommerce', 'x'] : ['woocommerce'])
+    })
+    await expect(cmd.run()).rejects.toMatchObject({
+      message:
+        'Could not activate a, b: WordPress reports required plugins missing or inactive. Not installed: woocommerce, x. ' +
+        'Add them with `lps plugin add <slug>`, then push again.',
+    })
+
+    const inactive = make({plugins: {a: 'latest'}})
+    site(inactive, {after: [native('a', '1.0.0', 'inactive')], before: [], locked: []})
+    inactive.put.mockRejectedValue(refusal([]))
+    await expect(inactive.cmd.run()).rejects.toMatchObject({
+      message: 'Could not activate a: WordPress reports required plugins missing or inactive. Add them with `lps plugin add <slug>`, then push again.',
+    })
+  })
+
+  it('says which copy it removes when it takes a plugin over, and leaves the other plugins alone', async () => {
+    const single = {name: 'Hello Dolly', plugin: 'hello', plugin_uri: 'https://wordpress.org/plugins/hello-dolly/', status: 'inactive', version: '1.7.2'}
+    const folder = {...native('hello-dolly', '1.7.2', 'inactive'), plugin: 'hello-dolly/hello'}
+    const other = native('other')
+    const {cmd, del, get, logs, post} = make({plugins: {'hello-dolly': 'latest'}}, ['--force', '--yes'])
+    site({get, post}, {after: [single, folder, other], before: [single, other], locked: []})
+
+    await cmd.run()
+
+    expect(del.mock.calls).toEqual([['wp/v2/plugins/hello']])
+    expect(logs.log).toHaveBeenCalledWith('  ✕ removing hello (replaced by hello-dolly/hello)')
+  })
+
+  it('never prunes a plugin WordPress.org closed', async () => {
+    requestPluginInfo.mockImplementation(async (slug: string) => (slug === 'shut' ? {error: 'closed'} : {error: 'other'}))
+    const {cmd, get, logs, post, put} = make({plugins: {akismet: '5.3.3'}}, ['--prune'])
+    const plugins = [native('akismet', '5.3.3'), native('shut'), native('open')]
+    site({get, post}, {after: plugins, before: plugins, locked: ['akismet']})
+
+    expect(await cmd.run()).toMatchObject({pruned: ['open'], pruneSkipped: ['shut']})
+
+    expect(statusCalls(put)).toEqual(['open inactive'])
+    expect(logs.log).toHaveBeenCalledWith("skipped shut: not on WordPress.org, Loopress doesn't manage it")
+  })
 })

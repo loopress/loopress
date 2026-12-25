@@ -16,7 +16,7 @@ export type WatchTarget = {
   type: ResourceType
 }
 
-export function resolveResourceTypes(only?: ResourceType[], skip: ResourceType[] = []): ResourceType[] {
+export function resolveResourceTypes(only?: ResourceType[], skip?: ResourceType[]): ResourceType[] {
   return selectResources(RESOURCE_TYPES, only, skip)
 }
 
@@ -77,7 +77,7 @@ export function createDebouncedBatcher(flush: (paths: string[]) => Promise<void>
   }
 
   const runFlush = async (): Promise<void> => {
-    if (isBusy || pending.size === 0) return
+    if (isBusy) return
 
     isBusy = true
     const paths = [...pending]

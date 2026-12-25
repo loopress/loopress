@@ -119,4 +119,54 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         $this->store->add('acf', [], [], null);
         $this->addToAssertionCount(1);
     }
+
+    public function test_lists_what_each_snapshot_is_and_when_it_was_taken(): void
+    {
+        $acf  = $this->store->add('acf', [], [], null);
+        $menu = $this->store->add('menu', [], [], null);
+
+        $this->assertSame([$menu, $acf], $this->store->list(null));
+        $this->assertSame(['wp_loopress_snapshots'], array_values(array_unique($this->wpdb->tables)));
+    }
+
+    public function test_the_size_cap_counts_the_before_after_and_payload_together(): void
+    {
+        $sized = static fn(int $bytes): array => ['k' => str_repeat('x', $bytes - strlen('{"k":""}'))];
+        $half  = intdiv(SnapshotStore::MAX_BYTES, 2);
+
+        $this->store->add('acf', $sized($half), $sized($half - 100), $sized(100));
+        $this->assertCount(1, $this->store->list('acf'), 'exactly at the cap is stored');
+
+        try {
+            $this->store->add('acf', $sized($half), $sized($half - 100), $sized(101));
+            $this->fail('Expected the snapshot to be refused');
+        } catch (SnapshotTooLargeException $e) {
+            $this->assertSame(SnapshotStore::MAX_BYTES + 1, $e->size);
+        }
+        $this->assertCount(1, $this->store->list('acf'));
+    }
+
+    // The plugin updates in place with no activation hook: whichever call comes first must find
+    // the schema checked.
+    public function test_every_entry_point_checks_the_schema_first(): void
+    {
+        /** @var \ArrayObject<int, string> $asked */
+        $asked = new \ArrayObject();
+        Functions\when('get_option')->alias(static function (string $name) use ($asked): string {
+            $asked->append($name);
+            return SnapshotStore::DB_VERSION;
+        });
+
+        $calls = [
+            fn(): array => $this->store->add('acf', [], [], null),
+            fn(): array => $this->store->list(null),
+            fn(): ?array => $this->store->find(1),
+            fn(): int => $this->store->clear(null),
+        ];
+        foreach ($calls as $i => $call) {
+            $asked->exchangeArray([]);
+            $call();
+            $this->assertSame([SnapshotStore::DB_VERSION_OPTION], $asked->getArrayCopy(), "call {$i}");
+        }
+    }
 }

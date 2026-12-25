@@ -5,22 +5,28 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Dependencies\Service;
 
 use Brain\Monkey\Functions;
+use Loopress\Dependencies\Exception\UnmanagedPackageException;
 use Loopress\Dependencies\Infrastructure\ComposerRunner;
 use Loopress\Dependencies\Infrastructure\LoopressEnvironment;
 use Loopress\Dependencies\Infrastructure\PackagistClient;
 use Loopress\Dependencies\Service\ComposerService;
 use Loopress\Dependencies\Service\LibraryCollisionDetector;
+use Loopress\Tests\Stubs\FakeClientException;
 use Loopress\Tests\Stubs\FakeHttpClient;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Nyholm\Psr7\Response;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Loopress\Tests\Unit\CapturesErrorLog;
 use Loopress\Tests\Unit\DigsIntoArrays;
+use Symfony\Component\Filesystem\Filesystem;
 
 // Mocks shared through setUp(): some tests set expectations on them, the others only stub them.
 #[AllowMockObjectsWithoutExpectations]
 class ComposerServiceTest extends BrainMonkeyTestCase
 {
+    use CapturesErrorLog;
     use DigsIntoArrays;
 
     private LoopressEnvironment&MockObject $environment;
@@ -107,8 +113,12 @@ class ComposerServiceTest extends BrainMonkeyTestCase
         $this->environment->method('readComposerJson')->willReturn([]);
         $this->environment->method('needsLibAutoloadDump')->willReturn(true);
         $this->runner->method('run')->willThrowException(new \RuntimeException('lock held'));
+        // Tried again on the next read, or lib/ would stay out of the autoloader.
+        $this->environment->expects($this->once())->method('retryLibAutoloadDump');
 
-        $this->assertSame([], $this->service->getInstalled());
+        $log = $this->errorLogOf(fn() => $this->assertSame([], $this->service->getInstalled()));
+
+        $this->assertStringEndsWith("Loopress composer: failed to dump the autoloader after adding lib/: lock held\n", $log);
     }
 
     // ── getInstalled ─────────────────────────────────────────────────────────
@@ -467,7 +477,7 @@ class ComposerServiceTest extends BrainMonkeyTestCase
         return ['development' => ['development'], 'staging' => ['staging'], 'production' => ['production']];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('nonLocalEnvironmentTypes')]
+    #[DataProvider('nonLocalEnvironmentTypes')]
     public function test_sync_refuses_require_dev_unless_the_site_is_local(string $type): void
     {
         Functions\when('wp_get_environment_type')->justReturn($type);
@@ -728,5 +738,295 @@ class ComposerServiceTest extends BrainMonkeyTestCase
 
         $this->expectException(\RuntimeException::class);
         $this->service->sync(['plugins' => []], '{"new": "lock"}', false);
+    }
+
+    /** @return array<string, array{\Closure(ComposerService): mixed}> */
+    public static function readsOfAFreshSite(): array
+    {
+        return [
+            'installed'   => [static fn(ComposerService $service): mixed => $service->getInstalled()],
+            'diagnostics' => [static fn(ComposerService $service): mixed => $service->getDiagnostics()],
+            'json'        => [static fn(ComposerService $service): mixed => $service->getJson()],
+        ];
+    }
+
+    /** @param \Closure(ComposerService): mixed $read */
+    #[DataProvider('readsOfAFreshSite')]
+    public function test_reading_the_dependencies_prepares_the_loopress_folder_first(\Closure $read): void
+    {
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->expects($this->once())->method('ensureInitialized');
+
+        $read($this->service);
+    }
+
+    public function test_getInstalled_reads_the_locked_version_of_every_package_dev_included(): void
+    {
+        $this->environment->method('readComposerJson')->willReturn([
+            'require'     => ['guzzlehttp/guzzle' => '^7.0', 'monolog/monolog' => '^3.0'],
+            'require-dev' => ['phpunit/phpunit' => '^11.0'],
+        ]);
+        $this->environment->method('readComposerLock')->willReturn(json_encode([
+            'packages'     => [['name' => 'guzzlehttp/guzzle', 'version' => '7.8.1'], ['name' => 'monolog/monolog', 'version' => '3.5.0'], 'not a package', ['version' => '1.0.0']],
+            'packages-dev' => [['name' => 'phpunit/phpunit', 'version' => '11.0.4']],
+        ]));
+
+        $this->assertSame([
+            ['name' => 'guzzlehttp/guzzle', 'constraint' => '^7.0', 'version' => '7.8.1', 'dev' => false],
+            ['name' => 'monolog/monolog', 'constraint' => '^3.0', 'version' => '3.5.0', 'dev' => false],
+            ['name' => 'phpunit/phpunit', 'constraint' => '^11.0', 'version' => '11.0.4', 'dev' => true],
+        ], $this->service->getInstalled());
+    }
+
+    // ── diagnostics ──────────────────────────────────────────────────────────
+
+    /** @return array<string, array{mixed, bool}> transient, exposed */
+    public static function rememberedChecks(): array
+    {
+        return ['exposed' => [['exposed' => true], true], 'protected' => [['exposed' => false], false]];
+    }
+
+    #[DataProvider('rememberedChecks')]
+    public function test_the_exposure_of_vendor_is_checked_over_http_once_a_day(mixed $remembered, bool $exposed): void
+    {
+        $this->environment->method('readComposerJson')->willReturn([]);
+        Functions\when('get_transient')->justReturn($remembered);
+
+        $issues = $this->service->getDiagnostics()['issues'];
+
+        $this->assertSame($exposed ? ['vendor_publicly_accessible'] : [], array_column($issues, 'code'));
+        $this->assertSame([], $this->httpClient->requestedUrls);
+    }
+
+    public function test_the_result_of_the_exposure_check_is_remembered(): void
+    {
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $saved = [];
+        Functions\when('set_transient')->alias(static function (string $key, mixed $value, int $ttl) use (&$saved): bool {
+            $saved[] = [$key, $value, $ttl];
+
+            return true;
+        });
+
+        $this->service->getDiagnostics();
+        $this->httpClient->willReturn(new Response(200));
+        $this->service->getDiagnostics();
+
+        $this->assertSame([
+            ['loopress_vendor_publicly_accessible', ['exposed' => false], DAY_IN_SECONDS],
+            ['loopress_vendor_publicly_accessible', ['exposed' => true], DAY_IN_SECONDS],
+        ], $saved);
+    }
+
+    public function test_a_site_that_cannot_reach_itself_is_not_reported_as_exposed(): void
+    {
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->httpClient->willThrow(new FakeClientException('timed out'));
+
+        $this->assertSame([], $this->service->getDiagnostics()['issues']);
+    }
+
+    public function test_getDiagnostics_reports_a_library_another_plugin_loads_first(): void
+    {
+        if (!defined('WP_CONTENT_DIR')) {
+            define('WP_CONTENT_DIR', sys_get_temp_dir() . '/loopress-composer-service-' . uniqid());
+        }
+        // Other tests define WP_PLUGIN_DIR for the whole process, and the service prefers it.
+        $pluginDir  = defined('WP_PLUGIN_DIR') ? (string) constant('WP_PLUGIN_DIR') : WP_CONTENT_DIR . '/plugins';
+        $namespace  = 'LoopressServiceTest' . bin2hex(random_bytes(6));
+        $filesystem = new Filesystem();
+        foreach ([WP_CONTENT_DIR . '/loopress' => '7.9.2', $pluginDir . '/other' => '6.5.8'] as $folder => $version) {
+            $vendor = "{$folder}/vendor";
+            $filesystem->dumpFile("{$vendor}/acme/http/src/Client.php", "<?php\nnamespace {$namespace};\nfinal class Client {}\n");
+            $filesystem->dumpFile("{$vendor}/composer/installed.json", (string) json_encode(['packages' => [
+                ['name' => 'acme/http', 'version' => $version, 'autoload' => ['psr-4' => [$namespace . '\\' => 'src/']]],
+            ],]));
+        }
+        require_once $pluginDir . '/other/vendor/acme/http/src/Client.php';
+        Functions\when('get_plugins')->justReturn(['hello.php' => ['Name' => 'Hello'], 'other/other.php' => ['Name' => 'Other Plugin']]);
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->method('getLoopressDir')->willReturn(WP_CONTENT_DIR . '/loopress/');
+
+        $this->environment->method('getAutoloadPath')->willReturn(WP_CONTENT_DIR . '/loopress/vendor/autoload.php');
+        try {
+            $diagnostics = $this->service->getDiagnostics();
+        } finally {
+            $filesystem->remove([WP_CONTENT_DIR . '/loopress', $pluginDir . '/other']);
+        }
+
+        $this->assertCount(1, $diagnostics['collisions']);
+        $this->assertSame(['library_collision'], array_column($diagnostics['issues'], 'code'));
+        $this->assertStringStartsWith(
+            "acme/http 7.9.2 from composer.json is not the copy this site runs: {$namespace}\\Client is served by plugin \"Other Plugin\" (6.5.8, ",
+            $diagnostics['issues'][0]['message'],
+        );
+    }
+
+    public function test_getDiagnostics_looks_for_no_collision_before_anything_is_installed(): void
+    {
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->method('getAutoloadPath')->willReturn(null);
+        $this->environment->expects($this->never())->method('getLoopressDir');
+
+        $this->assertSame([], $this->service->getDiagnostics()['collisions']);
+    }
+
+    public function test_getOutdated_lists_every_outdated_package(): void
+    {
+        $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => json_encode(['installed' => [
+            ['name' => 'a/a', 'version' => '1.0.0', 'latest' => '1.1.0'],
+            ['name' => 'b/b', 'version' => '2.0.0', 'latest' => '3.0.0'],
+        ],]),]);
+
+        $this->assertSame(['a/a', 'b/b'], array_column($this->service->getOutdated(), 'name'));
+    }
+
+    public function test_audit_reports_the_abandoned_packages(): void
+    {
+        $this->runner->method('run')->willReturn(['exit_code' => 1, 'output' => '{"abandoned":{"swiftmailer/swiftmailer":"symfony/mailer"}}']);
+
+        $this->assertSame(['advisories' => [], 'abandoned' => ['swiftmailer/swiftmailer' => 'symfony/mailer']], $this->service->audit());
+    }
+
+    // ── sync, what it writes and answers ─────────────────────────────────────
+
+    public function test_sync_replaces_the_libraries_and_keeps_the_plugins_and_themes(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn([
+            'require' => ['wpackagist-theme/generatepress' => '3.5.1', 'old/library' => '^1.0', 'wpackagist-plugin/akismet' => '5.0'],
+        ]);
+        $written = null;
+        $this->environment->method('writeComposerJson')->willReturnCallback(static function (array $json) use (&$written): void {
+            $written = $json;
+        });
+        $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => 'ok']);
+
+        $this->service->sync(['libraries' => ['monolog/monolog' => '^3.0', 'guzzlehttp/guzzle' => '^7.0']], null, false);
+
+        // Sorted, so the file only changes where the project does.
+        $this->assertSame(['require' => [
+            'guzzlehttp/guzzle'              => '^7.0',
+            'monolog/monolog'                => '^3.0',
+            'wpackagist-plugin/akismet'      => '5.0',
+            'wpackagist-theme/generatepress' => '3.5.1',
+        ],], $written);
+    }
+
+    public function test_sync_answers_what_composer_resolved(): void
+    {
+        $previous = '{"packages":[{"name":"kept/kept","version":"1.0.0"},{"name":"gone/gone","version":"1.0.0"}]}';
+        $resolved = '{"packages":[{"name":"kept/kept","version":"1.1.0"}],"packages-dev":[{"name":"dev/dev","version":"2.0.0"}]}';
+        $this->stubScaffoldIdentity();
+        $this->environment->expects($this->once())->method('ensureInitialized');
+        $this->environment->method('readComposerJson')->willReturn(['require' => []]);
+        $this->environment->method('readComposerJsonRaw')->willReturn('{"require":{}}');
+        $this->environment->method('readComposerLock')->willReturnOnConsecutiveCalls($previous, $resolved);
+        $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => 'Updating dependencies']);
+        ignore_user_abort(false);
+
+        $this->assertSame([
+            'message'      => 'Composer run completed.',
+            'output'       => 'Updating dependencies',
+            'composerJson' => '{"require":{}}',
+            'composerLock' => $resolved,
+            'removed'      => ['gone/gone'],
+            'lockDrift'    => [
+                ['name' => 'dev/dev', 'from' => null, 'to' => '2.0.0'],
+                ['name' => 'gone/gone', 'from' => '1.0.0', 'to' => null],
+                ['name' => 'kept/kept', 'from' => '1.0.0', 'to' => '1.1.0'],
+            ],
+        ], $this->service->sync([], $previous, false));
+        // The CLI giving up on the answer must not stop Composer halfway.
+        $this->assertSame(1, ignore_user_abort());
+    }
+
+    public function test_sync_reports_no_drift_when_the_project_has_no_lock(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->method('readComposerLock')->willReturn('{"packages":[{"name":"kept/kept","version":"1.0.0"}]}');
+        $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => 'ok']);
+
+        $this->assertSame([], $this->service->sync([], null, false)['lockDrift']);
+    }
+
+    // ── sync, folders Loopress did not install ───────────────────────────────
+
+    public function test_sync_names_every_plugin_and_theme_it_would_overwrite(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->method('readComposerLock')->willReturn('{"packages":[{"name":"wpackagist-plugin/akismet"}]}');
+        $this->environment->method('managedDirExists')->willReturnCallback(static fn(string $name): bool => $name !== 'wpackagist-plugin/classic-editor');
+        $this->environment->method('managedPackageDir')->willReturnCallback(static fn(string $name): string => "/site/{$name}");
+        $this->environment->expects($this->never())->method('writeComposerJson');
+
+        try {
+            $this->service->sync([
+                'libraries' => ['guzzlehttp/guzzle' => '^7.0'],
+                'plugins'   => ['akismet' => '5.0', 'classic-editor' => '1.6', 'woocommerce' => '9.4.2'],
+                'themes'    => ['generatepress' => '3.5.1'],
+            ], null, false);
+            $this->fail('Expected UnmanagedPackageException');
+        } catch (UnmanagedPackageException $e) {
+            $this->assertSame([
+                ['slug' => 'woocommerce', 'type' => 'plugin', 'path' => '/site/wpackagist-plugin/woocommerce', 'installedVersion' => ''],
+                ['slug' => 'generatepress', 'type' => 'theme', 'path' => '/site/wpackagist-theme/generatepress', 'installedVersion' => ''],
+            ], $e->collisions);
+        }
+    }
+
+    public function test_sync_checks_the_folders_of_development_plugins_too(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->method('managedDirExists')->willReturn(true);
+
+        $this->expectException(UnmanagedPackageException::class);
+        $this->service->sync(['librariesDev' => ['wpackagist-plugin/query-monitor' => '3.16']], null, false);
+    }
+
+    public function test_a_forced_sync_moves_every_folder_aside_then_discards_them(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->method('managedDirExists')->willReturn(true);
+        $this->environment->method('stageManagedDir')->willReturnCallback(static fn(string $name): string => "/staging/{$name}");
+        $discarded = [];
+        $this->environment->method('discardStagedDir')->willReturnCallback(static function (string $path) use (&$discarded): void {
+            $discarded[] = $path;
+        });
+        $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => 'ok']);
+
+        $this->service->sync(['plugins' => ['akismet' => '5.0', 'woocommerce' => '9.4.2']], null, true);
+
+        $this->assertSame(['/staging/wpackagist-plugin/akismet', '/staging/wpackagist-plugin/woocommerce'], $discarded);
+    }
+
+    public function test_sync_forgets_a_leftover_folder_deleted_by_hand(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->method('readPendingRemovals')->willReturn(['wpackagist-plugin/gone' => '/nowhere/plugins/gone']);
+        $this->environment->expects($this->once())->method('writePendingRemovals')->with([]);
+        $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => 'ok']);
+
+        $this->assertSame('ok', $this->service->sync([], null, false)['output']);
+    }
+
+    public function test_a_leftover_folder_is_reported_after_composers_own_output(): void
+    {
+        $this->stubScaffoldIdentity();
+        $this->environment->method('readComposerJson')->willReturn([]);
+        $this->environment->method('readPendingRemovals')->willReturn(['wpackagist-plugin/gone' => __DIR__]);
+        $this->runner->method('run')->willReturn(['exit_code' => 0, 'output' => 'Nothing to install']);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage(
+            "Nothing to install\n\nComposer removed these packages from composer.lock but their folders are still on the server:\nwpackagist-plugin/gone: "
+            . __DIR__ . "\nDelete them by hand (from wp-admin for a plugin or a theme).",
+        );
+        $this->service->sync([], null, false);
     }
 }

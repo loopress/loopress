@@ -11,6 +11,7 @@ use Loopress\Logs\SqlQueries;
 use Loopress\Sentry\Consent;
 use Loopress\Settings\SettingsController;
 use Loopress\Shared\AutoloadedOptions;
+use Loopress\SiteReport\ErrorReporter;
 use Loopress\SiteReport\SiteToken;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Update\UsageStats;
@@ -54,6 +55,11 @@ class SettingsControllerTest extends BrainMonkeyTestCase
             UsageStats::OPTION,
             SiteToken::OPTION,
             SiteToken::URL_OPTION,
+            SiteToken::CONNECTION_OPTION,
+            ErrorReporter::HOUR_OPTION,
+            ErrorReporter::PROBLEM_OPTION,
+            ErrorReporter::GAPS_OPTION,
+            ErrorReporter::FORMAT_OPTION,
             RequestLog::THRESHOLD_OPTION,
             RequestLog::SAMPLE_OPTION,
             RequestLog::AUTOMATIC_RATE_OPTION,

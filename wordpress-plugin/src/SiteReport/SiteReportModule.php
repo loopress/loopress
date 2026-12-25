@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Loopress\SiteReport;
 
 use Loopress\Contract\Module;
+use Loopress\Logs\RequestLog;
 
 /**
- * Registers the settings route and the twice-daily report. The event is scheduled when a token
- * is saved and cleared on disconnect, so boot never reads the (not autoloaded) token option.
+ * Registers the settings route, the twice-daily report and the hourly errors report. Their events
+ * are scheduled when a token is saved and cleared on disconnect, so boot never reads the (not autoloaded) token option.
  */
 final readonly class SiteReportModule implements Module
 {
@@ -21,6 +22,8 @@ final readonly class SiteReportModule implements Module
     {
         add_action('rest_api_init', fn() => $this->controller->register_routes());
         add_action(self::CRON_HOOK, [self::class, 'report']);
+        add_action(ErrorReporter::CRON_HOOK, [ErrorReporter::class, 'report']);
+        add_action('update_option_' . RequestLog::THRESHOLD_OPTION, [ErrorReporter::class, 'thresholdChanged'], 10, 2);
     }
 
     /** Static: a cron callback, run without the container. */
@@ -34,21 +37,28 @@ final readonly class SiteReportModule implements Module
             return;
         }
 
+        // A site connected before the hourly errors report existed gets its event here, without
+        // boot() reading the token on every request.
+        ErrorReporter::schedule();
         (new ReportSender())->sendInBackground($token);
     }
 
     /** False when WordPress could not store the event: no report would ever follow. */
     public static function schedule(): bool
     {
-        if (wp_next_scheduled(self::CRON_HOOK) !== false) {
-            return true;
-        }
+        $twiceDaily = wp_next_scheduled(self::CRON_HOOK) !== false
+            || wp_schedule_event(time() + 12 * HOUR_IN_SECONDS, 'twicedaily', self::CRON_HOOK) === true;
 
-        return wp_schedule_event(time() + 12 * HOUR_IN_SECONDS, 'twicedaily', self::CRON_HOOK) === true;
+        // Not part of the answer: a connection that works is not dropped over the hourly event,
+        // which the twice-daily report schedules again.
+        ErrorReporter::schedule();
+
+        return $twiceDaily;
     }
 
     public static function unschedule(): void
     {
         wp_clear_scheduled_hook(self::CRON_HOOK);
+        ErrorReporter::unschedule();
     }
 }
