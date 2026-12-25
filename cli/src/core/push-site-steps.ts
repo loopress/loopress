@@ -31,6 +31,8 @@ const CORE_BACKED: Record<string, ResourceDirKind> = {[CPT.push.commandId]: CPT.
 // The `lps push` steps, in push order (RESOURCES). `template` covers templates, parts and CSS.
 export const PUSH_TARGETS: PushTarget[] = RESOURCES.flatMap((resource) => pushTarget(resource))
 
+const PUSH_LABELS = Object.fromEntries(PUSH_TARGETS.map(({commandId, label}) => [commandId, label]))
+
 
 // What `lps push` checks about a site before pushing anything: shared with `lps content copy`,
 // which must refuse before it empties the local content. `skips` receives the steps to skip.
@@ -52,15 +54,16 @@ export function siteSteps({capabilities, config, dryRun, hasComposerJson, plugin
   // Not on Loopress Light: it has no plugin push, so nothing gets activated and the hint names
   // what the user can do there instead.
   const missingDependencies = missingModule('dependencies', 'plugins and Composer', capabilities)
-  const activatedByPush = pluginPushSelected && !missingDependencies ? declaredPlugins.filter((slug) => pinActive(config.plugins?.[slug])) : []
+  const activatesPlugins = pluginPushSelected && !missingDependencies
+  const activePlugins = new Set(Object.entries(config.plugins ?? {}).filter(([, pin]) => pinActive(pin)).map(([slug]) => slug))
   return [
     ...[PLUGIN.push.commandId, COMPOSER.push.commandId].map((commandId) => ({commandId, missing: missingDependencies, skipUnused: false, used: !skips.has(commandId)})),
     ...Object.entries(PLUGIN_BACKED).map(([commandId, kind]) => {
       const missing = missingIntegration(kind, capabilities)
       // Not missing when one of the plugins that would provide it is activated earlier in the run.
-      const activated = missing?.plugins?.some((slug) => activatedByPush.includes(slug)) ?? false
+      const activated = missing !== undefined && activatesPlugins && missing.plugins?.some((slug) => activePlugins.has(slug)) === true
       // A dry run activates nothing, so the site can't preview this step yet.
-      if (activated && dryRun) skips.set(commandId, {note: `${missing?.reason} until this push activates it, skipped`, status: 'skipped'})
+      if (activated && dryRun) skips.set(commandId, {note: `${missing.reason} until this push activates it, skipped`, status: 'skipped'})
       const inWpAdmin = missing && missingDependencies ? withWpAdminFix(missing) : missing
       return {commandId, missing: activated ? undefined : inWpAdmin, skipUnused: true, used: projectUses(kind, config)}
     }),
@@ -73,18 +76,17 @@ export function siteSteps({capabilities, config, dryRun, hasComposerJson, plugin
 
 // On a site that cannot run `lps plugin push`, the plugin is installed and activated by hand.
 function withWpAdminFix(missing: MissingIntegration): MissingIntegration {
-  const [first, ...alternatives] = missing.plugins ?? []
-  if (first === undefined || missing.fix !== undefined) return missing
-  const or = alternatives.length > 0 ? ` (or ${alternatives.join(', ')})` : ''
-  return {...missing, fix: `Install and activate ${first}${or} in wp-admin, Loopress Light does not push plugins`}
+  if (missing.fix !== undefined) return missing
+  // `X (or Y)`: what has no fix of its own names the plugins that would provide it.
+  const plugins = [missing.plugins].flat().map((plugin, index) => (index === 0 ? plugin : `(or ${plugin})`)).join(' ')
+  return {...missing, fix: `Install and activate ${plugins} in wp-admin, Loopress Light does not push plugins`}
 }
 
 // "<resources>: <why> on <site>. <fix>", for the refusal and for the --skip-unsupported warning.
 export function unsupportedLine(commandId: string, missing: MissingIntegration, site: string, declared: string[]): string {
-  const label = PUSH_TARGETS.find((target) => target.commandId === commandId)?.label
   const fix = integrationFix(missing, declared)
   const fixSentence = fix ? ` ${fix}.` : ''
-  return `${label}: ${missing.reason} on ${site}.${fixSentence}`
+  return `${PUSH_LABELS[commandId]}: ${missing.reason} on ${site}.${fixSentence}`
 }
 
 // The lines of the steps the project uses and the site can't hold.
