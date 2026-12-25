@@ -3,6 +3,7 @@ import { Notice, SelectControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import { ErrorNotice } from '../ui';
+import { errorText } from '../helpers';
 
 // current: the share drawn now, which the automatic rate changes over time.
 type SampleRateResponse = { sampleRate: number | 'auto'; current: number };
@@ -21,7 +22,7 @@ const RATES = [
 export function SampleRate() {
     const queryClient = useQueryClient();
 
-    const { data, isError, refetch } = useQuery<SampleRateResponse>({
+    const { data, isError, error: loadError, refetch } = useQuery<SampleRateResponse>({
         queryKey: ['profile-sample-rate'],
         queryFn: () => apiFetch<SampleRateResponse>('/logs/sample-rate'),
     });
@@ -39,7 +40,7 @@ export function SampleRate() {
     return (
         <div style={{ maxWidth: 640 }}>
             {error instanceof ApiError && <Notice status="error" isDismissible={false}>{error.message}</Notice>}
-            {isError && <ErrorNotice message={__('Failed to load the share of requests sampled.', 'loopress')} onRetry={() => void refetch()} />}
+            {isError && <ErrorNotice message={errorText(loadError, __('Failed to load the share of requests sampled.', 'loopress'))} onRetry={() => void refetch()} />}
             <SelectControl
                 label={__('Sampled requests', 'loopress')}
                 value={current}

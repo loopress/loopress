@@ -18,14 +18,14 @@ lps pull             # the site, as files
 ```
 
 [loopress.dev](https://loopress.dev) · [Documentation](https://docs.loopress.dev) ·
-[Demo project](https://github.com/loopress/demo) · [Security policy](./SECURITY.md)
+[Example projects](https://github.com/loopress/cookbook) · [Security policy](./SECURITY.md)
 
 ## The loop
 
 ```text
    ┌────────────── build ───────────────┐
    │  acf/  menus/  cpt/  hooks/        │
-   │  api/  apps/  loopress.json        │
+   │  routes/  apps/  loopress.json     │
    └──────────────────┬─────────────────┘
                       │  git commit
    ┌────────────── review ──────────────┐
@@ -75,7 +75,13 @@ attributes instead of `add_action` calls scattered across `functions.php`, and a
 is logged instead of taking the site down.
 
 ```php
+<?php
 // hooks/vat-notice.php
+
+declare(strict_types=1);
+
+use Loopress\Hooks\Attribute\Filter;
+
 class VatNotice
 {
     #[Filter('woocommerce_get_price_html')]

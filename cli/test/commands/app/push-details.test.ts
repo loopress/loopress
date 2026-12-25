@@ -125,7 +125,7 @@ describe('app push details', () => {
     ;(cmd as unknown as {dryRun: boolean}).dryRun = true
     const runPushTasks = vi.spyOn(cmd as unknown as {runPushTasks: (items: string[], label: (item: string) => string) => Promise<void>}, 'runPushTasks')
 
-    expect(await cmd.run()).toEqual({pushed: [], status: 'dry-run'})
+    expect(await cmd.run()).toEqual({changes: [{files: 2, id: 'search', status: 'created'}], pushed: [], status: 'dry-run'})
     const [items, label] = runPushTasks.mock.calls[0] ?? []
     expect(items?.map((item) => label?.(item))).toEqual(['search'])
   })

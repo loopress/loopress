@@ -1,7 +1,7 @@
 import {findPathOutside, outsideMessage} from './confine-paths.js'
 import {consumeConfirmation, createConfirmation} from './confirm-tokens.js'
 import {fingerprintPreview} from './preview-fingerprint.js'
-import {LpsError, RunLpsOptions, runLps} from './run-lps.js'
+import {LpsError, PartialPush, RunLpsOptions, runLps} from './run-lps.js'
 import {createSnapshot, removeSnapshot, writeBack} from './snapshot.js'
 
 export interface MutatingToolResult {
@@ -9,8 +9,13 @@ export interface MutatingToolResult {
   error?: LpsError
   expiresAt?: string
   dryRun?: unknown
+  // The environment the change goes to, named or not by the call, and its site.
+  environment?: string
+  // Present when a push stopped partway: what reached the site, and the snapshot that undoes it.
+  partialPush?: PartialPush
   result?: unknown
   status: 'applied' | 'dryRun' | 'error'
+  url?: string
   // Present only when files the command wrote could not be copied back to the project.
   writebackConflicts?: string[]
   writebackError?: string
@@ -39,6 +44,12 @@ function namedEnvironment(args: string[]): string | undefined {
   return envIndex === -1 ? undefined : args[envIndex + 1]
 }
 
+// Where a change goes, in the dry run and in the applied result: an agent that meant another
+// environment sees it before confirming.
+function targetOf({environment, url}: {environment: string; url?: string}): Pick<MutatingToolResult, 'environment' | 'url'> {
+  return {environment, ...(url !== undefined && {url})}
+}
+
 const PRODUCTION_BLOCKED: MutatingToolResult = {
   error: {
     message:
@@ -57,15 +68,17 @@ const PRODUCTION_BLOCKED: MutatingToolResult = {
 // that was previewed, even if the configuration changes in between.
 async function resolveTarget(
   args: string[],
-): Promise<{args: string[]; isProduction: boolean; ok: true} | {error: LpsError; ok: false}> {
+  cwd?: string,
+): Promise<{args: string[]; environment: string; isProduction: boolean; ok: true; url?: string} | {error: LpsError; ok: false}> {
   const named = namedEnvironment(args)
   // `| null`: the payload is parsed CLI output, not something TypeScript can vouch for.
-  const status = await runLps<{environment?: string; environmentType?: string; note?: string} | null>(
+  const status = await runLps<{environment?: string; environmentType?: string; note?: string; url?: string} | null>(
     named === undefined ? ['status'] : ['status', '--env', named],
+    ...(cwd === undefined ? [] : [{cwd}]),
   )
   if (!status.ok) return status
 
-  const {environment, environmentType, note} = status.data ?? {}
+  const {environment, environmentType, note, url} = status.data ?? {}
   if (!environment) {
     return {
       error: {
@@ -88,7 +101,7 @@ async function resolveTarget(
   }
 
   const pinned = named === undefined ? [...args, '--env', environment] : args
-  return {args: pinned, isProduction: environmentType === 'production', ok: true}
+  return {args: pinned, environment, isProduction: environmentType === 'production', ok: true, ...(url !== undefined && {url})}
 }
 
 export async function runMutatingTool(
@@ -123,8 +136,14 @@ async function preview(tool: string, args: string[], options?: RunLpsOptions): P
   }
 
   // The token stores the pinned args, so the confirmed call targets the previewed environment.
-  const token = createConfirmation(tool, target.args, snapshotDir, fingerprintPreview(dryRun.data))
-  return {confirmation: token.confirmation, expiresAt: token.expiresAt, dryRun: dryRun.data, status: 'dryRun'}
+  const token = createConfirmation(tool, target.args, snapshotDir, fingerprintPreview(dryRun.data), target.url)
+  return {
+    confirmation: token.confirmation,
+    expiresAt: token.expiresAt,
+    ...targetOf(target),
+    dryRun: dryRun.data,
+    status: 'dryRun',
+  }
 }
 
 async function applyConfirmed(tool: string, confirmation: string, options?: RunLpsOptions): Promise<MutatingToolResult> {
@@ -151,20 +170,41 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
   }
 
   // The token keeps the arguments, not the environment type: resolve the target again so an
-  // environment retyped to production since the preview is refused.
-  const target = await resolveTarget(consumed.args)
+  // environment retyped to production since the preview is refused. From the snapshot, like the run:
+  // a loopress.json edited since would name another project's site.
+  const target = await resolveTarget(consumed.args, consumed.snapshotDir)
   if (!target.ok || target.isProduction) {
     removeSnapshot(consumed.snapshotDir)
     return target.ok ? PRODUCTION_BLOCKED : {error: target.error, status: 'error'}
+  }
+
+  if (target.url !== consumed.url) {
+    removeSnapshot(consumed.snapshotDir)
+    return {
+      error: {
+        message:
+          `The environment "${target.environment}" no longer points at the site this preview named, so this confirmation is stale. ` +
+          'Call the tool again without a confirmation for a fresh preview.',
+        name: 'STALE_PREVIEW',
+      },
+      status: 'error',
+    }
   }
 
   const result = await runLps(consumed.args, {...options, cwd: consumed.snapshotDir})
   // A run that fails partway may still have written to the site, and then saved its rollback
   // snapshot and baseline under .loopress/ in the copy: bring them back like on success, or the
   // items it did write could not be rolled back from the project.
-  if (!result.ok) return {error: result.error, status: 'error', ...(await copyBack(consumed.snapshotDir))}
+  if (!result.ok) {
+    return {
+      error: result.error,
+      ...(result.partialPush && {partialPush: result.partialPush}),
+      status: 'error',
+      ...(await copyBack(consumed.snapshotDir)),
+    }
+  }
 
-  return {result: result.data, status: 'applied', ...(await copyBack(consumed.snapshotDir))}
+  return {...targetOf(target), result: result.data, status: 'applied', ...(await copyBack(consumed.snapshotDir))}
 }
 
 // The command ran in a throwaway copy: bring back what it wrote (id sidecars, renames, .loopress/).

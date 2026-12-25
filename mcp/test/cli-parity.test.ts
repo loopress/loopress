@@ -53,7 +53,7 @@ const NOT_EXPOSED: Record<string, string> = {
 type CliCommand = {
   aliases?: string[]
   args: Record<string, unknown>
-  flags: Record<string, {allowNo?: boolean; type: string}>
+  flags: Record<string, {allowNo?: boolean; description?: string; type: string}>
   hidden?: boolean
   hiddenAliases?: string[]
   id: string
@@ -65,6 +65,7 @@ let commands = new Map<string, CliCommand>()
 // alias id -> the command id it stands for (`scf:diff` -> `acf:diff`).
 const primaryOf = new Map<string, string>()
 const captured: {args: string[]; tool: string}[] = []
+const shapes = new Map<string, Record<string, z.ZodType>>()
 
 type Handler = (input: Record<string, unknown>) => Promise<unknown>
 
@@ -130,6 +131,7 @@ beforeAll(async () => {
   }
 
   for (const [tool, {handler, shape}] of tools) {
+    shapes.set(tool, shape)
     const before = calls.length
     await handler(fullInput(shape))
     captured.push(...calls.splice(before).map((call) => ({args: call.args, tool})))
@@ -181,6 +183,15 @@ describe('MCP tools against the CLI', () => {
   it('passes only commands, flags and positionals the CLI has', () => {
     const problems = captured.flatMap(({args, tool}) => problemsOf(tool, args))
     expect(problems).toEqual([])
+  })
+
+  // The CLI lists the names after the colon of the flag's description (selectionFlags).
+  it.each(['push', 'diff'])('%s names the same resources as the CLI in only and skip', (tool) => {
+    const listed = commands.get(tool)?.flags.only.description?.split(': ')[1].split(', ') ?? []
+    expect(listed.length).toBeGreaterThan(10)
+
+    const {properties = {}} = z.toJSONSchema(z.object(shapes.get(tool))) as {properties?: Record<string, {items: {enum: string[]}}>}
+    for (const input of ['only', 'skip']) expect(new Set(properties[input].items.enum)).toEqual(new Set(listed))
   })
 
   it('exposes every CLI command, or lists it in NOT_EXPOSED with a reason', () => {

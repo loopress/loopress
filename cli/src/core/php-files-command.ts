@@ -126,13 +126,12 @@ export type RmFilesCommand = Omit<LoopressCommand, 'run'> & {run(): Promise<RmRe
 // Checked as written: an explicit null must not fall back to the default.
 function expectedRevisionFor(beforeState: ResourceState | undefined, filename: string): string | undefined {
   const content = beforeState?.get(filename)
-  return typeof content === 'string' ? createHash('sha256').update(content, 'utf8').digest('hex') : undefined
+  return typeof content === 'string' ? createHash('sha256').update(content).digest('hex') : undefined
 }
 
 // The plan of the files about to be sent, not of an earlier read of the directory: a file edited
-// in between is compared as it will be sent. Without the site's state, every file is written.
-function plannedChanges(files: PhpFile[], site: ResourceState | undefined): PushChange[] {
-  if (site === undefined) return []
+// in between is compared as it will be sent.
+function plannedChanges(files: PhpFile[], site: ResourceState): PushChange[] {
   return pushChanges(new Map(files.map((file) => [file.filename, file.content])), site)
 }
 
@@ -198,6 +197,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       // A file left out here is not absent: going on would prune its copy on the site.
       this.failOnLeftOutFiles()
 
+      const failed = (count: number): string => `${pluralize(count, spec.noun)} failed to push.`
       // Local, network-free checks only (filename shape, the declare(strict_types=1) guard):
       // catches a bad file before anything is staged on WordPress, same as before #236. The
       // actual write is no longer per-file here, it's the single atomic batch request below.
@@ -211,7 +211,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       )
 
       if (this.failedCount > 0) {
-        this.error(`${pluralize(this.failedCount, spec.noun)} failed to push.`)
+        this.error(failed(this.failedCount))
       }
 
       // Resolved before the batch request: which files to prune is a local decision (a GET plus
@@ -222,19 +222,19 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       // Routes register under the namespace, so it goes first.
       const previousNamespace = spec.syncsNamespace ? await this.pushNamespace() : undefined
-      if (!this.dryRun) this.countPush(pruneList.length + (previousNamespace === undefined ? 0 : 1))
+      this.countPush(pruneList.length + (previousNamespace === undefined ? 0 : 1))
 
       let batch: {pruned: string[]; pushed: string[]; warnings: string[]} = {pruned: [], pushed: [], warnings: []}
-      // A push with nothing to send (no local file, nothing to prune) must not read the site again:
+      // A push with nothing to send (no local file, so nothing to prune either) must not read the site again:
       // a concurrent edit would become a rollback target. An in-sync push only refreshes the baseline.
-      const idle = files.length === 0 && pruneList.length === 0
+      const idle = files.length === 0
       await this.applyPush(
         {
           beforeState: idle ? undefined : beforeState,
-          changes: plannedChanges(files, beforeState),
+          // Without the site's state, every file is written.
+          changes: beforeState && plannedChanges(files, beforeState),
           dir: path,
-          failed: (count) => `${pluralize(count, spec.noun)} failed to push.`,
-          leftOutFiles: true,
+          failed,
           provider,
         },
         async () => {
@@ -257,7 +257,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         },
       )
       if (this.dryRun) {
-        const warnings = this.warnAbout(files)
+        const warnings = this.warnAbout(files, [spec.sourceWarnings, spec.localWarnings])
         return {
           changes: this.previewChanges,
           pruned: pruneList,
@@ -267,7 +267,9 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         }
       }
 
-      const {pruned, pushed, warnings} = batch
+      // All loaded files, not only the sent ones: an unchanged file is just as idle.
+      const {pruned, pushed} = batch
+      const warnings = [...batch.warnings, ...this.warnAbout(files, [spec.localWarnings])]
       this.log(this.inSync ? `All ${spec.label} already up to date.` : `All ${spec.label} pushed.`)
       return {pruned, pushed, status: 'success', ...(warnings.length > 0 && {warnings})}
     }
@@ -285,18 +287,18 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       beforeState: ResourceState | undefined,
     ): Promise<{pruned: string[]; pushed: string[]; warnings: string[]}> {
       const body = {
-        files: files.map((file) => {
-          const entry: Record<string, unknown> = {content: file.content, filename: file.filename}
+        files: files.map((file) => ({
+          content: file.content,
           // `beforeState` was read once, at the start of this push run (see `expectedRevisionFor`
           // above): there is no per-file GET endpoint to re-read it right before this batch the
           // way `option push` does. Sent back as `expectedRevision`, WordPress still refuses the
           // whole batch (412) if something changed the file in between, instead of silently
           // overwriting it (#234); the vulnerable window is this run's own duration rather than a
           // single request's, wider than option's but still far smaller than not checking at all.
-          const expectedRevision = expectedRevisionFor(beforeState, file.filename)
-          if (expectedRevision !== undefined) entry.expectedRevision = expectedRevision
-          return entry
-        }),
+          // Undefined for a new file, which JSON leaves out.
+          expectedRevision: expectedRevisionFor(beforeState, file.filename),
+          filename: file.filename,
+        })),
         prune: pruneList,
       }
 
@@ -405,7 +407,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         await this.wp.put(API_NAMESPACE_ENDPOINT, {namespace: previous})
         this.warn(`The routes were not pushed: API namespace restored to ${previous}`)
       } catch {
-        this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps api push\` again or set it back to ${previous}`)
+        this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps route push\` again or set it back to ${previous}`)
       }
     }
 
@@ -417,8 +419,8 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       if (task) task.output = `Validated: ${file.filename}`
     }
 
-    private warnAbout(files: PhpFile[]): string[] {
-      const warnings = files.flatMap((file) => spec.sourceWarnings?.(file.filename, file.content) ?? [])
+    private warnAbout(files: PhpFile[], checks: Array<((filename: string, content: string) => string[]) | undefined>): string[] {
+      const warnings = files.flatMap((file) => checks.flatMap((check) => check?.(file.filename, file.content) ?? []))
       for (const warning of warnings) this.warn(warning)
       return warnings
     }
@@ -496,7 +498,7 @@ export function resourcePullCommand(spec: PhpFilesResource): CommandClass<PullFi
       // Planned like any pull: an uncommitted loopress.json is refused without --overwrite. In the
       // write pass of `lps pull` the first pass already planned it.
       // A first pass that failed before planning it (the namespace read) planned nothing: plan here.
-      if (!this.alreadyPlanned || !this.plannedInFirstPass('loopress.json')) {
+      if (!this.plannedInFirstPass('loopress.json')) {
         await this.pullFiles(process.cwd(), {files: [{content: serializeLocalConfig(config), path: 'loopress.json'}], only: ['loopress.json']})
         if (this.planOnly) {
           this.markPlannedInFirstPass('loopress.json')

@@ -102,7 +102,7 @@ class TestPush extends PushCommand {
   }
 
   async testWriteAfterPushSnapshot(provider: ResourceStateProvider, dir: string, beforeState: ResourceState | undefined) {
-    await this.writeAfterPushSnapshot(provider, dir, beforeState)
+    await this.writeAfterPushSnapshot(provider, dir, beforeState, [])
   }
 }
 
@@ -467,15 +467,16 @@ describe('PushCommand', () => {
         resources: [{drift: false, lastPush: {}, resource: 'other:push'}, {drift: true, lastPush: last, resource: 'snippet:push'}],
       })
 
+      // The title leaves the date out: Stryker finds a test again by its name.
       it.each([
-        [{appPassword: 'CI', at: ago(1)}, ' (1 minute ago, from "CI")'],
-        [{at: ago(5)}, ' (5 minutes ago)'],
-        [{at: ago(60)}, ' (1 hour ago)'],
-        [{at: ago(180)}, ' (3 hours ago)'],
-        [{at: 'not a date'}, ' (not a date)'],
-        [{appPassword: 'laptop'}, ' (from "laptop")'],
-        [{}, ''],
-      ])('says when and from where the last push came: %j', async (last, since) => {
+        ['a minute', {appPassword: 'CI', at: ago(1)}, ' (1 minute ago, from "CI")'],
+        ['minutes', {at: ago(5)}, ' (5 minutes ago)'],
+        ['an hour', {at: ago(60)}, ' (1 hour ago)'],
+        ['hours', {at: ago(180)}, ' (3 hours ago)'],
+        ['an unreadable date', {at: 'not a date'}, ' (not a date)'],
+        ['no date', {appPassword: 'laptop'}, ' (from "laptop")'],
+        ['nothing', {}, ''],
+      ])('says when and from where the last push came: %s', async (_name, last, since) => {
         const {promise} = await ci({get: logged(last)})
         await expect(promise).rejects.toThrow(
           `Snippets changed on https://example.com since the last push${since}. Run \`lps snippet pull\` to keep the change, or pass --overwrite.`,
@@ -638,6 +639,22 @@ describe('PushCommand', () => {
 
       expect(remote).toHaveBeenCalledOnce()
       expect(beforeState).toBeUndefined()
+    })
+
+    // `--overwrite` skips the outside-edit check: the dry run is all that tells a second edit from the first.
+    it('captureBeforePushState lists another change on a dry run once the site changed again', async () => {
+      const listChanges = async (onSite: string) => {
+        const cmd = makeWithClient(true, SITE)
+        cmd.setOverwrite(true)
+        vi.spyOn(cmd, 'log').mockImplementation(() => {})
+        await cmd.testCaptureBeforePushState(fakeProvider({local: async () => new Map([['1', 'mine']]), remote: async () => new Map([['1', onSite]])}), rootDir)
+        return (cmd as unknown as {previewChanges: unknown[]}).previewChanges
+      }
+
+      const first = await listChanges('first edit')
+      expect(first).toEqual([expect.objectContaining({id: '1', status: 'changed'})])
+      expect(await listChanges('first edit')).toEqual(first)
+      expect(await listChanges('second edit')).not.toEqual(first)
     })
 
     it('captureBeforePushState warns when a dry run cannot read the local files to list changes', async () => {

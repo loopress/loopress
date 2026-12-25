@@ -85,17 +85,18 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       const brokenUrls = await this.findBrokenUrls(items)
       for (const broken of brokenUrls) this.warn(brokenUrlWarning(broken))
 
-      let pushed: string[] = []
+      const pushed: string[] = []
       await this.applyPush(
         {beforeState, dir: path, failed: (count) => `${pluralize(count, spec.noun, spec.plural)} failed to push.`, leftOutFiles: true, provider},
         async () => {
-          pushed = await this.writePlanned({
+          const written = await this.writePlanned({
             id: (item) => item.slug,
             items,
             label: (item) => item.slug,
             plural: spec.plural,
             write: async (item, task) => this.pushItem(item, task),
           })
+          pushed.push(...written)
         },
       )
 
@@ -120,8 +121,8 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       if (spec.cliName !== 'cpt' && spec.cliName !== 'taxonomy') return []
 
       try {
-        const {value} = await this.wp.get<{value: unknown}>(optionEndpoint('permalink_structure'))
-        const front = permalinkFront(typeof value === 'string' ? value : '')
+        const {value} = await this.wp.get<{value: string}>(optionEndpoint('permalink_structure'))
+        const front = permalinkFront(value)
         if (front === undefined) return []
 
         const remote = await this.wp.get<RemoteDeclaredType[]>(spec.endpoint)
@@ -140,11 +141,9 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       try {
         // Conditional write (#234), same as `menu push`: WordPress refuses it (412) if the item
         // changed since this read. Slug, reserved names and code arguments are checked there.
+        // Undefined for a new item, which JSON leaves out.
         const expectedRevision = await this.currentRevision(slug)
-        const body: Record<string, unknown> = {args, slug}
-        if (expectedRevision !== undefined) body.expectedRevision = expectedRevision
-
-        await this.wp.post(spec.endpoint, body)
+        await this.wp.post(spec.endpoint, {args, expectedRevision, slug})
         if (task) task.output = `Pushed: ${slug}`
       } catch (error) {
         this.reportTaskFailure(`Failed to push ${slug}: ${errorMessage(error)}`, error, task)

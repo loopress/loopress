@@ -16,7 +16,7 @@ import { Pill } from './ui';
 // header and action bars wrap, and the tab strip scrolls under 600px.
 // Table cells only break a word that is wider than the whole table (code and pre may break
 // anywhere): a narrow column must not split "Posts" into "Post s", the table scrolls instead.
-// The navigation's right edge shows a shadow while links are hidden past it: the shadow is fixed
+// The navigation's right edge (left in a right-to-left language) shows a shadow while links are hidden past it: the shadow is fixed
 // to the strip (scroll), and a cover in the strip's color sits at the end of its content (local),
 // so it hides the shadow once the last link is in view.
 export const HEADER_SELECTOR = '.lp-page > :first-child';
@@ -34,7 +34,7 @@ const ADMIN_CSS = `
 #loopress-admin-root .lp-section-head{flex-direction:column;align-items:stretch}
 #loopress-admin-root .lp-section-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:flex-start}
 #loopress-admin-root .lp-section-row>*{min-width:0}
-#loopress-admin-root .lp-section-row>:last-child{margin-left:auto}
+#loopress-admin-root .lp-section-row>:last-child{margin-inline-start:auto}
 #loopress-admin-root .lp-section-row .components-toggle-control .components-h-stack{flex-direction:row-reverse}
 #loopress-admin-root .components-card__body{overflow-wrap:break-word}
 #loopress-admin-root .components-card__body :is(pre,code){overflow-wrap:anywhere}
@@ -42,6 +42,7 @@ const ADMIN_CSS = `
 #loopress-admin-root .components-card__body pre{max-width:100%;overflow-x:auto}
 @media (max-width:600px){
 #loopress-admin-root ${H} nav ul{overflow-x:auto;max-width:100%;flex-wrap:nowrap;background:linear-gradient(to right,transparent,var(--wpds-color-background-surface-neutral,#fcfcfc) calc(100% - 16px)) right/32px 100% no-repeat local,linear-gradient(to left,rgba(0,0,0,.12),transparent) right/16px 100% no-repeat scroll}
+[dir=rtl] #loopress-admin-root ${H} nav ul{background:linear-gradient(to left,transparent,var(--wpds-color-background-surface-neutral,#fcfcfc) calc(100% - 16px)) left/32px 100% no-repeat local,linear-gradient(to right,rgba(0,0,0,.12),transparent) left/16px 100% no-repeat scroll}
 #loopress-admin-root ${H} nav li{flex:0 0 auto}
 }
 `;

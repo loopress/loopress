@@ -42,7 +42,7 @@ categories: banner, call-to-action
 EOF
 
 # 2. Reference it from a page
-cat > pages/landing.html <<'EOF'
+mkdir -p pages && cat > pages/landing.html <<'EOF'
 <!--
 title: Landing
 status: publish

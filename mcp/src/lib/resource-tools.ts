@@ -86,7 +86,7 @@ export function registerRollbackTool(
     `${toolName}_rollback`,
     {
       description:
-        `Restore this resource to the snapshot automatically saved right before an earlier \`${toolName}_push\`. ` +
+        `Restore this resource to the snapshot automatically saved right before an earlier \`${toolName}_push\`, or before the bulk \`push\` or a removal wrote to it. ` +
         'Pass list: true to see available snapshots (their id, timestamp, and environment) instead of rolling back. ' +
         'Only safe when nothing else has changed the environment since that push: the dry run result includes a `drift` field (added/changed/removed) whenever it has, review it before confirming. ' +
         "If the environment changes again between the dry run and the confirmed call, the confirm is refused (a stale dry run error) instead of silently overwriting that later change; call again without confirmation for a fresh dry run." +

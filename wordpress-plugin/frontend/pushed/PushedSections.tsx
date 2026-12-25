@@ -3,7 +3,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch, ApiError } from '../api';
 import { Pill, ResourceSection, Row, Table } from '../ui';
-import { CELL, MONO, MUTED } from '../helpers';
+import { CELL, errorText, MONO, MUTED } from '../helpers';
 import type { ChildTheme, PushedBlock, PushedPage, PushedSnippet, RegisteredPattern } from '../types';
 
 // Read-only lists of what the CLI pushes besides REST routes, hooks and apps: the same endpoints
@@ -24,10 +24,6 @@ const PAGE_STATUS: Record<string, string> = {
     private: __('Private', 'loopress'),
     draft: __('Draft', 'loopress'),
 };
-
-function errorText(error: Error | null, fallback: string): string {
-    return error?.message || fallback;
-}
 
 export function PagesSection() {
     const query = useList<PushedPage[]>('pages', '/pages');

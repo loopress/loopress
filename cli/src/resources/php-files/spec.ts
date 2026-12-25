@@ -1,6 +1,6 @@
 import type {ResourceDirKind} from '../../adapters/files/resource-dirs.js'
 
-import {securityHookWarnings} from '../../adapters/files/hook-warnings.js'
+import {idleHookWarnings, securityHookWarnings} from '../../adapters/files/hook-warnings.js'
 import {firstTopLevelSideEffect, startsWithStrictTypes} from '../../utils/php-top-level.js'
 import {HOOK, ROUTE} from './descriptor.js'
 
@@ -26,6 +26,8 @@ export type PhpFilesResource = {
   // 'REST routes' | 'hooks': "Pushing <label> to", "Pulling <label> from", "All <label> pushed."
   label: string
   listDescription: string
+  // Advice on a file's source that the site doesn't give: printed by every push and `lps validate`.
+  localWarnings?: (filename: string, content: string) => string[]
   // Plural head noun for counts: 'route file' -> "3 route files".
   noun: string
   // Passed to removeOrphanedFiles: "<n> local file(s) <orphanReason>: …".
@@ -119,6 +121,7 @@ export const HOOK_FILES_RESOURCE: PhpFilesResource = {
     'each path segment must be lowercase letters, digits, and hyphens (e.g. "content-filters.php" or "content/filters.php")',
   label: 'hooks',
   listDescription: 'List hooks (actions, filters, cron) on WordPress',
+  localWarnings: idleHookWarnings,
   noun: 'hook file',
   orphanReason: 'no longer present on WordPress',
   pathLabel: 'Hooks',

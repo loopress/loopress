@@ -124,7 +124,7 @@ A branch often carries a feature that isn't ready for production next to changes
 
 `*` matches within one directory, `**` across directories, `?` one character. A glob that names a directory (`apps/games`) covers everything inside it.
 
-Excluded means "leave alone", not "absent": an excluded file is never pushed, and never pruned or mirrored away either. `api push` and `hook push` keep a server file under an excluded path, and the child theme keeps the site's copy of an excluded template or part. Adding an exclude never deletes the feature from the environment.
+Excluded means "leave alone", not "absent": an excluded file is never pushed, and never pruned or mirrored away either. `route push` and `hook push` keep a server file under an excluded path, and the child theme keeps the site's copy of an excluded template or part. Adding an exclude never deletes the feature from the environment.
 
 - `lps push` (and each `lps <resource> push`) and `lps diff` honor it. `lps diff` lists excluded items in their own "held back" group, not as drift, and its exit code ignores them. A push names what it held back, `--dry-run` included.
 - `lps pull` and `lps dev` ignore it: the feature keeps flowing into your files and to `local`.

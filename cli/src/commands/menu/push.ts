@@ -140,7 +140,7 @@ export default class Push extends PushCommand {
   private async pushMenuFile(filePath: string, task?: {output: string}): Promise<boolean> {
     let slug: string
     let name: string
-    let items: unknown[]
+    let items: unknown
     let record: unknown
     try {
       record = JSON.parse(await readFile(filePath, 'utf8'))
@@ -159,12 +159,10 @@ export default class Push extends PushCommand {
 
       const problem = menuFileProblem(record)
       if (problem !== null) throw new Error(problem)
-      const recordItems = record.items
-      if (!Array.isArray(recordItems)) throw new Error('"items" must be an array')
 
       slug = recordSlug
       name = typeof record.name === 'string' ? record.name : ''
-      items = recordItems
+      items = record.items
     } catch (error) {
       this.reportTaskFailure(`Refused ${filePath}: ${errorMessage(error)}`, error, task)
     }
@@ -185,10 +183,7 @@ export default class Push extends PushCommand {
       // other), so the menu is first compared with the state the push checked and saved for
       // rollback: an edit no snapshot holds is never overwritten.
       const expectedRevision = await this.currentRevision(slug)
-      const body: Record<string, unknown> = {items, name, slug}
-      if (expectedRevision !== undefined) body.expectedRevision = expectedRevision
-
-      const result = await this.wp.post<Menu>(MENU_ENDPOINT, body)
+      const result = await this.wp.post<Menu>(MENU_ENDPOINT, {expectedRevision, items, name, slug})
       if (task) {
         task.output = result.warnings.length > 0 ? `Pushed: ${slug} (warning: ${result.warnings.join('; ')})` : `Pushed: ${slug}`
       }

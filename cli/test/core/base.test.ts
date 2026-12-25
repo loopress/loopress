@@ -531,3 +531,15 @@ describe('listrRenderer', () => {
     expect(listrRenderer(true)).toBe('silent')
   })
 })
+
+describe('the JSON of a usage error', () => {
+  it('holds the message and none of the parser context', async () => {
+    const cmd = new TestCommand(['--nope'], fakeOclifConfig)
+    const error: unknown = await (cmd as unknown as {parse(command: unknown): Promise<unknown>}).parse(TestCommand).catch((error_: unknown) => error_)
+    expect(error).toHaveProperty('parse')
+
+    const json = (cmd as unknown as {toErrorJson(error: unknown): unknown}).toErrorJson(error)
+
+    expect(json).toEqual({error: {message: expect.stringContaining('--nope'), name: 'Error', oclif: expect.anything()}})
+  })
+})

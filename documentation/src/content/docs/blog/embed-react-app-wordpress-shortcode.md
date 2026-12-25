@@ -161,7 +161,7 @@ class SearchProducts
 ```
 
 ```bash
-lps api push
+lps route push
 ```
 
 The React app fetches `restUrl + 'loopress-api/v1/search-products?q=...'` on every keystroke, with the `restNonce` header for authenticated calls if you need it later. Two independently deployable pieces, one page.

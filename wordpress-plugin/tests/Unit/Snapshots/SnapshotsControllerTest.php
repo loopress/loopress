@@ -100,6 +100,13 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
         $this->assertSame(['deleted' => 3], $this->controller->clear(RestRequest::with([]))->data);
     }
 
+    public function test_clears_only_the_resource_asked_for(): void
+    {
+        $this->store->expects($this->once())->method('clear')->with('acf')->willReturn(1);
+
+        $this->assertSame(['deleted' => 1], $this->controller->clear(RestRequest::with(['resource' => 'acf']))->data);
+    }
+
     /** @param array<string, mixed> $body */
     private function request(array $body): \WP_REST_Request
     {

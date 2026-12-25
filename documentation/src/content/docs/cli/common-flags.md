@@ -13,7 +13,7 @@ These flags work the same way on every command that accepts them. Resource pages
 |------|-------------|
 | `--env <name>` | Target this environment instead of the default one (`local`, or the project's only environment). Accepted by every command that talks to WordPress. |
 | `--dry-run` / `-d` | Show what would happen without changing a site, see [dry runs](#dry-runs). |
-| `--yes` / `-y` | Answer yes to confirmations: deleting local files on pull, pushing to an environment of type `production` (including the files `api push` and `hook push` delete there), `--prune`, removals, the deletions of a rollback. It never overrides the outside change check, `--overwrite` does. For an environment of type `production`, a non-interactive run also needs a [recognized CI provider](/ci/#production-needs-a-ci-provider): `--yes` alone in a plain shell is refused. |
+| `--yes` / `-y` | Answer yes to confirmations: deleting local files on pull, pushing to an environment of type `production` (including the files `route push` and `hook push` delete there), `--prune`, removals, the deletions of a rollback. It never overrides the outside change check, `--overwrite` does. For an environment of type `production`, a non-interactive run also needs a [recognized CI provider](/ci/#production-needs-a-ci-provider): `--yes` alone in a plain shell is refused. |
 | `--overwrite` | Push even over changes made on the site outside Loopress since your last push, see [changes made outside Loopress](/concepts/#changes-made-outside-loopress). Not implied by `--yes`. |
 | `--json` | Print a structured result instead of formatted text, for scripts and the [MCP server](/cli/mcp/). |
 
@@ -36,13 +36,14 @@ $ lps hook push --dry-run
 [dry-run] changed: products
 ```
 
-With `--json`, the same list is the result's `changes` array (`{"id": "products", "status": "changed"}`), next to the fields the result already had. A few pushes say more:
+With `--json`, the same list is the result's `changes` array (`{"id": "products", "status": "changed"}`), next to the fields the result already had. A `changed` item also has `site`, a fingerprint of the value the site holds now: it changes when the site does. The dry runs of the child theme, Composer, plugin and theme version pushes have no `site`. A few pushes say more:
 
 - `lps acf push`: ids are `<type>/<key>` (`field-groups/group_product_details`), and a changed field group names its top-level fields under `fields` (`added`, `changed`, `removed`).
 - `lps theme child push`: `changes` is split into `templates`, `parts` and `css`. `css` has `style.css`, the bundle of `theme/css/`, and one entry per `theme/blocks/` file. The child theme mirrors the project, so a file it has and the project doesn't is `removed`. A CSS file is `unknown` when the site's Loopress plugin is too old to report its CSS.
+- `lps app push`: `files` is the number of files the push would upload.
 - `lps push` and `lps theme push`: each step under `results` carries that step's own result in `result`.
 
-`lps plugin push` and `lps theme version push` don't need them: their dry run already lists what it would install, update or remove. `lps composer push` and `lps app push` don't list per-item statuses yet.
+`lps plugin push` and `lps theme version push` don't need them: their dry run already lists what it would install, update or remove. `lps composer push` doesn't list per-item statuses yet.
 
 The statuses use the same comparison as `lps diff`, so a value WordPress stores in another form than your file (a default ACF fills in, a Global Styles value WordPress rewrites) makes the item `changed` even when the push wouldn't change what the site does.
 

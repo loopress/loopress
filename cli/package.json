@@ -186,9 +186,9 @@
     "url": "git+https://github.com/loopress/loopress.git"
   },
   "scripts": {
-    "prewatch": "pnpm run schema:types",
+    "prewatch": "shx rm -f oclif.manifest.json && pnpm run schema:types",
     "watch": "tsc -b --watch",
-    "build": "shx rm -rf dist && pnpm run schema:types && tsc -b",
+    "build": "shx rm -rf dist oclif.manifest.json && pnpm run schema:types && tsc -b",
     "prelint": "pnpm run schema:types",
     "lint": "eslint",
     "pretest": "pnpm run schema:types",

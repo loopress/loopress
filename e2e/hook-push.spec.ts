@@ -282,6 +282,33 @@ test("warns about a security hook without onError: 'throw', on a dry run and on 
 	expect(unwrap(push.stderr)).not.toContain("hooks/strict.php");
 });
 
+// PHP accepts #[Action] without its `use` line as an attribute of an unknown class: the file is
+// valid, the push goes through, and the hook never runs.
+test("warns about a hook that imports no Loopress attribute, on validate, a dry run and a push", async ({
+	projectDir,
+	runCli,
+}) => {
+	mkdirSync(join(projectDir, "hooks"), { recursive: true });
+	writeFileSync(
+		join(projectDir, "hooks", "idle.php"),
+		"<?php\n\ndeclare(strict_types=1);\n\nfinal class IdleHook\n{\n    #[Action('init')]\n    public function run(): void\n    {\n    }\n}\n",
+	);
+	const warning = "hooks/idle.php: #[Action] is not imported";
+
+	const validate = await runCli(["validate"]);
+	expect(validate.exitCode, output(validate)).toBe(0);
+	expect(output(validate)).toContain("#[Action] is not imported");
+
+	const dryRun = await runCli(["hook", "push", "--dry-run"]);
+	expect(dryRun.exitCode).toBe(0);
+	expect(unwrap(dryRun.stderr)).toContain(warning);
+
+	const push = await runCli(["hook", "push"]);
+	expect(push.exitCode).toBe(0);
+	expect(unwrap(push.stderr)).toContain(warning);
+	expect((await runCli(["hook", "list"])).stdout).toContain("nothing registered");
+});
+
 // A teammate's push from a checkout this one has not merged adds a hook. Hooks mirror the
 // directory, so the next push from here would prune it: it must stop like it does for an
 // edited hook, naming it, and only --overwrite prunes it.

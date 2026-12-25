@@ -2,8 +2,15 @@ import {mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, test} from './helpers/environment.js'
+import {restDelete} from './helpers/rest.js'
 
 type SmokeJson = {checks: Array<{message?: string; ok: boolean; status?: number; target: string}>; ok: boolean}
+
+// The site is shared: a hook left there would throw on every page of the specs that follow.
+test.afterEach(async ({request, wp}) => {
+  const response = await restDelete(request, wp, 'loopress/v1/hook-files?filename=smoke-thrower')
+  expect([200, 404]).toContain(response.status())
+})
 
 test('passes on a site whose home page answers and whose hooks are fine', async ({runCli}) => {
   const result = await runCli(['smoke', '--json'])

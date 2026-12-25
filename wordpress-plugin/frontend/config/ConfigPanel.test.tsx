@@ -123,7 +123,7 @@ describe('ConfigPanel', () => {
 
         render(<ConfigPanel />, { wrapper });
 
-        expect(await screen.findByText('HTTP 500')).toBeInTheDocument();
+        expect(await screen.findByText('Failed to load forms. (HTTP 500)')).toBeInTheDocument();
         expect(screen.getByRole('alert')).toHaveAttribute('data-status', 'error');
     });
 });

@@ -101,6 +101,18 @@ describe('theme style push', () => {
     expect(post).not.toHaveBeenCalled()
   })
 
+  it('says on a dry run what the push would do: nothing for an empty file on an uncustomized site', async () => {
+    mkdirSync(join(dir, 'theme'), {recursive: true})
+    writeFileSync(join(dir, 'theme', 'tt4-global-styles.json'), '{}')
+    const {cmd, get, logs} = make({rootDir: dir}, [], true)
+    get.mockResolvedValue([activeTheme('tt4')])
+
+    expect((await cmd.run()).changes).toEqual([{id: 'tt4', status: 'unchanged'}])
+
+    expect(logs.log).toHaveBeenCalledWith('[dry-run] unchanged: tt4')
+    expect(logs.log).not.toHaveBeenCalledWith('[dry-run] created: tt4')
+  })
+
   it('writes nothing when the site already holds the file, like an empty file on an uncustomized site', async () => {
     mkdirSync(join(dir, 'theme'), {recursive: true})
     const file = join(dir, 'theme', 'tt4-global-styles.json')
@@ -158,7 +170,7 @@ describe('theme style push', () => {
 
     const result = await cmd.run()
 
-    expect(result).toEqual({changes: [{id: 'tt4', status: 'changed'}], file, status: 'dry-run'})
+    expect(result).toEqual({changes: [{id: 'tt4', site: expect.any(String), status: 'changed'}], file, status: 'dry-run'})
     expect(post).not.toHaveBeenCalled()
   })
 

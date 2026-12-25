@@ -74,7 +74,7 @@ class FeaturedProducts
 Save it as `api/featured-products.php` and deploy:
 
 ```bash
-lps api push
+lps route push
 ```
 
 The conventions do all the wiring you saw above. The filename is the route. Each file declares exactly one class, named however you like (`FeaturedProducts` here, but `Handler` or anything else works the same), and each public method named after an HTTP verb (`get`, `post`, `put`, `patch`, `delete`) becomes that verb's handler. No registration code, no plugin header, no hook.
@@ -127,7 +127,7 @@ Need an HTTP client or an SDK in a route? If the site uses [Loopress's Composer 
 
 Deployed code that runs inside WordPress has one non-negotiable requirement: a mistake must stay contained.
 
-- `lps api push` syntax-checks every file server-side and rejects broken PHP with the actual parse error, before anything is written.
+- `lps route push` syntax-checks every file server-side and rejects broken PHP with the actual parse error, before anything is written.
 - A file that still fails at runtime (a class collision with another plugin, a throwing dependency) is skipped and logged. Every other route, and the rest of the site's REST API, keeps working.
 - Files are protected from direct HTTP access and written atomically. Pull them back and you get exactly the source you wrote.
 
@@ -136,9 +136,9 @@ Deployed code that runs inside WordPress has one non-negotiable requirement: a m
 Because routes are plain files, everything you already do with code applies:
 
 ```bash
-lps api pull                  # mirror what's on the site locally
+lps route pull                # mirror what's on the site locally
 git checkout -b add-feed      # branch, edit, review
-lps api push                  # deploy
+lps route push                # deploy
 ```
 
 Different environments? Push the same files to staging first, then production, like the rest of your Loopress-managed configuration. Endpoints stop being something you set up on a site and become something your repository declares.

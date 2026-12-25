@@ -92,7 +92,7 @@ export default class Push extends LoopressCommand {
         const skippedNote = this.notAttemptedNote(target, skips)
         this.warnUnsupported()
         await record('failure')
-        this.error(`${target.label} failed to push: ${message.endsWith('.') ? message.slice(0, -1) : message}.${skippedNote}`)
+        this.error(`${target.label} failed to push: ${message.endsWith('.') ? message.slice(0, -1) : message}.${this.alreadyDoneNote(results)}${skippedNote}`)
       }
     }, {concurrency: 1})
 
@@ -110,6 +110,13 @@ export default class Push extends LoopressCommand {
     this.warnUnsupported()
 
     return {results}
+  }
+
+  // The steps that ran before the one that failed stay on the site: said in the error itself, the
+  // only thing `--json` (and the MCP server) prints of a failed run.
+  private alreadyDoneNote(results: PushTargetResult[]): string {
+    const done = results.filter((result) => result.status === 'pushed').map((result) => result.label)
+    return this.dryRun || done.length === 0 ? '' : ` Already pushed, and still on the site: ${done.join(', ')}.`
   }
 
   // A step the project uses on a site that can't hold it would only fail at its turn, after

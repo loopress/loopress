@@ -46,8 +46,8 @@ function readWpCredentials(): WpCredentials {
 interface TestFixtures {
   homeDir: string
   projectDir: string
-  // `timeoutMs` only for a call that runs Composer on the server (a real plugin install), with a
-  // matching test.setTimeout() in the spec.
+  // A call may last as long as its test (test.setTimeout() raises both). `timeoutMs` only to stop
+  // one earlier.
   runCli(args: string[], env?: Record<string, string>, options?: {timeoutMs?: number}): Promise<CliResult>
 }
 
@@ -116,15 +116,16 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           // that has either set, the CLI would silently miss the config.json seeded above and
           // read/write the developer's real global Loopress config instead.
           env: {...process.env, ...env, HOME: homeDir, XDG_CONFIG_HOME: undefined, XDG_DATA_HOME: undefined},
-          // Matches the per-test timeout in playwright.config.ts: a CLI call that outlives the
-          // test can't be the thing under assertion anyway, so fail it here (clean "CLI exited
-          // non-zero" + captured stderr) rather than leaving the child running past a bare
-          // Playwright test-timeout. A spec that raises its own timeout raises this one with it.
-          timeout: options.timeoutMs ?? 30_000,
+          // The running test's own timeout, never a fixed one: stopping the CLI does not stop the
+          // Composer it started on the server, which keeps its lock, and every later Composer
+          // call of the shard is then refused (409).
+          timeout: options.timeoutMs ?? test.info().timeout,
         })
         return {exitCode: 0, stderr, stdout}
       } catch (error) {
-        const err = error as {code?: number; stderr?: string; stdout?: string}
+        const err = error as {code?: number; killed?: boolean; stderr?: string; stdout?: string}
+        // Not an exit code: a spec that expects a refusal must not pass on a CLI that hangs.
+        if (err.killed) throw new Error(`lps ${args.join(' ')} was stopped before it ended.\n${err.stdout ?? ''}${err.stderr ?? ''}`, {cause: error})
         return {exitCode: err.code ?? 1, stderr: err.stderr ?? '', stdout: err.stdout ?? ''}
       }
     })

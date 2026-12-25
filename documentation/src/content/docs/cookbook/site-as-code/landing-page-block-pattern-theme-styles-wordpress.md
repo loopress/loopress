@@ -142,9 +142,9 @@ All pages pushed.
 
 The page is at the URL the push reports (`/landing/` with pretty permalinks, a `?page_id=` URL with Plain ones; `lps page list` shows it), on the desktop and on a phone:
 
-![The landing page at 1440 pixels wide: a navy hero with a serif headline and a red button, then a list.](https://raw.githubusercontent.com/loopress/demo/master/landing-page-block-pattern-theme-styles-wordpress/screenshots/landing-1440.png)
+![The landing page at 1440 pixels wide: a navy hero with a serif headline and a red button, then a list.](https://raw.githubusercontent.com/loopress/cookbook/master/landing-page-block-pattern-theme-styles-wordpress/screenshots/landing-1440.png)
 
-![The same page at 360 pixels wide.](https://raw.githubusercontent.com/loopress/demo/master/landing-page-block-pattern-theme-styles-wordpress/screenshots/landing-360.png)
+![The same page at 360 pixels wide.](https://raw.githubusercontent.com/loopress/cookbook/master/landing-page-block-pattern-theme-styles-wordpress/screenshots/landing-360.png)
 
 ## Changing one part
 

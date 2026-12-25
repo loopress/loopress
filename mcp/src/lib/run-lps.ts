@@ -67,7 +67,15 @@ export interface LpsError {
   name: string
 }
 
-export type LpsResult<T> = {data: T; ok: true} | {error: LpsError; ok: false}
+// What a push that failed partway did, next to `error` in the CLI's JSON: nothing is rolled back, so
+// the caller needs the ids written and the snapshot that undoes them.
+export interface PartialPush {
+  failed: string[]
+  restorePoint: null | string
+  written: string[]
+}
+
+export type LpsResult<T> = {data: T; ok: true} | {error: LpsError; ok: false; partialPush?: PartialPush}
 
 export interface RunLpsOptions {
   // Run `lps` from here instead of the server's own cwd. The mutating handshake points this at a
@@ -115,8 +123,11 @@ export async function runLps<T>(args: string[], options: RunLpsOptions = {}): Pr
   if (timeout.signal.aborted) return timeoutError
 
   try {
-    const parsed = JSON.parse(output.stdout) as {error?: LpsError}
-    if (output.exitCode !== 0 && parsed.error) return {error: parsed.error, ok: false}
+    const parsed = JSON.parse(output.stdout) as {error?: LpsError; partialPush?: PartialPush}
+    if (output.exitCode !== 0 && parsed.error) {
+      return {error: parsed.error, ok: false, ...(parsed.partialPush && {partialPush: parsed.partialPush})}
+    }
+
     // A non-zero exit with a normal payload is a result, not a failure: `lps <resource> diff`
     // exits 1 on drift (a CI gate) and still prints its full report.
     return {data: parsed as T, ok: true}

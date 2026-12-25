@@ -59,6 +59,25 @@ describe('buildWatchTargets', () => {
     expect(targets).toEqual([{commandId: 'hook:push', path: join(dir, 'wp-hooks'), type: 'hook'}])
   })
 
+  it('watches every kind of resource where it lives, with the push that sends it', () => {
+    const folders = {block: 'blocks/css', css: 'css', hook: 'hooks', page: 'pages', part: 'theme/parts', route: 'routes', snippet: 'snippets', template: 'theme/templates'}
+    for (const folder of Object.values(folders)) mkdirSync(join(dir, folder), {recursive: true})
+    const localConfig = {blockCssDir: 'blocks/css', cssDir: 'css', partDir: 'theme/parts', templateDir: 'theme/templates'}
+
+    const targets = buildWatchTargets(resolveResourceTypes(), localConfig, dir)
+
+    expect(targets).toEqual([
+      {commandId: 'snippet:push', path: join(dir, 'snippets'), type: 'snippet'},
+      {commandId: 'theme:child:push', path: join(dir, 'theme/templates'), type: 'template'},
+      {commandId: 'theme:child:push', path: join(dir, 'theme/parts'), type: 'part'},
+      {commandId: 'theme:child:push', path: join(dir, 'css'), type: 'css'},
+      {commandId: 'theme:child:push', path: join(dir, 'blocks/css'), type: 'block'},
+      {commandId: 'page:push', path: join(dir, 'pages'), type: 'page'},
+      {commandId: 'route:push', path: join(dir, 'routes'), type: 'route'},
+      {commandId: 'hook:push', path: join(dir, 'hooks'), type: 'hook'},
+    ])
+  })
+
   it('excludes plugins when the manifest is empty, regardless of loopress.json existing', () => {
     const targets = buildWatchTargets(['plugin'], {plugins: {}}, dir)
 
@@ -114,6 +133,8 @@ describe('createDebouncedBatcher', () => {
     batcher.queue('/a') // duplicate, should collapse
     await vi.advanceTimersByTimeAsync(400)
 
+    // Nothing left to flush: quiet until the next change.
+    await vi.advanceTimersByTimeAsync(2000)
     expect(flush).toHaveBeenCalledTimes(1)
     expect(flush).toHaveBeenCalledWith(['/a', '/b'])
   })

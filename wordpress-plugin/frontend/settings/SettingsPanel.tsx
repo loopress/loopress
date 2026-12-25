@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@wordpress/components';
-import { __ } from '@wordpress/i18n';
+import { Button, Notice } from '@wordpress/components';
+import { __, sprintf } from '@wordpress/i18n';
 import { apiFetch } from '../api';
+import { refreshBadge } from '../helpers';
 import { ApiNamespaceSettings } from '../api-routes/ApiNamespaceSettings';
 import { Section } from '../ui';
 import { SampleRate } from '../performance/SampleRate';
@@ -16,9 +17,10 @@ import { UsageStatsSettings } from './UsageStatsSettings';
 export function SettingsPanel() {
     const queryClient = useQueryClient();
 
-    const { mutate: resetAll, isPending } = useMutation({
+    const { mutate: resetAll, isPending, error } = useMutation({
         mutationFn: () => apiFetch('/settings', { method: 'DELETE' }),
-        onSuccess: () => {
+        // A failed answer may still have reset them: read again either way.
+        onSettled: () => {
             void queryClient.invalidateQueries({ queryKey: ['sentry-consent'] });
             void queryClient.invalidateQueries({ queryKey: ['usage-stats-consent'] });
             void queryClient.invalidateQueries({ queryKey: ['api-namespace'] });
@@ -26,6 +28,7 @@ export function SettingsPanel() {
             void queryClient.invalidateQueries({ queryKey: ['profile-sample-rate'] });
             void queryClient.invalidateQueries({ queryKey: ['profile-threshold'] });
             void queryClient.invalidateQueries({ queryKey: ['logs'] });
+            refreshBadge();
         },
     });
 
@@ -45,6 +48,11 @@ export function SettingsPanel() {
                 <SentrySettings />
                 <UsageStatsSettings />
             </Section>
+            {error && (
+                <Notice status="error" isDismissible={false}>
+                    {/* translators: %s: the error message. */ sprintf(__('Could not confirm that the settings were reset: %s', 'loopress'), error.message)}
+                </Notice>
+            )}
             <Button
                 variant="tertiary"
                 size="small"

@@ -86,13 +86,16 @@ describe('confirm-tokens', () => {
   })
 
   it('caps the number of pending previews, evicting the oldest and its snapshot once full', () => {
-    let firstToken = ''
+    const tokens: string[] = []
     for (let i = 0; i < 101; i++) {
-      const {confirmation} = createConfirmation('snippet_push', ['snippet', 'push', String(i)], `/tmp/snap-${i}`, FINGERPRINT)
-      if (i === 0) firstToken = confirmation
+      tokens.push(createConfirmation('snippet_push', ['snippet', 'push', String(i)], `/tmp/snap-${i}`, FINGERPRINT).confirmation)
     }
+
+    const [firstToken, secondToken] = tokens
 
     expect(consumeConfirmation('snippet_push', firstToken).ok).toBe(false)
     expect(mockedRemoveSnapshot).toHaveBeenCalledWith('/tmp/snap-0')
+    // Only the oldest: the next one can still be confirmed.
+    expect(consumeConfirmation('snippet_push', secondToken).ok).toBe(true)
   })
 })

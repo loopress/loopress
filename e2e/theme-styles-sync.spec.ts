@@ -1,14 +1,40 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-import type {WpCredentials} from './helpers/environment.js'
-
 import {expect, test, unwrap} from './helpers/environment.js'
+import {authHeader, uniqueSlug} from './helpers/rest.js'
 
 const BLOCK_THEME = 'twentytwentyfour'
 
-function authHeader(wp: WpCredentials): string {
-  return `Basic ${Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')}`
+function classicThemeRoute(slug: string): string {
+  return `<?php
+
+declare(strict_types=1);
+
+final class ${slug.replaceAll('-', '_')}
+{
+    private const DIR = WP_CONTENT_DIR . '/themes/${slug}';
+
+    public function post(): array
+    {
+        wp_mkdir_p(self::DIR);
+        file_put_contents(self::DIR . '/style.css', "/*\\nTheme Name: E2E classic\\nVersion: 1.0\\n*/\\n");
+        file_put_contents(self::DIR . '/index.php', "<?php\\n");
+        wp_clean_themes_cache();
+
+        return ['written' => true];
+    }
+
+    public function delete(): array
+    {
+        array_map('unlink', glob(self::DIR . '/*') ?: []);
+        rmdir(self::DIR);
+        wp_clean_themes_cache();
+
+        return ['removed' => true];
+    }
+}
+`
 }
 
 // Twenty Twenty-Four ships with WordPress core and is a block theme (Full Site Editing), so it's
@@ -33,40 +59,35 @@ test.describe('theme style sync (block theme)', () => {
     await requestUtils.activateTheme(previousActiveTheme)
   })
 
-  test('classic theme active: the command fails clearly instead of syncing nothing silently', async ({requestUtils, runCli}) => {
-    // `theme_supports` on a *non-active* theme's list entry isn't reliably populated by
-    // WordPress core (only the currently active theme's own entry is), so a candidate can only
-    // be confirmed classic by actually activating it and re-reading its own entry. Every
-    // installed theme other than the block one this file activates is tried in turn; the first
-    // one that reports as non-block once active is used, and the whole assertion is skipped if
-    // none exist on this instance (a fresh core download today ships only block themes).
-    const initialThemes = await requestUtils.rest<Array<{stylesheet: string}>>({path: '/wp/v2/themes'})
-    const candidates = initialThemes.map((theme) => theme.stylesheet).filter((slug) => slug !== BLOCK_THEME)
+  // A fresh WordPress ships block themes only, and no REST endpoint uploads a theme: a route of this
+  // run writes a classic one (POST) and removes it (DELETE).
+  test('classic theme active: the command fails clearly instead of syncing nothing silently', async ({projectDir, request, requestUtils, runCli, wp}) => {
+    const slug = uniqueSlug('e2e-classic-')
+    const route = `${wp.url}/wp-json/loopress-api/v1/${slug}`
+    const headers = {Authorization: authHeader(wp)}
+    mkdirSync(join(projectDir, 'routes'), {recursive: true})
+    writeFileSync(join(projectDir, 'routes', `${slug}.php`), classicThemeRoute(slug))
+    const push = await runCli(['route', 'push'])
+    expect(push.exitCode, push.stderr).toBe(0)
 
-    // Every exit path, the skip included (test.skip throws), puts the block theme back: the
-    // loop below activates other themes, and a skip that left one of them active made the
-    // next test pull that theme's styles into a file under a different name.
     try {
-      let classicSlug: string | undefined
-      for (const slug of candidates) {
-        await requestUtils.activateTheme(slug)
-        const themesOnceActive = await requestUtils.rest<Array<{status: string; stylesheet: string; theme_supports?: Record<string, unknown>}>>({
-          path: '/wp/v2/themes',
-        })
-        const active = themesOnceActive.find((theme) => theme.status === 'active')
-        if (active?.theme_supports?.['block-templates'] !== true) {
-          classicSlug = slug
-          break
-        }
-      }
-
-      test.skip(!classicSlug, 'No classic theme installed on this instance to activate for this assertion.')
+      expect((await request.post(route, {headers})).status()).toBe(200)
+      await requestUtils.activateTheme(slug)
 
       const result = await runCli(['theme', 'style', 'pull'])
       expect(result.exitCode).not.toBe(0)
       expect(unwrap(result.stderr)).toContain('classic theme')
     } finally {
-      await requestUtils.activateTheme(BLOCK_THEME)
+      // The fixture theme and its route go even when the block theme cannot be restored. Soft
+      // assertions, so that a cleanup failure does not hide the test's own.
+      try {
+        await requestUtils.activateTheme(BLOCK_THEME)
+      } finally {
+        const deleted = await request.delete(route, {headers})
+        const removed = await runCli(['route', 'rm', slug, '--yes'])
+        expect.soft(deleted.status()).toBe(200)
+        expect.soft(removed.exitCode, removed.stderr).toBe(0)
+      }
     }
   })
 
@@ -126,6 +147,17 @@ test.describe('theme style sync (block theme)', () => {
     const diffResult = await runCli(['theme', 'style', 'diff'])
     expect(diffResult.exitCode, diffResult.stdout + diffResult.stderr).toBe(0)
     expect(diffResult.stdout).toContain('in sync')
+  })
+
+  test('a dry run on a site never customized does not announce a creation', async ({requestUtils, runCli}) => {
+    await requestUtils.resetThemeGlobalStyles()
+    expect((await runCli(['theme', 'style', 'pull'])).exitCode).toBe(0)
+
+    const dryRun = await runCli(['theme', 'style', 'push', '--dry-run'])
+
+    expect(dryRun.exitCode, dryRun.stdout + dryRun.stderr).toBe(0)
+    expect(dryRun.stdout).toContain(`unchanged: ${BLOCK_THEME}`)
+    expect(dryRun.stdout).not.toContain('created')
   })
 
   test('theme style diff reports no drift right after a pull', async ({runCli}) => {

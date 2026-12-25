@@ -5,8 +5,10 @@ import {createServer, type Server} from 'node:http'
 import {type AddressInfo} from 'node:net'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest'
+
+import {SERVER_INSTRUCTIONS} from '../../src/instructions.js'
 
 // The attacks the unit tests describe, run for real: the MCP server as a client starts it, the
 // workspace's CLI, and a fake WordPress site that records every request. Nothing is mocked, so a
@@ -109,6 +111,36 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<{
 
 const config = (value: unknown) => writeFile(join(project, 'loopress.json'), JSON.stringify(value))
 
+describe('the server an agent connects to', {timeout: 60_000}, () => {
+  it('offers the tools of every file in src/tools, and says how to use them', async () => {
+    const expected: string[] = []
+    const dir = fileURLToPath(new URL('../../src/tools/', import.meta.url))
+    for (const file of await readdir(dir)) {
+      const module = (await import(/* @vite-ignore */ pathToFileURL(dir + file).href)) as Record<string, unknown>
+      for (const [name, register] of Object.entries(module)) {
+        if (name.startsWith('register') && typeof register === 'function') {
+          ;(register as (server: unknown) => void)({registerTool: (tool: string) => expected.push(tool)})
+        }
+      }
+    }
+
+    const {tools} = await client.listTools()
+    expect(new Set(tools.map(({name}) => name))).toEqual(new Set(expected))
+    expect(client.getInstructions()).toBe(SERVER_INSTRUCTIONS)
+  })
+
+  it("gives the project's loopress.json, or says there is none", async () => {
+    const read = async () => {
+      const {contents} = await client.readResource({uri: 'loopress://project/config'})
+      return JSON.parse((contents[0] as {text: string}).text) as unknown
+    }
+
+    expect(await read()).toMatchObject({error: {name: 'NO_PROJECT_CONFIG'}})
+    await config({acfDir: 'fields'})
+    expect(await read()).toEqual({acfDir: 'fields'})
+  })
+})
+
 describe('a pull only writes inside the working directory', {timeout: 60_000}, () => {
   // The control: without it, a site or a CLI that never writes would make every refusal below pass.
   it('writes what the site sends inside it', async () => {
@@ -206,5 +238,44 @@ describe('a push never reaches the site without its confirmation', {timeout: 60_
     expect(isError).toBe(true)
     expect(text).toContain('production')
     expect(writes()).toEqual([])
+  })
+})
+
+describe('what a tool cannot read is refused, never ignored', {timeout: 60_000}, () => {
+  it('refuses an input it does not have, on every tool', async () => {
+    const {tools} = await client.listTools()
+    expect(tools.length).toBeGreaterThan(100)
+    // The server's own check, so no `lps` runs: `environment` is a likely slip for `env`.
+    for (const {name} of tools) {
+      const {isError, text} = await call(name, {environment: 'live'})
+      expect(isError, name).toBe(true)
+      expect(text, name).toContain('environment')
+    }
+
+    expect(requests).toEqual([])
+  })
+
+  it.each([
+    ['acf_push', {path: '--overwrite'}],
+    ['acf_pull', {path: '--overwrite'}],
+    ['option_rm', {name: '--local-only'}],
+    ['content_copy', {from: '--yes'}],
+    ['plugin_pull', {plugins: ['akismet', '--overwrite']}],
+  ])('refuses a value that lps would read as a flag: %s %j', async (tool, args) => {
+    const {isError, text} = await call(tool, args)
+    expect(isError).toBe(true)
+    expect(text).toContain('must not start with')
+    expect(requests).toEqual([])
+  })
+
+  it('a diff that could not read the site is an error, not "no drift"', async () => {
+    await mkdir(join(project, 'acf', 'field-groups'))
+    await writeFile(join(project, 'acf', 'field-groups', 'group_new.json'), JSON.stringify({key: 'group_new', title: 'New'}))
+    expect((await call('diff', {only: ['acf']})).isError).toBe(false)
+
+    ANSWERS['acf/field-groups'] = {not: 'a list'}
+    const {isError, text} = await call('diff', {only: ['acf']})
+    expect(isError, text).toBe(true)
+    expect(text).toContain('could not compare: acf')
   })
 })

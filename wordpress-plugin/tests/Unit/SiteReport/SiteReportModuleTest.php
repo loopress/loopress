@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\SiteReport;
 
 use Brain\Monkey\Functions;
+use Loopress\Logs\RequestLog;
 use Loopress\SiteReport\ErrorReporter;
 use Loopress\SiteReport\SiteReportModule;
 use Loopress\SiteReport\SiteToken;
@@ -31,8 +32,8 @@ class SiteReportModuleTest extends BrainMonkeyTestCase
         Functions\expect('get_option')->never();
         Functions\expect('add_action')->once()->with('rest_api_init', \Mockery::type(\Closure::class));
         Functions\expect('add_action')->once()->with(SiteReportModule::CRON_HOOK, [SiteReportModule::class, 'report']);
-
         Functions\expect('add_action')->once()->with(ErrorReporter::CRON_HOOK, [ErrorReporter::class, 'report']);
+        Functions\expect('add_action')->once()->with('update_option_' . RequestLog::THRESHOLD_OPTION, [ErrorReporter::class, 'thresholdChanged'], 10, 2);
 
         (new SiteReportModule(new SiteTokenController()))->boot();
         $this->addToAssertionCount(1);

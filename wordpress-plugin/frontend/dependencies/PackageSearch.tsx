@@ -145,7 +145,8 @@ export function PackageSearch({ onInstall, disabled }: Readonly<Props>) {
                     />
                     {version && (() => {
                         const sel = versions.find(v => v.version === version);
-                        if (!sel || sel.php_compatible) return null;
+                        // `null` is a package that states no PHP requirement: nothing to warn about.
+                        if (sel?.php_compatible !== false) return null;
                         return (
                             <p style={{ margin: '6px 0 0', fontSize: 12, color: '#cc1818' }}>
                                 {/* translators: 1: a PHP version constraint, 2: the PHP version of this server. */ sprintf(__('This version requires PHP %1$s (your server: PHP %2$s)', 'loopress'), sel.php_constraint ?? '', window.loopressData?.phpVersion ?? '?')}
