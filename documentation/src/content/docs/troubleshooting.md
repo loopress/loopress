@@ -37,7 +37,7 @@ Without `--env`, a command targets the environment named `local`, or the only en
 Invalid site URL: <url>
 ```
 
-The `url` of the environment is not an absolute URL. Check it with `lps project config` (the URL is in your machine's config, never in `loopress.json`): it needs its scheme, for example `https://example.com`.
+The `url` of the environment is not an absolute URL. Check it with `lps project list` (the URL is in your machine's config, never in `loopress.json`) and replace it with `lps project config`: it needs its scheme, for example `https://example.com`.
 
 ## `Could not fetch existing projects from the API` / `No API environment id resolved` / `No API project id resolved`
 

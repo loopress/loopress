@@ -20,7 +20,7 @@ describe('idleHookWarnings', () => {
   it('warns when the file imports no Loopress attribute, with the line to add', () => {
     const warnings = idleHookWarnings('vat-notice', hook('', "#[Action('wp_footer')]"))
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toContain('hooks/vat-notice.php: #[Action] is not imported, so nothing in the file will run')
+    expect(warnings[0]).toContain('hooks/vat-notice.php: #[Action] is not imported, so nothing in the file will run for it')
     expect(warnings[0]).toContain(String.raw`use Loopress\Hooks\Attribute\Action;`)
   })
 
@@ -37,5 +37,18 @@ describe('idleHookWarnings', () => {
     ['', String.raw`#[\Loopress\Hooks\Attribute\Action('init')]`],
   ])('says nothing for %s %s', (use, attribute) => {
     expect(idleHookWarnings('a', hook(use, attribute))).toEqual([])
+  })
+
+  it.each(["// #[Action('init')]", "# #[Action('init')]", "/* #[Action('init')] */", "$doc = \"#[Action('init')]\";"])('says nothing for %s', (line) => {
+    expect(idleHookWarnings('a', hook('', line))).toEqual([])
+  })
+
+  it('checks the import of each attribute the file uses', () => {
+    const warnings = idleHookWarnings('a', hook(String.raw`use Loopress\Hooks\Attribute\Filter;`, "#[Action('init'), Filter('the_title')]"))
+    expect(warnings).toEqual([expect.stringContaining('#[Action] is not imported')])
+  })
+
+  it('reads a grouped import with a shorter prefix', () => {
+    expect(idleHookWarnings('a', hook(String.raw`use Loopress\{Hooks\Attribute\Action};`, "#[Action('init')]"))).toEqual([])
   })
 })

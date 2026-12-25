@@ -108,10 +108,10 @@ Post types defined in the CPT UI plugin are the one case neither path covers tod
 
 ## What this looks like in a real project
 
-The [ticket QR code recipe](https://github.com/loopress/cookbook/tree/master/qr-code-generation-wordpress-rest-api) in our demo repo uses the hook path: `hooks/ticket-post-type.php` defines the type, `api/ticket-qr/[ticket_id].php` is a [custom API route](/routes/routes/) that only answers for posts of that type, and CI pushes them in that order:
+The [ticket QR code recipe](https://github.com/loopress/cookbook/tree/master/qr-code-generation-wordpress-rest-api) in our demo repo takes a variant of the no-ACF path: instead of a hook, it declares the type as data, `cpt/ticket.json`, and its fields in `meta/ticket.json`. `api/ticket-qr/[ticket_id].php` is a [custom API route](/routes/routes/) that only answers for posts of that type, and CI pushes them in that order:
 
 ```bash
-lps composer push && lps hook push && lps route push
+lps composer push && lps cpt push && lps meta push && lps api push
 ```
 
 The type, the code that depends on it, and the order they deploy in are all in one diff. That's the point.

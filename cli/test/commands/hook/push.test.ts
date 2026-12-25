@@ -297,6 +297,16 @@ describe('hook push', () => {
       expect((await dry.cmd.run()).warnings).toEqual([idle])
     })
 
+    it('still warns about an idle hook file the site already holds', async () => {
+      const content = "<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {\n    #[Action('init')]\n    public function run(): void {}\n}\n"
+      writeFileSync(join(dir, 'hello.php'), content)
+      const {cmd, get, post} = make([dir])
+      get.mockResolvedValue([{content, filename: 'hello'}])
+
+      expect((await cmd.run()).warnings).toEqual([expect.stringContaining('#[Action] is not imported')])
+      expect(post).not.toHaveBeenCalled()
+    })
+
     it('sends expectedRevision end to end, computed from the remote listing read for the rollback snapshot (#234)', async () => {
       const remoteContent = '<?php\n\ndeclare(strict_types=1);\n\nfinal class OldHello {}\n'
       writeFileSync(join(dir, 'hello.php'), '<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {}\n')
