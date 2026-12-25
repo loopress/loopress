@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
 
 import {
@@ -32,6 +33,7 @@ describe('spec constants', () => {
       plural: 'post types',
       registeredEndpoint: 'loopress/v1/registered-post-types',
       registerFunction: 'register_post_type()',
+      reservedSlugs: CPT_SPEC.reservedSlugs,
       slugMaxLength: 20,
       termArgs: [],
       title: 'Post types',
@@ -50,6 +52,7 @@ describe('spec constants', () => {
       plural: 'taxonomies',
       registeredEndpoint: 'loopress/v1/registered-taxonomies',
       registerFunction: 'register_taxonomy()',
+      reservedSlugs: TAXONOMY_SPEC.reservedSlugs,
       slugMaxLength: 32,
       termArgs: ['default_term'],
       title: 'Taxonomies',
@@ -69,6 +72,7 @@ describe('spec constants', () => {
       plural: 'post meta',
       registeredEndpoint: 'loopress/v1/registered-post-meta',
       registerFunction: 'register_post_meta()',
+      reservedSlugs: [],
       slugMaxLength: 20,
       termArgs: [],
       title: 'Post meta',
@@ -88,6 +92,7 @@ describe('spec constants', () => {
       plural: 'roles',
       registeredEndpoint: 'loopress/v1/registered-roles',
       registerFunction: 'add_role()',
+      reservedSlugs: [],
       slugMaxLength: 50,
       termArgs: [],
       title: 'Roles',
@@ -108,6 +113,7 @@ describe('spec constants', () => {
       plural: 'patterns',
       registeredEndpoint: 'loopress/v1/registered-patterns',
       registerFunction: 'register_block_pattern()',
+      reservedSlugs: [],
       slugMaxLength: 100,
       termArgs: [],
       title: 'Patterns',
@@ -171,6 +177,25 @@ describe('declaredFileChecker messages', () => {
     expect(() => { check(CPT_SPEC, 'a_b-1.json', '{}'); }).not.toThrow()
     expect(() => { check(CPT_SPEC, '.json', '{}'); }).toThrow('not a valid post type slug')
     expect(() => { check(CPT_SPEC, 'a.b.json', '{}'); }).toThrow('not a valid post type slug')
+  })
+
+  it('reserved slugs', () => {
+    expect(() => { check(CPT_SPEC, 'page.json', '{}'); }).toThrow('the post type slug "page" is reserved by WordPress: rename the file')
+    expect(() => { check(CPT_SPEC, 'wp_book.json', '{}'); }).toThrow('reserved by WordPress')
+    expect(() => { check(CPT_SPEC, 'year.json', '{}'); }).not.toThrow()
+    expect(() => { check(TAXONOMY_SPEC, 'category.json', '{}'); }).toThrow('the taxonomy slug "category" is reserved by WordPress')
+    expect(() => { check(ROLE_SPEC, 'wp_x.json', '{"name":"X"}'); }).toThrow('reserved by WordPress')
+    expect(() => { check(ROLE_SPEC, 'editor.json', '{"grant":["x"]}'); }).not.toThrow()
+    expect(() => { check(META_SPEC, 'page.json', '{}'); }).not.toThrow()
+  })
+
+  it.each([
+    ['PostTypeService', CPT_SPEC],
+    ['TaxonomyService', TAXONOMY_SPEC],
+  ])('has the reserved slugs of the plugin\'s %s', (service, spec) => {
+    const php = readFileSync(new URL(`../../../wordpress-plugin/src/PostTypes/Service/${service}.php`, import.meta.url), 'utf8')
+    const list = /function reservedSlugs\(\): array\s*\{\s*return \[([^\]]*)\]/u.exec(php)?.[1] ?? ''
+    expect(spec.reservedSlugs).toEqual(list.matchAll(/'([^']+)'/gu).map(([, slug]) => slug).toArray())
   })
 
   it('array arguments', () => {
