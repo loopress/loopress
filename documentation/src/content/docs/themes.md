@@ -164,7 +164,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps theme add <slug>` | Add a theme to `loopress.json`, pinned to `"latest"` unless you pass `--version`. Local file only. |
 | `lps theme version pull` / `push` | The versions-only half: `pull` snapshots the installed themes into `loopress.json`, `push` installs the pins. `--force` and `--dry-run`. |
 | `lps theme version rollback` | Restore the installed versions from the last snapshot. |
-| `lps theme status` | Report version drift between the themes on WordPress and `loopress.json`. Exits non-zero on drift, so it can gate a CI job. |
+| `lps theme status` | Report version drift between the themes on WordPress and `loopress.json`. Exits non-zero on drift, so it can gate a CI job. With `--json`, the result lists what differs (`missing`, `wrongVersion`, `collisions` for a theme installed outside Loopress, `removed` for one dropped from `loopress.json`). |
 | `lps theme activate [slug]` | Activate a theme, see below. |
 | `lps theme style pull [path]` | Write the active theme's Global Styles to a `.json` file. `--dry-run` / `-d`. |
 | `lps theme style push [path]` | Upload the local Global Styles file. `--dry-run` / `-d`. |
