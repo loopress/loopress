@@ -156,6 +156,8 @@ describe('planEject, what it takes and leaves', () => {
       for (const name of ['b', 'c', 'a']) write(`wp/${folder}/${name}.php`, `<?php\nclass ${name.toUpperCase()} {}\n`)
     }
 
+    write('wp/lib/a/z.php', '<?php\nclass Z {}\n')
+
     const plan = await planEject(dir, {rootDir: 'wp'}, 'site')
 
     expect(plan.unsupported).toEqual([])
@@ -163,6 +165,7 @@ describe('planEject, what it takes and leaves', () => {
       'site.php',
       'bootstrap.php',
       'lib/a.php',
+      'lib/a/z.php',
       'lib/b.php',
       'lib/c.php',
       'lib/odd./a.php',
@@ -175,13 +178,13 @@ describe('planEject, what it takes and leaves', () => {
   })
 
   it('leaves a shared file with no opening tag as it is, and guards an empty one', async () => {
-    write('lib/plain.php', '<p>Hi</p>')
+    write('lib/plain.php', '<p>Hi</p>\n<p>Bye</p>')
     write('lib/empty.php', '<?php')
     write('lib/guarded.php', "<?php\ndefined('ABSPATH') || exit;\nclass G {}\n")
 
     const plan = await planEject(dir, {}, 'site')
 
-    expect(fileOf(plan, 'lib/plain.php')).toBe('<p>Hi</p>')
+    expect(fileOf(plan, 'lib/plain.php')).toBe('<p>Hi</p>\n<p>Bye</p>')
     expect(fileOf(plan, 'lib/empty.php')).toBe("<?php\n\ndefined('ABSPATH') || exit;\n")
     expect(fileOf(plan, 'lib/guarded.php')).toBe("<?php\ndefined('ABSPATH') || exit;\nclass G {}\n")
   })

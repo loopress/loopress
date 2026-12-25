@@ -27,6 +27,10 @@ describe('parseSelectionFlag', () => {
     expect(parseSelectionFlag(['acf,page', ' menu '], 'only', ['acf', 'page', 'menu'], fail)).toEqual(['acf', 'page', 'menu'])
   })
 
+  it('selects nothing without the flag', () => {
+    expect(parseSelectionFlag(undefined, 'only', ['acf'], fail)).toEqual([])
+  })
+
   it('rejects an unknown id', () => {
     expect(() => parseSelectionFlag(['nope'], 'skip', ['acf'], fail)).toThrow('Unknown resource "nope" in --skip')
   })
@@ -34,6 +38,10 @@ describe('parseSelectionFlag', () => {
 
 describe('selectResources', () => {
   const all = ['a', 'b', 'c'] as const
+
+  it('keeps everything without a flag', () => {
+    expect(selectResources(all)).toEqual(['a', 'b', 'c'])
+  })
 
   it('keeps the order of the full list, not of --only', () => {
     expect(selectResources(all, ['c', 'a'])).toEqual(['a', 'c'])

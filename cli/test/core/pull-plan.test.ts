@@ -167,11 +167,15 @@ describe('planPull', () => {
     const read = async () => NEW
     const files = ['new', 'same', 'edited'].map((path) => ({path, read, sha256: 'site'}))
 
-    expect(planPull(input({files, onDiskSha256: new Map([['edited', 'local'], ['same', 'site']])})).changes).toEqual([
+    const onDiskSha256 = new Map([['edited', 'local'], ['same', 'site']])
+    const known = planPull(input({files, onDiskSha256}))
+    const unknown = planPull(input({files: files.slice(0, 1)}))
+
+    expect(known.changes).toEqual([
       {path: 'new', read, status: 'create'},
       {path: 'edited', read, status: 'change'},
     ])
-    expect(planPull(input({files: files.slice(0, 1)})).changes).toEqual([{path: 'new', read, status: 'create'}])
+    expect(unknown.changes).toEqual([{path: 'new', read, status: 'create'}])
   })
 
   it('gives the recorded keys of the orphans only, with their scope', () => {

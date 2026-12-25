@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {readLastSeen, writeLastSeen} from '../../src/adapters/state/last-seen.js'
+import {type WpClient} from '../../src/adapters/wordpress/wp-client.js'
 import {type ResourceState} from '../../src/core/diff-state.js'
 import {commitLastSeen, type PendingSeen} from '../../src/core/pull-baseline.js'
 
@@ -42,7 +43,8 @@ describe('commitLastSeen()', () => {
       warnings.push(message)
     }
 
-    await commitLastSeen({envName: 'test', rootDir, siteUrl: 'https://acme.com', warn, wp: {} as never}, pending, join(rootDir, 'files', 'post_type'))
+    const wp: Partial<WpClient> = {}
+    await commitLastSeen({envName: 'test', rootDir, siteUrl: 'https://acme.com', warn, wp: wp as WpClient}, pending, join(rootDir, 'files', 'post_type'))
     const recorded = await readLastSeen(rootDir, resource, 'test')
     return recorded?.state && Object.fromEntries(recorded.state)
   }

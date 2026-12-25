@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import type {SiteContext} from '../../src/adapters/state/site-snapshots.js'
 import type {PullPlan} from '../../src/core/pull-plan.js'
+import type {CommandContext} from '../../src/ports/command-context.js'
 
 import {activateExclusions, isExcluded} from '../../src/adapters/files/exclude.js'
 import {readLocalConfig} from '../../src/adapters/files/loopress-config.js'
@@ -24,6 +25,7 @@ vi.mock('../../src/core/resource-state.js', () => ({
 type Exposed = {
   alreadyPlanned: boolean
   commitLastSeen(dir: string): Promise<void>
+  context: CommandContext
   localConfig: Record<string, unknown>
   log(message?: string): void
   logCiRefreshHint(envName: string): void
@@ -31,6 +33,7 @@ type Exposed = {
   plannedInFirstPass(file: string): boolean
   planOnly: boolean
   productionConfirmed: boolean
+  projectEnvironments: EnvironmentConfig[]
   projectId: string | undefined
   recordPullBaseline(resource: string, keys: Set<string>, scope: string, seenOnly?: Set<string>): void
   recordWrittenStateId(resource: string, id: string): void
@@ -82,6 +85,19 @@ describe('LoopressCommand', () => {
 
   it('works from the project root by default', () => {
     expect(make().rootDir).toBe('.')
+  })
+
+  it('knows no environment before init', () => {
+    expect(make().projectEnvironments).toEqual([])
+  })
+
+  it('prints what a function working on its context warns about', () => {
+    const cmd = make()
+    const {warn} = silenceLogs(cmd)
+
+    cmd.context.warn('look here')
+
+    expect(warn).toHaveBeenCalledWith('look here')
   })
 
   it('passes the warnings of the site snapshots on', () => {

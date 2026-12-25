@@ -57,7 +57,8 @@ describe('the apply of a pull', () => {
   let baselines: unknown[][]
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'lps-pull-apply-')))
+    const created = mkdtempSync(join(tmpdir(), 'lps-pull-apply-'))
+    root = realpathSync(created)
     dir = join(root, 'res')
     logs = []
     baselines = []
@@ -130,6 +131,23 @@ describe('the apply of a pull', () => {
   })
 
   describe('pullDirectory()', () => {
+    it.each([
+      [[], ['[dry-run] pull 1 item']],
+      [['gone'], ['[dry-run] pull 1 item', '[dry-run] Would remove 1 local file gone from the site: gone.json']],
+      [['gone', 'old'], ['[dry-run] pull 1 item', '[dry-run] Would remove 2 local files gone from the site: gone.json, old.json']],
+    ])('lists the orphans %j a dry run would remove, writing nothing', async (orphans, lines) => {
+      for (const name of orphans) write(`${name}.json`, 'mine')
+      commitAll()
+      await writeLastSeen(root, 'form', 'test', {keys: orphans})
+
+      const result = await pullDirectory(context({dryRun: true}), dir, [{name: 'a'}], options())
+
+      expect(result).toEqual({kept: [], orphans: orphans.map((name) => `${name}.json`)})
+      expect(logs).toEqual(lines)
+      expect(read('a.json')).toBeUndefined()
+      expect(baselines).toEqual([])
+    })
+
     it('writes each item, records the baseline, then says so', async () => {
       commitAll()
 
