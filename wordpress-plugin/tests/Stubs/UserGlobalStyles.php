@@ -16,6 +16,9 @@ final class UserGlobalStyles
     /** @var string[] stylesheets a post was created for */
     public static array $created = [];
 
+    /** How many times WP_Theme_JSON_Resolver dropped its cache. */
+    public static int $cacheCleaned = 0;
+
     public static function reset(): void
     {
         self::$posts   = [];

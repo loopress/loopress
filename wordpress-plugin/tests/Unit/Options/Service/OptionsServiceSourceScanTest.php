@@ -194,9 +194,9 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
         }
 
         $this->assertSame([
-            'logged_name'   => null,
             'compiled_name' => null,
             'hooked_name'   => 'wp-content/loopress',
+            'logged_name'   => null,
             'viewer_name'   => 'log-viewer',
         ], $guesses);
     }
@@ -559,10 +559,300 @@ class OptionsServiceSourceScanTest extends BrainMonkeyTestCase
         $this->assertNull($result[0]['pluginName']);
     }
 
+    // ── who owns what, case by case ──────────────────────────────────────────
+
+    /**
+     * @param array<string, string> $sources plugin slug => PHP code, or slug/file => PHP code
+     * @param list<string> $active slugs of the active plugins
+     * @param list<string> $names
+     * @return array<string, string|null> option name => guess
+     */
+    private function guesses(array $sources, array $active, array $names): array
+    {
+        foreach ($sources as $target => $code) {
+            [$slug, $file] = explode('/', $target, 2) + [1 => 'code.php'];
+            $this->scaffoldPlugin($slug, $file, "<?php\n{$code}\n");
+        }
+        Functions\when('get_option')->justReturn(array_map(
+            static fn(string $slug): string => str_contains($slug, '.') ? $slug : "{$slug}/{$slug}.php",
+            $active,
+        ));
+        Functions\when('get_file_data')->justReturn(['Name' => '']);
+        $this->wpdb->rows = array_fill_keys($names, 'yes');
+
+        $guesses = array_column($this->service->listOptionNames(), 'guess', 'name');
+
+        // The listing is sorted by name: back in the order the test wrote them.
+        return array_map(static fn(string $name): ?string => $guesses[$name], array_combine($names, $names));
+    }
+
+    public function test_a_prefix_is_learned_whatever_its_case(): void
+    {
+        $guesses = $this->guesses(
+            ['tienda' => "get_option('Zorg_a'); get_option('zorg_b'); get_option('ZORG_c');"],
+            ['tienda'],
+            ['Zorg_a', 'zorg_b', 'ZORG_c', 'wpdb_ZORG_orders', 'a_b_zorg_orders', 'zorg'],
+        );
+
+        $this->assertSame('tienda', $guesses['wpdb_ZORG_orders']);
+        $this->assertSame('tienda', $guesses['zorg']);
+        $this->assertNull($guesses['a_b_zorg_orders'], 'past the second segment the name is someone else\'s');
+    }
+
+    public function test_the_first_segment_wins_when_two_prefixes_are_learned(): void
+    {
+        $guesses = $this->guesses(
+            [
+                'tienda'  => "get_option('zorg_a'); get_option('zorg_b'); get_option('zorg_c');",
+                'reviews' => "get_option('abc_a'); get_option('abc_b'); get_option('abc_c');",
+            ],
+            ['tienda', 'reviews'],
+            ['zorg_a', 'zorg_b', 'zorg_c', 'abc_a', 'abc_b', 'abc_c', 'abc-zorg_x', 'zorg-abc_x'],
+        );
+
+        $this->assertSame('reviews', $guesses['abc-zorg_x']);
+        $this->assertSame('tienda', $guesses['zorg-abc_x']);
+    }
+
+    public function test_the_owner_of_a_prefix_is_the_plugin_holding_most_of_it_whatever_the_order(): void
+    {
+        $guesses = $this->guesses(
+            ['addon' => "get_option('zorg_a');", 'main' => "get_option('zorg_b'); get_option('zorg_c'); get_option('zorg_d');"],
+            ['addon', 'main'],
+            ['zorg_a', 'zorg_b', 'zorg_c', 'zorg_d', 'wpdb_zorg_x'],
+        );
+
+        $this->assertSame('addon', $guesses['zorg_a']);
+        $this->assertSame('main', $guesses['wpdb_zorg_x']);
+    }
+
+    public function test_a_prefix_core_uses_is_never_learned(): void
+    {
+        $code = '';
+        $mine = [];
+        foreach (['blog', 'user', 'wplang'] as $core) {
+            foreach (['x1', 'x2', 'x3'] as $suffix) {
+                $mine[] = "{$core}_{$suffix}";
+                $code  .= "get_option('{$core}_{$suffix}');";
+            }
+        }
+        $others  = ['blog_other', 'user_other', 'wplang_other'];
+        $guesses = $this->guesses(['tienda' => $code], ['tienda'], [...$mine, ...$others]);
+
+        foreach ($mine as $name) {
+            $this->assertSame('tienda', $guesses[$name], $name);
+        }
+        foreach ($others as $name) {
+            $this->assertNull($guesses[$name], $name);
+        }
+    }
+
+    public function test_names_that_only_fit_a_template_never_teach_a_prefix_however_many(): void
+    {
+        $fits    = ['sites_1', 'sites_2', 'sites_3', 'sites_4', 'sites_5'];
+        $guesses = $this->guesses(['fields' => "sprintf('sites_%d', \$id);"], ['fields'], [...$fits, 'sites_reviews']);
+
+        foreach ($fits as $name) {
+            $this->assertSame('fields', $guesses[$name], $name);
+        }
+        $this->assertNull($guesses['sites_reviews']);
+    }
+
+    /** @return array<string, array{array<string, string>, array<string, string|null>}> */
+    public static function contestedProvider(): array
+    {
+        return [
+            'three quarters is a clear owner' => [
+                ['one' => "get_option('zorg_a'); get_option('zorg_b'); get_option('zorg_c');", 'two' => "get_option('zorg_d');"],
+                ['zorg_a' => 'one', 'zorg_b' => 'one', 'zorg_c' => 'one', 'zorg_d' => 'two'],
+            ],
+            'two thirds is not' => [
+                ['one' => "get_option('zorg_a'); get_option('zorg_b');", 'two' => "get_option('zorg_c');"],
+                ['zorg_a' => null, 'zorg_b' => null, 'zorg_c' => null],
+            ],
+            'a three letter prefix, whatever its case' => [
+                ['one' => "get_option('abc_a');", 'two' => "get_option('ABC_b');"],
+                ['abc_a' => null, 'ABC_b' => null],
+            ],
+            'two letters are nobody\'s prefix' => [
+                ['one' => "get_option('fs_a');", 'two' => "get_option('fs_b');"],
+                ['fs_a' => 'one', 'fs_b' => 'two'],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, string> $sources
+     * @param array<string, string|null> $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('contestedProvider')]
+    public function test_a_prefix_split_between_plugins_is_left_unattributed(array $sources, array $expected): void
+    {
+        $this->assertSame($expected, $this->guesses($sources, array_keys($sources), array_keys($expected)));
+    }
+
+    // zorg-x and zorg-y are dropped as contested: the "zorg" prefix learned from the plugin's own
+    // options must not bring them back.
+    public function test_a_contested_name_is_not_resolved_by_a_learned_prefix(): void
+    {
+        $guesses = $this->guesses(
+            [
+                'zorg' => "get_option('zorg_a');",
+                'one'  => "get_option('zorg-x');",
+                'two'  => "get_option('zorg-y');",
+            ],
+            ['zorg', 'one', 'two'],
+            ['zorg_a', 'zorg_b', 'zorg_c', 'zorg_d', 'zorg_e', 'zorg_f', 'zorg_g', 'zorg-x', 'zorg-y', 'zorg-z'],
+        );
+
+        $this->assertSame('zorg', $guesses['zorg-z'], 'the prefix is learned');
+        $this->assertNull($guesses['zorg-x']);
+        $this->assertNull($guesses['zorg-y']);
+    }
+
+    public function test_a_folder_prefix_without_evidence_leaves_the_name_to_the_plugin_that_holds_it(): void
+    {
+        $guesses = $this->guesses(
+            [
+                'easy-digital-downloads' => "get_option('edd_settings');",
+                'lightbox-tool'          => "get_option('easy_box_date');",
+                'crate'                  => "\$k = 'crate_item_' . \$slug;",
+            ],
+            ['easy-digital-downloads', 'lightbox-tool', 'crate'],
+            ['a_first_unrelated', 'easy_box_date', 'crate_item_blue', 'crate_other'],
+        );
+
+        $this->assertSame([
+            'a_first_unrelated' => null,
+            'easy_box_date'     => 'lightbox-tool',
+            'crate_item_blue'   => 'crate',
+            'crate_other'       => 'crate', // the template of its group is evidence enough
+        ], $guesses);
+    }
+
+    public function test_the_scan_reads_every_file_of_every_plugin(): void
+    {
+        $guesses = $this->guesses(
+            [
+                'tool/a.php'      => "get_option('zeta_one'); \$a = 'alpha_' . \$x; \$b = 'gamma_' . \$x;",
+                'tool/inc/b.php'  => "get_option('beta_two'); \$c = \"delta_{\$x}_end\"; \$d = \"kappa_{\$x}_end\";",
+                'tool/notes.txt'  => "get_option('omega_three');",
+            ],
+            ['hello.php', 'deleted-plugin', 'tool'],
+            ['zeta_one', 'beta_two', 'alpha_1', 'gamma_1', 'delta_1_end', 'kappa_1_end', 'omega_three', 'deleted_plugin_x'],
+        );
+
+        $this->assertSame([
+            'zeta_one'         => 'tool',
+            'beta_two'         => 'tool',
+            'alpha_1'          => 'tool',
+            'gamma_1'          => 'tool',
+            'delta_1_end'      => 'tool',
+            'kappa_1_end'      => 'tool',
+            'omega_three'      => null, // only PHP is code
+            'deleted_plugin_x' => 'deleted-plugin', // its folder is gone, its name is all there is
+        ], $guesses);
+    }
+
+    public function test_a_name_holding_a_quote_is_found_as_written(): void
+    {
+        $guesses = $this->guesses(['tool' => "get_option(\"it's_here\");"], ['tool'], ["it's_here", "it's_not", '_']);
+
+        $this->assertSame(["it's_here" => 'tool', "it's_not" => null, '_' => null], $guesses);
+    }
+
+    // [code, option name, whether the template fits it]
+    /** @return array<string, array{string, string, bool}> */
+    public static function templateProvider(): array
+    {
+        return [
+            'concatenation, 5 characters is enough' => ["\$k = 'shop_' . \$x;", 'shop_blue', true],
+            'sprintf, 5 characters is enough'       => ["sprintf('shop_%s', \$x);", 'shop_blue', true],
+            'concatenation, 4 are not'              => ["\$k = 'sho_' . \$x;", 'sho_blue', false],
+            'a dot is a dot, concatenated'          => ["\$k = 'fast.cache_' . \$x;", 'fastXcache_blue', false],
+            'a dot is a dot, formatted'             => ["sprintf('fast.cache_%s', \$x);", 'fastXcache_blue', false],
+            'an object ID is a number'              => ['$k = "entry_{$post->ID}";', 'entry_blue', false],
+            'an object ID fits a number'            => ['$k = "entry_{$post->ID}";', 'entry_12', true],
+            'a name that only starts like an ID'    => ['$k = "entry_$id_slug";', 'entry_blue', true],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('templateProvider')]
+    public function test_which_names_a_template_fits(string $code, string $name, bool $fits): void
+    {
+        $this->assertSame([$name => $fits ? 'tool' : null], $this->guesses(['tool' => $code], ['tool'], [$name]));
+    }
+
+    public function test_a_folder_name_is_a_prefix_only_up_to_its_separator(): void
+    {
+        $guesses = $this->guesses([], ['shop-tool'], ['shoppers', 'shop_blue']);
+
+        $this->assertSame(['shoppers' => null, 'shop_blue' => 'shop-tool'], $guesses);
+    }
+
+    public function test_every_guessed_plugin_gets_its_own_name(): void
+    {
+        $this->scaffoldPlugin('one', 'one.php', "<?php\n");
+        $this->scaffoldPlugin('two', 'two.php', "<?php\n");
+        Functions\when('get_option')->justReturn(['one/one.php', 'two/two.php']);
+        Functions\when('get_file_data')->alias(static fn(string $file): array => ['Name' => 'Plugin ' . basename($file, '.php')]);
+        $this->wpdb->rows = ['one_a' => 'yes', 'one_b' => 'yes', 'two_a' => 'yes'];
+        // Their own code names them, so the folder guess stands.
+        file_put_contents(WP_PLUGIN_DIR . '/one/one.php', "get_option('one_a');", FILE_APPEND);
+        file_put_contents(WP_PLUGIN_DIR . '/two/two.php', "get_option('two_a');", FILE_APPEND);
+
+        $this->assertSame(
+            ['one_a' => 'Plugin one', 'one_b' => 'Plugin one', 'two_a' => 'Plugin two'],
+            array_column($this->service->listOptionNames(), 'pluginName', 'name'),
+        );
+    }
+
+    // Only wp-content/loopress/ is the site's own code pushed by Loopress, and its tests/ or
+    // node_modules/ hold no option of the site.
+    public function test_only_the_pushed_code_of_wp_content_is_scanned(): void
+    {
+        if (!defined('WP_CONTENT_DIR')) {
+            define('WP_CONTENT_DIR', $this->tmpDir);
+        }
+        $loopress = WP_CONTENT_DIR . '/loopress';
+        $created  = !is_dir($loopress);
+        $files    = [
+            WP_CONTENT_DIR . '/scan-stray.php'           => 'stray_name',
+            $loopress . '/hooks/scan-mine.php'           => 'pushed_name',
+            $loopress . '/node_modules/x/scan-dep.php'   => 'dependency_name',
+            $loopress . '/tests/scan-fixture.php'        => 'fixture_name',
+        ];
+        foreach ($files as $file => $name) {
+            if (!is_dir(dirname($file))) {
+                mkdir(dirname($file), 0755, true);
+            }
+            file_put_contents($file, "<?php\nget_option( '{$name}' );\n");
+        }
+
+        try {
+            // An inactive plugin naming the same option does not stand against the site's own code.
+            $guesses = $this->guesses(['old-copy' => "get_option('pushed_name');"], [], array_values($files));
+        } finally {
+            array_map(unlink(...), array_keys($files));
+            if ($created) {
+                $this->rrmdir($loopress);
+            }
+        }
+
+        $this->assertSame([
+            'stray_name'      => null,
+            'pushed_name'     => 'wp-content/loopress',
+            'dependency_name' => null,
+            'fixture_name'    => null,
+        ], $guesses);
+    }
+
     private function scaffoldPlugin(string $slug, string $relativeFile, string $content): void
     {
         $path = WP_PLUGIN_DIR . '/' . $slug . '/' . $relativeFile;
-        mkdir(dirname($path), 0755, true);
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0755, true);
+        }
         file_put_contents($path, $content);
     }
 

@@ -590,4 +590,151 @@ class OptionsServiceTest extends BrainMonkeyTestCase
         $this->service->deleteOption('my_option');
         $this->addToAssertionCount(1);
     }
+
+    // ── what the caller reads ────────────────────────────────────────────────
+
+    public function test_list_option_names_keeps_a_name_that_only_looks_like_a_transient(): void
+    {
+        Functions\when('get_option')->justReturn([]);
+        $this->wpdb->rows = [
+            'z_last'                 => 'yes',
+            'my_transient_settings'  => 'yes',
+            'xtransient_count'       => 'yes',
+            '_transient_timeout_job' => 'no',
+        ];
+
+        $this->assertSame(
+            ['my_transient_settings', 'xtransient_count', 'z_last'],
+            array_column($this->service->listOptionNames(), 'name'),
+        );
+    }
+
+    public function test_get_option_reads_the_trimmed_name_wordpress_would_read(): void
+    {
+        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback = false): mixed => ['blogname' => 'Acme'][$name] ?? $fallback);
+        $this->wpdb->rows = ['blogname' => 'yes'];
+
+        $option = $this->service->getOption(' blogname ');
+
+        $this->assertNotNull($option);
+        $this->assertSame(['name' => 'blogname', 'value' => 'Acme', 'autoload' => 'yes'], array_diff_key($option, ['revision' => true]));
+    }
+
+    public function test_a_padded_name_cannot_delete_a_protected_option(): void
+    {
+        /** @var \ArrayObject<int, string> $deleted */
+        $deleted = new \ArrayObject();
+        Functions\when('delete_option')->alias(static function (string $name) use ($deleted): bool {
+            $deleted->append($name);
+            return true;
+        });
+
+        foreach (['wp_user_roles ', ' siteurl'] as $name) {
+            try {
+                $this->service->deleteOption($name);
+                $this->fail("Expected delete of \"{$name}\" to be refused");
+            } catch (ProtectedOptionException) {
+                $this->assertCount(0, $deleted);
+            }
+        }
+
+        $this->service->deleteOption(' my_option ');
+        $this->assertSame(['my_option'], $deleted->getArrayCopy());
+    }
+
+    /** @return array<string, array{callable(OptionsService): mixed, string}> */
+    public static function refusalProvider(): array
+    {
+        return [
+            'secret name' => [
+                static fn(OptionsService $service): mixed => $service->getOption('stripe_secret'),
+                '"stripe_secret" looks like a stored secret and is not readable through the option resource. '
+                . 'Allow it explicitly with the loopress_option_readable filter if that is wrong.',
+            ],
+            'credential value' => [
+                static fn(OptionsService $service): mixed => $service->getOption('my_settings'),
+                '"my_settings" holds what looks like a credential (aws-access-token) in its value and is not readable through the option resource. '
+                . 'Allow it explicitly with the loopress_option_readable filter if that is wrong.',
+            ],
+            'protected write' => [
+                static fn(OptionsService $service): mixed => $service->updateOption('siteurl', 'x', null),
+                '"siteurl" is a protected option and cannot be written through the option resource. '
+                . 'Allow it explicitly with the loopress_option_writable filter if you need to.',
+            ],
+        ];
+    }
+
+    /** @param callable(OptionsService): mixed $call */
+    #[\PHPUnit\Framework\Attributes\DataProvider('refusalProvider')]
+    public function test_a_refusal_says_why_and_which_filter_allows_it(callable $call, string $message): void
+    {
+        Functions\when('get_option')->justReturn('AKIAABCDEFGHIJKLMNOP');
+        $this->wpdb->rows = ['my_settings' => 'yes'];
+
+        try {
+            $call($this->service);
+            $this->fail('Expected a refusal');
+        } catch (ProtectedOptionException $e) {
+            $this->assertSame($message, html_entity_decode($e->getMessage(), ENT_QUOTES));
+        }
+    }
+
+    public function test_a_stale_revision_says_what_the_option_holds_now(): void
+    {
+        Functions\when('get_option')->justReturn('changed');
+        $this->wpdb->rows = ['my_option' => 'yes'];
+        $current = $this->service->getOption('my_option');
+        $this->assertNotNull($current);
+
+        $this->assertSame(
+            "\"my_option\" changed on WordPress since it was last read (expected revision \"old\", but its revision is now \"{$current['revision']}\"). Re-read the option and try again.",
+            $this->staleMessage(),
+        );
+
+        Functions\when('get_option')->alias(static fn(string $name, mixed $fallback = false): mixed => $fallback);
+        $this->assertSame(
+            '"my_option" changed on WordPress since it was last read (expected revision "old", but it no longer exists). Re-read the option and try again.',
+            $this->staleMessage(),
+        );
+    }
+
+    public function test_an_object_nested_in_an_array_is_refused_too(): void
+    {
+        Functions\when('get_option')->justReturn(['ok' => 1, 'deep' => ['x' => new \stdClass()]]);
+        $this->wpdb->rows = ['legacy_option' => 'yes'];
+
+        $this->expectException(UnsupportedOptionValueException::class);
+        $this->service->getOption('legacy_option');
+    }
+
+    // The search stops at 32 levels, so a self-referencing object cannot loop.
+    public function test_a_credential_is_found_down_to_the_depth_cap(): void
+    {
+        $nest = static function (int $levels): mixed {
+            $value = 'AKIAABCDEFGHIJKLMNOP';
+            for ($i = 0; $i < $levels; ++$i) {
+                $value = ['n' => $value];
+            }
+            return $value;
+        };
+        $this->wpdb->rows = ['my_settings' => 'yes'];
+
+        Functions\when('get_option')->justReturn($nest(33));
+        $this->assertNotNull($this->service->getOption('my_settings'));
+
+        Functions\when('get_option')->justReturn($nest(32));
+        $this->expectException(ProtectedOptionException::class);
+        $this->service->getOption('my_settings');
+    }
+
+    private function staleMessage(): string
+    {
+        try {
+            $this->service->updateOption('my_option', 'mine', null, 'old');
+        } catch (StaleRevisionException $e) {
+            return $e->getMessage();
+        }
+
+        $this->fail('Expected a StaleRevisionException.');
+    }
 }

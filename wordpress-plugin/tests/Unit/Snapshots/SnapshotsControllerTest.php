@@ -115,4 +115,42 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
 
         return $request;
     }
+
+    public function test_answers_with_what_the_store_holds(): void
+    {
+        $snapshot = ['id' => 9, 'resource' => 'acf', 'createdAt' => 'now', 'before' => ['a' => 1], 'after' => [], 'payload' => null];
+        $summary  = ['id' => 9, 'resource' => 'acf', 'createdAt' => 'now'];
+        $this->store->method('find')->with(9)->willReturn($snapshot);
+        $this->store->method('list')->with(null)->willReturn([$summary]);
+        $this->store->method('clear')->willReturn(2);
+
+        $shown = $this->controller->show(RestRequest::with(['id' => '9']));
+        $this->assertSame([200, $snapshot], [$shown->status, $shown->data]);
+
+        $listed = $this->controller->list(RestRequest::with([]));
+        $this->assertSame([200, ['snapshots' => [$summary]]], [$listed->status, $listed->data]);
+
+        $this->assertSame(200, $this->controller->clear(RestRequest::with([]))->status);
+    }
+
+    public function test_a_payload_is_stored_with_the_states_and_must_be_an_object(): void
+    {
+        $this->store->expects($this->once())->method('add')->with('acf', [], [], ['css' => 'x'])->willReturn(['id' => 1, 'resource' => 'acf', 'createdAt' => 'now']);
+
+        $this->assertSame(201, $this->controller->store($this->request(['resource' => 'acf', 'before' => [], 'after' => [], 'payload' => ['css' => 'x']]))->status);
+
+        $refused = $this->controller->store($this->request(['resource' => 'acf', 'before' => [], 'after' => [], 'payload' => 'text']));
+        $this->assertSame(400, $refused->status);
+        $this->assertSame(['error' => 'before and after (objects) are required, payload must be an object'], $refused->data);
+    }
+
+    public function test_a_held_lock_tells_the_caller_to_retry(): void
+    {
+        $this->wpdb->lockResult = '0';
+
+        $response = $this->controller->clear(RestRequest::with([]));
+
+        $this->assertSame(503, $response->status);
+        $this->assertSame(['error' => 'Another snapshot is still being written on this site. Try again in a moment.'], $response->data);
+    }
 }

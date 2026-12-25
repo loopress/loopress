@@ -12,6 +12,9 @@ use Loopress\Tests\Stubs\FakeLockWpdb;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WP_Post;
 
 class PagesControllerTest extends BrainMonkeyTestCase
@@ -30,6 +33,9 @@ class PagesControllerTest extends BrainMonkeyTestCase
     /** @var array<int, array{fn: string, postarr: array<string, mixed>}> */
     private array $writes = [];
     private FakeLockWpdb $wpdb;
+
+    /** @var list<array<mixed>> what each get_posts() asked for, in order */
+    private array $queries = [];
 
     /** @var int[] nav_menu_item ids that link to a page */
     private array $menuItems = [];
@@ -136,6 +142,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
      */
     private function queryPages(array $args): array
     {
+        $this->queries[] = $args;
         if (($args['post_type'] ?? '') === 'nav_menu_item') {
             return $this->menuItems;
         }
@@ -307,15 +314,15 @@ class PagesControllerTest extends BrainMonkeyTestCase
     }
 
     /** @param array<string, string> $templates */
-    private static function theme(array $templates, string $directory = '/nonexistent'): object
+    private static function theme(array $templates, string $directory = '/nonexistent', bool $exists = true): object
     {
-        return new readonly class($templates, $directory) {
+        return new readonly class($templates, $directory, $exists) {
             /** @param array<string, string> $templates */
-            public function __construct(private array $templates, private string $directory) {}
+            public function __construct(private array $templates, private string $directory, private bool $exists) {}
 
             public function exists(): bool
             {
-                return true;
+                return $this->exists;
             }
 
             /** @return array<string, string> */
@@ -522,8 +529,9 @@ class PagesControllerTest extends BrainMonkeyTestCase
         $this->pages[1] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
         $this->pages[2] = ['name' => 'contact', 'status' => 'publish', 'managed' => false, 'html' => ''];
 
-        $data = $this->controller->list_pages()->get_data();
+        $response = $this->controller->list_pages();
 
+        $this->assertSame(200, $response->status);
         $this->assertSame([[
             'slug'      => 'about',
             'title'     => 'Title',
@@ -533,7 +541,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
             'fullWidth' => false,
             'hideTitle' => false,
             'template'  => '',
-        ],], $data);
+        ],], $response->get_data());
     }
 
     private function rmRequest(string $slug): \WP_REST_Request
@@ -589,7 +597,10 @@ class PagesControllerTest extends BrainMonkeyTestCase
         $this->menuItems = [31, 32];
         $this->pages[5]  = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
 
-        $references = self::at($this->controller->get_page($this->rmRequest('about'))->get_data(), 'references');
+        $response   = $this->controller->get_page($this->rmRequest('about'));
+        $references = self::at($response->get_data(), 'references');
+
+        $this->assertSame(200, $response->status);
 
         $this->assertIsArray($references);
         $this->assertCount(3, $references);
@@ -632,5 +643,192 @@ class PagesControllerTest extends BrainMonkeyTestCase
 
         $this->assertSame(1, preg_match("#{$pattern}#u", 'about-us'));
         $this->assertSame(0, preg_match("#{$pattern}#u", "about-us\n"));
+    }
+
+    // ── which pages a push finds ─────────────────────────────────────────────
+
+    // Every page of the site, whatever its status but the trash: a page missed here is created twice.
+    public function test_a_push_looks_for_the_page_by_slug_in_every_status_and_in_the_trash(): void
+    {
+        $this->put('about');
+
+        $this->assertSame([
+            [
+                'post_type'   => 'page',
+                'post_status' => 'trash',
+                'numberposts' => 1,
+                'fields'      => 'ids',
+                'meta_query'  => [
+                    ['key' => '_wp_desired_post_slug', 'value' => 'about'],
+                    ['key' => ManagedPage::MARKER_META, 'value' => '1'],
+                ],
+            ],
+            ['post_type' => 'page', 'post_status' => 'any', 'name' => 'about', 'numberposts' => 1, 'fields' => 'ids'],
+            [
+                'post_type'   => 'page',
+                'post_status' => 'any',
+                'numberposts' => -1,
+                'fields'      => 'ids',
+                'orderby'     => 'name',
+                'order'       => 'ASC',
+                'meta_key'    => ManagedPage::MARKER_META,
+                'meta_value'  => '1',
+            ],
+        ], $this->queries);
+    }
+
+    public function test_the_references_of_a_page_count_every_menu_item_that_links_to_it(): void
+    {
+        $options = [];
+        $this->withReadingOptions($options);
+        $this->pages[5] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => ''];
+
+        $this->controller->get_page($this->rmRequest('about'));
+
+        $this->assertContains([
+            'post_type'   => 'nav_menu_item',
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'fields'      => 'ids',
+            'meta_query'  => [
+                ['key' => '_menu_item_object_id', 'value' => '5'],
+                ['key' => '_menu_item_type', 'value' => 'post_type'],
+            ],
+        ], $this->queries);
+    }
+
+    public function test_the_page_kept_from_an_older_front_page_setting_is_not_the_front_page(): void
+    {
+        // WordPress keeps page_on_front when the site goes back to showing its latest posts.
+        $options = ['show_on_front' => 'posts', 'page_on_front' => 5];
+        $this->withReadingOptions($options);
+        $this->pages[5] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => ''];
+
+        $this->assertSame([], self::at($this->controller->get_page($this->rmRequest('about'))->get_data(), 'references'));
+    }
+
+    public function test_the_slug_is_checked_as_a_published_top_level_page_next_to_the_page_itself(): void
+    {
+        $asked = [];
+        Functions\when('wp_unique_post_slug')->alias(static function (string $slug, int $id, string $status, string $type, int $parentId) use (&$asked): string {
+            $asked[] = [$slug, $id, $status, $type, $parentId];
+            return $slug;
+        });
+        $this->pages[7] = ['name' => 'contact', 'status' => 'draft', 'managed' => true, 'html' => ''];
+
+        $this->put('about');
+        $this->put('contact');
+
+        $this->assertSame([['about', 0, 'publish', 'page', 0], ['contact', 7, 'publish', 'page', 0]], $asked);
+    }
+
+    // ── limits ───────────────────────────────────────────────────────────────
+
+    public function test_accepts_a_page_of_exactly_both_limits(): void
+    {
+        for ($i = 1; $i <= 15; $i++) {
+            $this->pages[$i] = ['name' => "p{$i}", 'status' => 'publish', 'managed' => true, 'html' => str_repeat('a', 512 * 1024)];
+        }
+
+        $this->assertSame(201, $this->put('about', str_repeat('a', 512 * 1024))->status);
+    }
+
+    public function test_a_permalink_wordpress_cannot_build_is_an_empty_link(): void
+    {
+        Functions\when('get_permalink')->justReturn(false);
+
+        $this->assertSame('', self::at($this->put('about')->get_data(), 'link'));
+    }
+
+    // ── removing without a trash ─────────────────────────────────────────────
+
+    /** @return array<string, array{int, int, list<string>}> days kept, status, trash calls */
+    public static function trashSettings(): array
+    {
+        return [
+            'no trash: WordPress would delete for good' => [0, 409, []],
+            'a trash emptied every day'                 => [1, 200, ['trash:5']],
+        ];
+    }
+
+    /** @param list<string> $calls */
+    #[DataProvider('trashSettings')]
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_rm_only_runs_when_the_page_can_be_restored(int $days, int $status, array $calls): void
+    {
+        define('EMPTY_TRASH_DAYS', $days);
+        $options = [];
+        $this->withReadingOptions($options);
+        $this->pages[5] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+
+        $response = $this->controller->trash_page($this->rmRequest('about'));
+
+        $this->assertSame($status, $response->status);
+        $this->assertSame($calls, $this->trashCalls);
+    }
+
+    // ── the template of the active theme ─────────────────────────────────────
+
+    public function test_a_new_page_asks_the_theme_for_its_templates_without_a_post(): void
+    {
+        // As WordPress does: a post it cannot load is offered no template.
+        $theme = new class() {
+            /** @return array<string, string> */
+            public function get_page_templates(mixed $post = null, string $type = 'page'): array
+            {
+                return $post instanceof WP_Post ? [] : ['landing' => 'Landing'];
+            }
+        };
+        Functions\when('wp_get_theme')->justReturn($theme);
+
+        $this->assertSame(201, $this->put('about', template: 'landing')->status);
+    }
+
+    public function test_the_size_is_refused_before_the_template_is_looked_at(): void
+    {
+        for ($i = 1; $i <= 16; $i++) {
+            $this->pages[$i] = ['name' => "p{$i}", 'status' => 'publish', 'managed' => true, 'html' => str_repeat('a', 512 * 1024)];
+        }
+        Functions\expect('wp_get_theme')->never();
+
+        $this->assertSame(413, $this->put('about', 'x', template: 'landing')->status);
+    }
+
+    /** @return array<string, array{string, string, bool, bool}> template, file in the child, child exists, named */
+    public static function templatesOfTheInactiveChild(): array
+    {
+        return [
+            'the child has it'                      => ['landing', 'templates/landing.html', true, true],
+            'under a name with a capital'           => ['Landing', 'templates/Landing.html', true, true],
+            'the child has another one'             => ['landing', 'templates/other.html', true, false],
+            'no child theme'                        => ['landing', 'templates/landing.html', false, false],
+            'a path out of the templates folder'    => ['../landing', 'landing.html', true, false],
+            'a name that no template file can have' => ['landing.old', 'templates/landing.old.html', true, false],
+        ];
+    }
+
+    #[DataProvider('templatesOfTheInactiveChild')]
+    public function test_names_the_inactive_child_only_when_it_has_the_template(string $template, string $file, bool $exists, bool $named): void
+    {
+        $directory = sys_get_temp_dir() . '/lps-child-' . uniqid();
+        mkdir($directory . '/templates', 0777, true);
+        file_put_contents("{$directory}/{$file}", '<!-- wp:post-content /-->');
+        Functions\when('get_stylesheet')->justReturn('twentytwentyfive');
+        $asked = [];
+        Functions\when('wp_get_theme')->alias(static function (string $stylesheet = '') use (&$asked, $directory, $exists): object {
+            $asked[$stylesheet] = true;
+
+            return $stylesheet === '' ? self::theme(['blank' => 'Blank', 'wide' => 'Wide']) : self::theme([], $directory, $exists);
+        });
+
+        $error = self::stringAt($this->put('about', 'x', template: $template)->get_data(), 'error');
+
+        unlink("{$directory}/{$file}");
+        rmdir($directory . '/templates');
+        rmdir($directory);
+        $this->assertArrayHasKey('twentytwentyfive-loopress', $asked);
+        $this->assertStringStartsWith("Page template \"{$template}\" is not offered by the active theme. Available templates: blank, wide.", $error);
+        $this->assertSame($named, str_contains($error, 'It exists in the inactive Loopress child theme "twentytwentyfive-loopress"'));
     }
 }

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Loopress\Tests\Unit\Pages\RestApi;
 
 use Loopress\Tests\Stubs\RestRequest;
+use Loopress\Tests\Stubs\UserGlobalStyles;
 use Brain\Monkey\Functions;
 use Loopress\Pages\RestApi\ChildThemeController;
+use Loopress\Shared\OpcacheInvalidator;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Filesystem\Filesystem;
 use Loopress\Tests\Unit\DigsIntoArrays;
 
@@ -171,7 +174,7 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
             ->put_child_theme(RestRequest::with(['templates' => [['slug' => 'single', 'html' => 'after']], 'parts' => []]));
 
         $this->assertSame(500, $response->status);
-        $this->assertStringContainsString('disk full', self::stringAt($response->get_data(), 'error'));
+        $this->assertSame('Failed to write the child theme twentytwentyfive-loopress: disk full', self::at($response->get_data(), 'error'));
         $this->assertSame('before', $this->child('templates/single.html'));
     }
 
@@ -273,8 +276,10 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
 
     public function test_describes_a_child_that_does_not_exist_yet(): void
     {
-        $data = $this->controller()->get_child_theme()->get_data();
+        $response = $this->controller()->get_child_theme();
+        $data     = $response->get_data();
 
+        $this->assertSame(200, $response->status);
         $this->assertFalse(self::at($data, 'exists'));
         $this->assertSame([], self::at($data, 'templates'));
         $this->assertSame([], self::at($data, 'parts'));
@@ -300,5 +305,203 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
         foreach (['Single', 'my page', '../single', 'single.html', '', "single\n"] as $slug) {
             $this->assertSame(0, preg_match("/{$pattern}/", $slug), $slug);
         }
+    }
+
+    /** @return array<string, array{bool, string, string}> block theme, stylesheet, start of the error */
+    public static function themesWithoutAChild(): array
+    {
+        return [
+            'a classic theme'     => [false, 'twentytwentyfive', 'not a block theme'],
+            'another child theme' => [true, 'my-child', 'no grandchild themes'],
+        ];
+    }
+
+    #[DataProvider('themesWithoutAChild')]
+    public function test_reading_the_child_theme_is_refused_like_writing_it(bool $blockTheme, string $stylesheet, string $error): void
+    {
+        $this->blockTheme = $blockTheme;
+        $this->stylesheet = $stylesheet;
+
+        $response = $this->controller()->get_child_theme();
+
+        $this->assertSame(409, $response->status);
+        $this->assertStringContainsString($error, self::stringAt($response->get_data(), 'error'));
+    }
+
+    public function test_the_size_limits_count_every_file_and_accept_exactly_the_limit(): void
+    {
+        $limits = ['loopress_max_file_bytes' => 5, 'loopress_max_files_total_bytes' => 8];
+        Functions\when('apply_filters')->alias(static function (string $hook, mixed $value) use (&$limits): mixed {
+            return $limits[$hook] ?? $value;
+        });
+        $templates = [['slug' => 'single', 'html' => '12345'], ['slug' => 'archive', 'html' => '678']];
+
+        $this->assertSame(200, $this->put($templates)->status);
+
+        $limits['loopress_max_files_total_bytes'] = 7;
+        $response = $this->put($templates);
+
+        $this->assertSame(413, $response->status);
+        $this->assertSame(
+            'The child theme files total 8 bytes, over the 7 byte limit. Raise the loopress_max_files_total_bytes filter.',
+            self::at($response->get_data(), 'error'),
+        );
+    }
+
+    // Read by WordPress, the CLI's diff and people: the exact files matter, not only their values.
+    public function test_generates_theme_json_and_the_manifest(): void
+    {
+        $this->put(
+            [['slug' => 'single', 'html' => 'a'], ['slug' => 'bare', 'html' => 'b', 'title' => 'Bare', 'postTypes' => ['page']]],
+            [],
+        );
+
+        $this->assertSame(<<<'JSON'
+            {
+                "$schema": "https://schemas.wp.org/trunk/theme.json",
+                "version": 3,
+                "customTemplates": [
+                    {
+                        "name": "page-no-title",
+                        "title": "Page No Title"
+                    },
+                    {
+                        "name": "bare",
+                        "title": "Bare",
+                        "postTypes": [
+                            "page"
+                        ]
+                    }
+                ],
+                "templateParts": [
+                    {
+                        "name": "header",
+                        "title": "Header",
+                        "area": "header"
+                    },
+                    {
+                        "name": "footer-newsletter",
+                        "area": "footer"
+                    }
+                ]
+            }
+
+            JSON, $this->child('theme.json'));
+        $this->assertSame(<<<'JSON'
+            {
+                "templates": {
+                    "single": [],
+                    "bare": {
+                        "title": "Bare",
+                        "postTypes": [
+                            "page"
+                        ]
+                    }
+                },
+                "parts": {}
+            }
+
+            JSON, $this->child(ChildThemeController::MANIFEST));
+
+        $this->put([], [['slug' => 'header', 'html' => 'h', 'area' => 'header']]);
+
+        $this->assertSame(
+            ['templates' => [], 'parts' => ['header' => ['area' => 'header']]],
+            json_decode($this->child(ChildThemeController::MANIFEST), true),
+        );
+        $this->assertStringContainsString('"templates": {}', $this->child(ChildThemeController::MANIFEST));
+    }
+
+    public function test_reports_the_hash_of_every_asset(): void
+    {
+        $response = $this->put([], [], ['assets' => [
+            ['path' => 'assets/b.png', 'content' => base64_encode('bbb')],
+            ['path' => 'assets/a.woff2', 'content' => base64_encode('aaa')],
+        ],]);
+
+        $assets = self::at($response->get_data(), 'assets');
+        $this->assertInstanceOf(\stdClass::class, $assets);
+        $this->assertSame(['assets/a.woff2' => hash('sha256', 'aaa'), 'assets/b.png' => hash('sha256', 'bbb')], get_object_vars($assets));
+        // An empty JSON object, not an empty list, or the CLI refuses the answer.
+        $this->assertInstanceOf(\stdClass::class, self::at($this->put([])->get_data(), 'assets'));
+    }
+
+    public function test_lists_the_unknown_blocks_whatever_their_place(): void
+    {
+        $response = $this->put([], [], ['blocks' => [
+            ['name' => 'core/button', 'css' => '.a{}'],
+            ['name' => 'core/unheard-of', 'css' => '.b{}'],
+        ],]);
+
+        $this->assertSame(['core/unheard-of'], self::at($response->get_data(), 'unknownBlocks'));
+    }
+
+    // False tells the CLI to push again even when no project file changed.
+    public function test_says_when_the_generated_files_no_longer_match_the_parent_theme(): void
+    {
+        $response = $this->put(
+            [['slug' => 'bare', 'html' => 'b', 'title' => 'Bare', 'postTypes' => ['page', 'post']], ['slug' => 'single', 'html' => 'a']],
+            [['slug' => 'aside', 'html' => 'x'], ['slug' => 'header', 'html' => 'h', 'title' => 'Site header', 'area' => 'header']],
+        );
+        $this->assertTrue(self::at($response->get_data(), 'generatedCurrent'));
+
+        $parentJson = "{$this->root}/twentytwentyfive/theme.json";
+        $before     = (string) file_get_contents($parentJson);
+        (new Filesystem())->dumpFile($parentJson, '{"version":3}');
+        $this->assertFalse(self::at($this->controller()->get_child_theme()->get_data(), 'generatedCurrent'), 'the parent has other templates');
+
+        (new Filesystem())->dumpFile($parentJson, $before);
+        $this->assertTrue(self::at($this->controller()->get_child_theme()->get_data(), 'generatedCurrent'));
+        (new Filesystem())->dumpFile("{$this->root}/twentytwentyfive-loopress/style.css", "/*\nTheme Name: Renamed\n*/\n");
+        $this->assertFalse(self::at($this->controller()->get_child_theme()->get_data(), 'generatedCurrent'), 'the header is another one');
+    }
+
+    public function test_files_left_by_an_interrupted_push_never_go_live(): void
+    {
+        $filesystem = new Filesystem();
+        $filesystem->dumpFile("{$this->root}/.twentytwentyfive-loopress-staging/templates/stale.html", 'stale');
+        $filesystem->dumpFile("{$this->root}/.twentytwentyfive-loopress-old/templates/older.html", 'older');
+
+        $response = $this->put([['slug' => 'single', 'html' => 'a']]);
+
+        $this->assertSame(['single'], array_column(self::arrayAt($response->get_data(), 'templates'), 'slug'));
+        $this->assertDirectoryDoesNotExist("{$this->root}/.twentytwentyfive-loopress-old");
+    }
+
+    public function test_a_push_drops_what_wordpress_and_opcache_remember_of_the_theme(): void
+    {
+        $this->put([]);
+        $live = "{$this->root}/twentytwentyfive-loopress/patterns.php";
+        (new Filesystem())->dumpFile($live, '<?php');
+        $invalidated = [];
+        OpcacheInvalidator::recordWith(static function (string $path) use (&$invalidated): void {
+            $invalidated[] = $path;
+        });
+        $cleaned = 0;
+        Functions\when('wp_clean_themes_cache')->alias(static function () use (&$cleaned): void {
+            $cleaned++;
+        });
+        UserGlobalStyles::$cacheCleaned = 0;
+
+        try {
+            $this->assertSame(200, $this->put([])->status);
+        } finally {
+            OpcacheInvalidator::recordWith(null);
+        }
+
+        $this->assertSame(1, $cleaned);
+        $this->assertSame(1, UserGlobalStyles::$cacheCleaned);
+        $this->assertSame([$live], $invalidated);
+    }
+
+    public function test_a_template_with_no_post_is_not_a_site_editor_edit(): void
+    {
+        $this->stylesheet     = 'twentytwentyfive-loopress';
+        $this->blockTemplates = [
+            'wp_template'      => [(object) ['slug' => 'index', 'wp_id' => 0], (object) ['slug' => 'single', 'wp_id' => 1]],
+            'wp_template_part' => [],
+        ];
+
+        $this->assertSame(['templates/single'], self::at($this->controller()->get_child_theme()->get_data(), 'customized'));
     }
 }
