@@ -91,17 +91,53 @@ final class LogRedactor
         $original = $this->blocks(explode("\n", $text));
         $redacted = explode("\n", $this->inline(implode("\n", $original)));
 
+        $split = $this->linesOfSplitSecrets(implode("\n", $original));
+
         foreach ($redacted as $i => $line) {
             // Rebuilding it from the original would bring back what could not be checked.
             if ($line === self::UNCHECKED) {
                 continue;
             }
 
-            $source       = $original[$i] ?? $line;
+            $source = $original[$i] ?? $line;
+            // It would also bring back the part of a secret written over this line and the next.
+            if (isset($split[$i]) && $this->json($source, true) !== null) {
+                $redacted[$i] = self::UNCHECKED;
+                continue;
+            }
+
             $redacted[$i] = $this->json($source, $line !== $source) ?? $line;
         }
 
         return implode("\n", $redacted);
+    }
+
+    /**
+     * The lines holding a part of a secret that covers several lines.
+     *
+     * @return array<int, true>
+     */
+    private function linesOfSplitSecrets(string $text): array
+    {
+        $lines = [];
+        foreach (array_keys($this->exact) as $secret) {
+            $secret = (string) $secret;
+            $breaks = substr_count($secret, "\n");
+            if ($breaks === 0) {
+                continue;
+            }
+
+            $found = strpos($text, $secret);
+            while ($found !== false) {
+                $first = substr_count($text, "\n", 0, $found);
+                foreach (range($first, $first + $breaks) as $line) {
+                    $lines[$line] = true;
+                }
+                $found = strpos($text, $secret, $found + 1);
+            }
+        }
+
+        return $lines;
     }
 
     /**
@@ -189,10 +225,11 @@ final class LogRedactor
         }
 
         // The caller follows the last ` made by `, the ones before it are in the query. There may be
-        // none: what follows is only a caller when it reads as a list of functions.
+        // none: what follows is only a caller when it reads as a list of functions, and is not in a
+        // value that was cut before its closing quote.
         $end    = strrpos($parts[2], ' made by ');
         $caller = $end === false ? '' : substr($parts[2], $end);
-        if (preg_match(self::CALLER, $caller) !== 1) {
+        if (preg_match(self::CALLER, $caller) !== 1 || !SqlValues::endsOutside(substr($parts[2], 0, (int) $end))) {
             $end    = false;
             $caller = '';
         }

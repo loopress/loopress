@@ -77,6 +77,25 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         self::assertSame([], (new LogsController())->lines($this->file, 17));
     }
 
+    public function testTheRestOfAnEntryIsDroppedFromALogOneByteLargerThanTheWindow(): void
+    {
+        $entry = '[25-Dec-2026 10:00:00 UTC] ';
+        file_put_contents($this->file, "{$entry}WordPress database error Oops for query INSERT INTO t VALUES\n('opaque-value') made by f\n{$entry}next\n");
+
+        self::assertSame([$entry . 'next'], (new LogsController())->lines($this->file, (int) filesize($this->file) - 1));
+    }
+
+    public function testALongCutEntryIsDroppedQuickly(): void
+    {
+        $entry = '[25-Dec-2026 10:00:00 UTC] ';
+        file_put_contents($this->file, "{$entry}first\n" . str_repeat("\n", 300_000) . "{$entry}next\n");
+
+        $start = microtime(true);
+        self::assertSame([$entry . 'next'], (new LogsController())->lines($this->file, 300_000));
+        // Dropped one by one, these lines take many seconds.
+        self::assertLessThan(2.0, microtime(true) - $start);
+    }
+
     public function testTheLinesAreRedactedBeforeTheyLeaveTheSite(): void
     {
         $token = 'lps_site_' . str_repeat('ab', 16);

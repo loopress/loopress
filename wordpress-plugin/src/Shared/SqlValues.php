@@ -22,4 +22,17 @@ final class SqlValues
             $query,
         );
     }
+
+    /**
+     * Whether the text ends outside of any string, name or comment: what follows it is then not part
+     * of a value. A backslash escapes the next character, as in MySQL by default. False as well when
+     * the pattern fails.
+     */
+    public static function endsOutside(string $query): bool
+    {
+        return preg_match(
+            '~^(?:[^`\'"/\#-]++|`[^`]*+`|/\*.*?\*/|(?:--\s|\#)[^\n]*+\n|\'(?:[^\'\\\\]++|\\\\.)*+\'|"(?:[^"\\\\]++|\\\\.)*+"|(?!/\*|--\s|\#)[^`\'"])*+$~sD',
+            $query,
+        ) === 1;
+    }
 }

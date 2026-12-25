@@ -294,6 +294,21 @@ final class LogRedactorTest extends TestCase
         );
     }
 
+    public function testASecretOverTwoJsonLinesIsNotBroughtBack(): void
+    {
+        $removed = '[line removed: could not be checked]';
+
+        self::assertSame(
+            "{\"c\":1}\n{$removed}\n{$removed}\n{\"d\":3}",
+            (new LogRedactor(['site-token' => "9}\n{\"b\":2"]))->redact("{\"c\":1}\n{\"a\":9}\n{\"b\":2}\n{\"d\":3}"),
+        );
+        // Not even its first half, when the next line is not JSON.
+        self::assertSame(
+            "{$removed}\n end",
+            (new LogRedactor(['site-token' => "123}\nefgh"]))->redact("{\"a\":123}\nefgh end"),
+        );
+    }
+
     // Written without escaped slashes, a quoted secret has a form only decoding finds.
     public function testAJsonValueIsCheckedEvenWhenTheTextPassFindsNothing(): void
     {
@@ -342,6 +357,28 @@ final class LogRedactorTest extends TestCase
             "WordPress database error Oops for query SELECT ? made by require('wp-load.php'), WP->main, Acme\\Loader::{closure}",
             (new LogRedactor())->redact("WordPress database error Oops for query SELECT 'jane' made by require('wp-load.php'), WP->main, Acme\\Loader::{closure}"),
         );
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function callers(): array
+    {
+        return [
+            'cut value' => ["SELECT 'hello made by swordfish", 'SELECT ?'],
+            'cut value, double quotes' => ['SELECT "hello made by swordfish', 'SELECT ?'],
+            'cut value after an escaped quote' => ["SELECT 'it\\'s made by swordfish", 'SELECT ?'],
+            'cut comment' => ['SELECT 1 /* hello made by swordfish', 'SELECT ? ?'],
+            'closed value with an escaped quote' => ["SELECT 'it\\'s' made by f", 'SELECT ? made by f'],
+            'closed value with a doubled quote' => ["SELECT 'it''s' made by f", 'SELECT ? made by f'],
+            'quote in a name and a comment' => ["SELECT `it's` /* it's */ FROM t made by f", "SELECT `it's` ? FROM t made by f"],
+        ];
+    }
+
+    #[DataProvider('callers')]
+    public function testACallerIsOnlyReadOutsideOfAValue(string $query, string $expected): void
+    {
+        $before = 'WordPress database error Oops for query ';
+
+        self::assertSame($before . $expected, (new LogRedactor())->redact($before . $query));
     }
 
     public function testAJsonLineAfterWhitespaceStillParses(): void
