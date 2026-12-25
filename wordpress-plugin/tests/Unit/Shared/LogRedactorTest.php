@@ -53,9 +53,9 @@ final class LogRedactorTest extends TestCase
             'easypost-api-token' => 'EZ' . 'AK' . self::r('a1', 54),
             'easypost-test-api-token' => 'EZ' . 'TK' . self::r('a1', 54),
             'facebook-page-access-token' => 'EA' . 'AM' . self::r('a1', 110),
+            'flutterwave-secret-key' => 'FLWSECK' . '_TEST-' . self::r('a1', 32) . '-X',
             'flutterwave-encryption-key' => 'FLWSECK' . '_TEST-' . self::r('a1', 12),
             'flutterwave-public-key' => 'FLWPUBK' . '_TEST-' . self::r('a1', 32) . '-X',
-            'flutterwave-secret-key' => 'FLWSECK' . '_TEST-' . self::r('a1', 32) . '-X',
             'flyio-access-token' => 'fo1' . '_' . self::r('a1B', 43),
             'frameio-api-token' => 'fio' . '-u-' . self::r('a1', 64),
             'gcp-api-key' => 'AI' . 'za' . self::r('a1B', 35),
@@ -71,12 +71,12 @@ final class LogRedactorTest extends TestCase
             'gitlab-incoming-mail-token' => 'glimt' . '-' . self::r('a1B', 25),
             'gitlab-kubernetes-agent-token' => 'glagent' . '-' . self::r('a1B', 50),
             'gitlab-oauth-app-secret' => 'gloas' . '-' . self::r('a1B', 64),
-            'gitlab-pat' => 'glpat' . '-' . self::r('a1B', 20),
             'gitlab-pat-routable' => 'glpat' . '-' . self::r('a1B', 30) . '.' . self::r('a1', 9),
+            'gitlab-pat' => 'glpat' . '-' . self::r('a1B', 20),
             'gitlab-ptt' => 'glptt' . '-' . self::r('0af9', 40),
             'gitlab-rrt' => 'GR134' . '8941' . self::r('a1B', 20),
-            'gitlab-runner-authentication-token' => 'glrt' . '-' . self::r('a1B', 20),
             'gitlab-runner-authentication-token-routable' => 'glrt' . '-t1_' . self::r('a1B', 30) . '.' . self::r('a1', 9),
+            'gitlab-runner-authentication-token' => 'glrt' . '-' . self::r('a1B', 20),
             'gitlab-scim-token' => 'glsoat' . '-' . self::r('a1B', 20),
             'gitlab-session-cookie' => '_gitlab' . '_session=' . self::r('a1', 32),
             'grafana-api-key' => 'eyJr' . 'IjoiL' . self::r('a1B', 80),
@@ -145,7 +145,14 @@ final class LogRedactorTest extends TestCase
             self::assertMatchesRegularExpression(CredentialPatterns::RULES[$rule], $sample, $rule);
             $redacted = (new LogRedactor())->redact("before {$sample} after");
 
-            self::assertStringNotContainsString($sample, $redacted, $rule);
+            // No part of it either. A window the placeholder itself holds is not a leak.
+            $windows = strlen($sample) - 9;
+            for ($i = 0; $i < $windows; ++$i) {
+                $window = substr($sample, $i, 10);
+                if (!str_contains("[redacted: {$rule}]", $window)) {
+                    self::assertStringNotContainsString($window, $redacted, $rule);
+                }
+            }
             self::assertStringStartsWith('before ', $redacted, $rule);
             self::assertStringContainsString('[redacted: ', $redacted, $rule);
             self::assertStringEndsWith(' after', $redacted, $rule);
@@ -186,6 +193,17 @@ final class LogRedactorTest extends TestCase
             'authorization header' => ['Authorization: Basic dXNlcjpodW50ZXIy sent', 'Authorization: Basic [redacted: authorization] sent'],
             'authorization in print_r' => ['[Authorization] => Bearer abc123def456 ok', '[Authorization] => Bearer [redacted: authorization] ok'],
             'bearer alone' => ['with Bearer abcdef0123456789xyz now', 'with Bearer [redacted: authorization] now'],
+            'unknown authorization scheme' => ['Authorization: Custom opaque-credential', 'Authorization: [redacted: authorization]'],
+            'unknown scheme, quoted' => ["['Authorization' => 'Negotiate YIIabc123'] sent", "['Authorization' => '[redacted: authorization]'] sent"],
+            'ipv4 mapped in ipv6' => ['client ::ffff:203.0.113.7 end', 'client [redacted: ip-address] end'],
+            'made by inside a value' => [
+                "WordPress database error Oops for query INSERT INTO t VALUES ('hello made by writer', 'hunter2') made by f",
+                'WordPress database error Oops for query INSERT INTO t VALUES (?, ?) made by f',
+            ],
+            'made by inside a value over lines' => [
+                "WordPress database error Oops for query INSERT INTO t VALUES ('hello made by writer',\n'hunter2') made by f",
+                "WordPress database error Oops for query INSERT INTO t VALUES (?,\n?) made by f",
+            ],
             'jwt' => ["got {$jwt} back", 'got [redacted: jwt] back'],
             'url credentials' => ['GET https://jane:hunter2@example.test/a failed', 'GET https://[redacted: url-credentials]@example.test/a failed'],
             'password hash' => ["hash {$hash} stored", 'hash [redacted: password-hash] stored'],
@@ -248,6 +266,49 @@ final class LogRedactorTest extends TestCase
         self::assertSame(
             "[redacted: private-key]\n[25-Dec-2026 10:00:00 UTC] next",
             (new LogRedactor())->redact("{$begin}\nMIIEowIBAAKCAQEA\n[25-Dec-2026 10:00:00 UTC] next"),
+        );
+    }
+
+    public function testAKeyWrittenOneEntryPerLineIsRemoved(): void
+    {
+        $at = '[25-Dec-2026 10:00:00 UTC] ';
+        $text = $at . '-----BEGIN RSA PRIVATE' . " KEY-----\n" . $at . self::r('MIIE', 64) . "\n" . $at . '-----END RSA PRIVATE' . " KEY-----\n" . $at . 'next';
+
+        self::assertSame($at . "[redacted: private-key]\n" . $at . 'next', (new LogRedactor())->redact($text));
+    }
+
+    public function testLinesBeforeTheEndOfACutKeyAreKept(): void
+    {
+        $text = '[25-Dec-2026 10:00:00 UTC] before' . "\nMIIEowIBAAKCAQEA\n-----END RSA PRIVATE" . ' KEY-----';
+
+        self::assertSame("[25-Dec-2026 10:00:00 UTC] before\n[redacted: private-key]", (new LogRedactor())->redact($text));
+    }
+
+    public function testASecretOverTwoLinesKeepsEachJsonLineInPlace(): void
+    {
+        $redactor = new LogRedactor(['site-token' => "abcd\nefgh"]);
+
+        self::assertSame(
+            "[redacted: site-token]\n\n{\"route\":\"/a\",\"t\":\"password=[redacted: secret-value]\"}\n{\"route\":\"/b\"}",
+            $redactor->redact("abcd\nefgh\n{\"route\":\"/a\",\"t\":\"password=hunter2\"}\n{\"route\":\"/b\"}"),
+        );
+    }
+
+    // Written without escaped slashes, a quoted secret has a form only decoding finds.
+    public function testAJsonValueIsCheckedEvenWhenTheTextPassFindsNothing(): void
+    {
+        $redactor = new LogRedactor(['site-token' => 'Zq9/a "b" secret']);
+        $line = (string) json_encode(['message' => 'Zq9/a "b" secret'], JSON_UNESCAPED_SLASHES);
+
+        self::assertSame('{"message":"[redacted: site-token]"}', $redactor->redact($line));
+        self::assertSame('{ "a": 1 }', $redactor->redact('{ "a": 1 }'));
+    }
+
+    public function testNumbersAndAuthorizationUnderASecretNameAreRemovedFromJson(): void
+    {
+        self::assertSame(
+            '{"password":"[redacted: secret-value]","secret":["[redacted: secret-value]"],"Authorization":"[redacted: authorization]","ms":12}',
+            (new LogRedactor())->redact('{"password":12345678,"secret":[42],"Authorization":"Custom opaque","ms":12}'),
         );
     }
 

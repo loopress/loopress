@@ -43,6 +43,14 @@ final class LogRedactor
 
     private const string KEY_END = '-----END[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----';
 
+    // A log entry holding nothing but base64, or the end of a key.
+    private const string KEY_LINE = '~^\[[^\]]*\] (?:PHP )?\s*(?:[A-Za-z0-9+/]{16,}={0,2}\s*$|[A-Za-z0-9+/=\s]*' . self::KEY_END . ')~D';
+
+    // The authorization schemes whose name is kept, any other value is removed whole.
+    private const string AUTH_SCHEME = '(?:Bearer|Basic|Token|ApiKey)[ \t]+';
+
+    private const string AUTH_HEADER = 'Authorization["\']?\]?[ \t]*+(?>=>|[:=])[ \t]*+';
+
     /** @var array<string, string> each secret to remove, to its placeholder */
     private array $exact = [];
 
@@ -68,7 +76,8 @@ final class LogRedactor
             // As written, as in JSON, and as in a URL.
             foreach ([$value, substr((string) json_encode($value), 1, -1), rawurlencode($value), urlencode($value)] as $form) { // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.PHP.DiscouragedPHPFunctions.urlencode_urlencode -- the forms PHP code writes in a log (a query string writes a space as +), not an output
                 if (strlen($form) >= self::MIN_SECRET_LENGTH) {
-                    $this->exact[$form] = "[redacted: {$kind}]";
+                    // Keeps the number of lines: redact() pairs them with the original ones.
+                    $this->exact[$form] = "[redacted: {$kind}]" . str_repeat("\n", substr_count($form, "\n"));
                 }
             }
         }
@@ -80,9 +89,8 @@ final class LogRedactor
         $redacted = explode("\n", $this->inline(implode("\n", $original)));
 
         foreach ($redacted as $i => $line) {
-            if ($line !== ($original[$i] ?? $line)) {
-                $redacted[$i] = $this->json($original[$i]) ?? $line;
-            }
+            $source       = $original[$i] ?? $line;
+            $redacted[$i] = $this->json($source, $line !== $source) ?? $line;
         }
 
         return implode("\n", $redacted);
@@ -102,7 +110,8 @@ final class LogRedactor
         foreach ($lines as $line) {
             if ($inKey) {
                 // A new log entry: the key never ended, what was logged was only its first line.
-                if (preg_match(self::TIMESTAMP, $line) !== 1) {
+                // Unless the entry is itself a line of the key, written one entry per line.
+                if (preg_match(self::TIMESTAMP, $line) !== 1 || preg_match(self::KEY_LINE, $line) === 1) {
                     $parts = preg_split('~' . self::KEY_END . '~', $line, 2);
                     if (is_array($parts) && isset($parts[1])) {
                         $inKey = false;
@@ -115,9 +124,11 @@ final class LogRedactor
                 $inKey = false;
             }
 
-            // The window starts in the middle of a key: everything before its end belongs to it.
+            // The window starts in the middle of a key: the base64 lines before its end belong to it.
             if (preg_match('~^[A-Za-z0-9+/=\s]*' . self::KEY_END . '~', $line) === 1) {
-                $kept = [];
+                while ($kept !== [] && preg_match('~^[A-Za-z0-9+/=]*\s*$~D', end($kept)) === 1) {
+                    array_pop($kept);
+                }
             }
 
             $line = preg_replace(
@@ -134,14 +145,11 @@ final class LogRedactor
                 $inKey = true;
             }
 
-            // A query can cover several lines, up to ` made by ` or the next log entry.
+            // A query can cover several lines, up to the next log entry: ` made by ` can be part of
+            // one of its values.
             if ($query !== null) {
                 if (preg_match(self::TIMESTAMP, $line) !== 1) {
                     $query[] = $line;
-                    if (str_contains($line, ' made by ')) {
-                        array_push($kept, ...$this->databaseError($query));
-                        $query = null;
-                    }
                     continue;
                 }
                 array_push($kept, ...$this->databaseError($query));
@@ -149,11 +157,7 @@ final class LogRedactor
             }
 
             if (str_contains($line, 'WordPress database error ')) {
-                if (str_contains($line, ' made by ')) {
-                    array_push($kept, ...$this->databaseError([$line]));
-                } else {
-                    $query = [$line];
-                }
+                $query = [$line];
                 continue;
             }
 
@@ -172,13 +176,16 @@ final class LogRedactor
         $entry = implode("\n", $lines);
         // MySQL quotes the values it refuses in its message.
         $entry = preg_replace('~((?:Duplicate entry|near|value:) )\'.*?\'(?= (?:for|at) )~s', "$1'?'", $entry);
-        if ($entry === null || preg_match('~^(.*? for query )(.*?)( made by [^\n]*)?$~sD', $entry, $parts) !== 1) {
+        if ($entry === null || preg_match('~^(.*? for query )(.*)$~sD', $entry, $parts) !== 1) {
             return $entry === null || preg_last_error() !== PREG_NO_ERROR ? [self::UNCHECKED] : explode("\n", $entry);
         }
 
-        $query = SqlValues::mask($parts[2]);
+        // The caller follows the last ` made by `, the ones before it are in the query.
+        $end    = strrpos($parts[2], ' made by ');
+        $caller = $end === false ? '' : substr($parts[2], $end);
+        $query  = SqlValues::mask($end === false ? $parts[2] : substr($parts[2], 0, $end));
 
-        return $query === null ? [self::UNCHECKED] : explode("\n", $parts[1] . $query . ($parts[3] ?? ''));
+        return $query === null ? [self::UNCHECKED] : explode("\n", $parts[1] . $query . $caller);
     }
 
     // Everything found within one line.
@@ -219,7 +226,10 @@ final class LogRedactor
 
         $patterns = [
             'authorization' => [
-                '~(Authorization["\']?\]?[ \t]*(?:=>|[:=])[ \t]*["\']?(?:(?:Bearer|Basic|Token|ApiKey)[ \t]+)?)(?!\[)[^\s"\',;)\]}]+~i',
+                '~(' . self::AUTH_HEADER . '["\']?' . self::AUTH_SCHEME . ')(?!\[)[^\s"\',;)\]}]+~i',
+                // No known scheme: up to the closing quote, or the end of the line.
+                '~(' . self::AUTH_HEADER . '(["\']))(?!\[redacted|' . self::AUTH_SCHEME . ')(?:(?!\2)[^\n])+(?=\2)~i',
+                '~(' . self::AUTH_HEADER . ')(?![ \t"\'\[]|' . self::AUTH_SCHEME . ')[^\r\n]+~i',
                 '~(\bBearer[ \t]+)[A-Za-z0-9._\~+/=-]{16,}~',
             ],
             'jwt' => ['~()\beyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*~'],
@@ -241,7 +251,7 @@ final class LogRedactor
 
         // IPv6, then checked: `12:30:45` and `Class::add` are not addresses.
         $text = $this->replace(
-            '~(?<![\w:.])(?=[0-9A-Fa-f]{0,4}:[0-9A-Fa-f]{0,4}:)[0-9A-Fa-f:]{2,45}(?:(?:\d{1,3}\.){3}\d{1,3})?(?![\w:])~',
+            '~(?<![\w:.])(?=[0-9A-Fa-f]{0,4}:[0-9A-Fa-f]{0,4}:)[0-9A-Fa-f:]{2,45}(?:(?:\d{1,3}\.){3}\d{1,3})?(?![\w:]|\.\d)~',
             fn(array $m): string => $this->isIpv6($m[0] ?? '') ? '[redacted: ip-address]' : $m[0] ?? '',
             $text,
         );
@@ -300,9 +310,10 @@ final class LogRedactor
         ));
     }
 
-    // A JSON line that had something removed: replaced again value by value, so it still parses
-    // and a secret name is known from its key. Null for any other line.
-    private function json(string $line): ?string
+    // A JSON line, replaced again value by value: it still parses, a secret name is known from its
+    // key, and a value is read without its escapes. Null for any other line, and for one where
+    // nothing was removed either way, which is left as written.
+    private function json(string $line, bool $changed): ?string
     {
         if (!str_starts_with($line, '{')) {
             return null;
@@ -313,16 +324,33 @@ final class LogRedactor
             return null;
         }
 
-        $json = json_encode($this->value($data, ''), JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- decoded from JSON just above, a failure is handled
+        $json = $this->encode($this->value($data, ''));
+        if ($json === false) {
+            return self::UNCHECKED;
+        }
 
-        return $json === false ? self::UNCHECKED : $json;
+        return $changed || $json !== $this->encode($data) ? $json : null;
+    }
+
+    private function encode(mixed $data): string|false
+    {
+        return json_encode($data, JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- decoded from a JSON line, a failure is handled
     }
 
     private function value(mixed $value, string $name): mixed
     {
+        $secret = preg_match('~^' . self::SECRET_NAME . '$~i', $name) === 1;
+        if ((is_int($value) || is_float($value)) && $secret) {
+            return '[redacted: secret-value]';
+        }
+
         if (is_string($value)) {
-            if ($value !== '' && preg_match('~^' . self::SECRET_NAME . '$~i', $name) === 1) {
+            if ($value !== '' && $secret) {
                 return '[redacted: secret-value]';
+            }
+
+            if ($value !== '' && preg_match('~authorization$~i', $name) === 1) {
+                return '[redacted: authorization]';
             }
 
             return $this->inline(implode("\n", $this->blocks(explode("\n", $value))));
