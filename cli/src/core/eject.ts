@@ -10,7 +10,7 @@ import {localApiNamespace} from '../resources/api-namespace.js'
 import {type LocalBlock, readLocalBlocks} from '../resources/block/format.js'
 import {COMPOSER_JSON} from '../resources/dependencies/composer.js'
 import {readLocalPages} from '../resources/page/format.js'
-import {errorMessage, isRecord} from '../utils/narrow.js'
+import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {
   CPT_SPEC,
@@ -65,7 +65,7 @@ type EjectedHook = {bindings: HookBinding[]; className: string; content: string;
 type Context = {config: LoopressLocalConfig; cwd: string; root: string; unsupported: string[]}
 
 export async function planEject(cwd: string, config: LoopressLocalConfig, slug: string): Promise<EjectPlan> {
-  const root = join(cwd, typeof config.rootDir === 'string' ? config.rootDir : '.')
+  const root = join(cwd, config.rootDir ?? '')
   const ctx: Context = {config, cwd, root, unsupported: []}
 
   const taxonomies = await readDeclared(ctx, TAXONOMY_SPEC)
@@ -203,12 +203,17 @@ function shipCode(ctx: Context, {api, composer, lib}: Shipped, out: {files: Ejec
 }
 
 function dir(ctx: Context, kind: ResourceDirKind): string {
-  if (kind === 'route') return resolve(ctx.cwd, ctx.config.rootDir ?? '.', resolveRouteDir(ctx.config, ctx.config.rootDir ?? '.', ctx.cwd))
+  if (kind === 'route') return resolve(ctx.root, resolveRouteDir(ctx.config, ctx.root))
   return resolve(ctx.cwd, resolveResourceDir(kind, ctx.config))
 }
 
 async function hasFiles(path: string): Promise<boolean> {
-  return (await walkFiles(path)).some((file) => file.split('/').every((part) => !part.startsWith('.')))
+  return (await walkFiles(path)).some((file) => isVisible(file))
+}
+
+// No part of the path is hidden (`.git/config`, `.DS_Store`).
+function isVisible(file: string): boolean {
+  return file.split('/').every((part) => !part.startsWith('.'))
 }
 
 // BlocksDirectory::GUARD: render.php sits under the webroot, it must not run when requested directly.
@@ -276,14 +281,14 @@ async function readComposer(ctx: Context): Promise<undefined | {files: EjectFile
   const path = join(ctx.cwd, 'composer.json')
   if (!existsSync(path)) return undefined
   try {
-    const composer = COMPOSER_JSON.parse(JSON.parse(await readFile(path, 'utf8')))
-    const libraries = Object.keys(composer.require ?? {}).filter((name) => !NOT_A_LIBRARY.test(name) && name.includes('/'))
-    if (libraries.length === 0) return undefined
-    const require = Object.fromEntries(libraries.map((name) => [name, composer.require?.[name]]))
+    const composer = COMPOSER_JSON.parse(JSON.parse((await readFile(path)).toString()))
+    const required = Object.entries(composer.require ?? {}).filter(([name]) => !NOT_A_LIBRARY.test(name) && name.includes('/'))
+    if (required.length === 0) return undefined
+    const require = Object.fromEntries(required)
     // Custom repositories stay: a library that lives only there would not resolve without them.
     const manifest = {config: {platform: {php: '8.1'}}, name: 'site/ejected', repositories: composer.repositories, require, type: 'wordpress-plugin'}
     const files: EjectFile[] = [{content: `${JSON.stringify(manifest, null, 4)}\n`, path: 'composer.json'}]
-    return {files, libraries}
+    return {files, libraries: Object.keys(require)}
   } catch (error) {
     ctx.unsupported.push(`composer.json: ${errorMessage(error)}`)
     return undefined
@@ -302,7 +307,7 @@ if (is_file(__DIR__ . '/vendor/autoload.php')) {
 // wp-content/loopress/lib/, autoloaded as LoopressLib\ (LoopressEnvironment): same prefix kept.
 async function readLib(ctx: Context): Promise<EjectFile[]> {
   const path = join(ctx.root, 'lib')
-  const names = (await walkFiles(path)).filter((file) => file !== 'index.php' && file.endsWith('.php') && file.split('/').every((part) => !part.startsWith('.')))
+  const names = (await walkFiles(path)).filter((file) => file !== 'index.php' && file.endsWith('.php') && isVisible(file))
   return Promise.all(
     names.toSorted((a, b) => a.localeCompare(b)).map(async (file) => ({content: withAbspathGuard(await readFile(join(path, file), 'utf8')), path: file})),
   )
@@ -337,14 +342,20 @@ function routeFor(slug: string): string {
     .join('/')}`
 }
 
-// The files in name order, all read at once: each with its content, or the error that kept it from being read.
-function readSorted(path: string, names: string[]): Promise<Array<{error: unknown; file: string} | {file: string; raw: string}>> {
+// The files in name order, all read at once: `raw` returns the content, or throws the error that kept the file from being read.
+function readSorted(path: string, names: string[]): Promise<Array<{file: string; raw: () => string}>> {
   return Promise.all(
     names.toSorted((a, b) => a.localeCompare(b)).map(async (file) => {
       try {
-        return {file, raw: await readFile(join(path, file), 'utf8')}
+        const content = await readFile(join(path, file), 'utf8')
+        return {file, raw: () => content}
       } catch (error) {
-        return {error, file}
+        return {
+          file,
+          raw() {
+            throw error
+          },
+        }
       }
     }),
   )
@@ -354,17 +365,11 @@ async function readApi(ctx: Context): Promise<EjectedRoute[]> {
   const path = dir(ctx, 'route')
   const routes: EjectedRoute[] = []
   const seen = new Map<string, string>()
-  const names = (await walkFiles(path)).filter((name) => name.endsWith('.php') && name !== 'index.php' && name.split('/').every((part) => !part.startsWith('.')))
-  for (const read of await readSorted(path, names)) {
-    const {file} = read
-    if ('error' in read) {
-      ctx.unsupported.push(`api/${file}: ${errorMessage(read.error)}`)
-      continue
-    }
-
+  const names = (await walkFiles(path)).filter((name) => name.endsWith('.php') && name !== 'index.php' && isVisible(name))
+  for (const {file, raw} of await readSorted(path, names)) {
     try {
-      const {raw} = read
-      const lines = raw.split('\n').map((line) => line.trim())
+      const content = raw()
+      const lines = content.split('\n').map((line) => line.trim())
       const classes = lines.map((line) => CLASS_LINE.exec(line)?.[1]).filter((name) => name !== undefined)
       if (classes.length !== 1) throw new Error(`expected exactly one class declaration, found ${classes.length}`)
       const namespace = lines.map((line) => NAMESPACE_LINE.exec(line)?.[1]).find((name) => name !== undefined)
@@ -373,7 +378,7 @@ async function readApi(ctx: Context): Promise<EjectedRoute[]> {
       const other = seen.get(route)
       if (other !== undefined) throw new Error(`same route as api/${other}`)
       seen.set(route, file)
-      routes.push({className: namespace === undefined ? `\\${classes[0]}` : `\\${namespace}\\${classes[0]}`, content: withAbspathGuard(raw), file, route})
+      routes.push({className: namespace === undefined ? `\\${classes[0]}` : `\\${namespace}\\${classes[0]}`, content: withAbspathGuard(content), file, route})
     } catch (error) {
       ctx.unsupported.push(`api/${file}: ${errorMessage(error)}`)
     }
@@ -529,8 +534,7 @@ async function readDeclared(ctx: Context, spec: DeclaredTypeSpec): Promise<Array
   const names = (await walkFiles(path)).filter((name) => !name.includes('/') && name.endsWith(extension))
   for (const read of await readSorted(path, names)) {
     try {
-      if ('error' in read) ctx.unsupported.push(`${spec.dir}/${read.file}: ${errorMessage(read.error)}`)
-      else items.push(parseDeclaredFile(spec, join(path, read.file), read.raw))
+      items.push(parseDeclaredFile(spec, join(path, read.file), read.raw()))
     } catch (error) {
       ctx.unsupported.push(`${spec.dir}/${read.file}: ${errorMessage(error)}`)
     }
@@ -551,8 +555,7 @@ async function readHooks(ctx: Context): Promise<EjectedHook[]> {
   const names = (await walkFiles(path)).filter((name) => name.endsWith('.php'))
   for (const read of await readSorted(path, names)) {
     try {
-      if ('error' in read) ctx.unsupported.push(`hooks/${read.file}: ${errorMessage(read.error)}`)
-      else hooks.push(ejectHookFile(read.file.slice(0, -'.php'.length), read.raw))
+      hooks.push(ejectHookFile(read.file.slice(0, -'.php'.length), read.raw()))
     } catch (error) {
       ctx.unsupported.push(`hooks/${read.file}: ${errorMessage(error)}`)
     }
@@ -582,14 +585,15 @@ export function ejectHookFile(slug: string, raw: string): EjectedHook {
   for (const line of raw.split('\n')) {
     const trimmed = line.trim()
     const attribute = ATTRIBUTE_LINE.exec(trimmed)
-    const kind = attribute ? KINDS.get(attribute[1] ?? '') : undefined
+    const kind = KINDS.get(String(attribute?.[1]))
+    const args = String(attribute?.[2])
     if (kind) {
-      pending.push({args: attribute?.[2] ?? '', kind})
+      pending.push({args, kind})
     } else if (!/^use \\?Loopress\\/u.test(trimmed)) {
       kept.push(line)
       const method = METHOD_LINE.exec(trimmed)
-      if (method && pending.length > 0) {
-        bindings.push(...bindMethod(pending, method[1] ?? '', method[2] ?? '', slug))
+      if (method) {
+        bindings.push(...bindMethod(pending, String(method[1]), String(method[2]), slug))
         pending = []
       }
     }
@@ -661,18 +665,26 @@ function parseAttributeArgs(source: string): Array<{name?: string; value: number
   })
 }
 
-function onErrorOf(value: number | string | undefined, kind: HookBinding['kind'], method: string): 'catch' | 'throw' {
-  if (value === undefined) return 'catch'
-  if (value === 'catch' || value === 'throw') return value
-  throw new Error(`#[${kind === 'action' ? 'Action' : 'Filter'}] on ${method}(): onError must be 'catch' or 'throw'`)
+// onError: 'throw' binds the callback as is. 'catch' is the default.
+function isRethrown(value: number | string | undefined, kind: HookBinding['kind'], method: string): boolean {
+  if (value !== undefined && value !== 'catch' && value !== 'throw') {
+    throw new Error(`#[${attributeOf(kind)}] on ${method}(): onError must be 'catch' or 'throw'`)
+  }
+
+  return value === 'throw'
+}
+
+// The attribute as written in the file, for messages.
+function attributeOf(kind: HookBinding['kind']): string {
+  return kind.charAt(0).toUpperCase() + kind.slice(1)
 }
 
 function toBinding(kind: HookBinding['kind'], method: string, args: ReturnType<typeof parseAttributeArgs>, slug: string): HookBinding {
   const names = ARG_NAMES[kind]
   const values: Record<string, number | string> = {}
   for (const [index, arg] of args.entries()) {
-    const name = arg.name ?? names[index]
-    if (!name || !names.includes(name)) throw new Error(`#[${kind}] on ${method}(): unknown argument "${arg.name ?? index}"`)
+    const name = String(arg.name ?? names[index])
+    if (!names.includes(name)) throw new Error(`#[${attributeOf(kind)}] on ${method}(): unknown argument "${arg.name ?? index}"`)
     values[name] = arg.value
   }
 
@@ -686,24 +698,24 @@ function toBinding(kind: HookBinding['kind'], method: string, args: ReturnType<t
   }
 
   const hook = str('hook')
-  if (!hook) throw new Error(`#[${kind === 'action' ? 'Action' : 'Filter'}] on ${method}(): no hook name`)
+  if (!hook) throw new Error(`#[${attributeOf(kind)}] on ${method}(): no hook name`)
   const int = (key: string, fallback: number): number => (typeof values[key] === 'number' ? values[key] : fallback)
   const acceptedArgs = int('acceptedArgs', 1)
-  const onError = onErrorOf(values.onError, kind, method)
+  const rethrow = isRethrown(values.onError, kind, method)
   return {
-    acceptedArgs: kind === 'filter' && onError !== 'throw' ? Math.max(acceptedArgs, 1) : acceptedArgs,
+    acceptedArgs: kind === 'filter' && !rethrow ? Math.max(acceptedArgs, 1) : acceptedArgs,
     hook,
     kind,
     method,
     priority: int('priority', 10),
-    ...(onError === 'throw' && {rethrow: true}),
+    ...(rethrow && {rethrow}),
   }
 }
 
 function phpEntries(value: unknown, depth: number): string[] {
   if (Array.isArray(value)) return value.map((item) => php(item, depth + 1))
-  if (isRecord(value)) return Object.entries(value).map(([key, item]) => `${php(key)} => ${php(item, depth + 1)}`)
-  return []
+  // A JSON value that is no scalar and no array is an object.
+  return Object.entries(value ?? {}).map(([key, item]) => `${php(key)} => ${php(item, depth + 1)}`)
 }
 
 // A JSON value as a PHP literal, short arrays, indented from `depth`. Strings are never re-indented.
