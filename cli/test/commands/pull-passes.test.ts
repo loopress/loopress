@@ -4,6 +4,8 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {type SiteCapabilities} from '../../src/adapters/wordpress/capabilities.js'
+import Pull from '../../src/commands/pull.js'
+import {LoopressCommand} from '../../src/core/base.js'
 import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
@@ -32,13 +34,13 @@ const NEEDS_FULL = ['composer:pull', 'route:pull', 'hook:pull', 'block:pull', 'p
 const NO_YES = new Set(['composer:pull', 'plugin:pull', 'theme:style:pull'])
 const runtime = {php: '8.1.27', wordpress: '6.6.2'}
 
-type PlanCheck = {planCheck?: {refusals: string[]}}
+// The first pass of `lps pull`, private to the base command.
+const base = LoopressCommand as unknown as {planCheck?: {refusals: string[]}}
 
 describe('pull, target by target', () => {
   let dir: string
   let ran: Array<[string, string[]]>
   let step: (id: string, planning: boolean) => Promise<void>
-  let base: PlanCheck
 
   beforeEach(() => {
     resetFakeOclifConfig()
@@ -59,33 +61,28 @@ describe('pull, target by target', () => {
     rmSync(dir, {force: true, recursive: true})
   })
 
-  // Loaded inside each test, like a run of the CLI: the list of targets is read then.
-  async function make({capabilities = makeCapabilities(), changes = [{}], ...internals}: Record<string, unknown> & {capabilities?: SiteCapabilities; changes?: unknown[]} = {}) {
-    vi.resetModules()
-    const {LoopressCommand} = await import('../../src/core/base.js')
-    base = LoopressCommand as unknown as PlanCheck
-    const {default: Pull} = await import('../../src/commands/pull.js')
+  function make({capabilities = makeCapabilities(), changes = [{}], ...internals}: Record<string, unknown> & {capabilities?: SiteCapabilities; changes?: unknown[]} = {}) {
     const cmd = new Pull([], fakeOclifConfig)
     stubCapabilities(cmd, capabilities)
     const pullFiles = vi.fn(async () => ({changes}))
     const get = async () => [{status: 'active', stylesheet: 'bakery', theme_supports: {'block-templates': true}}]
     Object.assign(cmd, {localConfig: {}, pullFiles, siteConfig: makeEnv('staging', 'https://acme.com'), wpClient: {get}, ...internals})
     const {log} = silenceLogs(cmd)
-    return {cmd, lines: () => log.mock.calls.map(([line]) => line), pullFiles, Pull}
+    return {cmd, lines: () => log.mock.calls.map(([line]) => line), pullFiles}
   }
 
   const production = {siteConfig: makeEnv('production', 'https://acme.com')}
   const argvOf = (id: string): string[][] => ran.filter(([ranId]) => ranId === id).map(([, argv]) => argv)
 
   it('prints JSON with --json, a result per target in order', async () => {
-    const {cmd, Pull} = await make({overwrite: true})
+    const {cmd} = make({overwrite: true})
 
     expect(Pull.enableJsonFlag).toBe(true)
     expect(await cmd.run()).toEqual({results: TARGETS.map(([, label]) => ({label, status: 'pulled'}))})
   })
 
   it('hands --yes to the targets that can delete local files', async () => {
-    const {cmd} = await make({overwrite: true, yes: true})
+    const {cmd} = make({overwrite: true, yes: true})
 
     await cmd.run()
 
@@ -104,7 +101,7 @@ describe('pull, target by target', () => {
       active -= 1
     }
 
-    const {cmd} = await make()
+    const {cmd} = make()
 
     await cmd.run()
 
@@ -113,7 +110,7 @@ describe('pull, target by target', () => {
   })
 
   it('asks a site for nothing it cannot give, in either pass', async () => {
-    const {cmd} = await make({capabilities: makeLightCapabilities({integrations: {acf: false, form: false}})})
+    const {cmd} = make({capabilities: makeLightCapabilities({integrations: {acf: false, form: false}})})
 
     await cmd.run()
 
@@ -132,7 +129,7 @@ describe('pull, target by target', () => {
   ])('fails on %s when the project has files for it and the site cannot hold it', async (id, folder) => {
     mkdirSync(join(dir, folder))
     writeFileSync(join(dir, folder, 'a.json'), '{}')
-    const {cmd} = await make({capabilities: makeLightCapabilities({integrations: {acf: false, form: false}}), overwrite: true})
+    const {cmd} = make({capabilities: makeLightCapabilities({integrations: {acf: false, form: false}}), overwrite: true})
     const label = TARGETS.find(([target]) => target === `${id}:pull`)?.[1]
 
     await expect(cmd.run()).rejects.toThrow(`1 resource failed to pull. ${label}: `)
@@ -149,7 +146,7 @@ describe('pull, target by target', () => {
         if (planning && (id === 'cpt:pull' || id === 'menu:pull')) refuse(`${id} has local work`)
       }
 
-      const {cmd} = await make()
+      const {cmd} = make()
 
       await expect(cmd.run()).rejects.toThrow(/^post types: cpt:pull has local work\nmenus: menu:pull has local work$/u)
       expect(ran).toHaveLength(TARGETS.length)
@@ -157,7 +154,7 @@ describe('pull, target by target', () => {
 
     it('can come from loopress.json itself, planned for the runtime', async () => {
       const pullFiles = async () => refuse('loopress.json has local work')
-      const {cmd} = await make({...production, capabilities: makeCapabilities({runtime}), pullFiles})
+      const {cmd} = make({...production, capabilities: makeCapabilities({runtime}), pullFiles})
 
       await expect(cmd.run()).rejects.toThrow(/^runtime: loopress\.json has local work$/u)
     })
@@ -167,7 +164,7 @@ describe('pull, target by target', () => {
     const wrote = '\n→ Wrote runtime (WordPress 6.6, PHP 8.1) to loopress.json'
 
     it('is planned in the first pass, and written in the second one only', async () => {
-      const {cmd, lines, pullFiles} = await make({...production, capabilities: makeCapabilities({runtime})})
+      const {cmd, lines, pullFiles} = make({...production, capabilities: makeCapabilities({runtime})})
 
       await cmd.run()
 
@@ -186,7 +183,7 @@ describe('pull, target by target', () => {
       ['a runtime already there', {...production, capabilities: makeCapabilities({runtime}), localConfig: {runtime: {php: '8.1', wordpress: '6.6'}}}],
       ['a loopress.json with nothing to change', {...production, capabilities: makeCapabilities({runtime}), changes: []}],
     ])('leaves the plugins pull to its own rules with %s', async (_name, options) => {
-      const {cmd} = await make(options)
+      const {cmd} = make(options)
 
       await cmd.run()
 
@@ -194,7 +191,7 @@ describe('pull, target by target', () => {
     })
 
     it('changes nothing on a dry run', async () => {
-      const {cmd, pullFiles} = await make({...production, capabilities: makeCapabilities({runtime}), dryRun: true})
+      const {cmd, pullFiles} = make({...production, capabilities: makeCapabilities({runtime}), dryRun: true})
 
       await cmd.run()
 
