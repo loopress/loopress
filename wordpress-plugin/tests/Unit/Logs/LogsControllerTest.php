@@ -63,6 +63,20 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         self::assertSame(['old line', $body, $entry . $body, $entry . 'next', $body], (new LogsController())->lines($this->file));
     }
 
+    public function testTheRestOfACutEntryIsDroppedFromADatedLog(): void
+    {
+        $entry = '[25-Dec-2026 10:00:00 UTC] ';
+        $tail  = "('opaque-value') made by f\n{$entry}next\n";
+        file_put_contents($this->file, "{$entry}WordPress database error Oops for query INSERT INTO t VALUES\n{$tail}");
+
+        self::assertSame([$entry . 'next'], (new LogsController())->lines($this->file, strlen($tail)));
+
+        // Even when nothing else is in the window.
+        file_put_contents($this->file, "{$entry}WordPress database error Oops for query INSERT INTO t VALUES\n('opaque-value')\n");
+        clearstatcache();
+        self::assertSame([], (new LogsController())->lines($this->file, 17));
+    }
+
     public function testTheLinesAreRedactedBeforeTheyLeaveTheSite(): void
     {
         $token = 'lps_site_' . str_repeat('ab', 16);

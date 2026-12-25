@@ -37,7 +37,7 @@ final class LogRedactor
         . '|[\w-]*[_-](?:pass|key|salt)(?![\w-])|(?<=[?&])key|pass(?![\w-]))';
 
     // What PHP writes before a line of its log.
-    private const string TIMESTAMP = '~^\[\d{1,2}-[A-Za-z]{3}-\d{4} ~';
+    public const string TIMESTAMP = '~^\[\d{1,2}-[A-Za-z]{3}-\d{4} ~';
 
     private const string KEY_BEGIN = '-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----';
 
@@ -45,6 +45,9 @@ final class LogRedactor
 
     // A log entry holding nothing but base64, or the end of a key.
     private const string KEY_LINE = '~^\[[^\]]*\] (?:PHP )?\s*(?:[A-Za-z0-9+/]{16,}={0,2}\s*$|[A-Za-z0-9+/=\s]*' . self::KEY_END . ')~D';
+
+    // As wp_debug_backtrace_summary() writes it: `require('a.php'), WP->main, A::{closure}`.
+    private const string CALLER = '~^ made by (?:(?:[\w\\\\{}@>:-]++(?:\(\'[^\'\n]*+\'\))?+)(?:, |\s*$))++$~D';
 
     // The authorization schemes whose name is kept, any other value is removed whole.
     private const string AUTH_SCHEME = '(?:Bearer|Basic|Token|ApiKey)[ \t]+';
@@ -89,6 +92,11 @@ final class LogRedactor
         $redacted = explode("\n", $this->inline(implode("\n", $original)));
 
         foreach ($redacted as $i => $line) {
+            // Rebuilding it from the original would bring back what could not be checked.
+            if ($line === self::UNCHECKED) {
+                continue;
+            }
+
             $source       = $original[$i] ?? $line;
             $redacted[$i] = $this->json($source, $line !== $source) ?? $line;
         }
@@ -180,10 +188,15 @@ final class LogRedactor
             return $entry === null || preg_last_error() !== PREG_NO_ERROR ? [self::UNCHECKED] : explode("\n", $entry);
         }
 
-        // The caller follows the last ` made by `, the ones before it are in the query.
+        // The caller follows the last ` made by `, the ones before it are in the query. There may be
+        // none: what follows is only a caller when it reads as a list of functions.
         $end    = strrpos($parts[2], ' made by ');
         $caller = $end === false ? '' : substr($parts[2], $end);
-        $query  = SqlValues::mask($end === false ? $parts[2] : substr($parts[2], 0, $end));
+        if (preg_match(self::CALLER, $caller) !== 1) {
+            $end    = false;
+            $caller = '';
+        }
+        $query = SqlValues::mask($end === false ? $parts[2] : substr($parts[2], 0, $end));
 
         return $query === null ? [self::UNCHECKED] : explode("\n", $parts[1] . $query . $caller);
     }
@@ -315,7 +328,7 @@ final class LogRedactor
     // nothing was removed either way, which is left as written.
     private function json(string $line, bool $changed): ?string
     {
-        if (!str_starts_with($line, '{')) {
+        if (!str_starts_with(ltrim($line), '{')) {
             return null;
         }
 
@@ -339,9 +352,18 @@ final class LogRedactor
 
     private function value(mixed $value, string $name): mixed
     {
-        $secret = preg_match('~^' . self::SECRET_NAME . '$~i', $name) === 1;
+        // A pattern that fails counts as a match: the value could not be checked.
+        $secret = preg_match('~^' . self::SECRET_NAME . '$~i', $name) !== 0;
         if ((is_int($value) || is_float($value)) && $secret) {
             return '[redacted: secret-value]';
+        }
+
+        // A number can hold one of the site's secrets, made of digits only.
+        if (is_int($value) || is_float($value)) {
+            $written  = (string) $this->encode($value);
+            $replaced = strtr($written, $this->exact);
+
+            return $replaced === $written ? $value : $replaced;
         }
 
         if (is_string($value)) {
@@ -349,7 +371,7 @@ final class LogRedactor
                 return '[redacted: secret-value]';
             }
 
-            if ($value !== '' && preg_match('~authorization$~i', $name) === 1) {
+            if ($value !== '' && preg_match('~authorization$~i', $name) !== 0) {
                 return '[redacted: authorization]';
             }
 

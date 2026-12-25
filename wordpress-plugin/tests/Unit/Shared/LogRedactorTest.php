@@ -332,6 +332,40 @@ final class LogRedactorTest extends TestCase
         self::assertStringContainsString('"empty":{}', $redacted);
     }
 
+    public function testAQueryWithoutACallerIsMaskedToItsEnd(): void
+    {
+        self::assertSame(
+            'WordPress database error Oops for query INSERT INTO t VALUES (?, ?)',
+            (new LogRedactor())->redact("WordPress database error Oops for query INSERT INTO t VALUES ('hello made by writer', 'hunter2')"),
+        );
+        self::assertSame(
+            "WordPress database error Oops for query SELECT ? made by require('wp-load.php'), WP->main, Acme\\Loader::{closure}",
+            (new LogRedactor())->redact("WordPress database error Oops for query SELECT 'jane' made by require('wp-load.php'), WP->main, Acme\\Loader::{closure}"),
+        );
+    }
+
+    public function testAJsonLineAfterWhitespaceStillParses(): void
+    {
+        self::assertSame('{"password":"[redacted: secret-value]"}', (new LogRedactor())->redact(' {"password":12345678}'));
+    }
+
+    public function testTheSitesOwnSecretsAreRemovedFromJsonNumbers(): void
+    {
+        self::assertSame(
+            '{"n":"[redacted: db-password]","f":"9[redacted: db-password].5","ms":12,"d":1.5}',
+            (new LogRedactor(['db-password' => '12345678']))->redact('{"n":12345678,"f":912345678.5,"ms":12,"d":1.5}'),
+        );
+    }
+
+    #[RunInSeparateProcess]
+    public function testAJsonLineAPatternFailsOnIsNotRebuilt(): void
+    {
+        ini_set('pcre.jit', '0');
+        ini_set('pcre.backtrack_limit', '1');
+
+        self::assertStringNotContainsString('12345678', (new LogRedactor())->redact('{"password":12345678}'));
+    }
+
     // In its own process: the limit must not reach the other tests.
     #[RunInSeparateProcess]
     public function testALineAPatternFailsOnIsRemovedNeverReturned(): void

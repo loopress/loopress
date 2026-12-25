@@ -267,6 +267,8 @@ final class LogsController
         // From one byte earlier: what comes before the first line break is then never a whole
         // line, and is empty when the window starts exactly on one.
         $offset = max(0, $size - $bytes - 1);
+        // A PHP log dates every entry: its first line tells whether this file is one.
+        $dated = $offset > 0 && preg_match(LogRedactor::TIMESTAMP, (string) fgets($handle, 64)) === 1;
         fseek($handle, $offset);
         // Up to that size, a log can grow while it is read.
         $content = (string) stream_get_contents($handle, $size - $offset);
@@ -275,6 +277,11 @@ final class LogsController
         $lines = explode("\n", $content);
         if ($size > $bytes) {
             array_shift($lines);
+            // The rest of an entry cut by the window: without its first line, nothing tells that
+            // these are values of a database query.
+            while ($dated && $lines !== [] && preg_match(LogRedactor::TIMESTAMP, $lines[0]) !== 1) {
+                array_shift($lines);
+            }
             // The window can start inside a key whose BEGIN is cut off and which never ends:
             // nothing else tells these lines apart, so they are dropped here only.
             while ($lines !== [] && preg_match(self::KEY_BODY, $lines[0]) === 1) {
