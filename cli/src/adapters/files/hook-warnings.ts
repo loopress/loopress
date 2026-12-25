@@ -65,7 +65,7 @@ function imports(code: string): Map<string, string> {
   for (const [, statement = ''] of code.matchAll(USE)) {
     const brace = statement.indexOf('{')
     const prefix = brace === -1 ? '' : statement.slice(0, brace).trim()
-    for (const item of statement.slice(brace + 1).replace('}', '').split(',')) {
+    for (const item of statement.slice(brace + 1).replaceAll('}', '').split(',')) {
       const [path = '', as, alias] = item.trim().split(/\s+/u, 3)
       const full = `${prefix}${path}`.replace(/^\\/u, '')
       names.set(((as?.toLowerCase() === 'as' ? alias : undefined) ?? full.split('\\').at(-1) ?? '').toLowerCase(), full)
