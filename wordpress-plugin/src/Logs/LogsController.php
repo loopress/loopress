@@ -26,6 +26,9 @@ final class LogsController
 
     private const int TAIL_BYTES = 512 * 1024;
 
+    // A line of a PEM key body, on its own or written as its own log entry.
+    private const string KEY_BODY = '~^(?:\[[^\]]*\] (?:PHP )?\s*)?[A-Za-z0-9+/]{32,}={0,2}\s*$~D';
+
     public function register_routes(): void
     {
         register_rest_route('loopress/v1', '/logs', [
@@ -272,6 +275,11 @@ final class LogsController
         $lines = explode("\n", $content);
         if ($size > $bytes) {
             array_shift($lines);
+            // The window can start inside a key whose BEGIN is cut off and which never ends:
+            // nothing else tells these lines apart, so they are dropped here only.
+            while ($lines !== [] && preg_match(self::KEY_BODY, $lines[0]) === 1) {
+                array_shift($lines);
+            }
         }
 
         return ['lines' => array_values(array_filter($lines, static fn(string $line): bool => $line !== '')), 'size' => $size];

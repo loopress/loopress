@@ -49,6 +49,20 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         self::assertSame(['old line', 'last line'], array_values(array_unique($lines)));
     }
 
+    // A key cut at both ends: no BEGIN in the window, and no END anywhere.
+    public function testKeyLinesLeftAtTheStartOfACutWindowAreDropped(): void
+    {
+        $body  = str_repeat('MIIEowIB', 8);
+        $entry = '[25-Dec-2026 10:00:00 UTC] ';
+        file_put_contents($this->file, "old line\n{$body}\n{$entry}{$body}\n{$entry}next\n{$body}\n");
+        $size = (int) filesize($this->file);
+
+        // Only there: elsewhere such a line is not known to be a key.
+        self::assertSame([$entry . 'next', $body], (new LogsController())->lines($this->file, $size - 9));
+        clearstatcache();
+        self::assertSame(['old line', $body, $entry . $body, $entry . 'next', $body], (new LogsController())->lines($this->file));
+    }
+
     public function testTheLinesAreRedactedBeforeTheyLeaveTheSite(): void
     {
         $token = 'lps_site_' . str_repeat('ab', 16);
