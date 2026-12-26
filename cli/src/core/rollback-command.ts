@@ -333,10 +333,8 @@ export function resourceRollbackCommand(
         const key = (id: string) => provider.lastSeenKey?.(id) ?? id
         const state = new Map(previous)
         const keys = new Set(lastSeen?.keys ?? previous.keys().map((id) => key(id)))
-        for (const id of done.remove) {
-          state.delete(id)
-          keys.delete(key(id))
-        }
+        // Its key stays: the next pull then deletes the local file, which a push would send back.
+        for (const id of done.remove) state.delete(id)
 
         for (const id of done.ids) {
           state.set(id, snapshot.beforeState[id])

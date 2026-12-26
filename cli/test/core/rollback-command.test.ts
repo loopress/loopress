@@ -248,7 +248,8 @@ describe('resourceRollbackCommand', () => {
 
     const seen = await readLastSeen(rootDir, 'hook', 'staging')
     expect(seen?.state).toEqual(state({a: '1', other: '3'}))
-    expect(seen?.keys).toEqual(new Set(['a', 'other']))
+    // A pull deletes a local file only when its key was seen: the one of the removed item has to go.
+    expect(seen?.keys).toEqual(new Set(['a', 'b', 'other']))
   })
 
   it('keeps the baseline of an item a restore of its own did not touch', async () => {
