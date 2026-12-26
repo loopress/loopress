@@ -143,7 +143,7 @@ export class WpClient {
         const ms = performance.now() - start
         const header = (value: string | string[] | undefined) => (value === undefined ? undefined : this.redact(String(value)))
         // The query and the credentials of a redirect target can be secret (a signed URL).
-        const location = header(headers.location)?.split(/[#?]/u, 1)[0]?.replace(/^([a-z]+:)?\/\/[^/@]*@/iu, '$1//')
+        const location = header(headers.location)?.split(/[#?]/u, 1)[0]?.replace(/^([a-z]+:)?\/\/[^/]*@/iu, '$1//')
         return {location, ms, serverTiming: header(headers['server-timing']), status: statusCode}
       })
     } catch (error) {

@@ -68,7 +68,7 @@ describe('measure', () => {
       response.end('[]')
     })
     const site = await listen((_request, response) => {
-      response.writeHead(302, {Location: `${other.url.replace('//', '//user:pw@')}/wp-json/x?sig=s3cret#frag`})
+      response.writeHead(302, {Location: `${other.url.replace('//', '//user:p@ssword@')}/wp-json/x?sig=s3cret#frag`})
       response.end()
     })
 
