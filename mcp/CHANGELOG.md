@@ -1,5 +1,33 @@
 # @loopress/mcp
 
+## 0.42.0
+
+### Minor Changes
+
+- 8188f15: New `lps logs` command and `logs` MCP tool: read the end of the site's PHP log, filtered with `--since` (a duration, a date or the last push) and `--grep`. It needs Loopress Full and an up to date plugin.
+- 9e9e220: New `lps performance` command (alias `lps perf`) and `performance` MCP tool: the costliest endpoints, Loopress code with its file and line in your project, repeated SQL queries, outgoing calls and errors, filtered with `--since` and `--endpoint`. It needs Loopress Full and an up to date plugin.
+- 4d68667: The MCP server tells the agent more, and refuses what it cannot read. A dry run names the environment and its URL. An input the tool does not have (`environment` instead of `env`) is refused instead of ignored, and so is a value starting with `-`. A push confirmed with `overwrite` is refused when an item listed as changed was edited again on the site between the dry run and the check made just before the push (with a CLI of the same version, and not for the child theme, Composer, plugin and theme version pushes, nor for the files a hook or route push deletes). A confirmation is also refused when the environment points at another URL since the dry run. `diff` fails when it could not read the site, instead of answering "no drift". `push` and `diff` accept `app`, and `diff` accepts `block`.
+  
+  In the CLI, `lps push` names the steps already pushed when it stops partway, `lps app push --dry-run --json` lists what each app would become, the dry run of `lps option rm --json` says whether the option is deleted on the site, and the `--json` of a usage error no longer holds the whole command manifest.
+
+### Patch Changes
+
+- 2b38d33: A push that stops partway now usually tells the agent what reached the site, what failed and which snapshot undoes it (`partialPush`), as `lps <resource> push --json` already does. The server's instructions no longer say that apps cannot be rolled back.
+- Updated dependencies [274971c]
+- Updated dependencies [313ab2a]
+- Updated dependencies [313ab2a]
+- Updated dependencies [274971c]
+- Updated dependencies [8188f15]
+- Updated dependencies [9e9e220]
+- Updated dependencies [4d68667]
+- Updated dependencies [f465700]
+- Updated dependencies [274971c]
+- Updated dependencies [2b38d33]
+- Updated dependencies [274971c]
+- Updated dependencies [274971c]
+- Updated dependencies [274971c]
+  - @loopress/cli@0.42.0
+
 ## 0.41.1
 
 ### Patch Changes

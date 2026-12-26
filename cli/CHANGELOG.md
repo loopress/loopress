@@ -1,5 +1,28 @@
 # @loopress/cli
 
+## 0.42.0
+
+### Minor Changes
+
+- 8188f15: New `lps logs` command and `logs` MCP tool: read the end of the site's PHP log, filtered with `--since` (a duration, a date or the last push) and `--grep`. It needs Loopress Full and an up to date plugin.
+- 9e9e220: New `lps performance` command (alias `lps perf`) and `performance` MCP tool: the costliest endpoints, Loopress code with its file and line in your project, repeated SQL queries, outgoing calls and errors, filtered with `--since` and `--endpoint`. It needs Loopress Full and an up to date plugin.
+
+### Patch Changes
+
+- 274971c: `lps diff` and every `lps <resource> diff` exit `2` when they could not compare at all, for example because `loopress.json` is not valid JSON. They exited `1`, which a CI drift job reads as drift.
+- 313ab2a: `lps eject` now includes the `lib/` classes when `rootDir` is an absolute path.
+- 313ab2a: When a hook uses an attribute argument Loopress does not know, the message of `lps eject` names the attribute as it is written in the file: `#[Action]` instead of `#[action]`.
+- 274971c: `lps hook push` and `lps validate` warn about a hook file that uses `#[Action]`, `#[Filter]` or `#[Cron]` without importing it. Without the `use Loopress\Hooks\Attribute\Action;` line, PHP ignores the attribute, and the hook was pushed without ever running.
+- 4d68667: The MCP server tells the agent more, and refuses what it cannot read. A dry run names the environment and its URL. An input the tool does not have (`environment` instead of `env`) is refused instead of ignored, and so is a value starting with `-`. A push confirmed with `overwrite` is refused when an item listed as changed was edited again on the site between the dry run and the check made just before the push (with a CLI of the same version, and not for the child theme, Composer, plugin and theme version pushes, nor for the files a hook or route push deletes). A confirmation is also refused when the environment points at another URL since the dry run. `diff` fails when it could not read the site, instead of answering "no drift". `push` and `diff` accept `app`, and `diff` accepts `block`.
+  
+  In the CLI, `lps push` names the steps already pushed when it stops partway, `lps app push --dry-run --json` lists what each app would become, the dry run of `lps option rm --json` says whether the option is deleted on the site, and the `--json` of a usage error no longer holds the whole command manifest.
+- f465700: `lps push` and `lps menu push` no longer refuse `menu-locations.json` as changed outside Loopress when a hook or a theme registered a new menu location since the last push.
+- 274971c: When a site lacks the plugin a resource needs (ACF, a forms or snippets plugin), the message gives the commands to type: `lps plugin add <slug>`, then `lps plugin push`. The JSON it gave before was refused.
+- 2b38d33: `lps plugin status --json` and `lps theme status --json` now print the whole report when something differs (what is missing, at another version, inactive, installed outside Loopress or dropped from `loopress.json`), still with exit code 1. They printed a bare `EEXIT: 1` error, so a script or an AI agent could not tell what had changed.
+- 274971c: `lps theme style push --dry-run` no longer says "created" on a site whose Global Styles were never customized: it prints what the push does, `unchanged` or `changed`.
+- 274971c: `lps validate` reports a post type, taxonomy or role file named after a slug WordPress reserves (`cpt/page.json`, `taxonomies/category.json`, any `wp_` name). Before, only the push failed, after the files before it were already on the site.
+- 274971c: `lps validate` warns about a key of `loopress.json` that Loopress does not know, such as `hooksDir` instead of `hookDir`. Every command ignores it.
+
 ## 0.41.1
 
 ### Patch Changes
