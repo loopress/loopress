@@ -60,13 +60,13 @@ When several pages are pushed, each one is pushed on its own: a refused page doe
 The push is refused, and nothing is written for that page, when:
 
 - a page with the same slug already exists on WordPress but wasn't created by Loopress, unless you [take it over](#taking-over-an-existing-page).
-- the Loopress page is in the trash. Restore it manually in wp-admin before pushing it again.
+- the Loopress page is in the trash, `--overwrite` included. Restore it manually in wp-admin before pushing it again.
 - the slug is already used by another page, a media file, or is reserved by WordPress. WordPress would otherwise rename your page to `about-2` behind your back. Rename your file.
 - the HTML is over 512 KB, or all managed pages together are over 8 MB. Both limits can be raised with the `loopress_max_file_bytes` and `loopress_max_files_total_bytes` filters (the second argument is `'pages'`).
 
 ### How it renders, and known limits
 
-The HTML is stored in a hidden post meta, never in the page's regular content (`post_content`, which stays empty). It is inserted through the `the_content` filter, before shortcodes and embeds run, so shortcodes, oEmbed links and image lazy-loading work as on any page. Automatic paragraphs (`wpautop`) are turned off for these pages only, your markup is output as written.
+The HTML is stored in a hidden post meta, never in the page's regular content (`post_content`, which stays empty). When something else writes a `post_content` on the page (another plugin, WP-CLI), `lps page diff` shows it as `content`, and the push, which would blank it, stops unless you pass `--overwrite`. It is inserted through the `the_content` filter, before shortcodes and embeds run, so shortcodes, oEmbed links and image lazy-loading work as on any page. Automatic paragraphs (`wpautop`) are turned off for these pages only, your markup is output as written.
 
 - **Shortcodes from other plugins may lose their styles.** Many plugins decide whether to load their CSS and JS by looking for their shortcode in `post_content`. Since it's empty, the shortcode renders but without its assets on those plugins. Plugins that load their assets from the shortcode itself are not affected.
 - **Bare pages need a block theme.** A page is rendered inside its template. For a page without the theme's header and footer, push a [template](/themes/#templates-and-parts) that leaves them out. Classic themes have no such option.

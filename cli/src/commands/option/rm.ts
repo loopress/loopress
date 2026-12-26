@@ -70,6 +70,7 @@ export default class Remove extends LoopressCommand {
     const andDelete = localOnly ? '' : ` and delete it from ${url}`
     const {removed: deletedRemote, status} = await this.applyRm({
       dryRun: `[dry-run] Would untrack "${name}" locally${andDelete}`,
+      id: name,
       question: `Delete option "${name}" from ${url}? (local tracking also stops)`,
       read,
       // Outside a TTY, an option is removed with no prompt.

@@ -65,10 +65,15 @@ describe('planPush()', () => {
 })
 
 describe('outsideEdits()', () => {
-  it('ignores an edit the files already hold, a deletion on the site and an unreadable item', () => {
-    const baseline = state({deleted: 1, pulled: 1, unreadable: 1})
+  it('ignores an edit the files already hold and an unreadable item', () => {
+    const baseline = state({pulled: 1, unreadable: 1})
     const remote = state({pulled: 2, unreadable: undefined})
-    expect(outsideEdits(state({deleted: 3, pulled: 2, unreadable: 3}), remote, baseline)).toEqual([])
+    expect(outsideEdits(state({pulled: 2, unreadable: 3}), remote, baseline)).toEqual([])
+  })
+
+  it('refuses an item deleted on the site that the push would bring back, not one the site never had', () => {
+    const local = state({deleted: 1, new: 1, skipped: 1})
+    expect(outsideEdits(local, state({}), state({deleted: 1, gone: 1, skipped: 1}), {writes: (id) => id !== 'skipped'})).toEqual(['deleted'])
   })
 
   it('ignores the ids the push does not write', () => {
@@ -80,7 +85,7 @@ describe('outsideEdits()', () => {
     const remote = state({added: 1, base: 1, edited: 2, kept: 1, unreadable: undefined})
     // `kept` is pruned as the baseline knew it, `excluded` is not pruned: neither is refused.
     expect(outsideEdits(state({base: 1}), remote, state({base: 1, edited: 1, kept: 1}), {prunes})).toEqual(['added', 'edited', 'unreadable'])
-    expect(outsideEdits(state({base: 1}), state({added: 1, excluded: 1}), state({base: 1}), {prunes})).toEqual(['added'])
+    expect(outsideEdits(state({base: 1}), state({added: 1, base: 1, excluded: 1}), state({base: 1}), {prunes})).toEqual(['added'])
   })
 
   it('leaves the site-only items to the empty-directory refusal when there is no local item', () => {

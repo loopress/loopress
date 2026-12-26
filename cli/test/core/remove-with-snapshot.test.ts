@@ -58,6 +58,7 @@ describe('LoopressCommand.removeWithSnapshot', () => {
     const {cmd, log, warn} = make('staging')
 
     const removed = await cmd.remove({
+      id: 'a',
       payload: async (before) => ({count: before.size}),
       provider: provider(new Map([['a', 1]]), new Map()),
       remove: async () => true,
@@ -74,19 +75,21 @@ describe('LoopressCommand.removeWithSnapshot', () => {
   it('names the command and leaves --env out when none was asked for', async () => {
     const {cmd, log} = make()
 
-    await cmd.remove({command: 'theme style', provider: provider(new Map(), new Map()), remove: async () => true, removed: 'Removed.'})
+    await cmd.remove({id: 'a', command: 'theme style', provider: provider(new Map(), new Map()), remove: async () => true, removed: 'Removed.'})
 
     expect(log()).toEqual(['Removed.', 'Undo with `lps theme style rollback`.'])
     expect(await readSnapshot(rootDir, 'option', 'staging')).not.toHaveProperty('payload')
   })
 
-  it('keeps the state read before when the site cannot be read after the removal', async () => {
+  // With the removed item still in it, the next push would take the deletion for an outside change.
+  it('keeps the state read before, without the removed item, when the site cannot be read after the removal', async () => {
     const {cmd, warn} = make()
 
-    await cmd.remove({provider: provider(new Map([['a', 1]]), new Error('down')), remove: async () => true, removed: 'Removed a.'})
+    await cmd.remove({id: 'a', provider: provider(new Map([['a', 1], ['b', 2]]), new Error('down')), remove: async () => true, removed: 'Removed a.'})
 
     expect(warn()).toContain('Could not read the state of https://staging.acme.com after the removal: down')
-    expect(await readSnapshot(rootDir, 'option', 'staging')).toMatchObject({afterState: {a: 1}, beforeState: {a: 1}})
+    expect(await readSnapshot(rootDir, 'option', 'staging')).toMatchObject({afterState: {b: 2}, beforeState: {a: 1, b: 2}})
+    expect((await readSnapshot(rootDir, 'option', 'staging')).afterState).not.toHaveProperty('a')
   })
 
   it('removes nothing when the site cannot be read first', async () => {
@@ -94,7 +97,7 @@ describe('LoopressCommand.removeWithSnapshot', () => {
     const remove = vi.fn(async () => true)
 
     const failing = provider(new Error('down'))
-    await expect(cmd.remove({provider: failing, remove, removed: 'Removed a.'})).rejects.toThrow(
+    await expect(cmd.remove({id: 'a', provider: failing, remove, removed: 'Removed a.'})).rejects.toThrow(
       'Could not read the state of https://staging.acme.com, so no snapshot can be saved and nothing was removed: down',
     )
     expect(remove).not.toHaveBeenCalled()
@@ -103,7 +106,7 @@ describe('LoopressCommand.removeWithSnapshot', () => {
   it('saves nothing and prints nothing when nothing was removed', async () => {
     const {cmd, log} = make()
 
-    const options = {provider: provider(new Map(), new Map()), remove: async () => false, removed: 'Removed a.'}
+    const options = {id: 'a', provider: provider(new Map(), new Map()), remove: async () => false, removed: 'Removed a.'}
     expect(await cmd.remove(options)).toBe(false)
     expect(log()).toEqual([])
     await expect(readSnapshot(rootDir, 'option', 'staging')).rejects.toThrow('No snapshots found')
@@ -114,7 +117,7 @@ describe('LoopressCommand.removeWithSnapshot', () => {
     Object.assign(cmd, {localConfig: {rootDir: join(rootDir, 'file')}})
     writeFileSync(join(rootDir, 'file'), '')
 
-    const options = {provider: provider(new Map(), new Map()), remove: async () => true, removed: 'Removed a.'}
+    const options = {id: 'a', provider: provider(new Map(), new Map()), remove: async () => true, removed: 'Removed a.'}
     expect(await cmd.remove(options)).toBe(true)
     expect(log()).toEqual(['Removed a.'])
     expect(warn().at(-1)).toMatch(/^Could not save a rollback snapshot after this removal: /u)

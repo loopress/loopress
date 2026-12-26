@@ -4,11 +4,12 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {readLastSeen} from '../../src/adapters/state/last-seen.js'
 import {writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
 import {type LoopressCommand} from '../../src/core/base.js'
 import {type ResourceState} from '../../src/core/diff-state.js'
 import {type CommandClass} from '../../src/core/php-files-command.js'
-import {type ResourceStateProvider} from '../../src/core/resource-state.js'
+import {getResourceStateProvider, type ResourceStateProvider} from '../../src/core/resource-state.js'
 import {resourceRollbackCommand, type RollbackRestore, type RollbackResult} from '../../src/core/rollback-command.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
@@ -231,6 +232,22 @@ describe('resourceRollbackCommand', () => {
 
     await expect(cmd.run()).resolves.toMatchObject({status: 'success'})
     expect(output()).toMatch(/restored a\nRolled back Demo items to the snapshot from \S+\.$/u)
+  })
+
+  // The outside-edit check of the next push compares with it: what the rollback wrote or removed is
+  // Loopress's own change. An item it left alone keeps the state read before the restore.
+  it('records what a restore of its own left on the site as last seen', async () => {
+    await snapshot({a: '1'}, {a: '2', b: '2', other: '3'}, {resource: 'hook'})
+    const current = provider({a: '2', b: '2', other: '3'}).remote
+    const hooks = vi.spyOn(getResourceStateProvider('hook'), 'remote').mockImplementation(current)
+    const {cmd} = make({removable: () => ['b'], restore: vi.fn<RollbackRestore>(async () => {})}, [], {resource: 'hook', yes: true})
+
+    await cmd.run()
+    hooks.mockRestore()
+
+    const seen = await readLastSeen(rootDir, 'hook', 'staging')
+    expect(seen?.state).toEqual(state({a: '1', other: '3'}))
+    expect(seen?.keys).toEqual(new Set(['a', 'other']))
   })
 
   it('refuses a downgrade without --force, and only warns with it', async () => {

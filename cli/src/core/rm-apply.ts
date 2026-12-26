@@ -17,6 +17,8 @@ import {planRm} from './rm-plan.js'
 // How an `rm` reads and removes its item (see removeWithSnapshot).
 export type RemoveOptions = {
   command?: string
+  // The removed item's id in the provider's state.
+  id: string
   payload?: (before: ResourceState) => Promise<Record<string, unknown> | undefined>
   provider: ResourceStateProvider
   read?: () => Promise<ResourceState>
@@ -93,9 +95,10 @@ export async function removeWithSnapshot(ctx: RmContext, options: RemoveOptions)
   if (!(await options.remove())) return false
   ctx.log(options.removed)
 
-  // The deletion is done: a failed second read must not cost the snapshot. The state read before
-  // stands in for it, a rollback then reports the missing object as a change made since.
-  let afterState = beforeState
+  // The deletion is done: a failed second read must not cost the snapshot. The state read before,
+  // without the removed item, stands in for it: with the item, the next push would take the
+  // deletion for one made outside Loopress.
+  let afterState: ResourceState = new Map([...beforeState].filter(([id]) => id !== options.id))
   try {
     afterState = await read()
   } catch (error) {
