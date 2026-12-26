@@ -9,7 +9,7 @@ import type {EnvironmentConfig} from '../types/config.js'
 import type {ResourceState} from './diff-state.js'
 import type {ResourceStateProvider} from './resource-state.js'
 
-import {sendCloudReport} from '../adapters/cloud/cloud.js'
+import {sendCloudReport, willReport} from '../adapters/cloud/cloud.js'
 import {heldBackPaths} from '../adapters/files/exclude.js'
 import {findExecutable} from '../adapters/files/executable.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
@@ -31,9 +31,11 @@ type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; la
 // `drift` is the old name of `changedOutside`, still sent by a plugin one release behind.
 const changedOutside = (entry: PushLogEntry) => entry.changedOutside ?? entry.drift
 
+type GitState = {commit?: string; commitSubject?: string; dirty?: boolean}
+
 // The Git state the deployment record carries: the HEAD commit, its subject line and whether the
 // working tree has uncommitted changes. Empty outside a Git repository (or without git), so nothing is sent then.
-function gitState(): {commit?: string; commitSubject?: string; dirty?: boolean} {
+function gitState(): GitState {
   const gitPath = findExecutable('git')
   if (gitPath === undefined) return {}
   // Undefined when the command failed: then nothing is sent.
@@ -49,6 +51,17 @@ function gitState(): {commit?: string; commitSubject?: string; dirty?: boolean} 
   if (commitSubject === undefined || changes === undefined) return {}
   // The api caps the subject at 255 characters and rejects the whole record above it.
   return {commit, ...(commitSubject && {commitSubject: commitSubject.slice(0, 255)}), dirty: changes !== ''}
+}
+
+// The state to record, read before the push writes anything: a push writes in the project itself (the
+// id of a new snippet), which would read as uncommitted changes. Undefined when nothing will be sent.
+export function gitStateBeforePush(environment: EnvironmentConfig): GitState | undefined {
+  if (!willReport(environment)) return undefined
+  try {
+    return gitState()
+  } catch {
+    return {}
+  }
 }
 
 export type DeploymentStep = {command: string; status: 'failed' | 'pushed' | 'skipped'}
@@ -75,8 +88,8 @@ export function stopDeploymentCollector(): void {
 }
 
 // Best-effort: recording must never interrupt the push flow.
-export async function postDeployment(environment: EnvironmentConfig, body: {command: string | undefined; plugins?: DeploymentPlugins; status: 'failure' | 'success'; steps?: DeploymentStep[]; url: string}): Promise<void> {
-  await sendCloudReport({body: () => ({...body, ...gitState()}), environment, path: '/deployments', spinner: 'Recording the deployment'})
+export async function postDeployment(environment: EnvironmentConfig, body: {command: string | undefined; plugins?: DeploymentPlugins; status: 'failure' | 'success'; steps?: DeploymentStep[]; url: string}, git?: GitState): Promise<void> {
+  await sendCloudReport({body: () => ({...body, ...(git ?? gitState())}), environment, path: '/deployments', spinner: 'Recording the deployment'})
 }
 
 // The plan's per-item statuses (core/push-plan.ts), re-exported for the push commands.
@@ -147,6 +160,7 @@ export abstract class PushCommand extends LoopressCommand {
 
   // The apply running now, while its writes run (writePlanned).
   private activeApply: ActiveApply | undefined
+  private gitBeforePush: GitState | undefined
   // Files the push could not read (corrupted JSON, ...), by path. Warned
   // once per run however many readers meet them, and the run ends non-zero naming them.
   private readonly leftOutFiles = new Set<string>()
@@ -359,6 +373,8 @@ export abstract class PushCommand extends LoopressCommand {
   override async init(): Promise<void> {
     await super.init()
     await this.guardProductionPush()
+    // A step of `lps push` posts nothing: the run read the state itself.
+    if (!deploymentCollector && !this.dryRun) this.gitBeforePush = gitStateBeforePush(this.siteConfig)
   }
 
   // What the push does to one item, as planned from the states, for a resource whose state doesn't tell a creation from a
@@ -406,7 +422,7 @@ export abstract class PushCommand extends LoopressCommand {
       return
     }
 
-    await postDeployment(this.siteConfig, {command: this.id, status, url: this.siteConfig.url, ...this.pushedPlugins(status)})
+    await postDeployment(this.siteConfig, {command: this.id, status, url: this.siteConfig.url, ...this.pushedPlugins(status)}, this.gitBeforePush)
   }
 
   protected async recordSuccess(): Promise<void> {
