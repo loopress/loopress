@@ -1781,7 +1781,7 @@ exports[`command metadata > measure.ts 1`] = `
       "type": "option",
     },
   },
-  "description": "Time a REST route now: GET requests sent as the administrator of the Application Password",
+  "description": "Time a REST route now: GET requests sent with the Application Password",
   "examples": [
     "$ lps measure /loopress-api/v1/catalog",
     "$ lps measure /wp/v2/posts?per_page=50 --count 10 --env staging",

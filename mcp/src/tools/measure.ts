@@ -14,7 +14,7 @@ export function registerMeasureTools(server: McpServer): void {
     'measure',
     {
       description:
-        'Time a REST route of the targeted WordPress environment now, with GET requests sent as the administrator (a visitor can get another or a cached answer): status, SQL queries, median and slowest time, and the time and queries of each piece of code Loopress runs. The first request is reported apart. To check a fix, call it before and after the push and compare the number of queries, which is steadier than times.',
+        'Time a REST route of the targeted WordPress environment now, with GET requests sent with the configured account (a visitor can get another or a cached answer): status, SQL queries, median and slowest time, and the time and queries of each piece of code Loopress runs. The first request is reported apart. To check a fix, call it before and after the push and compare the number of queries, which is steadier than times.',
       inputSchema: {
         count: z.number().int().min(1).max(20).optional().describe('Requests to send, 5 by default'),
         env: envFlag,

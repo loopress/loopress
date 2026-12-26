@@ -142,7 +142,9 @@ export class WpClient {
         const {headers, statusCode} = await this.client(path, {followRedirect: false, retry: {limit: 0}, throwHttpErrors: false})
         const ms = performance.now() - start
         const header = (value: string | string[] | undefined) => (value === undefined ? undefined : this.redact(String(value)))
-        return {location: header(headers.location), ms, serverTiming: header(headers['server-timing']), status: statusCode}
+        // The query and the credentials of a redirect target can be secret (a signed URL).
+        const location = header(headers.location)?.split(/[#?]/u, 1)[0]?.replace(/^([a-z]+:)?\/\/[^/@]*@/iu, '$1//')
+        return {location, ms, serverTiming: header(headers['server-timing']), status: statusCode}
       })
     } catch (error) {
       throw new Error(this.redact(formatWpError(error, url)), {cause: error})

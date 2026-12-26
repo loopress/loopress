@@ -1983,7 +1983,7 @@ _See code: [src/commands/logout.ts](https://github.com/loopress/loopress/blob/%4
 
 ## `lps measure ROUTE`
 
-Time a REST route now: GET requests sent as the administrator of the Application Password
+Time a REST route now: GET requests sent with the Application Password
 
 ```
 USAGE
@@ -2000,7 +2000,7 @@ GLOBAL FLAGS
   --json  Format output as json.
 
 DESCRIPTION
-  Time a REST route now: GET requests sent as the administrator of the Application Password
+  Time a REST route now: GET requests sent with the Application Password
 
 EXAMPLES
   $ lps measure /loopress-api/v1/catalog

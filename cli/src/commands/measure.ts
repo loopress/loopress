@@ -45,7 +45,7 @@ function figures({first, summary}: MeasureResult): string[] {
   return lines
 }
 
-function codeLines({code, codeListFull, queries, source}: MeasureSummary): string[] {
+function codeLines({code, codeListFull, measured, queries, source}: MeasureSummary): string[] {
   if (source === 'client' && !queries) {
     return ['', 'No Server-Timing header from Loopress, so no query count: the plugin is missing or outdated, the user is not an administrator, or a proxy removes the header.']
   }
@@ -54,7 +54,8 @@ function codeLines({code, codeListFull, queries, source}: MeasureSummary): strin
   if (code.length === 0) return partial
   const pieces = code.map((piece) => {
     const db = piece.dbMs === undefined ? '' : `, SQL ${formatMs(piece.dbMs)}`
-    return `  ${piece.label}  x${piece.calls}  total ${formatMs(piece.totalMs)}, self ${formatMs(piece.selfMs)}, ${piece.queries} own queries${db}`
+    const seen = piece.requests < measured ? ` (in ${piece.requests} of ${measured} requests)` : ''
+    return `  ${piece.label}${seen}  x${piece.calls}  total ${formatMs(piece.totalMs)}, self ${formatMs(piece.selfMs)}, ${piece.queries} own queries${db}`
   })
   const full = codeListFull ? ['  The header holds the 10 costliest pieces of code only: there may be more.'] : []
   return [...partial, '', 'Code run by Loopress (medians):', ...pieces, ...full]
@@ -62,7 +63,7 @@ function codeLines({code, codeListFull, queries, source}: MeasureSummary): strin
 
 function report(result: MeasureResult): string[] {
   return [
-    `GET /wp-json${result.route} on ${result.environment}, as an administrator: a visitor can get another answer, or a cached one.`,
+    `GET /wp-json${result.route} on ${result.environment}, with the account of the Application Password: a visitor can get another answer, or a cached one.`,
     '',
     statusLine(result),
     ...figures(result),
@@ -75,7 +76,7 @@ export default class Measure extends LoopressCommand {
     route: Args.string({description: 'REST route of the site, under /wp-json', required: true}),
   }
 
-  static override description = 'Time a REST route now: GET requests sent as the administrator of the Application Password'
+  static override description = 'Time a REST route now: GET requests sent with the Application Password'
   static override enableJsonFlag = true
   static override examples = ['$ lps measure /loopress-api/v1/catalog', '$ lps measure /wp/v2/posts?per_page=50 --count 10 --env staging']
 

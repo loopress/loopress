@@ -92,6 +92,12 @@ describe('summarize', () => {
     expect(summarize([run(1, 1)]).codeListFull).toBe(false)
   })
 
+  it('counts the requests that report each piece of code', () => {
+    const piece = {calls: 1, label: 'a', queries: 0, selfMs: 1, totalMs: 1}
+    const withPiece = {ms: 1, status: 200, timing: {code: [piece], ms: 1, queries: 0}}
+    expect(summarize([run(1, 1), withPiece, run(1, 1)]).code).toMatchObject([{label: 'a', requests: 1}])
+  })
+
   it('takes the mean of the two middle values', () => {
     expect(median([4, 1, 3, 2])).toBe(2.5)
   })

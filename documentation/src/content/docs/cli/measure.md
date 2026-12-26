@@ -25,16 +25,16 @@ A request faster than the profiling threshold is only logged when it is sampled,
 
 - The status, the number of SQL queries, the median and the slowest time on the site.
 - The first request apart: it is often slower (cold cache), so it is not in the median.
-- Each piece of code Loopress runs: calls, time, and its own queries. The header holds the 10 costliest ones, and the output says when the list is full. Other plugins and the theme are not named.
+- Each piece of code Loopress runs: calls, time, and its own queries, as medians over the requests that report it, with their number when some do not. The header holds the 10 costliest ones, and the output says when the list is full. Other plugins and the theme are not named.
 
 `--count` sets the number of requests, 1 to 20 (5 by default).
 
-Requests run as an administrator: a visitor can get another answer, or a cached one.
+Requests run as the account of the Application Password: a visitor can get another answer, or a cached one.
 
 ## When it fails
 
 - A `4xx` or `5xx` answer is shown, the command stops sending and exits `1`.
-- A redirect is not followed, so that your Application Password goes to no other address. It exits `1` too.
+- A redirect is not followed, so that your Application Password goes to no other address. It exits `1` too. The target is shown without its query string and credentials.
 - Without the header (a proxy removes it, or the user is not an administrator), only the time seen by the CLI is printed, network included. When only some answers miss it, the times are still the CLI's, and the query counts and code come from the other answers, which the output says.
 
 ## What it accepts

@@ -14,7 +14,8 @@ export type ServerTiming = {code: CodeTiming[]; dbMs?: number; ms: number; queri
 export type MeasureRun = {ms: number; status: number; timing?: ServerTiming | undefined}
 
 export type MeasureSummary = {
-  code: CodeTiming[]
+  // `requests`: how many measured requests reported this piece, its figures are their medians.
+  code: Array<CodeTiming & {requests: number}>
   codeListFull: boolean
   dbMs?: number
   // Of the measured requests: the first one is left out when there are others.
@@ -129,6 +130,7 @@ export function summarize(runs: MeasureRun[]): MeasureSummary {
         calls: of((piece) => piece.calls),
         ...(pieces.every((piece) => piece.dbMs !== undefined) && {dbMs: of((piece) => piece.dbMs ?? 0)}),
         label,
+        requests: pieces.length,
         queries: of((piece) => piece.queries),
         selfMs: of((piece) => piece.selfMs),
         totalMs: of((piece) => piece.totalMs),
