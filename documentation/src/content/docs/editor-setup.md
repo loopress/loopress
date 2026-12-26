@@ -43,10 +43,10 @@ composer require --dev php-stubs/wordpress-stubs
 
 PhpStorm indexes `vendor/` automatically, so WordPress symbols resolve as soon as the install finishes. The same goes for any editor whose PHP language server reads Composer's `vendor/` directory.
 
-The stubs are declarations only, nothing in them executes, and as a dev dependency they never end up anywhere near your WordPress site.
+The stubs are declarations only, nothing in them executes, and as a dev dependency they never reach your production site.
 
 :::note
-This `composer.json` is your project's own tooling, unrelated to [Loopress's Composer resource](/composer/) which manages the dependencies installed on the WordPress site itself. Your `routes/` REST route files can `use` packages from the latter, not from your local dev dependencies.
+If your project uses [Loopress's Composer resource](/composer/cli/), this is the same `composer.json`: keep your tooling in `require-dev`. `require-dev` also lands on a `local` site when you push, never on another environment, so your `routes/` files must not depend on it.
 :::
 
 ## Static analysis with PHPStan
@@ -98,7 +98,42 @@ They ship as their own zero-dependency Composer package, `loopress/php-attribute
 composer update loopress/php-attributes
 ```
 
-The package holds only the attribute class declarations, nothing executes and nothing reaches your WordPress site. Once installed they resolve through `vendor/autoload.php` like any other class, so PhpStorm and Intelephense index them automatically and PHPStan picks them up with no extra `bootstrapFiles` line.
+The package holds only the attribute class declarations, nothing executes and, as a dev dependency, it never reaches your production site. Once installed they resolve through `vendor/autoload.php` like any other class, so PhpStorm and Intelephense index them automatically and PHPStan picks them up with no extra `bootstrapFiles` line.
+
+## Coding standard preset
+
+**Coming soon:** `loopress/coding-standard` is not released yet. It ships with the Loopress plugin's January 2027 release and needs PHP 8.3. Until then, use the setup above: the commands below will work from that release on.
+
+It is a ready-made PHPStan and PHPCS setup for the PHP of a Loopress project: route files (`routes/`), hook files (`hooks/`), snippets (`snippets/`) and block templates (`blocks/<slug>/render.php`).
+
+- **PHPStan**, at level 6, reports mistakes such as a misspelled WordPress function or a wrong argument type, with no WordPress install. It includes the WordPress stubs, the `phpstan-wordpress` extension and the Loopress attribute classes, and knows that `$attributes`, `$content` and `$block` exist in `render.php`.
+- **PHPCS** applies the `WordPress-Extra` rules on security, escaping, nonces, deprecated functions and correctness. The formatting and naming rules that clash with how Loopress files are written (spaces, short arrays, filenames, unprefixed globals, camelCase) are turned off.
+
+At the release, you will install it with:
+
+```bash
+composer require --dev loopress/coding-standard
+```
+
+Then include it in `phpstan.neon`:
+
+```yaml
+includes:
+    - vendor/loopress/coding-standard/phpstan.neon.dist
+```
+
+To use a higher level, or if you renamed a folder in `loopress.json`, set `parameters.level` or `parameters.paths` below the `includes:` line.
+
+Run both tools:
+
+```bash
+vendor/bin/phpstan analyse
+vendor/bin/phpcs --standard=vendor/loopress/coding-standard/ruleset.xml --extensions=php $(ls -d routes hooks snippets blocks 2>/dev/null)
+```
+
+The `ls` keeps only the folders your project has, and `--extensions=php` leaves a block's JavaScript and CSS alone.
+
+As a `require-dev` package, it also lands on a `local` site when you push, never on another environment. Do not add `dealerdirect/phpcodesniffer-composer-installer` or `phpstan/extension-installer`: they are Composer plugins, and a push to a local site refuses them.
 
 ## Stubs for other plugins
 
