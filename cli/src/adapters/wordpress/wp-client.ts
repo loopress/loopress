@@ -88,6 +88,8 @@ export class WpClient {
     // Under 8 characters, blanking the password alone would blank ordinary words.
     this.secrets = [basic, token, ...(password.length >= 8 ? [password] : [])].filter((secret) => secret !== '')
     this.client = got.extend({
+      // Every path is under `prefixUrl`: a full URL would take the credentials to another host.
+      allowAbsoluteUrls: false,
       headers: {Authorization: `Basic ${basic}`},
       prefixUrl: `${siteUrl}/wp-json`,
       timeout: {request: REQUEST_TIMEOUT_MS},
@@ -127,6 +129,26 @@ export class WpClient {
 
   async post<T = unknown>(path: string, json?: Record<string, unknown>, options?: RequestOptions): Promise<T> {
     return this.request<T>('post', path, json, options)
+  }
+
+  // One GET as `lps measure` times it: no retry, which would hide a failure inside the time, and no
+  // redirect followed, which would send the Application Password wherever the answer points.
+  async probe(path: string): Promise<ProbeAnswer> {
+    // Without the query, which can hold a private value: the error goes to a crash report too.
+    const url = `${this.siteUrl}/wp-json/${path.split('?', 1)[0]}`
+    try {
+      return await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, async () => {
+        const start = performance.now()
+        const {headers, statusCode} = await this.client(path, {followRedirect: false, retry: {limit: 0}, throwHttpErrors: false})
+        const ms = performance.now() - start
+        const header = (value: string | string[] | undefined) => (value === undefined ? undefined : this.redact(String(value)))
+        // The query and the credentials of a redirect target can be secret (a signed URL).
+        const location = header(headers.location)?.split(/[#?]/u, 1)[0]?.replace(/^([a-z]+:)?\/\/[^/@]*@/iu, '$1//')
+        return {location, ms, serverTiming: header(headers['server-timing']), status: statusCode}
+      })
+    } catch (error) {
+      throw new Error(this.redact(formatWpError(error, url)), {cause: error})
+    }
   }
 
   async put<T = unknown>(path: string, json?: Record<string, unknown>, options?: RequestOptions): Promise<T> {
@@ -188,6 +210,8 @@ export class WpClient {
     }
   }
 }
+
+export type ProbeAnswer = {location?: string | undefined; ms: number; serverTiming?: string | undefined; status: number}
 
 type RequestOptions = {
   timeoutMs?: number

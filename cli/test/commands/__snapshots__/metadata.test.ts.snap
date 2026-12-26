@@ -1769,6 +1769,40 @@ exports[`command metadata > logs.ts 1`] = `
 }
 `;
 
+exports[`command metadata > measure.ts 1`] = `
+{
+  "aliases": [],
+  "args": {
+    "route": {
+      "description": "REST route of the site, under /wp-json",
+      "input": [],
+      "parse": "[fn]",
+      "required": true,
+      "type": "option",
+    },
+  },
+  "description": "Time a REST route now: GET requests sent with the Application Password",
+  "examples": [
+    "$ lps measure /loopress-api/v1/catalog",
+    "$ lps measure /wp/v2/posts?per_page=50 --count 10 --env staging",
+  ],
+  "flags": {
+    "count": {
+      "default": 5,
+      "description": "Requests to send, one after the other",
+      "input": [],
+      "max": 20,
+      "min": 1,
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
 exports[`command metadata > menu/diff.ts 1`] = `
 {
   "aliases": [],

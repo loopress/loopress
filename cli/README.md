@@ -105,6 +105,7 @@ How `src/` is laid out and which folder may import which: [ARCHITECTURE.md](ARCH
 * [`lps login`](#lps-login)
 * [`lps logout`](#lps-logout)
 * [`lps logs`](#lps-logs)
+* [`lps measure ROUTE`](#lps-measure-route)
 * [`lps menu diff [PATH]`](#lps-menu-diff-path)
 * [`lps menu list`](#lps-menu-list)
 * [`lps menu pull [PATH]`](#lps-menu-pull-path)
@@ -1979,6 +1980,35 @@ EXAMPLES
 ```
 
 _See code: [src/commands/logout.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/logout.ts)_
+
+## `lps measure ROUTE`
+
+Time a REST route now: GET requests sent with the Application Password
+
+```
+USAGE
+  $ lps measure ROUTE [--json] [--env <value>] [--count <value>]
+
+ARGUMENTS
+  ROUTE  REST route of the site, under /wp-json
+
+FLAGS
+  --count=<value>  [default: 5] Requests to send, one after the other
+  --env=<value>    Environment by name (default: "local", or the project's only environment)
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  Time a REST route now: GET requests sent with the Application Password
+
+EXAMPLES
+  $ lps measure /loopress-api/v1/catalog
+
+  $ lps measure /wp/v2/posts?per_page=50 --count 10 --env staging
+```
+
+_See code: [src/commands/measure.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/measure.ts)_
 
 ## `lps menu diff [PATH]`
 
