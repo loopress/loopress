@@ -194,10 +194,27 @@ final class LogsController
                 $sources,
             ),
             'source'  => $source,
+            // wp-content/debug.log is not listed on its own when it is another source's file.
+            'debugLogSource' => $this->debugLogSource($sources),
             'lines'   => $source === null ? [] : $this->lines($sources[$source]),
             'profiling' => RequestLog::thresholdMs() !== null,
             'debug'     => $this->debug(),
+            // The clock that dates the lines, for `lps logs --since 10m`.
+            'now'       => time(),
         ], 200);
+    }
+
+    /** @param array<string, string> $sources */
+    private function debugLogSource(array $sources): ?string
+    {
+        $real = realpath(WP_CONTENT_DIR . '/debug.log');
+        foreach ($sources as $id => $path) {
+            if ($real !== false && realpath($path) === $real) {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     /**

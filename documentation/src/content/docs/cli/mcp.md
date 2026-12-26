@@ -150,6 +150,7 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `status` | No | Show which project and environment the other tools will target |
 | `diff` | No | Show what differs between local tracked files and a WordPress environment, or between two environments (`against`) |
 | `doctor` | No | Diagnose connectivity, plugin, credential and hook problems for the targeted environment |
+| `logs` | No | Read the end of the [PHP log](/cli/logs/). Lines can hold personal data and reach the model's provider: prefer a local or staging site |
 | `smoke` | No | Request the home page and every Loopress page of the environment, fail on a 5xx, a WordPress critical error or a hook runtime error |
 | `validate` | No | Check local tracked files are well formed and push-ready, without contacting WordPress |
 

@@ -2,8 +2,9 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js'
 import {z} from 'zod'
 
 // Text inputs become arguments of the `lps` command line, where a leading "-" makes one a flag:
-// `path: "--yes"` would confirm a prompt instead of naming a directory. No input of any tool
-// legitimately starts with one.
+// `path: "--yes"` would confirm a prompt instead of naming a directory. Only a searched text can
+// legitimately start with one, and its tool passes it as `--grep=<value>`, which stays a value.
+const FREE_TEXT = new Set(['grep'])
 function readAsFlag(value: unknown): boolean {
   return Array.isArray(value) ? value.some(readAsFlag) : typeof value === 'string' && value.startsWith('-')
 }
@@ -13,7 +14,7 @@ export function strictInput(shape: z.ZodRawShape): z.ZodObject {
   // dropped silently, and the call would go to the default environment.
   return z.strictObject(shape).superRefine((input, context) => {
     for (const [name, value] of Object.entries(input)) {
-      if (readAsFlag(value)) context.addIssue({code: 'custom', message: 'must not start with "-"', path: [name]})
+      if (!FREE_TEXT.has(name) && readAsFlag(value)) context.addIssue({code: 'custom', message: 'must not start with "-"', path: [name]})
     }
   })
 }

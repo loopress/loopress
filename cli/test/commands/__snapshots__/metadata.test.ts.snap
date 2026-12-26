@@ -1715,6 +1715,60 @@ exports[`command metadata > logout.ts 1`] = `
 }
 `;
 
+exports[`command metadata > logs.ts 1`] = `
+{
+  "aliases": [],
+  "args": {},
+  "description": "Read the end of the site's PHP log files (Loopress Full, administrator). The plugin removes secrets, emails and IP addresses; other personal data can remain, so prefer a local or staging site.",
+  "examples": [
+    "$ lps logs",
+    "$ lps logs --since push",
+    "$ lps logs --since 10m --grep Fatal",
+    "$ lps logs --source debug --lines 500 --env staging",
+  ],
+  "flags": {
+    "grep": {
+      "description": "Keep the entries holding this text, case ignored",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "lines": {
+      "default": 100,
+      "description": "Lines to show at most, the last ones",
+      "input": [],
+      "min": 1,
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "since": {
+      "description": "Only entries since a duration (10m, 2h, 7d), a date (UTC without an offset) or "push", the last push recorded on the site",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "source": {
+      "description": "Log to read (default: the PHP log)",
+      "input": [],
+      "multiple": false,
+      "options": [
+        "php",
+        "debug",
+        "profile",
+        "sample",
+      ],
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
 exports[`command metadata > menu/diff.ts 1`] = `
 {
   "aliases": [],
