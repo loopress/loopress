@@ -53,7 +53,10 @@ export function restPath(route: string): string {
     if (read === '_method') refuse('"_method" would turn the GET into another request')
   }
 
-  return route.replace(/^\/wp-json(?=\/|\?|$)/u, '').replace(/^\//u, '')
+  const rest = route.replace(/^\/wp-json(?=\/|\?|$)/u, '').replace(/^\//u, '')
+  // Without its leading slash, `/https://host/x` is a full URL, and `/wp-json//host/x` names a host.
+  if (/^(?:\/|[a-z][\w+.-]*:)/iu.test(rest)) refuse('it names another address')
+  return rest
 }
 
 // Loopress writes no space around `;` and `=`.

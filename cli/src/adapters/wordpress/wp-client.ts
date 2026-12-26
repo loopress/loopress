@@ -88,6 +88,8 @@ export class WpClient {
     // Under 8 characters, blanking the password alone would blank ordinary words.
     this.secrets = [basic, token, ...(password.length >= 8 ? [password] : [])].filter((secret) => secret !== '')
     this.client = got.extend({
+      // Every path is under `prefixUrl`: a full URL would take the credentials to another host.
+      allowAbsoluteUrls: false,
       headers: {Authorization: `Basic ${basic}`},
       prefixUrl: `${siteUrl}/wp-json`,
       timeout: {request: REQUEST_TIMEOUT_MS},

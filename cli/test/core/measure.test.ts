@@ -19,6 +19,11 @@ describe('restPath', () => {
   it.each([
     'https://evil.test/wp-json/x',
     '//evil.test/x',
+    '/https://evil.test/x',
+    '/HTTP://evil.test/x',
+    '/http:evil.test/x',
+    '/wp-json/https://evil.test/x',
+    '/wp-json//evil.test/x',
     'wp/v2/posts',
     '/../wp-login.php',
     '/wp/v2/%2e%2e/%2E%2E/wp-admin',
