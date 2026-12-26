@@ -317,11 +317,19 @@ export function resourceRollbackCommand(
       try {
         const rootDir = resolve(process.cwd(), this.rootDir)
         const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
-        // What this machine saw itself comes first, even when a teammate's push left a newer snapshot:
-        // a pruning push deletes without asking what this record holds, so an item that is only in
-        // the snapshot must not enter it. The snapshot stands in when there is no record.
-        const previous =
-          lastSeen?.state ?? recordToState((await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)).afterState)
+        const latest = await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)
+        const pushed = recordToState(latest.afterState)
+        // What this machine saw itself, never an item only the snapshot of a teammate's push holds:
+        // a pruning push deletes without asking what this record holds. The snapshot stands in when
+        // there is no record.
+        const previous = new Map(lastSeen?.state ?? pushed)
+        // The record written below becomes newer than that snapshot, so the next push compares with it
+        // alone. An item on which the two differ is left out: the push then stops on it, whichever
+        // version the site holds.
+        if (lastSeen && latest.createdAt > lastSeen.updatedAt) {
+          for (const [id, value] of previous) if (!isDeepStrictEqual(value, pushed.get(id))) previous.delete(id)
+        }
+
         const key = (id: string) => provider.lastSeenKey?.(id) ?? id
         const state = new Map(previous)
         const keys = new Set(lastSeen?.keys ?? previous.keys().map((id) => key(id)))

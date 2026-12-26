@@ -277,10 +277,26 @@ describe('resourceRollbackCommand', () => {
     hooks.mockRestore()
 
     const seen = await readLastSeen(rootDir, 'hook', 'staging')
-    expect(seen?.state).toEqual(state({a: '1', edited: 'old'}))
+    expect(seen?.state).toEqual(state({a: '1'}))
     expect(seen?.keys).toEqual(new Set(['a', 'edited']))
     const next = {baseline: seen?.state, local: state({a: '1'}), overwrite: false, prunes: () => true, remote: state({a: '1', ...others})}
     expect(planPush(next).refused.ids).toEqual(['edited', 'teammate'])
+  })
+
+  // The site is back on the value this machine saw, but the last push had left another one there.
+  it('still sees an outside edit that puts back what this machine saw before a newer push', async () => {
+    await writeLastSeen(rootDir, 'hook', 'staging', {keys: ['a', 'b'], state: state({a: '1', b: 'old'})})
+    await new Promise((resolve) => { setTimeout(resolve, 5) })
+    await snapshot({a: '1', b: 'old'}, {a: '2', b: 'new'}, {resource: 'hook'})
+    const hooks = vi.spyOn(getResourceStateProvider('hook'), 'remote').mockImplementation(provider({a: '2', b: 'old'}).remote)
+    const {cmd} = make({restore: vi.fn<RollbackRestore>(async () => {})}, ['--overwrite'], {overwrite: true, resource: 'hook', yes: true})
+
+    await cmd.run()
+    hooks.mockRestore()
+
+    const seen = await readLastSeen(rootDir, 'hook', 'staging')
+    const next = {baseline: seen?.state, local: state({a: '1', b: 'new'}), overwrite: false, remote: state({a: '1', b: 'old'})}
+    expect(planPush(next).refused.ids).toEqual(['b'])
   })
 
   it('refuses a downgrade without --force, and only warns with it', async () => {
