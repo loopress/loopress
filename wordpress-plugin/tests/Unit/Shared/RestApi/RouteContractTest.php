@@ -320,6 +320,7 @@ class RouteContractTest extends BrainMonkeyTestCase
                         'template' => ['required' => false, 'type' => 'string', 'default' => ''],
                         'adopt' => ['required' => false, 'type' => 'boolean', 'default' => false],
                         'restore' => ['required' => false, 'type' => 'boolean', 'default' => false],
+                        'content' => ['required' => false, 'type' => 'string', 'default' => ''],
                     ],
                 ],
                 'GET /pages/(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)' => ['get_page', []],

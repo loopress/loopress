@@ -23,7 +23,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
 
     private PagesController $controller;
 
-    /** @var array<int, array{name: string, status: string, managed: bool, html: string, desired?: string, fullWidth?: bool, hideTitle?: bool, template?: string}> */
+    /** @var array<int, array{name: string, status: string, managed: bool, html: string, content?: string, desired?: string, fullWidth?: bool, hideTitle?: bool, template?: string}> */
     private array $pages = [];
 
     // What wp_unique_post_slug() answers for a given slug; unlisted slugs are free.
@@ -78,6 +78,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
                 'post_status' => $page['status'],
                 'post_title'  => 'Title',
                 'post_type'   => 'page',
+                'post_content' => $page['content'] ?? '',
             ]);
         });
         Functions\when('get_page_template_slug')->alias(fn(WP_Post $post): string => $this->pages[$post->ID]['template'] ?? '');
@@ -538,10 +539,39 @@ class PagesControllerTest extends BrainMonkeyTestCase
             'status'    => 'publish',
             'link'      => 'https://example.test/about/',
             'html'      => '<p>a</p>',
+            'content'   => '',
             'fullWidth' => false,
             'hideTitle' => false,
             'template'  => '',
         ],], $response->get_data());
+    }
+
+    // A push blanks post_content: the CLI must see it to stop before it does.
+    public function test_lists_the_post_content_written_outside_loopress(): void
+    {
+        $this->pages[1] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>', 'content' => 'typed elsewhere'];
+
+        $this->assertSame('typed elsewhere', self::at($this->controller->list_pages()->get_data(), 0, 'content'));
+    }
+
+    #[DataProvider('postContentWrites')]
+    public function test_only_a_rollback_writes_post_content(bool $restore, string $expected): void
+    {
+        $options = [];
+        $this->withReadingOptions($options);
+        $this->pages[5] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+
+        $this->controller->put_page(RestRequest::with([
+            'slug' => 'about', 'title' => 'About', 'status' => 'publish', 'html' => '<p>b</p>', 'content' => 'typed elsewhere', 'restore' => $restore,
+        ]));
+
+        $this->assertSame($expected, self::at($this->writes[0]['postarr'], 'post_content'));
+    }
+
+    /** @return array<string, array{bool, string}> */
+    public static function postContentWrites(): array
+    {
+        return ['a push blanks it' => [false, ''], 'a rollback puts it back' => [true, 'typed elsewhere']];
     }
 
     private function rmRequest(string $slug): \WP_REST_Request

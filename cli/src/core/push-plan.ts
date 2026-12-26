@@ -100,16 +100,16 @@ export function splitUnchanged<T>(items: T[], id: (item: T) => string, changes: 
 }
 
 // A change made on the site outside Loopress (wp-admin, another tool) since the baseline. Flags an
-// id only when both hold:
+// id the baseline holds and the site no longer has (deleted there, this push would bring it back),
+// and an id when both hold:
 // - the site no longer matches the baseline, and
 // - this push would write a different value over it (local differs from the site), so a `pull`
 //   that already brought the change into the local files is no reason to stop.
 // A site-only id counts only when this push deletes it (`prunes`): one added or edited on the site
 // since the baseline (a teammate's push from a checkout this one has not merged) would otherwise
 // be pruned unseen. Every other site-only id is left alone by the push. An id this push writes
-// counts only while the site has readable content for it: pushing over a deletion loses nothing,
-// and a file the site lists without its content (too large to send) can't be compared, so it
-// would otherwise block every push. A pruned one needs no content: its deletion can't be undone,
+// and the site still lists counts only with readable content: a file listed without its content
+// (too large to send) can't be compared, so it would otherwise block every push. A pruned one needs no content: its deletion can't be undone,
 // so a name the baseline does not hold is enough.
 export function outsideEdits(
   local: ResourceState,
@@ -119,7 +119,11 @@ export function outsideEdits(
 ): string[] {
   const overwritten = local
     .keys()
-    .filter((id) => (writes?.(id) ?? true) && remote.get(id) !== undefined && !sameEntry(remote, baseline, id) && !sameEntry(local, remote, id))
+    .filter((id) => {
+      if (writes?.(id) === false) return false
+      if (!remote.has(id)) return baseline.has(id)
+      return remote.get(id) !== undefined && !sameEntry(remote, baseline, id) && !sameEntry(local, remote, id)
+    })
   const pruned = siteOnlyPruned(local, remote, prunes).filter((id) => !sameEntry(remote, baseline, id))
   return [...overwritten, ...pruned]
 }

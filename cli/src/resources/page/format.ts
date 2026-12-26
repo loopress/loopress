@@ -35,7 +35,8 @@ function parseBoolean(key: string, value: string | undefined): boolean {
   return value === 'true'
 }
 
-export type RemotePage = Page & {link: string}
+// `content`: the page's post_content, which Loopress always leaves blank. Unset on an older plugin.
+export type RemotePage = Page & {content?: string; link: string}
 
 // Only on a push of pages/home.html that changed Settings > Reading (see PagesController).
 export type PushedPage = RemotePage & {frontPage?: 'set' | 'unset'}

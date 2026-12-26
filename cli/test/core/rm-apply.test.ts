@@ -60,7 +60,7 @@ describe('applyRm', () => {
       yes: false,
       ...overrides,
     }
-    return applyRm(ctx, {dryRun: 'Would remove a', provider: provider(), question: 'Remove a?', refusal: 'Removing a needs --yes.', remove, removed: 'Removed a.', ...item})
+    return applyRm(ctx, {dryRun: 'Would remove a', id: 'a', provider: provider(), question: 'Remove a?', refusal: 'Removing a needs --yes.', remove, removed: 'Removed a.', ...item})
   }
 
   it('says what a dry run would remove, and stops', async () => {

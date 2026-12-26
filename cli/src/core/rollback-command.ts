@@ -9,6 +9,7 @@ import type {WpClient} from '../adapters/wordpress/wp-client.js'
 
 import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
+import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
 import {clearSiteSnapshots, listSnapshotsWithSite, readSnapshotWithSite} from '../adapters/state/site-snapshots.js'
 import {clearSnapshots, recordToState, type Snapshot, type SnapshotSummary} from '../adapters/state/snapshot-store.js'
 import {errorMessage} from '../utils/narrow.js'
@@ -65,6 +66,23 @@ export type RollbackRestore = (context: {current: ResourceState; environment: {t
 // installs packages. A downgrade replaces files only, it does not undo the database migrations
 // the newer version ran: the rollback warns, in --dry-run too, and needs --force.
 export type RollbackDowngrades = (context: {current: ResourceState; snapshot: Snapshot}) => string[]
+
+// The last-seen value of an item this machine never saw as the site holds it: no item reads as this.
+const UNSEEN = {unseen: true}
+
+// What this machine saw itself before the rollback: a pruning push deletes without asking what the
+// record holds. The latest snapshot stands in when there is no record.
+// The record a rollback writes becomes newer than that snapshot, so the next push compares with it
+// alone. An item a newer push left in another version than this machine saw is recorded as unseen:
+// the next push stops on it, whichever version the site holds, or if it was deleted there.
+function seenBefore(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, latest: Snapshot): ResourceState {
+  const pushed = recordToState(latest.afterState)
+  const seen = new Map(lastSeen?.state ?? pushed)
+  if (!lastSeen || latest.createdAt <= lastSeen.updatedAt) return seen
+  for (const id of seen.keys()) if (!pushed.has(id)) seen.delete(id)
+  for (const [id, value] of pushed) if (!isDeepStrictEqual(value, seen.get(id))) seen.set(id, UNSEEN)
+  return seen
+}
 
 export function resourceRollbackCommand(
   resource: string,
@@ -225,6 +243,7 @@ export function resourceRollbackCommand(
           warn,
           wp: this.wp,
         })
+        await this.recordRestored(provider, snapshot, {ids: plan.ids, remove})
         this.log(`Rolled back ${provider.title} to the snapshot from ${snapshot.createdAt}.`)
         return {drift: driftSummary, id: snapshot.id, restored, status: 'success'}
       }
@@ -303,6 +322,38 @@ export function resourceRollbackCommand(
         'database migrations the newer version ran, which can break the site.'
       if (downgrades.action === 'refuse') this.error(`${message} Re-run with --force to roll back anyway.`)
       this.warn(message)
+    }
+
+    // A `restore` writes to the site without a push: moves the outside-edit check's baseline with
+    // it, or the next push would take what the rollback changed or removed for an outside change.
+    // Only for those items: the others keep the baseline the check would have used, so an edit
+    // made on one of them outside Loopress is still seen.
+    private async recordRestored(provider: ResourceStateProvider, snapshot: Snapshot, done: {ids: string[]; remove: string[]}): Promise<void> {
+      // Only the resources a push guards: the others bring their own provider.
+      if (options.provider !== undefined) return
+      try {
+        const rootDir = resolve(process.cwd(), this.rootDir)
+        const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
+        const latest = await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)
+        const previous = seenBefore(lastSeen, latest)
+        const key = (id: string) => provider.lastSeenKey?.(id) ?? id
+        const state = new Map(previous)
+        const keys = new Set(lastSeen?.keys ?? previous.keys().map((id) => key(id)))
+        for (const id of done.remove) {
+          state.delete(id)
+          // The next pull then deletes the local file, which a push would send back.
+          keys.add(key(id))
+        }
+
+        for (const id of done.ids) {
+          state.set(id, snapshot.beforeState[id])
+          keys.add(key(id))
+        }
+
+        await writeLastSeen(rootDir, provider.resource, this.siteConfig.name, {keys, state})
+      } catch (error) {
+        this.warn(`Could not save the state of this rollback: ${errorMessage(error)}`)
+      }
     }
 
     private renderDiff(heading: string, diff: StateDiff): void {

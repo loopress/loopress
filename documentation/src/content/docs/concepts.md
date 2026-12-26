@@ -137,17 +137,17 @@ Excluded means "leave alone", not "absent": an excluded file is never pushed, an
 
 See also [Safety](/safety/), which lists what stops or asks before a change goes through.
 
-Before writing, a push compares the site with the state this machine last saw, left by its last `pull` or `push` (and, for options, by `lps option add`). If an object was changed there since (an edit in wp-admin, another tool) and the push would write a different version over it, the push stops and names those objects:
+Before writing, a push compares the site with the state this machine last saw, left by its last `pull` or `push` (and, for options, by `lps option add`). If an object was changed or deleted there since (in wp-admin, with another tool) and the push would write a different version over it, or bring it back, the push stops and names those objects:
 
 ```text
-Changed on https://acme.com outside Loopress since this machine last pulled or pushed (2026-10-12T09:14:02.000Z), this push would overwrite: header-menu.
+Changed on https://acme.com outside Loopress since this machine last pulled or pushed (2026-10-12T09:14:02.000Z), this push would overwrite: header-menu, footer-menu (deleted on the site).
 ```
 
-Review the difference with `lps diff --only <resource>`, then either bring the site's version into your files (`pull`, or copy the change by hand), or push with `--overwrite` to replace it. In a terminal the push asks instead of stopping, and a `--dry-run` only warns.
+Review the difference with `lps diff --only <resource>`, then either bring the site's version into your files (`pull`, or copy the change by hand), or push with `--overwrite` to replace it. For an object deleted on the site, `pull` deletes its file too, and `--overwrite` puts the object back, except a [managed page in the trash](/pages/#what-gets-refused): restore it in wp-admin first. In a terminal the push asks instead of stopping, and a `--dry-run` only warns.
 
 If the site's current state cannot be read (it is unreachable, or refuses the request), the check cannot run, so the push stops before writing anything and names the cause. `--overwrite` skips the check: the push goes on, with a warning that no rollback snapshot was saved.
 
-Objects added on the site and absent from your files are never flagged, a push doesn't touch them. Nor are objects deleted on the site (in wp-admin, or with a `remove` command): pushing them again overwrites nothing. Once a `pull` brings the change into your files, the push goes through.
+Objects added on the site and absent from your files are never flagged, a push doesn't touch them. Nor is what Loopress deleted itself from this machine (`lps <resource> rm`, a push that prunes, a rollback). A site rebuilt from scratch under the same environment name reads as if everything was deleted on it: push once with `--overwrite`. Once a `pull` brings the change into your files, the push goes through.
 
 This relies on a record kept in `.loopress/last-seen/` (git-ignored) by every pull and push, next to the [snapshots](/rollback/#where-snapshots-live), so it protects a push from the same machine. A new clone or a CI runner has no such record: it compares with the latest [snapshot kept on the site](/rollback/#where-snapshots-live) by the last push, and, for a resource the site holds no snapshot of yet, with the site's push log (resource level). The message then says `since the last push` instead of `since this machine last pulled or pushed`. Templates and template parts don't need it: a Site Editor edit stays in the database and keeps winning over the pushed file, and the push warns about it.
 

@@ -32,6 +32,7 @@ export default class Remove extends LoopressCommand {
 
     const {status} = await this.applyRm({
       dryRun: `[dry-run] Would delete app "${name}" from ${url}`,
+      id: name,
       payload: async (before) => {
         const {overCap, payload} = await removedAppPayload(this.wp, name, before.get(name))
         if (overCap) this.warn(`\`lps app rollback\` cannot put back "${name}": ${overCap}.`)

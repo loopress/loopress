@@ -55,6 +55,36 @@ final class PostByPath
         return $matches[0] ?? null;
     }
 
+    /**
+     * The trashed post trashedPathOf() names $path. Null when several match: picking one could
+     * bring the wrong page back into a menu.
+     */
+    public static function findTrashed(string $path, string $postType): ?\WP_Post
+    {
+        $trashed = get_posts([
+            'post_type'   => $postType,
+            'post_status' => 'trash',
+            'numberposts' => -1,
+            'meta_key'    => '_wp_desired_post_slug', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- trashed posts of one type, only for a path no live post has
+            'meta_value'  => basename($path), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- trashed posts of one type, only for a path no live post has
+        ]);
+        $matches = array_values(array_filter($trashed, static fn (\WP_Post $post): bool => self::trashedPathOf($post) === $path));
+
+        return count($matches) === 1 ? $matches[0] : null;
+    }
+
+    /**
+     * The path a trashed post gets back once restored. WordPress renames it to `<slug>__trashed`
+     * and keeps the original slug in a meta. Empty when it kept none.
+     */
+    public static function trashedPathOf(\WP_Post $post): string
+    {
+        $slug = Narrow::string(get_post_meta($post->ID, '_wp_desired_post_slug', true));
+        $path = self::pathOf($post);
+
+        return $slug === '' ? '' : substr($path, 0, strlen($path) - strlen(basename($path))) . $slug;
+    }
+
     /** The identity find() resolves: the full path for a hierarchical post, the slug otherwise. */
     public static function pathOf(\WP_Post $post): string
     {

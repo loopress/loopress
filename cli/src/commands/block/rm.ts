@@ -43,6 +43,7 @@ export default class Rm extends LoopressCommand {
 
     const {status} = await this.applyRm({
       dryRun: `[dry-run] Would remove loopress/${slug} from ${url}`,
+      id: slug,
       provider: getResourceStateProvider('block'),
       question: `Remove loopress/${slug} from ${url}?`,
       refusal: `Removing loopress/${slug} needs confirmation. Re-run with --yes.`,

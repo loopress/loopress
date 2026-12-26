@@ -27,6 +27,7 @@ export default class Rm extends LoopressCommand {
 
     const {status} = await this.applyRm({
       dryRun: `[dry-run] Would remove snippet ${id} from ${url}`,
+      id: String(id),
       provider: getResourceStateProvider('snippet'),
       question: `Remove snippet ${id} from ${url}?`,
       refusal: `Removing snippet ${id} needs confirmation. Re-run with --yes.`,

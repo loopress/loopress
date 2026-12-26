@@ -437,3 +437,41 @@ test('a custom item written with "object": "custom" and no objectSlug pushes onc
   expect(second.exitCode, second.stdout + second.stderr).toBe(0)
   expect(second.stdout).toContain('menus: 1 unchanged')
 })
+
+// WordPress hides an item whose page is in the trash: read without it, the pull wrote its children
+// one level up, and the push flattened the menu for good.
+test('an untouched pull then push keeps the items under a page that is in the trash', async ({projectDir, request, runCli, wp}) => {
+  const slug = `e2e-trash-${Date.now()}`
+  const parentSlug = `${slug}-parent`
+  const parentId = await createPage(request, wp, parentSlug, 'Parent')
+  const childId = await createPage(request, wp, `${slug}-child`, 'Child')
+  const item = (objectSlug: string, children: unknown[] = []) => ({children, object: 'page', objectSlug, type: 'post_type'})
+  const dir = join(projectDir, 'menus')
+  mkdirSync(dir, {recursive: true})
+  const file = join(dir, `${slug}.json`)
+  writeFileSync(file, menuFile(slug, 'E2E Trash', [item(parentSlug, [item(`${slug}-child`)])]))
+  const push = await runCli(['menu', 'push'])
+  expect(push.exitCode, output(push)).toBe(0)
+
+  const headers = {Authorization: authHeader(wp)}
+  expect((await request.delete(`${wp.url}/wp-json/wp/v2/pages/${parentId}`, {headers})).ok()).toBe(true)
+
+  const pull = await runCli(['menu', 'pull'])
+  expect(pull.exitCode, output(pull)).toBe(0)
+  expect(output(pull)).toContain(`links to "${parentSlug}" (page), which is in the trash`)
+  // An edit elsewhere in the menu, so the push does write it.
+  const pulled = JSON.parse(readFileSync(file, 'utf8')) as {items: Array<{children: unknown[]; objectSlug: string}>; name: string}
+  expect(pulled.items).toMatchObject([{children: [{objectSlug: `${slug}-child`}], objectSlug: parentSlug}])
+  writeFileSync(file, JSON.stringify({...pulled, name: 'E2E Trash renamed'}))
+  const again = await runCli(['menu', 'push'])
+  expect(again.exitCode, output(again)).toBe(0)
+
+  expect((await request.post(`${wp.url}/wp-json/wp/v2/pages/${parentId}`, {data: {slug: parentSlug, status: 'publish'}, headers})).ok()).toBe(true)
+  const items = await fetchMenuItems(request, wp, await findMenuTermId(request, wp, slug))
+  const parent = items.find((entry) => entry.object_id === parentId)
+  expect(items).toHaveLength(2)
+  expect(items.find((entry) => entry.object_id === childId)?.parent).toBe(parent?.id)
+
+  expect((await runCli(['menu', 'pull'])).exitCode).toBe(0)
+  for (const id of [parentId, childId]) await request.delete(`${wp.url}/wp-json/wp/v2/pages/${id}?force=true`, {headers})
+})

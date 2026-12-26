@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Menu;
 
+use Loopress\Shared\AmbiguousPostSlugException;
 use Loopress\Shared\InvalidRequestException;
 use Loopress\Shared\Narrow;
 use Loopress\Shared\PostByPath;
@@ -201,12 +202,29 @@ class MenuService
 
     // ── Export (read) ──────────────────────────────────────────────────────────────────────
 
+    // Not wp_get_nav_menu_items(): outside wp-admin it drops every item whose target is trashed or
+    // missing, so nothing would warn about them and their children would move up a level.
+    /** @return list<\WP_Post> every item of the menu, in order */
+    private function itemsOf(int $menuId): array
+    {
+        $items = get_posts([
+            'post_type'   => 'nav_menu_item',
+            'post_status' => 'publish',
+            'numberposts' => -1,
+            'orderby'     => 'menu_order',
+            'order'       => 'ASC',
+            'tax_query'   => [['taxonomy' => 'nav_menu', 'field' => 'term_id', 'terms' => $menuId]], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- the items of one menu, the query wp_get_nav_menu_items() runs
+        ]);
+        usort($items, static fn(\WP_Post $a, \WP_Post $b): int => $a->menu_order <=> $b->menu_order);
+
+        return $items;
+    }
+
     /** @return array<string, mixed> */
     private function exportMenu(\WP_Term $menu): array
     {
         $warnings = [];
-        $rawItems = wp_get_nav_menu_items($menu->term_id);
-        $items    = $rawItems === false ? [] : array_filter($rawItems, static fn(mixed $item): bool => $item instanceof \WP_Post);
+        $items    = $this->itemsOf((int) $menu->term_id);
 
         // Every item's raw parent id, and its exported node (or null if skipped), computed for
         // the whole menu up front: a skipped item's raw parent is still needed below to reparent
@@ -220,7 +238,7 @@ class MenuService
         }
 
         $byParent = [];
-        foreach ($items as $item) {
+        foreach ($items as $position => $item) {
             $node = $exported[$item->ID];
             if ($node === null) {
                 continue; // a dangling/unsupported item, warned about, not exported itself
@@ -231,11 +249,19 @@ class MenuService
             // ancestor never gets an entry of its own in $byParent) instead of becoming
             // permanently unreachable from buildTree(0, ...).
             $parentId = $rawParentOf[$item->ID];
+            $walked   = []; // hidden items can point at each other: stop there, at the top level
             while ($parentId !== 0 && ($exported[$parentId] ?? null) === null) {
+                if (isset($walked[$parentId])) {
+                    $parentId = 0;
+                    break;
+                }
+
+                $walked[$parentId] = true;
                 $parentId = $rawParentOf[$parentId] ?? 0;
             }
 
-            $byParent[$parentId][(int) $item->menu_order] = $node;
+            // The position in the ordered list, not menu_order: two items can share one.
+            $byParent[$parentId][$position] = $node;
         }
 
         $items = $this->buildTree(0, $byParent);
@@ -335,9 +361,14 @@ class MenuService
         $object   = Narrow::string(get_post_meta($item->ID, '_menu_item_object', true));
         $objectId = Narrow::int(get_post_meta($item->ID, '_menu_item_object_id', true));
 
-        $slug = $type === 'post_type' ? $this->postSlug($objectId, $object) : $this->termSlug($objectId, $object);
+        $trashed = $type === 'post_type' ? $this->trashedPostSlug($objectId, $object) : null;
+        if ($trashed !== null) {
+            $warnings[] = "Menu item {$item->ID} links to \"{$trashed}\" ({$object}), which is in the trash: the site hides the item until it is restored.";
+        }
+
+        $slug = $trashed ?? ($type === 'post_type' ? $this->postSlug($objectId, $object) : $this->termSlug($objectId, $object));
         if ($slug === null) {
-            $warnings[] = "Menu item {$item->ID} ({$type}/{$object}) references object id {$objectId}, which no longer exists, and was skipped.";
+            $warnings[] = "Menu item {$item->ID} ({$type}/{$object}) references object id {$objectId}, which no longer exists or has an unregistered post type, and was skipped.";
             return null;
         }
 
@@ -352,7 +383,32 @@ class MenuService
         $post = get_post($postId);
 
         // The full path for a child page (`account/profile`), what resolveObjectId() resolves.
-        return $post instanceof \WP_Post && $post->post_type === $postType && $post->post_status !== 'trash' ? PostByPath::pathOf($post) : null;
+        // An unregistered type no longer reads as hierarchical: a child page's path would lose its
+        // parents, and could name another post on push.
+        return post_type_exists($postType) && $post instanceof \WP_Post && $post->post_type === $postType && $post->post_status !== 'trash' ? PostByPath::pathOf($post) : null;
+    }
+
+    // A trashed target keeps its item (hidden by WordPress until it is restored) and its place in
+    // the tree. Null when the path would resolve to another post on push: the item is then skipped.
+    private function trashedPostSlug(int $postId, string $postType): ?string
+    {
+        $post = get_post($postId);
+        if (!post_type_exists($postType) || !$post instanceof \WP_Post || $post->post_type !== $postType || $post->post_status !== 'trash') {
+            return null;
+        }
+
+        $path = PostByPath::trashedPathOf($post);
+        try {
+            return $path !== '' && $this->findTarget($path, $postType)?->ID === $post->ID ? $path : null;
+        } catch (AmbiguousPostSlugException) {
+            return null;
+        }
+    }
+
+    // A live post always wins over a trashed one.
+    private function findTarget(string $path, string $postType): ?\WP_Post
+    {
+        return PostByPath::find($path, $postType) ?? PostByPath::findTrashed($path, $postType);
     }
 
     private function termSlug(int $termId, string $taxonomy): ?string
@@ -510,7 +566,7 @@ class MenuService
             return (int) $term->term_id;
         }
 
-        $post = PostByPath::find($objectSlug, $objectType);
+        $post = $this->findTarget($objectSlug, $objectType);
         if ($post === null) {
             throw new MenuTargetNotFoundException(esc_html(
                 "No \"{$objectType}\" post with slug \"{$objectSlug}\" was found on this environment. Menu items are resolved by " .
@@ -555,8 +611,7 @@ class MenuService
      */
     private function replaceItems(int $menuId, array $resolved): void
     {
-        $rawExisting = wp_get_nav_menu_items($menuId);
-        $existing    = $rawExisting === false ? [] : array_filter($rawExisting, static fn(mixed $item): bool => $item instanceof \WP_Post);
+        $existing = $this->replaceableItems($menuId);
 
         $createdIds = [];
         try {
@@ -569,12 +624,61 @@ class MenuService
             throw $error;
         }
 
+        $this->reattachKeptItems($menuId, $existing, $createdIds);
+
         foreach ($existing as $item) {
             $deleted = wp_delete_post($item->ID, true);
             if ($deleted === false || $deleted === null) {
                 throw new MenuException(esc_html('Failed to delete the original menu item.'));
             }
         }
+    }
+
+    // An item the push leaves alone (see replaceableItems()) under a replaced one follows it to the
+    // new item with the same target, or moves to the top level when the file no longer has one.
+    /**
+     * @param list<\WP_Post> $replaced
+     * @param array<int, int> $createdIds
+     */
+    private function reattachKeptItems(int $menuId, array $replaced, array $createdIds): void
+    {
+        $replacedIds = array_column($replaced, 'ID');
+        foreach ($this->itemsOf($menuId) as $item) {
+            $parentId = Narrow::int(get_post_meta($item->ID, '_menu_item_menu_item_parent', true));
+            if (in_array($item->ID, $replacedIds, true) || in_array($item->ID, $createdIds, true) || !in_array($parentId, $replacedIds, true)) {
+                continue;
+            }
+
+            $target  = $this->targetOf($parentId);
+            $matches = array_filter($createdIds, fn(int $id): bool => $this->targetOf($id) === $target);
+            update_post_meta($item->ID, '_menu_item_menu_item_parent', (string) (array_values($matches)[0] ?? 0));
+        }
+    }
+
+    /** @return list<string> what an item links to */
+    private function targetOf(int $itemId): array
+    {
+        $meta = static fn(string $key): string => Narrow::string(get_post_meta($itemId, $key, true));
+        $type = $meta('_menu_item_type');
+
+        // A custom item's object id is its own id.
+        return [$type, $meta('_menu_item_object'), $meta($type === 'custom' ? '_menu_item_url' : '_menu_item_object_id')];
+    }
+
+    // What a push replaces: every item the export holds, and every one the site shows. An item left
+    // out of the file because its target is gone, and hidden on the site, stays as it is: the target
+    // can come back (a taxonomy whose plugin is inactive).
+    /** @return list<\WP_Post> */
+    private function replaceableItems(int $menuId): array
+    {
+        $shown    = wp_get_nav_menu_items($menuId);
+        $shownIds = $shown === false ? [] : array_column($shown, 'ID');
+        $ignored  = [];
+
+        return array_values(array_filter(
+            $this->itemsOf($menuId),
+            fn(\WP_Post $item): bool => in_array($item->ID, $shownIds, true) || $this->exportItem($item, $ignored) !== null,
+        ));
     }
 
     /**

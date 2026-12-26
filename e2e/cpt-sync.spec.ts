@@ -2,7 +2,7 @@ import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:f
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
-import {restGet, restPost, uniqueSlug} from './helpers/rest.js'
+import {restDelete, restGet, restPost, uniqueSlug} from './helpers/rest.js'
 
 function writeCpt(projectDir: string, slug: string, args: Record<string, unknown>): string {
   const dir = join(projectDir, 'cpt')
@@ -285,4 +285,34 @@ test('push refuses to overwrite a post type changed on the site since the last p
   expect(forced.exitCode, output(forced)).toBe(0)
   const replaced = await restGet(request, wp, `wp/v2/types/${slug}`)
   expect(((await replaced.json()) as {name: string}).name).toBe('E2E Local Edit')
+})
+
+test('push refuses to bring back a post type deleted on the site, until --overwrite, but not one removed with rm', async ({
+  projectDir,
+  request,
+  runCli,
+  wp,
+}) => {
+  const slug = uniqueSlug('e2e')
+  declared.push(slug)
+  writeCpt(projectDir, slug, cptArgs('E2E Deleted'))
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+
+  // Someone deletes it on the site, not through this project.
+  expect((await restDelete(request, wp, `loopress/v1/post-types/${slug}`)).ok()).toBe(true)
+
+  const refused = await runCli(['cpt', 'push'])
+  expect(refused.exitCode).not.toBe(0)
+  expect(output(refused)).toContain(`this push would overwrite: ${slug} (deleted on the site).`)
+  expect((await restGet(request, wp, `wp/v2/types/${slug}`)).status()).toBe(404)
+
+  const forced = await runCli(['cpt', 'push', '--overwrite'])
+  expect(forced.exitCode, output(forced)).toBe(0)
+  expect((await restGet(request, wp, `wp/v2/types/${slug}`)).ok()).toBe(true)
+
+  // Loopress's own deletion: the next push from the same project brings it back.
+  expect((await runCli(['cpt', 'rm', slug, '--yes'])).exitCode).toBe(0)
+  const again = await runCli(['cpt', 'push'])
+  expect(again.exitCode, output(again)).toBe(0)
+  expect((await restGet(request, wp, `wp/v2/types/${slug}`)).ok()).toBe(true)
 })

@@ -103,6 +103,41 @@ class PostByPathTest extends BrainMonkeyTestCase
         $this->assertSame('hello', PostByPath::pathOf($this->post(9, 'hello', 'post')));
     }
 
+    public function test_find_trashed_matches_the_path_the_post_had_before_the_trash(): void
+    {
+        $this->trashHolds([7 => 'account/profile__trashed', 8 => 'team/profile__trashed-2']);
+
+        $this->assertSame(8, PostByPath::findTrashed('team/profile', 'page')?->ID);
+        $this->assertNull(PostByPath::findTrashed('profile', 'page'));
+    }
+
+    public function test_find_trashed_refuses_to_pick_between_two_posts_that_had_the_same_path(): void
+    {
+        $this->trashHolds([7 => 'profile__trashed', 8 => 'profile__trashed-2']);
+
+        $this->assertNull(PostByPath::findTrashed('profile', 'page'));
+    }
+
+    public function test_a_trashed_post_with_no_original_slug_has_no_path(): void
+    {
+        Functions\when('get_post_meta')->justReturn('');
+        Functions\when('get_page_uri')->justReturn('profile__trashed');
+
+        $this->assertSame('', PostByPath::trashedPathOf($this->post(7, 'profile__trashed')));
+    }
+
+    /** @param array<int, string> $uris post id => path in the trash, every one was `profile` before */
+    private function trashHolds(array $uris): void
+    {
+        Functions\when('get_page_uri')->alias(static fn (WP_Post $post): string => $uris[$post->ID]);
+        Functions\when('get_post_meta')->justReturn('profile');
+        Functions\when('get_posts')->alias(function (array $args) use ($uris): array {
+            $this->assertSame(['page', 'trash', 'profile'], [$args['post_type'], $args['post_status'], $args['meta_value']]);
+
+            return array_map(fn (int $id): WP_Post => $this->post($id, 'profile__trashed'), array_keys($uris));
+        });
+    }
+
     private function post(int $id, string $slug, string $postType = 'page'): WP_Post
     {
         return new WP_Post((object) [

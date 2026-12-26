@@ -66,6 +66,8 @@ final class PagesController
                     'adopt'     => ['required' => false, 'type' => 'boolean', 'default' => false],
                     // `lps page rollback`: bring a page trashed by `lps page rm` back first.
                     'restore'   => ['required' => false, 'type' => 'boolean', 'default' => false],
+                    // Only with `restore`: the post_content the snapshot held, which a push blanks.
+                    'content'   => ['required' => false, 'type' => 'string', 'default' => ''],
                 ],
             ],
         ]);
@@ -121,7 +123,7 @@ final class PagesController
     }
 
     /**
-     * @param callable(int, array{slug: string, title: string, status: string, link: string, html: string, fullWidth: bool, hideTitle: bool, template: string, references: string[]}): WP_REST_Response $handle given the managed page's
+     * @param callable(int, array{slug: string, title: string, status: string, link: string, html: string, content: string, fullWidth: bool, hideTitle: bool, template: string, references: string[]}): WP_REST_Response $handle given the managed page's
      *        ID and its representation with its references, or a 404 when no managed page has the slug
      */
     private function withManagedPage(WP_REST_Request $request, callable $handle): WP_REST_Response
@@ -237,7 +239,7 @@ final class PagesController
             'post_name'     => $slug,
             'post_title'    => $title,
             'post_status'   => $status,
-            'post_content'  => '',
+            'post_content'  => (bool) $request->get_param('restore') ? Narrow::string($request->get_param('content')) : '',
             // Checked above against the active theme's page templates, custom ones from the
             // Loopress child theme included. wp_insert_post() checks it again, after its write.
             'page_template' => $template,
@@ -401,7 +403,7 @@ final class PagesController
         return $total;
     }
 
-    /** @return array{slug: string, title: string, status: string, link: string, html: string, fullWidth: bool, hideTitle: bool, template: string} */
+    /** @return array{slug: string, title: string, status: string, link: string, html: string, content: string, fullWidth: bool, hideTitle: bool, template: string} */
     private function toArray(int $id): array
     {
         $post = get_post($id);
@@ -415,6 +417,8 @@ final class PagesController
             'status'    => $post->post_status,
             'link'      => (string) get_permalink($post),
             'html'      => Narrow::string(get_post_meta($id, ManagedPage::HTML_META, true)),
+            // Always blank after a push: anything here was written outside Loopress.
+            'content'   => $post->post_content,
             'fullWidth' => get_post_meta($id, ManagedPage::FULL_WIDTH_META, true) === '1',
             'hideTitle' => get_post_meta($id, ManagedPage::HIDE_TITLE_META, true) === '1',
             'template'  => (string) get_page_template_slug($post),

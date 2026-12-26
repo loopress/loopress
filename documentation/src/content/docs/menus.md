@@ -81,7 +81,7 @@ Each menu file holds `{ "slug", "name", "items" }`. Any other key is refused: th
 ```
 
 :::note
-Out of scope: legacy menu widgets, multisite, and guessing at an orphaned item whose target slug no longer exists anywhere, that's reported as an explicit error (push) or warning (pull), never a fuzzy match.
+Out of scope: legacy menu widgets, multisite, and guessing at an orphaned item whose target slug no longer exists anywhere, that's reported as an explicit error (push) or warning (pull), never a fuzzy match. An item whose page or post is in the trash stays in the file, with a warning: WordPress hides it until you restore the target, and the items under it keep their place.
 :::
 
 ## Behavior

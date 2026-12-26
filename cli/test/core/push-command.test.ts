@@ -291,9 +291,25 @@ describe('PushCommand', () => {
       await expect(capture({local: [['1', {name: 'mine'}]], remote: [['1', {name: 'edited in wp-admin'}]]})).rejects.toThrow(/outside Loopress/u)
     })
 
-    // `lps <resource> rm` deletes on the site and leaves the local file: recreating loses nothing.
-    it('lets the push recreate an item deleted on the site since the last push', async () => {
+    it('refuses to bring back an item deleted on the site since the last push, unless --overwrite', async () => {
       await lastPushLeft([['1', {name: 'pushed'}]])
+      const deleted = {local: [['1', {name: 'pushed'}]] as Array<[string, unknown]>, remote: []}
+
+      await expect(capture(deleted)).rejects.toThrow(/outside Loopress since the last push .*overwrite: 1 \(deleted on the site\)\./u)
+      await expect(capture({...deleted, overwrite: true})).resolves.toBeDefined()
+    })
+
+    it('refuses to bring back an item deleted on the site since the last pull', async () => {
+      await writeLastSeen(rootDir, 'snippet', 'test', {keys: ['1'], state: new Map([['1', {name: 'pulled'}]])})
+
+      await expect(capture({local: [['1', {name: 'pulled'}]], remote: []})).rejects.toThrow(/overwrite: 1 \(deleted on the site\)/u)
+    })
+
+    // `lps <resource> rm` leaves the local file and a snapshot of the site without the item.
+    it('lets the push bring back an item this machine removed with rm', async () => {
+      await writeLastSeen(rootDir, 'snippet', 'test', {keys: ['1'], state: new Map([['1', {name: 'pushed'}]])})
+      await new Promise((resolve) => { setTimeout(resolve, 5) })
+      await lastPushLeft([])
 
       await expect(capture({local: [['1', {name: 'pushed'}]], remote: []})).resolves.toBeDefined()
     })

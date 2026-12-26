@@ -16,7 +16,7 @@ function makeCmd(pages: unknown[]) {
 describe('page list', () => {
   it('prints one line per page and returns the pages without their HTML', async () => {
     const {cmd, get, logs} = makeCmd([
-      {html: '<p>About</p>', link: 'https://acme.com/about', slug: 'about', status: 'publish'},
+      {content: 'typed elsewhere', html: '<p>About</p>', link: 'https://acme.com/about', slug: 'about', status: 'publish'},
       {html: '<p>Draft</p>', link: 'https://acme.com/draft', slug: 'draft', status: 'draft'},
     ])
 
