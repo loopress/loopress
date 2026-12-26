@@ -100,6 +100,8 @@ composer update loopress/php-attributes
 
 The package holds only the attribute class declarations, nothing executes and, as a dev dependency, it never reaches your production site. Once installed they resolve through `vendor/autoload.php` like any other class, so PhpStorm and Intelephense index them automatically and PHPStan picks them up with no extra `bootstrapFiles` line.
 
+Until the package is on Packagist, `lps composer push` to a `local` site cannot install it: the push sends your `require-dev` list but not your `repositories` entry, so the site has nowhere to find `loopress/php-attributes`. Remove its `require-dev` line before pushing to a local site, then add it back.
+
 ## Coding standard preset
 
 **Coming soon:** `loopress/coding-standard` is not released yet. It ships with the Loopress plugin's January 2027 release and needs PHP 8.3. Until then, use the setup above: the commands below will work from that release on.
@@ -124,6 +126,19 @@ includes:
 
 To use a higher level, or if you renamed a folder in `loopress.json`, set `parameters.level` or `parameters.paths` below the `includes:` line.
 
+The preset only expects `$attributes`, `$content` and `$block` in `blocks/*/render.php`. If you renamed `blockDir`, to `widgets` for example, add the folder to `parameters.paths` and tell PHPStan about these variables too:
+
+```yaml
+parameters:
+    paths:
+        - widgets
+    ignoreErrors:
+        -
+            identifier: variable.undefined
+            message: '#\$(attributes|content|block)\b#'
+            path: '*widgets/*/render.php'
+```
+
 Run both tools:
 
 ```bash
@@ -131,7 +146,7 @@ vendor/bin/phpstan analyse
 vendor/bin/phpcs --standard=vendor/loopress/coding-standard/ruleset.xml --extensions=php $(ls -d routes hooks snippets blocks 2>/dev/null)
 ```
 
-The `ls` keeps only the folders your project has, and `--extensions=php` leaves a block's JavaScript and CSS alone.
+If you renamed a folder in `loopress.json`, replace its name in this command too: `parameters.paths` only applies to PHPStan. The `ls` keeps only the folders your project has, and `--extensions=php` leaves a block's JavaScript and CSS alone.
 
 As a `require-dev` package, it also lands on a `local` site when you push, never on another environment. Do not add `dealerdirect/phpcodesniffer-composer-installer` or `phpstan/extension-installer`: they are Composer plugins, and a push to a local site refuses them.
 
