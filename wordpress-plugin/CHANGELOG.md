@@ -1,5 +1,45 @@
 # @loopress/wordpress-plugin
 
+## 2027.0.0
+
+### Major Changes
+
+- 9705388: The plugin now requires PHP 8.3 or later. From October 2027, a site on PHP 8.3 sees the next minimum (PHP 8.4, from January 2028) announced on the plugin's admin page.
+
+### Minor Changes
+
+- 8188f15: The logs can now be read from the terminal with `lps logs`: the plugin sends the site's clock with the lines.
+  
+  `lps route push` is now recorded on the site: the Overview tab lists it, and `lps logs --since push` counts from it.
+- 9e9e220: The Performance tab now sums up the whole profile logs rather than their last 512 KB, and the same sums can be read from the terminal with `lps performance`.
+- 6c13610: The profile log says what failed and where: each line lists the errors of its request with their type, file and line in your repository (`TypeError, api/catalog.php:42`), never their message. A request where a hook or a block threw is now logged even when the page answers 200, at most once a minute per file. The **Performance** tab sums them up in a new **Errors** table.
+- 242789a: The logs no longer leave the site as written: known secrets (the site's own database password, keys and site token, tokens in a known format, passwords), emails and IP addresses are replaced by a placeholder such as `[redacted: email]`, in the **Logs** tab and in the `loopress/v1/logs` endpoint. Other personal data can remain. The log files on the server are unchanged.
+- 632e33e: Times the routes, hooks, blocks and boot Loopress runs: a `Server-Timing` header on REST responses for administrators, and in Loopress Full, one line per slow (500 ms or more), failed or sampled request in files under `wp-content/loopress/logs/`, about 20 MB at most. **This is on by default, on updated sites too.** The files stay on your server, nothing is sent. Raise the threshold, change the share of requests sampled, or turn it all off under **Settings → Request profiling**, or with `define('LOOPRESS_PROFILE', false)` in `wp-config.php`. A new **Performance** tab sums them up, ranks endpoints by their share of the SQL queries, lists the SQL queries repeated within a request and the outgoing HTTP calls per host. Its **Debug mode** times each SQL query for 15 minutes. A new **Logs** tab shows the end of the PHP log and of the profile logs.
+- 8c51084: A site connected to the console now sends its errors every hour while profiling is on: type, file, line, the code that was running, how many times and when. Error messages and log lines are never sent. Already connected sites start by themselves, and Settings, Console says when profiling is off or why the console refused a report.
+- 51e6445: A site connected to the console now sends its performance data every hour with its errors, while profiling is on: requests, durations and SQL queries per registered REST route or ajax action, and the time of your routes, hooks and blocks on slow and failed requests. Requested URLs and paths, SQL and log lines are never sent. The hours the logs still hold are sent again after the update.
+
+### Patch Changes
+
+- 0036f46: Error messages and Composer output in wp-admin no longer show HTML entities such as `&quot;`.
+- 274971c: When a page asks for a template that only the inactive Loopress child theme has, the message names the command that activates it: `lps theme activate`. It named one that does not exist.
+- 0036f46: The Dependencies tab always shows the security advisories and the available updates. The two checks run at the same time, and one was refused because the other was running, without a word: they now wait for each other.
+- 64e5358: A hook or REST route file whose own code holds the text of the `ABSPATH` guard (in a string or a heredoc) now comes back from `lps hook pull` and `lps route pull` byte for byte. Before, every copy of that text was removed from the pulled file, which then no longer parsed.
+- 20685f9: A Composer package whose `extra.installer-name` is not a single folder name (a slash, a backslash, a NUL byte, `.` or `..`) now fails the Composer run with a message naming the package, instead of installing outside the plugins folder.
+  
+  A package already installed with a nested `installer-name` such as `a/b` keeps working: Composer can still update or remove it, as long as the name stays inside the plugins folder. A name that escapes it is refused.
+- 0036f46: A menu is found by its slug only. Pushing or removing the menu `footer` could overwrite or delete another menu named "Footer" with a different slug, because WordPress also looks menus up by name and by ID.
+- 0036f46: A menu name holding an `&` no longer shows as changed after each push, and backslashes in menu names, item titles and descriptions are kept. A file pulled before this holds `&amp;` in the name: pull it again.
+- 9aa31a3: A template, template part, block style, theme asset or page name that ends with a line break is refused instead of being written.
+- 7d3ce64: The Dependencies tab no longer warns that a package requires a PHP version when the package states none.
+- 084d306: `lps option list` no longer runs out of memory on a site with a large request profiling log: the search for the plugin behind each option skips the files Loopress generates.
+- 7301bb7: On a host that keeps `wp-content/` read-only, reading the Composer dependencies no longer fails with a server error. Uninstalling the plugin also removes its hourly scheduled event.
+- bf995fa: Renaming a hook or REST route file without renaming its class no longer fails the push with "Class ... is already declared by WordPress core or another plugin": the push prunes the old file and writes the new one in the same request.
+- b233677: The token pasted under Settings, Console in Loopress Full is now called **site token** instead of "environment token". Only the wording changes: a connected site stays connected.
+- 0036f46: When Code Snippets fails to save an update, the push now reports the error. Before, it was read as a snippet missing on the site, and the push created a second copy.
+- ec37cb4: A pushed file refused for invalid PHP now names the right line, the one in your repo: the line was off by the lines Loopress adds to the deployed file. The reason is no longer empty on a server that displays PHP errors.
+- d81a784: Loopress screens in wp-admin: a list that cannot be read shows an error instead of "nothing pushed yet", the Performance and Logs tabs work with plain permalinks, a Composer package can be changed while the Dependencies tab checks for updates, Settings says when a setting could not be loaded or saved, the badge follows the answers given there, Back shows the right tab, an expired page asks to be reloaded, and code and tables read correctly in right-to-left languages.
+- 0036f46: Snippets pushed to WPCode keep their backslashes. Every backslash was removed from the code (`\d+` in a regex, `App\Models\User`), on a create and on an update. Push your WPCode snippets again to repair them. Tags holding an `&` are also read back as typed.
+
 ## 2026.25.0
 
 ### Minor Changes
