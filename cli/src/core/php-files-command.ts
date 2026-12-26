@@ -576,6 +576,7 @@ export function resourceRmCommand(spec: PhpFilesResource): CommandClass<RmFilesC
 
       const {status} = await this.applyRm({
         dryRun: `[dry-run] Would remove ${filename} from ${url}`,
+        id: filename,
         provider: getResourceStateProvider(spec.cliName),
         question: `Remove ${filename} from ${url}?`,
         refusal: `Removing ${filename} needs confirmation. Re-run with --yes.`,

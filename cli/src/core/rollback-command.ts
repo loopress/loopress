@@ -9,6 +9,7 @@ import type {WpClient} from '../adapters/wordpress/wp-client.js'
 
 import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
+import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
 import {clearSiteSnapshots, listSnapshotsWithSite, readSnapshotWithSite} from '../adapters/state/site-snapshots.js'
 import {clearSnapshots, recordToState, type Snapshot, type SnapshotSummary} from '../adapters/state/snapshot-store.js'
 import {errorMessage} from '../utils/narrow.js'
@@ -225,6 +226,7 @@ export function resourceRollbackCommand(
           warn,
           wp: this.wp,
         })
+        await this.recordRestored(provider, snapshot, {ids: plan.ids, remove})
         this.log(`Rolled back ${provider.title} to the snapshot from ${snapshot.createdAt}.`)
         return {drift: driftSummary, id: snapshot.id, restored, status: 'success'}
       }
@@ -303,6 +305,40 @@ export function resourceRollbackCommand(
         'database migrations the newer version ran, which can break the site.'
       if (downgrades.action === 'refuse') this.error(`${message} Re-run with --force to roll back anyway.`)
       this.warn(message)
+    }
+
+    // A `restore` writes to the site without a push: moves the outside-edit check's baseline with
+    // it, or the next push would take what the rollback changed or removed for an outside change.
+    // Only for those items: the others keep the baseline the check would have used, so an edit
+    // made on one of them outside Loopress is still seen.
+    private async recordRestored(provider: ResourceStateProvider, snapshot: Snapshot, done: {ids: string[]; remove: string[]}): Promise<void> {
+      // Only the resources a push guards: the others bring their own provider.
+      if (options.provider !== undefined) return
+      try {
+        const rootDir = resolve(process.cwd(), this.rootDir)
+        const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
+        // What this machine saw itself comes first, even when a teammate's push left a newer snapshot:
+        // a pruning push deletes without asking what this record holds, so an item that is only in
+        // the snapshot must not enter it. The snapshot stands in when there is no record.
+        const previous =
+          lastSeen?.state ?? recordToState((await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)).afterState)
+        const key = (id: string) => provider.lastSeenKey?.(id) ?? id
+        const state = new Map(previous)
+        const keys = new Set(lastSeen?.keys ?? previous.keys().map((id) => key(id)))
+        for (const id of done.remove) {
+          state.delete(id)
+          keys.delete(key(id))
+        }
+
+        for (const id of done.ids) {
+          state.set(id, snapshot.beforeState[id])
+          keys.add(key(id))
+        }
+
+        await writeLastSeen(rootDir, provider.resource, this.siteConfig.name, {keys, state})
+      } catch (error) {
+        this.warn(`Could not save the state of this rollback: ${errorMessage(error)}`)
+      }
     }
 
     private renderDiff(heading: string, diff: StateDiff): void {

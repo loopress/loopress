@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test, unwrap } from "./helpers/environment.js";
+import { expect, output, test, unwrap } from "./helpers/environment.js";
+import { restGet } from "./helpers/rest.js";
 
 type WpPage = { id: number; slug: string };
 
@@ -171,7 +172,11 @@ test("refuses a page that is in the trash and asks to restore it, without creati
 	await requestUtils.rest({ method: "DELETE", path: `/wp/v2/pages/${created.id}` });
 
 	writePage(projectDir, slug, "<p>v2</p>");
-	const pushResult = await runCli(["page", "push"]);
+	const refused = await runCli(["page", "push"]);
+	expect(refused.exitCode).not.toBe(0);
+	expect(output(refused)).toContain(`${slug} (deleted on the site)`);
+
+	const pushResult = await runCli(["page", "push", "--overwrite"]);
 	expect(pushResult.exitCode).not.toBe(0);
 	expect(unwrap(pushResult.stderr)).toContain("is in the trash");
 
@@ -360,4 +365,71 @@ test("rm trashes the page and deletes its file, and rollback brings it back with
 	await expect(page.locator("#e2e-rm")).toHaveText("still here");
 	const [restored] = await requestUtils.rest<WpPage[]>({ path: "/wp/v2/pages", params: { slug, status: "any" } });
 	expect(restored.id).toBe(created.id);
+});
+
+// post_content stays blank on a managed page, so a push blanks one that another plugin or WP-CLI
+// wrote. The REST API and wp-admin are locked: a route writes it, like a plugin would.
+test("a post_content written on the site shows in diff and stops the push, --overwrite blanks it and rollback brings it back", async ({
+	projectDir,
+	request,
+	runCli,
+	wp,
+}) => {
+	writePage(projectDir, slug, "<!-- status: publish -->\n<p>from git</p>\n");
+	expect((await runCli(["page", "push"])).exitCode).toBe(0);
+
+	const route = "e2e-page-content";
+	mkdirSync(join(projectDir, "routes"), { recursive: true });
+	writeFileSync(
+		join(projectDir, "routes", `${route}.php`),
+		[
+			"<?php",
+			"",
+			"declare(strict_types=1);",
+			"",
+			"final class E2ePageContent",
+			"{",
+			"    public function get(WP_REST_Request $request): array",
+			"    {",
+			"        $page = get_page_by_path((string) $request->get_param('slug'));",
+			"        if ($request->get_param('write') !== null) {",
+			"            wp_update_post(['ID' => $page->ID, 'post_content' => 'typed elsewhere']);",
+			"        }",
+			"",
+			"        return ['content' => get_post($page->ID)->post_content];",
+			"    }",
+			"}",
+			"",
+		].join("\n"),
+	);
+	const routePush = await runCli(["route", "push", "--no-prune", "--overwrite"]);
+	expect(routePush.exitCode, output(routePush)).toBe(0);
+	const content = async (query = "") => {
+		const response = await restGet(request, wp, `loopress-api/v1/${route}?slug=${slug}${query}`);
+		expect(response.ok(), await response.text()).toBe(true);
+		return ((await response.json()) as { content: string }).content;
+	};
+
+	try {
+		expect(await content("&write=1")).toBe("typed elsewhere");
+
+		const diff = await runCli(["page", "diff"]);
+		expect(diff.exitCode).toBe(1);
+		expect(output(diff)).toContain("typed elsewhere");
+
+		const refused = await runCli(["page", "push"]);
+		expect(refused.exitCode).not.toBe(0);
+		expect(output(refused)).toContain(`this push would overwrite: ${slug}.`);
+		expect(await content()).toBe("typed elsewhere");
+
+		const forced = await runCli(["page", "push", "--overwrite"]);
+		expect(forced.exitCode, output(forced)).toBe(0);
+		expect(await content()).toBe("");
+
+		const rollback = await runCli(["page", "rollback", "--yes"]);
+		expect(rollback.exitCode, output(rollback)).toBe(0);
+		expect(await content()).toBe("typed elsewhere");
+	} finally {
+		await runCli(["route", "rm", route, "--yes"]);
+	}
 });

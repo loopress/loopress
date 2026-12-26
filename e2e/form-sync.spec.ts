@@ -78,8 +78,8 @@ test('skips a form with a malformed sidecar instead of blocking the others', asy
 
 // Regression coverage for the same class of bug fixed for pages (see page-sync.spec.ts):
 // pushForm's PUT-then-404-fallback-POST must recreate the form, not fail, when the locally
-// recorded id no longer exists on the site.
-test('recreates a form whose local id no longer exists on the site, instead of failing to push', async ({
+// recorded id no longer exists on the site. A deletion made outside Loopress takes --overwrite.
+test('recreates a form deleted on the site only with --overwrite, instead of failing to push', async ({
   projectDir,
   request,
   runCli,
@@ -98,7 +98,12 @@ test('recreates a form whose local id no longer exists on the site, instead of f
   })
   expect(deleteResponse.ok()).toBe(true)
 
-  const second = await runCli(['form', 'push'])
+  const refused = await runCli(['form', 'push'])
+  expect(refused.exitCode, refused.stderr).not.toBe(0)
+  expect(unwrap(refused.stderr)).toContain('(deleted on the site)')
+  expect(Number(soleJsonFile(formsDir).split('-')[0])).toBe(id)
+
+  const second = await runCli(['form', 'push', '--overwrite'])
   expect(second.exitCode, second.stderr).toBe(0)
   expect(second.stdout).toContain('All forms pushed')
 

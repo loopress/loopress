@@ -758,15 +758,16 @@ export abstract class PushCommand extends LoopressCommand {
   }
 
   // Refuses to silently overwrite a change made on the site outside Loopress (wp-admin, another
-  // tool) since this machine's last push. Flags an id only when both hold:
+  // tool) since this machine's last push. A deletion made there is such a change: an id the
+  // baseline holds and the site no longer has is flagged. What Loopress deleted itself (`rm`, a
+  // pruning push, a rollback) left the baseline with it. Any other id is flagged only when both hold:
   // - the site no longer matches what that push left (the latest snapshot's `afterState`, the
   //   same reference rollback's outside change check uses), and
   // - this push would write a different value over it (local differs from the site), so a
   //   `pull` that already brought the change into the local files is no reason to stop.
-  // Only ids present locally count: a push is additive, it never touches a site-only id. And
-  // only ids the site still has with readable content: pushing over a deletion (`lps <resource>
-  // rm`, or wp-admin) loses nothing, and a file the site lists without its content (too large
-  // to send) can't be compared, so it would otherwise block every push.
+  // Only ids present locally count: a push is additive, it never touches a site-only id. And a
+  // file the site lists without its content (too large to send) can't be compared, so it would
+  // otherwise block every push.
   // What the check compares against is, in order: what this machine last saw, its latest local snapshot, the
   // latest snapshot kept on the site (CI, a teammate's laptop, a fresh checkout), and when the
   // site has none, its push log.
@@ -822,8 +823,9 @@ export abstract class PushCommand extends LoopressCommand {
     const overwritten = [...new Set([...planPush({baseline: expected, local, overwrite: this.overwrite, remote, writes}).refused.ids, ...pruned])]
     if (overwritten.length === 0) return
 
+    const named = overwritten.map((id) => (remote.has(id) ? id : `${id} (deleted on the site)`))
     const message =
-      `Changed on ${this.siteConfig.url} outside Loopress ${since}, this push would overwrite: ${overwritten.join(', ')}. ` +
+      `Changed on ${this.siteConfig.url} outside Loopress ${since}, this push would overwrite: ${named.join(', ')}. ` +
       `Review with \`lps diff --only ${provider.resource}\`, bring the site's version into your files, or pass --overwrite.`
     // A dry run only previews: say what the real push would stop on.
     if (this.dryRun) {

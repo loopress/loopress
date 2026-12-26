@@ -47,7 +47,7 @@ describe('menuStateProvider', () => {
   })
 
   describe('the menu locations of the outside-edit check', () => {
-    const edits = (file: Locations, site: Locations, seen?: Locations) => {
+    const edits = (file: Locations, site?: Locations, seen?: Locations) => {
       const state = (value?: Locations) => new Map<string, unknown>(value ? [['menu-locations', value]] : [])
       const remote = state(site)
       return outsideEdits(state(file), remote, menuStateProvider.matchBaseline?.(state(seen), remote) ?? new Map<string, unknown>())
@@ -57,6 +57,10 @@ describe('menuStateProvider', () => {
       expect(edits({footer: 'main'}, {footer: null})).toEqual([])
       expect(edits({footer: 'main', primary: 'main'}, {footer: null, primary: 'main'}, {primary: 'main'})).toEqual([])
       expect(edits({header: 'main'}, {header: null}, {primary: 'main'})).toEqual([])
+    })
+
+    it('a theme that registers no location deleted nothing', () => {
+      expect(edits({primary: 'main'}, undefined, {primary: 'main'})).toEqual([])
     })
 
     it('a menu assigned, replaced or taken off on the site is one', () => {

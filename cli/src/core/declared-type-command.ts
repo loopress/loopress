@@ -248,6 +248,7 @@ export function declaredRmCommand(spec: DeclaredTypeSpec, description: string, k
 
       const {status} = await this.applyRm({
         dryRun: `[dry-run] Would remove ${spec.noun} ${slug} from ${url}`,
+        id: slug,
         provider: getResourceStateProvider(spec.cliName),
         question: `Remove ${spec.noun} ${slug} from ${url}? ${keptNote}`,
         refusal: `Removing ${spec.noun} ${slug} needs confirmation. Re-run with --yes.`,

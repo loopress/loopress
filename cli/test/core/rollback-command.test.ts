@@ -4,11 +4,13 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {readLastSeen, writeLastSeen} from '../../src/adapters/state/last-seen.js'
 import {writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
 import {type LoopressCommand} from '../../src/core/base.js'
 import {type ResourceState} from '../../src/core/diff-state.js'
 import {type CommandClass} from '../../src/core/php-files-command.js'
-import {type ResourceStateProvider} from '../../src/core/resource-state.js'
+import {planPush} from '../../src/core/push-plan.js'
+import {getResourceStateProvider, type ResourceStateProvider} from '../../src/core/resource-state.js'
 import {resourceRollbackCommand, type RollbackRestore, type RollbackResult} from '../../src/core/rollback-command.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
@@ -231,6 +233,54 @@ describe('resourceRollbackCommand', () => {
 
     await expect(cmd.run()).resolves.toMatchObject({status: 'success'})
     expect(output()).toMatch(/restored a\nRolled back Demo items to the snapshot from \S+\.$/u)
+  })
+
+  // The outside-edit check of the next push compares with it: what the rollback wrote or removed is
+  // Loopress's own change. An item it left alone keeps the state read before the restore.
+  it('records what a restore of its own left on the site as last seen', async () => {
+    await snapshot({a: '1'}, {a: '2', b: '2', other: '3'}, {resource: 'hook'})
+    const current = provider({a: '2', b: '2', other: '3'}).remote
+    const hooks = vi.spyOn(getResourceStateProvider('hook'), 'remote').mockImplementation(current)
+    const {cmd} = make({removable: () => ['b'], restore: vi.fn<RollbackRestore>(async () => {})}, [], {resource: 'hook', yes: true})
+
+    await cmd.run()
+    hooks.mockRestore()
+
+    const seen = await readLastSeen(rootDir, 'hook', 'staging')
+    expect(seen?.state).toEqual(state({a: '1', other: '3'}))
+    expect(seen?.keys).toEqual(new Set(['a', 'other']))
+  })
+
+  it('keeps the baseline of an item a restore of its own did not touch', async () => {
+    await snapshot({a: '1'}, {a: '2', other: '3'}, {resource: 'hook'})
+    await writeLastSeen(rootDir, 'hook', 'staging', {keys: ['a', 'other'], state: state({a: '2', other: 'before an outside edit'})})
+    const hooks = vi.spyOn(getResourceStateProvider('hook'), 'remote').mockImplementation(provider({a: '2', other: '3'}).remote)
+    const {cmd} = make({restore: vi.fn<RollbackRestore>(async () => {})}, [], {resource: 'hook', yes: true})
+
+    await cmd.run()
+    hooks.mockRestore()
+
+    expect((await readLastSeen(rootDir, 'hook', 'staging'))?.state).toEqual(state({a: '1', other: 'before an outside edit'}))
+  })
+
+  // A pruning push deletes without asking what the record holds: only a pull or a push of this
+  // machine may add an item it did not know.
+  it("does not record a teammate's item or edit this machine never saw", async () => {
+    await writeLastSeen(rootDir, 'hook', 'staging', {keys: ['a', 'edited'], state: state({a: '1', edited: 'old'})})
+    await new Promise((resolve) => { setTimeout(resolve, 5) })
+    const others = {edited: 'by a teammate', teammate: 'new'}
+    await snapshot({a: '1', ...others}, {a: '2', ...others}, {resource: 'hook'})
+    const hooks = vi.spyOn(getResourceStateProvider('hook'), 'remote').mockImplementation(provider({a: '2', ...others}).remote)
+    const {cmd} = make({restore: vi.fn<RollbackRestore>(async () => {})}, [], {resource: 'hook', yes: true})
+
+    await cmd.run()
+    hooks.mockRestore()
+
+    const seen = await readLastSeen(rootDir, 'hook', 'staging')
+    expect(seen?.state).toEqual(state({a: '1', edited: 'old'}))
+    expect(seen?.keys).toEqual(new Set(['a', 'edited']))
+    const next = {baseline: seen?.state, local: state({a: '1'}), overwrite: false, prunes: () => true, remote: state({a: '1', ...others})}
+    expect(planPush(next).refused.ids).toEqual(['edited', 'teammate'])
   })
 
   it('refuses a downgrade without --force, and only warns with it', async () => {

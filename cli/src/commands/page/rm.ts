@@ -43,6 +43,7 @@ export default class Rm extends LoopressCommand {
     const dir = resolveResourceDir('page', this.localConfig)
     const {status} = await this.applyRm({
       dryRun: `[dry-run] Would remove page ${slug} from ${url}`,
+      id: slug,
       provider: getResourceStateProvider('page'),
       question: `Remove page ${slug} from ${url}? ${KEPT_NOTE}`,
       refusal: `Removing page ${slug} needs confirmation. Re-run with --yes.`,
