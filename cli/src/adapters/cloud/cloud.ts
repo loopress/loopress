@@ -23,6 +23,16 @@ type CloudReport = {
   spinner?: string
 }
 
+// Whether a report about this environment would be sent, for work that must happen before the report
+// is built. Says nothing (sendCloudReport() gives the unlinked hint) and never throws.
+export function willReport(environment: {apiEnvironmentId?: string | undefined}): boolean {
+  try {
+    return isLinked(environment) && Boolean(resolveAccountToken())
+  } catch {
+    return false
+  }
+}
+
 export async function sendCloudReport({body, environment, path, spinner}: CloudReport): Promise<void> {
   try {
     const token = resolveAccountToken()
