@@ -249,7 +249,14 @@ class MenuService
             // ancestor never gets an entry of its own in $byParent) instead of becoming
             // permanently unreachable from buildTree(0, ...).
             $parentId = $rawParentOf[$item->ID];
+            $walked   = []; // hidden items can point at each other: stop there, at the top level
             while ($parentId !== 0 && ($exported[$parentId] ?? null) === null) {
+                if (isset($walked[$parentId])) {
+                    $parentId = 0;
+                    break;
+                }
+
+                $walked[$parentId] = true;
                 $parentId = $rawParentOf[$parentId] ?? 0;
             }
 
@@ -361,7 +368,7 @@ class MenuService
 
         $slug = $trashed ?? ($type === 'post_type' ? $this->postSlug($objectId, $object) : $this->termSlug($objectId, $object));
         if ($slug === null) {
-            $warnings[] = "Menu item {$item->ID} ({$type}/{$object}) references object id {$objectId}, which no longer exists, and was skipped.";
+            $warnings[] = "Menu item {$item->ID} ({$type}/{$object}) references object id {$objectId}, which no longer exists or has an unregistered post type, and was skipped.";
             return null;
         }
 
@@ -376,7 +383,9 @@ class MenuService
         $post = get_post($postId);
 
         // The full path for a child page (`account/profile`), what resolveObjectId() resolves.
-        return $post instanceof \WP_Post && $post->post_type === $postType && $post->post_status !== 'trash' ? PostByPath::pathOf($post) : null;
+        // An unregistered type no longer reads as hierarchical: a child page's path would lose its
+        // parents, and could name another post on push.
+        return post_type_exists($postType) && $post instanceof \WP_Post && $post->post_type === $postType && $post->post_status !== 'trash' ? PostByPath::pathOf($post) : null;
     }
 
     // A trashed target keeps its item (hidden by WordPress until it is restored) and its place in
@@ -384,7 +393,7 @@ class MenuService
     private function trashedPostSlug(int $postId, string $postType): ?string
     {
         $post = get_post($postId);
-        if (!$post instanceof \WP_Post || $post->post_type !== $postType || $post->post_status !== 'trash') {
+        if (!post_type_exists($postType) || !$post instanceof \WP_Post || $post->post_type !== $postType || $post->post_status !== 'trash') {
             return null;
         }
 
@@ -615,12 +624,45 @@ class MenuService
             throw $error;
         }
 
+        $this->reattachKeptItems($menuId, $existing, $createdIds);
+
         foreach ($existing as $item) {
             $deleted = wp_delete_post($item->ID, true);
             if ($deleted === false || $deleted === null) {
                 throw new MenuException(esc_html('Failed to delete the original menu item.'));
             }
         }
+    }
+
+    // An item the push leaves alone (see replaceableItems()) under a replaced one follows it to the
+    // new item with the same target, or moves to the top level when the file no longer has one.
+    /**
+     * @param list<\WP_Post> $replaced
+     * @param array<int, int> $createdIds
+     */
+    private function reattachKeptItems(int $menuId, array $replaced, array $createdIds): void
+    {
+        $replacedIds = array_column($replaced, 'ID');
+        foreach ($this->itemsOf($menuId) as $item) {
+            $parentId = Narrow::int(get_post_meta($item->ID, '_menu_item_menu_item_parent', true));
+            if (in_array($item->ID, $replacedIds, true) || in_array($item->ID, $createdIds, true) || !in_array($parentId, $replacedIds, true)) {
+                continue;
+            }
+
+            $target  = $this->targetOf($parentId);
+            $matches = array_filter($createdIds, fn(int $id): bool => $this->targetOf($id) === $target);
+            update_post_meta($item->ID, '_menu_item_menu_item_parent', (string) (array_values($matches)[0] ?? 0));
+        }
+    }
+
+    /** @return list<string> what an item links to */
+    private function targetOf(int $itemId): array
+    {
+        $meta = static fn(string $key): string => Narrow::string(get_post_meta($itemId, $key, true));
+        $type = $meta('_menu_item_type');
+
+        // A custom item's object id is its own id.
+        return [$type, $meta('_menu_item_object'), $meta($type === 'custom' ? '_menu_item_url' : '_menu_item_object_id')];
     }
 
     // What a push replaces: every item the export holds, and every one the site shows. An item left

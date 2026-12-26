@@ -39,6 +39,7 @@ class MenuServiceTest extends BrainMonkeyTestCase
         Functions\when('is_post_type_hierarchical')->alias(static fn (string $type): bool => $type === 'page');
         Functions\when('get_page_uri')->alias(static fn (WP_Post $post): string => $post->post_name);
         Functions\when('get_posts')->justReturn([]);
+        Functions\when('post_type_exists')->justReturn(true);
     }
 
     // ── export (read) ──────────────────────────────────────────────────────
@@ -182,6 +183,61 @@ class MenuServiceTest extends BrainMonkeyTestCase
 
         $this->assertSame([[42, 0], [0, 101]], $created);
         $this->assertSame([1, 2], $deleted);
+    }
+
+    public function test_get_menu_skips_an_item_whose_post_type_is_not_registered(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->menuHolds([$this->fakeItemPost(1, '', '', 1)]);
+        $this->stubItemMeta([1 => ['_menu_item_type' => 'post_type', '_menu_item_object' => 'guide', '_menu_item_object_id' => '7']]);
+        Functions\when('post_type_exists')->justReturn(false);
+        Functions\when('get_post')->justReturn($this->fakePost(7, 'profile', 'Profile', 'guide'));
+
+        $menu = $this->service->getMenu('main');
+        $this->assertNotNull($menu);
+
+        $this->assertSame([], $menu['items']);
+    }
+
+    public function test_get_menu_does_not_loop_on_hidden_items_that_parent_each_other(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
+        $this->menuHolds([$this->fakeItemPost(1, '', '', 1), $this->fakeItemPost(2, '', '', 2), $this->fakeItemPost(3, '', '', 3)]);
+        $this->stubItemMeta([
+            1 => ['_menu_item_type' => 'taxonomy', '_menu_item_object' => 'gone', '_menu_item_object_id' => '9', '_menu_item_menu_item_parent' => '2'],
+            2 => ['_menu_item_type' => 'taxonomy', '_menu_item_object' => 'gone', '_menu_item_object_id' => '9', '_menu_item_menu_item_parent' => '1'],
+            3 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/x', '_menu_item_menu_item_parent' => '1'],
+        ]);
+        Functions\when('get_term')->justReturn(null);
+
+        $menu = $this->service->getMenu('main');
+        $this->assertNotNull($menu);
+
+        $this->assertSame('/x', self::at($menu, 'items', 0, 'url'));
+    }
+
+    public function test_upsert_menu_moves_a_kept_child_under_the_item_that_replaces_its_parent(): void
+    {
+        $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
+        $parent = $this->fakeItemPost(1, '', '', 1);
+        $this->menuHolds([$parent, $this->fakeItemPost(2, '', '', 2)], [$parent]);
+        $this->stubItemMeta([
+            1   => ['_menu_item_type' => 'custom', '_menu_item_url' => '/parent'],
+            2   => ['_menu_item_type' => 'taxonomy', '_menu_item_object' => 'gone', '_menu_item_object_id' => '9', '_menu_item_menu_item_parent' => '1'],
+            101 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/parent'],
+        ]);
+        Functions\when('get_term')->justReturn(null);
+        Functions\when('wp_update_nav_menu_item')->justReturn(101);
+        Functions\when('wp_delete_post')->justReturn(true);
+        $updated = [];
+        Functions\when('update_post_meta')->alias(function (int $id, string $key, string $value) use (&$updated): bool {
+            $updated[] = [$id, $key, $value];
+            return true;
+        });
+
+        $this->service->upsertMenu('main', 'Main Menu', [['type' => 'custom', 'url' => '/parent']]);
+
+        $this->assertSame([[2, '_menu_item_menu_item_parent', '101']], $updated);
     }
 
     // Its taxonomy can come back (an inactive plugin), and the file never held it.

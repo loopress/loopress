@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
-import {readLastSeen} from '../../src/adapters/state/last-seen.js'
+import {readLastSeen, writeLastSeen} from '../../src/adapters/state/last-seen.js'
 import {writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
 import {type LoopressCommand} from '../../src/core/base.js'
 import {type ResourceState} from '../../src/core/diff-state.js'
@@ -248,6 +248,18 @@ describe('resourceRollbackCommand', () => {
     const seen = await readLastSeen(rootDir, 'hook', 'staging')
     expect(seen?.state).toEqual(state({a: '1', other: '3'}))
     expect(seen?.keys).toEqual(new Set(['a', 'other']))
+  })
+
+  it('keeps the baseline of an item a restore of its own did not touch', async () => {
+    await snapshot({a: '1'}, {a: '2', other: '3'}, {resource: 'hook'})
+    await writeLastSeen(rootDir, 'hook', 'staging', {keys: ['a', 'other'], state: state({a: '2', other: 'before an outside edit'})})
+    const hooks = vi.spyOn(getResourceStateProvider('hook'), 'remote').mockImplementation(provider({a: '2', other: '3'}).remote)
+    const {cmd} = make({restore: vi.fn<RollbackRestore>(async () => {})}, [], {resource: 'hook', yes: true})
+
+    await cmd.run()
+    hooks.mockRestore()
+
+    expect((await readLastSeen(rootDir, 'hook', 'staging'))?.state).toEqual(state({a: '1', other: 'before an outside edit'}))
   })
 
   it('refuses a downgrade without --force, and only warns with it', async () => {

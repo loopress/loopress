@@ -9,7 +9,7 @@ import type {WpClient} from '../adapters/wordpress/wp-client.js'
 
 import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
-import {writeLastSeen} from '../adapters/state/last-seen.js'
+import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
 import {clearSiteSnapshots, listSnapshotsWithSite, readSnapshotWithSite} from '../adapters/state/site-snapshots.js'
 import {clearSnapshots, recordToState, type Snapshot, type SnapshotSummary} from '../adapters/state/snapshot-store.js'
 import {errorMessage} from '../utils/narrow.js'
@@ -226,7 +226,7 @@ export function resourceRollbackCommand(
           warn,
           wp: this.wp,
         })
-        await this.recordRestored(provider, currentState, snapshot, {ids: plan.ids, remove})
+        await this.recordRestored(provider, snapshot, {ids: plan.ids, remove})
         this.log(`Rolled back ${provider.title} to the snapshot from ${snapshot.createdAt}.`)
         return {drift: driftSummary, id: snapshot.id, restored, status: 'success'}
       }
@@ -309,15 +309,31 @@ export function resourceRollbackCommand(
 
     // A `restore` writes to the site without a push: moves the outside-edit check's baseline with
     // it, or the next push would take what the rollback changed or removed for an outside change.
-    private async recordRestored(provider: ResourceStateProvider, current: ResourceState, snapshot: Snapshot, done: {ids: string[]; remove: string[]}): Promise<void> {
+    // Only for those items: the others keep the baseline the check would have used, so an edit
+    // made on one of them outside Loopress is still seen.
+    private async recordRestored(provider: ResourceStateProvider, snapshot: Snapshot, done: {ids: string[]; remove: string[]}): Promise<void> {
       // Only the resources a push guards: the others bring their own provider.
       if (options.provider !== undefined) return
-      const state = new Map(current)
-      for (const id of done.remove) state.delete(id)
-      for (const id of done.ids) state.set(id, snapshot.beforeState[id])
       try {
-        const keys = state.keys().map((key) => provider.lastSeenKey?.(key) ?? key).toArray()
-        await writeLastSeen(resolve(process.cwd(), this.rootDir), provider.resource, this.siteConfig.name, {keys, state})
+        const rootDir = resolve(process.cwd(), this.rootDir)
+        const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
+        // Same choice as the push's check: the newest of this machine's record and the last snapshot.
+        const latest = await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)
+        const previous = lastSeen?.state && latest.createdAt <= lastSeen.updatedAt ? lastSeen.state : recordToState(latest.afterState)
+        const key = (id: string) => provider.lastSeenKey?.(id) ?? id
+        const state = new Map(previous)
+        const keys = new Set(lastSeen?.keys ?? previous.keys().map((id) => key(id)))
+        for (const id of done.remove) {
+          state.delete(id)
+          keys.delete(key(id))
+        }
+
+        for (const id of done.ids) {
+          state.set(id, snapshot.beforeState[id])
+          keys.add(key(id))
+        }
+
+        await writeLastSeen(rootDir, provider.resource, this.siteConfig.name, {keys, state})
       } catch (error) {
         this.warn(`Could not save the state of this rollback: ${errorMessage(error)}`)
       }

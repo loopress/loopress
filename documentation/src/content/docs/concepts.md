@@ -143,7 +143,7 @@ Before writing, a push compares the site with the state this machine last saw, l
 Changed on https://acme.com outside Loopress since this machine last pulled or pushed (2026-10-12T09:14:02.000Z), this push would overwrite: header-menu, footer-menu (deleted on the site).
 ```
 
-Review the difference with `lps diff --only <resource>`, then either bring the site's version into your files (`pull`, or copy the change by hand), or push with `--overwrite` to replace it. For an object deleted on the site, `pull` deletes its file too, and `--overwrite` puts the object back. In a terminal the push asks instead of stopping, and a `--dry-run` only warns.
+Review the difference with `lps diff --only <resource>`, then either bring the site's version into your files (`pull`, or copy the change by hand), or push with `--overwrite` to replace it. For an object deleted on the site, `pull` deletes its file too, and `--overwrite` puts the object back, except a [managed page in the trash](/pages/#what-gets-refused): restore it in wp-admin first. In a terminal the push asks instead of stopping, and a `--dry-run` only warns.
 
 If the site's current state cannot be read (it is unreachable, or refuses the request), the check cannot run, so the push stops before writing anything and names the cause. `--overwrite` skips the check: the push goes on, with a warning that no rollback snapshot was saved.
 

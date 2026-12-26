@@ -38,4 +38,13 @@ describe('pageStateProvider and post_content', () => {
     expect(await site({...PAGE, content: ''})).toEqual(local)
     expect(await site(PAGE)).toEqual(local)
   })
+
+  it('never counts a post_content it has seen as accepted, so a push keeps stopping', async () => {
+    const local = await pageStateProvider.local(dir, () => {})
+    const remote = await site({...PAGE, content: 'typed elsewhere'})
+
+    const baseline = pageStateProvider.matchBaseline?.(remote, remote) ?? remote
+
+    expect(outsideEdits(local, remote, baseline)).toEqual(['about'])
+  })
 })
