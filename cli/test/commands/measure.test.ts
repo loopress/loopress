@@ -93,6 +93,34 @@ describe('measure', () => {
     expect(process.exitCode).toBe(1)
   })
 
+  it('keeps the query out of the error of a failed request', async () => {
+    const site = await listen((request) => {
+      request.socket.end('not HTTP\r\n\r\n')
+    })
+
+    const error = await make(site.url, ['/x?token=s3cret']).cmd.run().catch((error_: unknown) => error_)
+
+    expect(site.paths).toEqual(['GET /wp-json/x?token=s3cret'])
+    expect((error as Error).message).toContain('/wp-json/x')
+    expect((error as Error).message).not.toContain('s3cret')
+  })
+
+  it('says the query counts are partial when one answer has no header', async () => {
+    let calls = 0
+    const site = await listen((_request, response) => {
+      calls += 1
+      if (calls < 3) response.setHeader('Server-Timing', 'wp;dur=20.0;desc="request, 7 queries, 8.0MB peak"')
+      response.end('[]')
+    })
+
+    const {cmd, logs} = make(site.url, ['/x', '--count', '3'])
+    await cmd.run()
+
+    const output = logs.log.mock.calls.flat().join('\n')
+    expect(output).toContain('Some answers had no Server-Timing header')
+    expect(output).not.toContain('so no query count')
+  })
+
   it('sends nothing for a full URL', async () => {
     const site = await listen((_request, response) => {
       response.end('[]')

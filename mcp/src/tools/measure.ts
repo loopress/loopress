@@ -24,7 +24,11 @@ export function registerMeasureTools(server: McpServer): void {
     async ({count, env, route}) => {
       const args = buildArgs(['measure', route], {env})
       if (count !== undefined) args.push('--count', String(count))
-      return toCallToolResult(unwrap(await runLps(args, {timeoutMs: TIMEOUT_MS})))
+      const report = unwrap(await runLps(args, {timeoutMs: TIMEOUT_MS}))
+      const result = toCallToolResult(report)
+      // A batch stopped on a non-2xx answer: the report is kept, but it measured nothing.
+      const stopped = (report as null | {ok?: boolean})?.ok === false
+      return {...result, isError: result.isError || stopped}
     },
   )
 }

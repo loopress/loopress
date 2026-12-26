@@ -132,7 +132,8 @@ export class WpClient {
   // One GET as `lps measure` times it: no retry, which would hide a failure inside the time, and no
   // redirect followed, which would send the Application Password wherever the answer points.
   async probe(path: string): Promise<ProbeAnswer> {
-    const url = `${this.siteUrl}/wp-json/${path}`
+    // Without the query, which can hold a private value: the error goes to a crash report too.
+    const url = `${this.siteUrl}/wp-json/${path.split('?', 1)[0]}`
     try {
       return await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, async () => {
         const start = performance.now()

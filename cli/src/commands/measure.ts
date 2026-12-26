@@ -45,18 +45,19 @@ function figures({first, summary}: MeasureResult): string[] {
   return lines
 }
 
-function codeLines({code, codeListFull, source}: MeasureSummary): string[] {
-  if (source === 'client') {
+function codeLines({code, codeListFull, queries, source}: MeasureSummary): string[] {
+  if (source === 'client' && !queries) {
     return ['', 'No Server-Timing header from Loopress, so no query count: the plugin is missing or outdated, the user is not an administrator, or a proxy removes the header.']
   }
 
-  if (code.length === 0) return []
+  const partial = source === 'client' ? ['', 'Some answers had no Server-Timing header from Loopress: the query counts and code come from the others only.'] : []
+  if (code.length === 0) return partial
   const pieces = code.map((piece) => {
     const db = piece.dbMs === undefined ? '' : `, SQL ${formatMs(piece.dbMs)}`
     return `  ${piece.label}  x${piece.calls}  total ${formatMs(piece.totalMs)}, self ${formatMs(piece.selfMs)}, ${piece.queries} own queries${db}`
   })
   const full = codeListFull ? ['  The header holds the 10 costliest pieces of code only: there may be more.'] : []
-  return ['', 'Code run by Loopress (medians):', ...pieces, ...full]
+  return [...partial, '', 'Code run by Loopress (medians):', ...pieces, ...full]
 }
 
 function report(result: MeasureResult): string[] {

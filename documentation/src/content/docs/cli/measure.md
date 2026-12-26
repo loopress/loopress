@@ -35,7 +35,7 @@ Requests run as an administrator: a visitor can get another answer, or a cached 
 
 - A `4xx` or `5xx` answer is shown, the command stops sending and exits `1`.
 - A redirect is not followed, so that your Application Password goes to no other address. It exits `1` too.
-- Without the header (a proxy removes it, or the user is not an administrator), only the time seen by the CLI is printed, network included.
+- Without the header (a proxy removes it, or the user is not an administrator), only the time seen by the CLI is printed, network included. When only some answers miss it, the times are still the CLI's, and the query counts and code come from the other answers, which the output says.
 
 ## What it accepts
 

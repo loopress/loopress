@@ -26,13 +26,14 @@ export type MeasureSummary = {
   source: 'client' | 'server'
 }
 
+// The route is not quoted: it can hold a private value, and this goes to a crash report.
+function refuse(reason: string): never {
+  throw new Error(`Cannot measure this route: ${reason}. Give a REST route of the site, such as /loopress-api/v1/catalog.`)
+}
+
 // The route as a path under /wp-json/, without its leading slash. Only a GET of this site's REST
 // API can come out: the Application Password goes with it.
 export function restPath(route: string): string {
-  const refuse = (reason: string): never => {
-    throw new Error(`Cannot measure "${route}": ${reason}. Give a REST route of the site, such as /loopress-api/v1/catalog.`)
-  }
-
   if (!route.startsWith('/') || route.startsWith('//')) refuse('it is not a path, a full URL is refused')
   if (FORBIDDEN_IN_ROUTE.test(route)) refuse(String.raw`it holds a space, a control character, "\" or "#"`)
 

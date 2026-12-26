@@ -33,6 +33,10 @@ describe('restPath', () => {
   ])('refuses %j', (route) => {
     expect(() => restPath(route)).toThrow('Cannot measure')
   })
+
+  it('does not quote the refused route', () => {
+    expect(() => restPath('/x?token=s3cret&_method=DELETE')).toThrow(expect.not.objectContaining({message: expect.stringContaining('s3cret')}))
+  })
 })
 
 describe('parseServerTiming', () => {
