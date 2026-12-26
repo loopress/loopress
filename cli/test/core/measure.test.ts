@@ -13,6 +13,7 @@ describe('restPath', () => {
   it('takes a route with or without /wp-json, and keeps its query', () => {
     expect(restPath('/loopress-api/v1/catalog')).toBe('loopress-api/v1/catalog')
     expect(restPath('/wp-json/wp/v2/posts?per_page=50')).toBe('wp/v2/posts?per_page=50')
+    expect(restPath('/x/v1/y?a=1;b=2')).toBe('x/v1/y?a=1;b=2')
     expect(restPath('/wp-jsonfoo')).toBe('wp-jsonfoo')
   })
 
@@ -35,6 +36,7 @@ describe('restPath', () => {
     '/wp/v2/posts/1?a=1&%5Fmethod=DELETE',
     '/wp/v2/posts/1?.method=DELETE',
     '/wp/v2/posts/1?+_method=DELETE',
+    '/wp/v2/posts/1?a=1;_method=DELETE',
   ])('refuses %j', (route) => {
     expect(() => restPath(route)).toThrow('Cannot measure')
   })

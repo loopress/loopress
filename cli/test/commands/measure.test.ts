@@ -1,11 +1,14 @@
 import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
 import {type AddressInfo} from 'node:net'
-import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Measure from '../../src/commands/measure.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
+
+const rotate = vi.hoisted(() => vi.fn())
+vi.mock('../../src/adapters/wordpress/rotate-app-password.js', async (original) => ({...(await original<Record<string, unknown>>()), rotateAppPassword: rotate}))
 
 class TestMeasure extends Measure {
   setup(siteConfig: EnvironmentConfig) {
@@ -119,6 +122,17 @@ describe('measure', () => {
     const output = logs.log.mock.calls.flat().join('\n')
     expect(output).toContain('Some answers had no Server-Timing header')
     expect(output).not.toContain('so no query count')
+  })
+
+  it('rotates no application password, as it only reads', async () => {
+    const {cmd} = make('http://localhost', ['/x'])
+
+    vi.stubEnv('CI', '')
+    cmd.setup(makeEnv('local', 'http://localhost', 'user:pass', '2020-01-01T00:00:00.000Z'))
+    await (cmd as unknown as {maybeAutoRotate: () => Promise<void>}).maybeAutoRotate()
+
+    expect(rotate).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
   })
 
   it('sends nothing for a full URL', async () => {

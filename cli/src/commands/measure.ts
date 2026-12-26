@@ -83,6 +83,11 @@ export default class Measure extends LoopressCommand {
     count: Flags.integer({default: 5, description: 'Requests to send, one after the other', max: 20, min: 1}),
   }
 
+  // A rotation revokes and creates a password: this command only reads.
+  protected override async maybeAutoRotate(): Promise<void> {
+    // Nothing to do.
+  }
+
   async run(): Promise<MeasureResult> {
     const {args, flags} = await this.parse(Measure)
     const {name, url} = this.siteConfig

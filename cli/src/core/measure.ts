@@ -48,7 +48,8 @@ export function restPath(route: string): string {
   if (segments.has('..') || segments.has('.')) refuse('"." and ".." are refused')
 
   // WordPress runs `GET ?_method=DELETE` as a DELETE. PHP reads ".method" or " _method" as `_method` too.
-  for (const key of new URLSearchParams(query.join('?')).keys()) {
+  // Its `arg_separator.input` can also hold ";".
+  for (const key of new URLSearchParams(query.join('?').replaceAll(';', '&')).keys()) {
     const read = key.replace(/^ +/u, '').split(/[\0[]/u, 1)[0]?.replaceAll(/[ .]/gu, '_')
     if (read === '_method') refuse('"_method" would turn the GET into another request')
   }
