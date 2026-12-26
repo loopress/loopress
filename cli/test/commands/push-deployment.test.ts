@@ -1,3 +1,4 @@
+import {spawnSync} from 'cross-spawn'
 import got from 'got'
 import {execFileSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
@@ -16,6 +17,14 @@ import {makeEnv} from '../helpers/project-fixtures.js'
 
 vi.mock('node:child_process', () => ({execFileSync: vi.fn()}))
 vi.mock('got', () => ({default: {post: vi.fn()}}))
+vi.mock('cross-spawn', () => ({spawnSync: vi.fn()}))
+vi.mock('../../src/adapters/files/executable.js', () => ({findExecutable: () => '/usr/bin/git'}))
+
+// Answers every git call, `status --porcelain` with what `changes` holds at the time of the call.
+const tree = {changes: ''}
+function mockGit() {
+  vi.mocked(spawnSync).mockImplementation(((_cmd: string, args: string[]) => ({status: 0, stdout: args[0] === 'status' ? tree.changes : 'abc123'})) as never)
+}
 
 const siteConfig = {...makeEnv('staging', 'https://staging.acme.com'), apiEnvironmentId: 'api-env-1'}
 
@@ -59,6 +68,7 @@ describe('push deployment record', () => {
     vi.mocked(execFileSync).mockReset().mockImplementation(() => {
       throw new Error('not a git repository')
     })
+    vi.mocked(spawnSync).mockReset().mockImplementation((() => ({status: 128, stdout: ''})) as never)
     projectDir = mkdtempSync(join(tmpdir(), 'lps-push-record-'))
     for (const dir of ['options', 'menus']) {
       mkdirSync(join(projectDir, dir))
@@ -169,6 +179,33 @@ describe('push deployment record', () => {
     vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
     await make().run()
     expect((vi.mocked(got.post).mock.calls[0] as unknown as [string, {json: Record<string, unknown>}])[1].json).not.toHaveProperty('plugins')
+  })
+
+  it.each([
+    ['', false],
+    [' M menus/main.json', true],
+  ])('records the tree as it was before the first step (%j), whatever the steps write', async (before, dirty) => {
+    tree.changes = before
+    mockGit()
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async () => {
+      tree.changes = ' M options/blogname.json'
+      return {}
+    })
+
+    await make().run()
+
+    expect((vi.mocked(got.post).mock.calls[0] as unknown as [string, {json: unknown}])[1].json).toMatchObject({commit: 'abc123', dirty})
+  })
+
+  it('reads nothing from Git for an environment not linked to Loopress', async () => {
+    mockGit()
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const cmd = make()
+    ;(cmd as unknown as {siteConfig: unknown}).siteConfig = {...siteConfig, apiEnvironmentId: undefined}
+
+    await cmd.run()
+
+    expect(spawnSync).not.toHaveBeenCalled()
   })
 
   it('lets a step run alone afterwards post its own record again', async () => {

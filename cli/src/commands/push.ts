@@ -8,7 +8,7 @@ import {LoopressCommand} from '../core/base.js'
 import {guardProductionPush} from '../core/guard-production-push.js'
 import {stdoutToStderr} from '../core/json-delegation.js'
 import {PruneRefusedError} from '../core/php-files-command.js'
-import {postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../core/push-command.js'
+import {gitStateBeforePush, postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../core/push-command.js'
 import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps, type Skip, unsupportedLine} from '../core/push-site-steps.js'
 import {parseSelectionFlag, selectionFlags, selectResources} from '../core/resource-selection.js'
 import {assertNoWpackagist} from '../resources/dependencies/composer.js'
@@ -43,6 +43,8 @@ export default class Push extends LoopressCommand {
 
   async run(): Promise<PushResult> {
     await this.guardProductionPush()
+    // Before the first step: the steps write in the project, and the run sends one record.
+    const git = this.dryRun ? undefined : gitStateBeforePush(this.siteConfig)
 
     const {flags} = await this.parse(Push)
     this.skipUnsupported = flags['skip-unsupported']
@@ -59,7 +61,7 @@ export default class Push extends LoopressCommand {
       stopDeploymentCollector()
       if (this.dryRun) return
       const steps = results.map((result, index) => ({command: PUSH_TARGETS[index]?.commandId ?? '', status: result.status}))
-      await postDeployment(this.siteConfig, {command: 'push', status, steps, url: this.siteConfig.url, ...(collected.plugins && {plugins: collected.plugins})})
+      await postDeployment(this.siteConfig, {command: 'push', status, steps, url: this.siteConfig.url, ...(collected.plugins && {plugins: collected.plugins})}, git)
     }
 
     const refused: string[] = []

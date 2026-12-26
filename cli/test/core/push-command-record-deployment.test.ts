@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {API_URL} from '../../src/adapters/cloud/api-client.js'
 import {authManager} from '../../src/config/auth.manager.js'
+import {LoopressCommand} from '../../src/core/base.js'
 import {PushCommand} from '../../src/core/push-command.js'
 
 vi.mock('cross-spawn', () => ({spawnSync: vi.fn()}))
@@ -237,6 +238,62 @@ describe('PushCommand.recordDeployment()', () => {
     vi.mocked(got.post).mockRejectedValueOnce(new Error('console down'))
 
     await expect(new TestPush([], {} as never).testRecordDeployment('success')).resolves.toBeUndefined()
+  })
+})
+
+// A single resource's push: init(), a run that writes in the project, then the record.
+class WritingPush extends PushCommand {
+  write = () => {}
+
+  async run(): Promise<void> {
+    this.write()
+    await this.recordDeployment('success')
+  }
+}
+
+describe('PushCommand: the Git state of a single push', () => {
+  beforeEach(() => {
+    vi.stubEnv('LOOPRESS_TOKEN', 'env-token')
+    vi.mocked(got.post).mockReset().mockResolvedValue({})
+    executables.git = '/usr/bin/git'
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  async function push(before: string, environment: {apiEnvironmentId?: string}) {
+    let changes = before
+    mockGit((args: string[]) => (args[0] === 'status' ? changes : 'abc123'))
+    const command = new WritingPush([], {} as never)
+    command.write = () => {
+      changes = '?? snippets/12-new.json'
+    }
+
+    // The base init() resolves a real project: stand in for it.
+    vi.spyOn(LoopressCommand.prototype, 'init').mockImplementation(async function (this: LoopressCommand) {
+      Object.assign(this, {siteConfig: {addedAt: '2024-01-01', name: 'staging', type: 'staging', url: 'https://acme.com', ...environment}})
+    })
+    vi.spyOn(command as unknown as {parse(): Promise<unknown>}, 'parse').mockResolvedValue({flags: {}})
+    await command.init()
+    await command.run()
+  }
+
+  it.each([
+    ['', false],
+    [' M style.css', true],
+  ])('sends the tree as it was before the push wrote (%j)', async (before, dirty) => {
+    await push(before, {apiEnvironmentId: 'api-env-1'})
+
+    expect(got.post).toHaveBeenCalledWith(`${API_URL}/deployments`, expect.objectContaining({json: expect.objectContaining({commit: 'abc123', dirty})}))
+  })
+
+  it('reads nothing from Git for an environment not linked to Loopress', async () => {
+    vi.mocked(spawnSync).mockReset()
+
+    await push('', {})
+
+    expect(spawnSync).not.toHaveBeenCalled()
   })
 })
 
