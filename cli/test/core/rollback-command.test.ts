@@ -278,7 +278,7 @@ describe('resourceRollbackCommand', () => {
     hooks.mockRestore()
 
     const seen = await readLastSeen(rootDir, 'hook', 'staging')
-    expect(seen?.state).toEqual(state({a: '1', edited: {unseen: true}, teammate: {unseen: true}}))
+    expect(seen?.state).toEqual(new Map<string, unknown>([['a', '1'], ['edited', {unseen: true}], ['teammate', {unseen: true}]]))
     expect(seen?.keys).toEqual(new Set(['a', 'edited']))
     const next = {baseline: seen?.state, local: state({a: '1'}), overwrite: false, prunes: () => true, remote: state({a: '1', ...others})}
     expect(planPush(next).refused.ids).toEqual(['edited', 'teammate'])
