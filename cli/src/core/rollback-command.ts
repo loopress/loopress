@@ -67,6 +67,23 @@ export type RollbackRestore = (context: {current: ResourceState; environment: {t
 // the newer version ran: the rollback warns, in --dry-run too, and needs --force.
 export type RollbackDowngrades = (context: {current: ResourceState; snapshot: Snapshot}) => string[]
 
+// The last-seen value of an item this machine never saw as the site holds it: no item reads as this.
+const UNSEEN = {unseen: true}
+
+// What this machine saw itself before the rollback: a pruning push deletes without asking what the
+// record holds. The latest snapshot stands in when there is no record.
+// The record a rollback writes becomes newer than that snapshot, so the next push compares with it
+// alone. An item a newer push left in another version than this machine saw is recorded as unseen:
+// the next push stops on it, whichever version the site holds, or if it was deleted there.
+function seenBefore(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, latest: Snapshot): ResourceState {
+  const pushed = recordToState(latest.afterState)
+  const seen = new Map(lastSeen?.state ?? pushed)
+  if (!lastSeen || latest.createdAt <= lastSeen.updatedAt) return seen
+  for (const id of seen.keys()) if (!pushed.has(id)) seen.delete(id)
+  for (const [id, value] of pushed) if (!isDeepStrictEqual(value, seen.get(id))) seen.set(id, UNSEEN)
+  return seen
+}
+
 export function resourceRollbackCommand(
   resource: string,
   options: {
@@ -318,23 +335,15 @@ export function resourceRollbackCommand(
         const rootDir = resolve(process.cwd(), this.rootDir)
         const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
         const latest = await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)
-        const pushed = recordToState(latest.afterState)
-        // What this machine saw itself, never an item only the snapshot of a teammate's push holds:
-        // a pruning push deletes without asking what this record holds. The snapshot stands in when
-        // there is no record.
-        const previous = new Map(lastSeen?.state ?? pushed)
-        // The record written below becomes newer than that snapshot, so the next push compares with it
-        // alone. An item on which the two differ is left out: the push then stops on it, whichever
-        // version the site holds.
-        if (lastSeen && latest.createdAt > lastSeen.updatedAt) {
-          for (const [id, value] of previous) if (!isDeepStrictEqual(value, pushed.get(id))) previous.delete(id)
-        }
-
+        const previous = seenBefore(lastSeen, latest)
         const key = (id: string) => provider.lastSeenKey?.(id) ?? id
         const state = new Map(previous)
         const keys = new Set(lastSeen?.keys ?? previous.keys().map((id) => key(id)))
-        // Its key stays: the next pull then deletes the local file, which a push would send back.
-        for (const id of done.remove) state.delete(id)
+        for (const id of done.remove) {
+          state.delete(id)
+          // The next pull then deletes the local file, which a push would send back.
+          keys.add(key(id))
+        }
 
         for (const id of done.ids) {
           state.set(id, snapshot.beforeState[id])
