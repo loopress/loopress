@@ -317,9 +317,11 @@ export function resourceRollbackCommand(
       try {
         const rootDir = resolve(process.cwd(), this.rootDir)
         const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
-        // Same choice as the push's check: the newest of this machine's record and the last snapshot.
-        const latest = await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)
-        const previous = lastSeen?.state && latest.createdAt <= lastSeen.updatedAt ? lastSeen.state : recordToState(latest.afterState)
+        // What this machine saw itself comes first, even when a teammate's push left a newer snapshot:
+        // a pruning push deletes without asking what this record holds, so an item that is only in
+        // the snapshot must not enter it. The snapshot stands in when there is no record.
+        const previous =
+          lastSeen?.state ?? recordToState((await readSnapshotWithSite(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name)).afterState)
         const key = (id: string) => provider.lastSeenKey?.(id) ?? id
         const state = new Map(previous)
         const keys = new Set(lastSeen?.keys ?? previous.keys().map((id) => key(id)))
