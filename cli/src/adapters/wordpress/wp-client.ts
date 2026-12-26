@@ -129,6 +129,23 @@ export class WpClient {
     return this.request<T>('post', path, json, options)
   }
 
+  // One GET as `lps measure` times it: no retry, which would hide a failure inside the time, and no
+  // redirect followed, which would send the Application Password wherever the answer points.
+  async probe(path: string): Promise<ProbeAnswer> {
+    const url = `${this.siteUrl}/wp-json/${path}`
+    try {
+      return await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, async () => {
+        const start = performance.now()
+        const {headers, statusCode} = await this.client(path, {followRedirect: false, retry: {limit: 0}, throwHttpErrors: false})
+        const ms = performance.now() - start
+        const header = (value: string | string[] | undefined) => (value === undefined ? undefined : this.redact(String(value)))
+        return {location: header(headers.location), ms, serverTiming: header(headers['server-timing']), status: statusCode}
+      })
+    } catch (error) {
+      throw new Error(this.redact(formatWpError(error, url)), {cause: error})
+    }
+  }
+
   async put<T = unknown>(path: string, json?: Record<string, unknown>, options?: RequestOptions): Promise<T> {
     return this.request<T>('put', path, json, options)
   }
@@ -188,6 +205,8 @@ export class WpClient {
     }
   }
 }
+
+export type ProbeAnswer = {location?: string | undefined; ms: number; serverTiming?: string | undefined; status: number}
 
 type RequestOptions = {
   timeoutMs?: number

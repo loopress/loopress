@@ -1,0 +1,104 @@
+import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
+import {type AddressInfo} from 'node:net'
+import {afterEach, beforeEach, describe, expect, it} from 'vitest'
+
+import Measure from '../../src/commands/measure.js'
+import {type EnvironmentConfig} from '../../src/types/config.js'
+import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
+import {makeEnv} from '../helpers/project-fixtures.js'
+
+class TestMeasure extends Measure {
+  setup(siteConfig: EnvironmentConfig) {
+    this.siteConfig = siteConfig
+    this.localConfig = {}
+  }
+}
+
+const servers: Server[] = []
+
+async function listen(handler: (request: IncomingMessage, response: ServerResponse) => void): Promise<{paths: string[]; url: string}> {
+  const paths: string[] = []
+  const server = createServer((request, response) => {
+    paths.push(`${request.method} ${request.url}`)
+    handler(request, response)
+  })
+  servers.push(server)
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  return {paths, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`}
+}
+
+function make(url: string, argv: string[]) {
+  const cmd = new TestMeasure(argv, fakeOclifConfig)
+  cmd.setup(makeEnv('local', url))
+  return {cmd, logs: silenceLogs(cmd)}
+}
+
+beforeEach(() => {
+  process.exitCode = undefined
+})
+
+afterEach(() => {
+  process.exitCode = undefined
+  for (const server of servers) server.close()
+  servers.length = 0
+})
+
+describe('measure', () => {
+  it('sends --count GET requests and reads the queries', async () => {
+    const site = await listen((_request, response) => {
+      response.setHeader('Server-Timing', 'wp;dur=20.0;desc="request, 7 queries, 8.0MB peak"')
+      response.end('[]')
+    })
+
+    const {cmd} = make(site.url, ['/loopress-api/v1/catalog', '--count', '3'])
+    const result = await cmd.run()
+
+    expect(site.paths).toEqual(Array.from({length: 3}, () => 'GET /wp-json/loopress-api/v1/catalog'))
+    expect(result).toMatchObject({ok: true, summary: {measured: 2, queries: {median: 7}, source: 'server'}})
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('does not follow a redirect to another host', async () => {
+    const other = await listen((_request, response) => {
+      response.end('[]')
+    })
+    const site = await listen((_request, response) => {
+      response.writeHead(302, {Location: `${other.url}/wp-json/x`})
+      response.end()
+    })
+
+    const {cmd} = make(site.url, ['/x'])
+    const result = await cmd.run()
+
+    expect(other.paths).toEqual([])
+    expect(site.paths).toHaveLength(1)
+    expect(result).toMatchObject({location: `${other.url}/wp-json/x`, ok: false})
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('shows a 500, stops there and exits 1, without retrying', async () => {
+    const site = await listen((_request, response) => {
+      response.writeHead(500)
+      response.end('boom')
+    })
+
+    const {cmd, logs} = make(site.url, ['/x'])
+    await cmd.run()
+
+    expect(site.paths).toHaveLength(1)
+    expect(logs.log.mock.calls.flat().join('\n')).toContain('Status 500')
+    expect(logs.log.mock.calls.flat().join('\n')).toContain('No Server-Timing header')
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('sends nothing for a full URL', async () => {
+    const site = await listen((_request, response) => {
+      response.end('[]')
+    })
+
+    await expect(make(site.url, [`${site.url}/wp-json/x`]).cmd.run()).rejects.toThrow('Cannot measure')
+    expect(site.paths).toEqual([])
+  })
+})

@@ -18,6 +18,7 @@ import {registerFormTools} from './tools/form.js'
 import {registerBlockTools} from './tools/block.js'
 import {registerHookTools} from './tools/hooks.js'
 import {registerLogsTools} from './tools/logs.js'
+import {registerMeasureTools} from './tools/measure.js'
 import {registerMenuTools} from './tools/menu.js'
 import {registerMetaTools} from './tools/meta.js'
 import {registerOptionTools} from './tools/option.js'
@@ -67,6 +68,7 @@ registerDoctorTools(server)
 registerSmokeTools(server)
 registerLogsTools(server)
 registerPerformanceTools(server)
+registerMeasureTools(server)
 registerValidateTools(server)
 registerProjectResources(server)
 
