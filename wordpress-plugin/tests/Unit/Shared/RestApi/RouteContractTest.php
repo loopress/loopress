@@ -208,6 +208,14 @@ class RouteContractTest extends BrainMonkeyTestCase
             ],],
             'LogsController' => [LogsController::class, [
                 'GET /logs' => ['read', []],
+                'GET /performance' => [
+                    'performance',
+                    [
+                        'since' => ['type' => 'string', 'pattern' => '^[0-9]+s?$'],
+                        'endpoint' => ['type' => 'string'],
+                        'loopress' => ['type' => 'boolean', 'default' => false],
+                    ],
+                ],
                 'GET /logs/sample-rate' => [self::CLOSURE, []],
                 'PUT /logs/sample-rate' => [
                     'updateSampleRate',

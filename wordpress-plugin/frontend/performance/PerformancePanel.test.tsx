@@ -2,26 +2,26 @@ import { describe, expect, test } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PerformancePanel } from './PerformancePanel';
+import type { ErrorTotal, Performance } from './types';
 
-const line = (route: string) => JSON.stringify({ time: '2026-12-22T20:33:02Z', reasons: ['slow'], kind: 'rest', method: 'GET', uri: '/', route, ms: 300, queries: 20, code: [] });
+const total = (key: string) => ({ key, count: 1, totalMs: 300, maxMs: 300, queries: 20, slow: 1, failed: 0, interrupted: 0, maxMemoryMb: 0, httpCalls: 0, httpMs: 0 });
+const SITE = 'rest GET /loopress-api/v1/catalog';
+const OWN = 'rest GET /loopress/v1/logs';
 
-const failing = JSON.stringify({
-    time: '2026-12-22T20:33:02Z', reasons: ['exception'], kind: 'rest', method: 'GET', uri: '/', route: '/loopress/v1/pushes', ms: 30, queries: 2, code: [],
-    errors: [{ type: 'TypeError', file: 'hooks/title.php', line: 42, label: 'filter title.php::clean', count: 3 }],
-});
+const failing: ErrorTotal = { key: 'e', type: 'TypeError', file: 'hooks/title.php', line: 42, label: 'filter title.php::clean', count: 3, last: null };
 
-function wrapper({ children, lines = [], profiling = true }: { children: React.ReactNode; lines?: string[]; profiling?: boolean }) {
+function wrapper({ children, errors = [], profiling = true }: { children: React.ReactNode; errors?: ErrorTotal[]; profiling?: boolean }) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const profile = {
-        sources: [{ id: 'profile', path: '/wp-content/loopress/logs/profile.php', size: 1024 }],
-        source: 'profile',
+    const performance: Performance = {
         profiling,
         debug: { until: null, secondsLeft: null, locked: false, timed: false },
-        lines: [line('/loopress/v1/logs'), line('/loopress-api/v1/catalog'), ...lines],
+        hidden: 1,
+        periods: { slow: null, sampled: null },
+        endpoints: [total(SITE)], code: [], traffic: [], queries: [], hosts: [], errors,
     };
-    // No sample log yet: the server answers with the first one, which must not count as traffic.
     client.setQueryData(['profile-sample-rate'], { sampleRate: 'auto', current: 0.25 });
-    for (const source of ['profile', 'sample']) client.setQueryData(['logs', source], profile);
+    client.setQueryData(['performance', false], performance);
+    client.setQueryData(['performance', true], { ...performance, hidden: 0, endpoints: [total(SITE), total(OWN)] });
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
@@ -58,7 +58,7 @@ describe('PerformancePanel', () => {
     });
 
     test('lists the errors, one on a Loopress request included', () => {
-        render(<PerformancePanel />, { wrapper: ({ children }) => wrapper({ children, lines: [failing] }) });
+        render(<PerformancePanel />, { wrapper: ({ children }) => wrapper({ children, errors: [failing] }) });
 
         expect(screen.getByText('hooks/title.php:42')).toBeTruthy();
         expect(screen.getByText('filter title.php::clean')).toBeTruthy();

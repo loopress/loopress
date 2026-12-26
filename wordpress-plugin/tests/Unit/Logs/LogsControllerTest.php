@@ -240,4 +240,34 @@ final class LogsControllerTest extends BrainMonkeyTestCase
         self::assertGreaterThanOrEqual($before, $data['now'] ?? 0);
         self::assertLessThanOrEqual(time(), $data['now'] ?? 0);
     }
+
+    // WordPress answers 403 to a user the permission callback refuses.
+    public function testAnEditorCannotReadThePerformanceSums(): void
+    {
+        $allowed = null;
+        Functions\when('register_rest_route')->alias(static function (string $_namespace, string $route, array $args) use (&$allowed): bool {
+            if ($route === '/performance') {
+                $allowed = $args['permission_callback'];
+            }
+            return true;
+        });
+        Functions\when('current_user_can')->alias(static fn(string $capability): bool => $capability === 'edit_posts');
+        Functions\when('is_multisite')->justReturn(false);
+        (new LogsController())->register_routes();
+
+        self::assertIsCallable($allowed);
+        self::assertFalse($allowed());
+    }
+
+    public function testAnAgeCountsFromTheClockOfTheSite(): void
+    {
+        $request = self::createStub(\WP_REST_Request::class);
+        $request->method('get_param')->willReturnMap([['since', '600s']]);
+        $before = time();
+
+        $data = (array) (new LogsController())->performance($request)->get_data();
+
+        self::assertGreaterThanOrEqual($before - 600, $data['since'] ?? 0);
+        self::assertLessThanOrEqual(time() - 600, $data['since'] ?? 0);
+    }
 }

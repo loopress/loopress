@@ -44,6 +44,19 @@ describe('SettingsPanel', () => {
         await waitFor(() => expect(toggle).not.toBeChecked());
     });
 
+    test('reset drops the cached performance sums', async () => {
+        apiFetchMock.mockReset();
+        apiFetchMock.mockResolvedValue({ enabled: true });
+        window.confirm = vi.fn().mockReturnValue(true);
+        const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+
+        render(<SettingsPanel />, { wrapper });
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Reset all settings to default' }));
+
+        await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['performance'] }));
+        invalidate.mockRestore();
+    });
+
     test('reset does nothing when the confirmation is declined', async () => {
         apiFetchMock.mockReset();
         apiFetchMock.mockResolvedValue({ enabled: true });

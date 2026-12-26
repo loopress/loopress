@@ -162,6 +162,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `diff` | No | `env?`, `against?`, `only?`, `skip?`, `skipUnsupported?` | Show what differs between local tracked files and a WordPress environment, or between two environments |
 | `doctor` | No | `env?` | Diagnose connectivity, plugin, credential and hook problems for the targeted environment |
 | `logs` | No | `env?`, `source?`, `since?`, `grep?`, `lines?` | Read the end of the PHP log. Lines can hold personal data and reach the model's provider: prefer a local or staging site |
+| `performance` | No | `env?`, `since?`, `endpoint?` | Show the costliest endpoints, Loopress code (with its file and line), repeated SQL queries, outgoing calls and errors |
 | `smoke` | No | `env?` | Request the home page and every Loopress page, fail on a 5xx, a critical error or a hook runtime error |
 | `validate` | No | none | Check local tracked files are well formed and push-ready, without contacting WordPress |
 

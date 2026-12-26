@@ -36,6 +36,17 @@ final class LogsController
             'callback'            => [$this, 'read'],
             'permission_callback' => $this->permissionCallback(),
         ]);
+        register_rest_route('loopress/v1', '/performance', [
+            'methods'             => 'GET',
+            'callback'            => [$this, 'performance'],
+            'permission_callback' => $this->permissionCallback(),
+            'args'                => [
+                // Unix seconds, or `<n>s` for that long ago by this server's clock.
+                'since'    => ['type' => 'string', 'pattern' => '^[0-9]+s?$'],
+                'endpoint' => ['type' => 'string'],
+                'loopress' => ['type' => 'boolean', 'default' => false],
+            ],
+        ]);
         register_rest_route('loopress/v1', '/logs/sample-rate', [
             [
                 'methods'             => 'GET',
@@ -202,6 +213,42 @@ final class LogsController
             // The clock that dates the lines, for `lps logs --since 10m`.
             'now'       => time(),
         ], 200);
+    }
+
+    // The sums of the whole profile logs, never their lines.
+    public function performance(WP_REST_Request $request): WP_REST_Response
+    {
+        $now   = time();
+        $given = $request->get_param('since');
+        $since = null;
+        if (is_string($given) && $given !== '') {
+            $since = str_ends_with($given, 's') ? $now - (int) $given : (int) $given;
+        }
+        $endpoint = $request->get_param('endpoint');
+        $sums     = new ProfileSums(
+            new LogRedactor(['site-token' => SiteToken::get()]),
+            $since,
+            is_string($endpoint) ? $endpoint : '',
+            $request->get_param('loopress') === true,
+        );
+
+        foreach ([ProfileLog::logPath() => false, ProfileLog::samplePath() => true] as $path => $sample) {
+            foreach (ProfileLog::open($path) as $handle) {
+                for ($line = fgets($handle); $line !== false; $line = fgets($handle)) {
+                    $sums->add($line, $sample);
+                }
+                fclose($handle); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- pairs the fopen() of ProfileLog::open()
+            }
+        }
+
+        return new WP_REST_Response([
+            'now'        => $now,
+            'since'      => $since,
+            'profiling'  => RequestLog::thresholdMs() !== null,
+            'threshold'  => RequestLog::thresholdMs() ?? RequestLog::OFF,
+            'sampleRate' => RequestLog::sampleRate(),
+            'debug'      => $this->debug(),
+        ] + $sums->result(), 200);
     }
 
     /** @param array<string, string> $sources */

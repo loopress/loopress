@@ -138,6 +138,7 @@ How `src/` is laid out and which folder may import which: [ARCHITECTURE.md](ARCH
 * [`lps pattern remove SLUG`](#lps-pattern-remove-slug)
 * [`lps pattern rm SLUG`](#lps-pattern-rm-slug)
 * [`lps pattern rollback [PATH]`](#lps-pattern-rollback-path)
+* [`lps performance`](#lps-performance)
 * [`lps plugin add SLUG`](#lps-plugin-add-slug)
 * [`lps plugin audit`](#lps-plugin-audit)
 * [`lps plugin outdated`](#lps-plugin-outdated)
@@ -3018,6 +3019,36 @@ EXAMPLES
 ```
 
 _See code: [src/commands/pattern/rollback.ts](https://github.com/loopress/loopress/blob/%40loopress%2Fcli%400.36.0/cli/src/commands/pattern/rollback.ts)_
+
+## `lps performance`
+
+Show what costs the most on the site: endpoints, Loopress code, repeated SQL queries, outgoing calls and errors, from the profile logs (Loopress Full, administrator). Read only.
+
+```
+USAGE
+  $ lps performance [--json] [--env <value>] [--endpoint <value>] [--since <value>]
+
+FLAGS
+  --endpoint=<value>  Keep the requests whose endpoint holds this text, case ignored
+  --env=<value>       Environment name to target, as added with "lps project add <name>"
+  --since=<value>     Only requests since a duration (10m, 24h, 7d), a date (UTC without an offset) or "push", the last
+                      push recorded on the site
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+ALIASES
+  $ lps perf
+
+EXAMPLES
+  $ lps performance
+
+  $ lps performance --since push
+
+  $ lps perf --since 24h --endpoint /loopress-api/v1/catalog
+
+  $ lps performance --json --env staging
+```
 
 ## `lps plugin add SLUG`
 

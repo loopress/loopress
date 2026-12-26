@@ -22,7 +22,7 @@ vi.mock('../../src/lib/run-lps.js', () => ({
 // site. A new tool fails the first test until it has the handshake, is a pull, or is added here.
 const READS_THE_SITE = [
   'acf_list', 'app_list', 'block_list', 'cpt_list', 'diff', 'doctor', 'form_list', 'hook_list', 'logs', 'menu_list', 'meta_list', 'option_list',
-  'page_list', 'pattern_list', 'plugin_audit', 'plugin_outdated', 'plugin_status', 'role_list', 'route_list', 'smoke', 'snippet_list',
+  'page_list', 'pattern_list', 'performance', 'plugin_audit', 'plugin_outdated', 'plugin_status', 'role_list', 'route_list', 'smoke', 'snippet_list',
   'status', 'taxonomy_list', 'theme_child_list', 'theme_status', 'validate',
 ]
 const WRITES_PROJECT_FILES_ONLY = ['option_add', 'plugin_add', 'plugin_update', 'theme_add']

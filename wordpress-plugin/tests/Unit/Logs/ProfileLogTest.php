@@ -59,6 +59,28 @@ final class ProfileLogTest extends BrainMonkeyTestCase
         rmdir($dir);
     }
 
+    public function testARotationAfterOpeningLosesNoFile(): void
+    {
+        $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $path = $dir . '/profile.php';
+        $full = str_repeat('x', ProfileLog::MAX_LOG_BYTES);
+        file_put_contents($dir . '/profile.1.php', 'previous');
+        file_put_contents($path, $full);
+
+        $handles = ProfileLog::open($path);
+        ProfileLog::append($path, 'after rotation');
+        $read = array_map(static fn($handle): string => (string) stream_get_contents($handle), $handles);
+        array_map(fclose(...), $handles);
+
+        self::assertSame(['previous', $full], $read);
+
+        unlink($path);
+        unlink($dir . '/profile.1.php');
+        unlink($dir . '/profile.lock');
+        rmdir($dir);
+    }
+
     public function testAnUnreadableFullLogStillRotates(): void
     {
         $dir = sys_get_temp_dir() . '/loopress-profile-' . bin2hex(random_bytes(4));

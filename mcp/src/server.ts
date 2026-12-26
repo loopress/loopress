@@ -22,6 +22,7 @@ import {registerMenuTools} from './tools/menu.js'
 import {registerMetaTools} from './tools/meta.js'
 import {registerOptionTools} from './tools/option.js'
 import {registerPageTools} from './tools/page.js'
+import {registerPerformanceTools} from './tools/performance.js'
 import {registerPatternTools} from './tools/pattern.js'
 import {registerPluginTools} from './tools/plugin.js'
 import {registerRoleTools} from './tools/role.js'
@@ -65,6 +66,7 @@ registerDiffTools(server)
 registerDoctorTools(server)
 registerSmokeTools(server)
 registerLogsTools(server)
+registerPerformanceTools(server)
 registerValidateTools(server)
 registerProjectResources(server)
 

@@ -2898,6 +2898,40 @@ exports[`command metadata > pattern/rollback.ts 1`] = `
 }
 `;
 
+exports[`command metadata > performance.ts 1`] = `
+{
+  "aliases": [
+    "perf",
+  ],
+  "args": {},
+  "description": "Show what costs the most on the site: endpoints, Loopress code, repeated SQL queries, outgoing calls and errors, from the profile logs (Loopress Full, administrator). Read only.",
+  "examples": [
+    "$ lps performance",
+    "$ lps performance --since push",
+    "$ lps perf --since 24h --endpoint /loopress-api/v1/catalog",
+    "$ lps performance --json --env staging",
+  ],
+  "flags": {
+    "endpoint": {
+      "description": "Keep the requests whose endpoint holds this text, case ignored",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+    "since": {
+      "description": "Only requests since a duration (10m, 24h, 7d), a date (UTC without an offset) or "push", the last push recorded on the site",
+      "input": [],
+      "multiple": false,
+      "parse": "[fn]",
+      "type": "option",
+    },
+  },
+  "hidden": undefined,
+  "summary": undefined,
+}
+`;
+
 exports[`command metadata > plugin/add.ts 1`] = `
 {
   "aliases": [],

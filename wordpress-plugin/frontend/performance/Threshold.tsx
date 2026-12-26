@@ -32,6 +32,7 @@ export function Threshold() {
         onSuccess: (saved) => {
             queryClient.setQueryData(['profile-threshold'], saved);
             // The Performance tab says whether profiling is on.
+            void queryClient.invalidateQueries({ queryKey: ['performance'] });
             void queryClient.invalidateQueries({ queryKey: ['logs'] });
             // So does the Console setting.
             void queryClient.invalidateQueries({ queryKey: ['site-report'] });

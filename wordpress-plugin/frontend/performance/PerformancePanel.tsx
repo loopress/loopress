@@ -1,37 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button, Notice, ToggleControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { useLog, type LogsResponse } from '../logs/useLog';
 import { ErrorNotice, Pill, Row, Section, SettingsGear, Skeleton, Table } from '../ui';
 import { CELL, errorText, MONO, MUTED } from '../helpers';
 import { DebugMode } from './DebugMode';
-import { errorTotals, httpHosts, isSlowOrFailed, parseProfileLine, period, repeatedQueries, summarize, traffic, type ErrorTotal, type ProfiledHost, type QueryTotal, type ProfiledRequest, type Total, type Traffic } from './profile';
+import type { ErrorTotal, Performance, ProfiledHost, QueryTotal, Total, Traffic } from './types';
+import { usePerformance } from './usePerformance';
 import { SampleRate } from './SampleRate';
 
-// The plugin's own API (wp-admin's tabs, the CLI, this tab refreshing itself), not the site's
-// routes: those live under loopress-api/, the code this tab is for.
-// By route, not URL: the same in a subdirectory or with plain permalinks.
-const isSiteRequest = (request: ProfiledRequest) => !request.route?.startsWith('/loopress/');
-
-function parse(lines: string[]): ProfiledRequest[] {
-    return lines.flatMap((line) => parseProfileLine(line) ?? []);
-}
-
-// The server answers with another log when the one asked for does not exist yet.
-function linesOf(data: LogsResponse | undefined, source: string): string[] {
-    return data?.source === source ? data.lines : [];
-}
-
-// Both logs, a request written to both counted once. Told by its line, the same in both: a slow
-// request can have left the end of one log and still be in the other.
-function distinct(slow: string[], sampled: string[]): string[] {
-    const inSlow = new Set(slow);
-    return [...slow, ...sampled.filter((line) => !inSlow.has(line))];
-}
-
-function Period({ requests }: Readonly<{ requests: ProfiledRequest[] }>) {
-    const range = period(requests);
+function Period({ range }: Readonly<{ range: Performance['periods']['slow'] }>) {
     if (range === null) return null;
     return (
         <p style={{ color: MUTED, fontSize: 13, marginTop: 0 }}>
@@ -152,23 +130,9 @@ function HostsTable({ rows }: Readonly<{ rows: ProfiledHost[] }>) {
 export function PerformancePanel() {
     const [hideLoopress, setHideLoopress] = useState(true);
 
-    const slowQuery = useLog('profile');
-    const sampleQuery = useLog('sample');
-    const data = slowQuery.data;
-
-    const allSlow = useMemo(() => parse(linesOf(slowQuery.data, 'profile')), [slowQuery.data]);
-    const allSampled = useMemo(() => parse(linesOf(sampleQuery.data, 'sample')), [sampleQuery.data]);
-    const slowRequests = useMemo(() => (hideLoopress ? allSlow.filter(isSiteRequest) : allSlow), [allSlow, hideLoopress]);
-    const sampledRequests = useMemo(() => (hideLoopress ? allSampled.filter(isSiteRequest) : allSampled), [allSampled, hideLoopress]);
-    const profile = useMemo(() => summarize(slowRequests), [slowRequests]);
-    const sampled = useMemo(() => traffic(sampledRequests), [sampledRequests]);
-    const allLogged = useMemo(() => parse(distinct(linesOf(slowQuery.data, 'profile'), linesOf(sampleQuery.data, 'sample'))), [slowQuery.data, sampleQuery.data]);
-    const logged = useMemo(() => (hideLoopress ? allLogged.filter(isSiteRequest) : allLogged), [allLogged, hideLoopress]);
-    const queries = useMemo(() => repeatedQueries(logged), [logged]);
-    const hosts = useMemo(() => httpHosts(logged), [logged]);
-    // Never filtered: a hook that throws on every request can have its line on one of Loopress's own.
-    const errors = useMemo(() => errorTotals(allLogged), [allLogged]);
-    const hidden = allLogged.length - logged.length;
+    const query = usePerformance(!hideLoopress);
+    const data = query.data;
+    const hidden = data?.hidden ?? 0;
     const refresh = (
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <ToggleControl
@@ -178,7 +142,7 @@ export function PerformancePanel() {
                 checked={hideLoopress}
                 onChange={setHideLoopress}
             />
-            <Button variant="secondary" size="compact" onClick={() => void Promise.all([slowQuery.refetch(), sampleQuery.refetch()])}>{__('Refresh', 'loopress')}</Button>
+            <Button variant="secondary" size="compact" onClick={() => void query.refetch()}>{__('Refresh', 'loopress')}</Button>
         </div>
     );
 
@@ -186,7 +150,7 @@ export function PerformancePanel() {
         <>
             <Section
                 title={__('Slow and failed requests', 'loopress')}
-                description={__('Requests logged as slow or failed (status 500 or more), summed up from the end of the profile log. Endpoint times include WordPress and every plugin, code times are Loopress code only.', 'loopress')}
+                description={__('Requests logged as slow or failed (status 500 or more), summed up from the whole profile log. Endpoint times include WordPress and every plugin, code times are Loopress code only.', 'loopress')}
                 actions={refresh}
             >
                 {data && !data.profiling && (
@@ -197,26 +161,26 @@ export function PerformancePanel() {
                         )}
                     </Notice>
                 )}
-                {slowQuery.isError && <ErrorNotice message={errorText(slowQuery.error, __('Failed to load the profile log.', 'loopress'))} onRetry={() => void slowQuery.refetch()} />}
-                {slowQuery.isPending && <Skeleton />}
-                {data && (profile.byEndpoint.length === 0
+                {query.isError && <ErrorNotice message={errorText(query.error, __('Failed to load the profile log.', 'loopress'))} onRetry={() => void query.refetch()} />}
+                {query.isPending && <Skeleton />}
+                {data && (data.endpoints.length === 0
                     ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No slow or failed request in this log.', 'loopress')}</p>
                     : (
                         <>
-                            <Period requests={slowRequests.filter(isSlowOrFailed)} />
-                            <TotalsTable title={__('Endpoint', 'loopress')} totals={profile.byEndpoint} perRequest />
+                            <Period range={data.periods.slow} />
+                            <TotalsTable title={__('Endpoint', 'loopress')} totals={data.endpoints} perRequest />
                             <div style={{ height: 16 }} />
-                            <TotalsTable title={__('Code', 'loopress')} totals={profile.byCode} />
+                            <TotalsTable title={__('Code', 'loopress')} totals={data.code} />
                         </>
                     ))}
             </Section>
 
-            {errors.length > 0 && (
+            {data && data.errors.length > 0 && (
                 <Section
                     title={__('Errors', 'loopress')}
                     description={__('Errors thrown while the code Loopress runs was running, and the fatal errors of the whole site, most recent first. The line is the one in your repository. The message is in the PHP log. Repeats are logged at most once a minute per file.', 'loopress')}
                 >
-                    <ErrorsTable rows={errors} />
+                    <ErrorsTable rows={data.errors} />
                 </Section>
             )}
 
@@ -226,18 +190,14 @@ export function PerformancePanel() {
                     description={__('A random share of all requests, slow or not: the counts are estimates over the period below, the median is what a typical request costs. Heaviest on the database first. Pages served from a cache never reach PHP and are not counted.', 'loopress')}
                     actions={<SettingsGear label={__('Sampled requests', 'loopress')}><SampleRate /></SettingsGear>}
                 >
-                    {sampleQuery.isError && <ErrorNotice message={errorText(sampleQuery.error, __('Failed to load the sample log.', 'loopress'))} onRetry={() => void sampleQuery.refetch()} />}
-                    {sampleQuery.isPending && <Skeleton />}
-                    {sampleQuery.data && (sampled.length === 0
-                        ? (
-                            <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No sampled request yet.', 'loopress')}</p>
-                        )
+                    {data.traffic.length === 0
+                        ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No sampled request yet.', 'loopress')}</p>
                         : (
                             <>
-                                <Period requests={sampledRequests} />
-                                <TrafficTable rows={sampled} />
+                                <Period range={data.periods.sampled} />
+                                <TrafficTable rows={data.traffic} />
                             </>
-                        ))}
+                        )}
                 </Section>
             )}
 
@@ -247,18 +207,18 @@ export function PerformancePanel() {
                     description={__('Queries that ran several times in one request, from the logged requests, with their values replaced by "?". Many runs of the same query often means a query inside a loop. Debug mode adds the slowest queries, their time and the code that runs them.', 'loopress')}
                 >
                     <DebugMode debug={data.debug} />
-                    {queries.length === 0
+                    {data.queries.length === 0
                         ? <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>{__('No repeated query in the logged requests.', 'loopress')}</p>
-                        : <QueriesTable rows={queries} />}
+                        : <QueriesTable rows={data.queries} />}
                 </Section>
             )}
 
-            {hosts.length > 0 && (
+            {data && data.hosts.length > 0 && (
                 <Section
                     title={__('Outgoing HTTP calls', 'loopress')}
                     description={__('Calls to other servers made by WordPress, plugins and your code during the logged requests. The page waits for most of them.', 'loopress')}
                 >
-                    <HostsTable rows={hosts} />
+                    <HostsTable rows={data.hosts} />
                 </Section>
             )}
         </>

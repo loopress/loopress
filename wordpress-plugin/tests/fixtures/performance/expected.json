@@ -1,0 +1,207 @@
+{
+  "periods": {
+    "slow": {
+      "from": 1797970200000,
+      "to": 1797972000000
+    },
+    "sampled": {
+      "from": 1797971582000,
+      "to": 1797972000000
+    }
+  },
+  "hidden": 2,
+  "endpoints": [
+    {
+      "key": "rest POST /wp-json/loopress-api/v1/refresh",
+      "count": 1,
+      "totalMs": 900,
+      "maxMs": 900,
+      "queries": 26,
+      "slow": 1,
+      "failed": 0,
+      "interrupted": 0,
+      "maxMemoryMb": 11.2,
+      "httpCalls": 0,
+      "httpMs": 0
+    },
+    {
+      "key": "ajax heartbeat",
+      "count": 1,
+      "totalMs": 300,
+      "maxMs": 300,
+      "queries": 12,
+      "slow": 1,
+      "failed": 1,
+      "interrupted": 0,
+      "maxMemoryMb": 41.5,
+      "httpCalls": 2,
+      "httpMs": 250
+    },
+    {
+      "key": "rest GET /wp-json/loopress-api/v1/catalog",
+      "count": 2,
+      "totalMs": 120.2,
+      "maxMs": 60.1,
+      "queries": 236,
+      "slow": 2,
+      "failed": 0,
+      "interrupted": 0,
+      "maxMemoryMb": 11.2,
+      "httpCalls": 4,
+      "httpMs": 80
+    }
+  ],
+  "code": [
+    {
+      "key": "route Catalog::get",
+      "count": 2,
+      "totalMs": 46.4,
+      "maxMs": 30,
+      "queries": 183,
+      "slow": 2,
+      "failed": 0,
+      "interrupted": 1,
+      "maxMemoryMb": 0,
+      "httpCalls": 0,
+      "httpMs": 0
+    },
+    {
+      "key": "action cart.php::count",
+      "count": 1,
+      "totalMs": 40,
+      "maxMs": 40,
+      "queries": 6,
+      "slow": 1,
+      "failed": 1,
+      "interrupted": 0,
+      "maxMemoryMb": 0,
+      "httpCalls": 0,
+      "httpMs": 0
+    },
+    {
+      "key": "loopress boot",
+      "count": 1,
+      "totalMs": 3.6,
+      "maxMs": 3.6,
+      "queries": 0,
+      "slow": 1,
+      "failed": 0,
+      "interrupted": 0,
+      "maxMemoryMb": 0,
+      "httpCalls": 0,
+      "httpMs": 0
+    }
+  ],
+  "traffic": [
+    {
+      "key": "rest POST /wp-json/loopress-api/v1/refresh",
+      "sampled": 1,
+      "estimated": 100,
+      "medianMs": 900,
+      "queries": 26,
+      "estimatedQueries": 2600,
+      "queryShare": 0.7222222222222222
+    },
+    {
+      "key": "rest GET /shop/v1/items/(?P<id>[^/]+)",
+      "sampled": 2,
+      "estimated": 20,
+      "medianMs": 40,
+      "queries": 30,
+      "estimatedQueries": 600,
+      "queryShare": 0.16666666666666666
+    },
+    {
+      "key": "rest GET /wp-json/loopress-api/v1/catalog",
+      "sampled": 2,
+      "estimated": 101,
+      "medianMs": 40,
+      "queries": 2,
+      "estimatedQueries": 200,
+      "queryShare": 0.05555555555555555
+    },
+    {
+      "key": "page GET /report",
+      "sampled": 1,
+      "estimated": 10,
+      "medianMs": 4000,
+      "queries": 20,
+      "estimatedQueries": 200,
+      "queryShare": 0.05555555555555555
+    }
+  ],
+  "queries": [
+    {
+      "key": "rest POST /wp-json/loopress-api/v1/refresh\nSELECT b",
+      "endpoint": "rest POST /wp-json/loopress-api/v1/refresh",
+      "query": "SELECT b",
+      "requests": 1,
+      "count": 2,
+      "timed": 2,
+      "ms": 12,
+      "caller": "Catalog->get > get_posts"
+    },
+    {
+      "key": "rest GET /wp-json/loopress-api/v1/catalog\nSELECT b",
+      "endpoint": "rest GET /wp-json/loopress-api/v1/catalog",
+      "query": "SELECT b",
+      "requests": 1,
+      "count": 1,
+      "timed": 1,
+      "ms": 12,
+      "caller": "Catalog->get > get_posts"
+    },
+    {
+      "key": "rest GET /wp-json/loopress-api/v1/catalog\nSELECT a WHERE id = ?",
+      "endpoint": "rest GET /wp-json/loopress-api/v1/catalog",
+      "query": "SELECT a WHERE id = ?",
+      "requests": 2,
+      "count": 186,
+      "timed": 0,
+      "ms": 0,
+      "caller": null
+    },
+    {
+      "key": "rest GET /shop/v1/items/(?P<id>[^/]+)\nSELECT c",
+      "endpoint": "rest GET /shop/v1/items/(?P<id>[^/]+)",
+      "query": "SELECT c",
+      "requests": 1,
+      "count": 5,
+      "timed": 0,
+      "ms": 0,
+      "caller": null
+    }
+  ],
+  "hosts": [
+    {
+      "host": "b.test",
+      "calls": 1,
+      "ms": 50
+    },
+    {
+      "host": "a.test",
+      "calls": 3,
+      "ms": 30
+    }
+  ],
+  "errors": [
+    {
+      "type": "TypeError",
+      "file": "api/catalog.php",
+      "line": 42,
+      "label": "route Catalog::get",
+      "count": 5,
+      "key": "TypeError\napi/catalog.php\n42\nroute Catalog::get",
+      "last": 1797973200000
+    },
+    {
+      "type": "LogicException",
+      "file": "plugin woocommerce",
+      "line": null,
+      "label": null,
+      "count": 2,
+      "key": "LogicException\nplugin woocommerce\n\n",
+      "last": 1797969600000
+    }
+  ]
+}

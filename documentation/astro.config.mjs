@@ -296,6 +296,7 @@ export default defineConfig({
 										{ label: "lps status", slug: "cli/status" },
 										{ label: "lps smoke", slug: "cli/smoke" },
 										{ label: "lps logs", slug: "cli/logs" },
+										{ label: "Debug a slow or broken site", slug: "cli/performance" },
 										{ label: "Application Passwords", slug: "application-passwords" },
 									],
 								},

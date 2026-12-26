@@ -28,6 +28,7 @@ export function SettingsPanel() {
             void queryClient.invalidateQueries({ queryKey: ['profile-sample-rate'] });
             void queryClient.invalidateQueries({ queryKey: ['profile-threshold'] });
             void queryClient.invalidateQueries({ queryKey: ['logs'] });
+            void queryClient.invalidateQueries({ queryKey: ['performance'] });
             refreshBadge();
         },
     });

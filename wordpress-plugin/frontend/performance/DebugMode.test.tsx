@@ -14,5 +14,5 @@ test('asks the server again once debug mode is over, or the toggle would stay on
     vi.advanceTimersByTime(60_000);
     expect(invalidate).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1_000);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['logs'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['performance'] });
 });
