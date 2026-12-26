@@ -60,7 +60,7 @@ When several pages are pushed, each one is pushed on its own: a refused page doe
 The push is refused, and nothing is written for that page, when:
 
 - a page with the same slug already exists on WordPress but wasn't created by Loopress, unless you [take it over](#taking-over-an-existing-page).
-- the Loopress page is in the trash, `--overwrite` included. Restore it manually in wp-admin before pushing it again.
+- the page Loopress manages is in the trash, `--overwrite` included. Restore it manually in wp-admin before pushing it again.
 - the slug is already used by another page, a media file, or is reserved by WordPress. WordPress would otherwise rename your page to `about-2` behind your back. Rename your file.
 - the HTML is over 512 KB, or all managed pages together are over 8 MB. Both limits can be raised with the `loopress_max_file_bytes` and `loopress_max_files_total_bytes` filters (the second argument is `'pages'`).
 
