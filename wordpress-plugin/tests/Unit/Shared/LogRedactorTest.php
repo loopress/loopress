@@ -431,9 +431,7 @@ final class LogRedactorTest extends TestCase
         $start = microtime(true);
         (new LogRedactor())->redact($text);
         $ms = (microtime(true) - $start) * 1000.0;
-        fwrite(STDERR, sprintf("\nLogRedactor: %d KB in %.0f ms\n", strlen($text) / 1024, $ms));
-
         // Far above the 200 ms aimed at: a slow or busy CI machine must not fail it.
-        self::assertLessThan(2000.0, $ms);
+        self::assertLessThan(2000.0, $ms, sprintf('LogRedactor: %d KB in %.0f ms', strlen($text) / 1024, $ms));
     }
 }
