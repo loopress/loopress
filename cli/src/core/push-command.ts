@@ -624,11 +624,7 @@ export abstract class PushCommand extends LoopressCommand {
         },
       })
     } catch (error) {
-      if (!this.overwrite) {
-        throw new UndoPointError(`Could not save the undo point of this push, so it stopped before writing: ${errorMessage(error)}. Fix that and push again, or pass --overwrite to push without one.`)
-      }
-
-      this.warn(`Could not save the undo point of this push, going on without it: ${errorMessage(error)}`)
+      this.stopWithoutUndoPoint(errorMessage(error))
     }
   }
 
@@ -652,6 +648,15 @@ export abstract class PushCommand extends LoopressCommand {
     if (unchanged > 0) this.log(`${plural}: ${unchanged} unchanged`)
     this.countPush(write.length, unchanged)
     return write
+  }
+
+  // Stops the push before it writes what it could not undo, unless --overwrite.
+  protected stopWithoutUndoPoint(reason: string): void {
+    if (!this.overwrite) {
+      throw new UndoPointError(`Could not save the undo point of this push, so it stopped before writing: ${reason}. Fix that and push again, or pass --overwrite to push without one.`)
+    }
+
+    this.warn(`Could not save the undo point of this push, going on without it: ${reason}`)
   }
 
   // The JSON error of a push that failed partway also carries what it did (reportPartialPush).

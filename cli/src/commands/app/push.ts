@@ -165,13 +165,18 @@ export default class Push extends PushCommand {
   }
 
   // Before anything of it is sent: the build this push sends, and whether it creates the app.
+  // Without that build the push has no undo point for the app, so it stops unless --overwrite.
   private async keepBundle(distDir: string, manifest: AppManifest): Promise<void> {
-    if (this.beforeState && !this.existingApps.has(manifest.name)) this.createdApps.push(manifest.name)
     try {
       this.pushedBundles[manifest.name] = {after: await readBundle(distDir, manifest)}
     } catch (error) {
-      this.warn(`${manifest.name}: could not keep a copy of the bundle for \`lps app rollback\`: ${errorMessage(error)}`)
+      const reason = `${manifest.name}: could not keep a copy of the bundle for \`lps app rollback\`: ${errorMessage(error)}`
+      // Without the site's state the push has no undo point to lose.
+      if (this.beforeState) this.stopWithoutUndoPoint(reason)
+      else this.warn(reason)
     }
+
+    if (this.beforeState && !this.existingApps.has(manifest.name)) this.createdApps.push(manifest.name)
   }
 
   // Before the upload overwrites it, the build this push replaces, for `lps app rollback`. A
@@ -238,8 +243,8 @@ export default class Push extends PushCommand {
 
     this.countPush(1)
     await this.keepReplaced(distDir, manifest, task)
-    await this.keepBundle(distDir, manifest)
     try {
+      await this.keepBundle(distDir, manifest)
       await this.saveAppUndoPoint(manifest)
     } catch (error) {
       this.reportTaskFailure(`${manifest.name}: ${errorMessage(error)}`, error, task)
@@ -331,7 +336,8 @@ export default class Push extends PushCommand {
     try {
       // No build committed: files may still have been sent, over the ones the site serves.
       if (!this.committed) {
-        if (isDeepStrictEqual(await appsState(this.wp, undefined, new Set(Object.keys(this.pushedBundles))), beforeState)) await this.dropUndoPoint(APP_RESOURCE)
+        const sent = new Set(Object.keys(this.pushedBundles))
+        if (isDeepStrictEqual(await appsState(this.wp, undefined, sent), beforeState)) await this.dropUndoPoint(APP_RESOURCE)
         return
       }
 
