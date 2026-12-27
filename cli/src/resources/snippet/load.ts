@@ -99,14 +99,22 @@ async function readSidecar(metaPath: string): Promise<Record<string, unknown>> {
   return meta
 }
 
-// The `$schema` of each sidecar, by snippet id: a pull keeps it, and no other key a push would
-// refuse. Several sidecars can hold one id (the snippet was renamed): a `current` one wins.
-export async function handWrittenKeysById(path: string, current: Set<string>): Promise<Map<number, Record<string, unknown>>> {
-  const sidecars = (await readdirTolerant(path))
-    .filter((file) => extname(file) === '.json')
-    .toSorted((a, b) => Number(current.has(a)) - Number(current.has(b)))
-  const metas = await Promise.all(sidecars.map(async (file) => readSidecar(join(path, file)).catch((): Record<string, unknown> => ({}))))
-  return new Map(metas.flatMap((meta) => (typeof meta.id === 'number' ? [[meta.id, meta.$schema === undefined ? {} : {$schema: meta.$schema}] as const] : [])))
+// The `$schema` each pulled sidecar keeps, and no other key a push would refuse. The one in the file
+// the pull replaces wins, with or without an id. Otherwise it follows the snippet id (it was renamed).
+export async function readHandWrittenKeys(path: string): Promise<(id: number, file: string) => Record<string, unknown>> {
+  const byFile = new Map<string, Record<string, unknown>>()
+  const byId = new Map<number, Record<string, unknown>>()
+  const files = (await readdirTolerant(path)).filter((file) => extname(file) === '.json')
+  const sidecars = await Promise.all(
+    files.map(async (file) => ({file, meta: await readSidecar(join(path, file)).catch((): Record<string, unknown> => ({}))})),
+  )
+  for (const {file, meta} of sidecars) {
+    const keys: Record<string, unknown> = typeof meta.$schema === 'string' ? {$schema: meta.$schema} : {}
+    if (typeof meta.id === 'number') byId.set(meta.id, keys)
+    if (typeof meta.id === 'number' || keys.$schema !== undefined) byFile.set(file, keys)
+  }
+
+  return (id, file) => byFile.get(file) ?? byId.get(id) ?? {}
 }
 
 // Reads the local `snippets/` directory. `onSkip` is optional: skipped files are simply left out either way.

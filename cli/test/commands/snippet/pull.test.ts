@@ -179,6 +179,27 @@ describe('pull helpers', () => {
       expect(readJson(runDir, '8-other.json')).not.toHaveProperty('$schema')
     })
 
+    it('keeps the $schema of the replaced sidecar that has no id, over one matching by id', async () => {
+      const {cmd, get} = make(false, [runDir])
+      writeFileSync(join(runDir, '7-a.json'), JSON.stringify({$schema: './new.json'}))
+      writeFileSync(join(runDir, '7-z.json'), JSON.stringify({$schema: './old.json', id: 7, name: 'Z'}))
+      get.mockResolvedValue([{code: 'x', id: 7, name: 'A', type: 'php'}])
+
+      await cmd.run()
+
+      expect(readJson(runDir, '7-a.json')).toMatchObject({$schema: './new.json'})
+    })
+
+    it('drops a $schema that is not a string, which push would refuse', async () => {
+      const {cmd, get} = make(false, [runDir])
+      writeFileSync(join(runDir, '7-a.json'), JSON.stringify({$schema: 42, id: 7, name: 'A'}))
+      get.mockResolvedValue([{code: 'x', id: 7, name: 'A', type: 'php'}])
+
+      await cmd.run()
+
+      expect(readJson(runDir, '7-a.json')).not.toHaveProperty('$schema')
+    })
+
     it('takes the $schema from the current sidecar of a renamed snippet, and no key a push refuses', async () => {
       const {cmd, get} = make(false, [runDir])
       writeFileSync(join(runDir, '7-a.json'), JSON.stringify({$schema: './new.json', custom: 'x', id: 7, name: 'A'}))

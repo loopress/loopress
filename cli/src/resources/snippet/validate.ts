@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises'
-import {join, parse} from 'node:path'
+import {join} from 'node:path'
 
 import type {ResourceValidator} from '../../adapters/files/validate-files.js'
 
@@ -10,7 +10,7 @@ import {parseType} from './format.js'
 import {loadSnippets} from './load.js'
 
 // The sidecar `file`, checked for what loadSnippets does not report.
-async function checkSidecar(dir: string, file: string, listing: string[], problems: Parameters<ResourceValidator>[1]): Promise<void> {
+async function checkSidecar(dir: string, file: string, problems: Parameters<ResourceValidator>[1]): Promise<void> {
   const filePath = join(dir, file)
   // An unreadable sidecar reads as empty, reported as not valid JSON like a broken one.
   const bytes = await readFile(filePath).catch(() => new Uint8Array())
@@ -18,9 +18,8 @@ async function checkSidecar(dir: string, file: string, listing: string[], proble
   try {
     raw = decodeUtf8(bytes)
   } catch (error) {
-    // Beside a code file, loadSnippets has reported it already.
-    const stem = file.slice(0, -'.json'.length)
-    if (listing.every((other) => other === file || parse(other).name !== stem)) problems.push({file: filePath, message: errorMessage(error)})
+    const reported = problems.some((problem) => problem.message.startsWith(`Skipping "${filePath}":`))
+    if (!reported) problems.push({file: filePath, message: errorMessage(error)})
     return
   }
 
@@ -64,7 +63,7 @@ export const validateSnippets: ResourceValidator = async (dir, problems) => {
   // loadSnippets coerces an invalid `type` to the extension default rather than failing, so
   // check the raw sidecars for a bogus enum value the schema would reject.
   const sidecars = listing.filter((file) => file.endsWith('.json'))
-  await Promise.all(sidecars.map(async (file) => checkSidecar(dir, file, listing, problems)))
+  await Promise.all(sidecars.map(async (file) => checkSidecar(dir, file, problems)))
 
   return snippets.length + sidecars.length
 }
