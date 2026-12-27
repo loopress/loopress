@@ -86,6 +86,7 @@ Synced patterns (WordPress's `wp_block` posts, formerly "reusable blocks") are o
 ## Behavior
 
 - **Push never deletes a pattern.** It creates or updates each pattern from `patterns/*.html`, and is refused if the pattern changed on WordPress since it was last read.
+- **A pattern edited while the push runs is not overwritten.** Right before writing each pattern, the push compares it with the pattern it read when it started (the one saved for rollback), and WordPress refuses the write if it changes between that read and the write. A pattern edited on the site meanwhile fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
 - **Pull writes only the patterns Loopress manages**, to `patterns/<slug>.html`. Patterns from the theme or a plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
 - **Removing a pattern** stops Loopress registering it. A `wp:pattern` reference to it renders nothing until it's pushed again, copies already inserted in posts stay, and the local file is left alone. It saves a snapshot, so `lps pattern rollback` puts it back.
 - **Order matters on a push of everything.** `lps push` sends patterns before pages, so a page can reference a pattern pushed in the same run.

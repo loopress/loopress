@@ -10,6 +10,7 @@ use Loopress\Apps\AppsDiagnostics;
 use Loopress\Apps\Infrastructure\AppStore;
 use Loopress\Apps\Infrastructure\AppsDirectory;
 use Loopress\Shared\Narrow;
+use Loopress\Tests\Stubs\FakeLockWpdb;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
@@ -27,6 +28,7 @@ class AppsControllerTest extends BrainMonkeyTestCase
     private AppStore&MockObject $store;
     private AppsDiagnostics&Stub $diagnostics;
     private AppsController $controller;
+    private FakeLockWpdb $wpdb;
 
     protected function setUp(): void
     {
@@ -37,8 +39,18 @@ class AppsControllerTest extends BrainMonkeyTestCase
         $this->diagnostics = $this->createStub(AppsDiagnostics::class);
         $this->controller  = new AppsController($this->directory, $this->store, $this->diagnostics);
 
+        // The named lock around commit and delete: granted unless a test says otherwise.
+        $this->wpdb      = new FakeLockWpdb();
+        $GLOBALS['wpdb'] = $this->wpdb;
+
         // put_asset() reads a filterable per-file size cap; default is "no filter changed it".
         Functions\when('apply_filters')->alias(static fn (string $hook, mixed $value = null): mixed => $value);
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['wpdb']);
+        parent::tearDown();
     }
 
     private const string HASH_JS  = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -622,5 +634,61 @@ class AppsControllerTest extends BrainMonkeyTestCase
             'crossOrigin' => null,
             'removed'     => ['older1.js', 'older2.js'],
         ], $response->data);
+    }
+
+    public function test_the_lock_name_differs_per_database_and_fits_mysql_limit(): void
+    {
+        $this->directory->method('hasApp')->willReturn(true);
+        $commit = RestRequest::with($this->validManifestBody());
+        $commit->set_param('name', 'search');
+        // A long table prefix would not fit the 64 characters of a lock name as it is.
+        $this->wpdb->prefix = str_repeat('p', 60) . '_';
+
+        $this->controller->commit($commit);
+        $this->wpdb->dbname = 'other';
+        $this->controller->commit($commit);
+
+        preg_match_all("/GET_LOCK\('([^']+)'/", implode("\n", $this->wpdb->queries), $names);
+        $this->assertCount(2, array_unique($names[1]));
+        $this->assertLessThanOrEqual(64, strlen($names[1][0]));
+    }
+
+    public function test_commit_and_delete_hold_the_named_lock_and_release_it(): void
+    {
+        $name = 'loopress_apps_' . hash('xxh3', 'wordpress.wp_');
+        $lock = [
+            "SELECT GET_LOCK('{$name}', 10)",
+            "SELECT RELEASE_LOCK('{$name}')",
+        ];
+        $this->directory->method('hasApp')->willReturn(true);
+        // Read again once the lock is held, whatever this request loaded before.
+        $this->store->expects($this->exactly(2))->method('refresh')->willReturnCallback(function (): void {
+            $this->assertStringContainsString('GET_LOCK', (string) end($this->wpdb->queries));
+        });
+
+        // Refused (409, nothing uploaded): the lock is released all the same.
+        $commit = RestRequest::with($this->validManifestBody());
+        $commit->set_param('name', 'search');
+        $this->assertSame(409, $this->controller->commit($commit)->status);
+        $this->assertSame($lock, $this->wpdb->queries);
+
+        $this->assertSame(200, $this->controller->delete_app(RestRequest::with(['name' => 'search']))->status);
+        $this->assertSame([...$lock, ...$lock], $this->wpdb->queries);
+    }
+
+    public function test_commit_and_delete_answer_503_and_change_nothing_when_the_lock_is_held(): void
+    {
+        $this->wpdb->lockResult = '0';
+        $this->directory->method('hasApp')->willReturn(true);
+        $this->directory->expects($this->never())->method('writeCrossOriginPolicy');
+        $this->directory->expects($this->never())->method('deleteApp');
+        $this->store->expects($this->never())->method('put');
+        $this->store->expects($this->never())->method('forget');
+
+        $commit = RestRequest::with($this->validManifestBody());
+        $commit->set_param('name', 'search');
+
+        $this->assertSame(503, $this->controller->commit($commit)->status);
+        $this->assertSame(503, $this->controller->delete_app(RestRequest::with(['name' => 'search']))->status);
     }
 }

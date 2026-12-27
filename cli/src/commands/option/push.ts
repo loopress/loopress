@@ -1,16 +1,15 @@
 import {Args} from '@oclif/core'
-import {isDeepStrictEqual} from 'node:util'
 
 import type {ResourceState} from '../../core/diff-state.js'
 
 import {loadFiles} from '../../adapters/files/load-files.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
-import {ChangedDuringPushError, type PushChange, PushCommand} from '../../core/push-command.js'
+import {type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, partitionByReadonly, type RemoteOption} from '../../resources/option/format.js'
-import {errorMessage, isRecord} from '../../utils/narrow.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PushResult = {
@@ -38,6 +37,9 @@ export default class Push extends PushCommand {
   // The site's options as this push read them, checked (outside edits) and saved for rollback.
   private beforeState: ResourceState | undefined
 
+  // The refs `beforeState` holds each option with: of two files naming one, the last one's.
+  private stateRefs = new Map<string, LocalOption['refs']>()
+
   async run(): Promise<PushResult> {
     const {args} = await this.parse(Push)
     const dir = resolveResourceDir(OPTION.id, this.localConfig, args.path)
@@ -55,6 +57,7 @@ export default class Push extends PushCommand {
     })
 
     const {skipped, writable} = partitionByReadonly(tracked)
+    this.stateRefs = new Map(tracked.map((option) => [option.name, option.refs]))
 
     const provider = getResourceStateProvider('option')
     // Readonly options are never written, so a site-side change to one is no reason to stop.
@@ -89,11 +92,12 @@ export default class Push extends PushCommand {
   }
 
   private async currentOption(option: LocalOption): Promise<RemoteOption | undefined> {
+    const refs = this.stateRefs.has(option.name) ? this.stateRefs.get(option.name) : option.refs
     try {
-      // With the file's refs, the same read as the state provider's, so the value compares as it did
-      // then. Not with --overwrite, which compares nothing: a reference the site can no longer turn
-      // into a path (a deleted page) must not stop the write that replaces it.
-      return await this.wp.get<RemoteOption>(optionEndpoint(option.name, this.overwrite ? undefined : option.refs))
+      // With the same refs as the state provider's read, so the value compares as it did then. Not
+      // with --overwrite, which compares nothing: a reference the site can no longer turn into a
+      // path (a deleted page) must not stop the write that replaces it.
+      return await this.wp.get<RemoteOption>(optionEndpoint(option.name, this.overwrite ? undefined : refs))
     } catch (error) {
       if (isNotFoundError(error)) return undefined
       throw error
@@ -118,30 +122,23 @@ export default class Push extends PushCommand {
       // options), so the value is first compared with the state the push checked and saved for
       // rollback: an edit no snapshot holds is never overwritten.
       const current = await this.currentOption(option)
-      this.refuseChangedDuringPush(option.name, current)
+      this.refuseChangedDuringPush({
+        beforeState: this.beforeState,
+        id: option.name,
+        label: `"${option.name}"`,
+        now: current === undefined ? undefined : {autoload: current.autoload, value: current.value},
+        resource: 'option',
+        revision: current?.revision,
+      })
       const expectedRevision = current?.revision
       const body: Record<string, unknown> = {autoload: option.autoload, value: option.value}
       if (option.refs) body.refs = option.refs
       if (expectedRevision !== undefined) body.expectedRevision = expectedRevision
 
-      await this.wp.put(optionEndpoint(option.name), body)
+      this.noteWritten(option.name, await this.wp.put(optionEndpoint(option.name), body))
       if (task) task.output = `Pushed: ${option.name}`
     } catch (error) {
       this.reportTaskFailure(`Failed to push ${option.name}: ${errorMessage(error)}`, error, task)
     }
-  }
-
-  // Refuses to write an option that changed on the site since this push read it, before any
-  // write: what the site holds now is in no rollback snapshot, so overwriting it would lose it.
-  // `--overwrite` skips it, like the outside-change check it extends.
-  private refuseChangedDuringPush(name: string, current: RemoteOption | undefined): void {
-    if (this.overwrite || this.beforeState === undefined) return
-    const before = this.beforeState.get(name)
-    // An entry is `{autoload, value}`, or absent: anything else is no state to compare with, the
-    // revision precondition alone guards that write.
-    if (before !== undefined && !isRecord(before)) return
-    const now = current === undefined ? undefined : {autoload: current.autoload, value: current.value}
-    if (isDeepStrictEqual(now, before)) return
-    throw new ChangedDuringPushError(`"${name}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only option\`, then push again.`)
   }
 }

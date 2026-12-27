@@ -75,6 +75,7 @@ See [Custom Post Types](/custom-post-types/) for the post type side.
 
 - **Only what Loopress manages is pulled.** Roles created by a plugin are never written to `roles/`, and a built-in role is written only if it has grants. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
 - **A push never deletes a role** and never changes which users have it, and is refused if the role changed on WordPress since it was last read.
+- **A role edited while the push runs is not overwritten.** Right before writing each role, the push compares it with the role it read when it started (the one saved for rollback), and WordPress refuses the write if it changes between that read and the write. A role edited on the site meanwhile fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
 - **`lps role rm` leaves users in place.** The stored role assignment remains, but a custom role is not shown in their profile and grants no capability until it's pushed again. Removing a built-in role's declaration only stops its additional Loopress grants: the native role and its capabilities remain. Capabilities from other roles and direct grants still apply.
 - **Every push and removal saves a snapshot**, so `lps role rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 

@@ -215,12 +215,12 @@ describe('acf push', () => {
       const logs = silenceLogs(cmd)
       // The site is empty: listing a type (the remote read before the push) gives nothing, looking
       // up one object is a 404.
-      const get = vi.fn(async (path: string): Promise<unknown[]> => {
+      const get = vi.fn(async (path: string): Promise<unknown> => {
         if (/\/(?:field-groups|post-types|taxonomies|options-pages|ui-options-pages)\/?$/u.test(path)) return []
         throw notFoundError()
       })
       // Writes resolve to `{}`; ACF's normalize route, read-only, echoes the objects back.
-      const post = vi.fn(async (path: string, body: {objects?: unknown[]}) => (path.startsWith('loopress/v1/acf/normalize/') ? body.objects : {}))
+      const post = vi.fn(async (path: string, body: {key?: string; objects?: unknown[]; title?: string}): Promise<unknown> => (path.startsWith('loopress/v1/acf/normalize/') ? body.objects : {}))
       ;(cmd as unknown as {wpClient: unknown}).wpClient = {get, post}
       return {cmd, get, logs, post}
     }
@@ -320,6 +320,92 @@ describe('acf push', () => {
 
       await expect(cmd.run()).rejects.toThrow('The site would refuse this push: ACF is not active')
       expect(post).not.toHaveBeenCalled()
+    })
+
+    describe('an object edited on the site while the push runs', () => {
+      // A site holding two groups, whose second one is edited (or not) while it answers the write
+      // of the first. As the real routes, only the single read carries a revision, and every save
+      // stamps `modified`.
+      function makeSite(argv: string[], edit?: (site: Map<string, Record<string, unknown>>) => void, afterFirstB?: (site: Map<string, Record<string, unknown>>) => void) {
+        writeObject('field-groups', 'group_a')
+        writeObject('field-groups', 'group_b')
+        const {cmd, get, post} = makeRunCmd(argv)
+        const site = new Map<string, Record<string, unknown>>(['group_a', 'group_b'].map((key) => [key, {key, modified: 1, title: 'before'}]))
+        get.mockImplementation(async (path) => {
+          if (path === 'loopress/v1/acf/field-groups') return site.values().toArray()
+          const found = site.get(path.replace('loopress/v1/acf/field-groups/', ''))
+          if (found) return {...found, modified: 2, revision: `rev-${String(found.title)}`}
+          if (/\/(?:post-types|taxonomies|options-pages|ui-options-pages)$/u.test(path)) return []
+          throw notFoundError()
+        })
+        post.mockImplementation(async (path, body) => {
+          if (path.startsWith('loopress/v1/acf/normalize/')) return body.objects
+          if (path !== 'loopress/v1/acf/field-groups') return {}
+          const {key = '', title} = body
+          site.set(key, {key, modified: 3, title})
+          if (key === 'group_a') edit?.(site)
+          if (title === 'group_b') afterFirstB?.(site)
+          return {revision: `rev-${String(title)}`}
+        })
+        // Set by init() from the flag, which these tests do not run.
+        ;(cmd as unknown as {overwrite: boolean}).overwrite = argv.includes('--overwrite')
+        const titles = () => Object.fromEntries([...site].map(([key, {title}]) => [key, title]))
+        return {cmd, titles}
+      }
+
+      const editSecond = (site: Map<string, Record<string, unknown>>) => { site.set('group_b', {key: 'group_b', modified: 4, title: 'edited in wp-admin'}) }
+
+      it('is not written, the push fails and names it, the other one is written', async () => {
+        const {cmd, titles} = makeSite([], editSecond)
+        const error = vi.spyOn(cmd as unknown as {reportTaskFailure(message: string): void}, 'reportTaskFailure')
+
+        await expect(cmd.run()).rejects.toThrow('1 ACF object failed to push.')
+
+        expect(titles()).toEqual({group_a: 'group_a', group_b: 'edited in wp-admin'})
+        expect(error.mock.calls[0]?.[0]).toContain('"group_b" changed on https://acme.com while this push ran')
+      })
+
+      it('is not created again when it was deleted', async () => {
+        const {cmd, titles} = makeSite([], (site) => { site.delete('group_b') })
+
+        await expect(cmd.run()).rejects.toThrow('1 ACF object failed to push.')
+
+        expect(titles()).toEqual({group_a: 'group_a'})
+      })
+
+      it('is overwritten with --overwrite', async () => {
+        const {cmd, titles} = makeSite(['--overwrite'], editSecond)
+
+        await cmd.run()
+
+        expect(titles()).toEqual({group_a: 'group_a', group_b: 'group_b'})
+      })
+
+      it('does not refuse a push nobody edited anything during', async () => {
+        const {cmd, titles} = makeSite([])
+
+        await cmd.run()
+
+        expect(titles()).toEqual({group_a: 'group_a', group_b: 'group_b'})
+      })
+
+      it('does not take the write of another file with the same key for an edit', async () => {
+        const {cmd, titles} = makeSite([])
+        writeFileSync(join(dir, 'acf', 'field-groups', 'group_b_copy.json'), JSON.stringify({key: 'group_b', title: 'copy'}))
+
+        await cmd.run()
+
+        expect(titles()).toEqual({group_a: 'group_a', group_b: 'copy'})
+      })
+
+      it('keeps an edit made between the writes of two files with the same key', async () => {
+        const {cmd, titles} = makeSite([], undefined, editSecond)
+        writeFileSync(join(dir, 'acf', 'field-groups', 'group_b_copy.json'), JSON.stringify({key: 'group_b', title: 'copy'}))
+
+        await expect(cmd.run()).rejects.toThrow('1 ACF object failed to push.')
+
+        expect(titles()).toEqual({group_a: 'group_a', group_b: 'edited in wp-admin'})
+      })
     })
 
     it('errors with the total failed count when some pushes fail, instead of reporting success', async () => {

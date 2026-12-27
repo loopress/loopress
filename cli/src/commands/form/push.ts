@@ -1,6 +1,5 @@
 import {Args, Flags} from '@oclif/core'
 import {basename, dirname, join} from 'node:path'
-import {isDeepStrictEqual} from 'node:util'
 
 import type {ResourceState} from '../../core/diff-state.js'
 
@@ -8,7 +7,7 @@ import {loadFiles} from '../../adapters/files/load-files.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {putOrCreate} from '../../adapters/wordpress/put-or-create.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
-import {ChangedDuringPushError, planRefusals, type PushChange, PushCommand} from '../../core/push-command.js'
+import {planRefusals, type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {FORM} from '../../resources/form/descriptor.js'
 import {
@@ -169,7 +168,7 @@ export default class Push extends PushCommand {
       // That read alone would take in an edit made since this push started (one form after the
       // other), so the form is first compared with the state the push checked and saved for
       // rollback: an edit no snapshot holds is never overwritten.
-      if (current !== undefined) this.refuseChangedDuringPush(String(id), current)
+      if (current !== undefined) this.refuseChangedForm(String(id), current)
       const {body, created} = await putOrCreate(this.wp, {
         id,
         // Undefined for a form the site does not have, which JSON leaves out.
@@ -216,17 +215,20 @@ export default class Push extends PushCommand {
     )
   }
 
-  // Refuses to write a form that changed on the site since this push read it, before any write:
-  // what the site holds now is in no rollback snapshot, so overwriting it would lose it.
-  // `--overwrite` skips it, like the outside-change check it extends.
   // A form absent now is created again by the write, nothing on the site is lost.
-  private refuseChangedDuringPush(id: string, current: RemoteForm): void {
-    if (this.overwrite) return
+  private refuseChangedForm(id: string, current: RemoteForm): void {
     const before = this.beforeState?.get(id)
     // A form the list read did not return (one WPForms leaves out of its list, a draft for
     // example) has nothing to compare with: the revision precondition alone guards that write.
-    if (!isRecord(before) || isDeepStrictEqual(canonicalRemoteForm(current), canonicalRemoteForm(before))) return
-    throw new ChangedDuringPushError(`form ${id} changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only form\`, then push again.`)
+    if (!isRecord(before)) return
+    this.refuseChangedDuringPush({
+      beforeState: new Map([[id, canonicalRemoteForm(before)]]),
+      id,
+      label: `form ${id}`,
+      now: canonicalRemoteForm(current),
+      resource: 'form',
+      revision: current.revision,
+    })
   }
 
   private refuseDuplicateIds(files: Array<{data: Record<string, unknown>; filePath: string}>): void {

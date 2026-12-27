@@ -4,7 +4,7 @@ import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:f
 import {join} from 'node:path'
 
 import {expect, output, test, unwrap, type WpCredentials} from './helpers/environment.js'
-import {restGet, restPost} from './helpers/rest.js'
+import {restDelete, restGet, restPost, restPut, uniqueSlug} from './helpers/rest.js'
 import {findAcfFieldGroupRow, setPluginActive, trashAcfFieldGroup} from './helpers/wp-admin.js'
 
 const SCF = 'secure-custom-fields/secure-custom-fields'
@@ -449,4 +449,58 @@ test.describe('Secure Custom Fields instead of ACF', () => {
     const pushed = await runCli(['acf', 'push'])
     expect(pushed.exitCode, output(pushed)).toBe(0)
   })
+})
+
+test('a field group edited on the site while the push runs is not overwritten, the others are pushed', async ({projectDir, request, runCli, wp}) => {
+  const stamp = uniqueSlug('')
+  const dir = join(projectDir, 'acf', 'field-groups')
+  const first = `group_e2e_race_a_${stamp}`
+  const second = `group_e2e_race_b_${stamp}`
+  for (const key of [first, second]) writeFieldGroup(dir, key, 'v1')
+  const seed = await runCli(['acf', 'push'])
+  expect(seed.exitCode, output(seed)).toBe(0)
+
+  // Somebody saves the second group at the very moment the push writes the first one: a filter on
+  // that request makes the edit, so the test depends on no delay.
+  const hook = `e2e-acf-race-${stamp}`
+  const added = await restPut(request, wp, 'loopress/v1/hook-files', {
+    content: [
+      '<?php',
+      '',
+      'declare(strict_types=1);',
+      '',
+      'use Loopress\\Hooks\\Attribute\\Filter;',
+      '',
+      `final class E2eAcfRace${stamp}`,
+      '{',
+      "    #[Filter('rest_pre_dispatch', acceptedArgs: 3)]",
+      '    public function edit(mixed $result, \\WP_REST_Server $server, \\WP_REST_Request $request): mixed',
+      '    {',
+      `        if ($request->get_method() === 'POST' && $request->get_route() === '/loopress/v1/acf/field-groups' && $request->get_param('key') === '${first}') {`,
+      `            $group = acf_get_field_group('${second}');`,
+      "            $group['title'] = 'edited in wp-admin';",
+      '            acf_update_field_group($group);',
+      '        }',
+      '',
+      '        return $result;',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+    filename: hook,
+  })
+  expect(added.ok(), await added.text()).toBe(true)
+
+  try {
+    for (const key of [first, second]) writeFieldGroup(dir, key, 'v2')
+    const push = await runCli(['acf', 'push'])
+
+    const titleOf = async (key: string) => ((await (await restGet(request, wp, `loopress/v1/acf/field-groups/${key}`)).json()) as {title: string}).title
+    expect(await titleOf(first)).toBe('v2')
+    expect(await titleOf(second)).toBe('edited in wp-admin')
+    expect(push.exitCode, output(push)).not.toBe(0)
+    expect(unwrap(output(push))).toContain(`"${second}" changed on`)
+  } finally {
+    await restDelete(request, wp, `loopress/v1/hook-files?filename=${hook}`)
+  }
 })

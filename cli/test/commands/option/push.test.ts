@@ -275,6 +275,19 @@ describe('option push', () => {
       expect(logs.log).not.toHaveBeenCalledWith('All options pushed.')
     })
 
+    it('writes two files naming one option whatever refs each declares, when nobody edited the site', async () => {
+      const refs = {purchase_page: 'page'}
+      writeFileSync(join(dir, 'options', 'a.json'), JSON.stringify({autoload: 'yes', name: 'edd_settings', refs, value: {purchase_page: 'checkout'}}))
+      writeFileSync(join(dir, 'options', 'b.json'), JSON.stringify({autoload: 'yes', name: 'edd_settings', value: {purchase_page: 7}}))
+      const {cmd, put} = makeRunCmd()
+      const get = vi.fn(async (endpoint: string) => ({autoload: 'yes', name: 'edd_settings', value: {purchase_page: endpoint.includes('refs=') ? 'cart' : 3}}))
+      ;(cmd as unknown as {wpClient: {get: unknown}}).wpClient.get = get
+
+      await cmd.run()
+
+      expect(put).toHaveBeenCalledTimes(2)
+    })
+
     it('errors with the failed count instead of reporting success', async () => {
       writeOption({autoload: 'yes', name: 'blogname', value: 'Hello'})
       writeOption({autoload: 'yes', name: 'blogdescription', value: 'Tagline'})
