@@ -251,6 +251,16 @@ describe('runMutatingTool', () => {
     expect(applied).toEqual({environment: 'staging', result: {status: 'success'}, status: 'applied', warnings: ['No rollback snapshot was saved.']})
   })
 
+  it('says what changed when the preview is stale', async () => {
+    queued.push({data: {changes: []}, ok: true})
+    const preview = await runMutatingTool('option_push', ['option', 'push'])
+    queued.push({data: {changes: ['blogname']}, ok: true, warnings: ['blogname changed on the site.']})
+
+    const result = await runMutatingTool('option_push', ['option', 'push'], preview.confirmation)
+
+    expect(result).toMatchObject({error: {name: 'STALE_PREVIEW'}, warnings: ['blogname changed on the site.']})
+  })
+
   it('gives the warnings of a failed run, at each step', async () => {
     const error = {message: '1 option failed to push.', name: 'Error'}
     const failure: LpsReply = {error, ok: false, warnings: ['Failed to push blogname: refused']}

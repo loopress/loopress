@@ -174,6 +174,7 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
         name: 'STALE_PREVIEW',
       },
       status: 'error',
+      ...warningsOf(revalidation),
     }
   }
 
