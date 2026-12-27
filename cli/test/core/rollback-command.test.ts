@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {readLastSeen, writeLastSeen} from '../../src/adapters/state/last-seen.js'
-import {writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
+import {listSnapshots, writeSnapshot} from '../../src/adapters/state/snapshot-store.js'
 import {type LoopressCommand} from '../../src/core/base.js'
 import {type ResourceState} from '../../src/core/diff-state.js'
 import {type CommandClass} from '../../src/core/php-files-command.js'
@@ -345,13 +345,136 @@ describe('resourceRollbackCommand', () => {
     expect(forced.warnings()).toEqual([message])
   })
 
+  describe('after a push that did not finish', () => {
+    // An earlier push, then one of `a` and `b` that was cut.
+    const cut = async () => {
+      const before = {a: '1', b: '1', c: '1'}
+      await snapshot({a: '0'}, before)
+      return writeSnapshot({
+        afterState: state(before),
+        beforeState: state(before),
+        environment: 'staging',
+        resource: 'demo',
+        rootDir,
+        unfinished: {planned: {a: '2', b: '2'}, writes: ['a', 'b']},
+      })
+    }
+
+    const restored = (restore: ReturnType<typeof vi.fn<RollbackRestore>>) => restore.mock.calls[0]?.[0]
+
+    it('restores the state before it with --yes, says it was cut, and calls nothing an outside change', async () => {
+      await cut()
+      const restore = vi.fn<RollbackRestore>(async () => {})
+      const {cmd, output} = make({provider: provider({a: '2', b: '1', c: 'edited'}), restore}, [], {yes: true})
+
+      await expect(cmd.run()).resolves.toMatchObject({drift: undefined, restored: {added: [], changed: ['a'], removed: []}, status: 'success', unfinished: true})
+
+      expect(restored(restore)?.ids).toEqual(['a'])
+      expect(restored(restore)?.snapshot.beforeState.a).toBe('1')
+      expect(output()).toContain('did not finish: what it had time to write is unknown')
+      expect(output()).not.toContain('has changed on')
+    })
+
+    it('asks first in a terminal, and refuses outside one without --yes', async () => {
+      await cut()
+      const refused = make({provider: provider({a: '2', b: '1', c: '1'}), restore: vi.fn()})
+      await expect(refused.cmd.run()).rejects.toThrow('That push did not finish. Check what this rollback restores above, then re-run with --yes to confirm.')
+      expect(refused.output()).toContain('~ a')
+
+      interactive.value = true
+      vi.mocked(confirm).mockResolvedValueOnce(false)
+      const declined = make({provider: provider({a: '2', b: '1', c: '1'}), restore: vi.fn()})
+      await expect(declined.cmd.run()).rejects.toThrow('Aborted.')
+      expect(confirm).toHaveBeenCalledWith({default: false, message: 'That push did not finish. Restore what is shown above?'})
+
+      vi.mocked(confirm).mockResolvedValueOnce(true)
+      const accepted = make({provider: provider({a: '2', b: '1', c: '1'}), restore: vi.fn()})
+      await expect(accepted.cmd.run()).resolves.toMatchObject({status: 'success'})
+    })
+
+    it('refuses over a value it cannot tell from an outside change without --overwrite, naming the push that was cut', async () => {
+      await cut()
+      const values = {a: '2', b: 'edited', c: '1'}
+      const {cmd, output} = make({provider: provider(values), restore: vi.fn()}, [], {yes: true})
+      await expect(cmd.run()).rejects.toThrow('That push did not finish, and these values may come from it or from a change made on the site since. Re-run with --overwrite to roll back anyway (overwriting them).')
+      expect(output()).toContain('Neither what Demo items held on https://staging.acme.com before that push nor what it was writing:')
+
+      interactive.value = true
+      vi.mocked(confirm).mockResolvedValueOnce(true)
+      await expect(make({provider: provider(values), restore: vi.fn()}).cmd.run()).resolves.toMatchObject({status: 'success'})
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({message: expect.stringMatching(/did not finish.*Roll back anyway, overwriting them\?$/u) as string}))
+
+      const forced = make({provider: provider(values), restore: vi.fn()}, ['--overwrite'], {overwrite: true})
+      await expect(forced.cmd.run()).resolves.toMatchObject({drift: {changed: ['b']}, restored: {changed: ['a', 'b']}})
+    })
+
+    it('names the snapshot before it when it wrote nothing', async () => {
+      await cut()
+      const {cmd, output} = make({provider: provider({a: '1', b: '1', c: '1'}), restore: vi.fn()})
+
+      await expect(cmd.run()).resolves.toMatchObject({status: 'no-op', unfinished: true})
+
+      const list = await listSnapshots(rootDir, 'demo', 'staging')
+      expect(output()).toContain(`That push changed nothing on the site. To undo the one before it: \`lps demo rollback --to ${list[1]?.id}\`.`)
+    })
+
+    it('marks it in the list', async () => {
+      const id = await cut()
+      const {cmd, output} = make({provider: provider({})}, ['--list'])
+
+      await cmd.run()
+
+      expect(output()).toMatch(new RegExp(String.raw`${id}  \S+  \(push did not finish\)`, 'u'))
+      expect(output().match(/did not finish/gu)).toHaveLength(1)
+    })
+  })
+
+  describe('after a rollback that did not finish', () => {
+    it('goes on with it, over what it was already told to overwrite', async () => {
+      const target = await writeSnapshot({afterState: state({a: '2', b: '2'}), beforeState: state({a: '1', b: '1'}), environment: 'staging', resource: 'demo', rootDir})
+      // It had been accepted over an edit of `b`, and restored `a` before it was cut.
+      const resumed = await writeSnapshot({
+        afterState: state({a: '2', b: 'edited'}),
+        beforeState: state({a: '2', b: 'edited'}),
+        environment: 'staging',
+        resource: 'demo',
+        rootDir,
+        unfinished: {planned: {a: '1', b: '1'}, rollbackOf: target, writes: ['a', 'b']},
+      })
+      const restore = vi.fn<RollbackRestore>(async () => {})
+      const {cmd, output} = make({provider: provider({a: '1', b: 'edited'}), restore})
+
+      await expect(cmd.run()).resolves.toMatchObject({drift: undefined, id: target, restored: {changed: ['b']}, status: 'success'})
+
+      expect(output()).toContain('did not finish, going on with it')
+      expect(output()).toContain(`lps demo rollback --to ${resumed}`)
+    })
+
+    it('undoes it with --to, back to what the site held before it', async () => {
+      const target = await writeSnapshot({afterState: state({a: '2'}), beforeState: state({a: '1'}), environment: 'staging', resource: 'demo', rootDir})
+      const resumed = await writeSnapshot({
+        afterState: state({a: '2', b: '2'}),
+        beforeState: state({a: '2', b: '2'}),
+        environment: 'staging',
+        resource: 'demo',
+        rootDir,
+        unfinished: {planned: {a: '1', b: '1'}, rollbackOf: target, writes: ['a', 'b']},
+      })
+      const restore = vi.fn<RollbackRestore>(async () => {})
+      const {cmd} = make({provider: provider({a: '1', b: '2'}), restore}, ['--to', resumed], {yes: true})
+
+      await expect(cmd.run()).resolves.toMatchObject({id: resumed, restored: {changed: ['a']}})
+      expect(restore.mock.calls[0]?.[0].snapshot.beforeState).toEqual({a: '2', b: '2'})
+    })
+  })
+
   it('pushes the restored items through the resource push command', async () => {
     await snapshot({a: '<?php // 1'}, {a: '<?php // 2'}, {resource: 'hook'})
     const {cmd, output} = make({command: 'demo thing', provider: provider({a: '<?php // 2'})}, [], {resource: 'hook'})
 
     await cmd.run()
 
-    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('demo:thing:push', [expect.stringContaining('loopress-rollback-hook-'), '--env', 'staging', '--yes', '--overwrite'])
+    expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('demo:thing:push', [expect.stringContaining('loopress-rollback-hook-'), '--env', 'staging', '--yes', '--overwrite', '--rollback-of', expect.stringMatching(/^\d+$/u)])
     expect(output()).toMatch(/Rolled back Demo items to the snapshot from \S+\.$/u)
   })
 })

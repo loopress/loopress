@@ -11,7 +11,7 @@ import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
 import {clearSiteSnapshots, listSnapshotsWithSite, readSnapshotWithSite} from '../adapters/state/site-snapshots.js'
-import {clearSnapshots, recordToState, type Snapshot, type SnapshotSummary} from '../adapters/state/snapshot-store.js'
+import {clearSnapshots, recordToState, type Snapshot, type SnapshotSummary, stateToRecord} from '../adapters/state/snapshot-store.js'
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
@@ -20,6 +20,7 @@ import {guardProductionPush} from './guard-production-push.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 import {materializeSnapshot} from './rollback-materialize.js'
 import {planRollback, type RollbackPlan} from './rollback-plan.js'
+import {isUnfinished, unfinishedTarget} from './unfinished-push.js'
 
 const c = ux.colorize
 
@@ -35,6 +36,8 @@ export type RollbackResult = {
   restored?: {added: string[]; changed: string[]; removed: string[]}
   snapshots?: SnapshotSummary[]
   status: 'cleared' | 'dry-run' | 'listed' | 'no-op' | 'success'
+  // The push of that snapshot did not finish: `restored` is what differs from before it.
+  unfinished?: true
 }
 
 function summarize(diff: StateDiff): {added: string[]; changed: string[]; removed: string[]} {
@@ -51,6 +54,10 @@ function summarize(diff: StateDiff): {added: string[]; changed: string[]; remove
 // anything, this runs the equivalent of `lps <resource> diff` between the environment's current
 // state and the state the original push expected to leave behind, and requires explicit
 // confirmation (a prompt, or `--overwrite`) when they differ.
+// A push that did not finish (killed, or the site could not be read after it) left the snapshot saved
+// before its first write (snapshot-store.ts, `unfinished`). What it had time to write is unknown:
+// the rollback shows what differs from before it and asks, and treats a value the push was not
+// writing as a possible outside change. A rollback that did not finish is gone on with.
 // `command` is the CLI topic when it isn't the resource key (e.g. `theme style` for theme-style).
 // A resource whose push can't take the snapshot back as a directory of files (pages push by
 // slug, the child theme in one PUT) passes `restore`, which writes `ids` (the snapshot's
@@ -60,6 +67,23 @@ function summarize(diff: StateDiff): {added: string[]; changed: string[]; remove
 // `current` is the state read for the outside change check, `force` the `--force` flag of a resource with
 // `downgrades`, `remove` the items present now that the restore removes (see `removable`).
 export type RollbackRestore = (context: {current: ResourceState; environment: {type?: string}; force: boolean; ids: string[]; log: (message: string) => void; remove?: string[]; snapshot: Snapshot; warn: (message: string) => void; wp: WpClient}) => Promise<void>
+
+type SavedSnapshot = Snapshot & {id: string}
+
+// A finished snapshot as it is, the two states of an unfinished one as the site now tells them.
+function resolveUnfinished(snapshot: SavedSnapshot, current: ResourceState, removes: (id: string) => boolean): SavedSnapshot {
+  if (!isUnfinished(snapshot)) return snapshot
+  const {afterState, beforeState} = unfinishedTarget(snapshot, current, removes)
+  return {...snapshot, afterState: stateToRecord(afterState), beforeState: stateToRecord(beforeState)}
+}
+
+function expectedLabel({createdAt}: SavedSnapshot, unfinished: boolean): string {
+  return unfinished ? `before or by the ${createdAt} push` : `expected (right after the ${createdAt} push)`
+}
+
+function driftHeading(title: string, url: string, unfinished: boolean): string {
+  return unfinished ? `Neither what ${title} held on ${url} before that push nor what it was writing:` : `${title} has changed on ${url} since that push:`
+}
 
 // The versions a restore would downgrade (`akismet 5.3 to 5.2`), for a resource whose rollback
 // installs packages. A downgrade replaces files only, it does not undo the database migrations
@@ -89,6 +113,9 @@ export function resourceRollbackCommand(
     command?: string
     description: string
     downgrades?: RollbackDowngrades
+    // Rewrites what the snapshot's push left behind where the site differs from it without an
+    // outside change (apps: files a cut push or rollback was still sending).
+    matchExpected?: (expected: ResourceState, current: ResourceState) => ResourceState
     mirror?: boolean
     pathNoun: string
     provider?: ResourceStateProvider
@@ -146,13 +173,7 @@ export function resourceRollbackCommand(
 
       const dir = resolveResourceDir(provider.dirKind, this.localConfig, args.path)
 
-      let snapshot
-      try {
-        snapshot = await readSnapshotWithSite(this.siteSnapshots, rootDir, resource, this.siteConfig.name, flags.to)
-      } catch (error) {
-        // snapshot-store names the command after the snapshot resource (`theme-style`).
-        this.error(errorMessage(error).split(`lps ${resource} `).join(`lps ${command} `))
-      }
+      const {resumed, snapshot: saved} = await this.readTarget(rootDir, flags.to)
 
       await guardProductionPush({
         dryRun: this.dryRun,
@@ -162,31 +183,37 @@ export function resourceRollbackCommand(
         yes: this.yes,
       })
 
-      this.log(`Rolling back ${provider.title} on ${this.siteConfig.url} to the snapshot from ${snapshot.createdAt} (${snapshot.id})`)
+      this.announce(provider, saved, resumed)
 
       const warn = (message: string) => {
         this.warn(message)
       }
 
       // With the snapshot's own items: an option whose file is gone would read as deleted on the site.
-      const ids = Object.keys({...snapshot.beforeState, ...snapshot.afterState})
+      const ids = Object.keys({...saved.beforeState, ...saved.afterState, ...saved.unfinished?.planned})
       // A snapshot saved before payloads existed: what the files say today stands in.
-      const payload = snapshot.payload ?? (await provider.snapshotPayload?.(dir, ids))
+      const payload = saved.payload ?? (await provider.snapshotPayload?.(dir, ids))
       const readCurrent = async () => provider.remote(this.wp, warn, dir, ids, payload)
       const currentState = await readCurrent()
       const force = (flags as {force?: boolean}).force === true
+      const removable = options.removable?.(saved)
+      const unfinished = saved.unfinished !== undefined
+      const snapshot = resolveUnfinished(saved, currentState, (id) => options.mirror === true || removable?.includes(id) === true)
+      // What a rollback cut halfway had read is what it was already told to overwrite.
+      const expected = recordToState({...snapshot.afterState, ...resumed?.beforeState})
       const plan = planRollback({
         current: currentState,
         downgrades: options.downgrades?.({current: currentState, snapshot}) ?? [],
         dryRun: this.dryRun,
-        expected: recordToState(snapshot.afterState),
+        expected: options.matchExpected?.(expected, currentState) ?? expected,
         force,
         interactive: isInteractive(),
-        labels: {expected: `expected (right after the ${snapshot.createdAt} push)`, snapshot: `snapshot ${snapshot.id}`},
+        labels: {expected: expectedLabel(snapshot, unfinished), snapshot: `snapshot ${snapshot.id}`},
         mirror: options.mirror === true,
         overwrite: this.overwrite,
-        removable: options.removable?.(snapshot),
+        removable,
         restore: recordToState(snapshot.beforeState),
+        unfinished,
         yes: this.yes,
       })
       // Set once a confirmation prompt was shown: the plan is then re-checked against the site.
@@ -194,17 +221,20 @@ export function resourceRollbackCommand(
 
       const driftSummary = plan.drift ? summarize(plan.drift) : undefined
       if (plan.drift) {
-        this.renderDiff(`${provider.title} has changed on ${this.siteConfig.url} since that push:`, plan.drift)
-        prompted = (await this.confirmOutsideChanges(plan.outsideChanges)) || prompted
+        this.renderDiff(driftHeading(provider.title, this.siteConfig.url, unfinished), plan.drift)
+        prompted = (await this.confirmOutsideChanges(plan.outsideChanges, unfinished)) || prompted
       }
 
       const {restoreDiff} = plan
+      const base = {drift: driftSummary, id: snapshot.id, ...(unfinished && {unfinished: true as const})}
       if (plan.noop) {
         this.log('Nothing to restore, the environment already matches this snapshot.')
-        return {drift: driftSummary, id: snapshot.id, restored: summarize(restoreDiff), status: 'no-op'}
+        if (unfinished) await this.hintPrevious(snapshot.id)
+        return {...base, restored: summarize(restoreDiff), status: 'no-op'}
       }
 
       this.renderDiff(`This would restore ${provider.title} to:`, restoreDiff)
+      prompted = (await this.confirmUnfinishedPush(plan.unfinishedPush)) || prompted
 
       const {remove} = plan
       this.renderRemovals(remove, plan.kept)
@@ -219,7 +249,7 @@ export function resourceRollbackCommand(
       this.guardDowngrades(plan.downgrades)
 
       if (this.dryRun) {
-        return {drift: driftSummary, id: snapshot.id, restored, status: 'dry-run'}
+        return {...base, restored, status: 'dry-run'}
       }
 
       // Only the items that actually need restoring, not the whole snapshot: an item already
@@ -244,7 +274,7 @@ export function resourceRollbackCommand(
         })
         await this.recordRestored(provider, snapshot, {ids: plan.ids, remove})
         this.log(`Rolled back ${provider.title} to the snapshot from ${snapshot.createdAt}.`)
-        return {drift: driftSummary, id: snapshot.id, restored, status: 'success'}
+        return {...base, restored, status: 'success'}
       }
 
       const stateToRestore = Object.fromEntries(Object.entries(snapshot.beforeState).filter(([id]) => idsToRestore.has(id)))
@@ -259,7 +289,7 @@ export function resourceRollbackCommand(
         // delegating to each resource's push command in commands/push.ts. --overwrite: the drift
         // check above is the same question as the push's outside-edit check, already answered.
         // Its progress goes to stderr under --json: stdout holds only this rollback's JSON.
-        await this.runStep(`${command.replaceAll(' ', ':')}:push`, [tmpDir, '--env', this.siteConfig.name, '--yes', '--overwrite'])
+        await this.runStep(`${command.replaceAll(' ', ':')}:push`, [tmpDir, '--env', this.siteConfig.name, '--yes', '--overwrite', '--rollback-of', snapshot.id])
       } finally {
         // A cleanup failure here must never hide a real error from the push above: warn about
         // it and let the original error (if any) keep propagating instead of being replaced.
@@ -269,7 +299,13 @@ export function resourceRollbackCommand(
       }
 
       this.log(`Rolled back ${provider.title} to the snapshot from ${snapshot.createdAt}.`)
-      return {drift: driftSummary, id: snapshot.id, restored, status: 'success'}
+      return {...base, restored, status: 'success'}
+    }
+
+    private announce(provider: ResourceStateProvider, snapshot: SavedSnapshot, resumed: SavedSnapshot | undefined): void {
+      this.log(`Rolling back ${provider.title} on ${this.siteConfig.url} to the snapshot from ${snapshot.createdAt} (${snapshot.id})`)
+      if (resumed) this.log(`The rollback of ${resumed.createdAt} did not finish, going on with it. To undo it instead: \`lps ${command} rollback --to ${resumed.id}\`.`)
+      if (snapshot.unfinished) this.log(`The push of ${snapshot.createdAt} did not finish: what it had time to write is unknown, so everything that differs from before it is shown.`)
     }
 
     // Returns true when a prompt was shown.
@@ -287,18 +323,32 @@ export function resourceRollbackCommand(
 
     // The outside change check: `--overwrite` skips it, `--yes` does not (it only skips prompts).
     // Returns true when a prompt was shown.
-    private async confirmOutsideChanges(gate: RollbackPlan['outsideChanges']): Promise<boolean> {
+    // `unfinished`: the push was cut, so a value it was not writing is only possibly an outside change.
+    private async confirmOutsideChanges(gate: RollbackPlan['outsideChanges'], unfinished: boolean): Promise<boolean> {
       if (!gate) return false
 
+      const cut = 'That push did not finish, and these values may come from it or from a change made on the site since.'
       if (gate.action === 'refuse') {
+        if (unfinished) this.error(`${cut} Re-run with --overwrite to roll back anyway (overwriting them).`)
         this.error('The environment has changed outside Loopress since this snapshot was taken. Re-run with --overwrite to roll back anyway (overwriting those later changes).')
       }
 
       const proceed = await confirm({
         default: false,
-        message: 'The environment has changed outside Loopress since this snapshot was taken. Roll back anyway, overwriting those later changes?',
+        message: unfinished
+          ? `${cut} Roll back anyway, overwriting them?`
+          : 'The environment has changed outside Loopress since this snapshot was taken. Roll back anyway, overwriting those later changes?',
       })
       if (!proceed) this.error('Aborted.')
+      return true
+    }
+
+    // A push that did not finish: what it wrote was just shown, the user says whether to undo it.
+    // Returns true when a prompt was shown.
+    private async confirmUnfinishedPush(gate: RollbackPlan['unfinishedPush']): Promise<boolean> {
+      if (!gate) return false
+      if (gate.action === 'refuse') this.error('That push did not finish. Check what this rollback restores above, then re-run with --yes to confirm.')
+      if (!(await confirm({default: false, message: 'That push did not finish. Restore what is shown above?'}))) this.error('Aborted.')
       return true
     }
 
@@ -319,6 +369,27 @@ export function resourceRollbackCommand(
         'database migrations the newer version ran, which can break the site.'
       if (downgrades.action === 'refuse') this.error(`${message} Re-run with --force to roll back anyway.`)
       this.warn(message)
+    }
+
+    // A push cut before it changed anything: the last one that did is one snapshot further.
+    private async hintPrevious(id: string): Promise<void> {
+      const snapshots = await listSnapshotsWithSite(this.siteSnapshots, resolve(process.cwd(), this.rootDir), resource, this.siteConfig.name)
+      const previous = snapshots.find((snapshot) => Number(snapshot.id) < Number(id))
+      if (previous) this.log(`That push changed nothing on the site. To undo the one before it: \`lps ${command} rollback --to ${previous.id}\`.`)
+    }
+
+    // The snapshot to restore: `to`, else the latest one. When that is a rollback cut halfway
+    // (`resumed`), the snapshot it was restoring.
+    private async readTarget(rootDir: string, to: string | undefined): Promise<{resumed?: SavedSnapshot; snapshot: SavedSnapshot}> {
+      const read = async (id: string | undefined) => readSnapshotWithSite(this.siteSnapshots, rootDir, resource, this.siteConfig.name, id)
+      try {
+        const snapshot = await read(to)
+        const target = to === undefined ? snapshot.unfinished?.rollbackOf : undefined
+        return target === undefined ? {snapshot} : {resumed: snapshot, snapshot: await read(target)}
+      } catch (error) {
+        // snapshot-store names the command after the snapshot resource (`theme-style`).
+        this.error(errorMessage(error).split(`lps ${resource} `).join(`lps ${command} `))
+      }
     }
 
     // A `restore` writes to the site without a push: moves the outside-edit check's baseline with
@@ -377,7 +448,7 @@ export function resourceRollbackCommand(
 
       this.log(`Snapshots for "${resource}" on "${this.siteConfig.name}" (most recent first):`)
       for (const snapshot of snapshots) {
-        this.log(`  ${snapshot.id}  ${snapshot.createdAt}`)
+        this.log(`  ${snapshot.id}  ${snapshot.createdAt}${snapshot.unfinished ? '  (push did not finish)' : ''}`)
       }
     }
 

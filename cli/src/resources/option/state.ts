@@ -56,6 +56,7 @@ export const optionStateProvider: ResourceStateProvider = {
       }),
     )
   },
+  readsTrackedOnly: true,
   async remote(wp, onWarn, dir, ids, payload) {
     const files = await loadFiles<LocalOption>(dir, {
       extension: '.json',

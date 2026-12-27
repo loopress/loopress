@@ -19,6 +19,7 @@ import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {basenameKey} from './find-orphaned-files.js'
 import {type PushChange, pushChanges, PushCommand} from './push-command.js'
+import {splitUnchanged} from './push-plan.js'
 import {getResourceStateProvider} from './resource-state.js'
 
 export {API_FILES_RESOURCE, HOOK_FILES_RESOURCE, phpFileProblems, type PhpFilesResource} from '../resources/php-files/spec.js'
@@ -220,9 +221,6 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       // files without also landing the new ones.
       const pruneList = flags.prune ? await this.resolvePruneList(new Set(files.map((file) => file.filename)), path, files.length === 0, beforeState) : []
 
-      // Routes register under the namespace, so it goes first.
-      const previousNamespace = spec.syncsNamespace ? await this.pushNamespace() : undefined
-      this.countPush(pruneList.length + (previousNamespace === undefined ? 0 : 1))
 
       let batch: {pruned: string[]; pushed: string[]; warnings: string[]} = {pruned: [], pushed: [], warnings: []}
       // A push with nothing to send (no local file, so nothing to prune either) must not read the site again:
@@ -238,6 +236,12 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
           provider,
         },
         async () => {
+          // Routes register under the namespace, so it goes first, once the undo point is saved.
+          const changes = beforeState ? plannedChanges(files, beforeState) : []
+          const {write} = splitUnchanged(files, (file) => file.filename, changes)
+          await this.saveBeforeWriting([...pruneList, ...write.map((file) => file.filename)])
+          const previousNamespace = spec.syncsNamespace ? await this.pushNamespace() : undefined
+          this.countPush(pruneList.length + (previousNamespace === undefined ? 0 : 1))
           await this.writePlannedBatch({
             id: (file) => file.filename,
             items: files,
@@ -308,6 +312,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       } catch (error) {
         // A 4xx is the site refusing the batch before it touches a file. Anything else (a 5xx, a
         // timeout, a cut connection) can come after the swap: say so instead of "nothing changed".
+        this.batchMayHaveLanded = !isClientError(error)
         this.error(
           isClientError(error)
             ? `Push failed, nothing was changed on ${this.siteConfig.url}: ${errorMessage(error)}`

@@ -11,7 +11,7 @@ import {loginToWpAdmin} from './wp-admin.js'
 
 const execFileAsync = promisify(execFile)
 
-const CLI_ENTRY = fileURLToPath(new URL('../../cli/bin/run.js', import.meta.url))
+export const CLI_ENTRY = fileURLToPath(new URL('../../cli/bin/run.js', import.meta.url))
 
 export interface WpCredentials {
   /** Real wp-admin account password. Only used to drive the browser login form; never sent over the REST API. */

@@ -892,6 +892,23 @@ describe('snippet push', () => {
       expect(result.pruned).toEqual([{id: 9, name: 'Gone'}])
     })
 
+    it('saves the undo point before it prunes', async () => {
+      writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
+      const {cmd, del} = makeRunCmd({
+        argv: ['--yes', '--prune'],
+        remote: [{id: 7, name: 'Existing'}, {id: 9, name: 'Gone'}],
+      })
+      const saved: Array<{deleted: number; ids: string[]}> = []
+      vi.spyOn(cmd as unknown as {saveBeforeWriting(ids: string[]): Promise<void>}, 'saveBeforeWriting').mockImplementation(async (ids) => {
+        saved.push({deleted: del.mock.calls.length, ids})
+      })
+
+      await cmd.run()
+
+      expect(saved.at(-1)).toEqual({deleted: 0, ids: ['9']})
+      expect(del).toHaveBeenCalledOnce()
+    })
+
     it('keeps site-only snippets by default and names them once', async () => {
       writeSnippet('7-existing', {id: 7, name: 'Existing', type: 'php'})
       const {cmd, del, logs} = makeRunCmd({remote: [{id: 7, name: 'Existing'}, {id: 9, name: 'Gone'}]})

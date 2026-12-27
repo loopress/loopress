@@ -3,7 +3,7 @@ title: Rollback and Snapshots
 description: Undo a push or an rm. Every real push and every rm saves a snapshot of what it replaced or deleted, and rollback restores it.
 ---
 
-Every real `push` (not a `--dry-run`) saves a snapshot of the environment's state right before it writes anything. `rollback` restores that state. A push that changed nothing on the site (every item already up to date) saves none, so `rollback` with no `--to` still goes back to before the last push that changed something.
+Every real `push` (not a `--dry-run`) saves a snapshot of the environment's state right before it writes anything, and completes it with the state it left once it ends. `rollback` restores that state. A push that changed nothing on the site (every item already up to date) saves none, so `rollback` with no `--to` still goes back to before the last push that changed something.
 
 A snapshot is not a backup: it holds what one push replaced, never your posts, orders or uploads. Keep your backups.
 
@@ -28,6 +28,25 @@ This push stopped partway and was not rolled back. Written: book, failed: event.
 
 "No restore point was saved by this push." means the site did not change (nothing was written) or the snapshot could not be saved. With `--json`, the error output also carries `partialPush`: `{"written": [...], "failed": [...], "restorePoint": "<snapshot id>" | null}`. A file that cannot be read is left out of the push and ends it with its own error, without this report: every other item was written. So does an item the push refuses before writing it (a form the site would strip, an id that may come from another site, a page Loopress did not create): it is named as failed, the others are written. This covers ACF, blocks, custom post types, forms, menus, options, pages, patterns, post meta, roles, snippets, taxonomies and Global Styles.
 
+## A push or a rollback that is cut
+
+The snapshot is on your machine before the first write, so a push killed halfway (Ctrl+C, a closed terminal, a lost machine connection), or one whose site stopped answering, can still be undone:
+
+```bash
+lps option rollback         # shows what differs from before that push, then asks
+lps option rollback --yes   # no prompt, needed outside a terminal
+```
+
+The rollback says that the push did not finish. It cannot know what the push had time to write, so it shows everything that differs from before it, among the items the push was writing, and puts those back. The other items are left as they are. A value that is neither the one before the push nor the one it was writing may be an edit made on the site since: the rollback names it, and overwrites it only after a prompt or with `--overwrite`. Plugins, theme versions and Composer always need that when something changed, because what a Composer run was about to install is not known. `--list` marks such a snapshot with "push did not finish".
+
+You can also just push again: what the cut push wrote is not taken for a change made outside Loopress. For snippets, check first that the cut push did not create one: a snippet created right before the cut is created again.
+
+A rollback that is cut is finished by running the same command again. To undo it instead, the message gives the `--to <id>` to use.
+
+If the snapshot cannot be saved (a full disk, a read-only checkout), the push stops before it writes anything. `--overwrite` pushes without one, with a warning. A push that changed nothing (refused, or nothing to push) leaves no snapshot.
+
+This first snapshot is only on your machine, the site receives the completed one: a push cut in a CI job can only be undone from that job's own files.
+
 ## Which resources support it
 
 Every resource that has a `push` has a `rollback`: see the `rollback` column of [What each command covers](/workflow/#what-each-command-covers). The command is always `lps <resource> rollback`, with the exact name in that table.
@@ -49,7 +68,7 @@ Plugins, theme versions and Composer go through the site's Composer: the rollbac
 
 ## Where snapshots live
 
-After a push, the CLI saves the snapshot twice:
+Once the push ends, the CLI keeps the snapshot twice:
 
 - **On your machine**, in `.loopress/snapshots/<resource>/<environment>/` at the root of your project. It is a cache: the `.loopress/` directory ignores itself in Git, so snapshots are never committed.
 - **On the site**, in a table of the Loopress plugin (admin capability only). Each row carries the site's URL, so a site cloned by your host never uses the rows of the original. The last 10 per resource are kept, and a snapshot above 1 MiB is not stored there (the CLI warns, the local copy stays).
@@ -67,7 +86,7 @@ An option snapshot holds the values the push replaced, an API key included. They
 
 ## How a rollback is applied
 
-1. **Outside change check.** The CLI reads the environment and compares it with the state right after the push that saved the snapshot. If something changed since (an edit in wp-admin, another push), it shows the difference and asks before overwriting it. Without a terminal, or in CI, it refuses: pass `--overwrite` to roll back anyway.
+1. **Outside change check.** The CLI reads the environment and compares it with the state right after the push that saved the snapshot. If something changed since (an edit in wp-admin, another push), other than to the values the rollback puts back, it shows the difference and asks before overwriting it. Without a terminal, or in CI, it refuses: pass `--overwrite` to roll back anyway.
 2. **Targeted restore.** Only the objects that differ from the snapshot are written back, the rest is left alone.
 3. **Code is mirrored, configuration is not.** A rollback does exactly what its push did. The push of code mirrors the project, so its rollback also deletes what the push added: a hook file or a REST route file the push created is deleted (`lps hook rollback`, `lps route rollback`), a template or part the push added leaves the child theme (`lps theme child rollback`), a package the push added is uninstalled (plugins, theme versions and Composer: a plugin or theme installed by hand since is left alone). `lps app rollback` commits each app's previous build whole, so a file the push added leaves the build (it stays on disk one more generation, the grace every deploy keeps), and an app the push created is removed (an app created since by someone else is left alone). The configuration pushes (ACF, menus, options, custom post types, taxonomies, post meta, roles, forms, patterns, pages, Global Styles and snippets) only create and update, so their rollbacks do too: an object created after the snapshot is **not** removed, because deleting a field group or a post type could hide content entered since. The CLI warns about what stays, delete it yourself if needed. `--json` leaves what stays out of `restored.removed`, except a plugin installed by hand since: `plugin rollback --overwrite` may list it although it is kept and warned about.
 4. **Deletions are listed and confirmed.** Before deleting anything, the rollback lists the objects it will delete. In a terminal it asks, `--yes` skips the prompt, and without a terminal it refuses without `--yes`. `--dry-run` only lists them. On an environment of type `production`, the [production guard](/ci/#production-needs-a-ci-provider) applies as for a push.

@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {listSnapshots} from '../../../src/adapters/state/snapshot-store.js'
 import Push from '../../../src/commands/app/push.js'
 import Rollback from '../../../src/commands/app/rollback.js'
 import {type LoopressCommand} from '../../../src/core/base.js'
@@ -16,7 +17,7 @@ import {sha256} from '../../helpers/sha256.js'
 
 vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => false}))
 
-type Manifest = {buildId: string; files: Array<{path: string; sha256: string; size: number}>; name: string}
+type Manifest = {buildId: string; entry?: unknown; files: Array<{path: string; sha256: string; size: number}>; mountSelector?: null | string; name: string; routing?: string;}
 type Site = {disk: Record<string, Record<string, string>>; records: Record<string, Manifest & {committed?: false; previous: string[]}>}
 
 // A fake AppsController: a commit needs every file uploaded with its hash, keeps the files of
@@ -34,8 +35,9 @@ function fakeSite(site: Site) {
 
     const record = site.records[route(endpoint)[1] ?? '']
     if (!record || record.committed === false) throw notFoundError()
-    const {buildId, files, name} = record
-    return {buildId, crossOrigin: null, entry: {scripts: [], styles: []}, files: structuredClone(files), mountSelector: null, name, routing: 'hash'}
+    const {buildId, entry = {scripts: [], styles: []}, files, mountSelector = null, name, routing = 'hash'} = record
+    const intact = files.every((file) => sha256(site.disk[name]?.[file.path] ?? '') === file.sha256)
+    return {buildId, crossOrigin: null, entry, files: structuredClone(files), intact, mountSelector, name, routing}
   })
   const put = vi.fn(async (endpoint: string, body: {content: string; path: string}) => {
     const name = route(endpoint)[1] ?? ''
@@ -51,7 +53,7 @@ function fakeSite(site: Site) {
 
     const keep = new Set([...manifest.files.map((file) => file.path), ...(site.records[name]?.files.map((file) => file.path) ?? [])])
     site.disk[name] = Object.fromEntries(Object.entries(disk).filter(([path]) => keep.has(path)))
-    site.records[name] = {buildId: manifest.buildId, files: manifest.files, name, previous: [...keep]}
+    site.records[name] = {...manifest, name, previous: [...keep]}
     return {}
   })
   const del = vi.fn(async (endpoint: string) => {
@@ -253,6 +255,87 @@ describe('app rollback', () => {
 
     expect(wp.delete).not.toHaveBeenCalled()
     expect(site.records.blog).toBeDefined()
+  })
+
+  describe('after a command that was cut', () => {
+    // Runs `run` until its `count`th write of `method` landed: its answer never comes, like for a killed process.
+    async function cutAfter(wp: ReturnType<typeof fakeSite>, method: 'post' | 'put', count: number, run: () => Promise<unknown>): Promise<void> {
+      const send = wp[method].getMockImplementation() as (endpoint: string, body: unknown) => Promise<Record<string, unknown>>
+      let sent = 0
+      await new Promise<void>((resolve, reject) => {
+        wp[method].mockImplementation(async (endpoint: string, body: unknown) => {
+          const answer = await send(endpoint, body)
+          if (++sent < count) return answer
+          resolve()
+          return new Promise<Record<string, unknown>>(() => {/* never */})
+        })
+        run().then(() => { reject(new Error('it was not cut')) }).catch(reject)
+      })
+      wp[method].mockImplementation(send)
+    }
+
+    const rollback = async (wp: ReturnType<typeof fakeSite>) => {
+      const cmd = command(ConcreteRollback, wp)
+      Object.assign(cmd, {yes: true})
+      return cmd.run()
+    }
+
+    let site: Site
+    let wp: ReturnType<typeof fakeSite>
+    let before: Record<string, string>
+    beforeEach(async () => {
+      site = {disk: {}, records: {}}
+      wp = fakeSite(site)
+      build({'chunk.js': 'v1', 'main.js': 'v1'})
+      await push(wp)
+      before = served(site, 'search')
+      build({'chunk.js': 'v2', 'main.js': 'v2'})
+    })
+
+    it('puts back the files a push sent before its commit', async () => {
+      await cutAfter(wp, 'put', 1, async () => push(wp))
+      expect(served(site, 'search')).not.toEqual(before)
+
+      await expect(rollback(wp)).resolves.toMatchObject({drift: undefined, status: 'success', unfinished: true})
+      expect(served(site, 'search')).toEqual(before)
+    })
+
+    it('puts back the build a push committed', async () => {
+      await cutAfter(wp, 'post', 1, async () => push(wp))
+
+      await expect(rollback(wp)).resolves.toMatchObject({drift: undefined, status: 'success', unfinished: true})
+      expect(served(site, 'search')).toEqual(before)
+    })
+
+    it('finishes a rollback', async () => {
+      await push(wp)
+      await cutAfter(wp, 'put', 1, async () => rollback(wp))
+
+      await expect(rollback(wp)).resolves.toMatchObject({drift: undefined, status: 'success'})
+      expect(served(site, 'search')).toEqual(before)
+    })
+  })
+
+  it('keeps the undo point of a push whose commit failed after its upload, none when nothing was sent', async () => {
+    const site: Site = {disk: {}, records: {}}
+    const wp = fakeSite(site)
+    build({'main.js': 'v1'})
+    await push(wp)
+    const before = served(site, 'search')
+    build({'main.js': 'v2'})
+
+    wp.put.mockRejectedValueOnce(new Error('refused'))
+    await expect(push(wp)).rejects.toThrow('1 app failed to push.')
+    expect((await listSnapshots(dir, 'app', 'staging')).filter((snapshot) => snapshot.unfinished)).toEqual([])
+
+    wp.post.mockRejectedValueOnce(new Error('commit refused'))
+    await expect(push(wp)).rejects.toThrow('1 app failed to push.')
+    expect(served(site, 'search')).not.toEqual(before)
+
+    const cmd = command(ConcreteRollback, wp)
+    Object.assign(cmd, {yes: true})
+    await cmd.run()
+    expect(served(site, 'search')).toEqual(before)
   })
 
   it('leaves an app the push did not create, even when the snapshot does not have it', async () => {

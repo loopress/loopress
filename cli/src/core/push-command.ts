@@ -15,7 +15,7 @@ import {findExecutable} from '../adapters/files/executable.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
 import {readSnapshotWithSite, sendSiteSnapshot} from '../adapters/state/site-snapshots.js'
-import {listSnapshots, recordToState, writeSnapshot} from '../adapters/state/snapshot-store.js'
+import {deleteSnapshot, listSnapshots, recordToState, type Snapshot, stateToRecord, writeSnapshot} from '../adapters/state/snapshot-store.js'
 import {environmentUrlWarnings, type ScannedItem} from '../adapters/wordpress/environment-urls.js'
 import {isNotFoundError} from '../adapters/wordpress/wp-client.js'
 import {withoutSpinner} from '../render/spinner.js'
@@ -25,6 +25,7 @@ import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {guardProductionPush} from './guard-production-push.js'
 import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, siteOnlyPruned, splitUnchanged, withSiteFingerprints} from './push-plan.js'
+import {expectedAfterCut, isUnfinished, landedWrites} from './unfinished-push.js'
 
 type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
 
@@ -126,11 +127,20 @@ export class ChangedDuringPushError extends Error {
   override name = 'ChangedDuringPushError'
 }
 
+// Thrown before any write when the undo point cannot be saved (saveUndoPoint).
+class UndoPointError extends Error {
+  override name = 'UndoPointError'
+}
+
 // `refused`: the ids the plan refused (or a step of the apply did, with refuseInApply). They count
 // as failed for the final error, never as a write that stopped partway. `untouched`: a batch
 // request the site refused as a whole (writePlannedBatch), so nothing of it reached the site.
 // `touched`: the only ids a batch request wrote or removed, unset for a push made of single writes.
 type ActiveApply = {changes: PushChange[] | undefined; failed: string[]; firstError?: unknown; refused: string[]; skipped: Set<string>; touched?: ReadonlySet<string>; untouched?: boolean; written: string[]}
+
+// What the undo point of the running apply is saved from (saveBeforeWriting). `ids`: the items named
+// so far, `all` once a write named none (a Composer run can touch any of them).
+type UndoSource = {all: boolean; beforeState: ResourceState; dir: string; ids: Set<string>; provider: ResourceStateProvider}
 
 export function logChanges(log: (message: string) => void, changes: Array<{id: string; status: string}>, prefix = ''): void {
   for (const change of changes) log(`[dry-run] ${change.status}: ${prefix}${change.id}`)
@@ -145,10 +155,16 @@ export abstract class PushCommand extends LoopressCommand {
       description: 'Push even over changes made on the site outside Loopress since your last push. Pages: also take over a same-slug page Loopress did not create',
     }),
     'production-confirmed': Flags.boolean({hidden: true}),
+    // Passed by `lps <resource> rollback` to the push it runs: the snapshot being restored, so a
+    // rollback cut halfway is known as one and can be finished.
+    'rollback-of': Flags.string({hidden: true}),
   }
 
   static override honorsExclude = true
 
+  // Set by a batch write that failed with no word from the site on whether it applied the batch
+  // (a timeout, a 5xx): the site is then read again instead of being taken as unchanged.
+  protected batchMayHaveLanded = false
   protected failedCount = 0
   // Set by a push that failed partway (applyPush), for the human report and the JSON error.
   protected partialPush?: PartialPush
@@ -171,6 +187,9 @@ export abstract class PushCommand extends LoopressCommand {
   private restorePoint: string | undefined
   // Whether skipUnchanged kept something (to write) and left something out (already on the site), over every call.
   private readonly seen = {changed: false, unchanged: false}
+  // The unfinished snapshot saved before the first write, until the push completes or drops it.
+  private undoPoint: string | undefined
+  private undoSource: undefined | UndoSource
   private readonly writtenRevisions = new Map<string, string>()
 
   // True when skipUnchanged left out every item: the push wrote nothing, which `lps push` sums up
@@ -180,9 +199,9 @@ export abstract class PushCommand extends LoopressCommand {
   }
 
   // The one apply of a push, once captureBeforePushState read the site and planned it: the plan's
-  // writes (`writes` calls writePlanned for each list of items), then the rollback snapshot paired
-  // with `beforeState` and the last-seen baseline (writeAfterPushSnapshot), then, when a write
-  // failed, the report of what was written, what failed and which restore point exists (rule 6:
+  // writes (`writes` calls writePlanned for each list of items, which saves the undo point before
+  // its first write, see saveBeforeWriting), then the rollback snapshot paired with `beforeState`
+  // and the last-seen baseline (writeAfterPushSnapshot), then, when a write failed, the report of what was written, what failed and which restore point exists (rule 6:
   // the push is not rolled back) and the resource's `failed` error, else the deployment record
   // and the site's push log (recordSuccess, a no-op on a dry run). `changes`: the plan to skip
   // unchanged items with, when the resource plans its writes from other inputs than the preview's.
@@ -205,6 +224,8 @@ export abstract class PushCommand extends LoopressCommand {
     this.logRemovals(options.changes)
     this.activeApply = apply
     this.restorePoint = undefined
+    this.undoPoint = undefined
+    this.undoSource = options.beforeState && {all: false, beforeState: options.beforeState, dir: options.dir, ids: new Set(), provider: options.provider}
     // A step that throws between the writes (an unreadable locations file) still leaves what was
     // written on the site: the snapshot and the report run before its error.
     let aborted: undefined | {error: unknown}
@@ -214,10 +235,10 @@ export abstract class PushCommand extends LoopressCommand {
       aborted = {error}
     } finally {
       this.activeApply = undefined
+      this.undoSource = undefined
     }
 
-    // An atomic batch the site refused left it as it was: no snapshot, no partial report.
-    if (aborted && apply.untouched && apply.written.length === 0) throw aborted.error
+    if (aborted) await this.stopIfNothingWritten(aborted.error, apply, options.provider.resource)
 
     // The items left out as unchanged, and the refused ones, keep their before-state: an edit made
     // to them meanwhile is someone else's, not part of this push. A batch knows every id it touched:
@@ -318,11 +339,27 @@ export abstract class PushCommand extends LoopressCommand {
     }
   }
 
+  // Completes the undo point with what the push left on the site: one finished snapshot in its place.
+  protected async completeUndoPoint(snapshot: {afterState: ResourceState; beforeState: ResourceState; payload?: Record<string, unknown> | undefined; resource: string}): Promise<string> {
+    const {payload, ...states} = snapshot
+    const id = await writeSnapshot({...states, environment: this.siteConfig.name, ...(payload && {payload}), replaces: this.undoPoint, rootDir: resolve(process.cwd(), this.rootDir)})
+    this.undoPoint = undefined
+    return id
+  }
+
   // Counts writes and skips made outside skipUnchanged (a prune, a push with its own comparison),
   // for inSync.
   protected countPush(changed: number, unchanged = 0): void {
     this.seen.changed ||= changed > 0
     this.seen.unchanged ||= unchanged > 0
+  }
+
+  // The push changed nothing on the site: its undo point would only hide the last real one. Best
+  // effort: one left behind restores nothing, and says so.
+  protected async dropUndoPoint(resource: string): Promise<void> {
+    if (this.undoPoint === undefined) return
+    await deleteSnapshot(resolve(process.cwd(), this.rootDir), resource, this.siteConfig.name, this.undoPoint).catch(() => {/* see above */})
+    this.undoPoint = undefined
   }
 
   protected failOnLeftOutFiles(): void {
@@ -365,7 +402,8 @@ export abstract class PushCommand extends LoopressCommand {
       const root = resolve(process.cwd(), this.rootDir)
       // A no-op push stores no snapshot but refreshes last-seen, which also proves the ids were verified.
       if ((await readLastSeen(root, resource, this.siteConfig.name)) !== undefined) return false
-      return (await listSnapshots(root, resource, this.siteConfig.name)).length === 0
+      // A push that did not finish proves nothing about the ids it had not reached.
+      return (await listSnapshots(root, resource, this.siteConfig.name)).every((snapshot) => snapshot.unfinished)
     } catch {
       return false
     }
@@ -534,6 +572,66 @@ export abstract class PushCommand extends LoopressCommand {
     })
   }
 
+  // Saves the undo point before the items `ids` are written or deleted (undefined: any item of the
+  // resource): called by the writePlanned* methods, and by a step that writes on its own. The first
+  // call saves it, a later one with new ids saves it again with them. Nothing on a dry run, nor
+  // when the site could not be read before the push (--overwrite went on with no restore point).
+  protected async saveBeforeWriting(ids: string[] | undefined): Promise<void> {
+    const source = this.undoSource
+    if (!source || source.all || this.dryRun || ids?.length === 0) return
+    const known = source.ids.size
+    source.all = ids === undefined
+    source.ids = new Set([...source.ids, ...(ids ?? [])])
+    if (!source.all && source.ids.size === known && this.undoPoint !== undefined) return
+
+    const {beforeState, dir, provider} = source
+    await this.saveUndoPoint({
+      beforeState,
+      payload: async () => provider.snapshotPayload?.(dir),
+      planned: this.previewStates?.local,
+      resource: provider.resource,
+      writes: source.all ? undefined : [...source.ids],
+    })
+  }
+
+  // Rule 6: what a push overwrites can be undone even when the push never ends. Saves the state it
+  // read before its first write as an unfinished snapshot, on this machine only: completeUndoPoint
+  // or dropUndoPoint ends it. When it cannot be saved nothing is written, unless --overwrite.
+  // `planned`: what the push is about to write, `writes` the ids it writes or deletes (undefined: any).
+  protected async saveUndoPoint(point: {
+    beforeState: ResourceState
+    payload?: () => Promise<Record<string, unknown> | undefined>
+    planned: ResourceState | undefined
+    resource: string
+    writes: string[] | undefined
+  }): Promise<void> {
+    const {beforeState, resource, writes} = point
+    const planned = new Map([...(point.planned ?? [])].filter(([id]) => writes?.includes(id) ?? true))
+    try {
+      const payload = await point.payload?.()
+      this.undoPoint = await writeSnapshot({
+        afterState: beforeState,
+        beforeState,
+        environment: this.siteConfig.name,
+        ...(payload && {payload}),
+        replaces: this.undoPoint,
+        resource,
+        rootDir: resolve(process.cwd(), this.rootDir),
+        unfinished: {
+          planned: stateToRecord(planned),
+          ...(this.rollbackOf !== undefined && {rollbackOf: this.rollbackOf}),
+          ...(writes && {writes}),
+        },
+      })
+    } catch (error) {
+      if (!this.overwrite) {
+        throw new UndoPointError(`Could not save the undo point of this push, so it stopped before writing: ${errorMessage(error)}. Fix that and push again, or pass --overwrite to push without one.`)
+      }
+
+      this.warn(`Could not save the undo point of this push, going on without it: ${errorMessage(error)}`)
+    }
+  }
+
   // A file the push cannot read is left out with one warning (however many readers meet it), and
   // `failOnLeftOutFiles` ends the run non-zero once the other files were handled.
   protected skipFile(message: string): void {
@@ -569,6 +667,18 @@ export abstract class PushCommand extends LoopressCommand {
     for (const warning of environmentUrlWarnings(items, this.siteConfig, this.projectEnvironments)) this.warn(`${prefix}${warning}`)
   }
 
+  // The site was not read again after the push, or the finished snapshot not written: the one saved
+  // before the first write stays, when there is one, and `rollback` works from it.
+  protected warnUncompleted(error: unknown): void {
+    if (this.undoPoint === undefined) {
+      this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
+      return
+    }
+
+    this.restorePoint = this.undoPoint
+    this.warn(`Could not complete the rollback snapshot of this push: ${errorMessage(error)}. The one saved before its first write is kept: ${this.undoPoint}.`)
+  }
+
   // A dry run's `Would push` line for one item. The preview already printed that item's status
   // (`changed`, `unchanged`, `created`): a second line would contradict it, so it speaks only
   // when the preview could not be computed.
@@ -599,6 +709,7 @@ export abstract class PushCommand extends LoopressCommand {
     // This push wrote nothing: a difference now can only be someone else's edit, which must not
     // become rollback's target nor the baseline the outside-edit check compares with.
     if (this.inSync) {
+      await this.dropUndoPoint(provider.resource)
       try {
         await this.refreshLastSeen(provider, beforeState)
       } catch (error) {
@@ -633,20 +744,13 @@ export abstract class PushCommand extends LoopressCommand {
       const changed = !isDeepStrictEqual(afterState, beforeState)
       if (changed) {
         const payload = await provider.snapshotPayload?.(dir)
-        this.restorePoint = await writeSnapshot({
-          afterState,
-          beforeState,
-          environment: this.siteConfig.name,
-          ...(payload && {payload}),
-          resource: provider.resource,
-          rootDir: resolve(process.cwd(), this.rootDir),
-        })
+        this.restorePoint = await this.completeUndoPoint({afterState, beforeState, payload, resource: provider.resource})
         await sendSiteSnapshot(this.siteSnapshots, {afterState, beforeState, ...(payload && {payload}), resource: provider.resource})
-      }
+      } else await this.dropUndoPoint(provider.resource)
 
       await this.refreshLastSeen(provider, afterState)
     } catch (error) {
-      this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
+      this.warnUncompleted(error)
     }
   }
 
@@ -672,6 +776,8 @@ export abstract class PushCommand extends LoopressCommand {
       this.countPush(items.filter((item) => toWrite.has(item) || (!refused.has(batch.id(item)) && differs.has(batch.id(item)))).length, unchanged)
       items = items.filter((item) => kept(item) || toWrite.has(item))
     }
+
+    await this.saveBeforeWriting(items.map((item) => batch.id(item)).filter((id) => !refused.has(id)))
 
     const written: string[] = []
     const writeOne = async (item: T, task?: {output: string}) => {
@@ -727,6 +833,7 @@ export abstract class PushCommand extends LoopressCommand {
       return false
     }
 
+    await this.saveBeforeWriting(undefined)
     await write()
     apply.written.push(...changed)
     return true
@@ -734,18 +841,21 @@ export abstract class PushCommand extends LoopressCommand {
 
   // The plan's writes of a resource that sends them all in one request (route, hook): on a real push,
   // the items the site already holds are left out and counted (skipUnchanged), the others handed to
-  // `write` together. `write` throws only when the site refused the whole request, which leaves the
-  // site unchanged: nothing is recorded as written and applyPush saves no snapshot. A dry run writes
+  // `write` together. `write` throws when the site refused the whole request, which leaves the
+  // site unchanged: nothing is recorded as written and applyPush keeps no snapshot. When it cannot
+  // tell (`batchMayHaveLanded`), applyPush reads the site again. A dry run writes
   // nothing. `removes`: the ids the same request deletes.
   protected async writePlannedBatch<T>(batch: {id: (item: T) => string; items: T[]; plural: string; removes: string[]; write: (items: T[]) => Promise<void>}): Promise<void> {
     if (this.dryRun) return
     const apply = this.activeApply
     const write = this.skipUnchanged(batch.items, batch.id, batch.plural, apply?.changes ?? this.previewChanges)
-    if (apply) apply.touched = new Set([...batch.removes, ...write.map((item) => batch.id(item))])
+    const touched = [...batch.removes, ...write.map((item) => batch.id(item))]
+    if (apply) apply.touched = new Set(touched)
+    await this.saveBeforeWriting(touched)
     try {
       await batch.write(write)
     } catch (error) {
-      if (apply) apply.untouched = true
+      if (apply) apply.untouched = !this.batchMayHaveLanded
       throw error
     }
 
@@ -821,11 +931,6 @@ export abstract class PushCommand extends LoopressCommand {
   private async guardOutsideEdits(provider: ResourceStateProvider, dir: string, remote: ResourceState, {prunes, writes}: Pick<PushPlanInput, 'prunes' | 'writes'>): Promise<void> {
     if (this.overwrite) return
 
-    let expected: ResourceState
-    let local: ResourceState
-    // What the baseline is, for the message: a fresh clone has no record of its own, only the
-    // snapshot of the last push, from any machine.
-    let since: string
     const rootDir = resolve(process.cwd(), this.rootDir)
     // The last time this machine saw the site, by a pull or a push: a pull moves the baseline.
     const lastSeen = await readLastSeen(rootDir, provider.resource, this.siteConfig.name)
@@ -836,22 +941,17 @@ export abstract class PushCommand extends LoopressCommand {
       // No earlier push, from this machine or recorded on the site.
     }
 
-    // The newest observation wins: a push whose last-seen write failed leaves a snapshot newer
-    // than the record.
-    if (lastSeen?.state && !(snapshot && snapshot.createdAt > lastSeen.updatedAt)) {
-      expected = lastSeen.state
-      since = `since this machine last pulled or pushed (${lastSeen.updatedAt})`
-    } else if (snapshot) {
-      expected = recordToState(snapshot.afterState)
-      since = `since the last push (${snapshot.createdAt})`
-    } else {
+    const baseline = newestBaseline(lastSeen, snapshot, remote)
+    if (!baseline) {
       // Never pulled nor pushed from this machine, and no snapshot on the site: its push log tells.
       await this.guardFromPushLog(provider, dir, remote, {prunes, writes})
       return
     }
 
-    expected = provider.matchBaseline?.(expected, remote) ?? expected
+    const {since} = baseline
+    const expected = provider.matchBaseline?.(baseline.expected, remote) ?? baseline.expected
 
+    let local: ResourceState
     // Unreadable files are skipped with a warning, so a failure here is the site's (ACF's
     // normalize route): the check can't run, and a push must not go on unchecked.
     try {
@@ -864,8 +964,10 @@ export abstract class PushCommand extends LoopressCommand {
     // even when a newer snapshot is the baseline above (a teammate's push after this machine's
     // pull): the site's latest snapshot can lag behind the site (a write that saved none), and a
     // fresh checkout pruning what it never saw is the push's documented mirroring.
-    const pruned = lastSeen?.state
-      ? planPush({baseline: lastSeen.state, local, overwrite: this.overwrite, prunes, remote, writes: () => false}).refused.ids
+    // What an unfinished push of this machine wrote after that is its own.
+    const seen = lastSeen?.state && new Map([...lastSeen.state, ...(snapshot && isUnfinished(snapshot) ? landedWrites(snapshot, remote) : [])])
+    const pruned = seen
+      ? planPush({baseline: seen, local, overwrite: this.overwrite, prunes, remote, writes: () => false}).refused.ids
       : []
     const overwritten = [...new Set([...planPush({baseline: expected, local, overwrite: this.overwrite, remote, writes}).refused.ids, ...pruned])]
     if (overwritten.length === 0) return
@@ -915,8 +1017,26 @@ export abstract class PushCommand extends LoopressCommand {
   }
 
   private async refreshLastSeen(provider: ResourceStateProvider, state: ResourceState): Promise<void> {
+    const rootDir = resolve(process.cwd(), this.rootDir)
     const keys = state.keys().map((key) => provider.lastSeenKey?.(key) ?? key).toArray()
-    await writeLastSeen(resolve(process.cwd(), this.rootDir), provider.resource, this.siteConfig.name, {keys, state})
+    // The push of a rollback only tracks the items it restores: the others keep what was recorded, or
+    // the next push would take each of them for an outside change.
+    const previous = this.rollbackOf !== undefined && provider.readsTrackedOnly ? await readLastSeen(rootDir, provider.resource, this.siteConfig.name) : undefined
+    await writeLastSeen(rootDir, provider.resource, this.siteConfig.name, {
+      keys: [...(previous?.keys ?? []), ...keys],
+      state: new Map([...(previous?.state ?? []), ...state]),
+    })
+  }
+
+  // The end of a push stopped before the site changed: nothing to read again, no snapshot, no partial
+  // report. Returns when something may have been written.
+  private async stopIfNothingWritten(error: unknown, apply: ActiveApply, resource: string): Promise<void> {
+    // The undo point could not be saved: the push stopped before its first write.
+    if (error instanceof UndoPointError && this.undoPoint === undefined) this.error(error.message)
+    // An atomic batch the site refused left it as it was.
+    if (!apply.untouched || apply.written.length > 0) return
+    await this.dropUndoPoint(resource)
+    throw error
   }
 
   // What a resource state reader reports: a file it skipped is left out of the run, anything
@@ -925,6 +1045,20 @@ export abstract class PushCommand extends LoopressCommand {
     if (message.startsWith('Skipping "')) this.skipFile(message)
     else this.warn(message)
   }
+}
+
+// What the outside-edit check compares the site with, and what that is, for its message: a fresh
+// clone has no record of its own, only the snapshot of the last push, from any machine. Undefined:
+// neither. The newest observation wins: a push whose last-seen write failed, or that did not
+// finish, leaves a snapshot newer than the record.
+function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snapshot: Snapshot | undefined, remote: ResourceState): undefined | {expected: ResourceState; since: string} {
+  if (lastSeen?.state && !(snapshot && snapshot.createdAt > lastSeen.updatedAt)) {
+    return {expected: lastSeen.state, since: `since this machine last pulled or pushed (${lastSeen.updatedAt})`}
+  }
+
+  if (!snapshot) return undefined
+  if (isUnfinished(snapshot)) return {expected: expectedAfterCut(snapshot, remote), since: `since the push of ${snapshot.createdAt}, which did not finish`}
+  return {expected: recordToState(snapshot.afterState), since: `since the last push (${snapshot.createdAt})`}
 }
 
 function newApply(changes?: PushChange[]): ActiveApply {

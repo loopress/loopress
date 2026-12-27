@@ -267,6 +267,7 @@ export default class Push extends PushCommand {
       }
     }
 
+    await this.saveBeforeWriting(orphans.map((orphan) => String(orphan.id)))
     // One DELETE at a time: a failure stops the run with the rest untouched.
     const done = await pMap(orphans, async (orphan) => {
       await this.wp.delete(`${SNIPPETS_ENDPOINT}/${orphan.id}`)
