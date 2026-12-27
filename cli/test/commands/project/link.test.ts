@@ -229,6 +229,7 @@ describe('project link', () => {
     expect(post).toHaveBeenNthCalledWith(1, 'projects', {name: 'acme'})
     expect(post).toHaveBeenNthCalledWith(2, 'projects/api-project-1/environments', {
       name: 'production',
+      type: 'production',
       url: 'https://acme.com',
     })
     expect(put).not.toHaveBeenCalled()
@@ -265,11 +266,47 @@ describe('project link', () => {
 
     const cmd = make()
     const {log} = silenceLogs(cmd)
-    await cmd.run()
+    await expect(cmd.run()).rejects.toThrow('Could not link 1 project on Loopress')
 
     expect(setProjectApiId).not.toHaveBeenCalledWith('id-acme', expect.anything())
     expect(setProjectApiId).toHaveBeenCalledWith('id-beta', 'api-project-2')
-    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 0 environments on Loopress')
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('✓ Linked'))
+  })
+
+  it('sends the type of an environment whose name is not a type', async () => {
+    vi.spyOn(configManager, 'listProjects').mockReturnValue([linkedProject('id-acme', 'acme', 'api-project-1', true)])
+    vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
+      {...makeListedEnv('production', 'https://acme.com'), name: 'live'},
+    ])
+    post.mockResolvedValueOnce({id: 'api-env-1'})
+    vi.spyOn(configManager, 'setEnvironmentApiId').mockImplementation(() => {})
+
+    const cmd = make()
+    silenceLogs(cmd)
+    await cmd.run()
+
+    expect(post).toHaveBeenCalledWith('projects/api-project-1/environments', {
+      name: 'live',
+      type: 'production',
+      url: 'https://acme.com',
+    })
+  })
+
+  it('links the next environment when one is refused, then fails', async () => {
+    vi.spyOn(configManager, 'listProjects').mockReturnValue([linkedProject('id-acme', 'acme', 'api-project-1', true)])
+    vi.spyOn(configManager, 'listEnvironments').mockReturnValue([
+      makeListedEnv('staging', 'https://staging.acme.com'),
+      makeListedEnv('production', 'https://acme.com'),
+    ])
+    post.mockRejectedValueOnce(new Error('refused')).mockResolvedValueOnce({id: 'api-env-2'})
+    const setEnvironmentApiId = vi.spyOn(configManager, 'setEnvironmentApiId').mockImplementation(() => {})
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await expect(cmd.run()).rejects.toThrow('Could not link 1 environment on Loopress')
+
+    expect(setEnvironmentApiId).toHaveBeenCalledExactlyOnceWith('id-acme', 'production', 'api-env-2')
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('✓ Linked'))
   })
 
 
@@ -395,6 +432,7 @@ describe('project link', () => {
 
     expect(post).toHaveBeenCalledWith('projects/api-project-1/environments', {
       name: 'production',
+      type: 'production',
       url: 'https://acme.com',
     })
     expect(setEnvironmentApiId).toHaveBeenCalledWith('id-acme', 'production', 'api-env-2')
@@ -473,12 +511,12 @@ describe('project link', () => {
 
     const cmd = make()
     const {log} = silenceLogs(cmd)
-    await cmd.run()
+    await expect(cmd.run()).rejects.toThrow('Could not link 1 environment on Loopress')
 
     expect(setEnvironmentApiId).toHaveBeenCalledTimes(1)
     expect(setEnvironmentApiId).toHaveBeenCalledWith('id-acme', 'staging', 'api-env-2')
     expect(outputsOf(0)).toEqual(['Failed to link "production": quota exceeded', 'Created on the API'])
-    expect(log).toHaveBeenCalledWith('\n✓ Linked 1 project, 1 environment on Loopress')
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('✓ Linked'))
   })
 
 
@@ -505,7 +543,7 @@ describe('project link', () => {
 
     const cmd = make()
     silenceLogs(cmd)
-    await cmd.run()
+    await expect(cmd.run()).rejects.toThrow('Could not link 1 project on Loopress')
 
     expect(outputsOf(0)).toEqual(['Failed to link project "acme": No API project id resolved for "acme" (action: create)'])
   })
@@ -521,7 +559,7 @@ describe('project link', () => {
 
     const cmd = make()
     silenceLogs(cmd)
-    await cmd.run()
+    await expect(cmd.run()).rejects.toThrow('Could not link 1 environment on Loopress')
 
     expect(outputsOf(0)).toEqual([
       'Failed to link "production": No API environment id resolved for "production" (action: create)',
@@ -589,7 +627,7 @@ describe('project link', () => {
 
     const cmd = make()
     silenceLogs(cmd)
-    await cmd.run()
+    await expect(cmd.run()).rejects.toThrow('Could not link 1 project on Loopress')
 
     expect(listrInstances).toHaveLength(1)
     expect(put).not.toHaveBeenCalled()
@@ -607,7 +645,7 @@ describe('project link', () => {
 
     const cmd = make()
     silenceLogs(cmd)
-    await cmd.run()
+    await expect(cmd.run()).rejects.toThrow('Could not link 1 environment on Loopress')
 
     expect(put).not.toHaveBeenCalled()
   })

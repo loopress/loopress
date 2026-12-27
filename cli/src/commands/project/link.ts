@@ -100,11 +100,19 @@ export default class Link extends Command {
       return
     }
 
-    projectCount += await this.applyProjectPlans(api, projectsNeedingWork)
+    const linkedProjects = await this.applyProjectPlans(api, projectsNeedingWork)
+    projectCount += linkedProjects
 
-    environmentCount += await this.applyEnvironmentPlans(api, this.collectEnvsNeedingWork(projectPlans, envPlansByProject))
+    const envsNeedingWork = this.collectEnvsNeedingWork(projectPlans, envPlansByProject)
+    const linkedEnvironments = await this.applyEnvironmentPlans(api, envsNeedingWork)
+    environmentCount += linkedEnvironments
 
-    if (hasUpWork) {
+    const failures = [
+      {count: projectsNeedingWork.length - linkedProjects, noun: 'project'},
+      {count: envsNeedingWork.length - linkedEnvironments, noun: 'environment'},
+    ].filter(({count}) => count > 0)
+
+    if (hasUpWork && failures.length === 0) {
       this.log(
         `\n✓ Linked ${pluralize(projectCount, 'project')}, ${pluralize(environmentCount, 'environment')} on Loopress`,
       )
@@ -117,6 +125,13 @@ export default class Link extends Command {
         this.log(`\n✓ Brought down ${pluralize(late.environments, 'environment')} from Loopress`)
         this.log('Imported environments hold no app password, Loopress stores none. Run `lps project config` for each one.')
       }
+    }
+
+    // Raised last, so that one refusal neither stops the others nor leaves a success as the last line.
+    if (failures.length > 0) {
+      this.error(
+        `Could not link ${failures.map(({count, noun}) => pluralize(count, noun)).join(', ')} on Loopress, see the errors above.`,
+      )
     }
   }
 
@@ -137,6 +152,7 @@ export default class Link extends Command {
       if (envPlan.action === 'create') {
         const created = await api.post<ApiEnvironment>(`projects/${apiProjectId}/environments`, {
           name: envPlan.env.name,
+          type: envPlan.env.type,
           url: envPlan.env.url,
         })
         envPlan.apiEnvironmentId = created.id
