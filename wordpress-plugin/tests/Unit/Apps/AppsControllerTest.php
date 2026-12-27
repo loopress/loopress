@@ -636,11 +636,29 @@ class AppsControllerTest extends BrainMonkeyTestCase
         ], $response->data);
     }
 
+    public function test_the_lock_name_differs_per_database_and_fits_mysql_limit(): void
+    {
+        $this->directory->method('hasApp')->willReturn(true);
+        $commit = RestRequest::with($this->validManifestBody());
+        $commit->set_param('name', 'search');
+        // A long table prefix would not fit the 64 characters of a lock name as it is.
+        $this->wpdb->prefix = str_repeat('p', 60) . '_';
+
+        $this->controller->commit($commit);
+        $this->wpdb->dbname = 'other';
+        $this->controller->commit($commit);
+
+        preg_match_all("/GET_LOCK\('([^']+)'/", implode("\n", $this->wpdb->queries), $names);
+        $this->assertCount(2, array_unique($names[1]));
+        $this->assertLessThanOrEqual(64, strlen($names[1][0]));
+    }
+
     public function test_commit_and_delete_hold_the_named_lock_and_release_it(): void
     {
+        $name = 'loopress_apps_' . hash('xxh3', 'wordpress.wp_');
         $lock = [
-            "SELECT GET_LOCK('wp_loopress_apps_write', 10)",
-            "SELECT RELEASE_LOCK('wp_loopress_apps_write')",
+            "SELECT GET_LOCK('{$name}', 10)",
+            "SELECT RELEASE_LOCK('{$name}')",
         ];
         $this->directory->method('hasApp')->willReturn(true);
         // Read again once the lock is held, whatever this request loaded before.

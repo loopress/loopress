@@ -255,7 +255,7 @@ final class AppsController
     /**
      * Every app's record lives in one option, read then written back whole: two deployments
      * finishing together (two CI jobs on one site) would each drop the other's record. MySQL
-     * named lock scoped by table prefix, released by MySQL if the request dies, like
+     * named lock scoped by database and table prefix, released by MySQL if the request dies, like
      * PushesController. Taken before anything is written, so a 503 leaves the site untouched.
      *
      * @param callable(): WP_REST_Response $work
@@ -265,7 +265,8 @@ final class AppsController
         /** @var \wpdb $wpdb */
         global $wpdb;
 
-        $lock = $wpdb->prefix . 'loopress_apps_write';
+        // Lock names are server-wide and capped at 64 characters, hence the hash.
+        $lock = 'loopress_apps_' . hash('xxh3', $wpdb->dbname . '.' . $wpdb->prefix);
         if ((string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, self::LOCK_TIMEOUT_SECONDS)) !== '1') {
             return new WP_REST_Response(['error' => 'Another app is still being deployed on this site. Try again in a moment.'], 503);
         }

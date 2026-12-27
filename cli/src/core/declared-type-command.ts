@@ -120,7 +120,7 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
         if (!isNotFoundError(error)) throw error
       }
 
-      this.refuseChangedDuringPush({beforeState: this.beforeState, id: slug, label: `${spec.noun} "${slug}"`, now: current?.args, resource: spec.cliName})
+      this.refuseChangedDuringPush({beforeState: this.beforeState, id: slug, label: `${spec.noun} "${slug}"`, now: current?.args, resource: spec.cliName, revision: current?.revision})
       return current?.revision
     }
 
@@ -153,7 +153,7 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
         // reserved names and code arguments are checked there.
         // Undefined for a new item, which JSON leaves out.
         const expectedRevision = await this.currentRevision(slug)
-        await this.wp.post(spec.endpoint, {args, expectedRevision, slug})
+        this.noteWritten(slug, await this.wp.post(spec.endpoint, {args, expectedRevision, slug}))
         if (task) task.output = `Pushed: ${slug}`
       } catch (error) {
         this.reportTaskFailure(`Failed to push ${slug}: ${errorMessage(error)}`, error, task)

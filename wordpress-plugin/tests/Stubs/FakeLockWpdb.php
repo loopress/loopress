@@ -11,6 +11,7 @@ use Loopress\Shared\Narrow;
 // PushesControllerTest.
 final class FakeLockWpdb
 {
+    public string $dbname     = 'wordpress';
     public string $prefix     = 'wp_';
     public string $lockResult = '1';
     /** @var string[] */

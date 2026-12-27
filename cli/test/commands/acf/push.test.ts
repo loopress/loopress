@@ -326,7 +326,7 @@ describe('acf push', () => {
       // A site holding two groups, whose second one is edited (or not) while it answers the write
       // of the first. As the real routes, only the single read carries a revision, and every save
       // stamps `modified`.
-      function makeSite(argv: string[], edit?: (site: Map<string, Record<string, unknown>>) => void) {
+      function makeSite(argv: string[], edit?: (site: Map<string, Record<string, unknown>>) => void, afterFirstB?: (site: Map<string, Record<string, unknown>>) => void) {
         writeObject('field-groups', 'group_a')
         writeObject('field-groups', 'group_b')
         const {cmd, get, post} = makeRunCmd(argv)
@@ -344,7 +344,8 @@ describe('acf push', () => {
           const {key = '', title} = body
           site.set(key, {key, modified: 3, title})
           if (key === 'group_a') edit?.(site)
-          return {}
+          if (title === 'group_b') afterFirstB?.(site)
+          return {revision: `rev-${String(title)}`}
         })
         // Set by init() from the flag, which these tests do not run.
         ;(cmd as unknown as {overwrite: boolean}).overwrite = argv.includes('--overwrite')
@@ -395,6 +396,15 @@ describe('acf push', () => {
         await cmd.run()
 
         expect(titles()).toEqual({group_a: 'group_a', group_b: 'copy'})
+      })
+
+      it('keeps an edit made between the writes of two files with the same key', async () => {
+        const {cmd, titles} = makeSite([], undefined, editSecond)
+        writeFileSync(join(dir, 'acf', 'field-groups', 'group_b_copy.json'), JSON.stringify({key: 'group_b', title: 'copy'}))
+
+        await expect(cmd.run()).rejects.toThrow('1 ACF object failed to push.')
+
+        expect(titles()).toEqual({group_a: 'group_a', group_b: 'edited in wp-admin'})
       })
     })
 

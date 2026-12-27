@@ -123,13 +123,14 @@ export default class Push extends PushCommand {
         label: `"${option.name}"`,
         now: current === undefined ? undefined : {autoload: current.autoload, value: current.value},
         resource: 'option',
+        revision: current?.revision,
       })
       const expectedRevision = current?.revision
       const body: Record<string, unknown> = {autoload: option.autoload, value: option.value}
       if (option.refs) body.refs = option.refs
       if (expectedRevision !== undefined) body.expectedRevision = expectedRevision
 
-      await this.wp.put(optionEndpoint(option.name), body)
+      this.noteWritten(option.name, await this.wp.put(optionEndpoint(option.name), body))
       if (task) task.output = `Pushed: ${option.name}`
     } catch (error) {
       this.reportTaskFailure(`Failed to push ${option.name}: ${errorMessage(error)}`, error, task)

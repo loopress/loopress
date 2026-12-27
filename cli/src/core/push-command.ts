@@ -171,6 +171,7 @@ export abstract class PushCommand extends LoopressCommand {
   private restorePoint: string | undefined
   // Whether skipUnchanged kept something (to write) and left something out (already on the site), over every call.
   private readonly seen = {changed: false, unchanged: false}
+  private readonly writtenRevisions = new Map<string, string>()
 
   // True when skipUnchanged left out every item: the push wrote nothing, which `lps push` sums up
   // as "Nothing to push".
@@ -377,6 +378,11 @@ export abstract class PushCommand extends LoopressCommand {
     if (!deploymentCollector && !this.dryRun) this.gitBeforePush = gitStateBeforePush(this.siteConfig)
   }
 
+  // What a write answered, for refuseChangedDuringPush() on a second write of the same item.
+  protected noteWritten(id: string, response: unknown): void {
+    if (isRecord(response) && typeof response.revision === 'string') this.writtenRevisions.set(id, response.revision)
+  }
+
   // What the push does to one item, as planned from the states, for a resource whose state doesn't tell a creation from a
   // change (Global Styles).
   protected previewChange(change: PushChange): PushChange {
@@ -436,15 +442,21 @@ export abstract class PushCommand extends LoopressCommand {
   // before any write: what the site holds now is in no rollback snapshot, so overwriting it would
   // lose it. `now` is the item just read for the write, in the form of the state, undefined when the
   // site has none. `--overwrite` skips it, like the outside-change check it extends.
-  protected refuseChangedDuringPush(item: {beforeState: ResourceState | undefined; id: string; label: string; now: unknown; resource: string}): void {
+  protected refuseChangedDuringPush(item: {beforeState: ResourceState | undefined; id: string; label: string; now: unknown; resource: string; revision: string | undefined}): void {
     if (this.overwrite || item.beforeState === undefined) return
-    // Two files for one item: what the site holds now is this push's own write.
-    if (this.activeApply?.written.includes(item.id)) return
-    const before = item.beforeState.get(item.id)
-    // An entry is an object, or absent: anything else is no state to compare with, the revision
-    // precondition alone guards that write.
-    if (before !== undefined && !isRecord(before)) return
-    if (isDeepStrictEqual(item.now, before)) return
+    // Two files for one item: the site must still hold what the first one wrote, known by the
+    // revision its write answered with (none from a plugin that sends no revision).
+    if (this.activeApply?.written.includes(item.id)) {
+      const written = this.writtenRevisions.get(item.id)
+      if (written === undefined || written === item.revision) return
+    } else {
+      const before = item.beforeState.get(item.id)
+      // An entry is an object, or absent: anything else is no state to compare with, the revision
+      // precondition alone guards that write.
+      if (before !== undefined && !isRecord(before)) return
+      if (isDeepStrictEqual(item.now, before)) return
+    }
+
     throw new ChangedDuringPushError(`${item.label} changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only ${item.resource}\`, then push again.`)
   }
 

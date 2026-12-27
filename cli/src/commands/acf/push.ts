@@ -82,7 +82,7 @@ export default class Push extends PushCommand {
       if (!isNotFoundError(error)) throw error
     }
 
-    this.refuseChangedDuringPush({beforeState: this.beforeState, id: `${type}/${key}`, label: `"${key}"`, now, resource: 'acf'})
+    this.refuseChangedDuringPush({beforeState: this.beforeState, id: `${type}/${key}`, label: `"${key}"`, now, resource: 'acf', revision})
     return revision
   }
 
@@ -124,7 +124,7 @@ export default class Push extends PushCommand {
       const expectedRevision = await this.currentRevision(type, key)
       const body: Record<string, unknown> = expectedRevision === undefined ? object : {...object, expectedRevision}
 
-      await this.wp.post(acfEndpoint(type), body)
+      this.noteWritten(`${type}/${key}`, await this.wp.post(acfEndpoint(type), body))
       if (task) task.output = `Pushed: ${key}`
     } catch (error) {
       this.reportTaskFailure(`Failed to push ${key}: ${errorMessage(error)}`, error, task)

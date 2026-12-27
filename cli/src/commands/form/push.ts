@@ -227,6 +227,7 @@ export default class Push extends PushCommand {
       label: `form ${id}`,
       now: canonicalRemoteForm(current),
       resource: 'form',
+      revision: current.revision,
     })
   }
 
