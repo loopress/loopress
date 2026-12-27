@@ -331,7 +331,7 @@ export default class Push extends PushCommand {
     try {
       // No build committed: files may still have been sent, over the ones the site serves.
       if (!this.committed) {
-        if (isDeepStrictEqual(await appsState(this.wp, undefined, true), beforeState)) await this.dropUndoPoint(APP_RESOURCE)
+        if (isDeepStrictEqual(await appsState(this.wp, undefined, new Set(Object.keys(this.pushedBundles))), beforeState)) await this.dropUndoPoint(APP_RESOURCE)
         return
       }
 

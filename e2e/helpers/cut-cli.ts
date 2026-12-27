@@ -3,6 +3,7 @@ import type {AddressInfo} from 'node:net'
 import {spawn} from 'node:child_process'
 import {readFileSync, writeFileSync} from 'node:fs'
 import {createServer, request as httpRequest} from 'node:http'
+import {request as httpsRequest} from 'node:https'
 import {join} from 'node:path'
 
 import {CLI_ENTRY, type WpCredentials} from './environment.js'
@@ -23,13 +24,14 @@ export async function cutCli(
     incoming.on('data', (chunk: Buffer) => chunks.push(chunk))
     incoming.on('end', () => {
       const isWrite = incoming.method !== 'GET' && cut.path.test(incoming.url ?? '')
-      const forwarded = httpRequest(
-        {headers: {...incoming.headers, host: site.host}, hostname: site.hostname, method: incoming.method, path: incoming.url, port: site.port || 80},
+      const forwarded = (site.protocol === 'https:' ? httpsRequest : httpRequest)(
+        {headers: {...incoming.headers, host: site.host}, hostname: site.hostname, method: incoming.method, path: incoming.url, port: site.port || undefined},
         (answer) => {
           const body: Buffer[] = []
           answer.on('data', (chunk: Buffer) => body.push(chunk))
           answer.on('end', () => {
-            if (isWrite && ++writes === cut.afterWrite) {
+            // A write the site refused was not applied.
+            if (isWrite && (answer.statusCode ?? 500) < 400 && ++writes === cut.afterWrite) {
               killed = true
               child.kill('SIGKILL')
               return
@@ -51,7 +53,7 @@ export async function cutCli(
   // Same environment name, so the snapshots and the last-seen record are the ones the other runs use.
   const configFile = join(cut.homeDir, '.config', 'loopress', 'config.json')
   const config = readFileSync(configFile, 'utf8')
-  writeFileSync(configFile, config.replaceAll(JSON.stringify(cut.wp.url), JSON.stringify(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)))
+  writeFileSync(configFile, config.replaceAll(JSON.stringify(cut.wp.url), JSON.stringify(`http://127.0.0.1:${(server.address() as AddressInfo).port}${site.pathname.replace(/\/$/, '')}`)))
 
   let printed = ''
   const child = spawn(process.execPath, [CLI_ENTRY, ...args], {

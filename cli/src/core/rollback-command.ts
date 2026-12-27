@@ -20,7 +20,7 @@ import {guardProductionPush} from './guard-production-push.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 import {materializeSnapshot} from './rollback-materialize.js'
 import {planRollback, type RollbackPlan} from './rollback-plan.js'
-import {isUnfinished, unfinishedTarget} from './unfinished-push.js'
+import {asSiteSpells, isUnfinished, unfinishedTarget} from './unfinished-push.js'
 
 const c = ux.colorize
 
@@ -71,8 +71,9 @@ export type RollbackRestore = (context: {current: ResourceState; environment: {t
 type SavedSnapshot = Snapshot & {id: string}
 
 // A finished snapshot as it is, the two states of an unfinished one as the site now tells them.
-function resolveUnfinished(snapshot: SavedSnapshot, current: ResourceState, removes: (id: string) => boolean): SavedSnapshot {
-  if (!isUnfinished(snapshot)) return snapshot
+function resolveUnfinished(saved: SavedSnapshot, current: ResourceState, removes: (id: string) => boolean, matchSite: ResourceStateProvider['matchSite']): SavedSnapshot {
+  if (!isUnfinished(saved)) return saved
+  const snapshot = asSiteSpells(saved, current, matchSite)
   const {afterState, beforeState} = unfinishedTarget(snapshot, current, removes)
   return {...snapshot, afterState: stateToRecord(afterState), beforeState: stateToRecord(beforeState)}
 }
@@ -198,7 +199,7 @@ export function resourceRollbackCommand(
       const force = (flags as {force?: boolean}).force === true
       const removable = options.removable?.(saved)
       const unfinished = saved.unfinished !== undefined
-      const snapshot = resolveUnfinished(saved, currentState, (id) => options.mirror === true || removable?.includes(id) === true)
+      const snapshot = resolveUnfinished(saved, currentState, (id) => options.mirror === true || removable?.includes(id) === true, provider.matchSite)
       // What a rollback cut halfway had read is what it was already told to overwrite.
       const expected = recordToState({...snapshot.afterState, ...resumed?.beforeState})
       const plan = planRollback({

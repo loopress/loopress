@@ -25,7 +25,7 @@ import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {guardProductionPush} from './guard-production-push.js'
 import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, siteOnlyPruned, splitUnchanged, withSiteFingerprints} from './push-plan.js'
-import {expectedAfterCut, isUnfinished, landedWrites} from './unfinished-push.js'
+import {asSiteSpells, expectedAfterCut, isUnfinished, landedWrites} from './unfinished-push.js'
 
 type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
 
@@ -941,7 +941,8 @@ export abstract class PushCommand extends LoopressCommand {
       // No earlier push, from this machine or recorded on the site.
     }
 
-    const baseline = newestBaseline(lastSeen, snapshot, remote)
+    const cut = snapshot && asSiteSpells(snapshot, remote, provider.matchSite)
+    const baseline = newestBaseline(lastSeen, cut, remote, provider.readsTrackedOnly === true)
     if (!baseline) {
       // Never pulled nor pushed from this machine, and no snapshot on the site: its push log tells.
       await this.guardFromPushLog(provider, dir, remote, {prunes, writes})
@@ -965,7 +966,7 @@ export abstract class PushCommand extends LoopressCommand {
     // pull): the site's latest snapshot can lag behind the site (a write that saved none), and a
     // fresh checkout pruning what it never saw is the push's documented mirroring.
     // What an unfinished push of this machine wrote after that is its own.
-    const seen = lastSeen?.state && new Map([...lastSeen.state, ...(snapshot && isUnfinished(snapshot) ? landedWrites(snapshot, remote) : [])])
+    const seen = lastSeen?.state && new Map([...lastSeen.state, ...(cut && isUnfinished(cut) && cut.createdAt >= lastSeen.updatedAt ? landedWrites(cut, remote) : [])])
     const pruned = seen
       ? planPush({baseline: seen, local, overwrite: this.overwrite, prunes, remote, writes: () => false}).refused.ids
       : []
@@ -1052,7 +1053,7 @@ export abstract class PushCommand extends LoopressCommand {
 // neither. The newest observation wins: a push whose last-seen write failed, or that did not
 // finish, leaves a snapshot newer than the record. A push that did not finish never updated the
 // record, so its snapshot wins a tie too.
-function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snapshot: Snapshot | undefined, remote: ResourceState): undefined | {expected: ResourceState; since: string} {
+function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snapshot: Snapshot | undefined, remote: ResourceState, readsTrackedOnly: boolean): undefined | {expected: ResourceState; since: string} {
   const snapshotIsNewer =
     lastSeen && snapshot && (isUnfinished(snapshot) ? snapshot.createdAt >= lastSeen.updatedAt : snapshot.createdAt > lastSeen.updatedAt)
   if (!snapshotIsNewer && lastSeen?.state) {
@@ -1060,7 +1061,19 @@ function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snap
   }
 
   if (!snapshot) return undefined
-  if (isUnfinished(snapshot)) return {expected: expectedAfterCut(snapshot, remote), since: `since the push of ${snapshot.createdAt}, which did not finish`}
+  if (isUnfinished(snapshot)) {
+    const expected = expectedAfterCut(snapshot, remote)
+    // A push that only reads what it tracks (a rollback: what it restores) says nothing about the
+    // other items, so what was recorded of them stands.
+    const {writes} = snapshot.unfinished
+    const recorded = readsTrackedOnly ? lastSeen?.state : undefined
+    for (const [id, value] of recorded ?? []) {
+      if (!Object.hasOwn(snapshot.beforeState, id) && !writes?.includes(id)) expected.set(id, value)
+    }
+
+    return {expected, since: `since the push of ${snapshot.createdAt}, which did not finish`}
+  }
+
   return {expected: recordToState(snapshot.afterState), since: `since the last push (${snapshot.createdAt})`}
 }
 

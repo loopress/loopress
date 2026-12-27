@@ -22,7 +22,7 @@ type Batch = {id: (item: string) => string; items: string[]; plural: string; rem
 type Exposed = {
   applyPush(options: {beforeState: ResourceState | undefined; dir: string; failed: (count: number) => string; provider: ResourceStateProvider}, writes: () => Promise<void>): Promise<void>
   batchMayHaveLanded: boolean
-  captureBeforePushState(provider: ResourceStateProvider, dir: string): Promise<ResourceState | undefined>
+  captureBeforePushState(provider: ResourceStateProvider, dir: string, writes?: (id: string) => boolean, prunes?: (id: string) => boolean): Promise<ResourceState | undefined>
   idsFromElsewhere(resource: string): Promise<boolean>
   partialPush?: {restorePoint: null | string}
   rollbackOf: string | undefined
@@ -348,6 +348,43 @@ describe('the undo point of a push', () => {
     const seen = await readLastSeen(rootDir, 'snippet', 'staging')
     expect(Object.fromEntries(seen?.state ?? [])).toEqual({a: 2, b: 1})
     expect(seen?.keys).toEqual(new Set(['a', 'b']))
+  })
+
+  describe('older or narrower than the last-seen record', () => {
+    const unfinished = async () =>
+      writeSnapshot({
+        afterState: new Map([['a', 1]]),
+        beforeState: new Map([['a', 1]]),
+        environment: 'staging',
+        resource: 'snippet',
+        rootDir,
+        unfinished: {planned: {a: 2}, writes: ['a']},
+      })
+
+    const seen = async (entries: State) => writeLastSeen(rootDir, 'snippet', 'staging', {keys: Object.keys(entries), state: new Map(Object.entries(entries))})
+
+    async function next(local: State, extra: Partial<ResourceStateProvider> = {}, prunes = false): Promise<void> {
+      await make().captureBeforePushState(provider(local, extra), rootDir, () => true, prunes ? () => true : undefined)
+    }
+
+    it('does not let an older cut push excuse a removal the newer record refuses', async () => {
+      await unfinished()
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+      await seen({a: 1, b: 1, c: 1})
+      site.a = 2
+
+      await expect(next({b: 1, c: 1}, {}, true)).rejects.toThrow('outside Loopress')
+    })
+
+    it('keeps what was recorded of the items a cut rollback never read', async () => {
+      await seen({a: 1, b: 1})
+      await unfinished()
+      site = {a: 2, b: 1}
+
+      await expect(next({a: 3, b: 3}, {readsTrackedOnly: true})).resolves.toBeUndefined()
+    })
   })
 
   describe('left by a push that was cut', () => {

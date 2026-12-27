@@ -316,6 +316,24 @@ describe('app rollback', () => {
     })
   })
 
+  it('leaves alone a broken app the push did not touch', async () => {
+    const site: Site = {disk: {}, records: {}}
+    const wp = fakeSite(site)
+    build({'main.js': 'v1'}, 'other')
+    build({'main.js': 'v1'})
+    await push(wp)
+    build({'main.js': 'v2'})
+    await push(wp)
+    site.disk.other = {...site.disk.other, 'main.js': 'edited'}
+
+    const cmd = command(ConcreteRollback, wp)
+    Object.assign(cmd, {yes: true})
+    await cmd.run()
+
+    expect(served(site, 'search')['main.js']).toBe('v1')
+    expect(served(site, 'other')['main.js']).toBe('edited')
+  })
+
   it('keeps the undo point of a push whose commit failed after its upload, none when nothing was sent', async () => {
     const site: Site = {disk: {}, records: {}}
     const wp = fakeSite(site)

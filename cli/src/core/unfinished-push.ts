@@ -1,7 +1,8 @@
 import {isDeepStrictEqual} from 'node:util'
 
-import type {Snapshot, Unfinished} from '../adapters/state/snapshot-store.js'
 import type {ResourceState} from './diff-state.js'
+
+import {recordToState, type Snapshot, stateToRecord, type Unfinished} from '../adapters/state/snapshot-store.js'
 
 // How to read a snapshot whose push did not finish (snapshot-store.ts, `unfinished`): it holds the
 // state before the first write and what the push meant to write, never what landed. Pure: the site's
@@ -11,6 +12,14 @@ type UnfinishedSnapshot = Pick<Snapshot, 'beforeState'> & {unfinished: Unfinishe
 
 export function isUnfinished<T extends Snapshot>(snapshot: T): snapshot is T & {unfinished: Unfinished} {
   return snapshot.unfinished !== undefined
+}
+
+// The snapshot with its planned values spelled as the site reports them (`matchSite`): an option
+// written with autoload "no" reads back as "off".
+export function asSiteSpells<T extends Snapshot>(snapshot: T, current: ResourceState, matchSite: ((local: ResourceState, remote: ResourceState) => ResourceState) | undefined): T {
+  if (!matchSite || !isUnfinished(snapshot)) return snapshot
+  const planned = stateToRecord(matchSite(recordToState(snapshot.unfinished.planned), current))
+  return {...snapshot, unfinished: {...snapshot.unfinished, planned}}
 }
 
 // The items the site holds exactly as the push was writing them: its own writes, not someone else's.

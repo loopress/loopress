@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
-import {expectedAfterCut, isUnfinished, landedWrites, unfinishedTarget} from '../../src/core/unfinished-push.js'
+import {asSiteSpells, expectedAfterCut, isUnfinished, landedWrites, unfinishedTarget} from '../../src/core/unfinished-push.js'
+import {optionStateProvider} from '../../src/resources/option/state.js'
 
 type State = Record<string, unknown>
 const state = (entries: State) => new Map(Object.entries(entries))
@@ -16,6 +17,16 @@ describe('a snapshot whose push did not finish', () => {
     const snapshot = {afterState: {}, beforeState: {}, createdAt: '', environment: 'staging', resource: 'option'}
     expect(isUnfinished(snapshot)).toBe(false)
     expect(isUnfinished({...snapshot, unfinished: {planned: {}}})).toBe(true)
+  })
+
+  it('counts as landed a planned value the site spells another way', () => {
+    const planned = {a: {autoload: 'no', value: 2}}
+    const snapshot = {afterState: {}, beforeState: {}, createdAt: '', environment: 'staging', resource: 'option', unfinished: {planned}}
+    const current = state({a: {autoload: 'off', value: 2}})
+
+    const spelled = asSiteSpells(snapshot, current, optionStateProvider.matchSite)
+
+    expect(record(landedWrites(spelled, current))).toEqual(record(current))
   })
 
   it('counts as landed only what the site holds exactly as planned', () => {
