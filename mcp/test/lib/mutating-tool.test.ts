@@ -239,6 +239,45 @@ describe('runMutatingTool', () => {
     expect(applied).toEqual({error: {message: '1 option failed to push.', name: 'Error'}, partialPush, status: 'error'})
   })
 
+  it('shows the warnings of the dry run, and applies even when they changed since', async () => {
+    queued.push({data: {status: 'dry-run'}, ok: true, warnings: ['Changed since the last push (4 minutes ago).']})
+    const preview = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'])
+    expect(preview).toMatchObject({dryRun: {status: 'dry-run'}, status: 'dryRun', warnings: ['Changed since the last push (4 minutes ago).']})
+
+    queued.push({data: {status: 'dry-run'}, ok: true, warnings: ['Changed since the last push (5 minutes ago).']})
+    queued.push({data: {status: 'success'}, ok: true, warnings: ['No rollback snapshot was saved.']})
+    const applied = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'], preview.confirmation)
+
+    expect(applied).toEqual({environment: 'staging', result: {status: 'success'}, status: 'applied', warnings: ['No rollback snapshot was saved.']})
+  })
+
+  it('says what changed when the preview is stale', async () => {
+    queued.push({data: {changes: []}, ok: true})
+    const preview = await runMutatingTool('option_push', ['option', 'push'])
+    queued.push({data: {changes: ['blogname']}, ok: true, warnings: ['blogname changed on the site.']})
+
+    const result = await runMutatingTool('option_push', ['option', 'push'], preview.confirmation)
+
+    expect(result).toMatchObject({error: {name: 'STALE_PREVIEW'}, warnings: ['blogname changed on the site.']})
+  })
+
+  it('gives the warnings of a failed run, at each step', async () => {
+    const error = {message: '1 option failed to push.', name: 'Error'}
+    const failure: LpsReply = {error, ok: false, warnings: ['Failed to push blogname: refused']}
+    const expected = {error, status: 'error', warnings: ['Failed to push blogname: refused']}
+    const args = ['option', 'push', '--env', 'staging']
+
+    queued.push(failure)
+    expect(await runMutatingTool('option_push', args)).toEqual(expected)
+
+    for (const replies of [[failure], [{data: {}, ok: true} as LpsReply, failure]]) {
+      queued.push({data: {}, ok: true})
+      const {confirmation} = await runMutatingTool('option_push', args)
+      queued.push(...replies)
+      expect(await runMutatingTool('option_push', args, confirmation)).toEqual(expected)
+    }
+  })
+
   it('keeps the copy and says why when what the command wrote could not be copied back', async () => {
     queued.push({data: {status: 'dry-run'}, ok: true})
     const preview = await runMutatingTool('snippet_push', ['snippet', 'push', '--env', 'staging'])

@@ -942,6 +942,26 @@ describe('PushCommand apply', () => {
     expect(cmd.toErrorJson(new Error('boom'))).toMatchObject({error: expect.anything() as unknown, partialPush: {failed: ['a'], restorePoint: null, written: []}})
   })
 
+  it('gives the reason of a failed item in the JSON error, whether it ran in a task list or not', async () => {
+    const cmd = make()
+    vi.spyOn(cmd, 'jsonEnabled').mockReturnValue(true)
+    const batch = (item: string, label?: () => string): PushBatch<string> => ({
+      id: same,
+      items: [item],
+      ...(label && {label}),
+      write: async (_item, task) => cmd.reportTaskFailure(`Failed to push ${item}: the site refused it`, new Error('refused'), task),
+    })
+
+    await cmd.writePlanned(batch('a', () => 'a'))
+    const task = {output: ''}
+    expect(() => cmd.reportTaskFailure('Failed to push b: too large', new Error('too large'), task)).toThrow('too large')
+
+    expect(task.output).toBe('Failed to push b: too large')
+    expect(cmd.toErrorJson(new Error('2 failed.'))).toMatchObject({
+      warnings: expect.arrayContaining(['Failed to push a: the site refused it', 'Failed to push b: too large']) as unknown,
+    })
+  })
+
   it('warns about links to another environment, marked on a dry run', () => {
     const items = [{id: 'about', value: 'https://staging.example.com/x'}]
     for (const dryRun of [false, true]) {

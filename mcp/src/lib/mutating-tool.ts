@@ -16,6 +16,9 @@ export interface MutatingToolResult {
   result?: unknown
   status: 'applied' | 'dryRun' | 'error'
   url?: string
+  // What the CLI warned about, in the dry run, the applied run or the failed one. Never part of the
+  // confirmation's fingerprint.
+  warnings?: string[]
   // Present only when files the command wrote could not be copied back to the project.
   writebackConflicts?: string[]
   writebackError?: string
@@ -48,6 +51,10 @@ function namedEnvironment(args: string[]): string | undefined {
 // environment sees it before confirming.
 function targetOf({environment, url}: {environment: string; url?: string}): Pick<MutatingToolResult, 'environment' | 'url'> {
   return {environment, ...(url !== undefined && {url})}
+}
+
+function warningsOf({warnings}: {warnings?: string[]}): Pick<MutatingToolResult, 'warnings'> {
+  return warnings ? {warnings} : {}
 }
 
 const PRODUCTION_BLOCKED: MutatingToolResult = {
@@ -132,7 +139,7 @@ async function preview(tool: string, args: string[], options?: RunLpsOptions): P
   const dryRun = await runLps([...target.args, '--dry-run'], {...options, cwd: snapshotDir})
   if (!dryRun.ok) {
     removeSnapshot(snapshotDir)
-    return {error: dryRun.error, status: 'error'}
+    return {error: dryRun.error, status: 'error', ...warningsOf(dryRun)}
   }
 
   // The token stores the pinned args, so the confirmed call targets the previewed environment.
@@ -143,6 +150,7 @@ async function preview(tool: string, args: string[], options?: RunLpsOptions): P
     ...targetOf(target),
     dryRun: dryRun.data,
     status: 'dryRun',
+    ...warningsOf(dryRun),
   }
 }
 
@@ -153,7 +161,7 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
   const revalidation = await runLps([...consumed.args, '--dry-run'], {...options, cwd: consumed.snapshotDir})
   if (!revalidation.ok) {
     removeSnapshot(consumed.snapshotDir)
-    return {error: revalidation.error, status: 'error'}
+    return {error: revalidation.error, status: 'error', ...warningsOf(revalidation)}
   }
 
   if (fingerprintPreview(revalidation.data) !== consumed.previewFingerprint) {
@@ -166,6 +174,7 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
         name: 'STALE_PREVIEW',
       },
       status: 'error',
+      ...warningsOf(revalidation),
     }
   }
 
@@ -200,11 +209,12 @@ async function applyConfirmed(tool: string, confirmation: string, options?: RunL
       error: result.error,
       ...(result.partialPush && {partialPush: result.partialPush}),
       status: 'error',
+      ...warningsOf(result),
       ...(await copyBack(consumed.snapshotDir)),
     }
   }
 
-  return {...targetOf(target), result: result.data, status: 'applied', ...(await copyBack(consumed.snapshotDir))}
+  return {...targetOf(target), result: result.data, status: 'applied', ...warningsOf(result), ...(await copyBack(consumed.snapshotDir))}
 }
 
 // The command ran in a throwaway copy: bring back what it wrote (id sidecars, renames, .loopress/).

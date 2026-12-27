@@ -191,6 +191,7 @@ export default class Push extends PushCommand {
       const expectedRevision = await this.currentRevision(slug)
       const result = await this.wp.post<Menu>(MENU_ENDPOINT, {expectedRevision, items, name, slug})
       this.noteWritten(`menu/${slug}`, result)
+      for (const warning of result.warnings) this.collectWarning(`${slug}: ${warning}`)
       if (task) {
         task.output = result.warnings.length > 0 ? `Pushed: ${slug} (warning: ${result.warnings.join('; ')})` : `Pushed: ${slug}`
       }

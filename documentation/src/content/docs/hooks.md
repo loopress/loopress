@@ -153,7 +153,7 @@ public function requireLogin(mixed $result): mixed
 
 #### Push warning
 
-`lps hook push` (and `--dry-run`) warns, naming the file, the method and the hook, when an `#[Action]` or `#[Filter]` is on one of these hooks without `onError: 'throw'`: `user_has_cap`, `map_meta_cap`, `rest_authentication_errors`, `authenticate`, `determine_current_user`. It is only a warning, the push goes ahead. The warnings are also in the `--json` output (`warnings`) and in the MCP `hook_push` result.
+`lps hook push` (and `--dry-run`) warns, naming the file, the method and the hook, when an `#[Action]` or `#[Filter]` is on one of these hooks without `onError: 'throw'`: `user_has_cap`, `map_meta_cap`, `rest_authentication_errors`, `authenticate`, `determine_current_user`. It is only a warning, the push goes ahead. The warnings are also in the `--json` output (`warnings`) and in the MCP `hook_push` answer.
 
 ### Cron scheduling
 

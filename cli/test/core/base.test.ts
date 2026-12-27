@@ -543,3 +543,127 @@ describe('the JSON of a usage error', () => {
     expect(json).toEqual({error: {message: expect.stringContaining('--nope'), name: 'Error', oclif: expect.anything()}})
   })
 })
+
+describe('LoopressCommand warnings under --json', () => {
+  // What `_run()` reads of the config, on top of the shared fake.
+  const config = Object.assign(Object.create(fakeOclifConfig) as typeof fakeOclifConfig, {scopedEnvVarKeys: () => []})
+  type Runnable = {_run(): Promise<unknown>; runStep(commandId: string, argv: string[], label?: string): Promise<unknown>}
+
+  let stdout: string[]
+  let stderr: string[]
+
+  beforeEach(() => {
+    vi.mocked(readLocalConfig).mockResolvedValue({})
+    useActiveEnv(makeEnv('local'))
+    stdout = []
+    stderr = []
+    vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      stderr.push(String(chunk))
+      return true
+    })
+  })
+
+  // Runs `body` as a command, and returns what it printed on stdout.
+  async function run(body: (cmd: LoopressCommand & Runnable) => unknown, argv = ['--json']): Promise<unknown> {
+    class Json extends TestCommand {
+      static override enableJsonFlag = true
+
+      override logJson(json: unknown): void {
+        stdout.push(JSON.stringify(json))
+      }
+
+      override async run(): Promise<void> {
+        return (await body(this as unknown as LoopressCommand & Runnable)) as undefined
+      }
+    }
+    const {exitCode} = process
+    await (new Json(argv, config) as unknown as Runnable)._run().catch(() => {})
+    process.exitCode = exitCode
+    return stdout.length === 0 ? undefined : JSON.parse(stdout.join(''))
+  }
+
+  it('adds what the command warned about to its JSON result, once each', async () => {
+    const json = await run((cmd) => {
+      cmd.warn('No rollback snapshot was saved')
+      cmd.warn(new Error('  No rollback snapshot was saved'))
+      cmd.warn('A file was left out')
+      return {status: 'success'}
+    })
+
+    expect(json).toEqual({status: 'success', warnings: ['No rollback snapshot was saved', 'A file was left out']})
+  })
+
+  it('adds them to the JSON error too', async () => {
+    const json = await run((cmd) => {
+      cmd.warn('A file was left out')
+      cmd.error('1 file failed')
+    })
+
+    expect(json).toMatchObject({error: {message: '1 file failed'}, warnings: ['A file was left out']})
+  })
+
+  it('leaves the key out when nothing was warned about', async () => {
+    expect(await run(() => ({status: 'success'}))).toEqual({status: 'success'})
+  })
+
+  it('keeps the warnings a command already returns, and adds the ones it lacks', async () => {
+    const json = await run((cmd) => {
+      cmd.warn('from the hook')
+      cmd.warn('from the push')
+      return {warnings: ['from the hook']}
+    })
+
+    expect(json).toEqual({warnings: ['from the hook', 'from the push']})
+  })
+
+  it('prints them on stderr, one line each, when the result cannot carry them', async () => {
+    expect(await run((cmd) => {
+      cmd.warn('Skipped:\n  one\n  two')
+      return [{name: 'blogname'}]
+    })).toEqual([{name: 'blogname'}])
+    expect(stderr).toEqual(['Warning: Skipped: one two\n'])
+
+    stdout = []
+    stderr = []
+    const problems = {warnings: [{file: 'a.json', message: 'odd'}]}
+    expect(await run((cmd) => {
+      cmd.warn('left out')
+      return problems
+    })).toEqual(problems)
+    expect(stderr).toEqual(['Warning: left out\n'])
+  })
+
+  it('strips the control characters a site text can hold, but not its line breaks', async () => {
+    const json = await run((cmd) => {
+      cmd.warn('menu "\u{1B}[31mred\u{202E}\u{7}"\nnext line')
+      return {}
+    })
+
+    expect(json).toEqual({warnings: ['menu "red"\nnext line']})
+  })
+
+  it('takes in the warnings of the commands it runs as steps, at any depth', async () => {
+    const step = async (argv: string[], body: (cmd: LoopressCommand & Runnable) => unknown) => {
+      class Step extends TestCommand {
+        override async run(): Promise<void> {
+          await body(this as unknown as LoopressCommand & Runnable)
+        }
+      }
+      return (new Step(argv, config) as unknown as Runnable)._run()
+    }
+
+    const bodies: Record<string, (cmd: LoopressCommand & Runnable) => unknown> = {
+      'acf:push'(cmd) {
+        cmd.warn('group_a was refused')
+        throw new Error('1 failed')
+      },
+      push: async (cmd) => cmd.runStep('acf:push', [], 'ACF'),
+    }
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => step([], bodies[id] ?? (() => {})))
+
+    const json = await run(async (cmd) => cmd.runStep('push', []))
+    vi.mocked(fakeOclifConfig.runCommand).mockReset()
+
+    expect(json).toMatchObject({error: {message: '1 failed'}, warnings: ['ACF: group_a was refused']})
+  })
+})

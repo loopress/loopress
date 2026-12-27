@@ -4,7 +4,6 @@ import pMap from 'p-map'
 import {projectHasChildThemeFiles, resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {LoopressCommand} from '../../core/base.js'
 import {guardProductionPush} from '../../core/guard-production-push.js'
-import {stdoutToStderr} from '../../core/json-delegation.js'
 import {PushCommand} from '../../core/push-command.js'
 import {globalStylesSkipNote} from '../../resources/theme-style/format.js'
 import {errorMessage} from '../../utils/narrow.js'
@@ -73,7 +72,7 @@ export default class Push extends LoopressCommand {
 
       this.log(`\n→ Pushing ${target.label}...`)
       try {
-        const result = await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, argv))
+        const result = await this.runStep(target.commandId, argv, target.label)
         this.log(`✓ ${target.label} pushed`)
         results.push({label: target.label, result, status: 'pushed'})
       } catch (error) {
