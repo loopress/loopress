@@ -1055,7 +1055,7 @@ export abstract class PushCommand extends LoopressCommand {
 function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snapshot: Snapshot | undefined, remote: ResourceState): undefined | {expected: ResourceState; since: string} {
   const snapshotIsNewer =
     lastSeen && snapshot && (isUnfinished(snapshot) ? snapshot.createdAt >= lastSeen.updatedAt : snapshot.createdAt > lastSeen.updatedAt)
-  if (lastSeen?.state && !snapshotIsNewer) {
+  if (!snapshotIsNewer && lastSeen?.state) {
     return {expected: lastSeen.state, since: `since this machine last pulled or pushed (${lastSeen.updatedAt})`}
   }
 
