@@ -1,5 +1,8 @@
 import {z} from 'zod'
 
+import {isRecord} from '../../utils/narrow.js'
+import {describeKeys, unknownKeys} from '../../utils/unknown-keys.js'
+
 export const OPTIONS_ENDPOINT = 'loopress/v1/options'
 
 // `refs` asks WordPress to return the declared post references as paths (see OptionRefs).
@@ -142,8 +145,10 @@ export function snapshotRefs(payload: Record<string, unknown> | undefined): Map<
 
 const REFS_ERROR = '"refs" must map a value path to a post type, e.g. {"purchase_page": "page"}'
 
-// Each check's message is the error thrown for it, the first failing one wins. Loose: unknown
-// keys (`readonly`, future ones) pass through untouched.
+const OPTION_KEYS = ['autoload', 'name', 'readonly', 'refs', 'value']
+
+// Each check's message is the error thrown for it, the first failing one wins. Loose: the keys are
+// checked by parseLocalOption() itself.
 const LOCAL_OPTION = z.looseObject(
   {
     name: z
@@ -161,7 +166,13 @@ const LOCAL_OPTION = z.looseObject(
 )
 
 export function parseLocalOption(raw: string): LocalOption {
-  const result = LOCAL_OPTION.safeParse(JSON.parse(raw))
+  const data: unknown = JSON.parse(raw)
+  // Before the shape: a misspelled "value" is better named than reported missing. A misspelled
+  // "readonly" would otherwise push an option its author meant to protect.
+  const unknown = isRecord(data) && !Array.isArray(data) ? unknownKeys(data, OPTION_KEYS) : []
+  if (unknown.length > 0) throw new TypeError(`unknown key(s) ${describeKeys(unknown, OPTION_KEYS)}`)
+
+  const result = LOCAL_OPTION.safeParse(data)
   if (!result.success) throw new TypeError(result.error.issues[0]?.message)
 
   return result.data
