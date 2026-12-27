@@ -432,6 +432,22 @@ export abstract class PushCommand extends LoopressCommand {
     await this.reportPushToSite()
   }
 
+  // Refuses to write an item that changed on the site since this push read it (`beforeState`),
+  // before any write: what the site holds now is in no rollback snapshot, so overwriting it would
+  // lose it. `now` is the item just read for the write, in the form of the state, undefined when the
+  // site has none. `--overwrite` skips it, like the outside-change check it extends.
+  protected refuseChangedDuringPush(item: {beforeState: ResourceState | undefined; id: string; label: string; now: unknown; resource: string}): void {
+    if (this.overwrite || item.beforeState === undefined) return
+    // Two files for one item: what the site holds now is this push's own write.
+    if (this.activeApply?.written.includes(item.id)) return
+    const before = item.beforeState.get(item.id)
+    // An entry is an object, or absent: anything else is no state to compare with, the revision
+    // precondition alone guards that write.
+    if (before !== undefined && !isRecord(before)) return
+    if (isDeepStrictEqual(item.now, before)) return
+    throw new ChangedDuringPushError(`${item.label} changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only ${item.resource}\`, then push again.`)
+  }
+
   // A refusal only a step of the apply can find (a same-slug page the site says Loopress did not
   // create, declined at the prompt): the items count as failed, not as writes that stopped partway.
   protected refuseInApply(ids: string[]): void {

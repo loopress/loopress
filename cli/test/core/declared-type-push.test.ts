@@ -109,6 +109,47 @@ describe('push', () => {
     expect(outputsOf(0)).toEqual(['Failed to push book: reserved name'])
   })
 
+  describe('an item edited on the site while the push runs', () => {
+    // The site edits `movie` while it answers the write of `book`.
+    function pushTwo(overwrite: boolean, edited: boolean) {
+      write('book.json', '{"label": "Books"}')
+      write('movie.json', '{"label": "Movies"}')
+      remote = ['book', 'movie'].map((slug) => ({args: {label: 'before'}, revision: 'r1', slug}))
+      post = vi.fn(async (path: string, body: {args: Record<string, unknown>; slug: string}) => {
+        if (path !== CPT_SPEC.endpoint) return {}
+        remote = remote.map((item) => {
+          if (item.slug === body.slug) return {...item, args: body.args, revision: 'r2'}
+          return edited && body.slug === 'book' ? {...item, args: {label: 'edited'}, revision: 'r3'} : item
+        })
+        return {}
+      })
+      // No last-seen state on this machine: the outside-change check before the push has its own tests.
+      const internals: Record<string, unknown> = {async guardOutsideEdits() {/* tested on its own */}, overwrite}
+      return makePush(CPT_SPEC, internals)
+    }
+
+    const labels = () => Object.fromEntries(remote.map(({args, slug}) => [slug, args.label]))
+
+    it('is not written, the push fails and names it, the other one is written', async () => {
+      await expect(pushTwo(false, true).cmd.run()).rejects.toThrow('1 post type failed to push.')
+
+      expect(labels()).toEqual({book: 'Books', movie: 'edited'})
+      expect(outputsOf(0).join('\n')).toContain('post type "movie" changed on https://acme.com while this push ran')
+    })
+
+    it('is overwritten with --overwrite', async () => {
+      await pushTwo(true, true).cmd.run()
+
+      expect(labels()).toEqual({book: 'Books', movie: 'Movies'})
+    })
+
+    it('does not refuse a push nobody edited anything during', async () => {
+      await pushTwo(false, false).cmd.run()
+
+      expect(labels()).toEqual({book: 'Books', movie: 'Movies'})
+    })
+  })
+
   it('names on each task what a dry run would push when it could not compare', async () => {
     write('book.json', '{}')
     const task = {output: ''}

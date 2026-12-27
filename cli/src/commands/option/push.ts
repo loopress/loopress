@@ -1,16 +1,15 @@
 import {Args} from '@oclif/core'
-import {isDeepStrictEqual} from 'node:util'
 
 import type {ResourceState} from '../../core/diff-state.js'
 
 import {loadFiles} from '../../adapters/files/load-files.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
-import {ChangedDuringPushError, type PushChange, PushCommand} from '../../core/push-command.js'
+import {type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {type LocalOption, optionEndpoint, parseLocalOption, partitionByReadonly, type RemoteOption} from '../../resources/option/format.js'
-import {errorMessage, isRecord} from '../../utils/narrow.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type PushResult = {
@@ -118,7 +117,13 @@ export default class Push extends PushCommand {
       // options), so the value is first compared with the state the push checked and saved for
       // rollback: an edit no snapshot holds is never overwritten.
       const current = await this.currentOption(option)
-      this.refuseChangedDuringPush(option.name, current)
+      this.refuseChangedDuringPush({
+        beforeState: this.beforeState,
+        id: option.name,
+        label: `"${option.name}"`,
+        now: current === undefined ? undefined : {autoload: current.autoload, value: current.value},
+        resource: 'option',
+      })
       const expectedRevision = current?.revision
       const body: Record<string, unknown> = {autoload: option.autoload, value: option.value}
       if (option.refs) body.refs = option.refs
@@ -129,19 +134,5 @@ export default class Push extends PushCommand {
     } catch (error) {
       this.reportTaskFailure(`Failed to push ${option.name}: ${errorMessage(error)}`, error, task)
     }
-  }
-
-  // Refuses to write an option that changed on the site since this push read it, before any
-  // write: what the site holds now is in no rollback snapshot, so overwriting it would lose it.
-  // `--overwrite` skips it, like the outside-change check it extends.
-  private refuseChangedDuringPush(name: string, current: RemoteOption | undefined): void {
-    if (this.overwrite || this.beforeState === undefined) return
-    const before = this.beforeState.get(name)
-    // An entry is `{autoload, value}`, or absent: anything else is no state to compare with, the
-    // revision precondition alone guards that write.
-    if (before !== undefined && !isRecord(before)) return
-    const now = current === undefined ? undefined : {autoload: current.autoload, value: current.value}
-    if (isDeepStrictEqual(now, before)) return
-    throw new ChangedDuringPushError(`"${name}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only option\`, then push again.`)
   }
 }

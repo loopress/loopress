@@ -14,6 +14,8 @@ class AppStoreTest extends BrainMonkeyTestCase
     private array $option = [];
     /** @var list<bool> autoload flag of each write */
     private array $autoload = [];
+    /** @var array<string, mixed>|null the option as this request loaded it, null when not loaded */
+    private ?array $cached = null;
 
     protected function setUp(): void
     {
@@ -66,5 +68,26 @@ class AppStoreTest extends BrainMonkeyTestCase
 
         $this->assertSame(['cart' => ['buildId' => 'b2']], $store->all());
         $this->assertSame([false, false, false], $this->autoload);
+    }
+
+    // Another request committed its app after this one loaded the option.
+    public function test_a_write_after_refresh_keeps_a_record_another_request_saved_meanwhile(): void
+    {
+        Functions\when('get_option')->alias(fn(): array => $this->cached ??= $this->option);
+        Functions\when('wp_cache_delete')->alias(function (string $key): bool {
+            if ($key === 'loopress_apps') {
+                $this->cached = null;
+            }
+
+            return true;
+        });
+
+        $store = new AppStore();
+        $this->assertNull($store->get('cart'));
+        $this->option = ['cart' => ['buildId' => 'b2']];
+        $store->refresh();
+        $store->put('search', ['buildId' => 'a1']);
+
+        $this->assertSame(['cart' => ['buildId' => 'b2'], 'search' => ['buildId' => 'a1']], $this->option);
     }
 }

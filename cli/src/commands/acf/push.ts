@@ -2,6 +2,8 @@ import {Args, Flags} from '@oclif/core'
 import {join} from 'node:path'
 import pMap from 'p-map'
 
+import type {ResourceState} from '../../core/diff-state.js'
+
 import {loadFiles} from '../../adapters/files/load-files.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
@@ -9,6 +11,7 @@ import {type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {ACF} from '../../resources/acf/descriptor.js'
 import {ACF_OBJECT_TYPES, acfEndpoint, acfFieldChanges, acfObjectEndpoint, type AcfObjectType, getAcfKey} from '../../resources/acf/format.js'
+import {canonicalAcf} from '../../resources/acf/state.js'
 import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
@@ -32,6 +35,9 @@ export default class Push extends PushCommand {
     type: Flags.option({description: 'Limit to specific ACF object types', multiple: true, options: ACF_OBJECT_TYPES})(),
   }
 
+  // The site's ACF objects as this push read them, checked (outside edits) and saved for rollback.
+  private beforeState: ResourceState | undefined
+
   async run(): Promise<AcfPushResult> {
     const {args, flags} = await this.parse(Push)
     const {url} = this.siteConfig
@@ -44,6 +50,7 @@ export default class Push extends PushCommand {
     const provider = getResourceStateProvider('acf')
     // `--type` leaves the other types untouched: only the pushed ones count as overwritten.
     const beforeState = await this.captureBeforePushState(provider, path, (id) => types.some((type) => id.startsWith(`${type}/`)))
+    this.beforeState = beforeState
 
     await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'ACF object')} failed to push.`, leftOutFiles: true, provider}, async () => {
       await pMap(types, (type) => this.pushType(type, path), {concurrency: 1})
@@ -62,14 +69,21 @@ export default class Push extends PushCommand {
     return {path, status: 'success', types}
   }
 
+  // The object's current revision, once it is checked to be the object this push read when it started.
   private async currentRevision(type: AcfObjectType, key: string): Promise<string | undefined> {
+    let now: unknown
+    let revision: string | undefined
     try {
-      const current = await this.wp.get<{revision?: string}>(acfObjectEndpoint(type, key))
-      return current.revision
+      // The revision is push bookkeeping, not part of the state.
+      const {revision: read, ...object} = await this.wp.get<Record<string, unknown> & {revision?: string}>(acfObjectEndpoint(type, key))
+      now = canonicalAcf(object)
+      revision = read
     } catch (error) {
-      if (isNotFoundError(error)) return undefined
-      throw error
+      if (!isNotFoundError(error)) throw error
     }
+
+    this.refuseChangedDuringPush({beforeState: this.beforeState, id: `${type}/${key}`, label: `"${key}"`, now, resource: 'acf'})
+    return revision
   }
 
   private async loadObjects(dir: string): Promise<Array<Record<string, unknown>>> {
@@ -105,6 +119,8 @@ export default class Push extends PushCommand {
       // object in between, instead of this push silently overwriting it (#234). No revision to
       // condition on for an object that doesn't exist remotely yet (a first push, an upsert
       // create): falls back to today's unconditional write, same as before this existed.
+      // That read alone would take in an edit made since this push started, so the object is first
+      // compared with the state the push checked and saved for rollback.
       const expectedRevision = await this.currentRevision(type, key)
       const body: Record<string, unknown> = expectedRevision === undefined ? object : {...object, expectedRevision}
 

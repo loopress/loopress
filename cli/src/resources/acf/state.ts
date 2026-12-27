@@ -12,6 +12,11 @@ import {ACF_OBJECT_TYPES, acfEndpoint, acfNormalizeEndpoint, type AcfObjectType,
 // ACF's export JSON carries `modified` (a unix timestamp bumped on every save in wp-admin).
 export const ACF_VOLATILE_KEYS = ['modified'] as const
 
+// An object as the state holds it, for both sides of a comparison.
+export function canonicalAcf(object: Record<string, unknown>): unknown {
+  return withDefaultBindings(omit(object, ACF_VOLATILE_KEYS))
+}
+
 // ACF's export JSON is large, deeply nested, and versioned by ACF itself; `key` is the stable
 // identity and the whole object (minus the `modified` timestamp) is compared. Ids are
 // namespaced by object type (`field-groups/group_x`) since keys are only unique within a type.
@@ -43,7 +48,7 @@ export const acfStateProvider: ResourceStateProvider = {
       const objects = wp && files.length > 0 ? await normalizeAcf(wp, type, files) : files
       for (const object of objects) {
         const key = getAcfKey(object)
-        if (key !== null) state.set(`${type}/${key}`, withDefaultBindings(omit(object, ACF_VOLATILE_KEYS)))
+        if (key !== null) state.set(`${type}/${key}`, canonicalAcf(object))
       }
     }, {concurrency: 1})
 
@@ -55,7 +60,7 @@ export const acfStateProvider: ResourceStateProvider = {
     for (const {objects, type} of lists) {
       for (const object of objects) {
         const key = getAcfKey(object)
-        if (key !== null) state.set(`${type}/${key}`, withDefaultBindings(omit(object, ACF_VOLATILE_KEYS)))
+        if (key !== null) state.set(`${type}/${key}`, canonicalAcf(object))
       }
     }
 

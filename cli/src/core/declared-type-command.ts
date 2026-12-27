@@ -1,5 +1,6 @@
 import {Args} from '@oclif/core'
 
+import type {ResourceState} from './diff-state.js'
 import type {CommandClass} from './php-files-command.js'
 
 import {loadFiles} from '../adapters/files/load-files.js'
@@ -61,6 +62,9 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
     static override examples = [`$ lps ${spec.cliName} push`]
     static override flags = {...PushCommand.dryRunFlag, ...PushCommand.yesFlag}
 
+    // The site's items as this push read them, checked (outside edits) and saved for rollback.
+    private beforeState: ResourceState | undefined
+
     async run(): Promise<PushResult> {
       const {args} = await this.parse(DeclaredPush)
       const path = resolveResourceDir(spec.dirKind, this.localConfig, args.path)
@@ -69,6 +73,7 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
 
       const provider = getResourceStateProvider(spec.cliName)
       const beforeState = await this.captureBeforePushState(provider, path)
+      this.beforeState = beforeState
 
       const items = await loadFiles<LocalItem>(path, {
         extension: fileExtension(spec),
@@ -106,13 +111,17 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       return {...withBrokenUrls(brokenUrls), path, pushed, status: 'success'}
     }
 
+    // The item's current revision, once it is checked to be the item this push read when it started.
     private async currentRevision(slug: string): Promise<string | undefined> {
+      let current: RemoteDeclaredType | undefined
       try {
-        return (await this.wp.get<RemoteDeclaredType>(itemEndpoint(spec, slug))).revision
+        current = await this.wp.get<RemoteDeclaredType>(itemEndpoint(spec, slug))
       } catch (error) {
-        if (isNotFoundError(error)) return undefined
-        throw error
+        if (!isNotFoundError(error)) throw error
       }
+
+      this.refuseChangedDuringPush({beforeState: this.beforeState, id: slug, label: `${spec.noun} "${slug}"`, now: current?.args, resource: spec.cliName})
+      return current?.revision
     }
 
     // Only post types and taxonomies have URLs of their own, and only with pretty permalinks. The
@@ -140,7 +149,8 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
 
       try {
         // Conditional write (#234), same as `menu push`: WordPress refuses it (412) if the item
-        // changed since this read. Slug, reserved names and code arguments are checked there.
+        // changed since this read, itself compared with the state read when the push started. Slug,
+        // reserved names and code arguments are checked there.
         // Undefined for a new item, which JSON leaves out.
         const expectedRevision = await this.currentRevision(slug)
         await this.wp.post(spec.endpoint, {args, expectedRevision, slug})

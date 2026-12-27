@@ -42,6 +42,10 @@ final class AppsController
     // follow-up. Filterable so a host with headroom can raise it.
     private const DEFAULT_MAX_ASSET_BYTES = 8 * 1024 * 1024;
 
+    // Committing or deleting one app is hashing and a few file writes; a lock held longer than this
+    // means something is stuck, better a clear 503 than a request hanging (see PagesController).
+    private const int LOCK_TIMEOUT_SECONDS = 10;
+
     private const string NAME_ROUTE_PARAM = '(?P<name>[a-z0-9][a-z0-9-]*)';
 
     private const string APP_ROUTE = '/apps/' . self::NAME_ROUTE_PARAM;
@@ -243,7 +247,36 @@ final class AppsController
             return new WP_REST_Response(['error' => 'Invalid app name'], 400);
         }
 
-        return $this->mapServiceExceptions(fn(): WP_REST_Response => $this->commitManifest($name, $request->get_json_params()));
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => $this->locked(
+            fn(): WP_REST_Response => $this->commitManifest($name, $request->get_json_params()),
+        ));
+    }
+
+    /**
+     * Every app's record lives in one option, read then written back whole: two deployments
+     * finishing together (two CI jobs on one site) would each drop the other's record. MySQL
+     * named lock scoped by table prefix, released by MySQL if the request dies, like
+     * PushesController. Taken before anything is written, so a 503 leaves the site untouched.
+     *
+     * @param callable(): WP_REST_Response $work
+     */
+    private function locked(callable $work): WP_REST_Response
+    {
+        /** @var \wpdb $wpdb */
+        global $wpdb;
+
+        $lock = $wpdb->prefix . 'loopress_apps_write';
+        if ((string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock, self::LOCK_TIMEOUT_SECONDS)) !== '1') {
+            return new WP_REST_Response(['error' => 'Another app is still being deployed on this site. Try again in a moment.'], 503);
+        }
+
+        try {
+            $this->store->refresh();
+
+            return $work();
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
     }
 
     private function commitManifest(string $name, mixed $body): WP_REST_Response
@@ -344,7 +377,7 @@ final class AppsController
     {
         $name = Narrow::string($request->get_param('name'));
 
-        return $this->mapServiceExceptions(function () use ($name): WP_REST_Response {
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => $this->locked(function () use ($name): WP_REST_Response {
             if (!$this->directory->hasApp($name) && $this->store->get($name) === null) {
                 throw new NotFoundException("Unknown app \"{$name}\"");
             }
@@ -353,7 +386,7 @@ final class AppsController
             $this->store->forget($name);
 
             return new WP_REST_Response(['name' => $name, 'deleted' => true], 200);
-        });
+        }));
     }
 
     /**

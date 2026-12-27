@@ -111,7 +111,7 @@ The shortcode exposes a small config object on the page, named `loopressApp_<nam
 
 ## Behavior
 
-Pushing never removes another app on the site, and a build that fails to upload or commit leaves the previous build serving.
+Pushing never removes another app on the site, and a build that fails to upload or commit leaves the previous build serving. Two apps deployed at the same moment take turns: the second commit waits up to 10 seconds, then fails and asks to try again.
 
 ### Constraints
 

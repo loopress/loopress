@@ -1,14 +1,13 @@
 import {Args} from '@oclif/core'
 import {readFile} from 'node:fs/promises'
 import {extname, join} from 'node:path'
-import {isDeepStrictEqual} from 'node:util'
 
 import type {ResourceState} from '../../core/diff-state.js'
 
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
-import {ChangedDuringPushError, type PushChange, PushCommand} from '../../core/push-command.js'
+import {type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {getMenuSlug, type Menu, MENU_ENDPOINT, MENU_LOCATIONS, MENU_LOCATIONS_ENDPOINT, menuEndpoint, menuFileProblem, type MenuLocations} from '../../resources/menu/format.js'
 import {canonicalMenu} from '../../resources/menu/state.js'
@@ -83,7 +82,13 @@ export default class Push extends PushCommand {
       if (!isNotFoundError(error)) throw error
     }
 
-    this.refuseChangedDuringPush(slug, current)
+    this.refuseChangedDuringPush({
+      beforeState: this.beforeState,
+      id: `menu/${slug}`,
+      label: `menu "${slug}"`,
+      now: current === undefined ? undefined : canonicalMenu(current),
+      resource: 'menu',
+    })
     return current?.revision
   }
 
@@ -209,19 +214,5 @@ export default class Push extends PushCommand {
       plural: 'menus',
       write: async (file, task) => this.pushMenuFile(join(basePath, file), task),
     })
-  }
-
-  // Refuses to write a menu that changed on the site since this push read it, before any write:
-  // what the site holds now is in no rollback snapshot, so overwriting it would lose it.
-  // `--overwrite` skips it, like the outside-change check it extends.
-  private refuseChangedDuringPush(slug: string, current: Menu | undefined): void {
-    if (this.overwrite || this.beforeState === undefined) return
-    const before = this.beforeState.get(`menu/${slug}`)
-    // An entry is a menu object, or absent: anything else is no state to compare with, the
-    // revision precondition alone guards that write.
-    if (before !== undefined && !isRecord(before)) return
-    const now = current === undefined ? undefined : canonicalMenu(current)
-    if (isDeepStrictEqual(now, before)) return
-    throw new ChangedDuringPushError(`menu "${slug}" changed on ${this.siteConfig.url} while this push ran, so it was not written. Review with \`lps diff --only menu\`, then push again.`)
   }
 }

@@ -56,6 +56,7 @@ Arguments WordPress uses as arrays must be arrays: `capabilities`, `labels`, `ta
 
 - **Only what Loopress manages is pulled.** Post types from WordPress, ACF, CPT UI, a theme or a plugin are never written to `cpt/`. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site).
 - **Push never deletes a post type**, and never touches posts. `lps cpt rm` only stops registering it: its posts stay in the database.
+- **A post type edited while the push runs is not overwritten.** Right before writing each post type, the push compares it with the post type it read when it started (the one saved for rollback), and WordPress refuses the write if it changes between that read and the write. A post type edited on the site meanwhile fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
 - **Every push and removal saves a snapshot**, so `lps cpt rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 - **A changed `rewrite.slug` is warned about.** `lps cpt push` prints one `/old-path/ will return 404 after this push` warning per prefix that stops answering (also on `--dry-run`, and as `brokenUrls` in `--json`), then pushes anyway. WordPress does not redirect it: see [Redirects after a rename](/cookbook/site-as-code/redirects-after-a-rename/).
 

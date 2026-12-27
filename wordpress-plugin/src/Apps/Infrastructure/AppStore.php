@@ -9,7 +9,8 @@ use Loopress\Shared\Narrow;
 /**
  * The `loopress_apps` option: the source of truth for what the front end should mount, kept
  * separate from the files on disk so a half-finished `lps app push` (assets uploaded, commit
- * not yet run) never changes what visitors see. `AppsController::commit()` is the only writer.
+ * not yet run) never changes what visitors see. `AppsController` is the only writer,
+ * under a named lock: put() and forget() write the whole option back.
  *
  * Shape, keyed by app name:
  *   [
@@ -40,6 +41,16 @@ class AppStore
         $all = $this->all();
 
         return isset($all[$name]) && is_array($all[$name]) ? Narrow::map($all[$name]) : null;
+    }
+
+    /**
+     * Makes the next read come from the database: another request may have written the option
+     * since this one loaded it. Called once the lock around a write is held.
+     */
+    public function refresh(): void
+    {
+        wp_cache_delete(self::OPTION, 'options');
+        wp_cache_delete('notoptions', 'options');
     }
 
     /** @param array<string, mixed> $record */
