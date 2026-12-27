@@ -82,6 +82,24 @@ test('an option edited on the site while the push runs is not overwritten, the o
   expect(output(push)).toContain(`"${second}" changed on`)
 })
 
+test('--json says why an item failed and what was left out, for a push alone and as a step of lps push', async ({projectDir, runCli}) => {
+  const slug = `e2e${uniqueSlug('')}`.slice(0, 20)
+  writeFile(projectDir, 'cpt', `${slug}.json`, JSON.stringify({public: true, register_meta_box_cb: 'phpinfo'}))
+  writeFile(projectDir, 'cpt', 'broken.json', '{oops')
+
+  const alone = await runCli(['cpt', 'push', '--json'])
+  expect(alone.exitCode, output(alone)).not.toBe(0)
+  const {warnings} = JSON.parse(alone.stdout) as {warnings: string[]}
+  expect(warnings).toContainEqual(expect.stringMatching(new RegExp(`^Failed to push ${slug}: .*register_meta_box_cb`)))
+  expect(warnings).toContainEqual(expect.stringContaining('broken.json'))
+
+  const all = await runCli(['push', '--only', 'cpt', '--json'])
+  expect(all.exitCode, output(all)).not.toBe(0)
+  expect((JSON.parse(all.stdout) as {warnings: string[]}).warnings).toContainEqual(
+    expect.stringMatching(new RegExp(`^post types: Failed to push ${slug}: .*register_meta_box_cb`)),
+  )
+})
+
 test('lps push stops at the first step the site refuses: later steps write nothing, and it says so', async ({projectDir, request, runCli, wp}) => {
   const stamp = uniqueSlug('')
   const option = `e2e_opt_stop_${stamp}`

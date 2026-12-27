@@ -155,6 +155,34 @@ describe('runLps', () => {
     expect(result).toEqual({error: {message: '1 option failed to push.', name: 'Error'}, ok: false, partialPush})
   })
 
+  it('gives the warnings of a success next to its data, not in it', async () => {
+    exits(0, '{"status":"dry-run","warnings":["Post types changed since the last push"]}')
+
+    expect(await runLps(['cpt', 'push'])).toEqual({data: {status: 'dry-run'}, ok: true, warnings: ['Post types changed since the last push']})
+  })
+
+  it('gives the warnings of an error, the reason of each failed item', async () => {
+    exits(2, '{"error":{"message":"1 option failed to push.","name":"Error"},"warnings":["Failed to push blogname: refused"]}')
+
+    expect(await runLps(['option', 'push'])).toEqual({
+      error: {message: '1 option failed to push.', name: 'Error'},
+      ok: false,
+      warnings: ['Failed to push blogname: refused'],
+    })
+  })
+
+  it('reads the warnings of a list from stderr, and nothing else printed there', async () => {
+    exits(0, '[{"name":"a"}]', 'Pulling options\n(node:1) Warning: old API\nWarning: b was not pulled\n')
+
+    expect(await runLps(['option', 'pull'])).toEqual({data: [{name: 'a'}], ok: true, warnings: ['b was not pulled']})
+  })
+
+  it.each(['{"valid":true,"warnings":[]}', '{"valid":true,"warnings":[{"file":"a.php","message":"idle"}]}'])('leaves the warnings of `lps validate` as they are (%s)', async (stdout) => {
+    exits(0, stdout)
+
+    expect(await runLps(['validate'])).toEqual({data: JSON.parse(stdout), ok: true})
+  })
+
   it('returns the payload of a non-zero exit that is not an error envelope (e.g. diff exiting 1 on drift)', async () => {
     exits(1, '{"drift":true,"resources":{}}')
 

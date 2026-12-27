@@ -12,7 +12,6 @@ import {activateTheme, getCapabilities, type SiteCapabilities} from '../../adapt
 import {isLocalEnvironment, WpClient} from '../../adapters/wordpress/wp-client.js'
 import {configManager} from '../../config/project-config.manager.js'
 import {LoopressCommand} from '../../core/base.js'
-import {stdoutToStderr} from '../../core/json-delegation.js'
 import {blockerLines, refusalMessage, siteSteps} from '../../core/push-site-steps.js'
 import {parseInstalledPlugins} from '../../resources/dependencies/plugins.js'
 import {OPTION} from '../../resources/option/descriptor.js'
@@ -149,7 +148,7 @@ export default class Copy extends LoopressCommand {
     }
 
     this.log(`\n→ Pushing the project to ${this.siteConfig.name}...`)
-    await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand('push', ['--env', this.siteConfig.name, '--yes', ...(flags['skip-unsupported'] ? ['--skip-unsupported'] : [])]))
+    await this.runStep('push', ['--env', this.siteConfig.name, '--yes', ...(flags['skip-unsupported'] ? ['--skip-unsupported'] : [])])
     // The push may have activated it already, through the project's activateChildTheme.
     if (pendingChild && (await activateTheme(this.wp, pendingChild)).changed) this.log(`Activated ${pendingChild}, like on ${from}.`)
 

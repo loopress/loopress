@@ -6,7 +6,6 @@ import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {readLastSeen} from '../adapters/state/last-seen.js'
 import {LoopressCommand} from '../core/base.js'
 import {guardProductionPush} from '../core/guard-production-push.js'
-import {stdoutToStderr} from '../core/json-delegation.js'
 import {PruneRefusedError} from '../core/php-files-command.js'
 import {gitStateBeforePush, postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../core/push-command.js'
 import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps, type Skip, unsupportedLine} from '../core/push-site-steps.js'
@@ -76,7 +75,7 @@ export default class Push extends LoopressCommand {
 
       this.log(`\n→ Pushing ${target.label}...`)
       try {
-        const result = await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, argv))
+        const result = await this.runStep(target.commandId, argv, target.label)
         this.log(this.dryRun ? `✓ ${target.label} would push` : `✓ ${target.label} pushed`)
         results.push({label: target.label, result, status: 'pushed'})
       } catch (error) {

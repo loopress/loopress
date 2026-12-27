@@ -75,7 +75,23 @@ export interface PartialPush {
   written: string[]
 }
 
-export type LpsResult<T> = {data: T; ok: true} | {error: LpsError; ok: false; partialPush?: PartialPush}
+// `warnings`: what the CLI warned about, taken out of `data`, on a success and on an error.
+export type LpsResult<T> = {data: T; ok: true; warnings?: string[]} | {error: LpsError; ok: false; partialPush?: PartialPush; warnings?: string[]}
+
+// The `warnings` of a CLI result, apart from it: one can change between two identical dry runs
+// ("last push 5 minutes ago"), and the rest is what the confirmation compares. A list result has
+// no key to hold them, the CLI prints them on stderr, one `Warning: ` line each (cli/src/core/warnings.ts).
+// `lps validate` returns objects under that key: they stay in the data.
+function splitWarnings(parsed: unknown, stderr: string): {data: unknown; warnings: string[]} {
+  if (Array.isArray(parsed)) {
+    return {data: parsed, warnings: stderr.split(/\r?\n/).filter((line) => line.startsWith('Warning: ')).map((line) => line.slice('Warning: '.length))}
+  }
+
+  if (parsed === null || typeof parsed !== 'object' || !('warnings' in parsed)) return {data: parsed, warnings: []}
+  const {warnings, ...data} = parsed
+  if (!Array.isArray(warnings) || warnings.length === 0 || !warnings.every((warning) => typeof warning === 'string')) return {data: parsed, warnings: []}
+  return {data, warnings}
+}
 
 export interface RunLpsOptions {
   // Run `lps` from here instead of the server's own cwd. The mutating handshake points this at a
@@ -123,14 +139,16 @@ export async function runLps<T>(args: string[], options: RunLpsOptions = {}): Pr
   if (timeout.signal.aborted) return timeoutError
 
   try {
-    const parsed = JSON.parse(output.stdout) as {error?: LpsError; partialPush?: PartialPush}
+    const {data, warnings: found} = splitWarnings(JSON.parse(output.stdout), output.stderr)
+    const parsed = data as {error?: LpsError; partialPush?: PartialPush}
+    const warnings = found.length > 0 && {warnings: found}
     if (output.exitCode !== 0 && parsed.error) {
-      return {error: parsed.error, ok: false, ...(parsed.partialPush && {partialPush: parsed.partialPush})}
+      return {error: parsed.error, ok: false, ...(parsed.partialPush && {partialPush: parsed.partialPush}), ...warnings}
     }
 
     // A non-zero exit with a normal payload is a result, not a failure: `lps <resource> diff`
     // exits 1 on drift (a CI gate) and still prints its full report.
-    return {data: parsed as T, ok: true}
+    return {data: data as T, ok: true, ...warnings}
   } catch {
     // stdout wasn't JSON (e.g. the process crashed before oclif's own error handling ran).
     const message = output.stderr.trim() || `lps ${args.join(' ')} exited with code ${output.exitCode} without JSON output.`

@@ -1,7 +1,6 @@
 import pMap from 'p-map'
 
 import {LoopressCommand} from '../../core/base.js'
-import {stdoutToStderr} from '../../core/json-delegation.js'
 import {activeThemeStylesNote} from '../../resources/theme-style/format.js'
 import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
@@ -41,7 +40,7 @@ export default class Pull extends LoopressCommand {
 
       this.log(`\n→ Pulling ${target.label}...`)
       try {
-        await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, argv))
+        await this.runStep(target.commandId, argv, target.label)
         this.log(`✓ ${target.label} pulled`)
         results.push({label: target.label, status: 'pulled'})
       } catch (error) {

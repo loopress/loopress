@@ -499,12 +499,15 @@ export abstract class PushCommand extends LoopressCommand {
 
   // Reports one failed Listr task: status lines go through `task.output` when running inside a
   // Listr renderer (this.warn would race with the repaint), and fall back to `this.warn` when
-  // called without a task (e.g. directly in tests). Rethrowing is what lets Listr mark the task
-  // failed (red cross) instead of completed; `exitOnError: false` on the list still lets sibling
-  // tasks run, and the accumulated `failedCount` drives the command's final "N failed" error.
+  // called without a task (e.g. directly in tests). Both reach the JSON output. Rethrowing is what
+  // lets Listr mark the task failed (red cross) instead of completed; `exitOnError: false` on the
+  // list still lets sibling tasks run, and the accumulated `failedCount` drives the command's final
+  // "N failed" error.
   protected reportTaskFailure(message: string, error: unknown, task?: {output: string}): never {
-    if (task) task.output = message
-    else this.warn(`  ${message}`)
+    if (task) {
+      task.output = message
+      this.collectWarning(message)
+    } else this.warn(`  ${message}`)
 
     this.failedCount++
     throw error

@@ -13,9 +13,11 @@ import {assertLocalTypeMatchesSite, environmentTypeMismatch} from '../adapters/w
 import {assertSiteSupportsResource, autoRotate, ciRefreshHint, resolveEnvironment} from '../adapters/wordpress/site-connection.js'
 import {WpClient} from '../adapters/wordpress/wp-client.js'
 import {errorMessage, isRecord} from '../utils/narrow.js'
+import {stdoutToStderr} from './json-delegation.js'
 import {type DirectoryPullHooks, type DirectoryPullOptions, type FilesPull, type PullApplyContext, pullDirectory, pullFiles, refuseOrGoOn, removeOrphanedFiles} from './pull-apply.js'
 import {commitLastSeen, type PendingSeen} from './pull-baseline.js'
 import {applyRm, type RemoveOptions, removeWithSnapshot, type RmContext} from './rm-apply.js'
+import {addWarnings, cleanWarning, currentWarningSink, warningLine, withWarningSink} from './warnings.js'
 
 const BASE_FLAGS = z.object({
   'dry-run': z.boolean().optional(),
@@ -90,6 +92,9 @@ export abstract class LoopressCommand extends Command {
   protected projectId!: string
   protected siteConfig!: EnvironmentConfig
   protected yes = false
+  // What warn() said, once each: oclif prints none of it under --json (see toSuccessJson).
+  private readonly collectedWarnings = new Set<string>()
+  private readonly parentWarningSink = currentWarningSink()
   // Keys to record as last seen once the pull has written its files (see PendingSeen).
   private readonly pendingSeen: PendingSeen = new Map()
   // The `--env` the command ran with, for the undo line of an `rm`.
@@ -231,6 +236,16 @@ export abstract class LoopressCommand extends Command {
     }
 
     return capabilities
+  }
+
+  // Keeps a warning for the JSON output, without printing it: for a message the terminal already
+  // shows another way (a task's own line).
+  protected collectWarning(message: string): void {
+    if (this.planOnly) return
+    const warning = cleanWarning(message)
+    if (warning === '' || this.collectedWarnings.has(warning)) return
+    this.collectedWarnings.add(warning)
+    this.parentWarningSink?.(warning)
   }
 
   // See core/pull-baseline.ts. The first pass of `lps pull` records nothing.
@@ -382,17 +397,33 @@ export abstract class LoopressCommand extends Command {
     return removeWithSnapshot(this.rmContext, options)
   }
 
+  // Runs another command as a step of this one: under --json its output goes to stderr, and its
+  // warnings join this command's, after `label` when several steps need telling apart.
+  protected async runStep(commandId: string, argv: string[], label?: string): Promise<unknown> {
+    return withWarningSink(
+      (warning) => {
+        this.collectWarning(label === undefined ? warning : `${label}: ${warning}`)
+      },
+      async () => stdoutToStderr(this.jsonEnabled(), async () => this.config.runCommand(commandId, argv)),
+    )
+  }
+
   // oclif copies every property of an error into the JSON. A usage error (a missing argument, an
   // unknown flag) holds its whole parser context there, the command manifest included: over 1 MB.
   protected override toErrorJson(error: unknown): unknown {
     const json: unknown = super.toErrorJson(error)
-    if (!isRecord(json) || !isRecord(json.error) || !('parse' in json.error)) return json
+    if (!isRecord(json) || !isRecord(json.error) || !('parse' in json.error)) return this.withWarnings(json)
     const {message, name, oclif} = json.error
-    return {...json, error: {message, name, oclif}}
+    return this.withWarnings({...json, error: {message, name, oclif}})
+  }
+
+  protected override toSuccessJson(result: unknown): unknown {
+    return this.withWarnings(super.toSuccessJson(result))
   }
 
   override warn(input: Error | string): Error | string {
     if (this.planOnly) return input
+    this.collectWarning(errorMessage(input))
     return super.warn(input)
   }
 
@@ -413,5 +444,12 @@ export abstract class LoopressCommand extends Command {
   private warnOnEnvironmentTypeMismatch({environmentType}: SiteCapabilities): void {
     const mismatch = environmentTypeMismatch(this.siteConfig.name, this.siteConfig.type, environmentType)
     if (mismatch) this.warn(mismatch)
+  }
+
+  // A list result cannot carry a key: its warnings go to stderr, stdout stays the list alone.
+  private withWarnings(json: unknown): unknown {
+    const {json: output, rest} = addWarnings(json, [...this.collectedWarnings])
+    for (const warning of rest) process.stderr.write(warningLine(warning))
+    return output
   }
 }

@@ -17,7 +17,6 @@ import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {indentPatch, type ResourceState, type StateDiff} from './diff-state.js'
 import {guardProductionPush} from './guard-production-push.js'
-import {stdoutToStderr} from './json-delegation.js'
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 import {materializeSnapshot} from './rollback-materialize.js'
 import {planRollback, type RollbackPlan} from './rollback-plan.js'
@@ -260,9 +259,7 @@ export function resourceRollbackCommand(
         // delegating to each resource's push command in commands/push.ts. --overwrite: the drift
         // check above is the same question as the push's outside-edit check, already answered.
         // Its progress goes to stderr under --json: stdout holds only this rollback's JSON.
-        await stdoutToStderr(this.jsonEnabled(), () =>
-          this.config.runCommand(`${command.replaceAll(' ', ':')}:push`, [tmpDir, '--env', this.siteConfig.name, '--yes', '--overwrite']),
-        )
+        await this.runStep(`${command.replaceAll(' ', ':')}:push`, [tmpDir, '--env', this.siteConfig.name, '--yes', '--overwrite'])
       } finally {
         // A cleanup failure here must never hide a real error from the push above: warn about
         // it and let the original error (if any) keep propagating instead of being replaced.

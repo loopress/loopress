@@ -4,7 +4,6 @@ import {serializeLocalConfig} from '../adapters/files/loopress-config.js'
 import {projectUses, resolveResourceDir, type ResourceDirKind} from '../adapters/files/resource-dirs.js'
 import {integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities, siteRuntime} from '../adapters/wordpress/capabilities.js'
 import {LoopressCommand} from '../core/base.js'
-import {stdoutToStderr} from '../core/json-delegation.js'
 import {globalStylesSkipNote} from '../resources/theme-style/format.js'
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -98,7 +97,7 @@ export default class Pull extends LoopressCommand {
 
       this.log(`\n→ Pulling ${target.label}...`)
       try {
-        await stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, this.buildArgv(target)))
+        await this.runStep(target.commandId, this.buildArgv(target), target.label)
         this.log(`✓ ${target.label} pulled`)
         results.push({label: target.label, status: 'pulled'})
       } catch (error) {
@@ -202,7 +201,7 @@ export default class Pull extends LoopressCommand {
       await pMap(PULL_TARGETS, async (target) => {
         if (missingFor(target, capabilities) !== undefined) return
         if (target.commandId === 'theme:style:pull' && (await this.globalStylesSkipNote()) !== undefined) return
-        await check(target.label, async () => stdoutToStderr(this.jsonEnabled(), () => this.config.runCommand(target.commandId, this.buildArgv(target))))
+        await check(target.label, async () => this.runStep(target.commandId, this.buildArgv(target), target.label))
       }, {concurrency: 1})
     })
     // A target's refusal set it: this run decides its own.

@@ -12,6 +12,19 @@ describe('unwrap', () => {
   })
 })
 
+describe('unwrap with warnings', () => {
+  const warnings = ['a.json was left out']
+
+  it('puts them back next to the fields of a result, or of an error', () => {
+    expect(unwrap({data: {pulled: ['b']}, ok: true, warnings})).toEqual({pulled: ['b'], warnings})
+    expect(unwrap({error: {message: 'boom', name: 'Error'}, ok: false, warnings})).toEqual({error: {message: 'boom', name: 'Error'}, warnings})
+  })
+
+  it('wraps a list, which has no key for them', () => {
+    expect(unwrap({data: [1, 2], ok: true, warnings})).toEqual({result: [1, 2], warnings})
+  })
+})
+
 describe('toCallToolResult', () => {
   it('marks the result as an error when the payload carries an error field', () => {
     const result = toCallToolResult({error: {message: 'boom', name: 'Error'}})

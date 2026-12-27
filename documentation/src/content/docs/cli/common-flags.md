@@ -17,6 +17,21 @@ These flags work the same way on every command that accepts them. Resource pages
 | `--overwrite` | Push even over changes made on the site outside Loopress since your last push, see [changes made outside Loopress](/concepts/#changes-made-outside-loopress). Not implied by `--yes`. |
 | `--json` | Print a structured result instead of formatted text, for scripts and the [MCP server](/cli/mcp/). |
 
+### Warnings in the JSON output
+
+With `--json`, the warnings a command prints in the terminal are in a `warnings` array, next to the fields of the result or next to `error`. It also holds the reason each item failed, which `error` only counts. The key is left out when there is nothing to warn about.
+
+```json
+{
+  "error": { "message": "1 post type failed to push.", "name": "Error" },
+  "warnings": ["Failed to push event: Request failed (422) on https://staging.example.com/wp-json/loopress/v1/post-types: ..."]
+}
+```
+
+- `lps push`, `lps pull`, `lps theme push` and `lps theme pull` put the name of the step first: `post types: Failed to push event: ...`.
+- A command whose result is a list (such as `lps option pull` or `lps page list`) keeps printing that list alone on stdout. Its warnings go to stderr, one `Warning: ...` line each.
+- `lps validate` keeps its own `warnings`, a list of `{file, message}`.
+
 ## Dry runs
 
 Most commands accept `--dry-run` (`-d`), which shows what would happen without changing a site. `lps app push --dry-run` still runs the app's build script and can change its local build output (`dist/`): add `--no-build` to preview without building.

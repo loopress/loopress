@@ -68,7 +68,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `route_list` | No | `env?` | List REST route files currently on WordPress (flags each route `public`) |
 | `route_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one REST route file from WordPress |
 | `route_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore REST route files to the snapshot saved automatically before an earlier `route_push` (`list` shows what's available) |
-| `hook_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local hook files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them). The result carries `warnings` for a restricting hook (`user_has_cap`, ...) declared without `onError: 'throw'` |
+| `hook_push` | Yes | `env?`, `path?`, `noPrune?`, `overwrite?`, `confirmation?` | Push local hook files to WordPress (also deletes server-side files not present locally, `noPrune` keeps them). The answer carries `warnings` for a restricting hook (`user_has_cap`, ...) declared without `onError: 'throw'` |
 | `hook_pull` | No | `env?`, `overwrite?`, `path?` | Pull hook files from WordPress |
 | `hook_list` | No | `env?` | List hook files (WordPress actions, filters, and cron jobs) currently on WordPress |
 | `hook_rm` | Yes | `env?`, `slug`, `confirmation?` | Remove one hook file (action, filter, cron) from WordPress |
@@ -199,7 +199,8 @@ Every mutating tool (anything that reaches a real WordPress site) requires two c
    single-use `confirmation` (UUID, expires after 5 minutes, capped at 100 pending confirmations
    process-wide). Most push dry runs list each item they write under `changes`, as created,
    changed or unchanged against the site (not the plugin, theme version and composer
-   pushes, whose dry runs have their own shape). The answer also names the `environment` and its `url`.
+   pushes, whose dry runs have their own shape). The answer also names the `environment` and its `url`, and lists
+   under `warnings` what the CLI warned about (never part of the comparison below).
 2. **Call again with that `confirmation`**: re-runs that same `--dry-run` once more against the
    frozen copy taken at dry run time; if it reports anything different from the original dry run
    (e.g. a rollback's `drift` field has changed because something else touched the environment
@@ -229,7 +230,8 @@ resource push, tracked separately (loopress#234).
 
 ## Errors
 
-Tool results set `isError: true` with a JSON payload `{"error": {"name", "message"}}`. Error names:
+Tool results set `isError: true` with a JSON payload `{"error": {"name", "message"}}`, plus `warnings`
+when the CLI gave some (the reason of each failed item, a file left out). Error names:
 
 | Name | Meaning |
 |------|---------|
