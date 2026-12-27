@@ -40,6 +40,10 @@ describe('menu-format', () => {
     ['<b>x</b>y', 'xy'],
     ['<<a>script>x', 'x'],
     ['ab'.repeat(120), 'ab'.repeat(100)],
+    ['a%e2%80%93b', 'a-b'],
+    ['a%c2%a0b', 'a-b'],
+    ['x%e2%80%99y', 'xy'],
+    [`${'a'.repeat(199)}%e6`, 'a'.repeat(199)],
   ])('refuses the slug %j, which WordPress stores as %j', (slug, stored) => {
     expect(menuFileProblem({items: [], slug})).toContain(`write "slug": "${stored}"`)
     expect(menuFileProblem({items: [], slug: stored})).toBeNull()

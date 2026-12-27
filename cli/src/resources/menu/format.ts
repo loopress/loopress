@@ -54,17 +54,25 @@ const MAX_SLUG_LENGTH = 200
 // What remove_accents() turns into letters and Unicode does not decompose.
 const LETTERS: Record<string, string> = {'×': 'x', ß: 's', æ: 'ae', đ: 'd', ð: 'd', ħ: 'h', ı: 'i', ł: 'l', ø: 'o', œ: 'oe', þ: 'th'}
 
-// Repeated until nothing changes: one pass turns "<<a>b>" into "<b>".
+// Removes nested tags too ("<<a>b>" leaves nothing), in one pass over the text.
 function stripTags(text: string): string {
-  let stripped = text
-  let previous: string
-  do {
-    previous = stripped
-    stripped = previous.replaceAll(/<[^<>]*>/gu, '')
-  } while (stripped !== previous)
+  const kept: string[] = []
+  const opened: number[] = []
+  for (const letter of text) {
+    if (letter === '>' && opened.length > 0) {
+      kept.length = opened.pop() ?? 0
+      continue
+    }
 
-  return stripped
+    if (letter === '<') opened.push(kept.length)
+    kept.push(letter)
+  }
+
+  return kept.join('')
 }
+
+// Characters sanitize_title() also replaces or removes when the slug holds them percent-encoded.
+const SPECIAL = /[\u{A0}\u{2013}\u{2014}¡«®°´»¿©\u{2018}-\u{201F}…‹›™]/u
 
 // The slug WordPress stores for a menu created with this one: a copy of its sanitize_title().
 // A letter outside the Latin alphabet is stored percent-encoded, so an encoded slug stays as it is.
@@ -77,11 +85,16 @@ function storedSlug(slug: string): string {
     .normalize('NFC')
     .replaceAll(/[×ßæđðħıłøœþ]/gu, (letter) => LETTERS[letter] ?? '')
     .replaceAll(/&[^&;]+;/gu, '')
+    .replaceAll(/%c2%[ab][\da-f]|%e2%(?:80|84)%[89ab][\da-f]/gu, (octets) => {
+      const letter = decodeURIComponent(octets)
+      return SPECIAL.test(letter) ? letter : octets
+    })
     .replaceAll(/[\s./\u{2013}\u{2014}]+/gu, '-')
     .replaceAll(/[^%\w\u{80}-\u{10FFFF}-]|[¡«®°´»¿©\u{2018}-\u{201F}…‹›™]/gu, '')
 
   let stored = ''
-  for (const letter of letters) {
+  // A percent escape is one unit: cut in two, the suggested slug would be refused again.
+  for (const letter of letters.match(/%[\da-f]{2}|./gsu) ?? []) {
     const encoded = letter > '\u{7F}' ? encodeURIComponent(letter).toLowerCase() : letter
     if (stored.length + encoded.length > MAX_SLUG_LENGTH) break
     stored += encoded

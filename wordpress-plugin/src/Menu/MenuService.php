@@ -674,13 +674,7 @@ class MenuService
                 }
             }
         } catch (\Throwable $error) {
-            foreach ($changed as [$item, $meta]) {
-                $this->restoreItem($item, $meta);
-            }
-
-            foreach ($createdIds as $createdId) {
-                wp_delete_post($createdId, true);
-            }
+            $this->undoItems($changed, $createdIds);
 
             throw $error;
         }
@@ -691,7 +685,7 @@ class MenuService
         foreach ($removed as $item) {
             $deleted = wp_delete_post($item->ID, true);
             if ($deleted === false || $deleted === null) {
-                throw new MenuException(esc_html('Failed to delete a menu item that is no longer in the menu.'));
+                throw new MenuException(esc_html('Failed to delete the original menu item.'));
             }
         }
     }
@@ -823,7 +817,37 @@ class MenuService
         return (int) $written;
     }
 
-    /** @param array<string, list<string>> $meta */
+    // One item that can't be put back must not keep the others from it: the caller rethrows the
+    // error that stopped the push, so a second one is only logged.
+    /**
+     * @param list<array{\WP_Post, array<array-key, list<string>>}> $changed
+     * @param list<int> $createdIds
+     */
+    private function undoItems(array $changed, array $createdIds): void
+    {
+        $undo = [];
+        foreach ($changed as [$item, $meta]) {
+            $undo[$item->ID] = function () use ($item, $meta): void {
+                $this->restoreItem($item, $meta);
+            };
+        }
+
+        foreach ($createdIds as $createdId) {
+            $undo[$createdId] = static function () use ($createdId): void {
+                wp_delete_post($createdId, true);
+            };
+        }
+
+        foreach ($undo as $itemId => $step) {
+            try {
+                $step();
+            } catch (\Throwable $failure) {
+                error_log("Loopress menus: failed to undo menu item {$itemId}: " . $failure->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- the response carries the first error, this one is logged where the site owner looks
+            }
+        }
+    }
+
+    /** @param array<array-key, list<string>> $meta */
     private function restoreItem(\WP_Post $item, array $meta): void
     {
         wp_update_post(wp_slash([
@@ -837,12 +861,14 @@ class MenuService
         $this->restoreMeta($item->ID, $meta);
     }
 
-    /** @return array<string, list<string>> every meta of an item, each key with its values as stored */
+    // Not Narrow::map(): PHP turns a key like "123" into an integer, which it would drop.
+    /** @return array<array-key, list<string>> every meta of an item, each key with its values as stored */
     private function metaOf(int $itemId): array
     {
         $meta = [];
-        foreach (Narrow::map(get_post_meta($itemId)) as $key => $values) {
-            $meta[(string) $key] = array_map(Narrow::string(...), array_values((array) $values));
+        $all  = get_post_meta($itemId);
+        foreach (is_array($all) ? $all : [] as $key => $values) {
+            $meta[$key] = array_map(Narrow::string(...), (array) $values);
         }
 
         return $meta;
@@ -851,21 +877,30 @@ class MenuService
     /**
      * Puts the meta of an item back to `$before`, writing only the keys that differ.
      *
-     * @param array<string, list<string>> $before
+     * @param array<array-key, list<string>> $before
      * @param list<string> $except keys left as they are now
      */
     private function restoreMeta(int $itemId, array $before, array $except = []): void
     {
         $now = array_diff_key($this->metaOf($itemId), array_flip($except));
+        $failed = [];
         foreach (array_keys($before + $now) as $key) {
             if (($before[$key] ?? []) === ($now[$key] ?? [])) {
                 continue;
             }
 
-            delete_metadata('post', max(0, $itemId), wp_slash($key));
+            delete_metadata('post', max(0, $itemId), wp_slash((string) $key));
             foreach ($before[$key] ?? [] as $value) {
-                add_post_meta($itemId, wp_slash($key), wp_slash(maybe_unserialize($value)));
+                if (add_post_meta($itemId, wp_slash((string) $key), wp_slash(maybe_unserialize($value))) === false) {
+                    $failed[$key] = $key;
+                }
             }
+        }
+
+        if ($failed !== []) {
+            throw new MenuException(esc_html(
+                "Failed to restore the data of menu item {$itemId}: " . implode(', ', $failed),
+            ));
         }
     }
 

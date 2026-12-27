@@ -21,7 +21,7 @@ class MenuItemsInPlaceTest extends BrainMonkeyTestCase
     /** @var array<int, WP_Post> */
     private array $posts = [];
 
-    /** @var array<int, array<string, list<string>>> */
+    /** @var array<int, array<array-key, list<string>>> */
     private array $meta = [];
 
     /** @var list<int> the item id of each write, 0 for a created one */
@@ -135,6 +135,54 @@ class MenuItemsInPlaceTest extends BrainMonkeyTestCase
         }
         unset($meta);
         $this->assertEquals(unserialize($before), [$this->posts, $this->meta]);
+    }
+
+    public function test_a_meta_key_made_of_digits_survives_an_update(): void
+    {
+        $this->meta[3]['123'] = ['kept'];
+        // A menu plugin drops its data on the write.
+        Functions\when('wp_update_nav_menu_item')->alias(function (int $menuId, int $itemId, array $args): int|\WP_Error {
+            /** @var array<string, mixed> $args */
+            unset($this->meta[$itemId]['123']);
+
+            return $this->write($menuId, $itemId, $args);
+        });
+
+        $this->push([self::item('Home', '/'), self::item('Offers', '/shop'), self::item('Summer sale', '/shop', [self::item('Shoes', '/shoes')])]);
+
+        $this->assertSame(['kept'], $this->meta[3]['123']);
+    }
+
+    public function test_data_that_cannot_be_put_back_fails_the_push(): void
+    {
+        Functions\when('wp_update_nav_menu_item')->alias(function (int $menuId, int $itemId, array $args): int|\WP_Error {
+            /** @var array<string, mixed> $args */
+            unset($this->meta[$itemId]['icon']);
+
+            return $this->write($menuId, $itemId, $args);
+        });
+        Functions\when('add_post_meta')->justReturn(false);
+
+        $this->expectException(MenuException::class);
+        $this->expectExceptionMessage('Failed to restore the data of menu item 3: icon');
+
+        $this->push([self::item('Home', '/'), self::item('Offers', '/shop'), self::item('Summer sale', '/shop', [self::item('Shoes', '/shoes')])]);
+    }
+
+    public function test_an_item_that_cannot_be_put_back_does_not_stop_the_cleanup(): void
+    {
+        // "Start" is updated, "New" created, then "Sale" fails, and so does every restore.
+        $this->failingWrite = 3;
+        Functions\when('wp_update_post')->alias(static fn(): never => throw new \LogicException('hook'));
+
+        try {
+            $this->push([self::item('Start', '/'), self::item('New', '/new'), self::item('Sale!', '/shop'), self::item('Offers', '/shop')]);
+            $this->fail('Expected a MenuException.');
+        } catch (MenuException $error) {
+            $this->assertSame('Failed to update menu item: boom', $error->getMessage());
+        }
+
+        $this->assertNotContains('New', $this->titles());
     }
 
     /** @param list<array<string, mixed>> $items */
