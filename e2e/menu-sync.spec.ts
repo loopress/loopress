@@ -475,3 +475,107 @@ test('an untouched pull then push keeps the items under a page that is in the tr
   expect((await runCli(['menu', 'pull'])).exitCode).toBe(0)
   for (const id of [parentId, childId]) await request.delete(`${wp.url}/wp-json/wp/v2/pages/${id}?force=true`, {headers})
 })
+
+// A mega menu or an icon plugin keeps its data in the item's own meta, which the file never holds.
+const ICON_HOOK = 'menu-icon'
+
+async function registerIconMeta(projectDir: string, runCli: (args: string[]) => Promise<CliResult>): Promise<void> {
+  const hooksDir = join(projectDir, 'hooks')
+  mkdirSync(hooksDir, {recursive: true})
+  writeFileSync(
+    join(hooksDir, `${ICON_HOOK}.php`),
+    [
+      '<?php',
+      '',
+      'declare(strict_types=1);',
+      '',
+      'use Loopress\\Hooks\\Attribute\\Action;',
+      '',
+      'final class E2eMenuIcon',
+      '{',
+      "    #[Action('init')]",
+      '    public function register(): void',
+      '    {',
+      "        register_post_meta('nav_menu_item', 'e2e_icon', ['show_in_rest' => true, 'single' => true, 'type' => 'string']);",
+      '    }',
+      '',
+      '    // What many menu plugins do: no field in the request, no data kept.',
+      "    #[Action('wp_update_nav_menu_item', acceptedArgs: 2)]",
+      '    public function save(int $menuId, int $itemId): void',
+      '    {',
+      "        if (!defined('REST_REQUEST') || !str_contains((string) ($_SERVER['REQUEST_URI'] ?? ''), 'loopress')) {",
+      '            return;',
+      '        }',
+      "        delete_post_meta($itemId, 'e2e_icon');",
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  )
+  const push = await runCli(['hook', 'push'])
+  expect(push.exitCode, output(push)).toBe(0)
+}
+
+test('a change to one item keeps the ids of the others and the data other plugins attached to them', async ({projectDir, request, runCli, wp}) => {
+  await registerIconMeta(projectDir, runCli)
+  try {
+    const slug = `e2e-keep-${Date.now()}`
+    const headers = {Authorization: authHeader(wp)}
+    const item = (title: string, url: string, children: unknown[] = []) => ({children, classes: [], description: '', object: null, objectSlug: null, target: '', title, type: 'custom', url, xfn: ''})
+    const dir = join(projectDir, 'menus')
+    mkdirSync(dir, {recursive: true})
+    const file = join(dir, `${slug}.json`)
+    // "Offers" and "Sale" link to the same page.
+    writeFileSync(file, menuFile(slug, 'E2E Keep', [item('Home', '/'), item('Offers', '/shop'), item('Sale', '/shop', [item('Shoes', '/shoes')]), item('Old', '/old')]))
+    const first = await runCli(['menu', 'push'])
+    expect(first.exitCode, output(first)).toBe(0)
+
+    type Item = {id: number; menu_order: number; meta: {e2e_icon: string}; parent: number; title: {rendered: string}}
+    const termId = await findMenuTermId(request, wp, slug)
+    const read = async () => {
+      const response = await request.get(`${wp.url}/wp-json/wp/v2/menu-items?menus=${termId}&per_page=100`, {headers})
+      expect(response.ok()).toBe(true)
+      return new Map(((await response.json()) as Item[]).map((entry) => [entry.title.rendered, entry]))
+    }
+
+    const before = await read()
+    expect(before.size).toBe(5)
+    for (const [title, {id}] of before) {
+      const saved = await request.post(`${wp.url}/wp-json/wp/v2/menu-items/${id}`, {data: {meta: {e2e_icon: `icon-${title}`}}, headers})
+      expect(saved.ok(), await saved.text()).toBe(true)
+    }
+
+    // "Home" renamed, "Sale" moved before "Offers", "Old" removed, "New" added.
+    writeFileSync(file, menuFile(slug, 'E2E Keep', [item('Start', '/'), item('New', '/new'), item('Sale', '/shop', [item('Shoes', '/shoes')]), item('Offers', '/shop')]))
+    const second = await runCli(['menu', 'push'])
+    expect(second.exitCode, output(second)).toBe(0)
+
+    const after = await read()
+    expect(new Set(after.keys())).toEqual(new Set(['New', 'Offers', 'Sale', 'Shoes', 'Start']))
+    for (const [title, was] of [['Offers', 'Offers'], ['Sale', 'Sale'], ['Shoes', 'Shoes'], ['Start', 'Home']]) {
+      expect(after.get(title), title).toMatchObject({id: before.get(was)!.id, meta: {e2e_icon: `icon-${was}`}})
+    }
+
+    expect(after.get('New')?.meta.e2e_icon).toBe('')
+    expect(after.get('Shoes')?.parent).toBe(after.get('Sale')?.id)
+    const diff = await runCli(['menu', 'diff'])
+    expect(diff.stdout).not.toContain(slug)
+  } finally {
+    await runCli(['hook', 'rm', ICON_HOOK, '--yes'])
+  }
+})
+
+test('a slug WordPress would rewrite is refused by validate and push, naming the right one', async ({projectDir, runCli}) => {
+  const slug = `Up-Case-${Date.now()}`
+  const dir = join(projectDir, 'menus')
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(join(dir, 'up-case.json'), menuFile(slug, 'E2E Up Case', []))
+
+  for (const command of [['validate'], ['menu', 'push']]) {
+    const result = await runCli(command)
+    expect(result.exitCode, output(result)).not.toBe(0)
+    expect(unwrap(output(result))).toContain(`"${slug.toLowerCase()}"`)
+  }
+
+  expect((await runCli(['menu', 'list'])).stdout).not.toContain(slug.toLowerCase())
+})

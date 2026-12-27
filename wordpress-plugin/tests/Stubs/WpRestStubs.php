@@ -128,6 +128,7 @@ if (!class_exists('WP_Post')) {
         public string $post_content = '';
         public string $post_excerpt = '';
         public string $post_name = '';
+        public int $post_parent = 0;
         public string $post_status = 'draft';
         public string $post_title = '';
         public string $post_type = 'post';

@@ -49,6 +49,44 @@ export function getMenuSlug(data: Record<string, unknown>): null | string {
   return typeof data.slug === 'string' && data.slug.trim() !== '' ? data.slug : null
 }
 
+const MAX_SLUG_LENGTH = 200
+
+// What remove_accents() turns into letters and Unicode does not decompose.
+const LETTERS: Record<string, string> = {'×': 'x', ß: 's', æ: 'ae', đ: 'd', ð: 'd', ħ: 'h', ı: 'i', ł: 'l', ø: 'o', œ: 'oe', þ: 'th'}
+
+// The slug WordPress stores for a menu created with this one: a copy of its sanitize_title().
+// A letter outside the Latin alphabet is stored percent-encoded, so an encoded slug stays as it is.
+function storedSlug(slug: string): string {
+  const letters = slug
+    .replaceAll(/<[^<>]*>/gu, '')
+    .replaceAll(/%(?![\da-f]{2})/giu, '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replaceAll(/(\p{Script=Latin})\p{M}+/gu, '$1')
+    .normalize('NFC')
+    .replaceAll(/[×ßæđðħıłøœþ]/gu, (letter) => LETTERS[letter] ?? '')
+    .replaceAll(/&[^&;]+;/gu, '')
+    .replaceAll(/[\s./\u{2013}\u{2014}]+/gu, '-')
+    .replaceAll(/[^%\w\u{80}-\u{10FFFF}-]|[¡«®°´»¿©\u{2018}-\u{201F}…‹›™]/gu, '')
+
+  let stored = ''
+  for (const letter of letters) {
+    const encoded = letter > '\u{7F}' ? encodeURIComponent(letter).toLowerCase() : letter
+    if (stored.length + encoded.length > MAX_SLUG_LENGTH) break
+    stored += encoded
+  }
+
+  return stored.replaceAll(/-+/gu, '-').replaceAll(/^-|-$/gu, '')
+}
+
+// WordPress would store another slug than the file's, and the next pull would write a second file.
+function slugProblem(slug: string): null | string {
+  const stored = storedSlug(slug)
+  if (stored === slug) return null
+  if (stored === '') return `"slug": ${JSON.stringify(slug)} holds no letter or digit WordPress keeps in a slug`
+  return `"slug": ${JSON.stringify(slug)} would be stored as "${stored}" by WordPress: write "slug": "${stored}"`
+}
+
 const quoted = (keys: string[]): string => keys.map((key) => `"${key}"`).join(', ')
 
 // `warnings` is server bookkeeping that older pulls wrote into the file: accepted, never pushed.
@@ -61,5 +99,6 @@ export function menuFileProblem(data: Record<string, unknown>): null | string {
   if (unknown.length > 0) return `unknown ${unknown.length === 1 ? 'key' : 'keys'}: ${quoted(unknown)} (a menu file holds "slug", "name" and "items")`
   if (!('items' in data)) return 'missing "items" (an empty menu is "items": [])'
   if (!Array.isArray(data.items)) return '"items" must be an array'
-  return null
+  const slug = getMenuSlug(data)
+  return slug === null ? null : slugProblem(slug)
 }
