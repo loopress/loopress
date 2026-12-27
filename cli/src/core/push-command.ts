@@ -126,6 +126,11 @@ export class ChangedDuringPushError extends Error {
   override name = 'ChangedDuringPushError'
 }
 
+// A write that reached the site and still failed: the report counts its item as written too.
+export class SavedButFailedError extends Error {
+  override name = 'SavedButFailedError'
+}
+
 // `refused`: the ids the plan refused (or a step of the apply did, with refuseInApply). They count
 // as failed for the final error, never as a write that stopped partway. `untouched`: a batch
 // request the site refused as a whole (writePlannedBatch), so nothing of it reached the site.
@@ -688,6 +693,7 @@ export abstract class PushCommand extends LoopressCommand {
         else {
           apply.failed.push(batch.id(item))
           apply.firstError ??= error
+          if (error instanceof SavedButFailedError) apply.written.push(batch.id(item))
         }
 
         throw error

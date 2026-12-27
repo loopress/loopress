@@ -30,6 +30,9 @@ type PullResult = {
   status: 'dry-run' | 'success'
 }
 
+// The name of a pulled snippet's files, without their extension.
+const baseName = (snippet: PulledSnippet): string => `${snippet.id}-${toSlug(snippet.name)}`
+
 export default class Pull extends LoopressCommand {
   static override args = {
     path: Args.string({description: 'Path to snippets directory (overrides project config)'}),
@@ -71,13 +74,13 @@ export default class Pull extends LoopressCommand {
     // A refused snippet still exists on WordPress: its files from an earlier pull are not orphans.
     const pulled = pullable.map((snippet) => ({id: snippet.id, name: snippet.name}))
 
-    const handWritten = await handWrittenKeysById(path)
+    const handWritten = await handWrittenKeysById(path, new Set(pullable.map((snippet) => `${baseName(snippet)}.json`)))
 
     const {kept, orphans} = await this.pullDirectory(path, pullable, {
       alwaysCreateDir: true,
       dryRunMessage: `Would pull ${pluralize(snippets.length, 'snippet')} to ${path}`,
       files(snippet) {
-        const base = `${snippet.id}-${toSlug(snippet.name)}`
+        const base = baseName(snippet)
         return [
           {content: buildSnippetFile(snippet), path: `${base}.${EXTENSIONS[snippet.type]}`},
           {content: buildMetaFile(snippet, handWritten.get(snippet.id)), path: `${base}.json`},

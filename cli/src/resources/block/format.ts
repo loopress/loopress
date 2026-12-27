@@ -78,16 +78,18 @@ export async function readLocalBlocks(dir: string): Promise<{blocks: LocalBlock[
         .filter((file) => file.isFile() && !file.name.startsWith('.'))
         .map((file) => file.name)
       const raw = await Promise.all(names.map(async (name) => ({bytes: await readFile(join(dir, slug, name)), name})))
-      const files: BlockFiles = {}
+      const decoded: Array<[string, string]> = []
       const undecodable: BlockProblem[] = []
       for (const {bytes, name} of raw) {
         try {
-          files[name] = decodeUtf8(bytes)
+          decoded.push([name, decodeUtf8(bytes)])
         } catch (error) {
           undecodable.push({file: join(dir, slug, name), message: errorMessage(error)})
         }
       }
 
+      // Not assigned one by one: a file named `__proto__` would vanish, unreported.
+      const files: BlockFiles = Object.fromEntries(decoded)
       return {files, slug, undecodable}
     }),
   )

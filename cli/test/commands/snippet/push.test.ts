@@ -934,6 +934,24 @@ describe('snippet push', () => {
         expect(readJson(join(dir, 'snippets'), '42-existing.json')).toMatchObject({active: true, id: 42})
       })
 
+      it('reports a saved but refused snippet as written too', async () => {
+        const {cmd} = await pushed([{active: false, id: 42, name: 'Existing'}], {})
+
+        const {partialPush} = cmd as unknown as {partialPush: {failed: string[]; written: string[]}}
+        expect(partialPush.failed).toHaveLength(1)
+        expect(partialPush.written).toEqual(partialPush.failed)
+      })
+
+      it('reports the first write when the second one fails', async () => {
+        writeSnippet('7-existing', {active: true, id: 7, name: 'Existing', type: 'php'})
+        const {cmd, put} = makeRunCmd({existing: {7: {id: 7, name: 'Existing', revision: 'r0'}}})
+        put.mockResolvedValueOnce({active: false, id: 7, revision: 'r1'}).mockRejectedValueOnce(new Error('network down'))
+
+        await expect(cmd.run()).rejects.toThrow('failed to push')
+
+        expect((cmd as unknown as {partialPush: {written: string[]}}).partialPush.written).toHaveLength(1)
+      })
+
       it('accepts an inactive snippet the site keeps inactive', async () => {
         const {put, result} = await pushed([{active: false, id: 7}], {active: false, id: 7})
 

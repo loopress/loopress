@@ -12,7 +12,7 @@ import {isInteractive} from '../../adapters/prompts/interactive.js'
 import {putOrCreate} from '../../adapters/wordpress/put-or-create.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {numericPrefixKey} from '../../core/find-orphaned-files.js'
-import {planRefusals, type PushChange, PushCommand, type PushRefusal} from '../../core/push-command.js'
+import {planRefusals, type PushChange, PushCommand, type PushRefusal, SavedButFailedError} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {buildMetaFile, handWrittenKeys, normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../../resources/snippet/format.js'
 import {loadSnippets as loadSnippetsFromDisk} from '../../resources/snippet/load.js'
@@ -300,7 +300,7 @@ export default class Push extends PushCommand {
       // After the sidecar has its id: the snippet is on the site, the next push must not create it again.
       if (activationRefused(snippet, body)) {
         const reason = typeof body.activationError === 'string' ? `: ${body.activationError}` : ', without saying why'
-        throw new Error(`the site saved it but refused to activate it${reason}`)
+        throw new SavedButFailedError(`the site saved it but refused to activate it${reason}`)
       }
 
       if (task) task.output = `Pushed: ${snippet.name}`
@@ -413,7 +413,12 @@ export default class Push extends PushCommand {
     if (answer.created || snippet.id === undefined || !activationRefused(snippet, answer.body)) return answer
     const {revision} = answer.body
     const retryPayload = {...payload, ...(typeof revision === 'string' && {expectedRevision: revision})}
-    return {body: await this.wp.put<Record<string, unknown>>(`${SNIPPETS_ENDPOINT}/${snippet.id}`, retryPayload), created: false}
+    try {
+      return {body: await this.wp.put<Record<string, unknown>>(`${SNIPPETS_ENDPOINT}/${snippet.id}`, retryPayload), created: false}
+    } catch (error) {
+      // The first write is on the site all the same.
+      throw new SavedButFailedError(errorMessage(error), {cause: error})
+    }
   }
 }
 

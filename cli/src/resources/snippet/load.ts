@@ -11,7 +11,6 @@ import {getCapabilities} from '../../adapters/wordpress/capabilities.js'
 import {errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {
   defaultLocationForType,
-  handWrittenKeys,
   parseInsertMethod,
   parseLocation,
   parseType,
@@ -100,11 +99,14 @@ async function readSidecar(metaPath: string): Promise<Record<string, unknown>> {
   return meta
 }
 
-// The handWrittenKeys() of each sidecar, by snippet id: a pull keeps them.
-export async function handWrittenKeysById(path: string): Promise<Map<number, Record<string, unknown>>> {
-  const sidecars = (await readdirTolerant(path)).filter((file) => extname(file) === '.json')
+// The `$schema` of each sidecar, by snippet id: a pull keeps it, and no other key a push would
+// refuse. Several sidecars can hold one id (the snippet was renamed): a `current` one wins.
+export async function handWrittenKeysById(path: string, current: Set<string>): Promise<Map<number, Record<string, unknown>>> {
+  const sidecars = (await readdirTolerant(path))
+    .filter((file) => extname(file) === '.json')
+    .toSorted((a, b) => Number(current.has(a)) - Number(current.has(b)))
   const metas = await Promise.all(sidecars.map(async (file) => readSidecar(join(path, file)).catch((): Record<string, unknown> => ({}))))
-  return new Map(metas.flatMap((meta) => (typeof meta.id === 'number' ? [[meta.id, handWrittenKeys(meta)] as const] : [])))
+  return new Map(metas.flatMap((meta) => (typeof meta.id === 'number' ? [[meta.id, meta.$schema === undefined ? {} : {$schema: meta.$schema}] as const] : [])))
 }
 
 // Reads the local `snippets/` directory. `onSkip` is optional: skipped files are simply left out either way.
