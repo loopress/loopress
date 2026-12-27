@@ -37,6 +37,9 @@ export default class Push extends PushCommand {
   // The site's options as this push read them, checked (outside edits) and saved for rollback.
   private beforeState: ResourceState | undefined
 
+  // The refs `beforeState` holds each option with: of two files naming one, the last one's.
+  private stateRefs = new Map<string, LocalOption['refs']>()
+
   async run(): Promise<PushResult> {
     const {args} = await this.parse(Push)
     const dir = resolveResourceDir(OPTION.id, this.localConfig, args.path)
@@ -54,6 +57,7 @@ export default class Push extends PushCommand {
     })
 
     const {skipped, writable} = partitionByReadonly(tracked)
+    this.stateRefs = new Map(tracked.map((option) => [option.name, option.refs]))
 
     const provider = getResourceStateProvider('option')
     // Readonly options are never written, so a site-side change to one is no reason to stop.
@@ -88,11 +92,12 @@ export default class Push extends PushCommand {
   }
 
   private async currentOption(option: LocalOption): Promise<RemoteOption | undefined> {
+    const refs = this.stateRefs.has(option.name) ? this.stateRefs.get(option.name) : option.refs
     try {
-      // With the file's refs, the same read as the state provider's, so the value compares as it did
-      // then. Not with --overwrite, which compares nothing: a reference the site can no longer turn
-      // into a path (a deleted page) must not stop the write that replaces it.
-      return await this.wp.get<RemoteOption>(optionEndpoint(option.name, this.overwrite ? undefined : option.refs))
+      // With the same refs as the state provider's read, so the value compares as it did then. Not
+      // with --overwrite, which compares nothing: a reference the site can no longer turn into a
+      // path (a deleted page) must not stop the write that replaces it.
+      return await this.wp.get<RemoteOption>(optionEndpoint(option.name, this.overwrite ? undefined : refs))
     } catch (error) {
       if (isNotFoundError(error)) return undefined
       throw error
