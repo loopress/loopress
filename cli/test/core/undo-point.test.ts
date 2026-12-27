@@ -370,6 +370,19 @@ describe('the undo point of a push', () => {
       expect(site).toEqual({a: 3, b: 3, c: 1})
     })
 
+    it('wins over a last-seen record of the same millisecond', async () => {
+      const [{createdAt}] = (await snapshots()) as [Snapshot]
+      vi.useFakeTimers({now: new Date(createdAt), toFake: ['Date']})
+      try {
+        await writeLastSeen(rootDir, 'snippet', 'staging', {keys: ['a', 'b', 'c'], state: new Map([...Object.entries(site), ['a', 1]])})
+        await push(make(), {a: 3, b: 3})
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(site).toEqual({a: 3, b: 3, c: 1})
+    })
+
     it('still lets the next push see an edit made since, and names the push that was cut', async () => {
       site.b = 'edited'
       await expect(push(make(), {a: 3, b: 3})).rejects.toThrow(/outside Loopress since the push of \S+, which did not finish, this push would overwrite: b\./u)

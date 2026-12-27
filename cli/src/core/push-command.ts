@@ -1050,9 +1050,12 @@ export abstract class PushCommand extends LoopressCommand {
 // What the outside-edit check compares the site with, and what that is, for its message: a fresh
 // clone has no record of its own, only the snapshot of the last push, from any machine. Undefined:
 // neither. The newest observation wins: a push whose last-seen write failed, or that did not
-// finish, leaves a snapshot newer than the record.
+// finish, leaves a snapshot newer than the record. A push that did not finish never updated the
+// record, so its snapshot wins a tie too.
 function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snapshot: Snapshot | undefined, remote: ResourceState): undefined | {expected: ResourceState; since: string} {
-  if (lastSeen?.state && !(snapshot && snapshot.createdAt > lastSeen.updatedAt)) {
+  const snapshotIsNewer =
+    lastSeen && snapshot && (isUnfinished(snapshot) ? snapshot.createdAt >= lastSeen.updatedAt : snapshot.createdAt > lastSeen.updatedAt)
+  if (lastSeen?.state && !snapshotIsNewer) {
     return {expected: lastSeen.state, since: `since this machine last pulled or pushed (${lastSeen.updatedAt})`}
   }
 
