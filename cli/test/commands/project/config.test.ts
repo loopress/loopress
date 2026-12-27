@@ -867,6 +867,8 @@ describe('project config', () => {
 
       expect(confirm).toHaveBeenCalledWith({default: true, message: 'Link it on Loopress?'})
       expect(warn).toHaveBeenCalledWith('API down')
+      expect(process.exitCode).toBe(1)
+      process.exitCode = undefined
     })
   })
 })

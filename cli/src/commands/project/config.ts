@@ -197,7 +197,9 @@ export default class Config extends Command {
     try {
       await new Link([], this.config).linkProjects(projectId)
     } catch (error) {
+      // The project is saved, so the command finishes, but not with a success.
       this.warn(errorMessage(error))
+      process.exitCode = 1
     }
   }
 

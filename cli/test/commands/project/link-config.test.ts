@@ -155,7 +155,7 @@ describe('project link against a real machine config', () => {
 
     await cmd.run()
 
-    expect(post).toHaveBeenCalledWith('projects/api-acme/environments', {name: 'production', url: 'https://www.acme.com'})
+    expect(post).toHaveBeenCalledWith('projects/api-acme/environments', {name: 'production', type: 'production', url: 'https://www.acme.com'})
     expect(projectsById().acme?.environments.production?.apiEnvironmentId).toBe('new-environments-production')
   })
 
@@ -220,7 +220,7 @@ describe('project link against a real machine config', () => {
 
       expect(post.mock.calls).toEqual([
         ['projects', {name: 'acme'}],
-        ['projects/new-projects-acme/environments', {name: 'production', url: 'https://acme.com'}],
+        ['projects/new-projects-acme/environments', {name: 'production', type: 'production', url: 'https://acme.com'}],
       ])
       expect(log.mock.calls).toEqual([['\n✓ Linked 1 project, 1 environment on Loopress']])
       expect(Object.keys(projectsById())).toEqual(['acme', 'beta'])
