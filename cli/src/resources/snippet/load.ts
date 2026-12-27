@@ -1,15 +1,21 @@
 import {readdir, readFile} from 'node:fs/promises'
 import {basename, extname, join} from 'node:path'
 
+import type {WpClient} from '../../adapters/wordpress/wp-client.js'
 import type {Snippet} from './types.js'
 
 import {withoutExcluded} from '../../adapters/files/exclude.js'
+import {decodeUtf8} from '../../adapters/files/load-files.js'
+import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
+import {getCapabilities} from '../../adapters/wordpress/capabilities.js'
 import {errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {
   defaultLocationForType,
+  handWrittenKeys,
   parseInsertMethod,
   parseLocation,
   parseType,
+  type SnippetLocation,
   snippetSidecarProblem,
   type SnippetType,
 } from './format.js'
@@ -24,7 +30,7 @@ const TYPE_BY_EXTENSION: Record<string, SnippetType> = {
 
 // One snippet's files are read in isolation: a corrupted or hand-broken sidecar (bad JSON,
 // unreadable file, ...) must only skip that snippet, not abort loading every other one.
-async function loadSnippet(path: string, file: string, onSkip?: (message: string) => void): Promise<Snippet | undefined> {
+async function loadSnippet(path: string, file: string, onSkip?: (message: string) => void, wp?: WpClient): Promise<Snippet | undefined> {
   const ext = extname(file)
   if (!Object.hasOwn(TYPE_BY_EXTENSION, ext)) return undefined
 
@@ -33,7 +39,7 @@ async function loadSnippet(path: string, file: string, onSkip?: (message: string
 
   let content: string
   try {
-    content = await readFile(filePath, 'utf8')
+    content = decodeUtf8(await readFile(filePath))
   } catch (error) {
     onSkip?.(`Skipping "${filePath}": ${errorMessage(error)}`)
     return undefined
@@ -61,7 +67,7 @@ async function loadSnippet(path: string, file: string, onSkip?: (message: string
     description: typeof meta.description === 'string' ? meta.description : undefined,
     id: typeof meta.id === 'number' ? meta.id : undefined,
     insertMethod: parseInsertMethod(meta.insertMethod) ?? 'auto',
-    location: parseLocation(meta.location) ?? defaultLocationForType(type),
+    location: parseLocation(meta.location) ?? (await defaultLocation(type, wp)),
     // An empty-string name in the sidecar JSON counts as absent too.
     name: typeof meta.name === 'string' && meta.name !== '' ? meta.name : basename(file, ext),
     path: filePath,
@@ -72,11 +78,18 @@ async function loadSnippet(path: string, file: string, onSkip?: (message: string
   }
 }
 
+// Only CSS has a default that depends on the site's snippet plugin.
+async function defaultLocation(type: SnippetType, wp?: WpClient): Promise<SnippetLocation> {
+  if (type !== 'css' || wp === undefined) return defaultLocationForType(type)
+  const {integrations} = await getCapabilities(wp, 'this site')
+  return defaultLocationForType(type, integrations.snippetPlugin)
+}
+
 // The sidecar's JSON object, or no fields when the snippet has no sidecar (yet).
 async function readSidecar(metaPath: string): Promise<Record<string, unknown>> {
   let raw: string
   try {
-    raw = await readFile(metaPath, 'utf8')
+    raw = decodeUtf8(await readFile(metaPath))
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return {}
     throw error
@@ -87,8 +100,16 @@ async function readSidecar(metaPath: string): Promise<Record<string, unknown>> {
   return meta
 }
 
+// The handWrittenKeys() of each sidecar, by snippet id: a pull keeps them.
+export async function handWrittenKeysById(path: string): Promise<Map<number, Record<string, unknown>>> {
+  const sidecars = (await readdirTolerant(path)).filter((file) => extname(file) === '.json')
+  const metas = await Promise.all(sidecars.map(async (file) => readSidecar(join(path, file)).catch((): Record<string, unknown> => ({}))))
+  return new Map(metas.flatMap((meta) => (typeof meta.id === 'number' ? [[meta.id, handWrittenKeys(meta)] as const] : [])))
+}
+
 // Reads the local `snippets/` directory. `onSkip` is optional: skipped files are simply left out either way.
-export async function loadSnippets(path: string, onSkip?: (message: string) => void): Promise<Snippet[]> {
+// `wp`: the site the snippets go to, whose snippet plugin sets the location of the ones that name none.
+export async function loadSnippets(path: string, onSkip?: (message: string) => void, wp?: WpClient): Promise<Snippet[]> {
   let files: string[]
   try {
     files = withoutExcluded(path, await readdir(path), (file) => file)
@@ -102,7 +123,7 @@ export async function loadSnippets(path: string, onSkip?: (message: string) => v
       const skips: string[] = []
       const snippet = await loadSnippet(path, file, (message) => {
         skips.push(message)
-      })
+      }, wp)
       return {skips, snippet}
     }),
   )

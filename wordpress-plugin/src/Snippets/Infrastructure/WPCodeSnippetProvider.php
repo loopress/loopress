@@ -57,6 +57,11 @@ final class WPCodeSnippetProvider implements SnippetProvider
         'site_wide_header' => 'header',
     ];
 
+    public function slug(): string
+    {
+        return 'insert-headers-and-footers';
+    }
+
     public function isActive(): bool
     {
         return post_type_exists(self::POST_TYPE);

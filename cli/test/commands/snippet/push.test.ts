@@ -11,10 +11,12 @@ import {activateExclusions} from '../../../src/adapters/files/exclude.js'
 import {type LoopressLocalConfig} from '../../../src/adapters/files/loopress-config.js'
 import {isInteractive} from '../../../src/adapters/prompts/interactive.js'
 import {writeSnapshot} from '../../../src/adapters/state/snapshot-store.js'
+import {CAPABILITIES_ENDPOINT} from '../../../src/adapters/wordpress/capabilities.js'
 import Push from '../../../src/commands/snippet/push.js'
-import {SNIPPETS_ENDPOINT} from '../../../src/resources/snippet/format.js'
+import {buildMetaFile, normalizeSnippet, SNIPPETS_ENDPOINT} from '../../../src/resources/snippet/format.js'
 import {type Snippet} from '../../../src/resources/snippet/types.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
+import {makeCapabilities} from '../../helpers/capabilities.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
@@ -39,6 +41,19 @@ type PushWithPushSnippet = {
   planRefusals(snippets: Snippet[], id: (snippet: Snippet) => string): Promise<Array<{flag: string; id: string; reason: string}>>
   pushSnippet(snippet: Snippet, task?: {output: string}): Promise<number | undefined>
   wpClient: {get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
+}
+
+const LOADED: Snippet = {
+  active: false,
+  code: '',
+  insertMethod: 'auto',
+  location: 'everywhere',
+  name: 'demo',
+  path: '',
+  priority: 10,
+  shortcodeAttributes: [],
+  tags: [],
+  type: 'php',
 }
 
 // Mirrors WpClient.isNotFoundError()'s expected shape (see adapters/wordpress/wp-client.ts).
@@ -231,6 +246,8 @@ describe('snippet push', () => {
       const cmd = new Push([], fakeOclifConfig)
       const logs = silenceLogs(cmd)
 
+      ;(cmd as unknown as PushWithPushSnippet).wpClient = {get: vi.fn(), post: vi.fn(), put: vi.fn()}
+
       const snippets = await (cmd as unknown as PushWithLoadSnippets).loadSnippets(dir)
 
       expect(snippets).toHaveLength(1)
@@ -266,13 +283,24 @@ describe('snippet push', () => {
       expect(files).toEqual(['8-demo.json', '8-demo.php'])
       expect(existsSync(join(dir, 'demo.php'))).toBe(false)
       expect(existsSync(join(dir, 'demo.json'))).toBe(false)
-      expect(readJson(dir, '8-demo.json')).toEqual({id: 8, name: 'demo', type: 'php'})
+      expect(readJson(dir, '8-demo.json')).toEqual({active: false, id: 8, location: 'everywhere', name: 'demo', type: 'php'})
+    })
+
+    it('writes the sidecar a pull would, keys and order, and keeps $schema', async () => {
+      writeFileSync(join(dir, 'demo.php'), '<?php echo 1;')
+      writeFileSync(join(dir, 'demo.json'), JSON.stringify({$schema: './s.json', active: true, description: '', name: 'demo', priority: 5, tags: ['a']}))
+      const site = {active: true, code: 'echo 1;', id: 8, location: 'everywhere', name: 'demo', priority: 5, tags: ['a'], type: 'php'}
+
+      await ensureCanonicalFilename({active: true, description: '', path: join(dir, 'demo.php'), priority: 5, tags: ['a']}, 8, 'demo')
+
+      expect(readFileSync(join(dir, '8-demo.json'), 'utf8')).toBe(buildMetaFile(normalizeSnippet(site), {$schema: './s.json'}))
+      expect(Object.keys(readJson(dir, '8-demo.json') as Record<string, unknown>)).toEqual(['$schema', 'id', 'name', 'type', 'active', 'location', 'tags', 'priority'])
     })
 
     it('renames a file with no sidecar at all', async () => {
       writeFileSync(join(dir, 'foo.php'), '<?php echo 1;')
 
-      await ensureCanonicalFilename({code: '<?php echo 1;', path: join(dir, 'foo.php'), type: 'php'} as Snippet, 5, 'foo')
+      await ensureCanonicalFilename({code: '<?php echo 1;', path: join(dir, 'foo.php'), type: 'php'}, 5, 'foo')
 
       expect(readdirSync(dir).toSorted(byName)).toEqual(['5-foo.json', '5-foo.php'])
     })
@@ -306,7 +334,7 @@ describe('snippet push', () => {
       writeFileSync(join(dir, 'weird name.php'), '<?php echo 1;')
 
       await ensureCanonicalFilename(
-        {code: '<?php echo 1;', path: join(dir, 'weird name.php'), type: 'php'} as Snippet,
+        {code: '<?php echo 1;', path: join(dir, 'weird name.php'), type: 'php'},
         9,
         'Weird Name!',
       )
@@ -321,7 +349,7 @@ describe('snippet push', () => {
       const {rename: realRename} = await vi.importActual<typeof FsPromises>('node:fs/promises')
       vi.mocked(rename).mockImplementationOnce(realRename).mockRejectedValueOnce(new Error('EPERM'))
 
-      await expect(ensureCanonicalFilename({code: '<?php echo 1;', path: join(dir, 'demo.php'), type: 'php'} as Snippet, 8, 'demo')).rejects.toThrow(
+      await expect(ensureCanonicalFilename({code: '<?php echo 1;', path: join(dir, 'demo.php'), type: 'php'}, 8, 'demo')).rejects.toThrow(
         'EPERM',
       )
 
@@ -329,7 +357,7 @@ describe('snippet push', () => {
       // the id: a retry of `snippet push` will read demo.php + demo.json and see the id,
       // so it PUTs an update instead of POSTing a duplicate create.
       expect(existsSync(join(dir, 'demo.php'))).toBe(true)
-      expect(readJson(dir, 'demo.json')).toEqual({id: 8, name: 'demo', type: 'php'})
+      expect(readJson(dir, 'demo.json')).toEqual({active: false, id: 8, location: 'everywhere', name: 'demo', type: 'php'})
     })
   })
 
@@ -735,7 +763,7 @@ describe('snippet push', () => {
 
       await ensureCanonicalFilename({...demo, path: join(dir, 'demo.php')}, 9, 'demo')
 
-      expect(readFileSync(join(dir, '9-demo.json'), 'utf8')).toBe(JSON.stringify({custom: 'kept', name: 'demo', id: 9, type: 'php'}, null, 2) + '\n')
+      expect(readFileSync(join(dir, '9-demo.json'), 'utf8')).toBe(JSON.stringify({custom: 'kept', id: 9, name: 'demo', type: 'php', active: false, location: 'everywhere'}, null, 2) + '\n')
       expect(existsSync(join(dir, 'demo.json'))).toBe(false)
     })
 
@@ -744,7 +772,7 @@ describe('snippet push', () => {
 
       await ensureCanonicalFilename({...demo, path: join(dir, '9-demo.php')}, 9, 'demo')
 
-      expect(readFileSync(join(dir, '9-demo.json'), 'utf8')).toBe(JSON.stringify({id: 9, name: 'demo', type: 'php'}, null, 2) + '\n')
+      expect(readFileSync(join(dir, '9-demo.json'), 'utf8')).toBe(JSON.stringify({id: 9, name: 'demo', type: 'php', active: false, location: 'everywhere'}, null, 2) + '\n')
     })
 
     it('replaces the sidecar instead of rewriting it in place, so an interruption never truncates it', async () => {
@@ -756,7 +784,7 @@ describe('snippet push', () => {
       await ensureCanonicalFilename({...demo, path: join(dir, '9-demo.php')}, 9, 'demo')
 
       expect(readFileSync(join(dir, 'witness.txt'), 'utf8')).toBe('{"name":"old"}')
-      expect(readJson(join(dir, '9-demo.json'))).toEqual({id: 9, name: 'demo', type: 'php'})
+      expect(readJson(join(dir, '9-demo.json'))).toEqual({active: false, id: 9, location: 'everywhere', name: 'demo', type: 'php'})
     })
 
     it('ignores a sidecar that is valid JSON but not an object', async () => {
@@ -765,7 +793,7 @@ describe('snippet push', () => {
 
       await ensureCanonicalFilename({...demo, path: join(dir, 'demo.php')}, 9, 'demo')
 
-      expect(readJson(join(dir, '9-demo.json'))).toEqual({id: 9, name: 'demo', type: 'php'})
+      expect(readJson(join(dir, '9-demo.json'))).toEqual({active: false, id: 9, location: 'everywhere', name: 'demo', type: 'php'})
     })
 
     it('rethrows a malformed sidecar instead of overwriting it', async () => {
@@ -865,6 +893,72 @@ describe('snippet push', () => {
       expect(logs.log).toHaveBeenCalledWith('Found 2 snippets to push')
       expect(logs.log).toHaveBeenCalledWith('All snippets pushed.')
       expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Left'))
+    })
+
+    describe('a snippet the site does not activate', () => {
+      const pushed = async (answers: Array<Record<string, unknown>>, meta: Record<string, unknown>) => {
+        writeSnippet('7-existing', {active: true, name: 'Existing', type: 'php', ...meta})
+        const run = makeRunCmd({existing: {7: {id: 7, name: 'Existing', revision: 'r0'}}})
+        const write = meta.id === undefined ? run.post : run.put
+        for (const answer of answers) write.mockResolvedValueOnce(answer)
+        return {...run, result: await run.cmd.run().catch((error: unknown) => error)}
+      }
+
+      it('fails with the reason the site gives', async () => {
+        const refused = {active: false, activationError: 'Cannot redeclare function strlen. (line 1)', id: 7, revision: 'r1'}
+        const {cmd, result} = await pushed([refused, refused], {id: 7})
+
+        expect(result).toEqual(expect.objectContaining({message: '1 snippet failed to push.'}))
+        expect([...(cmd as unknown as {collectedWarnings: Set<string>}).collectedWarnings].join('\n')).toContain(
+          'Failed to push Existing: the site saved it but refused to activate it: Cannot redeclare function strlen. (line 1)',
+        )
+      })
+
+      it('writes an update a second time, alone on the site, before calling it refused', async () => {
+        const {put, result} = await pushed([
+          {active: false, activationError: 'Cannot redeclare function mine. (line 1)', id: 7, revision: 'r1'},
+          {active: true, id: 7, revision: 'r2'},
+        ], {id: 7})
+
+        expect(result).toEqual(expect.objectContaining({status: 'success'}))
+        expect(put).toHaveBeenCalledTimes(2)
+        expect(put).toHaveBeenNthCalledWith(1, `${SNIPPETS_ENDPOINT}/7`, expect.objectContaining({expectedRevision: 'r0'}))
+        expect(put).toHaveBeenNthCalledWith(2, `${SNIPPETS_ENDPOINT}/7`, expect.objectContaining({expectedRevision: 'r1'}))
+      })
+
+      it('keeps the id of a created one, still active in the sidecar, so the next push updates it', async () => {
+        const {post, result} = await pushed([{active: false, id: 42, name: 'Existing'}], {})
+
+        expect(result).toBeInstanceOf(Error)
+        expect(post).toHaveBeenCalledTimes(1)
+        expect(readJson(join(dir, 'snippets'), '42-existing.json')).toMatchObject({active: true, id: 42})
+      })
+
+      it('accepts an inactive snippet the site keeps inactive', async () => {
+        const {put, result} = await pushed([{active: false, id: 7}], {active: false, id: 7})
+
+        expect(result).toEqual(expect.objectContaining({status: 'success'}))
+        expect(put).toHaveBeenCalledTimes(1)
+      })
+    })
+
+    it.each([
+      ['code-snippets', 'frontend'],
+      ['insert-headers-and-footers', 'header'],
+      // A plugin from before `snippetPlugin`.
+      [undefined, 'header'],
+    ])('places a CSS snippet without a location where %s takes it', async (snippetPlugin, location) => {
+      mkdirSync(join(dir, 'snippets'))
+      writeFileSync(join(dir, 'snippets', 'style.css'), 'a {}')
+      const {cmd, post} = makeRunCmd()
+      const {wpClient} = cmd as unknown as {wpClient: {get: (url: string) => Promise<unknown>}}
+      const {get} = wpClient
+      wpClient.get = async (url) => (url === CAPABILITIES_ENDPOINT ? makeCapabilities({integrations: {snippetPlugin}}) : get(url))
+
+      await cmd.run()
+
+      expect(post).toHaveBeenCalledWith(SNIPPETS_ENDPOINT, expect.objectContaining({location, type: 'css'}))
+      expect(readJson(join(dir, 'snippets'), '42-hello.json')).toMatchObject({location})
     })
 
     it('titles each push task with the snippet name', async () => {
@@ -1203,14 +1297,16 @@ describe('snippet push', () => {
   })
 })
 
-async function ensureCanonicalFilename(snippet: Snippet, id: number, name: string): Promise<void> {
+// `snippet` needs only what the test is about, the rest is what loadSnippets() fills in.
+async function ensureCanonicalFilename(snippet: Partial<Snippet>, id: number, name: string): Promise<void> {
   const cmd = new Push([], fakeOclifConfig)
   silenceLogs(cmd)
-  return (cmd as unknown as PushWithEnsureCanonicalFilename).ensureCanonicalFilename(snippet, id, name)
+  return (cmd as unknown as PushWithEnsureCanonicalFilename).ensureCanonicalFilename({...LOADED, ...snippet}, id, name)
 }
 
 async function loadSnippets(path: string): Promise<Snippet[]> {
   const cmd = new Push([], fakeOclifConfig)
   silenceLogs(cmd)
+  ;(cmd as unknown as PushWithPushSnippet).wpClient = {get: vi.fn().mockResolvedValue(makeCapabilities()), post: vi.fn(), put: vi.fn()}
   return (cmd as unknown as PushWithLoadSnippets).loadSnippets(path)
 }

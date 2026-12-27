@@ -10,8 +10,9 @@ export type SiteCapabilities = {
   environmentType: string
   // `snippets` is absent on Loopress Light, which has no snippet sync at all. `acfVersion`: the ACF
   // loaded on the site (null when none is, absent on a plugin from before it). With `acf` false,
-  // an ACF older than the 6.1 Loopress needs.
-  integrations: {acf: boolean; acfVersion?: null | string | undefined; form: boolean; snippets?: boolean | undefined}
+  // an ACF older than the 6.1 Loopress needs. `snippetPlugin`: the wordpress.org slug of the snippet
+  // plugin in use, null when none or several are, absent on a plugin from before it.
+  integrations: {acf: boolean; acfVersion?: null | string | undefined; form: boolean; snippetPlugin?: null | string | undefined; snippets?: boolean | undefined}
   // Same list as `resources`, sent by the plugin until a later release drops it.
   modules?: string[] | undefined
   // A multisite network, where the routes that change code or switch themes need a super admin.

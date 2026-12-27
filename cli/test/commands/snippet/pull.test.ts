@@ -166,6 +166,19 @@ describe('pull helpers', () => {
       expect(result).toEqual({kept: [], orphans: [], pulled: [{id: 7, name: 'My Snippet'}], skipped: 0, status: 'success'})
     })
 
+    it('keeps the $schema of a sidecar, also when the site renamed the snippet', async () => {
+      const {cmd, get} = make(false, [runDir])
+      writeFileSync(join(runDir, '7-old.php'), '<?php')
+      writeFileSync(join(runDir, '7-old.json'), JSON.stringify({$schema: './s.json', id: 7, name: 'Old'}))
+      writeFileSync(join(runDir, 'broken.json'), '{')
+      get.mockResolvedValue([{code: 'x', id: 7, name: 'New', type: 'php'}, {code: 'y', id: 8, name: 'Other', type: 'php'}])
+
+      await cmd.run()
+
+      expect(readJson(runDir, '7-new.json')).toMatchObject({$schema: './s.json', name: 'New'})
+      expect(readJson(runDir, '8-other.json')).not.toHaveProperty('$schema')
+    })
+
     it('writes the correct extension per snippet type', async () => {
       const {cmd, get} = make(false, [runDir])
       get.mockResolvedValue([

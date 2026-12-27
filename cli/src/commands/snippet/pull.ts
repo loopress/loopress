@@ -4,6 +4,7 @@ import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {LoopressCommand} from '../../core/base.js'
 import {numericPrefixKey} from '../../core/find-orphaned-files.js'
 import {buildMetaFile, buildSnippetFile, normalizeSnippet, SNIPPETS_ENDPOINT, type SnippetType, unsupportedLocation} from '../../resources/snippet/format.js'
+import {handWrittenKeysById} from '../../resources/snippet/load.js'
 import {pluralize} from '../../utils/pluralize.js'
 import {toSlug} from '../../utils/to-slug.js'
 
@@ -70,6 +71,8 @@ export default class Pull extends LoopressCommand {
     // A refused snippet still exists on WordPress: its files from an earlier pull are not orphans.
     const pulled = pullable.map((snippet) => ({id: snippet.id, name: snippet.name}))
 
+    const handWritten = await handWrittenKeysById(path)
+
     const {kept, orphans} = await this.pullDirectory(path, pullable, {
       alwaysCreateDir: true,
       dryRunMessage: `Would pull ${pluralize(snippets.length, 'snippet')} to ${path}`,
@@ -77,7 +80,7 @@ export default class Pull extends LoopressCommand {
         const base = `${snippet.id}-${toSlug(snippet.name)}`
         return [
           {content: buildSnippetFile(snippet), path: `${base}.${EXTENSIONS[snippet.type]}`},
-          {content: buildMetaFile(snippet), path: `${base}.json`},
+          {content: buildMetaFile(snippet, handWritten.get(snippet.id)), path: `${base}.json`},
         ]
       },
       orphanReason: 'whose snippet no longer exists on WordPress',
