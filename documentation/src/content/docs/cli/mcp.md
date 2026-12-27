@@ -153,6 +153,7 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `logs` | No | Read the end of the [PHP log](/cli/logs/). Lines can hold personal data and reach the model's provider: prefer a local or staging site |
 | `performance` | No | Show what costs the most: endpoints, code with its file and line, repeated SQL queries, errors. See [Debug a slow or broken site](/cli/performance/) |
 | `smoke` | No | Request the home page and every Loopress page of the environment, fail on a 5xx, a WordPress critical error or a hook runtime error |
+| `measure` | No | Time a REST route now, see [`lps measure`](/cli/measure/). Takes `route` and an optional `count`. Sends 5 requests by default, and any side effect of the route happens each time |
 | `validate` | No | Check local tracked files are well formed and push-ready, without contacting WordPress |
 
 An input a tool does not have is refused, and so is a value that starts with `-`, which the CLI would read as a flag. The searched texts are the exception: `grep` of `logs` and `endpoint` of `performance` may start with one.

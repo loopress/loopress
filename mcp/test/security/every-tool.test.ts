@@ -21,7 +21,7 @@ vi.mock('../../src/lib/run-lps.js', () => ({
 // Tools that are neither behind the confirmation handshake nor a pull: they change nothing on the
 // site. A new tool fails the first test until it has the handshake, is a pull, or is added here.
 const READS_THE_SITE = [
-  'acf_list', 'app_list', 'block_list', 'cpt_list', 'diff', 'doctor', 'form_list', 'hook_list', 'logs', 'menu_list', 'meta_list', 'option_list',
+  'acf_list', 'app_list', 'block_list', 'cpt_list', 'diff', 'doctor', 'form_list', 'hook_list', 'logs', 'measure', 'menu_list', 'meta_list', 'option_list',
   'page_list', 'pattern_list', 'performance', 'plugin_audit', 'plugin_outdated', 'plugin_status', 'role_list', 'route_list', 'smoke', 'snippet_list',
   'status', 'taxonomy_list', 'theme_child_list', 'theme_status', 'validate',
 ]

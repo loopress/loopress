@@ -789,3 +789,24 @@ describe('isLocalHost', () => {
     expect(() => { assertSecureSiteUrl(url, {name: 'local', type: 'local'}) }).toThrow(/local host/iu)
   })
 })
+
+describe('WpClient and a path that is a full URL', () => {
+  it('never sends the credentials to another host', async () => {
+    const received: string[] = []
+    const other = createServer((request, response) => {
+      received.push(request.headers.authorization ?? '')
+      response.end('{}')
+    })
+    await new Promise<void>((resolve) => { other.listen(0, '127.0.0.1', resolve) })
+    const client = new WpClient('http://127.0.0.1:1', 'user:pw', {name: 'local', type: 'local'})
+    const url = `http://127.0.0.1:${(other.address() as AddressInfo).port}/x`
+
+    try {
+      await expect(client.probe(url)).rejects.toThrow()
+      await expect(client.get(url)).rejects.toThrow()
+      expect(received).toEqual([])
+    } finally {
+      await new Promise((resolve) => { other.close(resolve) })
+    }
+  })
+})
