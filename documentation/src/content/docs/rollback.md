@@ -30,7 +30,7 @@ This push stopped partway and was not rolled back. Written: book, failed: event.
 
 ## A push or a rollback that is cut
 
-A push killed halfway (Ctrl+C, a closed terminal), or whose site stopped answering, can still be undone:
+A push killed halfway, or whose site stopped answering, can still be undone:
 
 ```bash
 lps option rollback         # shows what differs from before that push, then asks
@@ -39,9 +39,9 @@ lps option rollback --yes   # no prompt, needed outside a terminal
 
 The rollback puts back the items the push was writing. A value the push did not write may be a later edit: it is overwritten only after a prompt or with `--overwrite` (always needed for changed plugins, theme versions and Composer). `--list` marks the snapshot "push did not finish".
 
-You can also push again, but a snippet created right before the cut is created again. A cut rollback is finished by running it again, or, when its message gives a `--to <id>`, undone with it. Hook, route, app and theme version rollbacks give none.
+Pushing again works too, but re-creates a snippet created right before the cut. Run a cut rollback again to finish it, or undo it with the `--to <id>` its message gives (none for hooks, routes, apps and theme versions).
 
-If the snapshot cannot be saved, the push writes nothing, unless you pass `--overwrite`. Until the push ends it is only on your machine: in CI, only that job's files can undo a cut push.
+If the snapshot cannot be saved, the push writes nothing, unless you pass `--overwrite`. Until the push ends it is only on your machine, or in the CI job's files.
 
 ## Which resources support it
 
@@ -82,7 +82,7 @@ An option snapshot holds the values the push replaced, an API key included. They
 
 ## How a rollback is applied
 
-1. **Outside change check.** The CLI reads the environment and compares it with the state right after the push that saved the snapshot. If something changed since (an edit in wp-admin, another push) (other than to the values the rollback puts back), it shows the difference and asks before overwriting it. Without a terminal, or in CI, it refuses: pass `--overwrite` to roll back anyway.
+1. **Outside change check.** The CLI reads the environment and compares it with the state right after the push that saved the snapshot. If something changed since (an edit in wp-admin, another push, but not a value the rollback puts back anyway), it shows the difference and asks before overwriting it. Without a terminal, or in CI, it refuses: pass `--overwrite` to roll back anyway.
 2. **Targeted restore.** Only the objects that differ from the snapshot are written back, the rest is left alone.
 3. **Code is mirrored, configuration is not.** A rollback does exactly what its push did. The push of code mirrors the project, so its rollback also deletes what the push added: a hook file or a REST route file the push created is deleted (`lps hook rollback`, `lps route rollback`), a template or part the push added leaves the child theme (`lps theme child rollback`), a package the push added is uninstalled (plugins, theme versions and Composer: a plugin or theme installed by hand since is left alone). `lps app rollback` commits each app's previous build whole, so a file the push added leaves the build (it stays on disk one more generation, the grace every deploy keeps), and an app the push created is removed (an app created since by someone else is left alone). The configuration pushes (ACF, menus, options, custom post types, taxonomies, post meta, roles, forms, patterns, pages, Global Styles and snippets) only create and update, so their rollbacks do too: an object created after the snapshot is **not** removed, because deleting a field group or a post type could hide content entered since. The CLI warns about what stays, delete it yourself if needed. `--json` leaves what stays out of `restored.removed`, except a plugin installed by hand since: `plugin rollback --overwrite` may list it although it is kept and warned about.
 4. **Deletions are listed and confirmed.** Before deleting anything, the rollback lists the objects it will delete. In a terminal it asks, `--yes` skips the prompt, and without a terminal it refuses without `--yes`. `--dry-run` only lists them. On an environment of type `production`, the [production guard](/ci/#production-needs-a-ci-provider) applies as for a push.
