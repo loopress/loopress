@@ -38,6 +38,7 @@ describe('menu-format', () => {
     ['æ ø å ł đ', 'ae-o-a-l-d'],
     ['a–b', 'a-b'],
     ['<b>x</b>y', 'xy'],
+    ['<<a>script>x', 'x'],
     ['ab'.repeat(120), 'ab'.repeat(100)],
   ])('refuses the slug %j, which WordPress stores as %j', (slug, stored) => {
     expect(menuFileProblem({items: [], slug})).toContain(`write "slug": "${stored}"`)

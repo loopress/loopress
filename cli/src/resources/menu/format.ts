@@ -54,11 +54,22 @@ const MAX_SLUG_LENGTH = 200
 // What remove_accents() turns into letters and Unicode does not decompose.
 const LETTERS: Record<string, string> = {'×': 'x', ß: 's', æ: 'ae', đ: 'd', ð: 'd', ħ: 'h', ı: 'i', ł: 'l', ø: 'o', œ: 'oe', þ: 'th'}
 
+// Repeated until nothing changes: one pass turns "<<a>b>" into "<b>".
+function stripTags(text: string): string {
+  let stripped = text
+  let previous: string
+  do {
+    previous = stripped
+    stripped = previous.replaceAll(/<[^<>]*>/gu, '')
+  } while (stripped !== previous)
+
+  return stripped
+}
+
 // The slug WordPress stores for a menu created with this one: a copy of its sanitize_title().
 // A letter outside the Latin alphabet is stored percent-encoded, so an encoded slug stays as it is.
 function storedSlug(slug: string): string {
-  const letters = slug
-    .replaceAll(/<[^<>]*>/gu, '')
+  const letters = stripTags(slug)
     .replaceAll(/%(?![\da-f]{2})/giu, '')
     .toLowerCase()
     .normalize('NFD')
