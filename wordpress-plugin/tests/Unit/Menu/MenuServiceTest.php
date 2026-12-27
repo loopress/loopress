@@ -40,6 +40,8 @@ class MenuServiceTest extends BrainMonkeyTestCase
         Functions\when('get_page_uri')->alias(static fn (WP_Post $post): string => $post->post_name);
         Functions\when('get_posts')->justReturn([]);
         Functions\when('post_type_exists')->justReturn(true);
+        Functions\when('sanitize_url')->returnArg();
+        Functions\when('maybe_unserialize')->returnArg();
     }
 
     // ── export (read) ──────────────────────────────────────────────────────
@@ -162,14 +164,14 @@ class MenuServiceTest extends BrainMonkeyTestCase
         $this->assertStringContainsString('was skipped', self::stringAt($menu, 'warnings', 0));
     }
 
-    public function test_upsert_menu_links_an_item_to_the_trashed_page_and_replaces_the_hidden_one(): void
+    public function test_upsert_menu_keeps_the_hidden_item_of_a_trashed_page_and_its_child(): void
     {
         $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
         $this->menuWithATrashedParent();
-        $created = [];
-        Functions\when('wp_update_nav_menu_item')->alias(function (int $menuId, int $itemId, array $args) use (&$created): int {
-            $created[] = [$args['menu-item-object-id'], $args['menu-item-parent-id']];
-            return 100 + count($created);
+        $written = [];
+        Functions\when('wp_update_nav_menu_item')->alias(function (int $menuId, int $itemId, array $args) use (&$written): int {
+            $written[] = [$itemId, $args['menu-item-parent-id']];
+            return $itemId;
         });
         $deleted = [];
         Functions\when('wp_delete_post')->alias(function (int $id) use (&$deleted): bool {
@@ -181,8 +183,9 @@ class MenuServiceTest extends BrainMonkeyTestCase
             ['children' => [['type' => 'custom', 'url' => '/child']], 'object' => 'page', 'objectSlug' => 'team', 'type' => 'post_type'],
         ]);
 
-        $this->assertSame([[42, 0], [0, 101]], $created);
-        $this->assertSame([1, 2], $deleted);
+        // Item 1 is as the file says, only the position of its child changes.
+        $this->assertSame([[2, 1]], $written);
+        $this->assertSame([], $deleted);
     }
 
     public function test_get_menu_skips_an_item_whose_post_type_is_not_registered(): void
@@ -219,11 +222,14 @@ class MenuServiceTest extends BrainMonkeyTestCase
     public function test_upsert_menu_moves_a_kept_child_under_the_item_that_replaces_its_parent(): void
     {
         $this->siteHasMenus($this->fakeTerm(5, 'main', 'Main Menu'));
-        $parent = $this->fakeItemPost(1, '', '', 1);
-        $this->menuHolds([$parent, $this->fakeItemPost(2, '', '', 2)], [$parent]);
+        // Two items the new one could be: neither is kept.
+        $parent = $this->fakeItemPost(1, 'A', '', 1);
+        $other  = $this->fakeItemPost(3, 'B', '', 3);
+        $this->menuHolds([$parent, $this->fakeItemPost(2, '', '', 2), $other], [$parent, $other]);
         $this->stubItemMeta([
             1   => ['_menu_item_type' => 'custom', '_menu_item_url' => '/parent'],
             2   => ['_menu_item_type' => 'taxonomy', '_menu_item_object' => 'gone', '_menu_item_object_id' => '9', '_menu_item_menu_item_parent' => '1'],
+            3   => ['_menu_item_type' => 'custom', '_menu_item_url' => '/parent'],
             101 => ['_menu_item_type' => 'custom', '_menu_item_url' => '/parent'],
         ]);
         Functions\when('get_term')->justReturn(null);

@@ -21,15 +21,27 @@ use Loopress\Shared\StaleRevisionException;
 // `objectSlug` (that post's/term's own slug): resolve by slug, never by raw id. `custom` items
 // (a raw URL) have no target to resolve, they round-trip untouched.
 //
-// A menu item's own post ID has no natural, human-meaningful identity to diff or match against
-// across environments either (unlike ACF's `key` or a post's `slug`), so a menu is synced as one
-// atomic unit: `upsertMenu()` resolves and validates the whole incoming tree first (no writes
-// yet, so a bad item aborts before anything is touched), then replaces every existing item under
-// that menu with freshly created ones, nested top-down so each child's `menu-item-parent-id` can
-// reference its own newly created parent.
+// A menu item's own post ID has no natural, human-meaningful identity across environments either
+// (unlike ACF's `key` or a post's `slug`), so a menu is synced as one atomic unit: `upsertMenu()`
+// resolves and validates the whole incoming tree first (no writes yet, so a bad item aborts before
+// anything is touched). Then the items the menu already has are recognized (MenuItemMatcher) and
+// updated in place, the others are created, and those no longer in the file are deleted.
 class MenuService
 {
     private const array SUPPORTED_ITEM_TYPES = ['post_type', 'taxonomy', 'custom'];
+
+    // The meta wp_update_nav_menu_item() writes itself: any other belongs to another plugin.
+    private const array ITEM_META = [
+        '_menu_item_classes',
+        '_menu_item_menu_item_parent',
+        '_menu_item_object',
+        '_menu_item_object_id',
+        '_menu_item_orphaned',
+        '_menu_item_target',
+        '_menu_item_type',
+        '_menu_item_url',
+        '_menu_item_xfn',
+    ];
 
     /** @return array<int, array<string, mixed>> */
     public function listMenus(): array
@@ -63,7 +75,7 @@ class MenuService
     /**
      * Creates the menu if `$slug` doesn't exist yet (the slug is set explicitly, never derived
      * from `$name`, so the identity this method is called with is the identity it keeps), or
-     * updates its name and replaces its items otherwise. The slug itself is permanent, like
+     * updates its name and its items otherwise. The slug itself is permanent, like
      * ACF's `key`: there is no rename here, only create or update-in-place.
      *
      * @param array<int, mixed> $items
@@ -80,7 +92,7 @@ class MenuService
     {
         // Resolved (and every custom-URL warning collected) before any write happens: an item
         // this environment can't resolve must abort the whole push, not leave the menu half
-        // rebuilt with some of its old items already deleted.
+        // written.
         $warnings = [];
         $resolved = $this->resolveItems($items, $warnings);
 
@@ -107,7 +119,7 @@ class MenuService
             }
         }
 
-        $this->replaceItems($menuId, $resolved);
+        $this->writeItems($menuId, $resolved);
 
         $export = $this->getMenu($slug);
         if ($export === null) {
@@ -233,10 +245,11 @@ class MenuService
         $rawParentOf = [];
         $exported    = [];
         foreach ($items as $item) {
-            $rawParentOf[$item->ID] = Narrow::int(get_post_meta($item->ID, '_menu_item_menu_item_parent', true));
+            $rawParentOf[$item->ID] = $this->parentOf($item->ID);
             $exported[$item->ID]    = $this->exportItem($item, $warnings);
         }
 
+        $parents  = $this->exportedParents($rawParentOf, $exported);
         $byParent = [];
         foreach ($items as $position => $item) {
             $node = $exported[$item->ID];
@@ -244,24 +257,8 @@ class MenuService
                 continue; // a dangling/unsupported item, warned about, not exported itself
             }
 
-            // A supported item whose direct parent was skipped is reparented to the nearest
-            // still-exported ancestor (walking up the *raw* parent chain, since a skipped
-            // ancestor never gets an entry of its own in $byParent) instead of becoming
-            // permanently unreachable from buildTree(0, ...).
-            $parentId = $rawParentOf[$item->ID];
-            $walked   = []; // hidden items can point at each other: stop there, at the top level
-            while ($parentId !== 0 && ($exported[$parentId] ?? null) === null) {
-                if (isset($walked[$parentId])) {
-                    $parentId = 0;
-                    break;
-                }
-
-                $walked[$parentId] = true;
-                $parentId = $rawParentOf[$parentId] ?? 0;
-            }
-
             // The position in the ordered list, not menu_order: two items can share one.
-            $byParent[$parentId][$position] = $node;
+            $byParent[$parents[$item->ID]][$position] = $node;
         }
 
         $items = $this->buildTree(0, $byParent);
@@ -278,6 +275,35 @@ class MenuService
             'slug'     => $menu->slug,
             'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * A supported item whose direct parent was skipped is reparented to the nearest still-exported
+     * ancestor (walking up the *raw* parent chain) instead of becoming unreachable from the top.
+     *
+     * @param array<int, int> $rawParentOf
+     * @param array<int, array<string, mixed>|null> $exported null for a skipped item
+     * @return array<int, int> item id => id of the item it is exported under, 0 at the top level
+     */
+    private function exportedParents(array $rawParentOf, array $exported): array
+    {
+        $parents = [];
+        foreach ($rawParentOf as $itemId => $parentId) {
+            $walked = []; // hidden items can point at each other: stop there, at the top level
+            while ($parentId !== 0 && ($exported[$parentId] ?? null) === null) {
+                if (isset($walked[$parentId])) {
+                    $parentId = 0;
+                    break;
+                }
+
+                $walked[$parentId] = true;
+                $parentId = $rawParentOf[$parentId] ?? 0;
+            }
+
+            $parents[$itemId] = $parentId;
+        }
+
+        return $parents;
     }
 
     /**
@@ -329,12 +355,7 @@ class MenuService
             '_id'         => $item->ID,
             'children'    => [],
             'classes'     => $this->exportClasses($item->ID),
-            // wp_update_nav_menu_item() writes menu-item-description to post_content, not
-            // post_excerpt (that holds menu-item-attr-title instead, which this plugin doesn't
-            // sync), confirmed against wp-includes/nav-menu.php's own $post array. Core saves an
-            // empty description on a post or term item as a single space, read back as "" so a
-            // pushed `"description": ""` doesn't show as drift forever.
-            'description' => $item->post_content === ' ' ? '' : (string) $item->post_content,
+            'description' => $this->descriptionOf($item),
             'object'      => null,
             'objectSlug'  => null,
             'target'      => Narrow::string(get_post_meta($item->ID, '_menu_item_target', true)),
@@ -376,6 +397,16 @@ class MenuService
         $node['objectSlug'] = $slug;
 
         return $node;
+    }
+
+    // wp_update_nav_menu_item() writes menu-item-description to post_content, not post_excerpt (that
+    // holds menu-item-attr-title instead, which this plugin doesn't sync), confirmed against
+    // wp-includes/nav-menu.php's own $post array. Core saves an empty description on a post or term
+    // item as a single space, read back as "" so a pushed `"description": ""` doesn't show as drift
+    // forever.
+    private function descriptionOf(\WP_Post $item): string
+    {
+        return $item->post_content === ' ' ? '' : (string) $item->post_content;
     }
 
     private function postSlug(int $postId, string $postType): ?string
@@ -461,7 +492,7 @@ class MenuService
      * Validates and resolves a whole item tree with no side effects: every post_type/taxonomy
      * item's `object`/`objectSlug` must resolve to real, existing content on this environment,
      * and every item's `type` must be one Loopress round-trips (see SUPPORTED_ITEM_TYPES).
-     * Throws immediately on the first problem, so replaceItems() never runs against a
+     * Throws immediately on the first problem, so writeItems() never runs against a
      * partially-invalid tree. `custom` items whose URL points off-environment aren't blocked,
      * only warned about: a menu can
      * legitimately link off-site, this is just a nudge to check that was intentional before
@@ -598,35 +629,60 @@ class MenuService
     }
 
     /**
-     * Creates `$resolved` top-down first, and only deletes the existing items of `$menuId` once
-     * every new one has been created successfully: `resolveItems()` already rules out a bad
-     * *input* tree before this runs, but wp_update_nav_menu_item() can still fail mid-way for
-     * reasons outside that (a DB error, a race). Deleting-then-creating would leave the menu with
-     * only whichever new items got created before the failure, permanently losing the rest of its
-     * original content. Creating first means a failure here still leaves the original items
-     * intact; createItems() below rolls back the partial replacement it already made before
-     * this rethrows, so the menu is left exactly as it was, not half-migrated.
+     * Writes `$resolved` top-down (a child's `menu-item-parent-id` is its parent's id on the site),
+     * and only deletes the items no longer in the file once everything else is written:
+     * `resolveItems()` already rules out a bad *input* tree before this runs, but
+     * wp_update_nav_menu_item() can still fail mid-way for reasons outside that (a DB error, a
+     * race). Every item changed so far is then put back and every created one deleted, so the menu
+     * is left exactly as it was.
      *
      * @param array<int, array{args: array<string, mixed>, children: array<int, mixed>}> $resolved
      */
-    private function replaceItems(int $menuId, array $resolved): void
+    private function writeItems(int $menuId, array $resolved): void
     {
-        $existing = $this->replaceableItems($menuId);
+        $existing = [];
+        foreach ($this->replaceableItems($menuId) as $item) {
+            $existing[$item->ID] = $item;
+        }
 
+        $wanted = [];
+        $this->flatten($resolved, 0, $wanted);
+        $matches = $this->matchItems($wanted, $menuId, $existing);
+
+        $ids        = [0 => 0]; // key in $wanted => item id on the site
         $createdIds = [];
+        $changed    = [];
         try {
-            $this->createItems($menuId, 0, $resolved, $createdIds);
-        } catch (\Throwable $error) {
-            foreach ($createdIds as $createdId) {
-                wp_delete_post($createdId, true);
+            foreach ($wanted as $key => $item) {
+                $args    = [...$item['args'], 'menu-item-parent-id' => $ids[$item['parent']]];
+                $current = isset($matches[$key]) ? $existing[$matches[$key]] : null;
+                if (!$current instanceof \WP_Post) {
+                    $ids[$key]    = $this->writeItem($menuId, 0, $args);
+                    $createdIds[] = $ids[$key];
+                    continue;
+                }
+
+                $ids[$key] = $current->ID;
+                if (!$this->isWritten($current, $args)) {
+                    $meta      = $this->metaOf($current->ID);
+                    $changed[] = [$current, $meta];
+                    // The file has no "title attribute": left out, WordPress would empty it.
+                    $this->writeItem($menuId, $current->ID, [...$args, 'menu-item-attr-title' => $current->post_excerpt]);
+                    // A menu plugin saves its fields from the wp-admin form on this same write, and
+                    // drops its data when the request has none.
+                    $this->restoreMeta($current->ID, array_diff_key($meta, array_flip(self::ITEM_META)), self::ITEM_META);
+                }
             }
+        } catch (\Throwable $error) {
+            $this->undoItems($changed, $createdIds);
 
             throw $error;
         }
 
-        $this->reattachKeptItems($menuId, $existing, $createdIds);
+        $removed = array_values(array_diff_key($existing, array_flip($matches)));
+        $this->reattachKeptItems($menuId, $removed, array_values(array_diff_key($ids, [0 => 0])));
 
-        foreach ($existing as $item) {
+        foreach ($removed as $item) {
             $deleted = wp_delete_post($item->ID, true);
             if ($deleted === false || $deleted === null) {
                 throw new MenuException(esc_html('Failed to delete the original menu item.'));
@@ -634,23 +690,242 @@ class MenuService
         }
     }
 
-    // An item the push leaves alone (see replaceableItems()) under a replaced one follows it to the
-    // new item with the same target, or moves to the top level when the file no longer has one.
     /**
-     * @param list<\WP_Post> $replaced
-     * @param array<int, int> $createdIds
+     * The tree as one list, a parent always before its children, keyed from 1 (`parent` 0: top level).
+     *
+     * @param array<int, array{args: array<string, mixed>, children: array<int, mixed>}> $resolved
+     * @param array<int, array{args: array<string, mixed>, parent: int}> $flat
      */
-    private function reattachKeptItems(int $menuId, array $replaced, array $createdIds): void
+    private function flatten(array $resolved, int $parentKey, array &$flat): void
     {
-        $replacedIds = array_column($replaced, 'ID');
+        foreach ($resolved as $item) {
+            $key        = count($flat) + 1;
+            $flat[$key] = ['args' => $item['args'], 'parent' => $parentKey];
+            // resolveItems() builds the children with this same shape, which a PHPDoc type can't
+            // spell out recursively.
+            /** @var array<int, array{args: array<string, mixed>, children: array<int, mixed>}> $children */
+            $children = $item['children'];
+            $this->flatten($children, $key, $flat);
+        }
+    }
+
+    /**
+     * @param array<int, array{args: array<string, mixed>, parent: int}> $wanted
+     * @param array<int, \WP_Post> $existing by item id
+     * @return array<int, int> key in $wanted => item id
+     */
+    private function matchItems(array $wanted, int $menuId, array $existing): array
+    {
+        $rawParentOf = [];
+        $exported    = [];
+        $ignored     = [];
         foreach ($this->itemsOf($menuId) as $item) {
-            $parentId = Narrow::int(get_post_meta($item->ID, '_menu_item_menu_item_parent', true));
-            if (in_array($item->ID, $replacedIds, true) || in_array($item->ID, $createdIds, true) || !in_array($parentId, $replacedIds, true)) {
+            $rawParentOf[$item->ID] = $this->parentOf($item->ID);
+            $exported[$item->ID]    = $this->exportItem($item, $ignored);
+        }
+
+        $parents = $this->exportedParents($rawParentOf, $exported);
+        $onSite  = [];
+        foreach ($exported as $itemId => $node) {
+            if ($node !== null && isset($existing[$itemId])) {
+                $onSite[$itemId] = [
+                    'content' => implode("\0", $this->contentOf($existing[$itemId])),
+                    'parent'  => $parents[$itemId],
+                    'target'  => implode("\0", $this->targetOf($itemId)),
+                ];
+            }
+        }
+
+        return MenuItemMatcher::match(
+            array_map(fn(array $item): array => [
+                'content' => implode("\0", $this->wantedContent($item['args'])),
+                'parent'  => $item['parent'],
+                'target'  => implode("\0", $this->wantedTarget($item['args'])),
+            ], $wanted),
+            $onSite,
+        );
+    }
+
+    /**
+     * The fields of an item other than its target and its place, as wp_update_nav_menu_item() takes them.
+     *
+     * @return array<string, string>
+     */
+    private function contentOf(\WP_Post $item): array
+    {
+        return [
+            'menu-item-classes'     => implode(' ', $this->exportClasses($item->ID)),
+            'menu-item-description' => $this->descriptionOf($item),
+            'menu-item-target'      => Narrow::string(get_post_meta($item->ID, '_menu_item_target', true)),
+            'menu-item-title'       => (string) $item->post_title,
+            'menu-item-xfn'         => Narrow::string(get_post_meta($item->ID, '_menu_item_xfn', true)),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return array<string, string>
+     */
+    private function wantedContent(array $args): array
+    {
+        $content = [];
+        foreach (['menu-item-classes', 'menu-item-description', 'menu-item-target', 'menu-item-title', 'menu-item-xfn'] as $key) {
+            $content[$key] = Narrow::string($args[$key] ?? '');
+        }
+
+        return $content;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @return list<string> what targetOf() reads once the item is written
+     */
+    private function wantedTarget(array $args): array
+    {
+        $type = Narrow::string($args['menu-item-type'] ?? '');
+
+        return $type === 'custom'
+            ? [$type, sanitize_url(trim(Narrow::string($args['menu-item-url'] ?? '')))]
+            : [$type, Narrow::string($args['menu-item-object'] ?? ''), (string) Narrow::int($args['menu-item-object-id'] ?? 0)];
+    }
+
+    // An item the push does not change is not written at all.
+    /** @param array<string, mixed> $args */
+    private function isWritten(\WP_Post $item, array $args): bool
+    {
+        return $item->menu_order === ($args['menu-item-position'] ?? null)
+            && $this->parentOf($item->ID) === ($args['menu-item-parent-id'] ?? null)
+            && $this->contentOf($item) === $this->wantedContent($args);
+    }
+
+    /**
+     * @param int $itemId 0 to create the item
+     * @param array<string, mixed> $args
+     */
+    private function writeItem(int $menuId, int $itemId, array $args): int
+    {
+        $verb    = $itemId === 0 ? 'create' : 'update';
+        $written = wp_update_nav_menu_item($menuId, $itemId, wp_slash($args));
+        if (is_wp_error($written)) {
+            throw new MenuException(esc_html("Failed to {$verb} menu item: " . $written->get_error_message()));
+        }
+
+        if ($written === 0) {
+            throw new MenuException(esc_html("Failed to {$verb} menu item: WordPress returned no item ID."));
+        }
+
+        return (int) $written;
+    }
+
+    // One item that can't be put back must not keep the others from it: the caller rethrows the
+    // error that stopped the push, so a second one is only logged.
+    /**
+     * @param list<array{\WP_Post, array<array-key, list<string>>}> $changed
+     * @param list<int> $createdIds
+     */
+    private function undoItems(array $changed, array $createdIds): void
+    {
+        $undo = [];
+        foreach ($changed as [$item, $meta]) {
+            $undo[$item->ID] = function () use ($item, $meta): void {
+                $this->restoreItem($item, $meta);
+            };
+        }
+
+        foreach ($createdIds as $createdId) {
+            $undo[$createdId] = static function () use ($createdId): void {
+                wp_delete_post($createdId, true);
+            };
+        }
+
+        foreach ($undo as $itemId => $step) {
+            try {
+                $step();
+            } catch (\Throwable $failure) {
+                error_log("Loopress menus: failed to undo menu item {$itemId}: " . $failure->getMessage()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- the response carries the first error, this one is logged where the site owner looks
+            }
+        }
+    }
+
+    /** @param array<array-key, list<string>> $meta */
+    private function restoreItem(\WP_Post $item, array $meta): void
+    {
+        wp_update_post(wp_slash([
+            'ID'           => $item->ID,
+            'menu_order'   => $item->menu_order,
+            'post_content' => $item->post_content,
+            'post_excerpt' => $item->post_excerpt,
+            'post_parent'  => $item->post_parent,
+            'post_title'   => $item->post_title,
+        ]));
+        $this->restoreMeta($item->ID, $meta);
+    }
+
+    // Not Narrow::map(): PHP turns a key like "123" into an integer, which it would drop.
+    /** @return array<array-key, list<string>> every meta of an item, each key with its values as stored */
+    private function metaOf(int $itemId): array
+    {
+        $meta = [];
+        $all  = get_post_meta($itemId);
+        foreach (is_array($all) ? $all : [] as $key => $values) {
+            $meta[$key] = array_map(Narrow::string(...), (array) $values);
+        }
+
+        return $meta;
+    }
+
+    /**
+     * Puts the meta of an item back to `$before`, writing only the keys that differ.
+     *
+     * @param array<array-key, list<string>> $before
+     * @param list<string> $except keys left as they are now
+     */
+    private function restoreMeta(int $itemId, array $before, array $except = []): void
+    {
+        $now = array_diff_key($this->metaOf($itemId), array_flip($except));
+        $failed = [];
+        foreach (array_keys($before + $now) as $key) {
+            if (($before[$key] ?? []) === ($now[$key] ?? [])) {
+                continue;
+            }
+
+            delete_metadata('post', max(0, $itemId), wp_slash((string) $key));
+            foreach ($before[$key] ?? [] as $value) {
+                if (add_post_meta($itemId, wp_slash((string) $key), wp_slash(maybe_unserialize($value))) === false) {
+                    $failed[$key] = $key;
+                }
+            }
+        }
+
+        if ($failed !== []) {
+            throw new MenuException(esc_html(
+                "Failed to restore the data of menu item {$itemId}: " . implode(', ', $failed),
+            ));
+        }
+    }
+
+    private function parentOf(int $itemId): int
+    {
+        return Narrow::int(get_post_meta($itemId, '_menu_item_menu_item_parent', true));
+    }
+
+    // An item the push leaves alone (see replaceableItems()) under a removed one goes to the item of
+    // the file with the same target, or to the top level when there is none.
+    /**
+     * @param list<\WP_Post> $removed
+     * @param list<int> $writtenIds every item of the file
+     */
+    private function reattachKeptItems(int $menuId, array $removed, array $writtenIds): void
+    {
+        $removedIds = array_column($removed, 'ID');
+        foreach ($this->itemsOf($menuId) as $item) {
+            $parentId = $this->parentOf($item->ID);
+            if (in_array($item->ID, $removedIds, true) || in_array($item->ID, $writtenIds, true) || !in_array($parentId, $removedIds, true)) {
                 continue;
             }
 
             $target  = $this->targetOf($parentId);
-            $matches = array_filter($createdIds, fn(int $id): bool => $this->targetOf($id) === $target);
+            $matches = array_filter($writtenIds, fn(int $id): bool => $this->targetOf($id) === $target);
             update_post_meta($item->ID, '_menu_item_menu_item_parent', (string) (array_values($matches)[0] ?? 0));
         }
     }
@@ -662,10 +937,10 @@ class MenuService
         $type = $meta('_menu_item_type');
 
         // A custom item's object id is its own id.
-        return [$type, $meta('_menu_item_object'), $meta($type === 'custom' ? '_menu_item_url' : '_menu_item_object_id')];
+        return $type === 'custom' ? [$type, $meta('_menu_item_url')] : [$type, $meta('_menu_item_object'), $meta('_menu_item_object_id')];
     }
 
-    // What a push replaces: every item the export holds, and every one the site shows. An item left
+    // What a push updates or deletes: every item the export holds, and every one the site shows. An item left
     // out of the file because its target is gone, and hidden on the site, stays as it is: the target
     // can come back (a taxonomy whose plugin is inactive).
     /** @return list<\WP_Post> */
@@ -679,34 +954,5 @@ class MenuService
             $this->itemsOf($menuId),
             fn(\WP_Post $item): bool => in_array($item->ID, $shownIds, true) || $this->exportItem($item, $ignored) !== null,
         ));
-    }
-
-    /**
-     * A parent is always created before its children so each child's `menu-item-parent-id` can
-     * reference the parent's freshly assigned post ID.
-     *
-     * @param array<int, array{args: array<string, mixed>, children: array<int, mixed>}> $resolved
-     * @param array<int, int> $createdIds every item id created so far, appended to as this
-     *        recurses, so replaceItems() can roll all of them back on a later failure
-     */
-    private function createItems(int $menuId, int $parentId, array $resolved, array &$createdIds): void
-    {
-        foreach ($resolved as $item) {
-            $itemId = wp_update_nav_menu_item($menuId, 0, wp_slash([...$item['args'], 'menu-item-parent-id' => $parentId]));
-            if (is_wp_error($itemId)) {
-                throw new MenuException(esc_html('Failed to create menu item: ' . $itemId->get_error_message()));
-            }
-
-            if ($itemId === 0) {
-                throw new MenuException(esc_html('Failed to create menu item: WordPress returned no item ID.'));
-            }
-
-            $createdIds[] = (int) $itemId;
-            // resolveItems() builds the children with this same shape, which a PHPDoc type can't
-            // spell out recursively.
-            /** @var array<int, array{args: array<string, mixed>, children: array<int, mixed>}> $children */
-            $children = $item['children'];
-            $this->createItems($menuId, (int) $itemId, $children, $createdIds);
-        }
     }
 }
