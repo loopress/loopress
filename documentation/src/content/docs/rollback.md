@@ -39,7 +39,7 @@ lps option rollback --yes   # no prompt, needed outside a terminal
 
 The rollback puts back the items the push was writing. A value the push did not write may be a later edit: it is overwritten only after a prompt or with `--overwrite` (always needed for changed plugins, theme versions and Composer). `--list` marks the snapshot "push did not finish".
 
-You can also push again, but a snippet created right before the cut is created again. A cut rollback is finished by running it again, or, when its message gives a `--to <id>`, undone with it. Hook, route and app rollbacks give none.
+You can also push again, but a snippet created right before the cut is created again. A cut rollback is finished by running it again, or, when its message gives a `--to <id>`, undone with it. Hook, route, app and theme version rollbacks give none.
 
 If the snapshot cannot be saved, the push writes nothing, unless you pass `--overwrite`. Until the push ends it is only on your machine: in CI, only that job's files can undo a cut push.
 
