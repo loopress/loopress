@@ -16,7 +16,11 @@ import {planRm} from './rm-plan.js'
 
 // How an `rm` reads and removes its item (see removeWithSnapshot).
 export type RemoveOptions = {
+  // Removing what the site doesn't hold is not a failure (an option is only untracked).
+  absentIsFine?: boolean
   command?: string
+  // Whether the site holds the item, when the provider's state doesn't list every one `remove` takes.
+  exists?: () => Promise<boolean>
   // The removed item's id in the provider's state.
   id: string
   payload?: (before: ResourceState) => Promise<Record<string, unknown> | undefined>
@@ -48,6 +52,7 @@ export async function applyRm(
 ): Promise<{removed: boolean; status: 'aborted' | 'dry-run' | 'success'}> {
   const plan = planRm({dryRun: ctx.dryRun, interactive: isInteractive(), needsYes: item.refusal !== undefined, yes: ctx.yes})
   if (plan.action === 'dry-run') {
+    if (!item.absentIsFine) await assertOnSite(ctx, item)
     ctx.log(item.dryRun)
     return {removed: false, status: 'dry-run'}
   }
@@ -68,6 +73,24 @@ export async function applyRm(
   }
 
   return {removed: await removeWithSnapshot(ctx, item), status: 'success'}
+}
+
+// A dry run previews the real run, which fails on an item the site doesn't hold.
+async function assertOnSite(ctx: RmContext, {exists, id, provider, read}: RemoveOptions): Promise<void> {
+  const inState = async (): Promise<boolean> => {
+    const dir = resolveResourceDir(provider.dirKind, ctx.localConfig)
+    const state = await (read?.() ?? provider.remote(ctx.wp, ctx.warn, dir))
+    return state.has(id)
+  }
+
+  let found: boolean
+  try {
+    found = await (exists ?? inState)()
+  } catch (error) {
+    ctx.error(`Could not read the state of ${ctx.siteConfig.url}: ${errorMessage(error)}`)
+  }
+
+  if (!found) ctx.error(`${id} is not on ${ctx.siteConfig.url}.`)
 }
 
 // Runs the deletion of an `rm` command (`remove`, which returns whether it deleted anything)

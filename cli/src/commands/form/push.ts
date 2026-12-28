@@ -92,7 +92,8 @@ export default class Push extends PushCommand {
     // A form the site would strip is refused even when the site holds the stripped copy, and
     // listed first.
     const isStripped = ({data}: FormFile): boolean => !this.overwrite && strippedStrings(data, this.allowNotifications).length > 0
-    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'form')} failed to push.`, leftOutFiles: true, provider}, async () => {
+    const leftOnSite = {label: (id: string, form: unknown) => (isRecord(form) ? `${id} "${getFormTitle(form)}"` : id), noun: 'form', plural: 'forms'}
+    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'form')} failed to push.`, leftOnSite, leftOutFiles: true, provider}, async () => {
       await this.writePlanned({
         id: formStateId,
         items: [...files.filter((file) => isStripped(file)), ...files.filter((file) => !isStripped(file))],

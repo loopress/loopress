@@ -62,7 +62,8 @@ export default class Push extends PushCommand {
     const beforeState = await this.captureBeforePushState(provider, path)
     this.beforeState = beforeState
 
-    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'menu')} failed to push.`, leftOutFiles: true, provider}, async () => {
+    const leftOnSite = {covers: (id: string) => id.startsWith('menu/'), label: (id: string) => id.slice('menu/'.length), noun: 'menu', plural: 'menus'}
+    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'menu')} failed to push.`, leftOnSite, leftOutFiles: true, provider}, async () => {
       await this.pushMenus(path)
       await this.pushLocations(path)
     })

@@ -79,13 +79,28 @@ describe.each(cases)('$resource rm snapshot', ({argv, Command, id, resource}) =>
 
   it('takes no snapshot on a dry run', async () => {
     const del = vi.fn()
-    const {cmd, logs} = setup(Command, argv, {delete: del}, true)
+    site.present = new Set([id])
+    const {cmd, logs} = setup(Command, argv, {delete: del, get: vi.fn().mockResolvedValue([{id: Number(id)}])}, true)
 
     await cmd.run()
 
     expect(del).not.toHaveBeenCalled()
     expect(writeSnapshot).not.toHaveBeenCalled()
     expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Undo with'))
+  })
+
+  it('fails on a dry run for an item the site does not hold', async () => {
+    site.present = new Set()
+    // A list is empty, a single item (`/snippets/12`) is a 404.
+    const get = vi.fn(async (path: string) => {
+      if (path.endsWith(`/${id}`)) throw new Error('not found', {cause: {response: {statusCode: 404}}})
+      return []
+    })
+    const {cmd, logs} = setup(Command, argv, {delete: vi.fn(), get}, true)
+
+    await expect(cmd.run()).rejects.toThrow(`${id} is not on https://acme.com.`)
+
+    expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('Would remove'))
   })
 
   it('deletes nothing when the state cannot be read', async () => {

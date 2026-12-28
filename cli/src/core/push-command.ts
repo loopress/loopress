@@ -10,7 +10,7 @@ import type {ResourceState} from './diff-state.js'
 import type {ResourceStateProvider} from './resource-state.js'
 
 import {sendCloudReport, willReport} from '../adapters/cloud/cloud.js'
-import {heldBackPaths} from '../adapters/files/exclude.js'
+import {hasExclusions, heldBackPaths, withoutExclusions} from '../adapters/files/exclude.js'
 import {findExecutable} from '../adapters/files/executable.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
@@ -23,7 +23,9 @@ import {pinActive, pinVersion} from '../types/plugin.js'
 import {errorMessage, isRecord} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
+import {excludedFileFor} from './diff-command.js'
 import {guardProductionPush} from './guard-production-push.js'
+import {type LeftOnSite, leftOnSiteMessage} from './left-on-site.js'
 import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, siteOnlyPruned, splitUnchanged, withSiteFingerprints} from './push-plan.js'
 
 type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
@@ -201,6 +203,7 @@ export abstract class PushCommand extends LoopressCommand {
       changes?: PushChange[] | undefined
       dir: string
       failed: (count: number) => string
+      leftOnSite?: LeftOnSite | undefined
       leftOutFiles?: boolean
       provider: ResourceStateProvider
     },
@@ -242,6 +245,7 @@ export abstract class PushCommand extends LoopressCommand {
     if (this.failedCount > 0) this.error(options.failed(this.failedCount))
 
     if (options.leftOutFiles) this.failOnLeftOutFiles()
+    await this.reportLeftOnSite(options.provider, options.dir, options.leftOnSite)
     if (!this.dryRun) await this.recordSuccess()
   }
 
@@ -470,6 +474,28 @@ export abstract class PushCommand extends LoopressCommand {
   protected refuseInApply(ids: string[]): void {
     this.activeApply?.refused.push(...ids)
     this.failedCount += ids.length
+  }
+
+  // One line naming what the site holds and no local file does, from the states the push read.
+  // Never for an excluded item, nor when a local file could not be read.
+  protected async reportLeftOnSite(provider: ResourceStateProvider, dir: string, how: LeftOnSite | undefined): Promise<void> {
+    const states = this.previewStates
+    if (!how || !states || this.leftOutFiles.size > 0) return
+    const {covers, label, noun, plural, rm} = how
+    let left = [...states.remote].filter(([id]) => !states.local.has(id) && (covers?.(id) ?? true) && !excludedFileFor(dir, id, provider))
+    // An excluded file can hold an identity its name doesn't give (`forms/7-contact.json`): read
+    // every file to tell.
+    if (left.length > 0 && hasExclusions()) {
+      const unread: string[] = []
+      const all = await withoutExclusions(async () => provider.local(dir, (message) => {
+        if (message.startsWith('Skipping "')) unread.push(message)
+      }, this.wp))
+      left = unread.length > 0 ? [] : left.filter(([id]) => !all.has(id))
+    }
+
+    if (left.length === 0) return
+    const ids = left.map(([id]) => id)
+    this.warn(leftOnSiteMessage({env: this.requestedEnv, ids, names: left.map(([id, value]) => label?.(id, value) ?? id), noun, plural, rm}))
   }
 
   // A push that failed partway is not rolled back: say what reached the site, what did not, and how

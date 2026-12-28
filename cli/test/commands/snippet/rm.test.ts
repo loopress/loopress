@@ -11,10 +11,10 @@ vi.mock('../../../src/adapters/state/snapshot-store.js', async (importOriginal) 
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
 vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
 
-function make(argv: string[], del: ReturnType<typeof vi.fn>, type = 'staging') {
+function make(argv: string[], del: ReturnType<typeof vi.fn>, type = 'staging', site: Array<{id: number}> = []) {
   const cmd = new Rm(argv.filter((a) => !a.startsWith('--')), fakeOclifConfig)
   ;(cmd as unknown as {siteConfig: unknown}).siteConfig = makeEnv(type, 'https://acme.com')
-  ;(cmd as unknown as {wpClient: unknown}).wpClient = {delete: del, get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({})}
+  ;(cmd as unknown as {wpClient: unknown}).wpClient = {delete: del, get: vi.fn().mockResolvedValue(site), post: vi.fn().mockResolvedValue({})}
   Object.assign(cmd, {dryRun: argv.includes('--dry-run'), yes: argv.includes('--yes')})
   const logs = silenceLogs(cmd)
   return {cmd, logs}
@@ -38,11 +38,19 @@ describe('snippet rm', () => {
 
   it('deletes nothing on a dry run', async () => {
     const del = vi.fn()
-    const {cmd, logs} = make(['12', '--dry-run'], del)
+    const {cmd, logs} = make(['12', '--dry-run'], del, 'staging', [{id: 12}])
     const result = await cmd.run()
     expect(del).not.toHaveBeenCalled()
     expect(result).toEqual({id: 12, removed: false, status: 'dry-run'})
     expect(logs.log).toHaveBeenCalledWith('[dry-run] Would remove snippet 12 from https://acme.com')
+  })
+
+  it('previews the removal of a snippet the list leaves out', async () => {
+    const {cmd} = make(['12', '--dry-run'], vi.fn())
+    const get = vi.fn(async (path: string) => (path === `${SNIPPETS_ENDPOINT}/12` ? {id: 12} : []))
+    ;(cmd as unknown as {wpClient: {get: typeof get}}).wpClient.get = get
+
+    expect(await cmd.run()).toMatchObject({status: 'dry-run'})
   })
 
   it('says so when the snippet is not on the site', async () => {
