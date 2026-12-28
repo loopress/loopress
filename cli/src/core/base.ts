@@ -91,6 +91,8 @@ export abstract class LoopressCommand extends Command {
   // Every environment of the project, the target included (see environment-urls.ts).
   protected projectEnvironments: EnvironmentConfig[] = []
   protected projectId!: string
+  // The `--env` the command ran with, for the `rm` lines a command suggests.
+  protected requestedEnv?: string | undefined
   // Set on the push a rollback runs: the snapshot it restores.
   protected rollbackOf: string | undefined
   protected siteConfig!: EnvironmentConfig
@@ -100,8 +102,6 @@ export abstract class LoopressCommand extends Command {
   private readonly parentWarningSink = currentWarningSink()
   // Keys to record as last seen once the pull has written its files (see PendingSeen).
   private readonly pendingSeen: PendingSeen = new Map()
-  // The `--env` the command ran with, for the undo line of an `rm`.
-  private requestedEnv?: string | undefined
 
   private typeChecked = false
 

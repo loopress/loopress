@@ -38,12 +38,12 @@ function canonicalSnippet(snippet: {
 
 export const snippetStateProvider: ResourceStateProvider = {
   dirKind: 'snippet',
-  async local(dir, onWarn) {
+  async local(dir, onWarn, wp) {
     const state: ResourceState = new Map()
 
     let snippets
     try {
-      snippets = await loadSnippets(dir, onWarn)
+      snippets = await loadSnippets(dir, onWarn, wp)
     } catch (error) {
       // A directory that was never created is "nothing tracked locally", the same tolerance
       // loadFiles/readdirTolerant already have; loadSnippets wraps the ENOENT in its own Error.

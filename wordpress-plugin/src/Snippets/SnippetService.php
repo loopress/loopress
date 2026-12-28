@@ -17,6 +17,16 @@ class SnippetService extends AbstractSingleProviderService
         parent::__construct(...$providers);
     }
 
+    /** The wordpress.org slug of the snippet plugin in use, null when none or several are active. */
+    public function activePlugin(): ?string
+    {
+        $active = $this->activeProviders();
+
+        $only   = count($active) === 1 ? reset($active) : null;
+
+        return $only instanceof SnippetProvider ? $only->slug() : null;
+    }
+
     // No revision here (unlike getSnippet() below): mirrors OptionsService::listOptionNames(),
     // a discovery/bulk read that doesn't need a per-item conditional-write precondition, and
     // computing one for every snippet in the list would be pure waste for callers that only use
@@ -102,6 +112,7 @@ class SnippetService extends AbstractSingleProviderService
             priority: $data->priority,
             shortcodeAttributes: $data->shortcodeAttributes,
             revision: $this->revisionOf($data),
+            activationError: $data->activationError,
         );
     }
 

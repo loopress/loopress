@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {CHANGES_SUFFIX, confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
+import {CHANGES_SUFFIX, confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool, UNINSTALL_SUFFIX} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
@@ -26,6 +26,7 @@ export function registerThemeTools(server: McpServer): void {
       description:
         'Push everything theme related to WordPress: theme versions from loopress.json, then block templates and parts (skipped when the project has no template, part or CSS directory), then Global Styles. Switches the active theme only to the Loopress child, when loopress.json sets "activateChildTheme": true.' +
         PREVIEW_SUFFIX +
+        UNINSTALL_SUFFIX +
         CHANGES_SUFFIX +
         ' Each step is under `results` with its own dry run in `result`. The templates and parts step splits its `changes` as theme_child_push describes.',
       name: 'theme_push',
@@ -34,7 +35,8 @@ export function registerThemeTools(server: McpServer): void {
       command: ['theme', 'version', 'push'],
       description:
         'Install WordPress.org themes on WordPress to match loopress.json, via Composer + WPackagist (versions only, never switches the active theme).' +
-        PREVIEW_SUFFIX,
+        PREVIEW_SUFFIX +
+        UNINSTALL_SUFFIX,
       name: 'theme_version_push',
     },
   ]
@@ -45,6 +47,7 @@ export function registerThemeTools(server: McpServer): void {
       async ({confirmation, env, force}) => {
         const args = buildArgs(command, {env})
         if (force) args.push('--force')
+        args.push('--yes')
         return toCallToolResult(await runMutatingTool(name, args, confirmation, {timeoutMs: THEME_PUSH_TIMEOUT_MS}))
       },
     )

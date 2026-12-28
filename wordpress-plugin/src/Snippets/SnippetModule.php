@@ -23,7 +23,7 @@ final readonly class SnippetModule implements Module
 
         // Read by the shared Capabilities module through this filter, same reason as above.
         add_filter('loopress_capabilities', function (array $capabilities): array {
-            $capabilities['integrations'] = ['snippets' => $this->service->isActive()] + Narrow::map($capabilities['integrations'] ?? null);
+            $capabilities['integrations'] = ['snippets' => $this->service->isActive(), 'snippetPlugin' => $this->service->activePlugin()] + Narrow::map($capabilities['integrations'] ?? null);
 
             return $capabilities;
         });
