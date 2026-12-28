@@ -28,8 +28,16 @@ describe('keys of theme_mods that stay on their site', () => {
     expect(withoutSiteOnlyKeys('theme_mods_astra', {1: false, custom_css_post_id: -1})).toEqual({1: false})
   })
 
-  it('leaves a key of the same name in another option', () => {
-    expect(withoutSiteOnlyKeys('my_plugin_settings', value)).toEqual(value)
+  it('reads them the same way when the id was never there', () => {
+    expect(withoutSiteOnlyKeys('theme_mods_astra', {1: 'b', 0: 'a'})).toEqual(['a', 'b'])
+  })
+
+  it.each(['my_plugin_settings', 'theme_modſ_settings'])('leaves a key of the same name in %s', (name) => {
+    expect(withoutSiteOnlyKeys(name, value)).toEqual(value)
+  })
+
+  it('matches the prefix whatever its ASCII case, like the plugin', () => {
+    expect(withoutSiteOnlyKeys('Theme_Mods_astra', value)).toEqual({color: 'red'})
   })
 
   it('drops it from a state saved by an older version, so it is no outside edit', () => {

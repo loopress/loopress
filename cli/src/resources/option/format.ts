@@ -69,10 +69,12 @@ export type RemoteOption = {
 // another site: never kept in a file, compared or sent. The plugin enforces it on write
 // (OptionsService), this covers older files and older plugins.
 export function withoutSiteOnlyKeys(name: string, value: unknown): unknown {
-  if (!/^theme_mods_/iu.test(name) || !isRecord(value) || !('custom_css_post_id' in value)) return value
+  // ASCII case only, like the plugin's stripos: a `/iu` regex also takes `ſ` for `s`.
+  if (!name.toLowerCase().startsWith('theme_mods_') || !isRecord(value)) return value
 
   const rest = Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'custom_css_post_id'))
   // PHP sends an array keyed 0 to n-1 (or empty) as a JSON array: theme_mods often holds a `0`.
+  // Also without the site-only key: PHP keeps insertion order, so `{"1":…,"0":…}` arrives as an object.
   return Object.keys(rest).every((key, index) => key === String(index)) ? Object.values(rest) : rest
 }
 
