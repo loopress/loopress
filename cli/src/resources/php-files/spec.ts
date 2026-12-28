@@ -115,10 +115,11 @@ export const HOOK_FILES_RESOURCE: PhpFilesResource = {
   emptyListMessage: 'No hook files found',
   endpoint: 'loopress/v1/hook-files',
   // Mirrors HookFilesController::isValidFilename(): kebab-case segments joined by '/', no
-  // bracketed dynamic-segment alternative (a hook slug is never a URL path).
-  filenamePattern: /^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/u,
+  // bracketed dynamic-segment alternative (a hook slug is never a URL path), and no "index" as the
+  // last segment: the site's directory listing skips every index.php, its own anti-listing guard.
+  filenamePattern: /^(?!(?:.*\/)?index$)[a-z0-9-]+(?:\/[a-z0-9-]+)*$/u,
   invalidFilenameHint:
-    'each path segment must be lowercase letters, digits, and hyphens (e.g. "content-filters.php" or "content/filters.php")',
+    'each path segment must be lowercase letters, digits, and hyphens (e.g. "content-filters.php" or "content/filters.php"), and no file can be named "index.php", at any depth: WordPress would never load it (index.php is the directory guard), so name it after what it does',
   label: 'hooks',
   listDescription: 'List hooks (actions, filters, cron) on WordPress',
   localWarnings: idleHookWarnings,
