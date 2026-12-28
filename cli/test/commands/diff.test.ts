@@ -150,13 +150,14 @@ describe('diff', () => {
   ])('compares deleted forms only when this machine saw them ($keys)', async ({drift, keys}) => {
     if (keys.length > 0) await writeLastSeen(dir, 'form', 'staging', {keys})
     const baseline = baselineGet()
-    const get = vi.fn(async (path: string) => (path === 'loopress/v1/forms' ? [{id: 4, title: 'Contact'}] : baseline(path)))
+    const get = vi.fn(async (path: string) => (path === 'loopress/v1/forms' ? [{id: 4, title: 'Contact'}, {id: 5, title: 'Never pulled'}] : baseline(path)))
     const {cmd} = make([], get)
 
     const result = await cmd.run()
 
     expect(result.drift).toBe(drift)
     expect(result.resources.form?.status === 'skipped').toBe(!drift)
+    expect(result.resources.form?.removed).toEqual(keys)
   })
 
   it('reports no drift when every resource matches', async () => {

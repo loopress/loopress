@@ -23,6 +23,11 @@ const SHARED_WITH_SITE: ReadonlySet<string> = new Set(['acf', 'form', 'menu', 's
 
 type Item = {composer: true} | {provider: ResourceStateProvider; target: DiffTarget}
 
+// What this machine never saw on the site is not reported as removed from the project.
+function onlyKept(target: DiffTarget, kept: (id: string) => boolean): DiffTarget {
+  return {...target, left: async () => new Map([...(await target.left())].filter(([id]) => kept(id)))}
+}
+
 export default class Diff extends DiffCommand {
   static override description = 'Compare every local resource with WordPress (exit 1 on drift, 2 on error)'
 
@@ -70,8 +75,16 @@ export default class Diff extends DiffCommand {
         const {provider, target} = item
         const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
         let used = await this.projectUses(provider)
-        if (!used && !lacking && !sides.againstWp) used = await this.stillOnSite(provider)
-        return this.withSiteSkip(target, lacking, used, {againstWp: Boolean(sides.againstWp), skipUnsupported})
+        let compared = target
+        if (!used && !lacking && !sides.againstWp) {
+          const kept = await this.stillOnSite(provider)
+          if (kept) {
+            used = true
+            compared = onlyKept(target, kept)
+          }
+        }
+
+        return this.withSiteSkip(compared, lacking, used, {againstWp: Boolean(sides.againstWp), skipUnsupported})
       },
       {concurrency: SITE_REQUEST_CONCURRENCY},
     )
@@ -128,19 +141,21 @@ export default class Diff extends DiffCommand {
   }
 
   // A resource whose last file was deleted: the site still runs what Loopress put there. Where the
-  // site's list also holds what Loopress never managed, only what this machine saw counts.
-  private async stillOnSite(provider: ResourceStateProvider): Promise<boolean> {
+  // site's list also holds what Loopress never managed, only what this machine saw counts. Returns
+  // which site ids to compare, or nothing when there is none.
+  private async stillOnSite(provider: ResourceStateProvider): Promise<((id: string) => boolean) | undefined> {
     const {resource} = provider
     const shared = SHARED_WITH_SITE.has(resource)
-    if (!shared && !LOOPRESS_ONLY.has(resource)) return false
+    if (!shared && !LOOPRESS_ONLY.has(resource)) return undefined
     const seen = shared ? await seenKeys(this.rootDir, resource, this.siteConfig.name) : undefined
-    if (seen?.size === 0) return false
+    if (seen?.size === 0) return undefined
+    const kept = (id: string): boolean => seen?.has(provider.lastSeenKey?.(id) ?? id) ?? true
     try {
       const dir = resolveResourceDir(provider.dirKind, this.localConfig)
       const remote = await provider.remote(this.wp, () => {/* the comparison warns */}, dir)
-      return remote.keys().some((id) => !excludedFileFor(dir, id, provider) && (seen?.has(provider.lastSeenKey?.(id) ?? id) ?? true))
+      return remote.keys().some((id) => !excludedFileFor(dir, id, provider) && kept(id)) ? kept : undefined
     } catch {
-      return false
+      return undefined
     }
   }
 

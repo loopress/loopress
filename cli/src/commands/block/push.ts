@@ -46,7 +46,7 @@ export default class Push extends PushCommand {
     const beforeState = await this.captureBeforePushState(provider, path)
     const leftOnSite = {noun: 'block', plural: 'blocks', rm: 'block'}
     if (this.dryRun) {
-      this.reportLeftOnSite(provider, path, leftOnSite)
+      await this.reportLeftOnSite(provider, path, leftOnSite)
       return {changes: this.previewChanges, pushed: blocks.map((block) => block.slug), status: 'dry-run'}
     }
 

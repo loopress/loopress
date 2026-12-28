@@ -49,6 +49,15 @@ describe('app remove', () => {
     expect(result).toMatchObject({deleted: false, status: 'dry-run'})
   })
 
+  it('previews the removal of an app whose directory is gone but not its record', async () => {
+    const {cmd} = makeCmd({dryRun: true})
+    const get = vi.fn(async (path: string) => (path === 'loopress/v1/apps' ? [] : {files: []}))
+    ;(cmd as unknown as RemoveInternals).wpClient.get = get
+
+    expect(await cmd.run()).toMatchObject({status: 'dry-run'})
+    expect(get).toHaveBeenCalledWith('loopress/v1/apps/search/manifest')
+  })
+
   it('deletes the app without prompting outside a TTY on a non-production env', async () => {
     const {cmd, del} = makeCmd()
 

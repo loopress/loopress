@@ -1,5 +1,6 @@
 import {Args} from '@oclif/core'
 
+import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {LoopressCommand} from '../../core/base.js'
 import {appProvider, removedAppPayload} from '../../resources/app/snapshot.js'
 
@@ -32,8 +33,9 @@ export default class Remove extends LoopressCommand {
 
     const {status} = await this.applyRm({
       dryRun: `[dry-run] Would delete app "${name}" from ${url}`,
-      // The state leaves out an app whose upload never finished, which `rm` removes too.
-      exists: async () => (await this.wp.get<Array<{name: string}>>('loopress/v1/apps')).some((app) => app.name === name),
+      // The state leaves out an app whose upload never finished, and the list one whose directory is
+      // gone but whose record is left: `rm` removes both.
+      exists: async () => (await this.wp.get<Array<{name: string}>>('loopress/v1/apps')).some((app) => app.name === name) || this.hasRecord(name),
       id: name,
       payload: async (before) => {
         const {overCap, payload} = await removedAppPayload(this.wp, name, before.get(name))
@@ -52,5 +54,15 @@ export default class Remove extends LoopressCommand {
     })
 
     return {deleted: status === 'success', name, status}
+  }
+
+  private async hasRecord(name: string): Promise<boolean> {
+    try {
+      await this.wp.get(`loopress/v1/apps/${name}/manifest`)
+      return true
+    } catch (error) {
+      if (isNotFoundError(error)) return false
+      throw error
+    }
   }
 }

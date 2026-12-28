@@ -284,9 +284,11 @@ describe('declared type commands', () => {
         return dryRun ? undefined : new Map()
       })
 
+      Object.assign(cmd, {requestedEnv: 'staging'})
+
       await cmd.run()
 
-      expect(logs.warn).toHaveBeenCalledWith('Left 1 post type in place, not present locally: film. Remove it with `lps cpt rm film`.')
+      expect(logs.warn).toHaveBeenCalledWith('Left 1 post type in place, not present locally: film. Remove it with `lps cpt rm film --env staging`.')
     })
 
     it('pushes every file, warns about a broken one, and fails the run naming it', async () => {

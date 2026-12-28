@@ -15,11 +15,12 @@ export type LeftOnSite = {
   rm?: string
 }
 
-export function leftOnSiteMessage({ids, names, noun, plural, rm}: {ids: string[]; names: string[]; noun: string; plural: string; rm?: string | undefined}): string {
+export function leftOnSiteMessage({env, ids, names, noun, plural, rm}: {env?: string | undefined; ids: string[]; names: string[]; noun: string; plural: string; rm?: string | undefined}): string {
   const one = ids.length === 1
   const them = one ? 'it' : 'them'
   const target = one ? ids[0] : '<slug>'
-  const how = rm === undefined ? `Delete ${them} in wp-admin` : `Remove ${them} with \`lps ${rm} rm ${target}\``
+  const envFlag = env ? ` --env ${env}` : ''
+  const how = rm === undefined ? `Delete ${them} in wp-admin` : `Remove ${them} with \`lps ${rm} rm ${target}${envFlag}\``
   return `Left ${ids.length} ${one ? noun : plural} in place, not present locally: ${names.join(', ')}. ${how}.`
 }
 

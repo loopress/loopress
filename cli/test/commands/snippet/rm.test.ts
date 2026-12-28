@@ -45,6 +45,14 @@ describe('snippet rm', () => {
     expect(logs.log).toHaveBeenCalledWith('[dry-run] Would remove snippet 12 from https://acme.com')
   })
 
+  it('previews the removal of a snippet the list leaves out', async () => {
+    const {cmd} = make(['12', '--dry-run'], vi.fn())
+    const get = vi.fn(async (path: string) => (path === `${SNIPPETS_ENDPOINT}/12` ? {id: 12} : []))
+    ;(cmd as unknown as {wpClient: {get: typeof get}}).wpClient.get = get
+
+    expect(await cmd.run()).toMatchObject({status: 'dry-run'})
+  })
+
   it('says so when the snippet is not on the site', async () => {
     const del = vi.fn().mockRejectedValue(new Error('nope', {cause: {response: {statusCode: 404}}}))
     await expect(make(['12', '--yes'], del).cmd.run()).rejects.toThrow('Snippet 12 is not on https://acme.com')

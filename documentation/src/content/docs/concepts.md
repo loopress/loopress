@@ -103,7 +103,7 @@ A `push` creates and updates, it doesn't remove what you don't have locally. The
 
 Every real push also saves a snapshot of what it replaced, so you can undo it with [`rollback`](/rollback/). An app push above the snapshot size limit keeps no copy of the builds it replaced, so `lps app rollback` refuses to put them back. An app build pushed from another machine can be restored when the site still serves its files: see [`lps app rollback`](/apps/#lps-app-rollback). See [which resources support it](/rollback/#which-resources-support-it).
 
-A push names what it leaves in place: `Left 1 post type in place, not present locally: film. Remove it with \`lps cpt rm film\`.` This covers post types, taxonomies, post meta, roles, patterns, pages, dynamic blocks and snippets, and forms, nav menus and ACF objects, which are deleted in wp-admin. Items under an [excluded](#excluding-files-per-environment) path are not named. A dry run prints the same line.
+A push names what it leaves in place: `Left 1 post type in place, not present locally: film. Remove it with \`lps cpt rm film\`.` This covers post types, taxonomies, post meta, roles, patterns, pages, dynamic blocks and snippets, and forms, nav menus and ACF objects, which are deleted in wp-admin. Items under an [excluded](#holding-a-feature-back-from-an-environment) path are not named. A dry run prints the same line.
 
 
 ### Holding a feature back from an environment

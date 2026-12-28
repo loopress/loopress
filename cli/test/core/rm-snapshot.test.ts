@@ -91,7 +91,12 @@ describe.each(cases)('$resource rm snapshot', ({argv, Command, id, resource}) =>
 
   it('fails on a dry run for an item the site does not hold', async () => {
     site.present = new Set()
-    const {cmd, logs} = setup(Command, argv, {delete: vi.fn(), get: vi.fn().mockResolvedValue([])}, true)
+    // A list is empty, a single item (`/snippets/12`) is a 404.
+    const get = vi.fn(async (path: string) => {
+      if (path.endsWith(`/${id}`)) throw new Error('not found', {cause: {response: {statusCode: 404}}})
+      return []
+    })
+    const {cmd, logs} = setup(Command, argv, {delete: vi.fn(), get}, true)
 
     await expect(cmd.run()).rejects.toThrow(`${id} is not on https://acme.com.`)
 
