@@ -4,6 +4,7 @@ import {join, relative, sep} from 'node:path'
 import type {ResourceValidator} from '../../adapters/files/validate-files.js'
 
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
+import {unreadablePhpWarnings} from '../../utils/php-source.js'
 import {phpFileProblems, type PhpFilesResource} from './spec.js'
 
 // Recursive: both routes/ and hooks/ files can live in a nested path-segment directory
@@ -28,7 +29,7 @@ export function phpFilesValidator(spec: Pick<PhpFilesResource, 'emptyFileMessage
       // The same checks push runs, so a file that passes here doesn't fail there.
       const filename = relative(dir, filePath).replaceAll(sep, '/').replace(/\.php$/u, '')
       for (const message of phpFileProblems(spec, filename, content)) problems.push({file: filePath, message})
-      for (const message of spec.localWarnings?.(filename, content) ?? []) warnings?.push({file: filePath, message})
+      for (const message of [...unreadablePhpWarnings(filename, content), ...(spec.localWarnings?.(filename, content) ?? [])]) warnings?.push({file: filePath, message})
     }
 
     return files.length
