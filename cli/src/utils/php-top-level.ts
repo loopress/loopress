@@ -20,6 +20,9 @@ const ALLOWED = new Set([
 ])
 const STRING_START = new Set(['"', 'T_CONSTANT_ENCAPSED_STRING', 'T_START_HEREDOC'])
 const OPEN_TAG = /<\?php\b/iu
+// One run of whitespace or one comment, for the files that have no tokens.
+const SKIPPED = [/^\s+/u, /^(?:\/\/|#(?!\[))[^\n]*\n/u, /^\/\*(?:[^*]|\*(?!\/))*\*\//u]
+const STRICT_TYPES = /^declare\s*\(\s*strict_types\s*=\s*1\s*\)\s*;/iu
 
 // `depth`: open class/function bodies (the code in them runs only when called). A bracketed
 // namespace's braces don't count, the statements in `namespace App { ... }` are top level too,
@@ -45,9 +48,14 @@ export function firstTopLevelSideEffect(content: string): null | string {
 export function startsWithStrictTypes(content: string): boolean {
   if (content.search(OPEN_TAG) !== 0) return false
   const tokens = phpTokens(content)
-  if (tokens === undefined) return true
+  if (tokens === undefined) return STRICT_TYPES.test(afterComments(content.slice('<?php'.length)))
   // The first token is the opening tag.
   return tokens.slice(1, 8).map((token) => token.text.toLowerCase()).join('') === 'declare(strict_types=1);'
+}
+
+function afterComments(code: string): string {
+  const skipped = SKIPPED.map((pattern) => pattern.exec(code)?.[0]).find(Boolean)
+  return skipped ? afterComments(code.slice(skipped.length)) : code
 }
 
 // Advances the brace depth and "a statement starts here" flag past one token; returns the token

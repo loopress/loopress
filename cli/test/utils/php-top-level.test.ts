@@ -186,3 +186,17 @@ describe('firstTopLevelSideEffect, what the site also says', () => {
     expect(firstTopLevelSideEffect(file(body))).toBe(expected)
   })
 })
+
+describe('startsWithStrictTypes, a file the tokenizer cannot read', () => {
+  const unreadable = 'class A { #[B(true ? 1 : 2)] public function a() {} }'
+
+  it.each([
+    ['', true],
+    ['/** Docblock. */\n// line\n', true],
+    ['/* declare(strict_types=1); */\n', false],
+    ['// declare(strict_types=1);\n', false],
+  ])('after %j is %s', (before, expected) => {
+    const declare = before.includes('declare') ? '' : 'declare(strict_types=1);\n'
+    expect(startsWithStrictTypes(`<?php\n${before}${declare}${unreadable}`)).toBe(expected)
+  })
+})

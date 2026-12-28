@@ -573,14 +573,15 @@ type Cut = [start: number, end: number]
 
 type Kinds = Map<PhpAttribute, HookBinding['kind']>
 
-// The hook attributes on these methods. One written without its `use` line counts too, but not
-// `\Action`: that names a global class, which HookLoader does not bind.
+// The hook attributes on these methods. A bare name without its `use` line counts too, but not
+// `\Action` or an alias of it: that names a global class, which HookLoader does not bind.
 function hookAttributes(methods: PhpClassMember[], raw: string): Kinds {
   const imports = importsIn(phpTokens(raw) ?? [])
   const kinds: Kinds = new Map()
   for (const attribute of methods.flatMap((method) => method.attrGroups.flatMap((group) => group.attrs))) {
     const name = resolveName(attribute.name, imports).toLowerCase()
-    if (attribute.name.startsWith('\\') && !name.startsWith('loopress\\')) continue
+    const unimported = !attribute.name.includes('\\') && !imports.has(attribute.name.toLowerCase())
+    if (!unimported && !name.startsWith('loopress\\')) continue
     const kind = KINDS.get(name.replace('loopress\\hooks\\attribute\\', ''))
     if (kind) kinds.set(attribute, kind)
   }
@@ -661,12 +662,20 @@ function bindMethod(method: PhpClassMember, kinds: Kinds, raw: string, slug: str
   })
 }
 
+// A `defined('ABSPATH')` call in the code: the same text in a comment or a string guards nothing.
+function hasAbspathCheck(content: string): boolean {
+  const tokens = phpTokens(content) ?? []
+  return tokens.some(
+    (token, index) => /^\\?defined$/iu.test(token.text) && tokens[index + 1]?.text === '(' && /^(['"])ABSPATH\1$/u.test(tokens[index + 2]?.text ?? ''),
+  )
+}
+
 // What `lps hook push` adds on the site: the file is never run when requested over HTTP.
 function withAbspathGuard(content: string): string {
   const lines = content.replaceAll(/\n{3,}/gu, '\n\n').split('\n')
-  if (lines.some((line) => line.includes("defined('ABSPATH')"))) return lines.join('\n')
+  if (hasAbspathCheck(content)) return lines.join('\n')
   // After the namespace, PHP's first statement, else after the declare, else after the opening tag.
-  const after = ['namespace ', 'declare(', '<?php'].map((start) => lines.findIndex((line) => line.trimStart().startsWith(start)))
+  const after = [/^namespace /u, /^declare\s*\(/u, /^<\?php/u].map((start) => lines.findIndex((line) => start.test(line.trimStart())))
   const at = after.find((index) => index !== -1)
   if (at === undefined) return lines.join('\n')
   const spacer = lines[at + 1]?.trim() === '' ? [] : ['']
@@ -685,14 +694,16 @@ function isGuardPlaced(guarded: string): boolean {
 
   const namespaces = top.filter((node) => node.kind === 'namespace')
   const statements = namespaces.length > 0 ? namespaces.flatMap((node) => node.children) : top
-  return statements.some(({loc}) => guarded.startsWith("defined('ABSPATH')", loc.start.offset))
+  const guard = statements.find(({loc}) => guarded.startsWith("defined('ABSPATH')", loc.start.offset))
+  // PHP refuses a `declare(strict_types=1)` that is no longer the first statement.
+  return guard !== undefined && top.every((node) => node.kind !== 'declare' || node.loc.start.offset < guard.loc.start.offset)
 }
 
 // The guard goes after a line, which some layouts (a whole class on the `namespace` line) do not
 // allow: such a file is refused, rather than written broken.
 function guardClassFile(content: string): string {
   const guarded = withAbspathGuard(content)
-  if (content.includes("defined('ABSPATH')")) return guarded
+  if (hasAbspathCheck(content)) return guarded
   if (!isGuardPlaced(guarded)) {
     throw new Error('cannot add the ABSPATH guard: put the namespace and the class on lines of their own')
   }

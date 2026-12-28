@@ -17,6 +17,7 @@ export type PhpStatement =
   | (Located & {body: Array<(Located & {kind: 'property'}) | PhpClassMember>; kind: 'class'; name: {name: string}})
   | (Located & {children: PhpStatement[]; kind: 'namespace'; name: string | string[]})
   | (Located & {items: Array<{name: string}>; kind: 'usegroup'; name: null | string})
+  | (Located & {kind: 'declare'})
 
 type Engine = {
   parseCode: (source: string) => {children: PhpStatement[]}

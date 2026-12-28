@@ -137,12 +137,29 @@ describe('ejectHookFile, the ABSPATH guard', () => {
     expect(start(before, lines.length)).toEqual(lines)
   })
 
+  it('goes after a declare written with a space', () => {
+    expect(start('declare (strict_types=1);\n', 4)).toEqual(['<?php', 'declare (strict_types=1);', '', guard])
+  })
+
+  it('refuses a declare it would be inserted before', () => {
+    expect(() => ejectHookFile('shop', hook(attribute, 'declare\n(strict_types=1);\n'))).toThrow('cannot add the ABSPATH guard')
+  })
+
+  it.each([`// ${guard}\n`, `const NOTE = "defined('ABSPATH')";\n`])('is added when the check is only text: %s', (before) => {
+    expect(ejectHookFile('shop', hook(attribute, before)).content.split('\n', 3)[2]).toBe(guard)
+  })
+
   it('is not added twice', () => {
     expect(start(`if (!defined('ABSPATH')) exit;\n`, 3)).toEqual(['<?php', "if (!defined('ABSPATH')) exit;", 'class Shop {'])
   })
 })
 
 describe('ejectHookFile, what it refuses to convert', () => {
+  it.each(['Action', 'Filter', 'Cron'])('leaves an alias of a global %s alone', (name) => {
+    const raw = `<?php\nnamespace Acme;\nuse \\${name} as Other;\nclass Shop {\n#[Other('init')]\npublic function run(): void {}\n}\n`
+    expect(() => ejectHookFile('shop', raw)).toThrow('no public #[Action]')
+  })
+
   it('leaves a global attribute alone: HookLoader does not bind it', () => {
     expect(() => bindingsOf(String.raw`#[\Action('init')]`)).toThrow('no public #[Action], #[Filter], or #[Cron] method found')
   })
