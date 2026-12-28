@@ -179,7 +179,8 @@ export function resourceRollbackCommand(
         current: currentState,
         downgrades: options.downgrades?.({current: currentState, snapshot}) ?? [],
         dryRun: this.dryRun,
-        expected: recordToState(snapshot.afterState),
+        // A snapshot of an older version can hold what the site's state no longer reads.
+        expected: provider.matchBaseline?.(recordToState(snapshot.afterState), currentState) ?? recordToState(snapshot.afterState),
         force,
         interactive: isInteractive(),
         labels: {expected: `expected (right after the ${snapshot.createdAt} push)`, snapshot: `snapshot ${snapshot.id}`},

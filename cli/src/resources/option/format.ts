@@ -1,5 +1,7 @@
 import {z} from 'zod'
 
+import {isRecord} from '../../utils/narrow.js'
+
 export const OPTIONS_ENDPOINT = 'loopress/v1/options'
 
 // `refs` asks WordPress to return the declared post references as paths (see OptionRefs).
@@ -62,10 +64,21 @@ export type RemoteOption = {
   value: unknown
 }
 
+// `theme_mods_<theme>` holds the id of the site's Additional CSS post, which means nothing on
+// another site: never kept in a file, compared or sent. The plugin enforces it on write
+// (OptionsService), this covers older files and older plugins.
+export function withoutSiteOnlyKeys(name: string, value: unknown): unknown {
+  if (!/^theme_mods_/iu.test(name) || !isRecord(value) || !('custom_css_post_id' in value)) return value
+
+  const rest = Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'custom_css_post_id'))
+  // PHP sends an empty array as `[]`.
+  return Object.keys(rest).length > 0 ? rest : []
+}
+
 // What `option add` and `option pull` write: the same fields in the same order, so a pull right
 // after an add or a push leaves the file as it is. `revision` is never kept (see RemoteOption).
 export function toLocalOption(remote: RemoteOption, readonly: boolean | undefined, refs: OptionRefs | undefined): LocalOption {
-  return {autoload: remote.autoload, name: remote.name, readonly, value: remote.value, ...(refs && {refs})}
+  return {autoload: remote.autoload, name: remote.name, readonly, value: withoutSiteOnlyKeys(remote.name, remote.value), ...(refs && {refs})}
 }
 
 // GET /options row shape: discovery only, never a value (see OptionsController). `core` is a
@@ -164,5 +177,5 @@ export function parseLocalOption(raw: string): LocalOption {
   const result = LOCAL_OPTION.safeParse(JSON.parse(raw))
   if (!result.success) throw new TypeError(result.error.issues[0]?.message)
 
-  return result.data
+  return {...result.data, value: withoutSiteOnlyKeys(result.data.name, result.data.value)}
 }

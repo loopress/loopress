@@ -8,7 +8,7 @@ import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {type PushChange, PushCommand} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
 import {OPTION} from '../../resources/option/descriptor.js'
-import {type LocalOption, optionEndpoint, parseLocalOption, partitionByReadonly, type RemoteOption} from '../../resources/option/format.js'
+import {type LocalOption, optionEndpoint, parseLocalOption, partitionByReadonly, type RemoteOption, withoutSiteOnlyKeys} from '../../resources/option/format.js'
 import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
@@ -126,7 +126,7 @@ export default class Push extends PushCommand {
         beforeState: this.beforeState,
         id: option.name,
         label: `"${option.name}"`,
-        now: current === undefined ? undefined : {autoload: current.autoload, value: current.value},
+        now: current === undefined ? undefined : {autoload: current.autoload, value: withoutSiteOnlyKeys(option.name, current.value)},
         resource: 'option',
         revision: current?.revision,
       })

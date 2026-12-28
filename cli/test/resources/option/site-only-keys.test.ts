@@ -1,0 +1,35 @@
+import {describe, expect, it} from 'vitest'
+
+import {parseLocalOption, toLocalOption, withoutSiteOnlyKeys} from '../../../src/resources/option/format.js'
+import {optionStateProvider} from '../../../src/resources/option/state.js'
+
+// `custom_css_post_id` of another site can be a page here (see OptionsService in the plugin).
+describe('keys of theme_mods that stay on their site', () => {
+  const value = {color: 'red', custom_css_post_id: 47}
+
+  it.each([47, -1])('leaves the id %i out of a file read by push and diff', (id) => {
+    const raw = JSON.stringify({autoload: 'yes', name: 'theme_mods_astra', value: {...value, custom_css_post_id: id}})
+
+    expect(parseLocalOption(raw).value).toEqual({color: 'red'})
+  })
+
+  it('leaves it out of what a pull writes, from an older plugin too', () => {
+    const pulled = toLocalOption({autoload: 'yes', name: 'theme_mods_astra', revision: 'r', value}, undefined, undefined)
+
+    expect(pulled.value).toEqual({color: 'red'})
+  })
+
+  it('reads a value holding nothing else as the empty array WordPress answers', () => {
+    expect(withoutSiteOnlyKeys('theme_mods_astra', {custom_css_post_id: -1})).toEqual([])
+  })
+
+  it('leaves a key of the same name in another option', () => {
+    expect(withoutSiteOnlyKeys('my_plugin_settings', value)).toEqual(value)
+  })
+
+  it('drops it from a state saved by an older version, so it is no outside edit', () => {
+    const baseline = new Map([['theme_mods_astra', {autoload: 'yes', value}]])
+
+    expect(optionStateProvider.matchBaseline?.(baseline, new Map())).toEqual(new Map([['theme_mods_astra', {autoload: 'yes', value: {color: 'red'}}]]))
+  })
+})
