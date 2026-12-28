@@ -27,6 +27,10 @@ function isSameAutoload(file: unknown, site: unknown): boolean {
 // the locally tracked set, read from `dir` on the remote side too (see ResourceStateProvider's
 // docstring). `readonly` is a local policy flag with no WordPress counterpart, left out of both
 // sides so it can never itself show up as drift.
+// A state saved by an older version still holds what is no longer read from the site.
+const readSaved = (saved: ResourceState): ResourceState =>
+  new Map([...saved].map(([name, entry]) => [name, isRecord(entry) ? {...entry, value: withoutSiteOnlyKeys(name, entry.value)} : entry]))
+
 export const optionStateProvider: ResourceStateProvider = {
   dirKind: 'option',
   fileExtension: '.json',
@@ -44,11 +48,8 @@ export const optionStateProvider: ResourceStateProvider = {
     for (const {autoload, name, value} of entries) state.set(name, {autoload, value})
     return state
   },
-  // A state saved by an older version still holds what is no longer read from the site.
-  matchBaseline: (baseline) =>
-    new Map(
-      [...baseline].map(([name, entry]) => [name, isRecord(entry) ? {...entry, value: withoutSiteOnlyKeys(name, entry.value)} : entry]),
-    ),
+  matchBaseline: readSaved,
+  readSaved,
   // "auto" spellings mean WordPress decides, and reports what it decided: equal to the site's value
   // by design. `yes`/`no` are how WordPress stores `on`/`off` before 6.6. Only against the site:
   // remote() keeps the raw value for snapshots and diffs between two sites.

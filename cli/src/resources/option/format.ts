@@ -71,8 +71,8 @@ export function withoutSiteOnlyKeys(name: string, value: unknown): unknown {
   if (!/^theme_mods_/iu.test(name) || !isRecord(value) || !('custom_css_post_id' in value)) return value
 
   const rest = Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'custom_css_post_id'))
-  // PHP sends an empty array as `[]`.
-  return Object.keys(rest).length > 0 ? rest : []
+  // PHP sends an array keyed 0 to n-1 (or empty) as a JSON array: theme_mods often holds a `0`.
+  return Object.keys(rest).every((key, index) => key === String(index)) ? Object.values(rest) : rest
 }
 
 // What `option add` and `option pull` write: the same fields in the same order, so a pull right

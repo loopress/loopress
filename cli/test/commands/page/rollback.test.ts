@@ -65,4 +65,23 @@ describe('page rollback', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('will NOT be removed (contact)'))
     expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
   })
+
+  // A push blanks the pages it writes only: the snapshot can hold the post_content of another.
+  it('reads an unchanged post_content of another page as no outside change', async () => {
+    const other = {content: 'written in wp-admin', html: '<p>contact</p>', status: 'publish', title: 'contact'}
+    const about = {html: '<p>about</p>', status: 'publish', title: 'about'}
+    await writeSnapshot({
+      afterState: new Map([['about', about], ['contact', other]]),
+      beforeState: new Map([['about', about], ['contact', other]]),
+      environment: 'staging',
+      resource: 'page',
+      rootDir,
+    })
+    const get = vi.fn().mockResolvedValue([page('about'), page('contact', {content: other.content})])
+    const cmd = new ConcreteRollback([], fakeOclifConfig)
+    silenceLogs(cmd)
+    Object.assign(cmd, {dryRun: false, localConfig: {rootDir}, siteConfig: makeEnv('staging'), wpClient: {get}, yes: false})
+
+    expect((await cmd.run()).status).toBe('no-op')
+  })
 })

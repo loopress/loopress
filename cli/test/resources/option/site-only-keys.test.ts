@@ -23,6 +23,11 @@ describe('keys of theme_mods that stay on their site', () => {
     expect(withoutSiteOnlyKeys('theme_mods_astra', {custom_css_post_id: -1})).toEqual([])
   })
 
+  it('reads keys left as 0 to n-1 as the array PHP answers', () => {
+    expect(withoutSiteOnlyKeys('theme_mods_astra', {0: false, custom_css_post_id: -1})).toEqual([false])
+    expect(withoutSiteOnlyKeys('theme_mods_astra', {1: false, custom_css_post_id: -1})).toEqual({1: false})
+  })
+
   it('leaves a key of the same name in another option', () => {
     expect(withoutSiteOnlyKeys('my_plugin_settings', value)).toEqual(value)
   })

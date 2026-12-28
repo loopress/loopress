@@ -394,7 +394,9 @@ test('an Additional CSS post id in theme_mods never reaches the site, and a pull
 
     const saved = await request.post(route, {headers})
     expect(saved.status()).toBe(200)
-    expect(((await saved.json()) as {postId: number}).postId).not.toBe(page.id)
+    const {postId} = (await saved.json()) as {postId: number}
+    expect(postId).toBeGreaterThan(0)
+    expect(postId).not.toBe(page.id)
     const after = await restGet(request, wp, `wp/v2/pages/${page.id}?context=edit`)
     expect(after.ok()).toBe(true)
     expect(await after.json()).toMatchObject({content: {raw: text}, title: {raw: text}, type: 'page'})
