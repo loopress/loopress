@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {writeLastSeen} from '../../src/adapters/state/last-seen.js'
 import Diff from '../../src/commands/diff.js'
 import {authManager} from '../../src/config/auth.manager.js'
 import {configManager} from '../../src/config/project-config.manager.js'
@@ -128,6 +129,34 @@ describe('diff', () => {
     // `api-namespace` is the route's own setting, reported right after it.
     expect(keys.filter((key) => key !== 'api-namespace')).toEqual(RESOURCE_IDS.filter((id) => keys.includes(id)))
     expect(keys.indexOf('api-namespace')).toBe(keys.indexOf('route') + 1)
+  })
+
+  it('compares a resource whose last file was deleted, when the site still holds it', async () => {
+    const baseline = baselineGet()
+    const get = vi.fn(async (path: string) => (path === 'loopress/v1/post-types' ? [{args: {}, slug: 'film'}] : baseline(path)))
+    const {cmd} = make([], get)
+
+    const result = await cmd.run()
+
+    expect(result.resources.cpt?.removed).toEqual(['film'])
+    expect(result.resources.taxonomy?.status).toBe('skipped')
+    expect(result.drift).toBe(true)
+  })
+
+  // Forms are on the site whoever made them: only the ones this machine pushed or pulled count.
+  it.each([
+    {drift: false, keys: [] as string[]},
+    {drift: true, keys: ['4']},
+  ])('compares deleted forms only when this machine saw them ($keys)', async ({drift, keys}) => {
+    if (keys.length > 0) await writeLastSeen(dir, 'form', 'staging', {keys})
+    const baseline = baselineGet()
+    const get = vi.fn(async (path: string) => (path === 'loopress/v1/forms' ? [{id: 4, title: 'Contact'}] : baseline(path)))
+    const {cmd} = make([], get)
+
+    const result = await cmd.run()
+
+    expect(result.drift).toBe(drift)
+    expect(result.resources.form?.status === 'skipped').toBe(!drift)
   })
 
   it('reports no drift when every resource matches', async () => {

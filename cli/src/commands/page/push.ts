@@ -58,7 +58,9 @@ export default class Push extends PushCommand {
     const beforeState = await this.captureBeforePushState(provider, path, args.slug === undefined ? undefined : (id) => id === args.slug)
 
     const pushed: string[] = []
-    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'page')} failed to push.`, provider}, async () => {
+    // A single page pushed by slug compares nothing else.
+    const leftOnSite = args.slug === undefined ? {noun: 'page', plural: 'pages', rm: 'page'} : undefined
+    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'page')} failed to push.`, leftOnSite, provider}, async () => {
       pushed.push(
         ...(await this.writePlanned({
           // `home` is always written, first: its PUT also restores the front-page setting, which the page comparison does not see.

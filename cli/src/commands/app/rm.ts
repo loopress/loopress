@@ -32,6 +32,8 @@ export default class Remove extends LoopressCommand {
 
     const {status} = await this.applyRm({
       dryRun: `[dry-run] Would delete app "${name}" from ${url}`,
+      // The state leaves out an app whose upload never finished, which `rm` removes too.
+      exists: async () => (await this.wp.get<Array<{name: string}>>('loopress/v1/apps')).some((app) => app.name === name),
       id: name,
       payload: async (before) => {
         const {overCap, payload} = await removedAppPayload(this.wp, name, before.get(name))

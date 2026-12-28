@@ -100,6 +100,7 @@ describe('block rm', () => {
     write('pages/home.html', '<!-- wp:loopress/hero /-->')
     write('pages/other.html', '<!-- wp:loopress/hero-two /-->')
     const wp = del()
+    wp.get.mockResolvedValue([{files: {}, slug: 'hero'}])
     const {cmd, logs} = setup(Rm, ['hero'], wp, {dryRun: true})
     const cwd = vi.spyOn(process, 'cwd').mockReturnValue(dir)
     const result = await cmd.run()

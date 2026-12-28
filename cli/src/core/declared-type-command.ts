@@ -92,7 +92,7 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
 
       const pushed: string[] = []
       await this.applyPush(
-        {beforeState, dir: path, failed: (count) => `${pluralize(count, spec.noun, spec.plural)} failed to push.`, leftOutFiles: true, provider},
+        {beforeState, dir: path, failed: (count) => `${pluralize(count, spec.noun, spec.plural)} failed to push.`, leftOnSite: {noun: spec.noun, plural: spec.plural, rm: spec.cliName}, leftOutFiles: true, provider},
         async () => {
           const written = await this.writePlanned({
             id: (item) => item.slug,

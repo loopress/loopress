@@ -5,7 +5,8 @@ import pMap from 'p-map'
 import {projectUses, resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {getCapabilities, integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../adapters/wordpress/capabilities.js'
 import {SITE_REQUEST_CONCURRENCY, type WpClient} from '../adapters/wordpress/wp-client.js'
-import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget} from '../core/diff-command.js'
+import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget, excludedFileFor} from '../core/diff-command.js'
+import {seenKeys} from '../core/left-on-site.js'
 import {parseSelectionFlag, RESOURCE_IDS, selectionFlags, selectResources} from '../core/resource-selection.js'
 import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../core/resource-state.js'
 import {globalStylesFiles} from '../resources/theme-style/format.js'
@@ -14,6 +15,11 @@ import {globalStylesFiles} from '../resources/theme-style/format.js'
 // a directory-backed provider (see resource-state.ts), it is named here explicitly.
 const COMPARABLE: ReadonlySet<string> = new Set([...RESOURCE_STATE_PROVIDERS.map((provider) => provider.resource), 'composer'])
 const RESOURCES = RESOURCE_IDS.filter((id) => COMPARABLE.has(id))
+
+// Their site list holds only what Loopress put there.
+const LOOPRESS_ONLY: ReadonlySet<string> = new Set(['app', 'block', 'cpt', 'hook', 'meta', 'page', 'part', 'pattern', 'role', 'route', 'taxonomy', 'template'])
+// Their site list holds everything, wherever it comes from.
+const SHARED_WITH_SITE: ReadonlySet<string> = new Set(['acf', 'form', 'menu', 'snippet'])
 
 type Item = {composer: true} | {provider: ResourceStateProvider; target: DiffTarget}
 
@@ -63,7 +69,9 @@ export default class Diff extends DiffCommand {
         if ('composer' in item) return this.composerSiteTarget(sides, skipUnsupported)
         const {provider, target} = item
         const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
-        return this.withSiteSkip(target, lacking, await this.projectUses(provider), {againstWp: Boolean(sides.againstWp), skipUnsupported})
+        let used = await this.projectUses(provider)
+        if (!used && !lacking && !sides.againstWp) used = await this.stillOnSite(provider)
+        return this.withSiteSkip(target, lacking, used, {againstWp: Boolean(sides.againstWp), skipUnsupported})
       },
       {concurrency: SITE_REQUEST_CONCURRENCY},
     )
@@ -116,6 +124,23 @@ export default class Diff extends DiffCommand {
       return undefined
     } catch {
       return undefined
+    }
+  }
+
+  // A resource whose last file was deleted: the site still runs what Loopress put there. Where the
+  // site's list also holds what Loopress never managed, only what this machine saw counts.
+  private async stillOnSite(provider: ResourceStateProvider): Promise<boolean> {
+    const {resource} = provider
+    const shared = SHARED_WITH_SITE.has(resource)
+    if (!shared && !LOOPRESS_ONLY.has(resource)) return false
+    const seen = shared ? await seenKeys(this.rootDir, resource, this.siteConfig.name) : undefined
+    if (seen?.size === 0) return false
+    try {
+      const dir = resolveResourceDir(provider.dirKind, this.localConfig)
+      const remote = await provider.remote(this.wp, () => {/* the comparison warns */}, dir)
+      return remote.keys().some((id) => !excludedFileFor(dir, id, provider) && (seen?.has(provider.lastSeenKey?.(id) ?? id) ?? true))
+    } catch {
+      return false
     }
   }
 

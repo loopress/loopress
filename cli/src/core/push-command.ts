@@ -23,7 +23,9 @@ import {pinActive, pinVersion} from '../types/plugin.js'
 import {errorMessage, isRecord} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
+import {excludedFileFor} from './diff-command.js'
 import {guardProductionPush} from './guard-production-push.js'
+import {type LeftOnSite, leftOnSiteMessage} from './left-on-site.js'
 import {planPush, type PushChange, pushLogOverwrites, type PushPlanInput, type PushRefusal, siteOnlyPruned, splitUnchanged, withSiteFingerprints} from './push-plan.js'
 
 type PushLogEntry = {changedOutside?: boolean | null; drift?: boolean | null; lastPush?: {appPassword?: null | string; at?: string}; resource?: string}
@@ -196,6 +198,7 @@ export abstract class PushCommand extends LoopressCommand {
       changes?: PushChange[] | undefined
       dir: string
       failed: (count: number) => string
+      leftOnSite?: LeftOnSite | undefined
       leftOutFiles?: boolean
       provider: ResourceStateProvider
     },
@@ -237,6 +240,7 @@ export abstract class PushCommand extends LoopressCommand {
     if (this.failedCount > 0) this.error(options.failed(this.failedCount))
 
     if (options.leftOutFiles) this.failOnLeftOutFiles()
+    this.reportLeftOnSite(options.provider, options.dir, options.leftOnSite)
     if (!this.dryRun) await this.recordSuccess()
   }
 
@@ -465,6 +469,18 @@ export abstract class PushCommand extends LoopressCommand {
   protected refuseInApply(ids: string[]): void {
     this.activeApply?.refused.push(...ids)
     this.failedCount += ids.length
+  }
+
+  // One line naming what the site holds and no local file does, from the states the push read.
+  // Never for an excluded item, nor when a local file could not be read.
+  protected reportLeftOnSite(provider: ResourceStateProvider, dir: string, how: LeftOnSite | undefined): void {
+    const states = this.previewStates
+    if (!how || !states || this.leftOutFiles.size > 0) return
+    const {covers, label, noun, plural, rm} = how
+    const left = [...states.remote].filter(([id]) => !states.local.has(id) && (covers?.(id) ?? true) && !excludedFileFor(dir, id, provider))
+    if (left.length === 0) return
+    const ids = left.map(([id]) => id)
+    this.warn(leftOnSiteMessage({ids, names: left.map(([id, value]) => label?.(id, value) ?? id), noun, plural, rm}))
   }
 
   // A push that failed partway is not rolled back: say what reached the site, what did not, and how

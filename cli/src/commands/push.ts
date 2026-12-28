@@ -3,9 +3,9 @@ import {resolve} from 'node:path'
 import pMap from 'p-map'
 
 import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
-import {readLastSeen} from '../adapters/state/last-seen.js'
 import {LoopressCommand} from '../core/base.js'
 import {guardProductionPush} from '../core/guard-production-push.js'
+import {seenKeys} from '../core/left-on-site.js'
 import {PruneRefusedError} from '../core/php-files-command.js'
 import {gitStateBeforePush, postDeployment, PushCommand, startDeploymentCollector, stopDeploymentCollector} from '../core/push-command.js'
 import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps, type Skip, unsupportedLine} from '../core/push-site-steps.js'
@@ -20,6 +20,9 @@ type PushTargetResult = {error?: string; label: string; reason?: string; result?
 type PushResult = {results: PushTargetResult[]}
 
 const PUSH_IDS = PUSH_TARGETS.map((target) => target.id)
+
+// The additive pushes that name what they leave on the site.
+const KEPT_WHEN_EMPTIED = new Set(['acf', 'block', 'cpt', 'form', 'menu', 'meta', 'page', 'pattern', 'role', 'snippet', 'taxonomy'].map((id) => `${id}:push`))
 
 export default class Push extends LoopressCommand {
   static override description =
@@ -107,7 +110,11 @@ export default class Push extends LoopressCommand {
     const ran = results.filter((result) => result.status === 'pushed').length
     const inSync = !this.dryRun && ran > 0 && collected.inSync === ran
     await record('success')
-    this.log(inSync ? '\nNothing to push, everything is in sync.' : this.doneMessage(selected.size < PUSH_IDS.length))
+    let done = this.doneMessage(selected.size < PUSH_IDS.length)
+    if (inSync) done = '\nNothing to push, everything is in sync.'
+    // No step had anything to send: a folder with no resource in it, or the wrong folder.
+    else if (ran === 0 && this.unsupported.length === 0) done = '\nNothing to push here.'
+    this.log(done)
     this.warnUnsupported()
 
     return {results}
@@ -185,18 +192,16 @@ export default class Push extends LoopressCommand {
     })
   }
 
-  // Deleting the last snippet file leaves no `snippets/` directory, but the snippets pushed from
-  // it keep running on the site: when this machine's last push or pull of snippets to this site
-  // saw some, the step still runs, to say what it leaves in place.
-  private async keepSnippetStep(steps: SiteStep[]): Promise<void> {
-    const step = steps.find(({commandId}) => commandId === 'snippet:push')
-    if (step === undefined || step.used || step.missing !== undefined) return
-    try {
-      const seen = await readLastSeen(resolve(process.cwd(), this.rootDir), 'snippet', this.siteConfig.name)
-      step.used = (seen?.keys.size ?? 0) > 0
-    } catch {
-      // Unreadable record: "not configured", as before.
-    }
+  // Deleting a resource's last file leaves no directory, but what was pushed from it keeps running
+  // on the site: when this machine's last push or pull to this site saw some, the step still runs,
+  // to say what it leaves in place.
+  private async keepEmptiedSteps(steps: SiteStep[]): Promise<void> {
+    await pMap(
+      steps.filter((step) => KEPT_WHEN_EMPTIED.has(step.commandId) && !step.used && step.missing === undefined),
+      async (step) => {
+        step.used = (await seenKeys(this.rootDir, step.commandId.slice(0, -':push'.length), this.siteConfig.name)).size > 0
+      },
+    )
   }
 
   private notAttemptedNote(target: PushTarget, skips: Map<string, Skip>): string {
@@ -223,7 +228,7 @@ export default class Push extends LoopressCommand {
     const capabilities = await this.capabilities()
     const allSteps = siteSteps({capabilities, config: this.localConfig, dryRun: this.dryRun, hasComposerJson, pluginPushSelected: isSelected('plugin:push'), skips})
     const steps = allSteps.filter((step) => isSelected(step.commandId))
-    await this.keepSnippetStep(steps)
+    await this.keepEmptiedSteps(steps)
     this.applySiteSteps(steps, skips, declaredPlugins)
 
     const stylesNote = isSelected('theme:style:push') ? await this.globalStylesSkipNote() : undefined

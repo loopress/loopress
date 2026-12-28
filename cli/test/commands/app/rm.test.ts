@@ -21,6 +21,8 @@ type RemoveInternals = {
 }
 
 function makeCmd(opts: {dryRun?: boolean; env?: EnvironmentConfig; yes?: boolean} = {}) {
+  // A dry run checks the app is on the site, like the real run.
+  const apps = opts.dryRun ? [{committed: false, name: 'search'}] : []
   const cmd = new Remove(['search'], fakeOclifConfig)
   const logs = silenceLogs(cmd)
   const internals = cmd as unknown as RemoveInternals
@@ -28,7 +30,7 @@ function makeCmd(opts: {dryRun?: boolean; env?: EnvironmentConfig; yes?: boolean
   internals.yes = opts.yes ?? false
   internals.siteConfig = opts.env ?? makeEnv('staging', 'https://staging.acme.com')
   const del = vi.fn().mockResolvedValue({})
-  internals.wpClient = {delete: del, get: vi.fn().mockResolvedValue([]), post: vi.fn().mockResolvedValue({})}
+  internals.wpClient = {delete: del, get: vi.fn().mockResolvedValue(apps), post: vi.fn().mockResolvedValue({})}
   return {cmd, del, logs}
 }
 

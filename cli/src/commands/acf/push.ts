@@ -52,7 +52,8 @@ export default class Push extends PushCommand {
     const beforeState = await this.captureBeforePushState(provider, path, (id) => types.some((type) => id.startsWith(`${type}/`)))
     this.beforeState = beforeState
 
-    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'ACF object')} failed to push.`, leftOutFiles: true, provider}, async () => {
+    const leftOnSite = {covers: (id: string) => types.some((type) => id.startsWith(`${type}/`)), noun: 'ACF object', plural: 'ACF objects'}
+    await this.applyPush({beforeState, dir: path, failed: (count) => `${pluralize(count, 'ACF object')} failed to push.`, leftOnSite, leftOutFiles: true, provider}, async () => {
       await pMap(types, (type) => this.pushType(type, path), {concurrency: 1})
     })
 

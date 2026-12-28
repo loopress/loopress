@@ -27,6 +27,8 @@ export default class Rm extends LoopressCommand {
 
     const {status} = await this.applyRm({
       dryRun: `[dry-run] Would remove snippet ${id} from ${url}`,
+      // The state leaves out the snippets a pull skips, which `rm` removes too.
+      exists: async () => (await this.wp.get<Array<Record<string, unknown>>>(SNIPPETS_ENDPOINT)).some((snippet) => Number(snippet.id) === id),
       id: String(id),
       provider: getResourceStateProvider('snippet'),
       question: `Remove snippet ${id} from ${url}?`,
