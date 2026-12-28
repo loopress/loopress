@@ -290,6 +290,24 @@ describe('composer push', () => {
       expect(post).not.toHaveBeenCalled()
     })
 
+    it('warns in the dry run, naming each library it uninstalls', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {}}))
+      const {cmd, logs} = withSite(true)
+
+      await cmd.run()
+
+      expect(logs.warn).toHaveBeenCalledWith('This push uninstalls the PHP libraries guzzlehttp/guzzle, monolog/monolog from the site.')
+    })
+
+    it('does not warn when the dry run removes no library', async () => {
+      writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'composer/installers': '^2', 'guzzlehttp/guzzle': '^7', 'monolog/monolog': '^3'}}))
+      const {cmd, logs} = withSite(true)
+
+      await cmd.run()
+
+      expect(logs.warn).not.toHaveBeenCalled()
+    })
+
     it('stops without --yes when there is no terminal to confirm', async () => {
       writeFileSync(join(dir, 'composer.json'), JSON.stringify({require: {'monolog/monolog': '^3'}}))
       const {cmd, post} = withSite(false)

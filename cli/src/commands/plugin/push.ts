@@ -29,6 +29,7 @@ import {
   type WpNativePlugin,
 } from '../../types/plugin.js'
 import {causeOf, errorMessage, isRecord} from '../../utils/narrow.js'
+import {uninstallNotice} from '../../utils/uninstall-notice.js'
 import {isExactVersion} from '../../utils/version.js'
 
 type PushResult = {
@@ -110,6 +111,7 @@ export default class Push extends PushCommand {
     logPlan(this, diff, toPrune)
 
     if (this.dryRun) {
+      if (diff.toRemove.length > 0) this.warn(uninstallNotice('plugin', diff.toRemove))
       return this.result(diff, {includeCollisions: true, pruneSkipped, pruned: toPrune, removed: diff.toRemove, status: 'dry-run'})
     }
 

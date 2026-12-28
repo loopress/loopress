@@ -80,6 +80,17 @@ test('with two pinned plugins, plugin push removes one and plugin rollback bring
 
   // Dropping a pinned plugin from loopress.json uninstalls it on the next push, files included.
   setPlugins(projectDir, {[PLUGIN]: both[PLUGIN]})
+
+  // The dry run, which the MCP server shows before it confirms with --yes, names what goes, from
+  // `lps plugin push` and from the plugins step of `lps push`.
+  const notice = `This push uninstalls the plugin ${SECOND} from the site.`
+  const preview = await runCli(['plugin', 'push', '--dry-run', '--yes', '--json'])
+  expect(preview.exitCode, output(preview)).toBe(0)
+  expect(JSON.parse(preview.stdout)).toMatchObject({removed: [SECOND], warnings: [notice]})
+  const bulk = await runCli(['push', '--only', 'plugin', '--dry-run', '--yes', '--json'])
+  expect(bulk.exitCode, output(bulk)).toBe(0)
+  expect((JSON.parse(bulk.stdout) as {warnings: string[]}).warnings).toContain(`plugins: ${notice}`)
+
   const removal = await runCli(['plugin', 'push', '--yes'], {}, {timeoutMs: COMPOSER_TIMEOUT_MS})
   expect(removal.exitCode, output(removal)).toBe(0)
   expect(await installed(request, wp, SECOND), output(removal)).toBeUndefined()

@@ -30,6 +30,6 @@ describe('push', () => {
   it('forwards only and skip as repeated flags', async () => {
     await register().get('push')!.handler({env: 'staging', only: ['acf', 'page'], skip: ['page']})
 
-    expect(runMutatingTool).toHaveBeenCalledWith('push', ['push', '--env', 'staging', '--only', 'acf', '--only', 'page', '--skip', 'page'], undefined, {timeoutMs: 600_000})
+    expect(runMutatingTool).toHaveBeenCalledWith('push', ['push', '--env', 'staging', '--only', 'acf', '--only', 'page', '--skip', 'page', '--yes'], undefined, {timeoutMs: 600_000})
   })
 })

@@ -244,6 +244,23 @@ describe('plugin push', () => {
     expect(result.installed).toEqual(['akismet'])
   })
 
+  it('warns in a dry run only when the push uninstalls a plugin, naming each', async () => {
+    const run = async (plugins: Record<string, string>) => {
+      const {cmd, get, logs} = make({plugins})
+      ;(cmd as unknown as {dryRun: boolean}).dryRun = true
+      get.mockImplementation(async (path: string) =>
+        path === 'loopress/v1/composer/lock'
+          ? {composerLock: lockManaging('plugin', 'akismet', 'jetpack', 'hello-dolly')}
+          : [native('akismet', '5.3.3'), native('jetpack'), native('hello-dolly')],
+      )
+      await cmd.run()
+      return logs.warn
+    }
+
+    await expect(run({akismet: '5.3.3'})).resolves.toHaveBeenCalledWith('This push uninstalls the plugins jetpack, hello-dolly from the site.')
+    await expect(run({akismet: '5.3.3', 'hello-dolly': '1.0.0', jetpack: '1.0.0'})).resolves.not.toHaveBeenCalled()
+  })
+
   it('re-activates a plugin it deactivated for a forced takeover', async () => {
     const {cmd, get, put} = make({plugins: {woocommerce: '9.4.2'}}, ['--force'])
     get.mockImplementation(async (path: string) =>

@@ -63,6 +63,27 @@ describe('runMutatingTool', () => {
     expect(applied).toMatchObject({environment: 'local', status: 'applied', url: 'http://site.test'})
   })
 
+  it('refuses production when the plan would uninstall, without running it', async () => {
+    statusReply = {data: {environment: 'production', environmentType: 'production'}, ok: true}
+
+    const result = await runMutatingTool('plugin_push', ['plugin', 'push', '--env', 'production', '--yes'])
+
+    expect(result.error?.name).toBe('PRODUCTION_BLOCKED')
+    expect(mockedRunLps.mock.calls.filter(([args]) => args[0] === 'plugin')).toEqual([])
+  })
+
+  it('refuses a confirmation when what would be uninstalled changed since the preview', async () => {
+    const args = ['plugin', 'push', '--env', 'staging', '--yes']
+    queued.push({data: {removed: ['hello-dolly'], status: 'dry-run'}, ok: true})
+    const preview = await runMutatingTool('plugin_push', args)
+    queued.push({data: {removed: ['hello-dolly', 'akismet'], status: 'dry-run'}, ok: true})
+
+    const result = await runMutatingTool('plugin_push', args, preview.confirmation)
+
+    expect(result.error?.name).toBe('STALE_PREVIEW')
+    expect(mockedRunLps).not.toHaveBeenCalledWith(args, expect.anything())
+  })
+
   it('resolves the target of a confirmed call from the snapshot it runs from', async () => {
     const preview = await runMutatingTool('option_push', ['option', 'push', '--env', 'staging'])
     mockedRunLps.mockClear()
