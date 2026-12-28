@@ -81,10 +81,12 @@ describe('unknown keys', () => {
   })
 
   it('restores a role snapshot holding a key that is now refused', async () => {
-    await declaredTypeMaterializer(ROLE_SPEC)('t', {capabilites: {}, name: 'T'}, cwd)
+    const roles = join(cwd, 'roles')
+    mkdirSync(roles)
+    await declaredTypeMaterializer(ROLE_SPEC)('t', {capabilites: {}, name: 'T'}, roles)
 
     expect((await validateLocal(cwd)).problems).toEqual([])
-    const restored = readFileSync(join(cwd, 't.json'), 'utf8')
+    const restored = readFileSync(join(roles, 't.json'), 'utf8')
     expect(JSON.parse(restored)).toEqual({name: 'T'})
   })
 })
