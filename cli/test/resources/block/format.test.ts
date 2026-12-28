@@ -67,6 +67,16 @@ describe('readLocalBlocks and the rollback materializer', () => {
     const {problems} = await readLocalBlocks(dir)
     expect(problems).toEqual([{file: join(dir, 'hero'), message: 'render.php is missing'}])
   })
+
+  it('reports an unknown file named __proto__', async () => {
+    mkdirSync(join(dir, 'hero'))
+    writeFileSync(join(dir, 'hero', 'block.json'), JSON.stringify({name: 'loopress/hero'}))
+    writeFileSync(join(dir, 'hero', 'render.php'), '')
+    writeFileSync(join(dir, 'hero', '__proto__'), 'x')
+
+    const {problems} = await readLocalBlocks(dir)
+    expect(problems.map(({message}) => message).join('\n')).toContain('__proto__')
+  })
 })
 
 describe('excluded files inside a block folder', () => {

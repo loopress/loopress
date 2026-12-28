@@ -3,10 +3,47 @@ import {join} from 'node:path'
 
 import type {ResourceValidator} from '../../adapters/files/validate-files.js'
 
+import {decodeUtf8} from '../../adapters/files/load-files.js'
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {parseType} from './format.js'
 import {loadSnippets} from './load.js'
+
+// The sidecar `file`, checked for what loadSnippets does not report.
+async function checkSidecar(dir: string, file: string, problems: Parameters<ResourceValidator>[1]): Promise<void> {
+  const filePath = join(dir, file)
+  // An unreadable sidecar reads as empty, reported as not valid JSON like a broken one.
+  const bytes = await readFile(filePath).catch(() => new Uint8Array())
+  let raw: string
+  try {
+    raw = decodeUtf8(bytes)
+  } catch (error) {
+    const reported = problems.some((problem) => problem.message.startsWith(`Skipping "${filePath}":`))
+    if (!reported) problems.push({file: filePath, message: errorMessage(error)})
+    return
+  }
+
+  let meta: unknown
+  try {
+    meta = JSON.parse(raw)
+  } catch {
+    problems.push({file: filePath, message: 'not valid JSON'})
+    return
+  }
+
+  if (!isRecord(meta)) {
+    problems.push({file: filePath, message: 'expected a JSON object'})
+    return
+  }
+
+  if (meta.type !== undefined && parseType(meta.type) === null) {
+    problems.push({file: filePath, message: `"type": ${JSON.stringify(meta.type)} is not one of css, html, js, php, text`})
+  }
+
+  if (meta.id !== undefined && !Number.isSafeInteger(meta.id)) {
+    problems.push({file: filePath, message: '"id" must be an integer'})
+  }
+}
 
 export const validateSnippets: ResourceValidator = async (dir, problems) => {
   const listing = await readdirTolerant(dir)
@@ -26,35 +63,7 @@ export const validateSnippets: ResourceValidator = async (dir, problems) => {
   // loadSnippets coerces an invalid `type` to the extension default rather than failing, so
   // check the raw sidecars for a bogus enum value the schema would reject.
   const sidecars = listing.filter((file) => file.endsWith('.json'))
-  // An unreadable sidecar reads as '', reported as not valid JSON like a broken one.
-  const raws = await Promise.all(
-    sidecars.map(async (file) => {
-      const filePath = join(dir, file)
-      return {filePath, raw: await readFile(filePath, 'utf8').catch(() => '')}
-    }),
-  )
-  for (const {filePath, raw} of raws) {
-    let meta: unknown
-    try {
-      meta = JSON.parse(raw)
-    } catch {
-      problems.push({file: filePath, message: 'not valid JSON'})
-      continue
-    }
-
-    if (!isRecord(meta)) {
-      problems.push({file: filePath, message: 'expected a JSON object'})
-      continue
-    }
-
-    if (meta.type !== undefined && parseType(meta.type) === null) {
-      problems.push({file: filePath, message: `"type": ${JSON.stringify(meta.type)} is not one of css, html, js, php, text`})
-    }
-
-    if (meta.id !== undefined && !Number.isSafeInteger(meta.id)) {
-      problems.push({file: filePath, message: '"id" must be an integer'})
-    }
-  }
+  await Promise.all(sidecars.map(async (file) => checkSidecar(dir, file, problems)))
 
   return snippets.length + sidecars.length
 }

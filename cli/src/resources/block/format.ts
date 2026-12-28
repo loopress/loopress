@@ -2,7 +2,8 @@ import {mkdir, readdir, readFile, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 import {isExcluded, withoutExcluded} from '../../adapters/files/exclude.js'
-import {errorCode, isRecord} from '../../utils/narrow.js'
+import {decodeUtf8} from '../../adapters/files/load-files.js'
+import {errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 
 // A dynamic block: blocks/<slug>/ in WordPress's own block format, registered on the site as
 // loopress/<slug> (the plugin's BlocksDirectory and BlockFilesController).
@@ -76,14 +77,31 @@ export async function readLocalBlocks(dir: string): Promise<{blocks: LocalBlock[
       const names = (await readdir(join(dir, slug), {withFileTypes: true}))
         .filter((file) => file.isFile() && !file.name.startsWith('.'))
         .map((file) => file.name)
-      const files: BlockFiles = Object.fromEntries(
-        await Promise.all(names.map(async (name) => [name, await readFile(join(dir, slug, name), 'utf8')] as const)),
-      )
-      return {files, slug}
+      const raw = await Promise.all(names.map(async (name) => ({bytes: await readFile(join(dir, slug, name)), name})))
+      const decoded: Array<[string, string]> = []
+      const undecodable: BlockProblem[] = []
+      for (const {bytes, name} of raw) {
+        try {
+          decoded.push([name, decodeUtf8(bytes)])
+        } catch (error) {
+          undecodable.push({file: join(dir, slug, name), message: errorMessage(error)})
+        }
+      }
+
+      // Not assigned one by one: a file named `__proto__` would vanish, unreported.
+      const files: BlockFiles = Object.fromEntries(decoded)
+      return {files, slug, undecodable}
     }),
   )
 
-  for (const {files, slug} of read) {
+  for (const {files, slug, undecodable} of read) {
+    // Without a file's text, the other checks would call it missing.
+    if (undecodable.length > 0) {
+      problems.push(...undecodable)
+      blocks.push({files, slug})
+      continue
+    }
+
     // Checked whole, then the environment's excluded files are dropped: a push keeps the site's
     // copy of those (see blockFilesToPush), a diff holds the block back.
     for (const message of blockProblems(slug, files)) problems.push({file: join(dir, slug), message})

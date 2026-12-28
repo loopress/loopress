@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, sep} from 'node:path'
@@ -218,6 +219,22 @@ describe('validateLocal', () => {
     const messages = result.problems.map((p) => p.message)
     expect(messages).toContain('"type": "ruby" is not one of css, html, js, php, text')
     expect(messages).toContain('"id" must be an integer')
+  })
+
+  it('flags a snippet and a block file that are not UTF-8', async () => {
+    const latin1 = Buffer.from('<?php // caf\u{E9}', 'latin1')
+    write('snippets/7-x.php', '')
+    write('blocks/hero/block.json', JSON.stringify({name: 'loopress/hero'}))
+    write('blocks/hero/render.php', '')
+    writeFileSync(join(dir, 'snippets/7-x.php'), latin1)
+    writeFileSync(join(dir, 'blocks/hero/render.php'), latin1)
+
+    const {problems} = await validateLocal(dir)
+
+    expect(problems).toHaveLength(2)
+    const all = problems.map(({file, message}) => `${file} ${message}`).join('\n')
+    expect(all).toMatch(/7-x\.php": not valid UTF-8/u)
+    expect(all).toMatch(/render\.php not valid UTF-8/u)
   })
 
   it('accepts a snippet sidecar with no type or id fields (both are optional)', async () => {
