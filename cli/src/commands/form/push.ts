@@ -14,6 +14,7 @@ import {
   FORM_ENDPOINT,
   formatStrippedStrings,
   formEndpoint,
+  formKeysWarning,
   getFormId,
   getFormTitle,
   type RemoteForm,
@@ -81,6 +82,11 @@ export default class Push extends PushCommand {
     this.refuseDuplicateIds(files)
     this.pendingFiles = files
     this.log(`Found ${pluralize(files.length, 'form')} to push`)
+    for (const {data, filePath} of files) {
+      const warning = formKeysWarning(data)
+      if (warning) this.warn(`${basename(filePath)}: ${warning}`)
+    }
+
 
     const refused = planRefusals(files, formStateId, (file) => this.refusal(file, beforeState), this.overwrite)
     // A form the site would strip is refused even when the site holds the stripped copy, and
