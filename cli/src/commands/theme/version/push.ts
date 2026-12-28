@@ -10,6 +10,7 @@ import {parseCollisions, SYNC_TIMEOUT_MS, type SyncResponse} from '../../../reso
 import {parseInstalledThemes, type ThemeDiff, type WpNativeTheme} from '../../../resources/dependencies/themes.js'
 import {errorMessage} from '../../../utils/narrow.js'
 import {pluralize} from '../../../utils/pluralize.js'
+import {uninstallNotice} from '../../../utils/uninstall-notice.js'
 
 type PushResult = {
   installed: string[]
@@ -79,7 +80,10 @@ export default class Push extends PushCommand {
     for (const s of diff.toRemove) this.log(`  - ${s}`)
     for (const c of diff.collisions) this.log(`  ! ${c.slug} (take over)`)
 
-    if (this.dryRun) return result(diff, 'dry-run', diff.toRemove, true)
+    if (this.dryRun) {
+      if (diff.toRemove.length > 0) this.warn(uninstallNotice('theme', diff.toRemove))
+      return result(diff, 'dry-run', diff.toRemove, true)
+    }
 
     if (!(await confirmUninstall(diff.toRemove, this.yes))) this.error('Aborted.')
 

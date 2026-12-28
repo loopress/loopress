@@ -9,7 +9,12 @@ import {declaredFileChecker, type DeclaredTypeSpec, fileExtension} from '../../c
 // checks as `<resource> push`.
 export function declaredTypeValidator(spec: DeclaredTypeSpec): ResourceValidator {
   const check = declaredFileChecker(spec)
-  if (spec.file === undefined) return async (dir, problems) => checkJsonDir(dir, problems, check)
+  if (spec.file === undefined) {
+    return async (dir, problems, _dirOf, warnings) =>
+      checkJsonDir(dir, problems, declaredFileChecker(spec, (file, message) => {
+        warnings?.push({file, message})
+      }))
+  }
 
   return async (dir, problems) => {
     const {files, problems: found} = await readLocalHtmlFiles(

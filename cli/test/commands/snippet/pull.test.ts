@@ -166,6 +166,52 @@ describe('pull helpers', () => {
       expect(result).toEqual({kept: [], orphans: [], pulled: [{id: 7, name: 'My Snippet'}], skipped: 0, status: 'success'})
     })
 
+    it('keeps the $schema of a sidecar, also when the site renamed the snippet', async () => {
+      const {cmd, get} = make(false, [runDir])
+      writeFileSync(join(runDir, '7-old.php'), '<?php')
+      writeFileSync(join(runDir, '7-old.json'), JSON.stringify({$schema: './s.json', id: 7, name: 'Old'}))
+      writeFileSync(join(runDir, 'broken.json'), '{')
+      get.mockResolvedValue([{code: 'x', id: 7, name: 'New', type: 'php'}, {code: 'y', id: 8, name: 'Other', type: 'php'}])
+
+      await cmd.run()
+
+      expect(readJson(runDir, '7-new.json')).toMatchObject({$schema: './s.json', name: 'New'})
+      expect(readJson(runDir, '8-other.json')).not.toHaveProperty('$schema')
+    })
+
+    it('keeps the $schema of the replaced sidecar that has no id, over one matching by id', async () => {
+      const {cmd, get} = make(false, [runDir])
+      writeFileSync(join(runDir, '7-a.json'), JSON.stringify({$schema: './new.json'}))
+      writeFileSync(join(runDir, '7-z.json'), JSON.stringify({$schema: './old.json', id: 7, name: 'Z'}))
+      get.mockResolvedValue([{code: 'x', id: 7, name: 'A', type: 'php'}])
+
+      await cmd.run()
+
+      expect(readJson(runDir, '7-a.json')).toMatchObject({$schema: './new.json'})
+    })
+
+    it('drops a $schema that is not a string, which push would refuse', async () => {
+      const {cmd, get} = make(false, [runDir])
+      writeFileSync(join(runDir, '7-a.json'), JSON.stringify({$schema: 42, id: 7, name: 'A'}))
+      get.mockResolvedValue([{code: 'x', id: 7, name: 'A', type: 'php'}])
+
+      await cmd.run()
+
+      expect(readJson(runDir, '7-a.json')).not.toHaveProperty('$schema')
+    })
+
+    it('takes the $schema from the current sidecar of a renamed snippet, and no key a push refuses', async () => {
+      const {cmd, get} = make(false, [runDir])
+      writeFileSync(join(runDir, '7-a.json'), JSON.stringify({$schema: './new.json', custom: 'x', id: 7, name: 'A'}))
+      writeFileSync(join(runDir, '7-z.json'), JSON.stringify({$schema: './old.json', id: 7, name: 'Z'}))
+      get.mockResolvedValue([{code: 'x', id: 7, name: 'A', type: 'php'}])
+
+      await cmd.run()
+
+      expect(readJson(runDir, '7-a.json')).toMatchObject({$schema: './new.json'})
+      expect(readJson(runDir, '7-a.json')).not.toHaveProperty('custom')
+    })
+
     it('writes the correct extension per snippet type', async () => {
       const {cmd, get} = make(false, [runDir])
       get.mockResolvedValue([

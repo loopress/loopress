@@ -70,6 +70,16 @@ const write = (name: string, content: string): void => {
 }
 
 describe('push', () => {
+  it.each([false, true])('warns about an unknown post type argument, dry run %s', async (dryRun) => {
+    write('book.json', '{"pubic": true}')
+    const {cmd, sent, warnings} = makePush(CPT_SPEC, {dryRun})
+
+    await cmd.run()
+
+    expect(warnings().join('\n')).toContain('book.json: unknown argument(s) "pubic" (did you mean "public"?)')
+    expect(sent()).toEqual(dryRun ? [] : [{args: {pubic: true}, expectedRevision: undefined, slug: 'book'}])
+  })
+
   it('sends each file, conditional on the revision it read when the item exists', async () => {
     write('book.json', '{"label": "Books"}')
     write('movie.json', '{"label": "Movies"}')
@@ -209,6 +219,7 @@ describe('push', () => {
     })
 
     it.each([ROLE_SPEC, META_SPEC])('are not looked for in $plural, which have none', async (spec) => {
+      write('book.json', '{"name": "Book"}')
       const {cmd, reads} = makePush(spec)
 
       expect(await cmd.run()).toEqual({path: dir, pushed: ['book'], status: 'success'})

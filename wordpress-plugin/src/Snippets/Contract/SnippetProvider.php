@@ -8,6 +8,9 @@ use Loopress\Contract\ActivatableProvider;
 
 interface SnippetProvider extends ActivatableProvider
 {
+    /** The backing plugin's wordpress.org slug. */
+    public function slug(): string;
+
     /** @return array<int, SnippetData> */
     public function getSnippets(): array;
 

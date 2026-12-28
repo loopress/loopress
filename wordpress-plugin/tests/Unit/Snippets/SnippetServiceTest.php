@@ -49,6 +49,29 @@ class SnippetServiceTest extends BrainMonkeyTestCase
         $this->assertTrue($service->isActive());
     }
 
+    public function test_active_plugin_is_the_slug_of_the_only_active_provider(): void
+    {
+        $codeSnippets = $this->provider(true);
+        $codeSnippets->method('slug')->willReturn('code-snippets');
+
+        $this->assertSame('code-snippets', (new SnippetService($this->provider(false), $codeSnippets))->activePlugin());
+        $this->assertNull((new SnippetService($this->provider(true), $codeSnippets))->activePlugin());
+        $this->assertNull((new SnippetService($this->provider(false)))->activePlugin());
+    }
+
+    public function test_a_write_keeps_the_activation_error_out_of_the_revision(): void
+    {
+        $refused = $this->provider(true);
+        $refused->method('createSnippet')->willReturn(new SnippetData(id: 1, active: false, activationError: 'Boom.'));
+        $refused->method('getSnippet')->willReturn(new SnippetData(id: 1, active: false));
+        $service = new SnippetService($refused);
+
+        $created = $service->createSnippet(new SnippetData(active: true));
+
+        $this->assertSame('Boom.', $created->activationError);
+        $this->assertSame($service->getSnippet(1)?->revision, $created->revision);
+    }
+
     public function test_delegates_to_the_first_active_provider(): void
     {
         $inactive = $this->provider(false);
