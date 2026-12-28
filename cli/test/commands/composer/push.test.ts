@@ -296,7 +296,7 @@ describe('composer push', () => {
 
       await cmd.run()
 
-      expect(logs.warn).toHaveBeenCalledWith('This push uninstalls the PHP libraries guzzlehttp/guzzle, monolog/monolog from the site.')
+      expect(logs.warn).toHaveBeenCalledWith('This push drops the PHP libraries guzzlehttp/guzzle, monolog/monolog from composer.json: Composer uninstalls what nothing else requires, dependencies not named here included.')
     })
 
     it('does not warn when the dry run removes no library', async () => {

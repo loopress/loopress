@@ -40,6 +40,8 @@ Either form keeps the plugin **active**. To keep a plugin installed but inactive
 
 **Removing an entry uninstalls the plugin** on the next push (shown in the plan, with a confirmation prompt). Without a terminal, in CI for example, the push refuses to uninstall and fails until you pass `--yes`. The [MCP server](/cli/mcp/) shows the uninstall in its preview and passes `--yes` when the agent confirms.
 
+Removing the last entry is the exception: the plugin stays installed. `lps plugin push` and `plugin_push` then refuse and ask you to run `lps plugin pull` or `lps plugin add <slug>`, and `lps push` skips the plugin step.
+
 An uninstall deactivates the plugin, then removes its files: WordPress's uninstall routine does not run. With Contact Form 7 6.2.7 and Redirection 5.10.1, the options, posts and database tables stayed on the site, and `lps plugin rollback` reinstalled and reactivated both plugins with that data. A plugin that deletes data when it is deactivated would still lose it.
 
 ### Where the Composer files live
