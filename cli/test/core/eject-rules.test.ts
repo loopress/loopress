@@ -142,6 +142,19 @@ describe('ejectHookFile, the ABSPATH guard', () => {
   })
 })
 
+describe('ejectHookFile, what it refuses to convert', () => {
+  it('leaves a global attribute alone: HookLoader does not bind it', () => {
+    expect(() => bindingsOf(String.raw`#[\Action('init')]`)).toThrow('no public #[Action], #[Filter], or #[Cron] method found')
+  })
+
+  it.each([
+    "<?php\nnamespace A { class Shop { #[Action('init')]\npublic function run(): void {} } }\n",
+    "<?php\nnamespace A; class Shop {\n#[Action('init')]\npublic function run(): void {}\n}\n",
+  ])('refuses a layout the ABSPATH guard would break: %s', (raw) => {
+    expect(() => ejectHookFile('shop', raw)).toThrow('cannot add the ABSPATH guard')
+  })
+})
+
 describe('php', () => {
   it('writes a missing value as null, and indents nested arrays by depth', () => {
     expect(php(undefined)).toBe('null')

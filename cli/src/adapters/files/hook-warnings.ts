@@ -90,9 +90,20 @@ function importsOf(tokens: PhpToken[], start: number): Array<[string, string]> {
   })
 }
 
-// Every name the file imports.
+// Every name the file imports. A `use` inside a class body is a trait's, not an import.
 export function importsIn(tokens: PhpToken[]): Map<string, string> {
-  return new Map(tokens.flatMap((token, index) => (token.type === 'T_USE' ? importsOf(tokens, index) : [])))
+  const braces: boolean[] = [] // open ones, true for a namespace's own
+  let namespace = false
+  const imports = tokens.flatMap((token, index) => {
+    // A brace opens a namespace when `namespace` came before it, with no `;` in between.
+    if (token.type === '}') braces.pop()
+    if (OPENING.has(token.type) && token.text.endsWith('{')) braces.push(namespace)
+    if (token.type === 'T_NAMESPACE') namespace = true
+    else if (token.type === ';' || token.text.endsWith('{')) namespace = false
+
+    return token.type === 'T_USE' && braces.every(Boolean) ? importsOf(tokens, index) : []
+  })
+  return new Map(imports)
 }
 
 export function resolveName(written: string, names: Map<string, string>): string {

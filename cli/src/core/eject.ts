@@ -377,7 +377,7 @@ async function readApi(ctx: Context): Promise<EjectedRoute[]> {
       const other = seen.get(route)
       if (other !== undefined) throw new Error(`same route as api/${other}`)
       seen.set(route, file)
-      routes.push({className, content: withAbspathGuard(content), file, route})
+      routes.push({className, content: guardClassFile(content), file, route})
     } catch (error) {
       ctx.unsupported.push(`api/${file}: ${errorMessage(error)}`)
     }
@@ -573,12 +573,14 @@ type Cut = [start: number, end: number]
 
 type Kinds = Map<PhpAttribute, HookBinding['kind']>
 
-// The hook attributes on these methods. One written without its `use` line counts too.
+// The hook attributes on these methods. One written without its `use` line counts too, but not
+// `\Action`: that names a global class, which HookLoader does not bind.
 function hookAttributes(methods: PhpClassMember[], raw: string): Kinds {
   const imports = importsIn(phpTokens(raw) ?? [])
   const kinds: Kinds = new Map()
   for (const attribute of methods.flatMap((method) => method.attrGroups.flatMap((group) => group.attrs))) {
     const name = resolveName(attribute.name, imports).toLowerCase()
+    if (attribute.name.startsWith('\\') && !name.startsWith('loopress\\')) continue
     const kind = KINDS.get(name.replace('loopress\\hooks\\attribute\\', ''))
     if (kind) kinds.set(attribute, kind)
   }
@@ -612,7 +614,7 @@ export function ejectHookFile(slug: string, raw: string): EjectedHook {
   ]
   const content = cutOut(raw, cuts)
   if (/\bLoopress\\/u.test(content)) throw new Error('uses Loopress classes other than the hook attributes')
-  return {bindings, className, content: withAbspathGuard(content), slug}
+  return {bindings, className, content: guardClassFile(content), slug}
 }
 
 // The whole `#[...]` when it only holds hook attributes, else each of them with one of its commas.
@@ -670,6 +672,32 @@ function withAbspathGuard(content: string): string {
   const spacer = lines[at + 1]?.trim() === '' ? [] : ['']
   lines.splice(at + 1, 0, '', "defined('ABSPATH') || exit;", ...spacer)
   return lines.join('\n')
+}
+
+// Whether the guard is a statement of its own, inside the namespace when there is one.
+function isGuardPlaced(guarded: string): boolean {
+  let top: PhpStatement[]
+  try {
+    top = parsePhp(guarded)
+  } catch {
+    return false
+  }
+
+  const namespaces = top.filter((node) => node.kind === 'namespace')
+  const statements = namespaces.length > 0 ? namespaces.flatMap((node) => node.children) : top
+  return statements.some(({loc}) => guarded.startsWith("defined('ABSPATH')", loc.start.offset))
+}
+
+// The guard goes after a line, which some layouts (a whole class on the `namespace` line) do not
+// allow: such a file is refused, rather than written broken.
+function guardClassFile(content: string): string {
+  const guarded = withAbspathGuard(content)
+  if (content.includes("defined('ABSPATH')")) return guarded
+  if (!isGuardPlaced(guarded)) {
+    throw new Error('cannot add the ABSPATH guard: put the namespace and the class on lines of their own')
+  }
+
+  return guarded
 }
 
 const ARG_NAMES = {action: ['hook', 'priority', 'acceptedArgs', 'onError'], cron: ['recurrence', 'hook'], filter: ['hook', 'priority', 'acceptedArgs', 'onError']}

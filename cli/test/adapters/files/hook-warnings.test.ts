@@ -93,4 +93,9 @@ describe('idleHookWarnings', () => {
   ])('reads the imports of %s for %s', (use, attribute, count) => {
     expect(idleHookWarnings('a', hook(use, attribute))).toHaveLength(count)
   })
+
+  it('does not take a trait adaptation for an import', () => {
+    const file = `<?php\nuse Loopress\\Hooks\\Attribute\\Action;\nclass Notice {\n    use Shared { boot as Action; }\n    #[Action('wp_footer')]\n    public function show(): void {}\n}\n`
+    expect(idleHookWarnings('a', file)).toEqual([])
+  })
 })
