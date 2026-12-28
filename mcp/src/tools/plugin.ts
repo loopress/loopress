@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool} from '../lib/resource-tools.js'
+import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerAddTool, registerRollbackTool, UNINSTALL_SUFFIX} from '../lib/resource-tools.js'
 import {runLps} from '../lib/run-lps.js'
 import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
@@ -34,13 +34,15 @@ export function registerPluginTools(server: McpServer): void {
     {
       description:
         'Install WordPress.org plugins on WordPress to match loopress.json (active state included), via Composer + WPackagist. ' +
-        PREVIEW_SUFFIX,
+        PREVIEW_SUFFIX +
+        UNINSTALL_SUFFIX,
       inputSchema: {confirmation: confirmationFlag, env: envFlag, force: forceFlag, prune: pruneFlag},
     },
     async ({confirmation, env, force, prune}) => {
       const args = buildArgs(['plugin', 'push'], {env})
       if (force) args.push('--force')
       if (prune) args.push('--prune')
+      args.push('--yes')
       return toCallToolResult(
         await runMutatingTool('plugin_push', args, confirmation, {timeoutMs: PLUGIN_PUSH_TIMEOUT_MS}),
       )

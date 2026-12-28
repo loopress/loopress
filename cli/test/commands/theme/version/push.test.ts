@@ -149,6 +149,23 @@ describe('theme push', () => {
     expect(result.installed).toEqual(['astra'])
   })
 
+  it('warns in a dry run only when the push uninstalls a theme, naming it', async () => {
+    const run = async (themes: Record<string, string>) => {
+      const {cmd, get, logs} = make({themes})
+      ;(cmd as unknown as {dryRun: boolean}).dryRun = true
+      get.mockImplementation(async (path: string) =>
+        path === 'loopress/v1/composer/lock'
+          ? {composerLock: lockManaging('theme', 'astra', 'generatepress')}
+          : [native('astra', '4.0.0', 'inactive'), native('generatepress', '3.4.0')],
+      )
+      await cmd.run()
+      return logs.warn
+    }
+
+    await expect(run({generatepress: '3.4.0'})).resolves.toHaveBeenCalledWith('This push uninstalls the theme astra from the site.')
+    await expect(run({astra: '4.0.0', generatepress: '3.4.0'})).resolves.not.toHaveBeenCalled()
+  })
+
   it('aborts without pushing when the uninstall confirmation is declined', async () => {
     vi.mocked(confirmUninstall).mockResolvedValueOnce(false)
     // astra is managed and inactive but dropped from the manifest: it lands in toRemove

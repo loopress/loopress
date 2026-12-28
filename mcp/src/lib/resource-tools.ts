@@ -39,6 +39,10 @@ export const skipUnsupportedFlag = z
   .describe("Skip the resources the project uses but the site can't hold (a missing plugin, a Full feature on Light) instead of failing: each is reported skipped with its reason, and a warning lists them")
 
 // Every `*_push` tool's description ends with this two-call handshake note, verbatim.
+// For the pushes that can uninstall. They pass --yes: the CLI's prompt has no terminal here, the
+// preview and its confirmation are the approval.
+export const UNINSTALL_SUFFIX =
+  ' When the push uninstalls something, `removed` in the dry run lists it and `warnings` says so (for Composer: only the dropped requirements. Their dependencies can go too, and a changed version constraint can remove a dependency while `removed` is empty: tell the user when you show such a change): tell the user what will be uninstalled and get their agreement before you confirm, unless they asked for that removal.'
 export const PREVIEW_SUFFIX =
   ' Without confirmation, returns a dry run and a confirmation instead of making any change; call again with that confirmation to apply it.'
 

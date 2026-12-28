@@ -20,6 +20,7 @@ import {
 } from '../../resources/dependencies/sync.js'
 import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
+import {uninstallNotice} from '../../utils/uninstall-notice.js'
 
 type PushResult = {
   collisions: LibraryCollision[]
@@ -77,7 +78,10 @@ export default class ComposerPush extends PushCommand {
     }
 
     const removed = this.planRemovals(beforeState?.get('composer.json'), parsed, includeDev)
-    if (this.dryRun) return {collisions: [], hasLock, lockDrift: [], packageCount, removed, status: 'dry-run'}
+    if (this.dryRun) {
+      if (removed.length > 0) this.warn(uninstallNotice('PHP library', removed))
+      return {collisions: [], hasLock, lockDrift: [], packageCount, removed, status: 'dry-run'}
+    }
 
     // The site already has this composer.json and composer.lock (the `lps diff` comparison):
     // running Composer again would only reinstall the same packages. --force still runs it, to
