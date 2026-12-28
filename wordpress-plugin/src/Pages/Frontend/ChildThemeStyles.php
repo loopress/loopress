@@ -16,10 +16,14 @@ final class ChildThemeStyles
 {
     public const string HANDLE = 'loopress-child-theme';
 
+    // After the parent theme's own enqueues (default priority), so the project's CSS wins at
+    // equal specificity.
+    public const int PRIORITY = 9999;
+
     public function register(): void
     {
-        add_action('wp_enqueue_scripts', [$this, 'enqueueStyle']);
-        add_action('after_setup_theme', [$this, 'addEditorStyle']);
+        add_action('wp_enqueue_scripts', [$this, 'enqueueStyle'], self::PRIORITY);
+        add_action('after_setup_theme', [$this, 'addEditorStyle'], self::PRIORITY);
         add_action('init', [$this, 'enqueueBlockStyles']);
     }
 
@@ -30,9 +34,19 @@ final class ChildThemeStyles
             return;
         }
 
+        // A parent that enqueues get_stylesheet_uri() loads this same file, early. Its handle stays,
+        // without a file, for what depends on it or was added inline to it.
+        $uri = get_stylesheet_uri();
+        foreach (wp_styles()->queue as $handle) {
+            $style = wp_styles()->registered[$handle] ?? null;
+            if ($handle !== self::HANDLE && $style?->src === $uri) {
+                $style->src = false;
+            }
+        }
+
         $path = "{$dir}/style.css";
         // The file's mtime as version: every push changes the URL, so no stale cached stylesheet.
-        wp_enqueue_style(self::HANDLE, get_stylesheet_uri(), [], (string) filemtime($path));
+        wp_enqueue_style(self::HANDLE, $uri, [], (string) filemtime($path));
         // With a path, WordPress inlines the stylesheet when it's small (wp_maybe_inline_styles).
         wp_style_add_data(self::HANDLE, 'path', $path);
     }
@@ -40,9 +54,16 @@ final class ChildThemeStyles
     // Block themes support editor styles already, this makes the editor iframe load style.css too.
     public function addEditorStyle(): void
     {
-        if ($this->activeChildDirectory() !== null) {
-            add_editor_style('style.css');
+        if ($this->activeChildDirectory() === null) {
+            return;
         }
+
+        // The editor prints these in order: a parent that lists its own `style.css` (which resolves
+        // to this file) would otherwise load it early, and a second time.
+        global $editor_styles;
+        // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress has no function to move one editor style, add_editor_style() below appends it back.
+        $editor_styles = array_filter((array) $editor_styles, static fn(mixed $style): bool => $style !== 'style.css');
+        add_editor_style('style.css');
     }
 
     public function enqueueBlockStyles(): void

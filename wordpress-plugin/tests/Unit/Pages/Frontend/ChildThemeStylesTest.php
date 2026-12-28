@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Pages\Frontend;
 
+use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 use Loopress\Pages\Frontend\ChildThemeStyles;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
@@ -40,10 +41,38 @@ class ChildThemeStylesTest extends BrainMonkeyTestCase
     public function test_enqueues_style_css_inlinable_and_versioned_by_mtime(): void
     {
         $path = "{$this->dir}/style.css";
+        Functions\when('wp_styles')->justReturn((object) ['queue' => [], 'registered' => []]);
         Functions\expect('wp_enqueue_style')->once()->with(ChildThemeStyles::HANDLE, 'https://site.test/wp-content/themes/twentytwentyfive-loopress/style.css', [], (string) filemtime($path));
         Functions\expect('wp_style_add_data')->once()->with(ChildThemeStyles::HANDLE, 'path', $path);
 
         (new ChildThemeStyles())->enqueueStyle();
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_a_parent_handle_loading_the_same_file_no_longer_loads_it(): void
+    {
+        $same = new class() {
+            public string|false $src = 'https://site.test/wp-content/themes/twentytwentyfive-loopress/style.css';
+        };
+        $other = new class() {
+            public string|false $src = 'https://site.test/wp-content/themes/twentytwentyfive/style.css';
+        };
+        Functions\when('wp_styles')->justReturn((object) ['queue' => ['parent-main', 'parent-other'], 'registered' => ['parent-main' => $same, 'parent-other' => $other]]);
+        Functions\when('wp_enqueue_style')->justReturn(null);
+        Functions\when('wp_style_add_data')->justReturn(true);
+
+        (new ChildThemeStyles())->enqueueStyle();
+
+        $this->assertFalse($same->src);
+        $this->assertSame('https://site.test/wp-content/themes/twentytwentyfive/style.css', $other->src);
+    }
+
+    public function test_runs_after_the_parent_theme(): void
+    {
+        Actions\expectAdded('wp_enqueue_scripts')->once()->with(\Mockery::type('array'), ChildThemeStyles::PRIORITY);
+        Actions\expectAdded('after_setup_theme')->once()->with(\Mockery::type('array'), ChildThemeStyles::PRIORITY);
+
+        (new ChildThemeStyles())->register();
         $this->addToAssertionCount(1);
     }
 
@@ -65,9 +94,13 @@ class ChildThemeStylesTest extends BrainMonkeyTestCase
     public function test_adds_the_editor_style(): void
     {
         Functions\expect('add_editor_style')->once()->with('style.css');
+        $GLOBALS['editor_styles'] = ['style.css', 'assets/editor.css'];
 
         (new ChildThemeStyles())->addEditorStyle();
-        $this->addToAssertionCount(1);
+
+        // The parent's own entry is gone, add_editor_style() (stubbed) appends it last.
+        $this->assertSame(['assets/editor.css'], array_values((array) $GLOBALS['editor_styles']));
+        unset($GLOBALS['editor_styles']);
     }
 
     public function test_does_nothing_unless_the_loopress_child_is_active(): void
