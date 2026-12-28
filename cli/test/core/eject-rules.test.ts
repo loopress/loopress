@@ -62,8 +62,8 @@ describe('ejectHookFile, attribute arguments', () => {
     expect(ejectHookFile('shop', raw).bindings.map(({method}) => method)).toEqual(['a'])
   })
 
-  it.each(["#[Action('wp')] public function late(): void {}", "#[  Filter('the_title')]\npublic function late(): void {}"])('refuses an attribute it cannot read, next to one it can: %s', (line) => {
-    expect(() => bindingsOf(`${line}\n#[Action('init')]`)).toThrow('put each #[Action], #[Filter] and #[Cron] attribute on its own line')
+  it.each(["#[Action('wp')] public function late(): void {}", "#[  Filter('the_title')]\npublic function late(): void {}"])('reads an attribute that is not written the usual way: %s', (line) => {
+    expect(bindingsOf(`${line}\n#[Action('init')]`).map(({method}) => method)).toEqual(['late', 'run'])
   })
 
   it('refuses a file that names a Loopress class anywhere else, a comment included', () => {
@@ -75,6 +75,51 @@ describe('ejectHookFile, attribute arguments', () => {
 
     expect(ejectHookFile('shop', hook(attribute)).className).toBe(String.raw`\Shop`)
     expect(ejectHookFile('shop', `<?php\n  namespace Acme;\n  class Shop {\n  ${attribute}\n  public function run(): void {}\n}\n`).className).toBe(String.raw`\Acme\Shop`)
+  })
+})
+
+describe('ejectHookFile, attributes anywhere in the source', () => {
+  // The class body once ejected, with the bindings as `kind hook method`.
+  const eject = (body: string, uses = ''): {bindings: string[]; body: string} => {
+    const {bindings, content} = ejectHookFile('shop', `<?php\n${uses}class Shop {\n${body}\n}\n`)
+    return {
+      bindings: bindings.map(({hook: name, kind, method}) => `${kind} ${name} ${method}`),
+      body: content.slice(content.indexOf('class Shop {\n') + 'class Shop {\n'.length, content.lastIndexOf('\n}')),
+    }
+  }
+
+  it.each([
+    ['a group of hook attributes', "  #[Action('init'), Filter('the_title')]\n  public function a() {}", ['action init a', 'filter the_title a'], '  public function a() {}'],
+    ['an attribute on several lines', "  #[\n    Action( // when\n      'init',\n      priority: 5,\n    ),\n  ]\n  public function a() {}", ['action init a'], '  public function a() {}'],
+    ['two groups on one line', "  #[Action('init')] #[Cron('daily', 'x')]\n  public function a() {}", ['action init a', 'cron x a'], '  public function a() {}'],
+    ['an attribute on the line of its method', "  #[Action('init')] public function a() {}", ['action init a'], '  public function a() {}'],
+    ['a hook attribute before another one', "  #[Action('init'), Other(['x'])]\n  public function a() {}", ['action init a'], "  #[Other(['x'])]\n  public function a() {}"],
+    ['a hook attribute after another one', "  #[Other(['x']), Action('init')]\n  public function a() {}", ['action init a'], "  #[Other(['x'])]\n  public function a() {}"],
+    ['hook attributes around another one', "  #[Action('init'), Other, Filter('x'), Cron('daily', 'y')]\n  public function a() {}", ['action init a', 'filter x a', 'cron y a'], '  #[Other]\n  public function a() {}'],
+    ['a protected method', "  #[Action('init')]\n  public function a() {}\n  #[Action('wp')] protected function b() {}", ['action init a'], '  public function a() {}\n  protected function b() {}'],
+    ['Windows line endings', "  #[Action('init')]\r\n  public function a() {}\r", ['action init a'], '  public function a() {}\r'],
+  ])('reads and removes %s', (_what, body, bindings, left) => {
+    expect(eject(body)).toEqual({bindings, body: left})
+  })
+
+  it('keeps comments, spacing and strings as written', () => {
+    const method = `  /** Doc é 😀 */\n%s  public  function a( $x,$y ) { return "#[Action('no')]"; } // end`
+
+    expect(eject(method.replace('%s', "  #[Action('init')] // why\n")).body).toBe(method.replace('%s', '  // why\n'))
+    expect(eject(method.replace('%s', "  #[Action('init')]\n")).body).toBe(method.replace('%s', ''))
+  })
+
+  it('follows the names the file imports', () => {
+    const uses = String.raw`use Loopress\Hooks\Attribute\Filter as F;use Loopress\Hooks\Attribute as On; use Acme\Action;` + '\n'
+
+    expect(eject(`#[F('the_title')]\n#[On\\Cron('daily', 'x')]\n#[Action('init')]\npublic function a() {}`, uses)).toEqual({
+      bindings: ['filter the_title a', 'cron x a'],
+      body: "#[Action('init')]\npublic function a() {}",
+    })
+  })
+
+  it('refuses an argument that is computed', () => {
+    expect(() => eject("#[Action('a' . 'b')]\npublic function a() {}")).toThrow(`attribute argument "'a' . 'b'" is not a plain string or integer`)
   })
 })
 
@@ -120,6 +165,18 @@ describe('planEject, what it takes and leaves', () => {
 
   afterEach(() => {
     rmSync(dir, {force: true, recursive: true})
+  })
+
+  it('lists a hook or route file it cannot read as unsupported', async () => {
+    write('hooks/broken.php', '<?php\nclass A {')
+    write('routes/broken.php', '<?php\nclass A {')
+
+    const plan = await planEject(dir, {}, 'site')
+
+    expect(plan.unsupported).toEqual([
+      expect.stringContaining('hooks/broken.php: cannot be read as PHP ('),
+      expect.stringContaining('api/broken.php: cannot be read as PHP ('),
+    ])
   })
 
   it('counts each kind in the plural', async () => {

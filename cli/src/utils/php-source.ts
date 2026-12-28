@@ -8,7 +8,18 @@ import {errorMessage} from './narrow.js'
 // `type`: PHP's own token name (`T_CLASS`), or the character itself for a punctuation token.
 export type PhpToken = {text: string; type: string}
 
+type Located = {loc: {end: {offset: number}; start: {offset: number}}}
+
+export type PhpAttribute = Located & {args: Located[]; name: string}
+export type PhpAttributeGroup = Located & {attrs: PhpAttribute[]}
+export type PhpClassMember = Located & {attrGroups: PhpAttributeGroup[]; kind: 'method'; name: {name: string}; visibility: string}
+export type PhpStatement =
+  | (Located & {body: Array<(Located & {kind: 'property'}) | PhpClassMember>; kind: 'class'; name: {name: string}})
+  | (Located & {children: PhpStatement[]; kind: 'namespace'; name: string | string[]})
+  | (Located & {items: Array<{name: string}>; kind: 'usegroup'; name: null | string})
+
 type Engine = {
+  parseCode: (source: string) => {children: PhpStatement[]}
   tokenGetAll: (source: string) => Array<[string, string, number] | string>
 }
 
@@ -19,7 +30,7 @@ const require = createRequire(import.meta.url)
 // A new engine each time: it keeps the state of the last file it read.
 function engine(): Engine {
   const {Engine: PhpEngine} = require('php-parser') as {Engine: new (options: Record<string, unknown>) => Engine}
-  return new PhpEngine({parser: {suppressErrors: false, version: '8.5'}})
+  return new PhpEngine({ast: {withPositions: true}, parser: {suppressErrors: false, version: '8.5'}})
 }
 
 type Read = {problem?: string; source: string; tokens?: PhpToken[]}
@@ -54,4 +65,13 @@ export function phpTokens(source: string): PhpToken[] | undefined {
 export function unreadablePhpWarnings(filename: string, source: string): string[] {
   const {problem} = readOnce(source)
   return problem === undefined ? [] : [`${filename}.php could not be checked locally (${problem}): the site checks it on push.`]
+}
+
+// The statements of a PHP file, each with its position in the source. Throws when it cannot be read.
+export function parsePhp(source: string): PhpStatement[] {
+  try {
+    return engine().parseCode(source).children
+  } catch (error) {
+    throw new Error(`cannot be read as PHP (${errorMessage(error)})`, {cause: error})
+  }
 }

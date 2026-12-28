@@ -91,11 +91,11 @@ function importsOf(tokens: PhpToken[], start: number): Array<[string, string]> {
 }
 
 // Every name the file imports.
-function importsIn(tokens: PhpToken[]): Map<string, string> {
+export function importsIn(tokens: PhpToken[]): Map<string, string> {
   return new Map(tokens.flatMap((token, index) => (token.type === 'T_USE' ? importsOf(tokens, index) : [])))
 }
 
-function resolveName(written: string, names: Map<string, string>): string {
+export function resolveName(written: string, names: Map<string, string>): string {
   if (written.startsWith('\\')) return written.slice(1)
   const [head = '', ...rest] = written.split('\\')
   return [names.get(head.toLowerCase()) ?? head, ...rest].join('\\')
