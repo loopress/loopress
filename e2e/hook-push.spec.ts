@@ -409,3 +409,32 @@ test("renames a hook file without renaming its class", async ({ projectDir, requ
 		}
 	}
 });
+
+test("keeps every file a brace exclude glob names off the environment", async ({
+	projectDir,
+	runCli,
+}) => {
+	writeFileSync(
+		join(projectDir, "loopress.json"),
+		JSON.stringify({
+			rootDir: ".",
+			environments: { local: { exclude: ["hooks/held/{one,two}.php"] } },
+		}),
+	);
+	const hooksDir = join(projectDir, "hooks", "held");
+	mkdirSync(hooksDir, { recursive: true });
+	for (const [file, className] of [["one", "HeldOne"], ["two", "HeldTwo"], ["sent", "HeldSent"]]) {
+		writeFileSync(
+			join(hooksDir, `${file}.php`),
+			`<?php\n\ndeclare(strict_types=1);\n\nuse Loopress\\Hooks\\Attribute\\Action;\n\nclass ${className}\n{\n    #[Action('init')]\n    public function run(): void {}\n}\n`,
+		);
+	}
+
+	const push = await runCli(["hook", "push"]);
+	expect(push.exitCode, output(push)).toBe(0);
+
+	const list = await runCli(["hook", "list"]);
+	expect(list.stdout).toContain("held/sent");
+	expect(list.stdout).not.toContain("held/one");
+	expect(list.stdout).not.toContain("held/two");
+});

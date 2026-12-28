@@ -281,6 +281,9 @@ importers:
       php-parser:
         specifier: ^3.7.0
         version: 3.7.0
+      picomatch:
+        specifier: 4.0.7
+        version: 4.0.7
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1

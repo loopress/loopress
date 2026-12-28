@@ -1,5 +1,6 @@
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {isAbsolute, relative, resolve, sep} from 'node:path'
+import picomatch from 'picomatch'
 
 import type {LoopressLocalConfig} from './loopress-config.js'
 
@@ -9,7 +10,8 @@ import type {LoopressLocalConfig} from './loopress-config.js'
 // the child theme mirror) keep them. Only a command that targets one environment activates them
 // (push, diff); pull and dev never do.
 
-type Exclusions = {matchers: RegExp[]; root: string}
+type Matcher = {test(path: string): boolean}
+type Exclusions = {matchers: Matcher[]; root: string}
 
 let active: Exclusions | undefined
 // `lps dev` runs the per-resource pushes itself: it disables exclusions for its whole process.
@@ -33,7 +35,7 @@ export function activateExclusions(options: {config: LoopressLocalConfig; cwd: s
   active =
     patterns.length === 0
       ? undefined
-      : {matchers: patterns.map((pattern) => globToRegExp(pattern)), root: resolve(options.cwd, options.config.rootDir ?? '.')}
+      : {matchers: patterns.map((pattern) => globMatcher(pattern)), root: resolve(options.cwd, options.config.rootDir ?? '.')}
 }
 
 export function disableExclusions(): void {
@@ -76,7 +78,7 @@ export function withoutExclusions<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 // Every pattern matched against a '/'-split relative path, or any of its parent directories.
-export function matchesAny(matchers: RegExp[], segments: string[]): boolean {
+export function matchesAny(matchers: Matcher[], segments: string[]): boolean {
   for (let {length} = segments; length > 0; length--) {
     const candidate = segments.slice(0, length).join('/')
     if (matchers.some((matcher) => matcher.test(candidate))) return true
@@ -85,11 +87,27 @@ export function matchesAny(matchers: RegExp[], segments: string[]): boolean {
   return false
 }
 
+// Braces are the only thing picomatch is used for: it reads quotes, parentheses or `a**` otherwise
+// than globToRegExp(), and a pattern must never silently exclude less. So its match is added to the
+// literal one, never replaces it. `strictSlashes`: `a/**` covers what is in `a`, not `a` itself.
+export function globMatcher(glob: string): Matcher {
+  const literal = globToRegExp(glob)
+  const source = globSource(glob)
+  if (!source.includes('{')) return literal
+  const braces = picomatch(source, {dot: true, nobracket: true, noextglob: true, nonegate: true, strictSlashes: true, windows: false})
+  return {test: (path) => literal.test(path) || braces(path)}
+}
+
+function globSource(glob: string): string {
+  let source = glob.trim().replace(/^\.\//u, '')
+  while (source.endsWith('/')) source = source.slice(0, -1)
+  return source
+}
+
 // `**` any number of directories, `*` anything but '/', `?` one character but '/'. A leading
 // `./` is ignored, the rest is literal.
 export function globToRegExp(glob: string): RegExp {
-  let source = glob.trim().replace(/^\.\//u, '')
-  while (source.endsWith('/')) source = source.slice(0, -1)
+  const source = globSource(glob)
   let pattern = ''
   for (let i = 0; i < source.length; i++) {
     const char = source.charAt(i)
