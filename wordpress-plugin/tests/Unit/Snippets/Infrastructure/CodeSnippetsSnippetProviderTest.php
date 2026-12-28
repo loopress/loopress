@@ -236,6 +236,23 @@ class CodeSnippetsSnippetProviderTest extends BrainMonkeyTestCase
         $this->provider->getSnippet(3);
     }
 
+    public function test_a_refused_activation_carries_the_reason_code_snippets_gives(): void
+    {
+        $row = ['id' => 3, 'name' => 'x', 'scope' => 'global', 'active' => false];
+        Functions\when('rest_do_request')->justReturn(new WP_REST_Response($row + ['code_error' => ['Cannot redeclare function strlen.', 1]], 201));
+
+        $refused = $this->provider->createSnippet(new SnippetData(name: 'x'));
+
+        $this->assertFalse($refused->active);
+        $this->assertSame('Cannot redeclare function strlen. (line 1)', $refused->toArray()['activationError']);
+
+        Functions\when('rest_do_request')->justReturn(new WP_REST_Response($row + ['code_error' => ['No line.']], 201));
+        $this->assertSame('No line.', $this->provider->createSnippet(new SnippetData(name: 'x'))->activationError);
+
+        Functions\when('rest_do_request')->justReturn(new WP_REST_Response($row + ['code_error' => null], 201));
+        $this->assertArrayNotHasKey('activationError', $this->provider->createSnippet(new SnippetData(name: 'x'))->toArray());
+    }
+
     // ── deleteSnippet ─────────────────────────────────────────────────────────
 
     public function test_delete_snippet_dispatches_a_delete_request(): void

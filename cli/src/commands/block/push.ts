@@ -44,14 +44,18 @@ export default class Push extends PushCommand {
 
     const provider = getResourceStateProvider('block')
     const beforeState = await this.captureBeforePushState(provider, path)
-    if (this.dryRun) return {changes: this.previewChanges, pushed: blocks.map((block) => block.slug), status: 'dry-run'}
+    const leftOnSite = {noun: 'block', plural: 'blocks', rm: 'block'}
+    if (this.dryRun) {
+      await this.reportLeftOnSite(provider, path, leftOnSite)
+      return {changes: this.previewChanges, pushed: blocks.map((block) => block.slug), status: 'dry-run'}
+    }
 
     // Unchanged blocks are skipped: each one is a write of its whole folder.
     const local = new Map(blocks.map((block) => [block.slug, block.files]))
     // The plan is made against the files this push sends (the site's copy of an excluded file).
     let pushed: string[] = []
     const changes = pushChanges(local, beforeState ?? new Map<string, unknown>())
-    await this.applyPush({beforeState, changes, dir: path, failed: (count) => `${pluralize(count, 'block')} failed to push.`, provider}, async () => {
+    await this.applyPush({beforeState, changes, dir: path, failed: (count) => `${pluralize(count, 'block')} failed to push.`, leftOnSite, provider}, async () => {
       pushed = await this.writePlanned({
         id: (block) => block.slug,
         items: blocks,

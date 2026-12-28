@@ -37,6 +37,9 @@ final readonly class SnippetData
         // patch input: fromArray() deliberately doesn't read a "revision" key, so a client can't
         // set it through create/update, only receive it back on a read.
         public ?string $revision = null,
+        // Why the snippet plugin turned off a snippet it was asked to activate, only in the answer
+        // to that write. Never accepted as input, like the revision.
+        public ?string $activationError = null,
     ) {
     }
 
@@ -95,6 +98,7 @@ final readonly class SnippetData
             'priority'            => $this->priority,
             'shortcodeAttributes' => $this->shortcodeAttributes,
             'revision'            => $this->revision,
+            'activationError'     => $this->activationError,
         ], static fn(mixed $value): bool => $value !== null);
     }
 }

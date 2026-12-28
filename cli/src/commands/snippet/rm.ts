@@ -27,6 +27,9 @@ export default class Rm extends LoopressCommand {
 
     const {status} = await this.applyRm({
       dryRun: `[dry-run] Would remove snippet ${id} from ${url}`,
+      // Neither the state nor the site's list holds every snippet `rm` removes (a skipped one, a
+      // trashed one): ask for this id.
+      exists: async () => this.hasSnippet(id),
       id: String(id),
       provider: getResourceStateProvider('snippet'),
       question: `Remove snippet ${id} from ${url}?`,
@@ -45,5 +48,15 @@ export default class Rm extends LoopressCommand {
     })
 
     return {id, removed: status === 'success', status}
+  }
+
+  private async hasSnippet(id: number): Promise<boolean> {
+    try {
+      await this.wp.get(`${SNIPPETS_ENDPOINT}/${id}`)
+      return true
+    } catch (error) {
+      if (isNotFoundError(error)) return false
+      throw error
+    }
   }
 }
