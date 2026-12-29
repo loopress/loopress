@@ -42,7 +42,7 @@ export async function readServerFiles(wp: WpClient, child: ChildTheme, changes: 
   if (missing.length > 0) {
     throw new Error(
       `These files of ${child.stylesheet} cannot be saved for a rollback, so nothing was pushed: ${missing.join(', ')}. ` +
-        'They are links, unreadable, too large (loopress_max_file_bytes and loopress_max_files_total_bytes filters), or changed just now. Move them out of the child theme, then push again.',
+        'They are links, unreadable, too large (loopress_max_file_bytes and loopress_max_files_total_bytes filters), or named with a backslash, or changed just now. Move them out of the child theme, then push again.',
     )
   }
 
@@ -62,6 +62,19 @@ export function outsideChangeStates(child: ChildTheme): {pushed: ResourceState; 
     pushed: new Map(changes.flatMap(({path, pushed}) => (pushed === undefined ? [] : [[path, {sha256: pushed}]]))),
     site: new Map(changes.flatMap(({path, status}) => (status === 'deleted' ? [] : [[path, {sha256: child.files?.[path]}]]))),
   }
+}
+
+// Two environments, on every file changed by hand on either: one listed by only one of them may hold
+// the same content on the other.
+export function compareOutsideFiles(left: ChildTheme, right: ChildTheme): {left: ResourceState; right: ResourceState} {
+  const paths = new Set([left, right].flatMap((child) => (child.outsideChanges ?? []).map(({path}) => path)).filter((path) => !isTemplateFile(path)))
+  const state = (child: ChildTheme): ResourceState =>
+    new Map([...paths].flatMap((path) => (child.files?.[path] === undefined ? [] : [[path, {sha256: child.files[path]}]])))
+  return {left: state(left), right: state(right)}
+}
+
+export function noBaselineMessage(site: string): string {
+  return `The last push recorded no file hashes on ${site} (an older plugin), so an edit made there by hand to some files of the child theme cannot be seen. The next push records them.`
 }
 
 export function noOutsideCheckMessage(site: string): string {

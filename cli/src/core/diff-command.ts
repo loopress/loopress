@@ -12,7 +12,7 @@ import {SITE_REQUEST_CONCURRENCY, WpClient} from '../adapters/wordpress/wp-clien
 import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../resources/api-namespace.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../resources/child-theme/format.js'
-import {noOutsideCheckMessage, outsideChangeStates} from '../resources/child-theme/outside-changes.js'
+import {compareOutsideFiles, noBaselineMessage, noOutsideCheckMessage, outsideChangeStates} from '../resources/child-theme/outside-changes.js'
 import {composerLocalState, composerRemoteState, normalizeComposerState} from '../resources/dependencies/composer-state.js'
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -22,10 +22,10 @@ import {getResourceStateProvider, type ResourceStateProvider} from './resource-s
 
 const c = ux.colorize
 
-async function readOutsideChanges(wp: WpClient, label: string): Promise<ReturnType<typeof outsideChangeStates>> {
+async function readOutsideChanges(wp: WpClient, label: string): Promise<ChildTheme> {
   const child = await wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
   if (child.exists && child.outsideChanges === undefined) throw new UncheckedError(noOutsideCheckMessage(label))
-  return outsideChangeStates(child)
+  return child
 }
 
 async function remoteNamespaceState(wp: WpClient): Promise<ResourceState> {
@@ -42,6 +42,8 @@ export type ResourceDiffJson = {
   reason?: string
   removed: string[]
   status?: 'skipped'
+  // Not compared, or only in part, as the site cannot report it: never "in sync".
+  unchecked?: boolean
 }
 
 export type DiffJson = {
@@ -55,6 +57,8 @@ export type DiffTarget = {
   // The local state with the environment's excluded files listed too: what it has more than
   // `right` is held back.
   heldBackFrom?: (() => Promise<ResourceState>) | undefined
+  // Why the comparison, once made, may miss changes: warned, and never "in sync".
+  incomplete?: (() => Promise<string | undefined>) | undefined
   // A site-only id whose file would sit under an excluded path: held back too, not removed.
   isHeldBack?: ((id: string) => boolean) | undefined
   left: () => Promise<ResourceState>
@@ -118,17 +122,32 @@ export abstract class DiffCommand extends LoopressCommand {
   // what the last push wrote, or against the other environment's.
   protected childThemeFilesTarget(sides: DiffSides): DiffTarget {
     const {againstWp} = sides
-    // Read once: both sides come from the same answer of the site.
-    let own: ReturnType<typeof readOutsideChanges> | undefined
-    const site = async () => {
-      own ??= readOutsideChanges(this.wp, sides.leftLabel)
-      return own
+    // Read once: both sides come from the same answers.
+    let read: Promise<[ChildTheme, ChildTheme | undefined]> | undefined
+    const sites = async () => {
+      read ??= Promise.all([readOutsideChanges(this.wp, sides.leftLabel), againstWp && readOutsideChanges(againstWp, sides.rightLabel)])
+      return read
+    }
+
+    const states = async () => {
+      const [own, other] = await sites()
+      if (other) return compareOutsideFiles(own, other)
+      const {pushed, site} = outsideChangeStates(own)
+      return {left: site, right: pushed}
     }
 
     return {
-      left: async () => (await site()).site,
+      async incomplete() {
+        const [own, other] = await sites()
+        const unrecorded = [
+          ...(own.exists && own.recorded === false ? [sides.leftLabel] : []),
+          ...(other?.exists && other.recorded === false ? [sides.rightLabel] : []),
+        ]
+        return unrecorded.length > 0 ? noBaselineMessage(unrecorded.join(' and ')) : undefined
+      },
+      left: async () => (await states()).left,
       resource: 'child-theme-files',
-      right: async () => (againstWp ? (await readOutsideChanges(againstWp, sides.rightLabel)).site : (await site()).pushed),
+      right: async () => (await states()).right,
       title: 'Child theme files changed on the server',
     }
   }
@@ -264,7 +283,7 @@ export abstract class DiffCommand extends LoopressCommand {
       ...diff.removed.map((id) => ({change: 'removed', id, resource})),
       ...diff.changed.map(({id}) => ({change: 'changed', id, resource})),
     ])
-    const inconclusive = Object.values(result.resources).some((diff) => diff.error !== undefined)
+    const inconclusive = Object.values(result.resources).some((diff) => diff.error !== undefined || diff.unchecked)
     let status = result.drift ? 'drift' : 'clean'
     if (inconclusive) status = 'inconclusive'
 
@@ -330,8 +349,12 @@ export abstract class DiffCommand extends LoopressCommand {
       const heldBackFiles = fullState ? rightState.keys().filter((id) => fullState.has(id) && !isDeepStrictEqual(fullState.get(id), rightState.get(id))).toArray() : []
       const heldBack = [...heldBackItems, ...heldBackFiles].toSorted((a, b) => a.localeCompare(b))
       const stateDiff = compareStates(leftState, target.matchSite?.(rightState, leftState) ?? rightState, {left: `${sides.leftLabel} (site)`, right: sides.againstWp ? `${sides.rightLabel} (site)` : sides.rightLabel})
+      const incomplete = await target.incomplete?.()
+      if (incomplete) sides.warn(incomplete)
+      const unchecked = incomplete ? {unchecked: true} : {}
       return {
-        json: {added: stateDiff.added, changed: stateDiff.changed, removed: stateDiff.removed, ...(heldBack.length > 0 && {heldBack})},
+        json: {added: stateDiff.added, changed: stateDiff.changed, removed: stateDiff.removed, ...(heldBack.length > 0 && {heldBack}), ...unchecked},
+        ...unchecked,
         resource: target.resource,
         stateDiff,
         title: target.title,
@@ -340,7 +363,7 @@ export abstract class DiffCommand extends LoopressCommand {
       const message = errorMessage(error)
       if (error instanceof UncheckedError) {
         sides.warn(message)
-        return {json: {...empty, reason: message, status: 'skipped'}, resource: target.resource, skipped: true, title: target.title, unchecked: true}
+        return {json: {...empty, reason: message, status: 'skipped', unchecked: true}, resource: target.resource, skipped: true, title: target.title, unchecked: true}
       }
 
       return {json: {...empty, error: message}, resource: target.resource, title: target.title}

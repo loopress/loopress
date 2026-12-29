@@ -187,7 +187,17 @@ export default class Push extends PushCommand {
     }
 
     const paths = new Set(outside.map((change) => change.path))
-    const beforeCss = cssBeforePush(beforeState, before.css !== undefined, previous, {otherAssets: Object.keys(before.assets ?? {}).some((path) => !paths.has(path)), outside: paths})
+    const beforeCss = cssBeforePush(beforeState, before.css !== undefined, previous, {assets: before.assets, outside: paths})
+    // A restored stylesheet may use an asset of the site's: without the CSS bundle of before this
+    // push, the rollback only sends the assets this push sends.
+    const lost = lostAssets(before.assets, css.assets, paths)
+    if (!beforeCss && lost.length > 0 && serverFiles.some(({path}) => path === 'style.css' || /^blocks\/.+\.css$/u.test(path))) {
+      throw new Error(
+        `A rollback could restore the CSS edited on the server but not the files it may use, so nothing was pushed: ${lost.join(', ')}. ` +
+          'Bring the CSS edits into the project, or add these files to it, then push again.',
+      )
+    }
+
     return {beforeState, payload: {afterCss: css, ...(beforeCss && {beforeCss}), ...(serverFiles.length > 0 && {serverFiles})}}
   }
 
@@ -238,7 +248,9 @@ export default class Push extends PushCommand {
   }
 
   private async putChildTheme(body: Record<string, unknown>): Promise<ChildTheme> {
-    const child = await this.wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, body)
+    // No retry: after a lost answer, a second PUT is refused by its own `expectedFiles`, and that 409 would
+    // drop the undo point of a write that did happen.
+    const child = await this.wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, body, {retry: {limit: 0}})
     for (const warning of child.warnings ?? []) this.warn(warning)
     return child
   }
@@ -342,6 +354,8 @@ function pushedPaths(child: ChildTheme, changes: ChildThemeChanges, local: Local
 
   for (const {slug} of kept.templates) same.add(`templates/${slug}.html`)
   for (const {slug} of kept.parts) same.add(`parts/${slug}.html`)
+  // Reported with empty markup: it looks unchanged, but nothing tells what it holds.
+  for (const [path, hash] of Object.entries(child.files ?? {})) if (hash === 'unreadable') same.delete(path)
   return {same, sent}
 }
 
@@ -358,6 +372,12 @@ function childThemeChanges(child: ChildTheme, {css, parts, templates}: LocalChil
     parts: withoutKept(pushChanges(bySlug([...parts, ...kept.parts]), bySlug(child.parts), {mirror: true}), kept.parts),
     templates: withoutKept(pushChanges(bySlug([...templates, ...kept.templates]), bySlug(child.templates), {mirror: true}), kept.templates),
   }
+}
+
+// The site's assets this push removes or replaces, the ones saved for a rollback aside.
+function lostAssets(remote: Record<string, string> | undefined, local: ThemeCss['assets'], saved: ReadonlySet<string>): string[] {
+  const hashes = new Map(local.map((asset) => [asset.path, sha256Base64(asset.content)]))
+  return Object.entries(remote ?? {}).flatMap(([path, hash]) => (saved.has(path) || hashes.get(path) === hash ? [] : [path]))
 }
 
 // The site reports its assets' hashes (a plugin older than this check does not: always written).

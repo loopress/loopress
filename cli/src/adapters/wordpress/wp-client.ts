@@ -182,7 +182,7 @@ export class WpClient {
     const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS
     try {
       const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
-        this.client(path, {json, method, timeout: {request: timeoutMs}}),
+        this.client(path, {json, method, timeout: {request: timeoutMs}, ...(options?.retry && {retry: options.retry})}),
       )
       const body = parseResponseBody<T>(response.body)
       const refusal = wpErrorInSuccess(body)
@@ -214,6 +214,8 @@ export class WpClient {
 export type ProbeAnswer = {location?: string | undefined; ms: number; serverTiming?: string | undefined; status: number}
 
 type RequestOptions = {
+  // `{limit: 0}` for a write that would be refused when sent twice.
+  retry?: {limit: number}
   timeoutMs?: number
 }
 

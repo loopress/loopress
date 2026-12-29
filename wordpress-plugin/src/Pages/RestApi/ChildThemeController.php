@@ -413,6 +413,10 @@ final class ChildThemeController
         $old  = "{$this->themeRoot}/.{$child}-old";
         $left = glob("{$old}*", GLOB_ONLYDIR);
         foreach ($left === false ? [] : $left as $path) {
+            // Only the names made here: another folder sharing the prefix is someone's backup.
+            if ($path !== $old && preg_match('#^-[0-9a-f]{8}(?![\s\S])#', substr($path, strlen($old))) !== 1) {
+                continue;
+            }
             try {
                 $this->filesystem->remove($path);
             } catch (\Throwable) {

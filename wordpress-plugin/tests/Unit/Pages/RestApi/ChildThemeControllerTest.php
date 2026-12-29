@@ -656,6 +656,44 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
         $this->assertEmpty(glob("{$this->root}/.*-old*"));
     }
 
+    public function test_refuses_to_replace_a_file_it_cannot_read(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        chmod("{$this->root}/twentytwentyfive-loopress/templates/single.html", 0);
+        if (is_readable("{$this->root}/twentytwentyfive-loopress/templates/single.html")) {
+            $this->markTestSkipped('This user reads any file.');
+        }
+
+        // The same marker on both sides says nothing of the content.
+        $response = $this->put([['slug' => 'single', 'html' => '']], [], ['expectedFiles' => $this->readHashes()]);
+
+        $this->assertSame(409, $response->status);
+        chmod("{$this->root}/twentytwentyfive-loopress/templates/single.html", 0o644);
+        $this->assertSame('a', $this->child('templates/single.html'));
+    }
+
+    public function test_keeps_a_folder_that_only_shares_the_prefix_of_the_old_one(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        foreach (['-old-backup', '-older', '-old-0a1b2c3d'] as $suffix) {
+            mkdir("{$this->root}/.twentytwentyfive-loopress{$suffix}");
+        }
+
+        $this->put([['slug' => 'single', 'html' => 'b']]);
+
+        $this->assertDirectoryExists("{$this->root}/.twentytwentyfive-loopress-old-backup");
+        $this->assertDirectoryExists("{$this->root}/.twentytwentyfive-loopress-older");
+        $this->assertDirectoryDoesNotExist("{$this->root}/.twentytwentyfive-loopress-old-0a1b2c3d");
+    }
+
+    public function test_does_not_give_a_file_whose_name_a_rollback_could_not_write_back(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        $this->dumpInChild('notes\\draft.txt', 'by hand');
+
+        $this->assertSame([], self::arrayAt($this->controller()->get_child_theme_files()->get_data(), 'files'));
+    }
+
     public function test_gives_the_changed_files_and_a_rollback_puts_them_back_without_owning_them(): void
     {
         $this->put([['slug' => 'single', 'html' => 'a']]);

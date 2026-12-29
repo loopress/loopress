@@ -91,7 +91,8 @@ final readonly class ChildThemeFiles
         $total    = 0;
         foreach ($changes as ['path' => $path]) {
             $file = "{$this->dir}/{$path}";
-            if (is_link($file) || !is_file($file) || !is_readable($file)) {
+            // A name the PUT refuses (a backslash) could not be written back.
+            if (preg_match('#' . ChildThemeController::FILE_PATH_PATTERN . '#', $path) !== 1 || is_link($file) || !is_file($file) || !is_readable($file)) {
                 continue;
             }
             $size = (int) filesize($file);
@@ -120,7 +121,9 @@ final readonly class ChildThemeFiles
         $now     = $this->hashes();
         $changed = [];
         foreach ($expected as $path => $hash) {
-            if (!hash_equals($now[(string) $path] ?? '', Narrow::string($hash))) {
+            // Two unreadable markers say nothing of the content.
+            $current = $now[(string) $path] ?? '';
+            if ($current === self::UNREADABLE || !hash_equals($current, Narrow::string($hash))) {
                 $changed[] = (string) $path;
             }
         }

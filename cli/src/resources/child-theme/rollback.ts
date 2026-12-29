@@ -47,21 +47,25 @@ function sameState(a: ResourceState, b: ResourceState): boolean {
 // one that push sent, or the one before it (put back by a rollback since). Undefined otherwise: a plugin too old to report hashes, CSS written from
 // another machine or since edited.
 // `outside`: the paths changed by hand on the server. The snapshot keeps those files whole, so they
-// are left out of the comparison and of the bundle. `otherAssets`: the site has assets besides them.
+// are left out of the comparison and of the bundle. `assets`: the hashes of the site's, which a
+// bundle must hold too when some CSS is left out.
 export function cssBeforePush(
   beforeState: ResourceState,
   siteReportsCss: boolean,
   previous: Snapshot | undefined,
-  {otherAssets = false, outside = new Set()}: {otherAssets?: boolean; outside?: ReadonlySet<string>} = {},
+  {assets: siteAssets = {}, outside = new Set()}: {assets?: Record<string, string> | undefined; outside?: ReadonlySet<string>} = {},
 ): ThemeCss | undefined {
   if (!siteReportsCss) return undefined
   const known = (state: ResourceState): ResourceState => new Map([...cssEntries(state)].filter(([id]) => !outside.has(id.slice('css/'.length))))
   const before = known(beforeState)
-  if (before.size === 0 && (!otherAssets || outside.size === 0)) return NO_CSS
+  const otherAssets = Object.entries(siteAssets).filter(([path]) => !outside.has(path))
+  if (before.size === 0 && (otherAssets.length === 0 || outside.size === 0)) return NO_CSS
   for (const candidate of [previous?.payload?.afterCss, previous?.payload?.beforeCss]) {
     const bundle = THEME_CSS.safeParse(candidate)
     if (bundle.success && sameState(known(cssHashState(bundle.data)), before)) {
       const {assets, blocks, style} = bundle.data
+      const hashes = new Map(assets.map((asset) => [asset.path, createHash('sha256').update(asset.content, 'base64').digest('hex')]))
+      if (outside.size > 0 && otherAssets.some(([path, hash]) => hashes.get(path) !== hash)) continue
       return {
         assets: assets.filter((asset) => !outside.has(asset.path)),
         blocks: blocks.filter((block) => !outside.has(`blocks/${block.name}.css`)),

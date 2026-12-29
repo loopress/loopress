@@ -64,7 +64,7 @@ describe('template push', () => {
       parts: [{area: 'header', html: '<p>h</p>', slug: 'header', title: 'Header'}],
       style: '',
       templates: [{html: '<!-- wp:post-content /-->', slug: 'single'}],
-    })
+    }, {retry: {limit: 0}})
     expect(result).toEqual({
       active: true,
       blockStyles: [],
@@ -203,6 +203,7 @@ describe('template push', () => {
     expect(put).toHaveBeenCalledWith(
       'loopress/v1/child-theme',
       expect.objectContaining({blocks: [{css: expect.stringContaining('color:red'), name: 'core/buton'}], style: expect.stringContaining('.c-card{padding:1rem}')}),
+      {retry: {limit: 0}},
     )
     expect(cmd.warn).toHaveBeenCalledWith(expect.stringContaining('core/buton'))
     expect(result).toMatchObject({blockStyles: ['core/buton'], unknownBlocks: ['core/buton']})

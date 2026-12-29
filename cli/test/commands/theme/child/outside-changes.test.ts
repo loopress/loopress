@@ -9,6 +9,8 @@ import Push from '../../../../src/commands/theme/child/push.js'
 import Rollback from '../../../../src/commands/theme/child/rollback.js'
 import {type LoopressCommand} from '../../../../src/core/base.js'
 import {type DiffJson} from '../../../../src/core/diff-command.js'
+import {type ChildTheme} from '../../../../src/resources/child-theme/format.js'
+import {compareOutsideFiles} from '../../../../src/resources/child-theme/outside-changes.js'
 import {ChildThemeSite} from '../../../helpers/child-theme-site.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
@@ -208,6 +210,23 @@ describe('theme child, files changed on the server', () => {
     expect(site.puts).toHaveLength(1)
   })
 
+  it('never takes a template it cannot read for an unchanged one', async () => {
+    write('templates/single.html', '')
+    await run(Push)
+    site.files['templates/single.html'] = ''
+    const describeSite = site.client.get
+    site.client.get = async (path: string) => {
+      const child = (await describeSite(path)) as ChildTheme
+      return {...child, files: {...child.files, 'templates/single.html': 'unreadable'}, outsideChanges: [{path: 'templates/single.html', status: 'edited'}]}
+    }
+
+    site.puts = []
+    const push = await run(Push)
+
+    expect(push.error).toContain('templates/single.html (edited)')
+    expect(site.puts).toEqual([])
+  })
+
   describe('diff', () => {
     it('lists them, templates under their own section', async () => {
       site.files['functions.php'] = FUNCTIONS
@@ -237,5 +256,25 @@ describe('theme child, files changed on the server', () => {
       expect(diff.result).toMatchObject({resources: {'child-theme-files': {status: 'skipped'}}})
       expect(process.exitCode).toBeUndefined()
     })
+
+    it('never says in sync, nor clean, when the last push recorded no hashes', async () => {
+      site.legacy = 'no-record'
+
+      const diff = await run(Diff)
+
+      expect(diff.warnings).toContain('recorded no file hashes')
+      expect(diff.log).not.toContain('in sync.')
+      expect(diff.result).toMatchObject({resources: {'child-theme-files': {unchecked: true}}})
+    })
+  })
+})
+
+describe('compareOutsideFiles', () => {
+  it('finds no difference for a file only one environment changed back to what the other holds', () => {
+    const child = (outsideChanges: ChildTheme['outsideChanges']) => ({files: {'style.css': 'same'}, outsideChanges}) as unknown as ChildTheme
+    const {left, right} = compareOutsideFiles(child([{path: 'style.css', status: 'edited'}]), child([]))
+
+    expect(left).toEqual(right)
+    expect(left.size).toBe(1)
   })
 })

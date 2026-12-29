@@ -39,6 +39,15 @@ describe('cssBeforePush', () => {
     expect(cssBeforePush(stateOf(older), true, previous)).toEqual(older)
   })
 
+  it('refuses a bundle whose assets are not the ones of the site, once some CSS is left out', () => {
+    const bundle = {assets: [{content: 'QQ==', path: 'assets/a.woff2'}], blocks: [], style: 'a{}'}
+    const before = (font: string) =>
+      cssBeforePush(new Map(), true, snapshotOf({}, {afterCss: bundle}), {assets: {'assets/a.woff2': font}, outside: new Set(['style.css'])})
+
+    expect(before(sha256('B'))).toBeUndefined()
+    expect(before(sha256('A'))).toEqual({...bundle, style: ''})
+  })
+
   it('is unknown when no bundle matches every hash, or none is kept', () => {
     const previous = snapshotOf({}, {afterCss: sent, beforeCss: 'broken'})
     // One file of the bundle, not all of them.
