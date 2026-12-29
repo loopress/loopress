@@ -37,10 +37,19 @@ final class ChildThemeStyles
         // A parent that enqueues get_stylesheet_uri() loads this same file, early. Its handle stays,
         // without a file, for what depends on it or was added inline to it.
         $uri = get_stylesheet_uri();
-        foreach (wp_styles()->queue as $handle) {
-            $style = wp_styles()->registered[$handle] ?? null;
-            if ($handle !== self::HANDLE && $style?->src === $uri) {
-                $style->src = false;
+        // Every registered handle: one only reached as a dependency is printed too.
+        foreach (wp_styles()->registered as $handle => $style) {
+            if ($handle === self::HANDLE || $style->src !== $uri) {
+                continue;
+            }
+
+            $rtl = $style->extra['rtl'] ?? false;
+            $style->src = false;
+            // A handle without a file prints no RTL sheet either, so that sheet takes its place.
+            if ($rtl !== false && is_rtl()) {
+                unset($style->extra['rtl']);
+                $derived = is_file("{$dir}/style-rtl.css") ? str_replace('style.css', 'style-rtl.css', $uri) : false;
+                $style->src = is_string($rtl) && $rtl !== 'replace' ? $rtl : $derived;
             }
         }
 

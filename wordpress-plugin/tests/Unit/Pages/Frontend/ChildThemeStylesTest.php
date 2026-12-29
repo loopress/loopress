@@ -67,6 +67,35 @@ class ChildThemeStylesTest extends BrainMonkeyTestCase
         $this->assertSame('https://site.test/wp-content/themes/twentytwentyfive/style.css', $other->src);
     }
 
+    public function test_a_parent_handle_only_reached_as_a_dependency_no_longer_loads_the_file(): void
+    {
+        $style = $this->parentStyle();
+        Functions\when('wp_styles')->justReturn((object) ['queue' => ['parent-dep'], 'registered' => ['parent-main' => $style]]);
+        Functions\when('wp_enqueue_style')->justReturn(null);
+        Functions\when('wp_style_add_data')->justReturn(true);
+
+        (new ChildThemeStyles())->enqueueStyle();
+
+        $this->assertFalse($style->src);
+    }
+
+    public function test_a_right_to_left_site_keeps_the_parent_handle_rtl_sheet(): void
+    {
+        (new Filesystem())->dumpFile("{$this->dir}/style-rtl.css", '.r{}');
+        $own = $this->parentStyle('https://site.test/wp-content/themes/twentytwentyfive/rtl.css');
+        $replace = $this->parentStyle('replace');
+        Functions\when('wp_styles')->justReturn((object) ['registered' => ['parent-own' => $own, 'parent-replace' => $replace]]);
+        Functions\when('wp_enqueue_style')->justReturn(null);
+        Functions\when('wp_style_add_data')->justReturn(true);
+        Functions\when('is_rtl')->justReturn(true);
+
+        (new ChildThemeStyles())->enqueueStyle();
+
+        $this->assertSame('https://site.test/wp-content/themes/twentytwentyfive/rtl.css', $own->src);
+        $this->assertSame('https://site.test/wp-content/themes/twentytwentyfive-loopress/style-rtl.css', $replace->src);
+        $this->assertSame([], $own->extra);
+    }
+
     public function test_runs_after_the_parent_theme(): void
     {
         Actions\expectAdded('wp_enqueue_scripts')->once()->with(\Mockery::type('array'), ChildThemeStyles::PRIORITY);
@@ -117,5 +146,14 @@ class ChildThemeStylesTest extends BrainMonkeyTestCase
             $styles->addEditorStyle();
         }
         $this->addToAssertionCount(1);
+    }
+
+    /** A parent theme's handle on the child's style.css, as get_stylesheet_uri() gives it. */
+    private function parentStyle(string $rtl = ''): \stdClass
+    {
+        return (object) [
+            'src'   => 'https://site.test/wp-content/themes/twentytwentyfive-loopress/style.css',
+            'extra' => $rtl === '' ? [] : ['rtl' => $rtl],
+        ];
     }
 }
