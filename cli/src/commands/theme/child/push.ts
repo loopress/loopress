@@ -1,5 +1,3 @@
-import {Buffer} from 'node:buffer'
-import {createHash} from 'node:crypto'
 import {join, resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 
@@ -11,9 +9,11 @@ import {projectHasChildThemeFiles, resolveResourceDir} from '../../../adapters/f
 import {sendSiteSnapshot} from '../../../adapters/state/site-snapshots.js'
 import {readSnapshot} from '../../../adapters/state/snapshot-store.js'
 import {activateTheme} from '../../../adapters/wordpress/capabilities.js'
+import {isClientError} from '../../../adapters/wordpress/wp-client.js'
 import {logChanges, type PushChange, pushChanges, PushCommand} from '../../../core/push-command.js'
 import {bundleThemeCss, type ThemeCss} from '../../../resources/child-theme/css.js'
-import {CHILD_THEME_ENDPOINT, type ChildTheme, type Part, readLocalTemplates, type Template} from '../../../resources/child-theme/format.js'
+import {CHILD_THEME_ENDPOINT, type ChildTheme, type OutsideChange, type Part, readLocalTemplates, type Template} from '../../../resources/child-theme/format.js'
+import {nameOutsideChanges, noOutsideCheckMessage, readServerFiles, sha256Base64, undoneByPush} from '../../../resources/child-theme/outside-changes.js'
 import {CHILD_THEME_RESOURCE, cssBeforePush, cssHashState} from '../../../resources/child-theme/rollback.js'
 import {childThemeProvider, childThemeSnapshotState} from '../../../resources/child-theme/state.js'
 import {errorMessage} from '../../../utils/narrow.js'
@@ -34,6 +34,8 @@ type PushResult = {
   // it has and the project doesn't is `removed`.
   changes?: ChildThemeChanges
   customized?: string[]
+  // Dry run only, when there are some: the files changed by hand on the server that the push would undo.
+  outsideChanges?: OutsideChange[]
   parts: string[]
   status: 'dry-run' | 'success'
   stylesheet?: string
@@ -89,12 +91,14 @@ export default class Push extends PushCommand {
       ...parts.map((part) => ({id: `parts/${part.slug}`, value: part.html})),
     ])
 
+    const before = await this.readChildTheme()
     // The PUT replaces every file of the child theme: what the site has under a path this
     // environment excludes (loopress.json) is sent back as it is, so it is left alone.
-    const kept = await this.keptFromSite(templatesPath, partsPath, templates, parts)
+    const kept = keptFromSite(before, templatesPath, partsPath, {css, parts, templates})
+    const changes = childThemeChanges(before, {css, parts, templates}, kept)
+    const outside = await this.guardOutsideChanges(before, changes, {css, parts, templates}, kept)
 
     if (this.dryRun) {
-      const changes = childThemeChanges(await this.readChildTheme(), {css, parts, templates}, kept)
       logChanges((message) => { this.log(message); }, changes.templates, 'templates/')
       logChanges((message) => { this.log(message); }, changes.parts, 'parts/')
       logChanges((message) => { this.log(message); }, changes.css, 'css/')
@@ -103,10 +107,10 @@ export default class Push extends PushCommand {
         if (child && !child.active) this.log(`[dry-run] Would activate ${child.stylesheet}.`)
       }
 
-      return {...names, changes, status: 'dry-run'}
+      return {...names, changes, ...(outside.length > 0 && {outsideChanges: outside}), status: 'dry-run'}
     }
 
-    const {active, child} = await this.applyChildTheme({css, parts, templates}, kept, templatesPath)
+    const {active, child} = await this.applyChildTheme({before, changes, kept, local: {css, parts, templates}, outside}, templatesPath)
 
     if (!active) {
       this.warn(
@@ -144,15 +148,13 @@ export default class Push extends PushCommand {
   // files listed by the apply before the one PUT that writes and removes them all. The apply's
   // own snapshot is left out (no beforeState): writeChildThemeSnapshot stores this push's, with
   // the CSS its rollback needs.
-  private async applyChildTheme(local: LocalChildTheme, kept: KeptFiles, templatesPath: string): Promise<{active: boolean; child: ChildTheme}> {
-    const before = await this.childThemeBeforePush()
-    const changes = before && childThemeChanges(before, local, kept)
+  private async applyChildTheme(plan: ChildThemePlan, templatesPath: string): Promise<{active: boolean; child: ChildTheme}> {
     // Set by the apply's writes, which threw otherwise.
     const pushed: {active?: boolean; child?: ChildTheme} = {}
     await this.applyPush(
-      {beforeState: undefined, ...(changes && {changes: planChanges(changes)}), dir: templatesPath, failed: () => 'The child theme failed to push.', provider: childThemeProvider},
+      {beforeState: undefined, changes: planChanges(plan.changes), dir: templatesPath, failed: () => 'The child theme failed to push.', provider: childThemeProvider},
       async () => {
-        const written = await this.writeChildTheme(before, changes, local, kept)
+        const written = await this.writeChildTheme(plan)
         pushed.child = written
         pushed.active = written.active
         // Activated only when the project asks for it: a theme switch changes every per-theme
@@ -170,21 +172,12 @@ export default class Push extends PushCommand {
     return {active: pushed.active === true, child: pushed.child}
   }
 
-  // The child theme right before the push, for its rollback snapshot. Best effort, like
-  // captureBeforePushState: a failed read never blocks the push, it only leaves no restore point.
-  private async childThemeBeforePush(): Promise<ChildTheme | undefined> {
-    try {
-      return await this.wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
-    } catch (error) {
-      this.warn(`Could not read the child theme for a rollback snapshot: ${errorMessage(error)}`)
-      return undefined
-    }
-  }
-
   // `lps theme child rollback`'s restore point. The site only reports hashes of the CSS, so the
   // snapshot keeps the bundle this push sent (`afterCss`) and, when it can be told, the one the
-  // site had before (`beforeCss`, the previous push's bundle, see cssBeforePush).
-  private async childThemeUndo(before: ChildTheme, css: ThemeCss): Promise<ChildThemeUndo> {
+  // site had before (`beforeCss`, the previous push's bundle, see cssBeforePush). `serverFiles`: the
+  // files changed by hand on the server that this push replaces, whole.
+  private async childThemeUndo(before: ChildTheme, css: ThemeCss, outside: OutsideChange[]): Promise<ChildThemeUndo> {
+    const serverFiles = await readServerFiles(this.wp, before, outside)
     const beforeState = childThemeSnapshotState(before)
     let previous
     try {
@@ -193,14 +186,21 @@ export default class Push extends PushCommand {
       // No earlier snapshot: the CSS before this push is only known when the site has none.
     }
 
-    const beforeCss = cssBeforePush(beforeState, before.css !== undefined, previous)
-    return {beforeState, payload: {afterCss: css, ...(beforeCss && {beforeCss})}}
+    const paths = new Set(outside.map((change) => change.path))
+    const beforeCss = cssBeforePush(beforeState, before.css !== undefined, previous, {otherAssets: Object.keys(before.assets ?? {}).some((path) => !paths.has(path)), outside: paths})
+    return {beforeState, payload: {afterCss: css, ...(beforeCss && {beforeCss}), ...(serverFiles.length > 0 && {serverFiles})}}
   }
 
   // The PUT failed: with the site as it was before, there is nothing to undo. Otherwise, or when it
   // cannot be read, the undo point stays.
-  private async dropUndoPointIfUnchanged(beforeState: ResourceState): Promise<void> {
+  private async dropUndoPointIfUnchanged(beforeState: ResourceState, error: unknown): Promise<void> {
     try {
+      // Refused by the site before it wrote, whatever moved there meanwhile.
+      if (isClientError(error)) {
+        await this.dropUndoPoint(CHILD_THEME_RESOURCE)
+        return
+      }
+
       const now = childThemeSnapshotState(await this.wp.get<ChildTheme>(CHILD_THEME_ENDPOINT))
       if (isDeepStrictEqual(now, beforeState)) await this.dropUndoPoint(CHILD_THEME_RESOURCE)
     } catch {
@@ -208,20 +208,43 @@ export default class Push extends PushCommand {
     }
   }
 
-  // The site's templates and parts under an excluded path the project doesn't push. Refuses when
-  // the site can't be read: pushing blind would remove them.
-  private async keptFromSite(templatesPath: string, partsPath: string, templates: Template[], parts: Part[]): Promise<{parts: Part[]; templates: Template[]}> {
-    if (!hasExclusions()) return {parts: [], templates: []}
-    const child = await this.readChildTheme()
-    const localTemplates = new Set(templates.map((template) => template.slug))
-    const localParts = new Set(parts.map((part) => part.slug))
-    return {
-      parts: child.parts.filter((part) => !localParts.has(part.slug) && isExcluded(join(partsPath, `${part.slug}.html`))),
-      templates: child.templates.filter((template) => !localTemplates.has(template.slug) && isExcluded(join(templatesPath, `${template.slug}.html`))),
+  // Files added, edited or deleted by hand on the server that this push would undo: it stops on them
+  // before any write, --overwrite goes on and names them. Returned for the snapshot to keep them.
+  private async guardOutsideChanges(child: ChildTheme, changes: ChildThemeChanges, local: LocalChildTheme, kept: KeptFiles): Promise<OutsideChange[]> {
+    if (!child.exists) return []
+    if (child.outsideChanges === undefined) {
+      this.warn(noOutsideCheckMessage(this.siteConfig.url))
+      return []
     }
+
+    const unsure = child.recorded === false ? planChanges(changes).filter((change) => change.status === 'changed').map((change) => change.id) : []
+    if (unsure.length > 0) {
+      this.warn(`The last push recorded no file hashes on ${this.siteConfig.url} (an older plugin), so an edit made there by hand to these files cannot be told from your own changes: ${unsure.join(', ')}. The next pushes will tell.`)
+    }
+
+    const outside = undoneByPush(child, pushedPaths(child, changes, local, kept))
+    if (outside.length === 0) return []
+    const names = nameOutsideChanges(outside)
+    if (this.overwrite) {
+      this.log(`${this.dryRun ? '[dry-run] Would undo' : 'Undoing'} what changed on the server since the last push: ${names}`)
+      return outside
+    }
+
+    await this.stopOnOutsideChange(
+      `Files of ${child.stylesheet} changed on ${this.siteConfig.url} outside Loopress since the last push, this push would undo: ${names}. ` +
+        'Bring what you want to keep into the project, or pass --overwrite: the rollback snapshot of the push then keeps them.',
+    )
+    return outside
   }
 
-  // Same read and same refusal as previewRemote, one GET for templates, parts and CSS.
+  private async putChildTheme(body: Record<string, unknown>): Promise<ChildTheme> {
+    const child = await this.wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, body)
+    for (const warning of child.warnings ?? []) this.warn(warning)
+    return child
+  }
+
+  // Same read and same refusal as previewRemote, one GET for templates, parts and CSS. A real push
+  // stops too, even with --overwrite: it replaces the whole folder, so it must know what is in it.
   private async readChildTheme(): Promise<ChildTheme> {
     try {
       return await this.wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
@@ -232,31 +255,38 @@ export default class Push extends PushCommand {
 
   // Writes the child theme and its rollback snapshot, unless the site's child theme already holds
   // every file as it is here (the plan). CSS the site cannot hash counts as changed.
-  private async writeChildTheme(before: ChildTheme | undefined, changes: ChildThemeChanges | undefined, local: LocalChildTheme, kept: KeptFiles): Promise<ChildTheme> {
-    if (changes && before?.exists && before.generatedCurrent === true && sameAssets(before.assets, local.css.assets) && isUpToDate(changes)) {
-      this.countPush(0, 1)
-      this.log(`Child theme ${before.stylesheet} already up to date.`)
-      return before
-    }
-
+  private async writeChildTheme({before, changes, kept, local, outside}: ChildThemePlan): Promise<ChildTheme> {
     const {css, parts, templates} = local
     const sent = {parts: [...parts, ...kept.parts], templates: [...templates, ...kept.templates]}
-    const undo = before && (await this.childThemeUndo(before, css))
-    if (before && undo) {
-      const planned = childThemeSnapshotState({...before, ...sent, css: Object.fromEntries([...cssHashState(css)].map(([id, hash]) => [id.slice('css/'.length), String(hash)]))})
-      await this.saveUndoPoint({beforeState: undo.beforeState, payload: () => Promise.resolve(undo.payload), planned, resource: CHILD_THEME_RESOURCE, writes: undefined})
+    const body = {...css, ...(before.files && {expectedFiles: before.files}), ...sent}
+    if (before.exists && before.generatedCurrent === true && outside.length === 0 && sameAssets(before.assets, css.assets) && isUpToDate(changes)) {
+      this.countPush(0, 1)
+      this.log(`Child theme ${before.stylesheet} already up to date.`)
+      // Same bytes, so nothing to undo: the write only records their hashes, which the site lacks or
+      // holds for older content (an edit made there, since brought into the project).
+      const stale = before.outsideChanges !== undefined && (before.outsideChanges.length > 0 || before.recorded === false)
+      return stale ? this.putChildTheme(body) : before
     }
+
+    const undo = await this.childThemeUndo(before, css, outside)
+    const planned = childThemeSnapshotState({
+      ...before,
+      ...sent,
+      css: Object.fromEntries([...cssHashState(css)].map(([id, hash]) => [id.slice('css/'.length), String(hash)])),
+      outsideChanges: [],
+    })
+    await this.saveUndoPoint({beforeState: undo.beforeState, payload: () => Promise.resolve(undo.payload), planned, required: outside.length > 0, resource: CHILD_THEME_RESOURCE, writes: undefined})
 
     let child: ChildTheme
     try {
-      child = await this.wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, {...css, ...sent})
+      child = await this.putChildTheme(body)
     } catch (error) {
-      if (undo) await this.dropUndoPointIfUnchanged(undo.beforeState)
+      await this.dropUndoPointIfUnchanged(undo.beforeState, error)
       throw error
     }
 
     this.countPush(1)
-    if (undo) await this.writeChildThemeSnapshot(undo, child)
+    await this.writeChildThemeSnapshot(undo, child)
     this.log(`Child theme ${child.stylesheet} written.`)
     return child
   }
@@ -274,6 +304,46 @@ export default class Push extends PushCommand {
 
 // The state to put back, with the CSS the site had and the one this push sends.
 type ChildThemeUndo = {beforeState: ResourceState; payload: Record<string, unknown>}
+
+// What a push does, from one read of the site. `outside`: the changes made there by hand it undoes.
+type ChildThemePlan = {before: ChildTheme; changes: ChildThemeChanges; kept: KeptFiles; local: LocalChildTheme; outside: OutsideChange[]}
+
+// The site's templates and parts under an excluded path the project doesn't push.
+function keptFromSite(child: ChildTheme, templatesPath: string, partsPath: string, local: LocalChildTheme): KeptFiles {
+  if (!hasExclusions()) return {parts: [], templates: []}
+  const localTemplates = new Set(local.templates.map((template) => template.slug))
+  const localParts = new Set(local.parts.map((part) => part.slug))
+  return {
+    parts: child.parts.filter((part) => !localParts.has(part.slug) && isExcluded(join(partsPath, `${part.slug}.html`))),
+    templates: child.templates.filter((template) => !localTemplates.has(template.slug) && isExcluded(join(templatesPath, `${template.slug}.html`))),
+  }
+}
+
+// The files of the child theme this push writes (`sent`), and the ones it leaves byte for byte as the
+// site has them (`same`). style.css and theme.json are always written, generated from the parent.
+function pushedPaths(child: ChildTheme, changes: ChildThemeChanges, local: LocalChildTheme, kept: KeptFiles): {same: Set<string>; sent: Set<string>} {
+  const sent = new Set(['style.css', 'theme.json'])
+  const same = new Set(child.generatedCurrent === true ? ['style.css', 'theme.json'] : [])
+  const files = [
+    ...changes.templates.map(({id, status}) => ({path: `templates/${id}.html`, status})),
+    ...changes.parts.map(({id, status}) => ({path: `parts/${id}.html`, status})),
+    ...changes.css.map(({id, status}) => ({path: id, status})),
+  ]
+  for (const {path, status} of files) {
+    if (status !== 'removed') sent.add(path)
+    if (status !== 'unchanged') same.delete(path)
+    else if (path !== 'style.css') same.add(path)
+  }
+
+  for (const {content, path} of local.css.assets) {
+    sent.add(path)
+    if (sha256Base64(content) === child.files?.[path]) same.add(path)
+  }
+
+  for (const {slug} of kept.templates) same.add(`templates/${slug}.html`)
+  for (const {slug} of kept.parts) same.add(`parts/${slug}.html`)
+  return {same, sent}
+}
 
 // The site's child theme against the project, file by file. Kept files are held back, they are
 // neither changes nor removals.
@@ -293,7 +363,7 @@ function childThemeChanges(child: ChildTheme, {css, parts, templates}: LocalChil
 // The site reports its assets' hashes (a plugin older than this check does not: always written).
 function sameAssets(remote: Record<string, string> | undefined, local: ThemeCss['assets']): boolean {
   if (!remote) return false
-  const hashes = new Map(local.map((asset) => [asset.path, createHash('sha256').update(Buffer.from(asset.content, 'base64')).digest('hex')]))
+  const hashes = new Map(local.map((asset) => [asset.path, sha256Base64(asset.content)]))
   return Object.keys(remote).length === hashes.size && Object.entries(remote).every(([path, hash]) => hashes.get(path) === hash)
 }
 

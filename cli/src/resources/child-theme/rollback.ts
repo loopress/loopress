@@ -7,7 +7,7 @@ import type {RollbackRestore} from '../../core/rollback-command.js'
 import type {ThemeCss} from './css.js'
 
 import {isRecord} from '../../utils/narrow.js'
-import {CHILD_THEME_ENDPOINT, type ChildTheme} from './format.js'
+import {CHILD_THEME_ENDPOINT, type ChildTheme, TEMPLATE_SLUG_RULE} from './format.js'
 
 // The snapshot resource of `lps theme child push`, see state.ts's childThemeProvider.
 export const CHILD_THEME_RESOURCE = 'theme-template'
@@ -15,6 +15,9 @@ export const CHILD_THEME_RESOURCE = 'theme-template'
 const THEME_ASSET = z.object({content: z.string(), path: z.string()})
 const BLOCK_STYLE = z.object({css: z.string(), name: z.string()})
 const THEME_CSS = z.object({assets: z.array(THEME_ASSET), blocks: z.array(BLOCK_STYLE), style: z.string()})
+
+// Files changed by hand on the server that the push replaced (outside-changes.ts), put back as they were.
+const SERVER_FILES = z.array(z.object({content: z.string(), path: z.string()}))
 
 const NO_CSS: ThemeCss = {assets: [], blocks: [], style: ''}
 
@@ -43,30 +46,35 @@ function sameState(a: ResourceState, b: ResourceState): boolean {
 // CSS file, or a bundle of the previous snapshot the site still has exactly the files of: the
 // one that push sent, or the one before it (put back by a rollback since). Undefined otherwise: a plugin too old to report hashes, CSS written from
 // another machine or since edited.
-export function cssBeforePush(beforeState: ResourceState, siteReportsCss: boolean, previous: Snapshot | undefined): ThemeCss | undefined {
+// `outside`: the paths changed by hand on the server. The snapshot keeps those files whole, so they
+// are left out of the comparison and of the bundle. `otherAssets`: the site has assets besides them.
+export function cssBeforePush(
+  beforeState: ResourceState,
+  siteReportsCss: boolean,
+  previous: Snapshot | undefined,
+  {otherAssets = false, outside = new Set()}: {otherAssets?: boolean; outside?: ReadonlySet<string>} = {},
+): ThemeCss | undefined {
   if (!siteReportsCss) return undefined
-  const before = cssEntries(beforeState)
-  if (before.size === 0) return NO_CSS
+  const known = (state: ResourceState): ResourceState => new Map([...cssEntries(state)].filter(([id]) => !outside.has(id.slice('css/'.length))))
+  const before = known(beforeState)
+  if (before.size === 0 && (!otherAssets || outside.size === 0)) return NO_CSS
   for (const candidate of [previous?.payload?.afterCss, previous?.payload?.beforeCss]) {
     const bundle = THEME_CSS.safeParse(candidate)
-    if (bundle.success && sameState(cssHashState(bundle.data), before)) return bundle.data
+    if (bundle.success && sameState(known(cssHashState(bundle.data)), before)) {
+      const {assets, blocks, style} = bundle.data
+      return {
+        assets: assets.filter((asset) => !outside.has(asset.path)),
+        blocks: blocks.filter((block) => !outside.has(`blocks/${block.name}.css`)),
+        style: outside.has('style.css') ? '' : style,
+      }
+    }
   }
 
   return undefined
 }
 
-// Writes the snapshot's child theme back in one PUT, the same mirroring write as the push: a
-// template or part the push added is removed. The CSS is the snapshot's copy of what the site had
-// before the push, or, when the snapshot has none, the CSS that push sent (left as it is).
-export const restoreChildTheme: RollbackRestore = async ({ids, snapshot, warn, wp}) => {
-  const {stylesheet} = await wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
-  const saved = snapshot.beforeState.stylesheet
-  if (typeof saved === 'string' && saved !== stylesheet) {
-    throw new Error(
-      `This snapshot is of ${saved}, the child theme of the active theme is now ${stylesheet}: activate its parent again to roll it back.`,
-    )
-  }
-
+// The templates and parts of the snapshot, as the PUT takes them.
+function templateFiles(ids: string[], snapshot: Snapshot): Record<'parts' | 'templates', Array<Record<string, unknown>>> {
   const files: Record<'parts' | 'templates', Array<Record<string, unknown>>> = {parts: [], templates: []}
   for (const id of ids) {
     const separator = id.indexOf('/')
@@ -74,12 +82,30 @@ export const restoreChildTheme: RollbackRestore = async ({ids, snapshot, warn, w
     const raw = snapshot.beforeState[id]
     // `siteEditor` is the Site Editor marker childThemeFiles adds, not a field of the file.
     const value = isRecord(raw) ? Object.fromEntries(Object.entries(raw).filter(([key]) => key !== 'siteEditor')) : {}
-    // A Site Editor customization with no file on the child theme: nothing to write back.
-    if ((kind === 'parts' || kind === 'templates') && typeof value.html === 'string') {
-      files[kind].push({...value, slug: id.slice(separator + 1)})
+    const slug = id.slice(separator + 1)
+    // A Site Editor customization with no file on the child theme: nothing to write back. A name no
+    // push would accept was added by hand: it is one of the restored files.
+    if ((kind === 'parts' || kind === 'templates') && typeof value.html === 'string' && TEMPLATE_SLUG_RULE.pattern.test(slug)) {
+      files[kind].push({...value, slug})
     }
   }
 
+  return files
+}
+
+// Writes the snapshot's child theme back in one PUT, the same mirroring write as the push: a
+// template or part the push added is removed. The CSS is the snapshot's copy of what the site had
+// before the push, or, when the snapshot has none, the CSS that push sent (left as it is).
+export const restoreChildTheme: RollbackRestore = async ({ids, snapshot, warn, wp}) => {
+  const {files: expectedFiles, stylesheet} = await wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
+  const saved = snapshot.beforeState.stylesheet
+  if (typeof saved === 'string' && saved !== stylesheet) {
+    throw new Error(
+      `This snapshot is of ${saved}, the child theme of the active theme is now ${stylesheet}: activate its parent again to roll it back.`,
+    )
+  }
+
+  const files = templateFiles(ids, snapshot)
   const before = THEME_CSS.safeParse(snapshot.payload?.beforeCss)
   let css: ThemeCss
   if (before.success) {
@@ -94,7 +120,15 @@ export const restoreChildTheme: RollbackRestore = async ({ids, snapshot, warn, w
     )
   }
 
-  const child = await wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, {...css, parts: files.parts, templates: files.templates})
+  const serverFiles = SERVER_FILES.safeParse(snapshot.payload?.serverFiles)
+  const child = await wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, {
+    ...css,
+    ...(expectedFiles && {expectedFiles}),
+    parts: files.parts,
+    ...(serverFiles.success && {restoredFiles: serverFiles.data}),
+    templates: files.templates,
+  })
+  for (const warning of child.warnings ?? []) warn(warning)
   // The PUT only writes the child's files: a Site Editor copy keeps winning over them.
   if (child.customized.length > 0) {
     warn(

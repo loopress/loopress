@@ -27,6 +27,10 @@ export type Part = {
   title: string
 }
 
+// A file added, edited or deleted on the server by hand (FTP, an editor, another plugin). `pushed`:
+// the sha256 Loopress wrote, for the last two.
+export type OutsideChange = {path: string; pushed?: string; status: 'added' | 'deleted' | 'edited'}
+
 // What ChildThemeController answers on GET and PUT.
 export type ChildTheme = {
   active: boolean
@@ -38,16 +42,26 @@ export type ChildTheme = {
   // Templates/parts edited in the Site Editor: their database copy wins over the child's file.
   customized: string[]
   exists: boolean
+  // sha256 of every file in the child's folder, the ones Loopress did not write included, sent back
+  // by a push for the site to check nothing moved. Absent from an older plugin, like the two below.
+  files?: Record<string, string>
   // The files generated from the parent (theme.json, style.css header) are what a push writes
   // today. Absent from an older plugin.
   generatedCurrent?: boolean
+  // What differs in that folder from the last push, from any machine: the plugin records what it writes.
+  outsideChanges?: OutsideChange[]
   parent: string
   parts: Part[]
+  // False: the last push came from a plugin that recorded no hashes, so `outsideChanges` only names
+  // the files Loopress cannot have written.
+  recorded?: boolean
   stylesheet: string
   templates: Template[]
   // Names of the pushed theme/blocks/ files that no block is registered under on the site.
   // Absent from a plugin older than the theme CSS.
   unknownBlocks?: string[]
+  // PUT only: what went wrong once the new child theme was live.
+  warnings?: string[]
 }
 
 // A block delimiter as the first line (`<!-- wp:template-part ... /-->`, the usual one) is markup,

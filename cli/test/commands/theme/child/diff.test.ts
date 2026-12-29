@@ -45,7 +45,7 @@ describe('theme child diff', () => {
     const result = await cmd.run()
 
     expect(get).toHaveBeenCalledWith('loopress/v1/child-theme')
-    expect(Object.keys(result.resources)).toEqual(['template', 'part'])
+    expect(Object.keys(result.resources)).toEqual(['template', 'part', 'child-theme-files'])
     expect(result.resources.template).toEqual({added: [], changed: [], removed: []})
     expect(result.resources.part?.changed.map((change) => change.id)).toEqual(['header'])
     expect(result.drift).toBe(true)

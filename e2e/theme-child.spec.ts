@@ -2,6 +2,7 @@ import {existsSync, mkdirSync, readdirSync, rmSync, writeFileSync} from 'node:fs
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
+import {authHeader} from './helpers/rest.js'
 
 // `lps theme child` writes theme/templates/*.html and theme/parts/*.html as the files of a
 // <parent>-loopress child theme. Same block parent as theme-styles-sync.spec.ts (core ships it).
@@ -33,6 +34,38 @@ function writeHome(projectDir: string, marker: string): void {
   writeTemplate(projectDir, 'templates', 'front-page', html)
 }
 
+// Changes the child theme's files on the server the way FTP does, behind Loopress's back: no REST
+// endpoint can, so a route of this run does it.
+function ftpRoute(className: string): string {
+  return `<?php
+
+declare(strict_types=1);
+
+final class ${className}
+{
+    private const ROOT = WP_CONTENT_DIR . '/themes/${CHILD_THEME}/';
+
+    public function get(WP_REST_Request $request): array
+    {
+        $file = self::ROOT . $request->get_param('path');
+
+        return ['content' => is_file($file) ? file_get_contents($file) : null];
+    }
+
+    public function post(WP_REST_Request $request): array
+    {
+        $file = self::ROOT . $request->get_param('path');
+        wp_mkdir_p(dirname($file));
+        file_put_contents($file, $request->get_param('content'));
+        // FTP can keep the date of the local file.
+        touch($file, 1000000000);
+
+        return ['written' => true];
+    }
+}
+`
+}
+
 test.describe('theme child sync (block theme)', () => {
   let previousActiveTheme: string
 
@@ -53,7 +86,7 @@ test.describe('theme child sync (block theme)', () => {
     rmSync(join(projectDir, 'theme'), {force: true, recursive: true})
     mkdirSync(join(projectDir, 'theme', 'templates'), {recursive: true})
     writeFileSync(join(projectDir, 'theme', 'templates', '.gitkeep'), '')
-    const cleanup = await runCli(['theme', 'child', 'push', '--yes'])
+    const cleanup = await runCli(['theme', 'child', 'push', '--yes', '--overwrite'])
     expect(cleanup.exitCode, output(cleanup)).toBe(0)
   })
 
@@ -199,5 +232,72 @@ test.describe('theme child sync (block theme)', () => {
     expect(push.stdout).toContain('[dry-run] created: templates/single')
     const list = await runCli(['theme', 'child', 'list', '--json'])
     expect((JSON.parse(list.stdout) as {templates: string[]}).templates).not.toContain('single')
+  })
+
+  test('files added and edited on the server stop the push and stay intact, --overwrite saves them for the rollback', async ({projectDir, request, runCli, wp}) => {
+    const stamp = Date.now()
+    const routeFile = join(projectDir, 'routes', `e2e-child-ftp-${stamp}.php`)
+    const route = `${wp.url}/wp-json/loopress-api/v1/e2e-child-ftp-${stamp}`
+    const headers = {Authorization: authHeader(wp)}
+    const upload = async (path: string, content: string) => {
+      const response = await request.post(route, {data: {content, path}, headers})
+      expect(response.status(), await response.text()).toBe(200)
+    }
+
+    const onServer = async (path: string) => ((await (await request.get(route, {headers, params: {path}})).json()) as {content: null | string}).content
+    const byHand = '<?php // E2E added by hand'
+    const edited = paragraph('E2E edited over FTP')
+
+    mkdirSync(join(projectDir, 'routes'), {recursive: true})
+    writeFileSync(routeFile, ftpRoute(`E2eChildFtp${stamp}`))
+    const routePush = await runCli(['route', 'push'])
+    expect(routePush.exitCode, output(routePush)).toBe(0)
+
+    try {
+      writeTemplate(projectDir, 'templates', 'single', paragraph('E2E server edits v1'))
+      const first = await runCli(['theme', 'child', 'push'])
+      expect(first.exitCode, output(first)).toBe(0)
+
+      await upload('functions.php', byHand)
+      const added = await runCli(['theme', 'child', 'push', '--yes'])
+      expect(added.exitCode).not.toBe(0)
+      expect(output(added)).toContain('functions.php (added)')
+      expect(await onServer('functions.php')).toBe(byHand)
+
+      await upload('templates/single.html', edited)
+      writeTemplate(projectDir, 'templates', 'single', paragraph('E2E server edits v2'))
+      const both = await runCli(['theme', 'child', 'push', '--yes'])
+      expect(both.exitCode).not.toBe(0)
+      expect(output(both)).toContain('functions.php (added), templates/single.html (edited)')
+      expect(await onServer('functions.php')).toBe(byHand)
+      expect(await onServer('templates/single.html')).toBe(edited)
+
+      const diff = await runCli(['theme', 'child', 'diff'])
+      expect(diff.exitCode, output(diff)).toBe(1)
+      expect(diff.stdout).toContain('functions.php')
+      const fullDiff = await runCli(['diff', '--only', 'template'])
+      expect(fullDiff.stdout).toContain('functions.php')
+      const dryRun = await runCli(['theme', 'child', 'push', '--dry-run'])
+      expect(dryRun.exitCode, output(dryRun)).toBe(0)
+      expect(output(dryRun)).toContain('functions.php (added)')
+
+      const overwrite = await runCli(['theme', 'child', 'push', '--yes', '--overwrite'])
+      expect(overwrite.exitCode, output(overwrite)).toBe(0)
+      expect(await onServer('functions.php')).toBeNull()
+      expect(await onServer('templates/single.html')).toContain('E2E server edits v2')
+
+      const rollback = await runCli(['theme', 'child', 'rollback', '--yes'])
+      expect(rollback.exitCode, output(rollback)).toBe(0)
+      expect(await onServer('functions.php')).toBe(byHand)
+      expect(await onServer('templates/single.html')).toBe(edited)
+
+      // Still not Loopress's: the next push stops on them again.
+      const again = await runCli(['theme', 'child', 'push', '--yes'])
+      expect(again.exitCode).not.toBe(0)
+      expect(output(again)).toContain('functions.php (added)')
+    } finally {
+      rmSync(routeFile)
+      await runCli(['route', 'push', '--yes'])
+    }
   })
 })

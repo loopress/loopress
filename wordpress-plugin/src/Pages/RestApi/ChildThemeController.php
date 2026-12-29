@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Loopress\Pages\RestApi;
 
+use Loopress\Pages\ChildThemeChangedException;
+use Loopress\Pages\ChildThemeFiles;
 use Loopress\Pages\Frontend\ChildThemeStyles;
 use Loopress\Shared\AbstractFilesDirectory;
 use Loopress\Shared\FileWriteException;
@@ -20,7 +22,8 @@ use WP_REST_Response;
  * `lps theme child push`/`list`/`diff`: the project's templates/, parts/ and theme CSS (bundled
  * by the CLI) written as files of a child theme of the block theme in use, `<parent>-loopress`, the way WordPress itself expects a
  * site to override a parent's templates (Theme Handbook, "Child Themes"). The child directory is
- * a mirror of the repository, owned by Loopress: every push rewrites it whole. The database is
+ * a mirror of the repository, owned by Loopress: every push rewrites it whole. A file added, edited
+ * or deleted there by hand is reported (ChildThemeFiles), for the CLI to stop on it. The database is
  * never written: it's the Site Editor's own layer, only read here to report drift.
  *
  * Never activates the child itself: a theme switch moves every per-theme setting (menu locations,
@@ -60,6 +63,10 @@ final class ChildThemeController
     // or PHP: these files are served from the theme directory. No leading dot, so never "..".
     public const string ASSET_PATH_PATTERN = '^assets/[A-Za-z0-9_-][A-Za-z0-9._-]*\\.(avif|eot|gif|jpe?g|otf|png|svg|ttf|webp|woff2?)(?![\s\S])';
 
+    // A path inside the child, whatever the file: no "." or ".." segment, no backslash, no control
+    // character, and never the manifest, which write() generates.
+    public const string FILE_PATH_PATTERN = '^(?!loopress-manifest\.json(?![\s\S]))(?:(?!\.{1,2}/)[^/\\\\\x00-\x1F]+/)*(?!\.{1,2}(?![\s\S]))[^/\\\\\x00-\x1F]+(?![\s\S])';
+
     private const string SIZE_FILTER_SUBJECT = 'templates';
 
     private string $themeRoot;
@@ -91,6 +98,14 @@ final class ChildThemeController
                 'content' => ['type' => 'string'],
             ],
         ];
+        $restoredFile = [
+            'type'       => 'object',
+            'required'   => ['path', 'content'],
+            'properties' => [
+                'path'    => ['type' => 'string', 'pattern' => self::FILE_PATH_PATTERN],
+                'content' => ['type' => 'string'],
+            ],
+        ];
         $file = [
             'type'       => 'object',
             'required'   => ['slug', 'html'],
@@ -99,6 +114,13 @@ final class ChildThemeController
                 'html' => ['type' => 'string'],
             ],
         ];
+
+        // Its own route: the source of files Loopress did not write, so the capability to change code.
+        register_rest_route('loopress/v1', '/child-theme/files', [
+            'methods'             => 'GET',
+            'callback'            => [$this, 'get_child_theme_files'],
+            'permission_callback' => $this->codePermissionCallback(),
+        ]);
 
         register_rest_route('loopress/v1', '/child-theme', [
             [
@@ -117,6 +139,11 @@ final class ChildThemeController
                     'style'     => ['type' => 'string', 'default' => ''],
                     'blocks'    => ['type' => 'array', 'default' => [], 'items' => $blockStyle],
                     'assets'    => ['type' => 'array', 'default' => [], 'items' => $asset],
+                    // The `files` of the read this push was planned from: refused when they changed
+                    // since. Optional, an older CLI does not send it.
+                    'expectedFiles' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
+                    // A rollback putting back files Loopress did not write (GET /child-theme/files).
+                    'restoredFiles' => ['type' => 'array', 'default' => [], 'items' => $restoredFile],
                 ],
             ],
         ]);
@@ -130,6 +157,29 @@ final class ChildThemeController
         }
 
         return $this->error(409, $parentTheme === null ? $this->notBlockThemeMessage() : $this->grandchildMessage());
+    }
+
+    /**
+     * The content of the files added or edited on the server since the last push, for the snapshot
+     * of a push that is about to replace them.
+     */
+    public function get_child_theme_files(): WP_REST_Response
+    {
+        $parentTheme = $this->parentStylesheet();
+        if (!is_string($parentTheme) || $parentTheme === '') {
+            return $this->error(409, $parentTheme === null ? $this->notBlockThemeMessage() : $this->grandchildMessage());
+        }
+
+        $dir   = "{$this->themeRoot}/{$parentTheme}" . self::SUFFIX;
+        $files = new ChildThemeFiles($dir);
+
+        $contents = $files->contents(
+            $files->outsideChanges($files->hashes(), $this->readJson("{$dir}/" . self::MANIFEST)),
+            $this->maxFileBytes(),
+            $this->maxTotalBytes(),
+        );
+
+        return new WP_REST_Response(['files' => $contents], 200);
     }
 
     public function put_child_theme(WP_REST_Request $request): WP_REST_Response
@@ -161,25 +211,56 @@ final class ChildThemeController
         }
         foreach ($assets as $asset) {
             // Fonts and images are binary, JSON carries them as base64. Written as files, never run.
-            $content = base64_decode($asset['content'], true); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- transport decoding of a binary asset sent over JSON, not obfuscation
-            if ($content === false) {
+            $content = $this->decode($asset['content']);
+            if ($content === null) {
                 return $this->error(400, sprintf('"%s" is not valid base64.', $asset['path']));
             }
             $files[$asset['path']] = $content;
         }
 
-        $sizeError = $this->sizeError($files);
+        /** @var array<int, Asset> $restoredFiles */
+        $restoredFiles = (array) ($request->get_param('restoredFiles') ?? []);
+        $restored      = [];
+        foreach ($restoredFiles as $file) {
+            $content = $this->decode($file['content']);
+            if ($content === null) {
+                return $this->error(400, sprintf('"%s" is not valid base64.', $file['path']));
+            }
+            $restored[$file['path']] = $content;
+        }
+        $expected = $request->get_param('expectedFiles');
+
+        $sizeError = $this->sizeError(array_replace($files, $restored));
         if ($sizeError !== null) {
             return $this->error(413, $sizeError);
         }
 
         try {
-            $this->write($parentTheme, $templates, $parts, $files);
+            $warnings = $this->write($parentTheme, $templates, $parts, $files, $restored, is_array($expected) ? $expected : null);
+        } catch (ChildThemeChangedException $e) {
+            return $this->error(409, $e->getMessage());
         } catch (\RuntimeException $e) {
             return $this->error(500, $e->getMessage());
         }
 
-        return new WP_REST_Response($this->describe($parentTheme), 200);
+        return new WP_REST_Response($this->describe($parentTheme) + ['warnings' => $warnings], 200);
+    }
+
+    private function decode(string $content): ?string
+    {
+        $decoded = base64_decode($content, true); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- transport decoding of a file sent over JSON, not obfuscation
+
+        return $decoded === false ? null : $decoded;
+    }
+
+    private function maxFileBytes(): int
+    {
+        return Filters::int('loopress_max_file_bytes', AbstractFilesDirectory::MAX_FILE_BYTES, self::SIZE_FILTER_SUBJECT);
+    }
+
+    private function maxTotalBytes(): int
+    {
+        return Filters::int('loopress_max_files_total_bytes', AbstractFilesDirectory::MAX_TOTAL_BYTES, self::SIZE_FILTER_SUBJECT);
     }
 
     /**
@@ -224,8 +305,8 @@ final class ChildThemeController
      */
     private function sizeError(array $files): ?string
     {
-        $maxFile  = Filters::int('loopress_max_file_bytes', AbstractFilesDirectory::MAX_FILE_BYTES, self::SIZE_FILTER_SUBJECT);
-        $maxTotal = Filters::int('loopress_max_files_total_bytes', AbstractFilesDirectory::MAX_TOTAL_BYTES, self::SIZE_FILTER_SUBJECT);
+        $maxFile  = $this->maxFileBytes();
+        $maxTotal = $this->maxTotalBytes();
         $total    = 0;
 
         foreach ($files as $path => $content) {
@@ -249,13 +330,15 @@ final class ChildThemeController
      * @param array<int, Template> $templates
      * @param array<int, Part> $parts
      * @param array<string, string> $files every file but style.css's header, theme.json and the manifest, by path
+     * @param array<string, string> $restored files Loopress did not write, put over the others
+     * @param array<array-key, mixed>|null $expected hashes of the live files the caller planned from
+     * @return list<string> warnings
      */
-    private function write(string $parentTheme, array $templates, array $parts, array $files): void
+    private function write(string $parentTheme, array $templates, array $parts, array $files, array $restored, ?array $expected): array
     {
         $child   = $parentTheme . self::SUFFIX;
         $live    = "{$this->themeRoot}/{$child}";
         $staging = "{$this->themeRoot}/.{$child}-staging";
-        $old     = "{$this->themeRoot}/.{$child}-old";
 
         // Two overlapping pushes would share the staging and backup directories. flock() is
         // released by the OS if PHP dies mid-write, so a crash never leaves a stale lock.
@@ -266,15 +349,26 @@ final class ChildThemeController
         }
 
         try {
-            $this->filesystem->remove([$staging, $old]);
+            $this->filesystem->remove($staging);
+            $old = $this->freeOldPath($child);
             $files['style.css'] = $this->styleCss($parentTheme) . ($files['style.css'] ?? '');
-            $this->filesystem->dumpFile("{$staging}/theme.json", $this->json($this->themeJson($parentTheme, $templates, $parts)));
-            $this->filesystem->dumpFile("{$staging}/" . self::MANIFEST, $this->json($this->manifest($templates, $parts)));
-            foreach ($files as $path => $content) {
+            $files['theme.json'] = $this->json($this->themeJson($parentTheme, $templates, $parts));
+            $written = array_replace($files, $restored);
+            $written[self::MANIFEST] = $this->json([...$this->manifest($templates, $parts), 'files' => (object) $this->record($files, $restored)]);
+            foreach ($written as $path => $content) {
                 $this->filesystem->dumpFile("{$staging}/{$path}", $content);
             }
 
-            $this->swap($staging, $live, $old);
+            // As late as possible: the caller read the files before, an FTP edit can have landed since.
+            $changed = $expected === null ? [] : (new ChildThemeFiles($live))->changedSince($expected);
+            if ($changed !== []) {
+                $this->filesystem->remove($staging);
+                throw new ChildThemeChangedException(esc_html("Files of {$child} changed on the server while this push ran, so nothing was written: " . implode(', ', $changed) . '. Push again.'));
+            }
+
+            $warnings = $this->swap($staging, $live, $old);
+        } catch (ChildThemeChangedException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             throw new FileWriteException(esc_html("Failed to write the child theme {$child}: " . $e->getMessage()));
         } finally {
@@ -287,11 +381,56 @@ final class ChildThemeController
         if (class_exists('WP_Theme_JSON_Resolver')) {
             \WP_Theme_JSON_Resolver::clean_cached_data();
         }
+
+        return $warnings;
     }
 
-    // The child may be the active theme: if the new directory can't take its place, the old one
-    // goes back, a missing active theme would break the whole site.
-    private function swap(string $staging, string $live, string $old): void
+    /**
+     * The hash of each file as Loopress writes it, what ChildThemeFiles compares the folder with. A
+     * restored file is never recorded as Loopress's own, so the next push stops on it again.
+     *
+     * @param array<string, string> $files
+     * @param array<string, string> $restored
+     * @return array<string, string>
+     */
+    private function record(array $files, array $restored): array
+    {
+        $record = array_map(static fn(string $content): string => hash('sha256', $content), $files);
+        foreach (array_keys($restored) as $path) {
+            if (isset($record[$path])) {
+                $record[$path] = '';
+            }
+        }
+        ksort($record);
+
+        return $record;
+    }
+
+    // Where the replaced folder goes. One an earlier push could not delete is tried again here, and
+    // left alone when it still cannot be: it must not block this push.
+    private function freeOldPath(string $child): string
+    {
+        $old  = "{$this->themeRoot}/.{$child}-old";
+        $left = glob("{$old}*", GLOB_ONLYDIR);
+        foreach ($left === false ? [] : $left as $path) {
+            try {
+                $this->filesystem->remove($path);
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+
+        return file_exists($old) ? $old . '-' . bin2hex(random_bytes(4)) : $old;
+    }
+
+    /**
+     * The child may be the active theme: if the new directory can't take its place, the old one
+     * goes back, a missing active theme would break the whole site. Once the new one is live, an old
+     * one that cannot be deleted (files of another user, uploaded over FTP) is only a warning.
+     *
+     * @return list<string> warnings
+     */
+    private function swap(string $staging, string $live, string $old): array
     {
         $hadLive = is_dir($live);
         $before  = OpcacheInvalidator::phpFilesIn($live);
@@ -310,7 +449,13 @@ final class ChildThemeController
 
         OpcacheInvalidator::swapped($live, $before);
 
-        $this->filesystem->remove($old);
+        try {
+            $this->filesystem->remove($old);
+        } catch (\Throwable $e) {
+            return [sprintf('The new child theme is live, but its previous version could not be deleted: %s. It stays in the themes folder as %s, the next push tries again.', rtrim($e->getMessage(), '. '), basename($old))];
+        }
+
+        return [];
     }
 
     private function styleCss(string $parentTheme): string
@@ -400,6 +545,8 @@ final class ChildThemeController
         $active   = get_stylesheet() === $child;
         $templates = $this->readFiles("{$dir}/templates", Narrow::map($manifest['templates'] ?? null));
         $parts     = $this->readFiles("{$dir}/parts", Narrow::map($manifest['parts'] ?? null));
+        $files     = new ChildThemeFiles($dir);
+        $hashes    = $files->hashes();
 
         return [
             'parent'     => $parentTheme,
@@ -413,6 +560,11 @@ final class ChildThemeController
             'css'        => (object) $this->cssHashes($dir),
             'assets'     => (object) $this->assetHashes($dir),
             'generatedCurrent' => $this->generatedCurrent($dir, $parentTheme, $templates, $parts),
+            // Every file of the folder, and what differs from the last write. `recorded` is false
+            // for a child written by a plugin older than this record.
+            'files'          => (object) $hashes,
+            'outsideChanges' => $files->outsideChanges($hashes, $manifest),
+            'recorded'       => $files->recorded($manifest) !== null,
         ];
     }
 

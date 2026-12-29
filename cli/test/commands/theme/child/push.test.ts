@@ -21,7 +21,7 @@ type PushInternals = {
   wpClient: {get?: ReturnType<typeof vi.fn>; post?: ReturnType<typeof vi.fn>; put: ReturnType<typeof vi.fn>}
 }
 
-const child = {active: true, customized: [], exists: true, parent: 'twentytwentyfive', parts: [], stylesheet: 'twentytwentyfive-loopress', templates: [], unknownBlocks: []}
+const child = {active: true, customized: [], exists: true, outsideChanges: [], parent: 'twentytwentyfive', parts: [], recorded: true, stylesheet: 'twentytwentyfive-loopress', templates: [], unknownBlocks: []}
 
 describe('template push', () => {
   let dir: string

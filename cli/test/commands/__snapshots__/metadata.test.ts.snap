@@ -4561,7 +4561,7 @@ exports[`command metadata > theme/child/diff.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Compare local templates and parts with WordPress",
+  "description": "Compare local templates and parts with WordPress, and list the child theme files changed on the server",
   "examples": [
     "$ lps theme child diff",
     "$ lps theme child diff --env staging",

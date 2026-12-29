@@ -1,0 +1,241 @@
+import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {dirname, join} from 'node:path'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+
+import {listSnapshots} from '../../../../src/adapters/state/snapshot-store.js'
+import Diff from '../../../../src/commands/theme/child/diff.js'
+import Push from '../../../../src/commands/theme/child/push.js'
+import Rollback from '../../../../src/commands/theme/child/rollback.js'
+import {type LoopressCommand} from '../../../../src/core/base.js'
+import {type DiffJson} from '../../../../src/core/diff-command.js'
+import {ChildThemeSite} from '../../../helpers/child-theme-site.js'
+import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
+import {makeEnv} from '../../../helpers/project-fixtures.js'
+
+vi.mock('../../../../src/adapters/prompts/interactive.js', () => ({isInteractive: () => false}))
+
+const FUNCTIONS = '<?php // by hand'
+
+// The child theme's folder, changed by hand on the server between two pushes.
+describe('theme child, files changed on the server', () => {
+  let dir: string
+  let site: ChildThemeSite
+
+  const write = (path: string, content: string): void => {
+    mkdirSync(dirname(join(dir, 'theme', path)), {recursive: true})
+    writeFileSync(join(dir, 'theme', path), content)
+  }
+
+  async function run(Command: unknown, internals: Record<string, unknown> = {}) {
+    const cmd = new (Command as new (argv: string[], config: typeof fakeOclifConfig) => LoopressCommand)([], fakeOclifConfig)
+    const {log, warn} = silenceLogs(cmd)
+    Object.assign(cmd, {
+      dryRun: false,
+      localConfig: {rootDir: dir},
+      async recordDeployment() {/* no cloud */},
+      async reportPushToSite() {/* no push log */},
+      siteConfig: makeEnv('staging', 'https://acme.com'),
+      wpClient: site.client,
+      yes: true,
+      ...internals,
+    })
+    const lines = (spy: typeof log): string => spy.mock.calls.map(([line]) => String(line)).join('\n')
+    let error = ''
+    let result: unknown
+    try {
+      result = await cmd.run()
+    } catch (error_) {
+      error = (error_ as Error).message
+    }
+
+    return {error, result, log: lines(log), warnings: lines(warn as unknown as typeof log)}
+  }
+
+  const snapshots = async () => listSnapshots(dir, 'theme-template', 'staging')
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'lps-child-outside-'))
+    resetFakeOclifConfig()
+    site = new ChildThemeSite()
+    write('templates/single.html', '<p>v1</p>')
+    write('css/style.css', '.a{color:red}')
+    await run(Push)
+    site.puts = []
+  })
+
+  afterEach(() => {
+    rmSync(dir, {force: true, recursive: true})
+    process.exitCode = undefined
+  })
+
+  it('stops before any write, naming each added, edited and deleted file', async () => {
+    write('parts/header.html', '<p>new</p>')
+    site.files['functions.php'] = FUNCTIONS
+    site.files['templates/single.html'] = '<p>ftp</p>'
+    delete site.files['theme.json']
+
+    const push = await run(Push)
+
+    expect(push.error).toContain('changed on https://acme.com outside Loopress since the last push, this push would undo: functions.php (added), templates/single.html (edited), theme.json (deleted)')
+    expect(site.puts).toEqual([])
+    expect(await snapshots()).toHaveLength(1)
+  })
+
+  it('stops even when the project itself did not change', async () => {
+    site.files['functions.php'] = FUNCTIONS
+
+    expect((await run(Push)).error).toContain('functions.php (added)')
+  })
+
+  it('names them on a dry run, with --overwrite too', async () => {
+    site.files['functions.php'] = FUNCTIONS
+
+    const dry = await run(Push, {dryRun: true})
+    expect(dry.warnings).toContain('this push would undo: functions.php (added)')
+    expect(dry.result).toMatchObject({outsideChanges: [{path: 'functions.php', status: 'added'}], status: 'dry-run'})
+
+    const overwrite = await run(Push, {dryRun: true, overwrite: true})
+    expect(overwrite.log).toContain('[dry-run] Would undo what changed on the server since the last push: functions.php (added)')
+    expect(site.puts).toEqual([])
+  })
+
+  it('goes on with --overwrite, and the rollback puts every file back, for the next push to stop on again', async () => {
+    write('templates/single.html', '<p>v2</p>')
+    site.files['functions.php'] = FUNCTIONS
+    site.files['templates/single.html'] = '<p>ftp</p>'
+    site.files['templates/By Hand.html'] = '<p>by hand</p>'
+    site.files['style.css'] += '.ftp{}'
+    const before = structuredClone(site.files)
+
+    const push = await run(Push, {overwrite: true})
+    expect(push.error).toBe('')
+    expect(push.log).toContain('Undoing what changed on the server since the last push: ')
+    expect(new Set(Object.keys(site.files))).toEqual(new Set(['style.css', 'templates/single.html', 'theme.json']))
+
+    const rollback = await run(Rollback)
+    expect(rollback.error).toBe('')
+    expect(rollback.warnings).toBe('')
+    expect(site.files).toEqual(before)
+
+    const next = await run(Push)
+    expect(next.error).toContain('functions.php (added)')
+    expect(next.error).toContain('templates/single.html (edited)')
+  })
+
+  it('refuses even with --overwrite when a file cannot be saved, or the snapshot cannot be written', async () => {
+    site.files['functions.php'] = FUNCTIONS
+    site.unreadable.add('functions.php')
+    expect((await run(Push, {overwrite: true})).error).toContain('cannot be saved for a rollback, so nothing was pushed: functions.php')
+
+    site.unreadable.clear()
+    rmSync(join(dir, '.loopress'), {recursive: true})
+    writeFileSync(join(dir, '.loopress'), 'a file where the directory should be')
+    expect((await run(Push, {overwrite: true})).error).toContain('Could not save the undo point of this push')
+
+    expect(site.puts).toEqual([])
+    expect(site.files['functions.php']).toBe(FUNCTIONS)
+  })
+
+  it('keeps no undo point when the site refuses because a file changed since the read', async () => {
+    write('templates/single.html', '<p>v2</p>')
+    site.beforePut = () => { site.files['functions.php'] = FUNCTIONS }
+
+    expect((await run(Push)).error).toContain('changed on the server while this push ran')
+
+    expect(site.files['templates/single.html']).toBe('<p>v1</p>')
+    expect(await snapshots()).toHaveLength(1)
+  })
+
+  it('does not stop on an edit the project already holds, and records it', async () => {
+    site.files['templates/single.html'] = '<p>ftp</p>'
+    write('templates/single.html', '<p>ftp</p>')
+
+    const push = await run(Push)
+    expect(push.error).toBe('')
+    expect(push.log).toContain('already up to date')
+    expect(await snapshots()).toHaveLength(1)
+
+    write('templates/single.html', '<p>v2</p>')
+    expect((await run(Push)).error).toBe('')
+    expect(site.files['templates/single.html']).toBe('<p>v2</p>')
+  })
+
+  it('does not stop on a deleted file the project no longer has', async () => {
+    rmSync(join(dir, 'theme/templates/single.html'))
+    delete site.files['templates/single.html']
+
+    expect((await run(Push)).error).toBe('')
+  })
+
+  it('warns that an older plugin reports nothing, and pushes', async () => {
+    write('templates/single.html', '<p>v2</p>')
+    site.legacy = 'old-plugin'
+
+    const push = await run(Push)
+
+    expect(push.error).toBe('')
+    expect(push.warnings).toContain('https://acme.com runs a Loopress plugin that does not report every file of the child theme')
+    expect(site.puts[0]).not.toHaveProperty('expectedFiles')
+  })
+
+  it('stops on a file Loopress did not write on the first push after the plugin update', async () => {
+    write('templates/single.html', '<p>v2</p>')
+    site.legacy = 'no-record'
+    site.files['functions.php'] = FUNCTIONS
+
+    const push = await run(Push)
+    expect(push.error).toContain('functions.php (added)')
+    expect(push.warnings).toContain('cannot be told from your own changes: templates/single')
+    expect(site.puts).toEqual([])
+
+    delete site.files['functions.php']
+    expect((await run(Push)).error).toBe('')
+    site.files['templates/single.html'] = '<p>ftp</p>'
+    expect((await run(Push)).error).toContain('templates/single.html (edited)')
+  })
+
+  it('records the hashes on the first push after the plugin update even with nothing to push', async () => {
+    site.legacy = 'no-record'
+
+    const push = await run(Push)
+
+    expect(push.warnings).toBe('')
+    expect(push.log).toContain('already up to date')
+    expect(site.puts).toHaveLength(1)
+    expect(await snapshots()).toHaveLength(1)
+    await run(Push)
+    expect(site.puts).toHaveLength(1)
+  })
+
+  describe('diff', () => {
+    it('lists them, templates under their own section', async () => {
+      site.files['functions.php'] = FUNCTIONS
+      site.files['templates/single.html'] = '<p>ftp</p>'
+      site.files['theme.json'] = '{"version":3}'
+      delete site.files['style.css']
+
+      const {resources} = (await run(Diff)).result as DiffJson
+
+      expect(resources.template?.changed.map((change) => change.id)).toEqual(['single'])
+      expect(resources['child-theme-files']).toMatchObject({added: ['style.css'], changed: [{id: 'theme.json'}], removed: ['functions.php']})
+      expect(process.exitCode).toBe(1)
+    })
+
+    it('is in sync right after a push', async () => {
+      expect((await run(Diff)).log).toContain('Everything is in sync.')
+    })
+
+    it('never says in sync with an older plugin', async () => {
+      site.legacy = 'old-plugin'
+
+      const diff = await run(Diff)
+
+      expect(diff.warnings).toContain('does not report every file of the child theme')
+      expect(diff.log).not.toContain('in sync.')
+      expect(diff.log).toContain('No drift found in what could be compared.')
+      expect(diff.result).toMatchObject({resources: {'child-theme-files': {status: 'skipped'}}})
+      expect(process.exitCode).toBeUndefined()
+    })
+  })
+})
