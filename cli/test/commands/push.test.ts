@@ -382,6 +382,29 @@ describe('push', () => {
     expect(ran).toContain('snippet:push')
   })
 
+  it('still runs the step of a resource whose last file was deleted', async () => {
+    rmSync(join(projectDir, 'cpt'), {recursive: true})
+    await writeLastSeen(projectDir, 'cpt', 'staging', {keys: ['film']})
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const {cmd} = make()
+
+    await cmd.run()
+
+    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).toContain('cpt:push')
+  })
+
+  it('says there is nothing to push in a folder with no resource', async () => {
+    rmSync(projectDir, {force: true, recursive: true})
+    mkdirSync(projectDir)
+    const {cmd, logs} = make({localConfig: {}})
+
+    await cmd.run()
+
+    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+    expect(logs.log).toHaveBeenCalledWith('\nNothing to push here.')
+    expect(logs.log).not.toHaveBeenCalledWith('\nAll resources pushed.')
+  })
+
   it('skips the snippet step when the last push to this site held no snippet', async () => {
     rmSync(join(projectDir, 'snippets'), {recursive: true})
     await writeLastSeen(projectDir, 'snippet', 'staging', {keys: []})

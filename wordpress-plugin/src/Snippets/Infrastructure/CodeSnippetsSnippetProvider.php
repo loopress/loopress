@@ -38,6 +38,11 @@ final class CodeSnippetsSnippetProvider implements SnippetProvider
         'site-head-js'   => 'header',
     ];
 
+    public function slug(): string
+    {
+        return 'code-snippets';
+    }
+
     public function isActive(): bool
     {
         return class_exists('Code_Snippets\\Plugin');
@@ -165,7 +170,18 @@ final class CodeSnippetsSnippetProvider implements SnippetProvider
             insertMethod: 'auto',
             priority: isset($data['priority']) ? Narrow::int($data['priority']) : 10,
             shortcodeAttributes: [],
+            activationError: $this->activationError($data['code_error'] ?? null),
         );
+    }
+
+    /** Code Snippets reports a failed activation as `[message, line]`, null otherwise. */
+    private function activationError(mixed $error): ?string
+    {
+        if (!is_array($error) || !is_string($error[0] ?? null)) {
+            return null;
+        }
+
+        return is_int($error[1] ?? null) ? "{$error[0]} (line {$error[1]})" : $error[0];
     }
 
     private function typeFromScope(string $scope): SnippetType

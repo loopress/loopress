@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {stripVTControlCharacters} from 'node:util'
 
 import {expect, output, test} from './helpers/environment.js'
-import {restDelete, restGet, restPost, restPut} from './helpers/rest.js'
+import {authHeader, restDelete, restGet, restPost, restPut, uniqueSlug} from './helpers/rest.js'
 
 type LocalOption = {autoload: string; name: string; readonly?: boolean; refs?: Record<string, string>; value: unknown}
 
@@ -27,6 +27,38 @@ function readOption(projectDir: string, name: string): LocalOption {
 // Avoids every name pattern the plugin refuses to read as a likely secret (_key, token, ...).
 function uniqueName(): string {
   return `e2e_opt_${Date.now()}_${randomInt(1000)}`
+}
+
+function additionalCssRoute(slug: string): string {
+  return `<?php
+
+declare(strict_types=1);
+
+final class ${slug.replaceAll('-', '_')}
+{
+    public function post(): array
+    {
+        $saved = wp_update_custom_css_post('body { color: #123456; }');
+        if (is_wp_error($saved)) {
+            return ['postId' => 0];
+        }
+        set_theme_mod('custom_css_post_id', $saved->ID);
+
+        return ['postId' => $saved->ID];
+    }
+
+    public function delete(): array
+    {
+        $post = wp_get_custom_css_post();
+        if ($post !== null) {
+            wp_delete_post($post->ID, true);
+        }
+        remove_theme_mod('custom_css_post_id');
+
+        return ['removed' => true];
+    }
+}
+`
 }
 
 // Options this test created on the shared instance, deleted through the plugin's own endpoint.
@@ -330,6 +362,58 @@ test('option diff flags a WordPress-side change, and rollback undoes the last pu
   expect(((await remote.json()) as {value: unknown}).value).toBe('v1')
 
   rmSync(optionFile(projectDir, name))
+})
+
+// theme_mods_<theme> holds the id of the Additional CSS post. Another site's id can be a page here:
+// WordPress would print its text as CSS, then overwrite it on the next save of Additional CSS.
+test('an Additional CSS post id in theme_mods never reaches the site, and a pull leaves it out', async ({projectDir, request, requestUtils, runCli, wp}) => {
+  const themes = await requestUtils.rest<Array<{status: string; stylesheet: string}>>({path: '/wp/v2/themes'})
+  const name = `theme_mods_${themes.find((theme) => theme.status === 'active')!.stylesheet}`
+  const stored = await restGet(request, wp, `loopress/v1/options/${name}`)
+  const original = stored.ok() ? ((await stored.json()) as {value: unknown}).value : undefined
+  if (original === undefined) created.push(name)
+
+  const text = 'A page that must stay a page'
+  const page = (await (await restPost(request, wp, 'wp/v2/pages', {content: text, status: 'publish', title: text})).json()) as {id: number}
+  createdPages.push(page.id)
+
+  // Saves Additional CSS as the Customizer does, a route of this run being the only way in.
+  const slug = uniqueSlug('e2e-css-')
+  const route = `${wp.url}/wp-json/loopress-api/v1/${slug}`
+  const headers = {Authorization: authHeader(wp)}
+  mkdirSync(join(projectDir, 'routes'), {recursive: true})
+  writeFileSync(join(projectDir, 'routes', `${slug}.php`), additionalCssRoute(slug))
+  const deployed = await runCli(['route', 'push'])
+  expect(deployed.exitCode, output(deployed)).toBe(0)
+
+  try {
+    // As an older `option pull` of another site wrote it.
+    writeOption(projectDir, {autoload: 'yes', name, value: {custom_css_post_id: page.id, e2e_marker: 'pushed'}})
+    const push = await runCli(['option', 'push', '--overwrite'])
+    expect(push.exitCode, output(push)).toBe(0)
+
+    const saved = await request.post(route, {headers})
+    expect(saved.status()).toBe(200)
+    const {postId} = (await saved.json()) as {postId: number}
+    expect(postId).toBeGreaterThan(0)
+    expect(postId).not.toBe(page.id)
+    const after = await restGet(request, wp, `wp/v2/pages/${page.id}?context=edit`)
+    expect(after.ok()).toBe(true)
+    expect(await after.json()).toMatchObject({content: {raw: text}, title: {raw: text}, type: 'page'})
+
+    // The site now holds its own id: the older file is no drift, and a pull drops the key.
+    const diff = await runCli(['option', 'diff'])
+    expect(diff.exitCode, output(diff)).toBe(0)
+    const pull = await runCli(['option', 'pull', '--overwrite'])
+    expect(pull.exitCode, output(pull)).toBe(0)
+    expect(readOption(projectDir, name).value).toEqual({e2e_marker: 'pushed'})
+  } finally {
+    const deleted = await request.delete(route, {headers})
+    const removed = await runCli(['route', 'rm', slug, '--yes'])
+    if (original !== undefined) await restPut(request, wp, `loopress/v1/options/${name}`, {value: original})
+    expect.soft(deleted.status()).toBe(200)
+    expect.soft(removed.exitCode, removed.stderr).toBe(0)
+  }
 })
 
 // The state before a first push is empty, which PHP sends as `[]`: read as no snapshot at all, the

@@ -16,6 +16,20 @@ export const SNAPSHOT_RETENTION = 10
 // is the local state that was about to be pushed (the "right" side). Rolling back restores
 // `beforeState`; comparing the environment's *current* state against `afterState` at rollback
 // time is what detects whether anything else touched the environment since.
+//
+// `unfinished`: saved before the push's first write, and still there because the push never completed
+// it (killed, or its read of the site after the writes failed). Its `afterState` is the `beforeState`:
+// what landed is unknown. `writes` are the ids the push was writing or deleting (undefined: any of
+// them, a Composer run), `planned` the values it was writing, when the files tell. `rollbackOf`: the
+// push was the write of a rollback to that snapshot.
+const UNFINISHED = z.object({
+  planned: z.record(z.string(), z.unknown()),
+  // When the push read `beforeState`, earlier than `createdAt`: a pull can land in between.
+  readAt: z.string().optional(),
+  rollbackOf: z.string().optional(),
+  writes: z.array(z.string()).optional(),
+})
+
 const SNAPSHOT = z.object({
   afterState: z.record(z.string(), z.unknown()),
   beforeState: z.record(z.string(), z.unknown()),
@@ -25,11 +39,13 @@ const SNAPSHOT = z.object({
   // hashes there (the theme CSS, see commands/theme/child/push.ts).
   payload: z.record(z.string(), z.unknown()).optional(),
   resource: z.string(),
+  unfinished: UNFINISHED.optional(),
 })
 
 export type Snapshot = z.infer<typeof SNAPSHOT>
+export type Unfinished = z.infer<typeof UNFINISHED>
 
-export type SnapshotSummary = {createdAt: string; environment: string; id: string; resource: string}
+export type SnapshotSummary = {createdAt: string; environment: string; id: string; resource: string; unfinished?: true}
 
 // `ResourceState` (a Map, for O(1) lookups during comparison) has no direct JSON
 // representation; snapshots round-trip through a plain object instead. Keys are sorted so two
@@ -81,16 +97,22 @@ function isSnapshotFilename(name: string): boolean {
 // same millisecond (only realistic from concurrent processes, never a single sequential CLI
 // run) would otherwise silently overwrite one restore point with another. `wx` (exclusive
 // create) turns that into a detected collision instead, retried against the next millisecond.
+//
+// `replaces`: the unfinished snapshot this one completes, removed once this one is on disk and
+// before the pruning, so it never takes the place of a real one. An `unfinished` snapshot prunes
+// nothing: its push may still turn out to write nothing.
 export async function writeSnapshot(options: {
   afterState: ResourceState
   beforeState: ResourceState
   environment: string
   payload?: Record<string, unknown>
+  replaces?: string | undefined
   resource: string
   retain?: number
   rootDir: string
+  unfinished?: Unfinished
 }): Promise<string> {
-  const {afterState, beforeState, environment, payload, resource, retain = SNAPSHOT_RETENTION, rootDir} = options
+  const {afterState, beforeState, environment, payload, replaces, resource, retain = SNAPSHOT_RETENTION, rootDir, unfinished} = options
   const dir = snapshotsDir(rootDir, resource, environment)
   await mkdir(dir, {recursive: true})
   await ignoreCacheDirInGit(rootDir)
@@ -102,17 +124,21 @@ export async function writeSnapshot(options: {
     environment,
     ...(payload && {payload}),
     resource,
+    ...(unfinished && {unfinished}),
   }
   const content = JSON.stringify(snapshot, null, 2) + '\n'
 
   // `wx` refuses a taken id: the next one is tried.
   const writeFree = async (id: number): Promise<number> => {
+    const path = join(dir, `${id}.json`)
     try {
-      await writeFile(join(dir, `${id}.json`), content, {flag: 'wx'})
+      await writeFile(path, content, {flag: 'wx'})
       return id
     } catch (error) {
-      if (!isEexist(error)) throw error
-      return writeFree(id + 1)
+      if (isEexist(error)) return writeFree(id + 1)
+      // A full disk leaves a truncated file behind.
+      await rm(path, {force: true}).catch(() => {/* the write's own error is the one to report */})
+      throw error
     }
   }
 
@@ -120,7 +146,8 @@ export async function writeSnapshot(options: {
 
   // The snapshot is saved: a failed cleanup of older ones must not report it as lost.
   try {
-    await pruneSnapshots(rootDir, resource, environment, retain)
+    if (replaces !== undefined) await deleteSnapshot(rootDir, resource, environment, replaces)
+    if (!unfinished) await pruneSnapshots(rootDir, resource, environment, retain)
   } catch {
     // the next push prunes again
   }
@@ -162,7 +189,7 @@ export async function listSnapshots(rootDir: string, resource: string, environme
     try {
       const raw: unknown = JSON.parse(await readFile(join(dir, entry), 'utf8'))
       const parsed = SNAPSHOT.parse(raw)
-      summaries.push({createdAt: parsed.createdAt, environment: parsed.environment, id, resource})
+      summaries.push({createdAt: parsed.createdAt, environment: parsed.environment, id, resource, ...(parsed.unfinished && {unfinished: true as const})})
     } catch {
       // A corrupted or partially-written snapshot file (e.g. an interrupted write) is skipped
       // rather than failing the whole listing; it stays on disk for a human to inspect.
@@ -204,6 +231,10 @@ export async function readSnapshot(rootDir: string, resource: string, environmen
   }
 
   return {...SNAPSHOT.parse(JSON.parse(raw)), id: targetId}
+}
+
+export async function deleteSnapshot(rootDir: string, resource: string, environment: string, id: string): Promise<void> {
+  await rm(snapshotPath(rootDir, resource, environment, id), {force: true})
 }
 
 export async function pruneSnapshots(rootDir: string, resource: string, environment: string, retain: number): Promise<void> {

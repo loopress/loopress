@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -188,6 +189,20 @@ describe('loadSnippets', () => {
 
     expect(snippet?.description).toBeUndefined()
     expect(snippet?.id).toBeUndefined()
+  })
+
+  it('skips a code file or a sidecar that is not UTF-8, naming it', async () => {
+    writeFileSync(join(dir, 'code.php'), Buffer.from('<?php // caf\u{E9}', 'latin1'))
+    writeFileSync(join(dir, 'meta.php'), '<?php')
+    writeFileSync(join(dir, 'meta.json'), Buffer.from('{"name": "caf\u{E9}"}', 'latin1'))
+    const skipped: string[] = []
+
+    expect(
+      await loadSnippets(dir, (message) => {
+        skipped.push(message)
+      }),
+    ).toEqual([])
+    expect(skipped).toEqual(['code.php', 'meta.json'].map((file) => `Skipping "${join(dir, file)}": not valid UTF-8, save it as UTF-8 and push again`))
   })
 
   it('skips a snippet whose sidecar is not a JSON object, or cannot be read', async () => {

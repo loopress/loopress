@@ -86,6 +86,7 @@ describe('api rm', () => {
 
   it('does not call the API on --dry-run', async () => {
     const {cmd, del, logs} = make(['hello'], {dryRun: true})
+    ;(cmd as unknown as RmInternals).wpClient.get.mockResolvedValue([{content: '', filename: 'hello'}])
 
     const result = await cmd.run()
 

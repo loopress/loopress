@@ -20,6 +20,7 @@ import {
   parseDeclaredFile,
   type RegisteredItem,
   type RemoteDeclaredType,
+  unknownKeysWarning,
 } from './declared-type-format.js'
 import {basenameKey} from './find-orphaned-files.js'
 import {type PushChange, PushCommand} from './push-command.js'
@@ -84,6 +85,12 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
       })
 
       this.log(`Found ${pluralize(items.length, spec.noun, spec.plural)} to push`)
+      for (const item of items) {
+        const {slug} = item
+        const warning = unknownKeysWarning(spec, item.args)
+        if (warning) this.warn(`${slug}${fileExtension(spec)}: ${warning}`)
+      }
+
       // Patterns carry block markup, the other declared types only registration arguments.
       if (spec.cliName === 'pattern') this.warnEnvironmentUrls(items.map((item) => ({id: `${spec.plural}/${item.slug}`, value: item.args})))
 
@@ -92,7 +99,7 @@ export function declaredPushCommand(spec: DeclaredTypeSpec, description: string)
 
       const pushed: string[] = []
       await this.applyPush(
-        {beforeState, dir: path, failed: (count) => `${pluralize(count, spec.noun, spec.plural)} failed to push.`, leftOutFiles: true, provider},
+        {beforeState, dir: path, failed: (count) => `${pluralize(count, spec.noun, spec.plural)} failed to push.`, leftOnSite: {noun: spec.noun, plural: spec.plural, rm: spec.cliName}, leftOutFiles: true, provider},
         async () => {
           const written = await this.writePlanned({
             id: (item) => item.slug,

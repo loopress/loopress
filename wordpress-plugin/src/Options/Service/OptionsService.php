@@ -45,6 +45,11 @@ class OptionsService
         '/credential/i',
     ];
 
+    // The id of the Additional CSS post, held in theme_mods_<theme>. An id only means something on
+    // its own site: elsewhere it can be a page, which WordPress would print as CSS and overwrite
+    // on the next save of Additional CSS.
+    private const string SITE_ONLY_THEME_MOD = 'custom_css_post_id';
+
     /** @psalm-api built by the DI container */
     public function __construct(private readonly OptionOwnerGuesser $ownerGuesser)
     {
@@ -91,6 +96,7 @@ class OptionsService
             return null;
         }
 
+        $value = $this->withoutSiteOnlyThemeMod($name, $value);
         $this->assertValueReadable($name, $value);
         $this->assertJsonSafe($name, $value);
 
@@ -142,7 +148,7 @@ class OptionsService
         // version (confirmed live: a WordPress 6.6+ site reports 'on'/'off', not 'yes'/'no'),
         // and this service round-trips whatever it read, so both must be recognized on write or
         // an option pulled as "off" would silently flip back to autoloaded on the next push.
-        update_option($name, $value, $this->autoloadFlag($autoload));
+        update_option($name, $this->keepSiteOnlyThemeMod($name, $value), $this->autoloadFlag($autoload));
 
         $result = $this->getOption($name);
         if ($result === null) {
@@ -150,6 +156,32 @@ class OptionsService
         }
 
         return $result;
+    }
+
+    // Option names are matched case-insensitively by MySQL, so is the prefix here.
+    private function withoutSiteOnlyThemeMod(string $name, mixed $value): mixed
+    {
+        if (is_array($value) && stripos($name, 'theme_mods_') === 0) {
+            unset($value[self::SITE_ONLY_THEME_MOD]);
+        }
+
+        return $value;
+    }
+
+    // What is written: the pushed value, with this site's own id or none.
+    private function keepSiteOnlyThemeMod(string $name, mixed $value): mixed
+    {
+        $value = $this->withoutSiteOnlyThemeMod($name, $value);
+        if (!is_array($value) || stripos($name, 'theme_mods_') !== 0) {
+            return $value;
+        }
+
+        $current = get_option($name);
+        if (is_array($current) && array_key_exists(self::SITE_ONLY_THEME_MOD, $current)) {
+            $value[self::SITE_ONLY_THEME_MOD] = $current[self::SITE_ONLY_THEME_MOD];
+        }
+
+        return $value;
     }
 
     // 'auto', 'auto-on' and 'auto-off' are what WordPress itself reports when it chose the

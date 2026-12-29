@@ -65,6 +65,27 @@ describe('snapshot-store', () => {
     }
   })
 
+  it('reads a snapshot written by a released CLI, from before unfinished ones existed', async () => {
+    const dir = join(rootDir, '.loopress', 'snapshots', 'option', 'staging')
+    mkdirSync(dir, {recursive: true})
+    const old = {afterState: {blogname: {value: 'new'}}, beforeState: {blogname: {value: 'old'}}, createdAt: '2026-06-01T00:00:00.000Z', environment: 'staging', resource: 'option'}
+    writeFileSync(join(dir, '1780272000000.json'), JSON.stringify(old))
+
+    expect(await readSnapshot(rootDir, 'option', 'staging')).toEqual({...old, id: '1780272000000'})
+    expect(await listSnapshots(rootDir, 'option', 'staging')).toEqual([{createdAt: old.createdAt, environment: 'staging', id: '1780272000000', resource: 'option'}])
+  })
+
+  it('replaces an unfinished snapshot before pruning, and an unfinished one prunes nothing', async () => {
+    const base = {afterState: new Map(), environment: 'staging', resource: 'snippet', retain: 2, rootDir}
+    const kept = [await writeSnapshot({...base, beforeState: new Map([['a', 1]])}), await writeSnapshot({...base, beforeState: new Map([['a', 2]])})]
+    const pending = await writeSnapshot({...base, beforeState: new Map([['a', 3]]), unfinished: {planned: {}}})
+    expect((await listSnapshots(rootDir, 'snippet', 'staging')).map(({id, unfinished}) => [id, unfinished])).toEqual([[pending, true], [kept[1], undefined], [kept[0], undefined]])
+
+    const id = await writeSnapshot({...base, beforeState: new Map([['a', 3]]), replaces: pending})
+
+    expect((await listSnapshots(rootDir, 'snippet', 'staging')).map((snapshot) => snapshot.id)).toEqual([id, kept[1]])
+  })
+
   it('readSnapshot with no id reads the most recent snapshot', async () => {
     const empty = new Map()
     await writeSnapshot({afterState: empty, beforeState: new Map([['a', 1]]), environment: 'staging', resource: 'snippet', rootDir})

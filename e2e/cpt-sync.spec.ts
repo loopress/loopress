@@ -316,3 +316,41 @@ test('push refuses to bring back a post type deleted on the site, until --overwr
   expect(again.exitCode, output(again)).toBe(0)
   expect((await restGet(request, wp, `wp/v2/types/${slug}`)).ok()).toBe(true)
 })
+
+test('deleting a post type file leaves it on the site, and push and diff say so', async ({projectDir, runCli}) => {
+  const slug = uniqueSlug('e2e')
+  declared.push(slug)
+  const file = writeCpt(projectDir, slug, cptArgs('E2E Left'))
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+  rmSync(file)
+
+  // The directory is now empty: the aggregate commands must not take the project as not using post types.
+  const push = await runCli(['cpt', 'push'])
+  expect(push.exitCode, output(push)).toBe(0)
+  expect(output(push)).toContain('in place, not present locally')
+  expect(output(push)).toContain(slug)
+
+  const all = await runCli(['push', '--only', 'cpt'])
+  expect(all.exitCode, output(all)).toBe(0)
+  expect(output(all)).toContain('in place, not present locally')
+
+  const diff = await runCli(['diff', '--only', 'cpt'])
+  expect(diff.exitCode, output(diff)).toBe(1)
+  expect(diff.stdout).toContain(`- ${slug}`)
+
+  const unknown = await runCli(['cpt', 'rm', 'e2e-never-there', '--dry-run'])
+  expect(unknown.exitCode).not.toBe(0)
+  expect(output(unknown)).toContain('e2e-never-there is not on')
+})
+
+test('the post types step still runs once the whole cpt directory is deleted', async ({projectDir, runCli}) => {
+  const slug = uniqueSlug('e2e')
+  declared.push(slug)
+  writeCpt(projectDir, slug, cptArgs('E2E Gone'))
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+  rmSync(join(projectDir, 'cpt'), {recursive: true})
+
+  const all = await runCli(['push', '--only', 'cpt'])
+  expect(all.exitCode, output(all)).toBe(0)
+  expect(output(all)).toContain(slug)
+})

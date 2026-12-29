@@ -168,6 +168,7 @@ export default defineConfig({
 						"cli/mcp",
 						"cli/status",
 						"cli/measure",
+						"cli/performance",
 						"safety",
 						"snippets",
 						"taxonomies",
