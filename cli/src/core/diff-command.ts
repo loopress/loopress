@@ -12,7 +12,7 @@ import {SITE_REQUEST_CONCURRENCY, WpClient} from '../adapters/wordpress/wp-clien
 import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../resources/api-namespace.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../resources/child-theme/format.js'
-import {compareOutsideFiles, noBaselineMessage, noOutsideCheckMessage, outsideChangeStates, unreadableFiles} from '../resources/child-theme/outside-changes.js'
+import {compareOutsideFiles, noBaselineMessage, noOutsideCheckMessage, outsideChangeStates, withoutUnreadable} from '../resources/child-theme/outside-changes.js'
 import {composerLocalState, composerRemoteState, normalizeComposerState} from '../resources/dependencies/composer-state.js'
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -131,9 +131,9 @@ export abstract class DiffCommand extends LoopressCommand {
 
     const states = async () => {
       const [own, other] = await sites()
-      if (other) return compareOutsideFiles(own, other)
+      if (other) return withoutUnreadable(compareOutsideFiles(own, other))
       const {pushed, site} = outsideChangeStates(own)
-      return {left: site, right: pushed}
+      return withoutUnreadable({left: site, right: pushed})
     }
 
     return {
@@ -143,7 +143,7 @@ export abstract class DiffCommand extends LoopressCommand {
           ...(own.exists && own.recorded === false ? [sides.leftLabel] : []),
           ...(other?.exists && other.recorded === false ? [sides.rightLabel] : []),
         ]
-        const unreadable = unreadableFiles(own, other)
+        const {unreadable} = await states()
         const reasons = [
           ...(unrecorded.length > 0 ? [noBaselineMessage(unrecorded.join(' and '))] : []),
           ...(unreadable.length > 0 ? [`These files of the child theme cannot be read, so they are not compared: ${unreadable.join(', ')}.`] : []),
@@ -257,7 +257,7 @@ export abstract class DiffCommand extends LoopressCommand {
       added += result.json.added.length
       removed += result.json.removed.length
       changed += result.json.changed.length
-      this.renderSection(result.title, result.stateDiff)
+      this.renderSection(result.title, result.stateDiff, result.unchecked)
       if (!isEmptyDiff(result.stateDiff)) drift = true
     }
 
@@ -395,9 +395,9 @@ export abstract class DiffCommand extends LoopressCommand {
     for (const {heldBack, title} of held) this.out(c('dim', `  ${title}: ${heldBack.join(', ')}`))
   }
 
-  private renderSection(title: string, stateDiff: StateDiff): void {
+  private renderSection(title: string, stateDiff: StateDiff, unchecked = false): void {
     if (isEmptyDiff(stateDiff)) {
-      this.out(`${c('bold', title)}  ${c('dim', 'in sync')}`)
+      this.out(`${c('bold', title)}  ${unchecked ? c('yellow', 'only partly checked, see the warning') : c('dim', 'in sync')}`)
       return
     }
 

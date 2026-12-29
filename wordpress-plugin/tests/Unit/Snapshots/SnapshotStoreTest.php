@@ -36,18 +36,18 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
 
     public function test_stores_and_reads_back_a_snapshot(): void
     {
-        $saved = $this->store->add('option:push', ['a' => 1], ['a' => 2], ['css' => 'x']);
+        $saved = $this->store->add('option:push', ['a' => 1], ['a' => 2], ['css' => 'x'], true);
 
         $this->assertSame(1, $saved['id']);
         $this->assertSame(
-            ['id' => 1, 'resource' => 'option:push', 'createdAt' => $saved['createdAt'], 'before' => ['a' => 1], 'after' => ['a' => 2], 'payload' => ['css' => 'x']],
+            ['id' => 1, 'resource' => 'option:push', 'createdAt' => $saved['createdAt'], 'before' => ['a' => 1], 'after' => ['a' => 2], 'payload' => ['css' => 'x'], 'byCodeAuthor' => true],
             $this->store->find(1),
         );
     }
 
     public function test_keeps_object_members_named_by_a_number(): void
     {
-        $this->store->add('option:push', [123 => 'old'], [123 => 'new'], null);
+        $this->store->add('option:push', [123 => 'old'], [123 => 'new'], null, false);
 
         $found = $this->store->find(1);
 
@@ -56,21 +56,30 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         $this->assertSame([123 => 'new'], $found['after']);
     }
 
+    public function test_a_row_saved_before_the_author_was_recorded_is_not_by_a_code_author(): void
+    {
+        $this->store->add('theme-template', [], [], ['serverFiles' => []], false);
+        $this->store->add('theme-template', [], [], ['serverFiles' => []], true);
+        unset($this->wpdb->rows[1]['by_code_author']);
+
+        $this->assertSame([false, false], array_map(fn(int $id): ?bool => $this->store->find($id)['byCodeAuthor'] ?? null, [1, 2]));
+    }
+
     public function test_reports_a_row_the_database_refused(): void
     {
         $this->wpdb->refuseInserts = true;
 
         $this->expectException(\RuntimeException::class);
 
-        $this->store->add('acf', [], [], null);
+        $this->store->add('acf', [], [], null, false);
     }
 
     public function test_keeps_only_the_last_ten_per_resource(): void
     {
         for ($i = 0; $i < 12; ++$i) {
-            $this->store->add('acf', ['n' => $i], [], null);
+            $this->store->add('acf', ['n' => $i], [], null, false);
         }
-        $this->store->add('menu', [], [], null);
+        $this->store->add('menu', [], [], null, false);
 
         $acf = $this->store->list('acf');
 
@@ -85,12 +94,12 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
     {
         $this->expectException(SnapshotTooLargeException::class);
 
-        $this->store->add('option:push', ['big' => str_repeat('x', SnapshotStore::MAX_BYTES)], [], null);
+        $this->store->add('option:push', ['big' => str_repeat('x', SnapshotStore::MAX_BYTES)], [], null, false);
     }
 
     public function test_a_row_taken_on_another_url_is_never_listed_read_or_cleared(): void
     {
-        $this->store->add('acf', [], [], null);
+        $this->store->add('acf', [], [], null, false);
         $this->home = 'https://clone.test';
 
         $this->assertSame([], $this->store->list('acf'));
@@ -103,8 +112,8 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
 
     public function test_clears_one_resource_or_everything(): void
     {
-        $this->store->add('acf', [], [], null);
-        $this->store->add('menu', [], [], null);
+        $this->store->add('acf', [], [], null, false);
+        $this->store->add('menu', [], [], null, false);
 
         $this->assertSame(1, $this->store->clear('acf'));
         $this->assertSame([], $this->store->list('acf'));
@@ -116,14 +125,14 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
     {
         Functions\expect('update_option')->never();
 
-        $this->store->add('acf', [], [], null);
+        $this->store->add('acf', [], [], null, false);
         $this->addToAssertionCount(1);
     }
 
     public function test_lists_what_each_snapshot_is_and_when_it_was_taken(): void
     {
-        $acf  = $this->store->add('acf', [], [], null);
-        $menu = $this->store->add('menu', [], [], null);
+        $acf  = $this->store->add('acf', [], [], null, false);
+        $menu = $this->store->add('menu', [], [], null, false);
 
         $this->assertSame([$menu, $acf], $this->store->list(null));
         $this->assertSame(['wp_loopress_snapshots'], array_values(array_unique($this->wpdb->tables)));
@@ -134,11 +143,11 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         $sized = static fn(int $bytes): array => ['k' => str_repeat('x', $bytes - strlen('{"k":""}'))];
         $half  = intdiv(SnapshotStore::MAX_BYTES, 2);
 
-        $this->store->add('acf', $sized($half), $sized($half - 100), $sized(100));
+        $this->store->add('acf', $sized($half), $sized($half - 100), $sized(100), false);
         $this->assertCount(1, $this->store->list('acf'), 'exactly at the cap is stored');
 
         try {
-            $this->store->add('acf', $sized($half), $sized($half - 100), $sized(101));
+            $this->store->add('acf', $sized($half), $sized($half - 100), $sized(101), false);
             $this->fail('Expected the snapshot to be refused');
         } catch (SnapshotTooLargeException $e) {
             $this->assertSame(SnapshotStore::MAX_BYTES + 1, $e->size);
@@ -158,7 +167,7 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         });
 
         $calls = [
-            fn(): array => $this->store->add('acf', [], [], null),
+            fn(): array => $this->store->add('acf', [], [], null, false),
             fn(): array => $this->store->list(null),
             fn(): ?array => $this->store->find(1),
             fn(): int => $this->store->clear(null),

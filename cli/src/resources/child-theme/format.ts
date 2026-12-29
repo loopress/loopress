@@ -48,7 +48,8 @@ export type ChildTheme = {
   // The files generated from the parent (theme.json, style.css header) are what a push writes
   // today. Absent from an older plugin.
   generatedCurrent?: boolean
-  // The bytes one PUT takes. Absent from an older plugin.
+  // The bytes one PUT takes, for one file and in total. Absent from an older plugin.
+  maxFileBytes?: number
   maxTotalBytes?: number
   // What differs in that folder from the last push, from any machine: the plugin records what it writes.
   outsideChanges?: OutsideChange[]

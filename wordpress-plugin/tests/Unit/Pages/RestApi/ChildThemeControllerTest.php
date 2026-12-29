@@ -419,10 +419,11 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
 
     public function test_reports_the_bytes_one_put_takes(): void
     {
-        /** @var array{maxTotalBytes: int} $data */
+        /** @var array{maxFileBytes: int, maxTotalBytes: int} $data */
         $data = $this->controller()->get_child_theme()->get_data();
 
         $this->assertSame(8 * 1024 * 1024, $data['maxTotalBytes']);
+        $this->assertSame(\Loopress\Shared\AbstractFilesDirectory::MAX_FILE_BYTES, $data['maxFileBytes']);
     }
 
     public function test_reports_the_hash_of_every_asset(): void

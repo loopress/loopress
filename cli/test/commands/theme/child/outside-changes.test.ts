@@ -10,7 +10,7 @@ import Rollback from '../../../../src/commands/theme/child/rollback.js'
 import {type LoopressCommand} from '../../../../src/core/base.js'
 import {type DiffJson} from '../../../../src/core/diff-command.js'
 import {type ChildTheme} from '../../../../src/resources/child-theme/format.js'
-import {compareOutsideFiles, outsideChangeStates, unreadableFiles} from '../../../../src/resources/child-theme/outside-changes.js'
+import {compareOutsideFiles, withoutUnreadable} from '../../../../src/resources/child-theme/outside-changes.js'
 import {ChildThemeSite} from '../../../helpers/child-theme-site.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
@@ -145,7 +145,42 @@ describe('theme child, files changed on the server', () => {
     site.files['functions.php'] = FUNCTIONS
     site.maxTotalBytes = 30
 
-    expect((await run(Push, {overwrite: true})).error).toContain('over the 30 byte limit of the site, so nothing was pushed')
+    expect((await run(Push, {overwrite: true})).error).toContain('over the 30 byte limit of the site (loopress_max_files_total_bytes filter), so nothing was pushed')
+    expect(site.puts).toEqual([])
+  })
+
+  it('refuses even with --overwrite when the rollback would send a file over the limit per file', async () => {
+    site.files['functions.php'] = FUNCTIONS
+    site.maxFileBytes = FUNCTIONS.length - 1
+
+    expect((await run(Push, {overwrite: true})).error).toContain(`would send functions.php, ${FUNCTIONS.length} bytes, over the ${FUNCTIONS.length - 1} byte limit per file`)
+    expect(site.puts).toEqual([])
+  })
+
+  it.each([
+    ['maxTotalBytes', 'over the 10 byte limit of the site (loopress_max_files_total_bytes filter): raise that filter before you roll back'],
+    ['maxFileBytes', 'over the 10 byte limit per file of the site (loopress_max_file_bytes filter): raise that filter before you roll back'],
+  ] as const)('warns, and pushes, when only a lowered %s stops the rollback', async (limit, warning) => {
+    site[limit] = 10
+    write('templates/single.html', 'v2')
+
+    const push = await run(Push)
+
+    expect(push.error).toBe('')
+    expect(push.warnings).toContain(warning)
+    expect(site.files['templates/single.html']).toBe('v2')
+  })
+
+  it('stops on markup read before an edit on the first push after the plugin update too', async () => {
+    const read = site.client.get
+    site.legacy = 'no-record'
+    site.files['templates/single.html'] = '<p>ftp</p>'
+    vi.spyOn(site.client, 'get').mockImplementation(async (path) => {
+      const child = (await read(path)) as ChildTheme
+      return {...child, templates: [{html: '<p>v1</p>', slug: 'single'}]}
+    })
+
+    expect((await run(Push)).error).toContain('templates/single.html (edited)')
     expect(site.puts).toEqual([])
   })
 
@@ -268,6 +303,29 @@ describe('theme child, files changed on the server', () => {
       expect((await run(Diff)).log).toContain('Everything is in sync.')
     })
 
+    it('does not count a file the site cannot read as drift, and says so', async () => {
+      site.unreadable.add('theme.json')
+
+      const diff = await run(Diff)
+
+      expect(diff.warnings).toContain('cannot be read, so they are not compared: theme.json')
+      expect(diff.log).not.toContain('Child theme files changed on the server  in sync')
+      expect(diff.log).toContain('No drift found in what could be compared.')
+      expect(diff.result).toMatchObject({drift: false, resources: {'child-theme-files': {changed: [], removed: [], unchecked: true}}})
+      expect(process.exitCode).toBeUndefined()
+    })
+
+    it('still reports the other files, and an unreadable file added on the server', async () => {
+      site.files['functions.php'] = FUNCTIONS
+      site.files['theme.json'] = '{"version":3}'
+      site.unreadable.add('functions.php')
+
+      const {resources} = (await run(Diff)).result as DiffJson
+
+      expect(resources['child-theme-files']).toMatchObject({changed: [{id: 'theme.json'}], removed: ['functions.php']})
+      expect(process.exitCode).toBe(1)
+    })
+
     it('never says in sync with an older plugin', async () => {
       site.legacy = 'old-plugin'
 
@@ -293,36 +351,24 @@ describe('theme child, files changed on the server', () => {
 })
 
 describe('compareOutsideFiles', () => {
-  it('cannot tell about a file neither environment can read', () => {
-    const child = {files: {'inc.php': 'unreadable'}, outsideChanges: [{path: 'inc.php', status: 'added'}]} as unknown as ChildTheme
+  const child = (files: Record<string, string>): ChildTheme =>
+    ({files, outsideChanges: Object.keys(files).map((path) => ({path, status: 'added'}))}) as unknown as ChildTheme
 
-    expect(unreadableFiles(child, child)).toEqual(['inc.php'])
+  it.each([['unreadable'], ['a hash']])('leaves out a file one environment cannot read, the other holding %s', (other) => {
+    const compared = withoutUnreadable(compareOutsideFiles(child({'a.php': 'one', 'inc.php': 'unreadable'}), child({'a.php': 'two', 'inc.php': other})))
+
+    expect(compared).toEqual({left: new Map([['a.php', {sha256: 'one'}]]), right: new Map([['a.php', {sha256: 'two'}]]), unreadable: ['inc.php']})
   })
 
-  it('leaves a file only one environment can read out of the difference', () => {
-    const child = (hash: string) => ({files: {'inc.php': hash}, outsideChanges: [{path: 'inc.php', status: 'added'}]}) as unknown as ChildTheme
-    const [left, right] = [child('unreadable'), child('abc')]
+  it('leaves out every file under a folder one environment cannot read', () => {
+    const compared = withoutUnreadable(compareOutsideFiles(child({inc: 'unreadable'}), child({'inc/a.php': 'one', 'include.php': 'two'})))
 
-    expect(unreadableFiles(left, right)).toEqual(['inc.php'])
-    expect(compareOutsideFiles(left, right)).toEqual({left: new Map(), right: new Map()})
-  })
-
-  it('keeps an unreadable file that only one side has', () => {
-    const child = (files: Record<string, string>, status: string) => ({files, outsideChanges: [{path: 'inc.php', pushed: 'abc', status}]}) as unknown as ChildTheme
-    const added = child({'inc.php': 'unreadable'}, 'added')
-
-    expect(compareOutsideFiles(added, {files: {}} as unknown as ChildTheme).left.size).toBe(1)
-    expect(unreadableFiles(added)).toEqual([])
-    expect(outsideChangeStates(added).site.size).toBe(1)
-
-    const edited = child({'inc.php': 'unreadable'}, 'edited')
-    expect(unreadableFiles(edited)).toEqual(['inc.php'])
-    expect(outsideChangeStates(edited)).toEqual({pushed: new Map(), site: new Map()})
+    expect(compared).toEqual({left: new Map(), right: new Map([['include.php', {sha256: 'two'}]]), unreadable: ['inc']})
   })
 
   it('finds no difference for a file only one environment changed back to what the other holds', () => {
-    const child = (outsideChanges: ChildTheme['outsideChanges']) => ({files: {'style.css': 'same'}, outsideChanges}) as unknown as ChildTheme
-    const {left, right} = compareOutsideFiles(child([{path: 'style.css', status: 'edited'}]), child([]))
+    const site = (outsideChanges: ChildTheme['outsideChanges']) => ({files: {'style.css': 'same'}, outsideChanges}) as unknown as ChildTheme
+    const {left, right} = compareOutsideFiles(site([{path: 'style.css', status: 'edited'}]), site([]))
 
     expect(left).toEqual(right)
     expect(left.size).toBe(1)

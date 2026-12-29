@@ -199,13 +199,15 @@ export default class Push extends PushCommand {
       )
     }
 
-    // The rollback sends all of it in one PUT, which the site limits as a whole.
-    const restored = restoreSize(before, beforeCss ?? css, serverFiles)
-    if (serverFiles.length > 0 && before.maxTotalBytes !== undefined && restored > before.maxTotalBytes) {
-      throw new Error(
-        `A rollback of this push would send ${restored} bytes, over the ${before.maxTotalBytes} byte limit of the site, so nothing was pushed. ` +
-          'Move large files changed on the server out of the child theme, or raise the loopress_max_files_total_bytes filter, then push again.',
-      )
+    const tooLarge = restoreOverLimit(before, beforeCss ?? css, serverFiles)
+    if (tooLarge !== undefined) {
+      // Files that exist nowhere else must come back with one command. Without any, the site only
+      // lowered its limits since: refusing would also block the push that makes the theme smaller.
+      if (serverFiles.length > 0) {
+        throw new Error(`${tooLarge}, so nothing was pushed. Move large files changed on the server out of the child theme, or raise that filter, then push again.`)
+      }
+
+      this.warn(`${tooLarge}: raise that filter before you roll back.`)
     }
 
     return {beforeState, payload: {afterCss: css, ...(beforeCss && {beforeCss}), ...(serverFiles.length > 0 && {serverFiles})}}
@@ -237,12 +239,16 @@ export default class Push extends PushCommand {
       return []
     }
 
+    // A file whose content the read does not tell, that the site could not list either (no recorded
+    // hash): an edit made there may be behind it.
+    const listed = new Set(child.outsideChanges.map(({path}) => path))
+    const unlisted = untrusted(child).filter((path) => !listed.has(path)).map((path): OutsideChange => ({path, status: 'edited'}))
     const unsure = child.recorded === false ? planChanges(changes).filter((change) => change.status === 'changed').map((change) => change.id) : []
     if (unsure.length > 0) {
       this.warn(`The last push recorded no file hashes on ${this.siteConfig.url} (an older plugin), so an edit made there by hand to these files cannot be told from your own changes: ${unsure.join(', ')}. The next pushes will tell.`)
     }
 
-    const outside = undoneByPush(child, pushedPaths(child, changes, local, kept))
+    const outside = undoneByPush({...child, outsideChanges: [...child.outsideChanges, ...unlisted]}, pushedPaths(child, changes, local, kept))
     if (outside.length === 0) return []
     const names = nameOutsideChanges(outside)
     if (this.overwrite) {
@@ -396,15 +402,25 @@ function childThemeChanges(child: ChildTheme, {css, parts, templates}: LocalChil
   }
 }
 
-// The bytes restoreChildTheme's PUT holds, as the plugin counts them: a saved server file replaces
-// the other copy of its path.
-function restoreSize(before: ChildTheme, css: ThemeCss, serverFiles: ServerFile[]): number {
+// Why the site would refuse restoreChildTheme's PUT, counted as the plugin does (one file, then all
+// of them): a saved server file replaces the other copy of its path.
+function restoreOverLimit(before: ChildTheme, css: ThemeCss, serverFiles: ServerFile[]): string | undefined {
   const sizes = new Map<string, number>([['style.css', Buffer.byteLength(css.style)]])
   for (const {html, slug} of before.templates) sizes.set(`templates/${slug}.html`, Buffer.byteLength(html))
   for (const {html, slug} of before.parts) sizes.set(`parts/${slug}.html`, Buffer.byteLength(html))
   for (const block of css.blocks) sizes.set(`blocks/${block.name}.css`, Buffer.byteLength(block.css))
   for (const {content, path} of [...css.assets, ...serverFiles]) sizes.set(path, Buffer.from(content, 'base64').length)
-  return sizes.values().reduce((total, size) => total + size, 0)
+
+  const {maxFileBytes = Infinity, maxTotalBytes = Infinity} = before
+  const large = [...sizes].find(([, size]) => size > maxFileBytes)
+  if (large) {
+    return `A rollback of this push would send ${large[0]}, ${large[1]} bytes, over the ${maxFileBytes} byte limit per file of the site (loopress_max_file_bytes filter)`
+  }
+
+  const total = sizes.values().reduce((sum, size) => sum + size, 0)
+  return total > maxTotalBytes
+    ? `A rollback of this push would send ${total} bytes, over the ${maxTotalBytes} byte limit of the site (loopress_max_files_total_bytes filter)`
+    : undefined
 }
 
 // The site's assets this push removes or replaces, the ones saved for a rollback aside.

@@ -568,6 +568,7 @@ final class ChildThemeController
             // for a child written by a plugin older than this record.
             'files'          => (object) $hashes,
             // What one PUT takes, for a push to tell its rollback will fit.
+            'maxFileBytes'   => $this->maxFileBytes(),
             'maxTotalBytes'  => $this->maxTotalBytes(),
             'outsideChanges' => $files->outsideChanges($hashes, $manifest),
             'recorded'       => $files->recorded($manifest) !== null,

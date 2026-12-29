@@ -29,6 +29,8 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
         $this->controller = new SnapshotsController($this->store);
         $this->wpdb       = new FakeLockWpdb();
         $GLOBALS['wpdb']  = $this->wpdb;
+        Functions\when('current_user_can')->justReturn(true);
+        Functions\when('is_multisite')->justReturn(false);
     }
 
     protected function tearDown(): void
@@ -39,7 +41,7 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
 
     public function test_stores_a_snapshot_under_the_lock_and_releases_it(): void
     {
-        $this->store->expects($this->once())->method('add')->with('acf', ['a' => 1], ['a' => 2], null)->willReturn(['id' => 4, 'resource' => 'acf', 'createdAt' => 'now']);
+        $this->store->expects($this->once())->method('add')->with('acf', ['a' => 1], ['a' => 2], null, true)->willReturn(['id' => 4, 'resource' => 'acf', 'createdAt' => 'now']);
 
         $response = $this->controller->store($this->request(['resource' => 'acf', 'before' => ['a' => 1], 'after' => ['a' => 2]]));
 
@@ -121,7 +123,7 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
     {
         $snapshot = ['id' => 9, 'resource' => 'acf', 'createdAt' => 'now', 'before' => ['a' => 1], 'after' => [], 'payload' => null];
         $summary  = ['id' => 9, 'resource' => 'acf', 'createdAt' => 'now'];
-        $this->store->method('find')->with(9)->willReturn($snapshot);
+        $this->store->method('find')->with(9)->willReturn($snapshot + ['byCodeAuthor' => false]);
         $this->store->method('list')->with(null)->willReturn([$summary]);
         $this->store->method('clear')->willReturn(2);
 
@@ -136,7 +138,7 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
 
     public function test_a_payload_is_stored_with_the_states_and_must_be_an_object(): void
     {
-        $this->store->expects($this->once())->method('add')->with('acf', [], [], ['css' => 'x'])->willReturn(['id' => 1, 'resource' => 'acf', 'createdAt' => 'now']);
+        $this->store->expects($this->once())->method('add')->with('acf', [], [], ['css' => 'x'], true)->willReturn(['id' => 1, 'resource' => 'acf', 'createdAt' => 'now']);
 
         $this->assertSame(201, $this->controller->store($this->request(['resource' => 'acf', 'before' => [], 'after' => [], 'payload' => ['css' => 'x']]))->status);
 
@@ -155,7 +157,7 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
         });
         $code   = ['id' => 9, 'resource' => 'theme-template', 'createdAt' => 'now', 'before' => [], 'after' => [], 'payload' => ['serverFiles' => []]];
         $option = ['id' => 8, 'resource' => 'option', 'createdAt' => 'now', 'before' => [], 'after' => [], 'payload' => null];
-        $this->store->method('find')->willReturnMap([[9, $code], [8, $option]]);
+        $this->store->method('find')->willReturnMap([[9, $code + ['byCodeAuthor' => true]], [8, $option + ['byCodeAuthor' => false]]]);
         $this->store->expects($this->once())->method('add')->willReturn(['id' => 10, 'resource' => 'hook', 'createdAt' => 'now']);
 
         $read = $this->controller->show(RestRequest::with(['id' => '9']));
@@ -177,5 +179,29 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
 
         $this->assertSame(503, $response->status);
         $this->assertSame(['error' => 'Another snapshot is still being written on this site. Try again in a moment.'], $response->data);
+    }
+
+    public function test_on_a_network_never_gives_back_code_no_super_admin_is_known_to_have_saved(): void
+    {
+        Functions\when('is_super_admin')->justReturn(true);
+        $snapshot = ['id' => 9, 'resource' => 'hook', 'createdAt' => 'now', 'before' => [], 'after' => [], 'payload' => null];
+        $this->store->method('find')->willReturn($snapshot + ['byCodeAuthor' => false]);
+
+        $this->assertSame([200, $snapshot], [$this->controller->show(RestRequest::with(['id' => '9']))->status, $this->controller->show(RestRequest::with(['id' => '9']))->data]);
+
+        Functions\when('is_multisite')->justReturn(true);
+        $refused = $this->controller->show(RestRequest::with(['id' => '9']));
+        $this->assertSame([403, ['error' => 'Nothing tells that a super admin saved this snapshot of code, so it cannot be restored on a multisite network. Delete the snapshots of this resource with rollback --clear.']], [$refused->status, $refused->data]);
+    }
+
+    public function test_on_a_network_a_resource_it_does_not_know_counts_as_code(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        Functions\when('is_super_admin')->justReturn(false);
+        $this->store->expects($this->once())->method('add')->with('option', [], [], null, false)->willReturn(['id' => 1, 'resource' => 'option', 'createdAt' => 'now']);
+
+        $this->assertSame(403, $this->controller->store($this->request(['resource' => 'plugin', 'before' => [], 'after' => []]))->status);
+        $this->assertSame(403, $this->controller->store($this->request(['resource' => 'added-later', 'before' => [], 'after' => []]))->status);
+        $this->assertSame(201, $this->controller->store($this->request(['resource' => 'option', 'before' => [], 'after' => []]))->status);
     }
 }

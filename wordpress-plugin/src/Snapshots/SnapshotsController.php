@@ -20,8 +20,8 @@ use WP_REST_Response;
 /**
  * The CLI stores the snapshot it builds around a push here, lists the last ones of a resource and
  * reads one back (rollback, outside-edit guard). Admin capability only: an option snapshot can
- * hold a key that was replaced. A snapshot of a code resource also needs the capability its push
- * needs: a rollback writes what it holds with the rights of whoever runs it.
+ * hold a key that was replaced. A snapshot of code also needs the capability its push needs, to
+ * save it and to read it: a rollback writes what it holds with the rights of whoever runs it.
  * @psalm-api
  */
 final readonly class SnapshotsController
@@ -35,8 +35,9 @@ final readonly class SnapshotsController
 
     private const string RESOURCE_PATTERN = '^[a-z0-9:_-]{1,64}$';
 
-    // The CLI's snapshot names of the resources whose routes check codePermissionCallback().
-    private const array CODE_RESOURCES = ['app', 'block', 'composer', 'hook', 'route', 'snippet', 'theme-template', 'theme-version'];
+    // The CLI's snapshot names of the resources any site administrator can push. Every other one
+    // counts as code (codePermissionCallback()), a resource added later included.
+    private const array CONFIG_RESOURCES = ['acf', 'cpt', 'form', 'menu', 'meta', 'option', 'page', 'pattern', 'role', 'taxonomy', 'theme-style'];
 
     public function __construct(private SnapshotStore $store) {}
 
@@ -84,7 +85,17 @@ final readonly class SnapshotsController
         return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
             $snapshot = $this->store->find(Narrow::int($request->get_param('id'))) ?? throw new NotFoundException('Snapshot not found');
 
-            return $this->refusal($snapshot['resource']) ?? new WP_REST_Response($snapshot, 200);
+            $refusal  = $this->refusal($snapshot['resource']);
+            if ($refusal !== null) {
+                return $refusal;
+            }
+            // Saved before this check existed, maybe by a site administrator.
+            if ($this->isCode($snapshot['resource']) && is_multisite() && !$snapshot['byCodeAuthor']) {
+                return new WP_REST_Response(['error' => 'Nothing tells that a super admin saved this snapshot of code, so it cannot be restored on a multisite network. Delete the snapshots of this resource with rollback --clear.'], 403);
+            }
+            unset($snapshot['byCodeAuthor']);
+
+            return new WP_REST_Response($snapshot, 200);
         });
     }
 
@@ -109,7 +120,7 @@ final readonly class SnapshotsController
 
             return $this->locked(function () use ($request, $before, $after, $payload): WP_REST_Response {
                 try {
-                    return new WP_REST_Response($this->store->add(Narrow::string($request->get_param('resource')), $before, $after, $payload), 201);
+                    return new WP_REST_Response($this->store->add(Narrow::string($request->get_param('resource')), $before, $after, $payload, $this->codePermissionCallback()() === true), 201);
                 } catch (SnapshotTooLargeException $e) {
                     throw new TooLargeException(sprintf('Snapshot too large (%d bytes, limit %d)', $e->size, SnapshotStore::MAX_BYTES), 0, $e);
                 }
@@ -126,10 +137,15 @@ final readonly class SnapshotsController
         ));
     }
 
+    private function isCode(string $kind): bool
+    {
+        return !in_array($kind, self::CONFIG_RESOURCES, true);
+    }
+
     /** The 403 for a snapshot of code the current user could not push, null when they may use it. */
     private function refusal(string $kind): ?WP_REST_Response
     {
-        if (!in_array($kind, self::CODE_RESOURCES, true)) {
+        if (!$this->isCode($kind)) {
             return null;
         }
 

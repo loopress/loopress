@@ -53,6 +53,7 @@ export class ChildThemeSite {
 
   files: Record<string, string> = {}
   legacy: 'no-record' | 'old-plugin' | undefined
+  maxFileBytes: number | undefined
   maxTotalBytes: number | undefined
   puts: Body[] = []
   recorded: Record<string, string> = {}
@@ -76,6 +77,7 @@ export class ChildThemeSite {
       customized: [],
       exists: Object.keys(this.files).length > 0,
       generatedCurrent: this.files['theme.json'] === '{}' && (this.files['style.css'] ?? '').startsWith(HEADER),
+      ...(this.maxFileBytes !== undefined && {maxFileBytes: this.maxFileBytes}),
       ...(this.maxTotalBytes !== undefined && {maxTotalBytes: this.maxTotalBytes}),
       parent: 'bakery',
       parts: html('parts').map((part) => ({...part, area: 'uncategorized', title: part.slug})),
@@ -85,8 +87,9 @@ export class ChildThemeSite {
     }
   }
 
+  // An unreadable file is reported with a marker in place of its hash.
   private hashes(): Record<string, string> {
-    return Object.fromEntries(Object.entries(this.files).toSorted(([a], [b]) => a.localeCompare(b)).map(([path, content]) => [path, sha256(content)]))
+    return Object.fromEntries(Object.entries(this.files).toSorted(([a], [b]) => a.localeCompare(b)).map(([path, content]) => [path, this.unreadable.has(path) ? 'unreadable' : sha256(content)]))
   }
 
   private outsideChanges(): OutsideChange[] {

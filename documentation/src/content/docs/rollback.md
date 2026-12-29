@@ -67,7 +67,7 @@ Plugins, theme versions and Composer go through the site's Composer: the rollbac
 Once the push ends, the CLI keeps the snapshot twice:
 
 - **On your machine**, in `.loopress/snapshots/<resource>/<environment>/` at the root of your project. It is a cache: the `.loopress/` directory ignores itself in Git, so snapshots are never committed.
-- **On the site**, in a table of the Loopress plugin (admin capability only; on a multisite network, only a super admin can store or read the snapshots of code: hooks, routes, blocks, apps, snippets, themes and PHP dependencies). Each row carries the site's URL, so a site cloned by your host never uses the rows of the original. The last 10 per resource are kept, and a snapshot above 1 MiB is not stored there (the CLI warns, the local copy stays).
+- **On the site**, in a table of the Loopress plugin (admin capability only, super admin for code on multisite). Each row carries the site's URL, so a site cloned by your host never uses the rows of the original. The last 10 per resource are kept, and a snapshot above 1 MiB is not stored there (the CLI warns, the local copy stays).
 
 `rollback` and `rollback --list` read your machine first and fall back to the site when it has none. So you can roll back from a CI job, from a teammate's laptop, from a fresh checkout, or after a push made through the MCP server (which runs from a temporary copy of the project):
 
