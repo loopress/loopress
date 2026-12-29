@@ -13,6 +13,13 @@ describe('a PHP file the parser cannot read', () => {
     expect(unreadablePhpWarnings('a', unreadable)).toEqual([expect.stringMatching(/^a\.php could not be checked locally \(.+ line 4.*\): the site checks it on push\.$/u)])
   })
 
+  // The lexer never returned on these.
+  it.each(['<?php\n#[ ', "<?php\n#[Action('init')\n", '<?php\nclass A {\n#[Other(\n\t'])('stops on an attribute left open at the end: %j', (source) => {
+    expect(phpTokens(source)).toBeUndefined()
+    expect(unreadablePhpWarnings('a', source)).toEqual(['a.php could not be checked locally (an attribute is not closed): the site checks it on push.'])
+    expect(() => parsePhp(source)).toThrow('cannot be read as PHP (')
+  })
+
   it('throws when its statements are asked for', () => {
     expect(() => parsePhp(unreadable)).toThrow('cannot be read as PHP (')
   })

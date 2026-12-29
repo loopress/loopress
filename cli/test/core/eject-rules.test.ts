@@ -123,7 +123,27 @@ describe('ejectHookFile, attributes anywhere in the source', () => {
   })
 })
 
+describe('ejectHookFile, a file with several namespaces', () => {
+  it("only follows the imports of the class's own", () => {
+    const raw =
+      '<?php\nnamespace Site;\nuse Loopress\\Hooks\\Attribute\\Action;\nclass Shop {\n' +
+      "#[Action('init')]\npublic function run(): void {}\n}\nnamespace Other;\nuse Vendor\\Action;\n"
+
+    expect(ejectHookFile('shop', raw).bindings).toMatchObject([{hook: 'init', method: 'run'}])
+  })
+})
+
 describe('ejectHookFile, the ABSPATH guard', () => {
+  it('is added when only a method checks the constant', () => {
+    const raw = "<?php\nclass Shop {\n#[Action('init')]\npublic function run(): void { if (!defined('ABSPATH')) { exit; } }\n}\n"
+    expect(ejectHookFile('shop', raw).content).toContain("<?php\n\ndefined('ABSPATH') || exit;\n")
+  })
+
+  it('goes before a declare(ticks=1) that follows the class', () => {
+    const raw = "<?php\ndeclare(strict_types=1);\nclass Shop {\n#[Action('init')]\npublic function run(): void {}\n}\ndeclare(ticks=1);\n"
+    expect(ejectHookFile('shop', raw).content).toContain("declare(strict_types=1);\n\ndefined('ABSPATH') || exit;\n")
+  })
+
   const attribute = "#[Action('init')]"
   const guard = "defined('ABSPATH') || exit;"
   const start = (before: string, length: number): string[] => ejectHookFile('shop', hook(attribute, before)).content.split('\n').slice(0, length)
@@ -267,12 +287,16 @@ describe('planEject, what it takes and leaves', () => {
   it('leaves a shared file with no opening tag as it is, and guards an empty one', async () => {
     write('lib/plain.php', '<p>Hi</p>\n<p>Bye</p>')
     write('lib/empty.php', '<?php')
+    write('lib/declared.php', "<?php\ndeclare(\nstrict_types=1\n);\n// defined('ABSPATH')\nclass A {}\n")
+    write('lib/inline.php', '<?php\nnamespace LoopressLib; class I {\n}\n')
     write('lib/guarded.php', "<?php\ndefined('ABSPATH') || exit;\nclass G {}\n")
 
     const plan = await planEject(dir, {}, 'site')
 
     expect(fileOf(plan, 'lib/plain.php')).toBe('<p>Hi</p>\n<p>Bye</p>')
     expect(fileOf(plan, 'lib/empty.php')).toBe("<?php\n\ndefined('ABSPATH') || exit;\n")
+    expect(fileOf(plan, 'lib/declared.php')).toBe("<?php\ndeclare(\nstrict_types=1\n);\n\ndefined('ABSPATH') || exit;\n\n// defined('ABSPATH')\nclass A {}\n")
+    expect(fileOf(plan, 'lib/inline.php')).toBe('<?php\nnamespace LoopressLib; class I {\n}\n')
     expect(fileOf(plan, 'lib/guarded.php')).toBe("<?php\ndefined('ABSPATH') || exit;\nclass G {}\n")
   })
 

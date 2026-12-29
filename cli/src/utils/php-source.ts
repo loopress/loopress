@@ -16,10 +16,13 @@ export type PhpClassMember = Located & {attrGroups: PhpAttributeGroup[]; kind: '
 export type PhpStatement =
   | (Located & {body: Array<(Located & {kind: 'property'}) | PhpClassMember>; kind: 'class'; name: {name: string}})
   | (Located & {children: PhpStatement[]; kind: 'namespace'; name: string | string[]})
+  | (Located & {directives: Array<{key: {name: string}}>; kind: 'declare'})
   | (Located & {items: Array<{name: string}>; kind: 'usegroup'; name: null | string})
-  | (Located & {kind: 'declare'})
+
+type Lexer = {matchST_ATTRIBUTE: () => unknown; offset: number}
 
 type Engine = {
+  lexer: Lexer
   parseCode: (source: string) => {children: PhpStatement[]}
   tokenGetAll: (source: string) => Array<[string, string, number] | string>
 }
@@ -29,16 +32,27 @@ const TRIVIA = new Set(['T_COMMENT', 'T_DOC_COMMENT', 'T_WHITESPACE'])
 const require = createRequire(import.meta.url)
 
 // A new engine each time: it keeps the state of the last file it read.
-function engine(): Engine {
+function engine(source: string): Engine {
   const {Engine: PhpEngine} = require('php-parser') as {Engine: new (options: Record<string, unknown>) => Engine}
-  return new PhpEngine({ast: {withPositions: true}, parser: {suppressErrors: false, version: '8.5'}})
+  const created = new PhpEngine({ast: {withPositions: true}, parser: {suppressErrors: false, version: '8.5'}})
+  // In an attribute left open, its lexer (3.7.0) reads the whitespace that ends the file over and
+  // over, and never returns.
+  const {lexer} = created
+  const matchAttribute = lexer.matchST_ATTRIBUTE
+  const end = source.trimEnd().length
+  lexer.matchST_ATTRIBUTE = function (this: Lexer) {
+    if (this.offset >= end) throw new Error('an attribute is not closed')
+    return matchAttribute.call(this)
+  }
+
+  return created
 }
 
 type Read = {problem?: string; source: string; tokens?: PhpToken[]}
 
 function read(source: string): Read {
   try {
-    const tokens = engine()
+    const tokens = engine(source)
       .tokenGetAll(source)
       .map((token) => (typeof token === 'string' ? {text: token, type: token} : {text: token[1], type: token[0]}))
       .filter((token) => !TRIVIA.has(token.type))
@@ -71,7 +85,7 @@ export function unreadablePhpWarnings(filename: string, source: string): string[
 // The statements of a PHP file, each with its position in the source. Throws when it cannot be read.
 export function parsePhp(source: string): PhpStatement[] {
   try {
-    return engine().parseCode(source).children
+    return engine(source).parseCode(source).children
   } catch (error) {
     throw new Error(`cannot be read as PHP (${errorMessage(error)})`, {cause: error})
   }

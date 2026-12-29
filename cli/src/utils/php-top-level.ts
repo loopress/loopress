@@ -21,7 +21,7 @@ const ALLOWED = new Set([
 const STRING_START = new Set(['"', 'T_CONSTANT_ENCAPSED_STRING', 'T_START_HEREDOC'])
 const OPEN_TAG = /<\?php\b/iu
 // One run of whitespace or one comment, for the files that have no tokens.
-const SKIPPED = [/^\s+/u, /^(?:\/\/|#(?!\[))[^\n]*\n/u, /^\/\*(?:[^*]|\*(?!\/))*\*\//u]
+const SKIPPED = [/^\s+/u, /^(?:\/\/|#(?!\[))[^\r\n]*[\r\n]/u, /^\/\*(?:[^*]|\*(?!\/))*\*\//u]
 const STRICT_TYPES = /^declare\s*\(\s*strict_types\s*=\s*1\s*\)\s*;/iu
 
 // `depth`: open class/function bodies (the code in them runs only when called). A bracketed
@@ -53,9 +53,14 @@ export function startsWithStrictTypes(content: string): boolean {
   return tokens.slice(1, 8).map((token) => token.text.toLowerCase()).join('') === 'declare(strict_types=1);'
 }
 
+function skippedLength(code: string): number {
+  return SKIPPED.map((pattern) => pattern.exec(code)?.[0].length ?? 0).find((length) => length > 0) ?? 0
+}
+
 function afterComments(code: string): string {
-  const skipped = SKIPPED.map((pattern) => pattern.exec(code)?.[0]).find(Boolean)
-  return skipped ? afterComments(code.slice(skipped.length)) : code
+  let rest = code
+  for (let length = skippedLength(rest); length > 0; length = skippedLength(rest)) rest = rest.slice(length)
+  return rest
 }
 
 // Advances the brace depth and "a statement starts here" flag past one token; returns the token

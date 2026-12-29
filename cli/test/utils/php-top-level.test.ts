@@ -193,6 +193,8 @@ describe('startsWithStrictTypes, a file the tokenizer cannot read', () => {
   it.each([
     ['', true],
     ['/** Docblock. */\n// line\n', true],
+    ['\r// head\r', true],
+    ['// c\n'.repeat(20_000), true],
     ['/* declare(strict_types=1); */\n', false],
     ['// declare(strict_types=1);\n', false],
   ])('after %j is %s', (before, expected) => {

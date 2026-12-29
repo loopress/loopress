@@ -12,7 +12,7 @@ import {type LocalBlock, readLocalBlocks} from '../resources/block/format.js'
 import {COMPOSER_JSON} from '../resources/dependencies/composer.js'
 import {readLocalPages} from '../resources/page/format.js'
 import {errorMessage} from '../utils/narrow.js'
-import {parsePhp, type PhpAttribute, type PhpAttributeGroup, type PhpClassMember, type PhpStatement, phpTokens} from '../utils/php-source.js'
+import {parsePhp, type PhpAttribute, type PhpAttributeGroup, type PhpClassMember, type PhpStatement, type PhpToken, phpTokens} from '../utils/php-source.js'
 import {pluralize} from '../utils/pluralize.js'
 import {
   CPT_SPEC,
@@ -311,8 +311,14 @@ async function readLib(ctx: Context): Promise<EjectFile[]> {
   const path = join(ctx.root, 'lib')
   const names = (await walkFiles(path)).filter((file) => file !== 'index.php' && file.endsWith('.php') && isVisible(file))
   return Promise.all(
-    names.toSorted((a, b) => a.localeCompare(b)).map(async (file) => ({content: withAbspathGuard(await readFile(join(path, file), 'utf8')), path: file})),
+    names.toSorted((a, b) => a.localeCompare(b)).map(async (file) => ({content: guardLibFile(await readFile(join(path, file), 'utf8')), path: file})),
   )
+}
+
+// A layout the guard would break is written as it is: a file of lib/ is not refused for that.
+function guardLibFile(content: string): string {
+  const guarded = withAbspathGuard(content)
+  return guarded.includes("defined('ABSPATH')") && !hasAbspathCheck(content) && !isGuardPlaced(guarded) ? content : guarded
 }
 
 function libSection(): string {
@@ -575,8 +581,9 @@ type Kinds = Map<PhpAttribute, HookBinding['kind']>
 
 // The hook attributes on these methods. A bare name without its `use` line counts too, but not
 // `\Action` or an alias of it: that names a global class, which HookLoader does not bind.
-function hookAttributes(methods: PhpClassMember[], raw: string): Kinds {
-  const imports = importsIn(phpTokens(raw) ?? [])
+// `scope`: the source of the class's namespace, whose `use` lines are the only ones that count.
+function hookAttributes(methods: PhpClassMember[], scope: string): Kinds {
+  const imports = importsIn(phpTokens(scope) ?? [])
   const kinds: Kinds = new Map()
   for (const attribute of methods.flatMap((method) => method.attrGroups.flatMap((group) => group.attrs))) {
     const name = resolveName(attribute.name, imports).toLowerCase()
@@ -590,21 +597,22 @@ function hookAttributes(methods: PhpClassMember[], raw: string): Kinds {
 }
 
 // The one class of a file, with its full name, and the statements around it.
-function readClass(raw: string): {className: string; methods: PhpClassMember[]; statements: PhpStatement[]} {
+function readClass(raw: string): {className: string; methods: PhpClassMember[]; scope: string; statements: PhpStatement[]} {
   const statements = parsePhp(raw).flatMap((node) => (node.kind === 'namespace' ? [node, ...node.children] : [node]))
   const classes = statements.filter((node) => node.kind === 'class')
   const [found] = classes
   if (!found || classes.length !== 1) throw new Error(`expected exactly one class declaration, found ${classes.length}`)
   const namespace = statements.find((node) => node.kind === 'namespace' && node.children.includes(found))
   const prefix = namespace?.kind === 'namespace' && typeof namespace.name === 'string' ? `\\${namespace.name}` : ''
-  return {className: `${prefix}\\${found.name.name}`, methods: found.body.filter((member) => member.kind === 'method'), statements}
+  const scope = namespace ? `<?php ${raw.slice(namespace.loc.start.offset, namespace.loc.end.offset)}` : raw
+  return {className: `${prefix}\\${found.name.name}`, methods: found.body.filter((member) => member.kind === 'method'), scope, statements}
 }
 
 // One hook file: its class, its #[Action]/#[Filter]/#[Cron] methods (what HookLoader binds), and
 // the file as written minus the Loopress `use` lines and attributes, which no longer resolve.
 export function ejectHookFile(slug: string, raw: string): EjectedHook {
-  const {className, methods, statements} = readClass(raw)
-  const kinds = hookAttributes(methods, raw)
+  const {className, methods, scope, statements} = readClass(raw)
+  const kinds = hookAttributes(methods, scope)
   const bindings = methods.flatMap((method) => bindMethod(method, kinds, raw, slug))
   if (bindings.length === 0) throw new Error('no public #[Action], #[Filter], or #[Cron] method found')
 
@@ -662,12 +670,29 @@ function bindMethod(method: PhpClassMember, kinds: Kinds, raw: string, slug: str
   })
 }
 
-// A `defined('ABSPATH')` call in the code: the same text in a comment or a string guards nothing.
+// A `defined('ABSPATH')` call the file runs when it is loaded: the same text in a comment, a string
+// or a method guards nothing.
 function hasAbspathCheck(content: string): boolean {
-  const tokens = phpTokens(content) ?? []
+  const tokens = topLevelTokens(phpTokens(content) ?? [])
   return tokens.some(
     (token, index) => /^\\?defined$/iu.test(token.text) && tokens[index + 1]?.text === '(' && /^(['"])ABSPATH\1$/u.test(tokens[index + 2]?.text ?? ''),
   )
+}
+
+// The tokens outside every brace but a namespace's.
+function topLevelTokens(tokens: PhpToken[]): PhpToken[] {
+  const braces: boolean[] = [] // open ones, true for a namespace's own
+  let namespace = false
+  return tokens.filter((token) => {
+    if (token.type === '}') braces.pop()
+    const isTop = braces.every(Boolean)
+    if (['T_CURLY_OPEN', 'T_DOLLAR_OPEN_CURLY_BRACES', '{'].includes(token.type)) {
+      braces.push(namespace)
+      namespace = false
+    } else if (token.type === 'T_NAMESPACE') namespace = true
+    else if (token.type === ';') namespace = false
+    return isTop
+  })
 }
 
 // What `lps hook push` adds on the site: the file is never run when requested over HTTP.
@@ -676,8 +701,11 @@ function withAbspathGuard(content: string): string {
   if (hasAbspathCheck(content)) return lines.join('\n')
   // After the namespace, PHP's first statement, else after the declare, else after the opening tag.
   const after = [/^namespace /u, /^declare\s*\(/u, /^<\?php/u].map((start) => lines.findIndex((line) => start.test(line.trimStart())))
-  const at = after.find((index) => index !== -1)
-  if (at === undefined) return lines.join('\n')
+  const start = after.find((index) => index !== -1)
+  if (start === undefined) return lines.join('\n')
+  // A declare or a namespace written on several lines ends further down.
+  const end = (lines[start]?.trimStart() ?? '').startsWith('<?php') ? start : lines.findIndex((line, index) => index >= start && /[;{]/u.test(line))
+  const at = end === -1 ? start : end
   const spacer = lines[at + 1]?.trim() === '' ? [] : ['']
   lines.splice(at + 1, 0, '', "defined('ABSPATH') || exit;", ...spacer)
   return lines.join('\n')
@@ -696,7 +724,8 @@ function isGuardPlaced(guarded: string): boolean {
   const statements = namespaces.length > 0 ? namespaces.flatMap((node) => node.children) : top
   const guard = statements.find(({loc}) => guarded.startsWith("defined('ABSPATH')", loc.start.offset))
   // PHP refuses a `declare(strict_types=1)` that is no longer the first statement.
-  return guard !== undefined && top.every((node) => node.kind !== 'declare' || node.loc.start.offset < guard.loc.start.offset)
+  const isStrictTypes = (node: PhpStatement): boolean => node.kind === 'declare' && node.directives.some(({key}) => key.name.toLowerCase() === 'strict_types')
+  return guard !== undefined && top.every((node) => !isStrictTypes(node) || node.loc.start.offset < guard.loc.start.offset)
 }
 
 // The guard goes after a line, which some layouts (a whole class on the `namespace` line) do not
