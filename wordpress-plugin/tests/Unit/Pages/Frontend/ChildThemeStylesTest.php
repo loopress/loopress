@@ -79,21 +79,40 @@ class ChildThemeStylesTest extends BrainMonkeyTestCase
         $this->assertFalse($style->src);
     }
 
-    public function test_a_right_to_left_site_keeps_the_parent_handle_rtl_sheet(): void
+    public function test_a_right_to_left_site_loads_the_parent_handle_rtl_sheets_after_style_css(): void
     {
         (new Filesystem())->dumpFile("{$this->dir}/style-rtl.css", '.r{}');
         $own = $this->parentStyle('https://site.test/wp-content/themes/twentytwentyfive/rtl.css');
         $replace = $this->parentStyle('replace');
-        Functions\when('wp_styles')->justReturn((object) ['registered' => ['parent-own' => $own, 'parent-replace' => $replace]]);
-        Functions\when('wp_enqueue_style')->justReturn(null);
-        Functions\when('wp_style_add_data')->justReturn(true);
-        Functions\when('is_rtl')->justReturn(true);
+        $calls = $this->enqueueRightToLeft(['parent-own' => $own, 'parent-replace' => $replace]);
 
-        (new ChildThemeStyles())->enqueueStyle();
-
-        $this->assertSame('https://site.test/wp-content/themes/twentytwentyfive/rtl.css', $own->src);
-        $this->assertSame('https://site.test/wp-content/themes/twentytwentyfive-loopress/style-rtl.css', $replace->src);
+        $this->assertSame([
+            ChildThemeStyles::HANDLE => 'https://site.test/wp-content/themes/twentytwentyfive-loopress/style.css',
+            ChildThemeStyles::HANDLE . '-rtl-1' => 'https://site.test/wp-content/themes/twentytwentyfive/rtl.css',
+            ChildThemeStyles::HANDLE . '-rtl-2' => 'https://site.test/wp-content/themes/twentytwentyfive-loopress/style-rtl.css',
+        ], $calls);
+        $this->assertFalse($own->src);
         $this->assertSame([], $own->extra);
+    }
+
+    public function test_the_rtl_sheet_of_a_renamed_stylesheet_follows_its_name(): void
+    {
+        $uri = 'https://site.test/wp-content/themes/twentytwentyfive-loopress/main.css';
+        Functions\when('get_stylesheet_uri')->justReturn($uri);
+        (new Filesystem())->dumpFile("{$this->dir}/main-rtl.css", '.r{}');
+        $style = $this->parentStyle('replace');
+        $style->src = $uri;
+
+        $calls = $this->enqueueRightToLeft(['parent-main' => $style]);
+
+        $this->assertSame('https://site.test/wp-content/themes/twentytwentyfive-loopress/main-rtl.css', $calls[ChildThemeStyles::HANDLE . '-rtl-1']);
+    }
+
+    public function test_no_rtl_sheet_is_added_when_the_child_has_none(): void
+    {
+        $calls = $this->enqueueRightToLeft(['parent-main' => $this->parentStyle('replace')]);
+
+        $this->assertSame([ChildThemeStyles::HANDLE], array_keys($calls));
     }
 
     public function test_runs_after_the_parent_theme(): void
@@ -146,6 +165,28 @@ class ChildThemeStylesTest extends BrainMonkeyTestCase
             $styles->addEditorStyle();
         }
         $this->addToAssertionCount(1);
+    }
+
+    /**
+     * The stylesheets enqueued on a right-to-left site, in order.
+     *
+     * @param array<string, \stdClass> $registered
+     *
+     * @return array<string, string>
+     */
+    private function enqueueRightToLeft(array $registered): array
+    {
+        $calls = [];
+        Functions\when('wp_styles')->justReturn((object) ['registered' => $registered]);
+        Functions\when('wp_enqueue_style')->alias(static function (string $handle, string $src) use (&$calls): void {
+            $calls[$handle] = $src;
+        });
+        Functions\when('wp_style_add_data')->justReturn(true);
+        Functions\when('is_rtl')->justReturn(true);
+
+        (new ChildThemeStyles())->enqueueStyle();
+
+        return $calls;
     }
 
     /** A parent theme's handle on the child's style.css, as get_stylesheet_uri() gives it. */

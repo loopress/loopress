@@ -38,18 +38,18 @@ final class ChildThemeStyles
         // without a file, for what depends on it or was added inline to it.
         $uri = get_stylesheet_uri();
         // Every registered handle: one only reached as a dependency is printed too.
+        $rtlSheets = [];
         foreach (wp_styles()->registered as $handle => $style) {
             if ($handle === self::HANDLE || $style->src !== $uri) {
                 continue;
             }
 
-            $rtl = $style->extra['rtl'] ?? false;
             $style->src = false;
-            // A handle without a file prints no RTL sheet either, so that sheet takes its place.
+            // A handle without a file prints no RTL sheet either.
+            $rtl = $style->extra['rtl'] ?? false;
             if ($rtl !== false && is_rtl()) {
+                $rtlSheets[] = $rtl;
                 unset($style->extra['rtl']);
-                $derived = is_file("{$dir}/style-rtl.css") ? str_replace('style.css', 'style-rtl.css', $uri) : false;
-                $style->src = is_string($rtl) && $rtl !== 'replace' ? $rtl : $derived;
             }
         }
 
@@ -58,6 +58,38 @@ final class ChildThemeStyles
         wp_enqueue_style(self::HANDLE, $uri, [], (string) filemtime($path));
         // With a path, WordPress inlines the stylesheet when it's small (wp_maybe_inline_styles).
         wp_style_add_data(self::HANDLE, 'path', $path);
+        $this->enqueueRtlStyles($dir, $uri, $rtlSheets, (string) filemtime($path));
+    }
+
+    /**
+     * The RTL sheets of the handles emptied above, on handles of their own: they have to follow
+     * style.css to override it. A sheet is the URL the handle gave, or else the `-rtl.css` file
+     * next to style.css, when the child has it.
+     *
+     * @param list<mixed> $rtlSheets
+     */
+    private function enqueueRtlStyles(string $dir, string $uri, array $rtlSheets, string $version): void
+    {
+        $sheets = [];
+        foreach ($rtlSheets as $rtl) {
+            if (is_string($rtl) && $rtl !== 'replace') {
+                $sheets[$rtl] = $version;
+                continue;
+            }
+
+            // get_stylesheet_uri() is filterable, so the file isn't always named style.css.
+            $derived = str_ends_with($uri, '.css') ? substr($uri, 0, -4) . '-rtl.css' : '';
+            $file = $dir . str_replace(get_stylesheet_directory_uri(), '', $derived);
+            if ($derived !== '' && is_file($file)) {
+                $sheets[$derived] = (string) filemtime($file);
+            }
+        }
+
+        $number = 0;
+        foreach ($sheets as $src => $ver) {
+            ++$number;
+            wp_enqueue_style(self::HANDLE . "-rtl-{$number}", $src, [self::HANDLE], $ver);
+        }
     }
 
     // Block themes support editor styles already, this makes the editor iframe load style.css too.
