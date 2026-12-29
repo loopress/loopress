@@ -31,6 +31,10 @@ class ApiDirectoryTest extends BrainMonkeyTestCase
         if (!defined('WP_CONTENT_DIR')) {
             define('WP_CONTENT_DIR', $this->tmpDir);
         }
+
+        // The whole suite shares WP_CONTENT_DIR and runs in random order: start without what a test of
+        // another class left there (loopress/logs/).
+        $this->rrmdir(WP_CONTENT_DIR . '/loopress');
     }
 
     protected function tearDown(): void
