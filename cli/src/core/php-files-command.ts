@@ -15,6 +15,7 @@ import {isApplicative404, isClientError} from '../adapters/wordpress/wp-client.j
 import {apiNamespaceProblem, localApiNamespace, writtenNamespace} from '../resources/api-namespace.js'
 import {phpFileProblems, type PhpFilesResource} from '../resources/php-files/spec.js'
 import {errorMessage} from '../utils/narrow.js'
+import {unreadablePhpWarnings} from '../utils/php-source.js'
 import {pluralize} from '../utils/pluralize.js'
 import {LoopressCommand} from './base.js'
 import {basenameKey} from './find-orphaned-files.js'
@@ -261,7 +262,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         },
       )
       if (this.dryRun) {
-        const warnings = this.warnAbout(files, [spec.sourceWarnings, spec.localWarnings])
+        const warnings = this.warnAbout(files, [unreadablePhpWarnings, spec.sourceWarnings, spec.localWarnings])
         return {
           changes: this.previewChanges,
           pruned: pruneList,
@@ -273,7 +274,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
       // All loaded files, not only the sent ones: an unchanged file is just as idle.
       const {pruned, pushed} = batch
-      const warnings = [...batch.warnings, ...this.warnAbout(files, [spec.localWarnings])]
+      const warnings = [...batch.warnings, ...this.warnAbout(files, [unreadablePhpWarnings, spec.localWarnings])]
       this.log(this.inSync ? `All ${spec.label} already up to date.` : `All ${spec.label} pushed.`)
       return {pruned, pushed, status: 'success', ...(warnings.length > 0 && {warnings})}
     }

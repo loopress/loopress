@@ -173,3 +173,32 @@ describe('firstTopLevelSideEffect, lexer edges', () => {
     expect(firstTopLevelSideEffect(source)).toBe(expected)
   })
 })
+
+describe('firstTopLevelSideEffect, what the site also says', () => {
+  it.each([
+    ['a call to a function named enum', 'enum(1);', 'enum'],
+    ['a call after a string with interpolated braces', `class A { function f() { return "{$a['x']}} \${b};"; } }\nfoo();`, 'foo'],
+    ['an echo tag after the class', 'class A {}\n?>\n<?= 1 ?>', 'inline HTML after ?>'],
+    ['property hooks', 'class A { public string $x { get => $this->y; set { $this->y = 1; } } }', null],
+    ['asymmetric visibility and the pipe operator', 'class A { public private(set) int $z = 1; function f() { return 1 |> strlen(...); } }', null],
+    ['an enum and a readonly class', 'enum E: int { case A = 1; }\nfinal readonly class A {}', null],
+  ])('%s', (_name, body, expected) => {
+    expect(firstTopLevelSideEffect(file(body))).toBe(expected)
+  })
+})
+
+describe('startsWithStrictTypes, a file the tokenizer cannot read', () => {
+  const unreadable = 'class A { #[B(true ? 1 : 2)] public function a() {} }'
+
+  it.each([
+    ['', true],
+    ['/** Docblock. */\n// line\n', true],
+    ['\r// head\r', true],
+    ['// c\n'.repeat(20_000), true],
+    ['/* declare(strict_types=1); */\n', false],
+    ['// declare(strict_types=1);\n', false],
+  ])('after %j is %s', (before, expected) => {
+    const declare = before.includes('declare') ? '' : 'declare(strict_types=1);\n'
+    expect(startsWithStrictTypes(`<?php\n${before}${declare}${unreadable}`)).toBe(expected)
+  })
+})

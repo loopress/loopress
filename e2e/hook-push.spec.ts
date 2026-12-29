@@ -309,6 +309,29 @@ test("warns about a hook that imports no Loopress attribute, on validate, a dry 
 	expect((await runCli(["hook", "list"])).stdout).toContain("nothing registered");
 });
 
+// The CLI's parser can be behind PHP (here a `#` comment inside an attribute): it says so, and the
+// site, which reads the file with PHP itself, decides.
+test("pushes a hook file its own parser cannot read, with a warning", async ({
+	projectDir,
+	runCli,
+}) => {
+	mkdirSync(join(projectDir, "hooks"), { recursive: true });
+	writeFileSync(
+		join(projectDir, "hooks", "ahead.php"),
+		"<?php\n\ndeclare(strict_types=1);\n\nuse Loopress\\Hooks\\Attribute\\Action;\n\nfinal class AheadHook\n{\n    #[Action('init'), # why\n    Note]\n    public function run(): void\n    {\n    }\n}\n",
+	);
+	const warning = "ahead.php could not be checked locally";
+
+	const validate = await runCli(["validate"]);
+	expect(validate.exitCode, output(validate)).toBe(0);
+	expect(unwrap(output(validate))).toContain(warning);
+
+	const push = await runCli(["hook", "push"]);
+	expect(push.exitCode, output(push)).toBe(0);
+	expect(unwrap(push.stderr)).toContain(warning);
+	expect((await runCli(["hook", "list"])).stdout).toContain("ahead");
+});
+
 // A teammate's push from a checkout this one has not merged adds a hook. Hooks mirror the
 // directory, so the next push from here would prune it: it must stop like it does for an
 // edited hook, naming it, and only --overwrite prunes it.

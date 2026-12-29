@@ -297,6 +297,15 @@ describe('hook push', () => {
       expect((await dry.cmd.run()).warnings).toEqual([idle])
     })
 
+    it('pushes a file the parser cannot read, with a warning', async () => {
+      // Valid PHP, a `#` comment inside an attribute.
+      writeFileSync(join(dir, 'hello.php'), "<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {\n    #[Other('a'), # why\n    More]\n    public function run(): void {}\n}\n")
+      const {cmd, post} = make([dir])
+
+      expect((await cmd.run()).warnings).toEqual([expect.stringContaining('hello.php could not be checked locally')])
+      expect(post).toHaveBeenCalledWith('loopress/v1/hook-files/batch', expect.objectContaining({files: [expect.objectContaining({filename: 'hello'})]}))
+    })
+
     it('still warns about an idle hook file the site already holds', async () => {
       const content = "<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello {\n    #[Action('init')]\n    public function run(): void {}\n}\n"
       writeFileSync(join(dir, 'hello.php'), content)

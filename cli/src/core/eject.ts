@@ -4,6 +4,7 @@ import {basename, join, resolve} from 'node:path'
 
 import type {LoopressLocalConfig} from '../adapters/files/loopress-config.js'
 
+import {importsIn, resolveName} from '../adapters/files/hook-warnings.js'
 import {walkFiles} from '../adapters/files/readdir-tolerant.js'
 import {resolveResourceDir, resolveRouteDir, type ResourceDirKind} from '../adapters/files/resource-dirs.js'
 import {localApiNamespace} from '../resources/api-namespace.js'
@@ -11,6 +12,7 @@ import {type LocalBlock, readLocalBlocks} from '../resources/block/format.js'
 import {COMPOSER_JSON} from '../resources/dependencies/composer.js'
 import {readLocalPages} from '../resources/page/format.js'
 import {errorMessage} from '../utils/narrow.js'
+import {parsePhp, type PhpAttribute, type PhpAttributeGroup, type PhpClassMember, type PhpStatement, type PhpToken, phpTokens} from '../utils/php-source.js'
 import {pluralize} from '../utils/pluralize.js'
 import {
   CPT_SPEC,
@@ -309,8 +311,14 @@ async function readLib(ctx: Context): Promise<EjectFile[]> {
   const path = join(ctx.root, 'lib')
   const names = (await walkFiles(path)).filter((file) => file !== 'index.php' && file.endsWith('.php') && isVisible(file))
   return Promise.all(
-    names.toSorted((a, b) => a.localeCompare(b)).map(async (file) => ({content: withAbspathGuard(await readFile(join(path, file), 'utf8')), path: file})),
+    names.toSorted((a, b) => a.localeCompare(b)).map(async (file) => ({content: guardLibFile(await readFile(join(path, file), 'utf8')), path: file})),
   )
+}
+
+// A layout the guard would break is written as it is: a file of lib/ is not refused for that.
+function guardLibFile(content: string): string {
+  const guarded = withAbspathGuard(content)
+  return guarded.includes("defined('ABSPATH')") && !hasAbspathCheck(content) && !isGuardPlaced(guarded) ? content : guarded
 }
 
 function libSection(): string {
@@ -369,16 +377,13 @@ async function readApi(ctx: Context): Promise<EjectedRoute[]> {
   for (const {file, raw} of await readSorted(path, names)) {
     try {
       const content = raw()
-      const lines = content.split('\n').map((line) => line.trim())
-      const classes = lines.map((line) => CLASS_LINE.exec(line)?.[1]).filter((name) => name !== undefined)
-      if (classes.length !== 1) throw new Error(`expected exactly one class declaration, found ${classes.length}`)
-      const namespace = lines.map((line) => NAMESPACE_LINE.exec(line)?.[1]).find((name) => name !== undefined)
+      const {className} = readClass(content)
       const slug = file.slice(0, -'.php'.length)
       const route = routeFor(slug)
       const other = seen.get(route)
       if (other !== undefined) throw new Error(`same route as api/${other}`)
       seen.set(route, file)
-      routes.push({className: namespace === undefined ? `\\${classes[0]}` : `\\${namespace}\\${classes[0]}`, content: withAbspathGuard(content), file, route})
+      routes.push({className, content: guardClassFile(content), file, route})
     } catch (error) {
       ctx.unsupported.push(`api/${file}: ${errorMessage(error)}`)
     }
@@ -564,105 +569,187 @@ async function readHooks(ctx: Context): Promise<EjectedHook[]> {
   return hooks
 }
 
-const ATTRIBUTE_LINE = /^#\[(?:\\?Loopress\\Hooks\\Attribute\\)?(Action|Cron|Filter)\((.*)\)\]$/u
-const METHOD_LINE = /^((?:(?:final|private|protected|public|static) )*)function &?(\w+)/u
 const KINDS = new Map<string, HookBinding['kind']>([
-  ['Action', 'action'],
-  ['Cron', 'cron'],
-  ['Filter', 'filter'],
+  ['action', 'action'],
+  ['cron', 'cron'],
+  ['filter', 'filter'],
 ])
-const CLASS_LINE = /^(?:(?:abstract|final|readonly) )*class (\w+)/u
-const NAMESPACE_LINE = /^namespace ([\w\\]+)\s*[;{]/u
+
+type Cut = [start: number, end: number]
+
+type Kinds = Map<PhpAttribute, HookBinding['kind']>
+
+// The hook attributes on these methods. A bare name without its `use` line counts too, but not
+// `\Action` or an alias of it: that names a global class, which HookLoader does not bind.
+// `scope`: the source of the class's namespace, whose `use` lines are the only ones that count.
+function hookAttributes(methods: PhpClassMember[], scope: string): Kinds {
+  const imports = importsIn(phpTokens(scope) ?? [])
+  const kinds: Kinds = new Map()
+  for (const attribute of methods.flatMap((method) => method.attrGroups.flatMap((group) => group.attrs))) {
+    const name = resolveName(attribute.name, imports).toLowerCase()
+    const unimported = !attribute.name.includes('\\') && !imports.has(attribute.name.toLowerCase())
+    if (!unimported && !name.startsWith('loopress\\')) continue
+    const kind = KINDS.get(name.replace('loopress\\hooks\\attribute\\', ''))
+    if (kind) kinds.set(attribute, kind)
+  }
+
+  return kinds
+}
+
+// The one class of a file, with its full name, and the statements around it.
+function readClass(raw: string): {className: string; methods: PhpClassMember[]; scope: string; statements: PhpStatement[]} {
+  const statements = parsePhp(raw).flatMap((node) => (node.kind === 'namespace' ? [node, ...node.children] : [node]))
+  const classes = statements.filter((node) => node.kind === 'class')
+  const [found] = classes
+  if (!found || classes.length !== 1) throw new Error(`expected exactly one class declaration, found ${classes.length}`)
+  const namespace = statements.find((node) => node.kind === 'namespace' && node.children.includes(found))
+  const prefix = namespace?.kind === 'namespace' && typeof namespace.name === 'string' ? `\\${namespace.name}` : ''
+  const scope = namespace ? `<?php ${raw.slice(namespace.loc.start.offset, namespace.loc.end.offset)}` : raw
+  return {className: `${prefix}\\${found.name.name}`, methods: found.body.filter((member) => member.kind === 'method'), scope, statements}
+}
 
 // One hook file: its class, its #[Action]/#[Filter]/#[Cron] methods (what HookLoader binds), and
 // the file as written minus the Loopress `use` lines and attributes, which no longer resolve.
-// Line based: each attribute on its own line, the way the docs and `lps hook pull` write them.
 export function ejectHookFile(slug: string, raw: string): EjectedHook {
-  const kept: string[] = []
-  let pending: Array<{args: string; kind: HookBinding['kind']}> = []
-  const bindings: HookBinding[] = []
+  const {className, methods, scope, statements} = readClass(raw)
+  const kinds = hookAttributes(methods, scope)
+  const bindings = methods.flatMap((method) => bindMethod(method, kinds, raw, slug))
+  if (bindings.length === 0) throw new Error('no public #[Action], #[Filter], or #[Cron] method found')
 
-  for (const line of raw.split('\n')) {
-    const trimmed = line.trim()
-    const attribute = ATTRIBUTE_LINE.exec(trimmed)
-    const kind = KINDS.get(String(attribute?.[1]))
-    const args = String(attribute?.[2])
-    if (kind) {
-      pending.push({args, kind})
-    } else if (!/^use \\?Loopress\\/u.test(trimmed)) {
-      kept.push(line)
-      const method = METHOD_LINE.exec(trimmed)
-      if (method) {
-        bindings.push(...bindMethod(pending, String(method[1]), String(method[2]), slug))
-        pending = []
-      }
-    }
+  const uses = statements.filter((node) => node.kind === 'usegroup' && node.items.every((item) => /^\\?Loopress\\/u.test(node.name === null ? item.name : `${node.name}\\`)))
+  const cuts = [
+    ...uses.map(({loc}): Cut => [loc.start.offset, loc.end.offset + (/^\s*;/u.exec(raw.slice(loc.end.offset))?.[0].length ?? 0)]),
+    ...methods.flatMap((method) => method.attrGroups.flatMap((group) => attributeCuts(group, kinds))),
+  ]
+  const content = cutOut(raw, cuts)
+  if (/\bLoopress\\/u.test(content)) throw new Error('uses Loopress classes other than the hook attributes')
+  return {bindings, className, content: guardClassFile(content), slug}
+}
+
+// The whole `#[...]` when it only holds hook attributes, else each of them with one of its commas.
+function attributeCuts({attrs, loc}: PhpAttributeGroup, kinds: Kinds): Cut[] {
+  const lastKept = attrs.findLastIndex((attribute) => !kinds.has(attribute))
+  if (lastKept === -1) return [[loc.start.offset, loc.end.offset]]
+  const cuts = attrs.slice(0, lastKept).flatMap((attribute, index): Cut[] => {
+    const next = attrs[index + 1]
+    return next && kinds.has(attribute) ? [[attribute.loc.start.offset, next.loc.start.offset]] : []
+  })
+  const kept = attrs[lastKept]
+  const last = attrs.at(-1)
+  return kept && last && kept !== last ? [...cuts, [kept.loc.end.offset, last.loc.end.offset]] : cuts
+}
+
+// The source without these ranges, nor the lines they leave blank.
+function cutOut(raw: string, cuts: Cut[]): string {
+  let content = raw
+  for (const [start, end] of cuts.toSorted((a, b) => b[0] - a[0])) {
+    const before = content.slice(0, start)
+    const after = content.slice(end)
+    const lineStart = before.search(/(?<=^|\n)[ \t]*$/u)
+    const restOfLine = /^[ \t]*(?:\r?\n)?/u.exec(after)?.[0] ?? ''
+    const wholeLine = lineStart !== -1 && restOfLine.endsWith('\n')
+    // Not alone on its line: only the spaces up to the code that follows go with it.
+    content = wholeLine ? before.slice(0, lineStart) + after.slice(restOfLine.length) : before + after.replace(/^[ \t]+(?=\S)/u, '')
   }
 
-  const content = kept.join('\n')
-  const classes = kept.map((line) => CLASS_LINE.exec(line.trim())?.[1]).filter((name) => name !== undefined)
-  if (classes.length !== 1) throw new Error(`expected exactly one class declaration, found ${classes.length}`)
-  if (bindings.length === 0) throw new Error('no public #[Action], #[Filter], or #[Cron] method found, each attribute on its own line')
-  if (/#\[\s*(?:Action|Cron|Filter)\b/u.test(content)) throw new Error('put each #[Action], #[Filter] and #[Cron] attribute on its own line')
-  if (/\bLoopress\\/u.test(content)) throw new Error('uses Loopress classes other than the hook attributes')
-
-  const namespace = kept.map((line) => NAMESPACE_LINE.exec(line.trim())?.[1]).find((name) => name !== undefined)
-  const className = namespace === undefined ? `\\${classes[0]}` : `\\${namespace}\\${classes[0]}`
-  return {bindings, className, content: withAbspathGuard(content), slug}
+  return content
 }
 
 // HookLoader binds public methods only, and the first attribute of each kind per method.
-function bindMethod(pending: Array<{args: string; kind: HookBinding['kind']}>, modifiers: string, method: string, slug: string): HookBinding[] {
-  if (/\b(?:private|protected)\b/u.test(modifiers)) return []
-  const first = pending.filter(({kind}, index) => pending.findIndex((other) => other.kind === kind) === index)
-  return first.map(({args, kind}) => toBinding(kind, method, parseAttributeArgs(args), slug))
+function bindMethod(method: PhpClassMember, kinds: Kinds, raw: string, slug: string): HookBinding[] {
+  if (method.visibility === 'private' || method.visibility === 'protected') return []
+  const first = new Map<HookBinding['kind'], PhpAttribute>()
+  for (const attribute of method.attrGroups.flatMap((group) => group.attrs)) {
+    const kind = kinds.get(attribute)
+    if (kind && !first.has(kind)) first.set(kind, attribute)
+  }
+
+  return [...first].map(([kind, {args}]) => {
+    const sources = args.map(({loc}) => raw.slice(loc.start.offset, loc.end.offset))
+    return toBinding(kind, method.name.name, sources.map((source) => parseAttributeArg(source)), slug)
+  })
+}
+
+// A `defined('ABSPATH')` call the file runs when it is loaded: the same text in a comment, a string
+// or a method guards nothing.
+function hasAbspathCheck(content: string): boolean {
+  const tokens = topLevelTokens(phpTokens(content) ?? [])
+  return tokens.some(
+    (token, index) => /^\\?defined$/iu.test(token.text) && tokens[index + 1]?.text === '(' && /^(['"])ABSPATH\1$/u.test(tokens[index + 2]?.text ?? ''),
+  )
+}
+
+// The tokens outside every brace but a namespace's.
+function topLevelTokens(tokens: PhpToken[]): PhpToken[] {
+  const braces: boolean[] = [] // open ones, true for a namespace's own
+  let namespace = false
+  return tokens.filter((token) => {
+    if (token.type === '}') braces.pop()
+    const isTop = braces.every(Boolean)
+    if (['T_CURLY_OPEN', 'T_DOLLAR_OPEN_CURLY_BRACES', '{'].includes(token.type)) {
+      braces.push(namespace)
+      namespace = false
+    } else if (token.type === 'T_NAMESPACE') namespace = true
+    else if (token.type === ';') namespace = false
+    return isTop
+  })
 }
 
 // What `lps hook push` adds on the site: the file is never run when requested over HTTP.
 function withAbspathGuard(content: string): string {
   const lines = content.replaceAll(/\n{3,}/gu, '\n\n').split('\n')
-  if (lines.some((line) => line.includes("defined('ABSPATH')"))) return lines.join('\n')
+  if (hasAbspathCheck(content)) return lines.join('\n')
   // After the namespace, PHP's first statement, else after the declare, else after the opening tag.
-  const after = ['namespace ', 'declare(', '<?php'].map((start) => lines.findIndex((line) => line.trimStart().startsWith(start)))
-  const at = after.find((index) => index !== -1)
-  if (at === undefined) return lines.join('\n')
+  const after = [/^namespace /u, /^declare\s*\(/u, /^<\?php/u].map((start) => lines.findIndex((line) => start.test(line.trimStart())))
+  const start = after.find((index) => index !== -1)
+  if (start === undefined) return lines.join('\n')
+  // A declare or a namespace written on several lines ends further down.
+  const end = (lines[start]?.trimStart() ?? '').startsWith('<?php') ? start : lines.findIndex((line, index) => index >= start && /[;{]/u.test(line))
+  const at = end === -1 ? start : end
   const spacer = lines[at + 1]?.trim() === '' ? [] : ['']
   lines.splice(at + 1, 0, '', "defined('ABSPATH') || exit;", ...spacer)
   return lines.join('\n')
 }
 
+// Whether the guard is a statement of its own, inside the namespace when there is one.
+function isGuardPlaced(guarded: string): boolean {
+  let top: PhpStatement[]
+  try {
+    top = parsePhp(guarded)
+  } catch {
+    return false
+  }
+
+  const namespaces = top.filter((node) => node.kind === 'namespace')
+  const statements = namespaces.length > 0 ? namespaces.flatMap((node) => node.children) : top
+  const guard = statements.find(({loc}) => guarded.startsWith("defined('ABSPATH')", loc.start.offset))
+  // PHP refuses a `declare(strict_types=1)` that is no longer the first statement.
+  const isStrictTypes = (node: PhpStatement): boolean => node.kind === 'declare' && node.directives.some(({key}) => key.name.toLowerCase() === 'strict_types')
+  return guard !== undefined && top.every((node) => !isStrictTypes(node) || node.loc.start.offset < guard.loc.start.offset)
+}
+
+// The guard goes after a line, which some layouts (a whole class on the `namespace` line) do not
+// allow: such a file is refused, rather than written broken.
+function guardClassFile(content: string): string {
+  const guarded = withAbspathGuard(content)
+  if (hasAbspathCheck(content)) return guarded
+  if (!isGuardPlaced(guarded)) {
+    throw new Error('cannot add the ABSPATH guard: put the namespace and the class on lines of their own')
+  }
+
+  return guarded
+}
+
 const ARG_NAMES = {action: ['hook', 'priority', 'acceptedArgs', 'onError'], cron: ['recurrence', 'hook'], filter: ['hook', 'priority', 'acceptedArgs', 'onError']}
 const ARG = /^(?:(\w+)\s*:\s*)?('[^'\\]*'|"[^"$\\]*"|-?\d+)$/u
 
-// Splits on the commas outside quotes: attribute arguments here are plain strings and integers.
-function splitArgs(source: string): string[] {
-  const parts: string[] = []
-  let current = ''
-  let quote = ''
-  for (const char of source) {
-    if (quote === '' && char === ',') {
-      parts.push(current)
-      current = ''
-      continue
-    }
-
-    if (quote === '' && (char === "'" || char === '"')) quote = char
-    else if (char === quote) quote = ''
-    current += char
-  }
-
-  if (current.trim() !== '') parts.push(current)
-  return parts
-}
-
-function parseAttributeArgs(source: string): Array<{name?: string; value: number | string}> {
-  return splitArgs(source).map((part) => {
-    const arg = ARG.exec(part.trim())
-    const literal = arg?.[2]
-    if (!literal) throw new Error(`attribute argument "${part.trim()}" is not a plain string or integer`)
-    const value = /^-?\d/u.test(literal) ? Number(literal) : literal.slice(1, -1)
-    return arg[1] ? {name: arg[1], value} : {value}
-  })
+// The argument as written: a plain string or integer, named or not.
+function parseAttributeArg(source: string): {name?: string; value: number | string} {
+  const arg = ARG.exec(source)
+  const literal = arg?.[2]
+  if (!literal) throw new Error(`attribute argument "${source}" is not a plain string or integer`)
+  const value = /^-?\d/u.test(literal) ? Number(literal) : literal.slice(1, -1)
+  return arg[1] ? {name: arg[1], value} : {value}
 }
 
 // onError: 'throw' binds the callback as is. 'catch' is the default.
@@ -679,7 +766,7 @@ function attributeOf(kind: HookBinding['kind']): string {
   return kind.charAt(0).toUpperCase() + kind.slice(1)
 }
 
-function toBinding(kind: HookBinding['kind'], method: string, args: ReturnType<typeof parseAttributeArgs>, slug: string): HookBinding {
+function toBinding(kind: HookBinding['kind'], method: string, args: Array<ReturnType<typeof parseAttributeArg>>, slug: string): HookBinding {
   const names = ARG_NAMES[kind]
   const values: Record<string, number | string> = {}
   for (const [index, arg] of args.entries()) {

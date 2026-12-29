@@ -1,13 +1,28 @@
+import {type PhpToken, phpTokens} from './php-source.js'
+
 // Port of the plugin's ClassScanner::firstTopLevelSideEffect(): the first statement at the top
 // level (brace depth 0) that would run when the file is loaded, or null when the file only
 // declares things. The server rejects such a file at push ("code outside the class"); checking
 // it here lets `lps validate` catch it first, a hand-written ABSPATH guard included (the plugin
-// adds its own). PHP has no tokenizer in Node, so this is a minimal lexer: it only needs to skip
-// comments, strings and heredocs correctly, and to see keywords, braces and ';'.
-const ALLOWED = new Set(['abstract', 'class', 'const', 'declare', 'enum', 'final', 'interface', 'namespace', 'readonly', 'trait', 'use'])
+// adds its own). A file whose tokens cannot be read passes both checks: the site decides.
+const ALLOWED = new Set([
+  'T_ABSTRACT',
+  'T_CLASS',
+  'T_CONST',
+  'T_DECLARE',
+  'T_ENUM',
+  'T_FINAL',
+  'T_INTERFACE',
+  'T_NAMESPACE',
+  'T_READ_ONLY',
+  'T_TRAIT',
+  'T_USE',
+])
+const STRING_START = new Set(['"', 'T_CONSTANT_ENCAPSED_STRING', 'T_START_HEREDOC'])
 const OPEN_TAG = /<\?php\b/iu
-
-type Token = {text: string; type: 'attribute' | 'html' | 'punct' | 'string' | 'word'}
+// One run of whitespace or one comment, for the files that have no tokens.
+const SKIPPED = [/^\s+/u, /^(?:\/\/|#(?!\[))[^\r\n]*[\r\n]/u, /^\/\*(?:[^*]|\*(?!\/))*\*\//u]
+const STRICT_TYPES = /^declare\s*\(\s*strict_types\s*=\s*1\s*\)\s*;/iu
 
 // `depth`: open class/function bodies (the code in them runs only when called). A bracketed
 // namespace's braces don't count, the statements in `namespace App { ... }` are top level too,
@@ -20,7 +35,7 @@ export function firstTopLevelSideEffect(content: string): null | string {
   if (content.search(OPEN_TAG) !== 0) return 'inline HTML before <?php'
 
   const state: State = {atStart: true, attribute: 0, braces: [], declareHeader: false, depth: 0, namespaceHeader: false}
-  for (const token of lex(content.slice(5))) {
+  for (const token of phpTokens(content) ?? []) {
     const found = step(state, token)
     if (found !== null) return found
   }
@@ -32,25 +47,35 @@ export function firstTopLevelSideEffect(content: string): null | string {
 // else). A count of the text alone would also accept one that only sits in a comment.
 export function startsWithStrictTypes(content: string): boolean {
   if (content.search(OPEN_TAG) !== 0) return false
-  const texts: string[] = []
-  for (const token of lex(content.slice(5))) {
-    texts.push(token.text.toLowerCase())
-    if (texts.length === 7) break
-  }
+  const tokens = phpTokens(content)
+  if (tokens === undefined) return STRICT_TYPES.test(afterComments(content.slice('<?php'.length)))
+  // The first token is the opening tag.
+  return tokens.slice(1, 8).map((token) => token.text.toLowerCase()).join('') === 'declare(strict_types=1);'
+}
 
-  return texts.join('') === 'declare(strict_types=1);'
+function skippedLength(code: string): number {
+  return SKIPPED.map((pattern) => pattern.exec(code)?.[0].length ?? 0).find((length) => length > 0) ?? 0
+}
+
+function afterComments(code: string): string {
+  let rest = code
+  for (let length = skippedLength(rest); length > 0; length = skippedLength(rest)) rest = rest.slice(length)
+  return rest
 }
 
 // Advances the brace depth and "a statement starts here" flag past one token; returns the token
 // when it starts a top-level statement that isn't a declaration.
-function step(state: State, token: Token): null | string {
-  if (token.type === 'html') return inlineHtml(state, token)
-  if (state.attribute > 0 || token.type === 'attribute') return skipAttribute(state, token)
+function step(state: State, token: PhpToken): null | string {
+  // A template inside a class or function body (`?> <p>...</p> <?php`) only runs when it is called.
+  if (token.type === 'T_INLINE_HTML' || token.type === 'T_OPEN_TAG_WITH_ECHO') return state.depth > 0 ? null : 'inline HTML after ?>'
+  if (state.attribute > 0 || token.type === 'T_ATTRIBUTE') return skipAttribute(state, token)
   if (opensDeclareBlock(state, token)) return 'declare block'
 
   const statementStart = state.depth === 0 && state.atStart
-  switch (token.text) {
-    case ';': {
+  switch (token.type) {
+    case ';':
+    case 'T_CLOSE_TAG':
+    case 'T_OPEN_TAG': {
       if (state.depth === 0) {
         state.atStart = true
         state.declareHeader = false
@@ -60,6 +85,9 @@ function step(state: State, token: Token): null | string {
       return null
     }
 
+    // The first two open a `{$x}` or `${x}` in a string, which a plain '}' closes.
+    case 'T_CURLY_OPEN':
+    case 'T_DOLLAR_OPEN_CURLY_BRACES':
     case '{': {
       return openBrace(state, statementStart)
     }
@@ -72,32 +100,30 @@ function step(state: State, token: Token): null | string {
 
     default: {
       if (!statementStart) return null
-      state.atStart = false
-      state.namespaceHeader = token.text.toLowerCase() === 'namespace'
-      state.declareHeader = token.text.toLowerCase() === 'declare'
-      return isDeclaration(token) ? null : token.text
+      return startStatement(state, token)
     }
   }
 }
 
+function startStatement(state: State, token: PhpToken): null | string {
+  state.atStart = false
+  state.namespaceHeader = token.type === 'T_NAMESPACE'
+  state.declareHeader = token.type === 'T_DECLARE'
+  if (ALLOWED.has(token.type)) return null
+  return STRING_START.has(token.type) ? 'a string' : token.text
+}
+
 // `declare(ticks=1) { ... }` and `declare(ticks=1): ... enddeclare;` run their body at load time.
-function opensDeclareBlock(state: State, token: Token): boolean {
-  return state.declareHeader && (token.text === '{' || token.text === ':')
+function opensDeclareBlock(state: State, token: PhpToken): boolean {
+  return state.declareHeader && (token.type === '{' || token.type === ':')
 }
 
 // An attribute (`#[Attr(...)]`) only decorates what follows it, so the statement still starts
 // after its closing `]`: `#[Attr] foo();` must report `foo`.
-function skipAttribute(state: State, token: Token): null {
-  if (token.type === 'attribute' || token.text === '[') state.attribute += 1
-  else if (token.text === ']') state.attribute -= 1
+function skipAttribute(state: State, token: PhpToken): null {
+  if (token.type === 'T_ATTRIBUTE' || token.type === '[') state.attribute += 1
+  else if (token.type === ']') state.attribute -= 1
   return null
-}
-
-// A template inside a class or function body (`?> <p>...</p> <?php`) only runs when it is called.
-function inlineHtml(state: State, token: Token): null | string {
-  if (state.depth > 0) return null
-  state.atStart = true
-  return token.text === '' ? null : 'inline HTML after ?>'
 }
 
 function openBrace(state: State, statementStart: boolean): null | string {
@@ -113,71 +139,4 @@ function openBrace(state: State, statementStart: boolean): null | string {
   state.braces.push(false)
   state.depth += 1
   return null
-}
-
-function isDeclaration(token: Token): boolean {
-  return token.type === 'word' && ALLOWED.has(token.text.toLowerCase())
-}
-
-function* lex(source: string): Generator<Token> {
-  let i = skipTrivia(source, 0)
-  while (i < source.length) {
-    const [token, end] = readToken(source, i)
-    yield token
-    i = skipTrivia(source, end)
-  }
-}
-
-// Skips whitespace and comments (`#[` is an attribute, not a comment).
-function skipTrivia(source: string, start: number): number {
-  let i = start
-  for (;;) {
-    if (/\s/u.test(source[i] ?? '')) {
-      i += 1
-    } else if (source.startsWith('//', i) || (source[i] === '#' && source[i + 1] !== '[')) {
-      // A line comment also ends at a closing tag, PHP outputs what follows it.
-      const end = source.slice(i).search(/\n|\?>/u)
-      i = end === -1 ? source.length : i + end
-    } else if (source.startsWith('/*', i)) {
-      const end = source.indexOf('*/', i + 2)
-      i = end === -1 ? source.length : end + 2
-    } else {
-      return i
-    }
-  }
-}
-
-function readToken(source: string, i: number): [Token, number] {
-  if (source.startsWith('?>', i)) {
-    // Closing tag: everything up to the next <?php is output, but for one newline PHP eats.
-    const next = source.slice(i + 2).search(OPEN_TAG)
-    const html = next === -1 ? source.slice(i + 2) : source.slice(i + 2, i + 2 + next)
-    return [{text: html.replace(/^\r?\n/u, ''), type: 'html'}, next === -1 ? source.length : i + 2 + next + 5]
-  }
-
-  if (source.startsWith('#[', i)) return [{text: '#[', type: 'attribute'}, i + 2]
-  if (source.startsWith('<<<', i) || `'"\``.includes(source.charAt(i))) {
-    return [{text: source[i] === '`' ? '`' : 'a string', type: 'string'}, skipString(source, i)]
-  }
-
-  const word = /^[\w$\\]+/u.exec(source.slice(i))
-  if (word) return [{text: word[0], type: 'word'}, i + word[0].length]
-  return [{text: source.charAt(i), type: 'punct'}, i + 1]
-}
-
-// Index right after the string (quoted, backtick, heredoc or nowdoc) starting at `i`.
-function skipString(source: string, i: number): number {
-  if (source[i] === '<') {
-    const head = /^<<<[ \t]*(["']?)(\w+)\1\r?\n/u.exec(source.slice(i))
-    if (!head) return i + 3
-    // PHP 7.3+: the closing identifier may be indented and followed by anything but a word char.
-    const bodyStart = i + head[0].length - 1
-    const close = new RegExp(String.raw`\n[ \t]*${head[2]}\b`, 'u').exec(source.slice(bodyStart))
-    return close ? bodyStart + close.index + close[0].length : source.length
-  }
-
-  const quote = source[i]
-  let j = i + 1
-  while (j < source.length && source[j] !== quote) j += source[j] === '\\' ? 2 : 1
-  return j + 1
 }

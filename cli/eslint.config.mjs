@@ -125,9 +125,9 @@ export default defineConfig([
   // Reviewed exceptions. No eslint-disable comment in the code: a rule that does not fit some
   // code is turned off here, for the fewest files, saying why.
   {
-    // The one unchecked cast of a REST response body, and tty-table's CJS-flavored typings:
-    // each isolated in its own file.
-    files: ['src/utils/json-contract.ts', 'src/render/tty-table.ts'],
+    // The one unchecked cast of a REST response body, tty-table's CJS-flavored typings, and the
+    // lazily required php-parser: each isolated in its own file.
+    files: ['src/utils/json-contract.ts', 'src/utils/php-source.ts', 'src/render/tty-table.ts'],
     rules: {'@typescript-eslint/no-unnecessary-type-parameters': 'off', '@typescript-eslint/no-unsafe-type-assertion': 'off'},
   },
   {

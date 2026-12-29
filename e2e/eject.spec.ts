@@ -87,7 +87,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
     `hooks/${hookFile}.php`,
     `<?php\ndeclare(strict_types=1);\n\nuse Loopress\\Hooks\\Attribute\\Action;\nuse Loopress\\Hooks\\Attribute\\Filter;\n\nfinal class ${className}\n{\n` +
       `    #[Action('init')]\n    public function shortcode(): void\n    {\n        add_shortcode('${type}_hello', static fn (): string => '<b>hello from a hook</b>');\n    }\n\n` +
-      `    #[Filter('body_class', priority: 20)]\n    public function bodyClass(array $classes): array\n    {\n        $classes[] = '${type}-body';\n        return $classes;\n    }\n}\n`,
+      `    #[\n        Note(['reason' => 'none']), // grouped, on several lines\n        Filter('body_class', priority: 20),\n    ]\n    public function bodyClass(array $classes): array\n    {\n        $classes[] = '${type}-body';\n        return $classes;\n    }\n}\n`,
   )
   write(
     projectDir,

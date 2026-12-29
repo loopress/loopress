@@ -62,8 +62,8 @@ describe('ejectHookFile, attribute arguments', () => {
     expect(ejectHookFile('shop', raw).bindings.map(({method}) => method)).toEqual(['a'])
   })
 
-  it.each(["#[Action('wp')] public function late(): void {}", "#[  Filter('the_title')]\npublic function late(): void {}"])('refuses an attribute it cannot read, next to one it can: %s', (line) => {
-    expect(() => bindingsOf(`${line}\n#[Action('init')]`)).toThrow('put each #[Action], #[Filter] and #[Cron] attribute on its own line')
+  it.each(["#[Action('wp')] public function late(): void {}", "#[  Filter('the_title')]\npublic function late(): void {}"])('reads an attribute that is not written the usual way: %s', (line) => {
+    expect(bindingsOf(`${line}\n#[Action('init')]`).map(({method}) => method)).toEqual(['late', 'run'])
   })
 
   it('refuses a file that names a Loopress class anywhere else, a comment included', () => {
@@ -78,7 +78,72 @@ describe('ejectHookFile, attribute arguments', () => {
   })
 })
 
+describe('ejectHookFile, attributes anywhere in the source', () => {
+  // The class body once ejected, with the bindings as `kind hook method`.
+  const eject = (body: string, uses = ''): {bindings: string[]; body: string} => {
+    const {bindings, content} = ejectHookFile('shop', `<?php\n${uses}class Shop {\n${body}\n}\n`)
+    return {
+      bindings: bindings.map(({hook: name, kind, method}) => `${kind} ${name} ${method}`),
+      body: content.slice(content.indexOf('class Shop {\n') + 'class Shop {\n'.length, content.lastIndexOf('\n}')),
+    }
+  }
+
+  it.each([
+    ['a group of hook attributes', "  #[Action('init'), Filter('the_title')]\n  public function a() {}", ['action init a', 'filter the_title a'], '  public function a() {}'],
+    ['an attribute on several lines', "  #[\n    Action( // when\n      'init',\n      priority: 5,\n    ),\n  ]\n  public function a() {}", ['action init a'], '  public function a() {}'],
+    ['two groups on one line', "  #[Action('init')] #[Cron('daily', 'x')]\n  public function a() {}", ['action init a', 'cron x a'], '  public function a() {}'],
+    ['an attribute on the line of its method', "  #[Action('init')] public function a() {}", ['action init a'], '  public function a() {}'],
+    ['a hook attribute before another one', "  #[Action('init'), Other(['x'])]\n  public function a() {}", ['action init a'], "  #[Other(['x'])]\n  public function a() {}"],
+    ['a hook attribute after another one', "  #[Other(['x']), Action('init')]\n  public function a() {}", ['action init a'], "  #[Other(['x'])]\n  public function a() {}"],
+    ['hook attributes around another one', "  #[Action('init'), Other, Filter('x'), Cron('daily', 'y')]\n  public function a() {}", ['action init a', 'filter x a', 'cron y a'], '  #[Other]\n  public function a() {}'],
+    ['a protected method', "  #[Action('init')]\n  public function a() {}\n  #[Action('wp')] protected function b() {}", ['action init a'], '  public function a() {}\n  protected function b() {}'],
+    ['Windows line endings', "  #[Action('init')]\r\n  public function a() {}\r", ['action init a'], '  public function a() {}\r'],
+  ])('reads and removes %s', (_what, body, bindings, left) => {
+    expect(eject(body)).toEqual({bindings, body: left})
+  })
+
+  it('keeps comments, spacing and strings as written', () => {
+    const method = `  /** Doc é 😀 */\n%s  public  function a( $x,$y ) { return "#[Action('no')]"; } // end`
+
+    expect(eject(method.replace('%s', "  #[Action('init')] // why\n")).body).toBe(method.replace('%s', '  // why\n'))
+    expect(eject(method.replace('%s', "  #[Action('init')]\n")).body).toBe(method.replace('%s', ''))
+  })
+
+  it('follows the names the file imports', () => {
+    const uses = String.raw`use Loopress\Hooks\Attribute\Filter as F;use Loopress\Hooks\Attribute as On; use Acme\Action;` + '\n'
+
+    expect(eject(`#[F('the_title')]\n#[On\\Cron('daily', 'x')]\n#[Action('init')]\npublic function a() {}`, uses)).toEqual({
+      bindings: ['filter the_title a', 'cron x a'],
+      body: "#[Action('init')]\npublic function a() {}",
+    })
+  })
+
+  it('refuses an argument that is computed', () => {
+    expect(() => eject("#[Action('a' . 'b')]\npublic function a() {}")).toThrow(`attribute argument "'a' . 'b'" is not a plain string or integer`)
+  })
+})
+
+describe('ejectHookFile, a file with several namespaces', () => {
+  it("only follows the imports of the class's own", () => {
+    const raw =
+      '<?php\nnamespace Site;\nuse Loopress\\Hooks\\Attribute\\Action;\nclass Shop {\n' +
+      "#[Action('init')]\npublic function run(): void {}\n}\nnamespace Other;\nuse Vendor\\Action;\n"
+
+    expect(ejectHookFile('shop', raw).bindings).toMatchObject([{hook: 'init', method: 'run'}])
+  })
+})
+
 describe('ejectHookFile, the ABSPATH guard', () => {
+  it('is added when only a method checks the constant', () => {
+    const raw = "<?php\nclass Shop {\n#[Action('init')]\npublic function run(): void { if (!defined('ABSPATH')) { exit; } }\n}\n"
+    expect(ejectHookFile('shop', raw).content).toContain("<?php\n\ndefined('ABSPATH') || exit;\n")
+  })
+
+  it('goes before a declare(ticks=1) that follows the class', () => {
+    const raw = "<?php\ndeclare(strict_types=1);\nclass Shop {\n#[Action('init')]\npublic function run(): void {}\n}\ndeclare(ticks=1);\n"
+    expect(ejectHookFile('shop', raw).content).toContain("declare(strict_types=1);\n\ndefined('ABSPATH') || exit;\n")
+  })
+
   const attribute = "#[Action('init')]"
   const guard = "defined('ABSPATH') || exit;"
   const start = (before: string, length: number): string[] => ejectHookFile('shop', hook(attribute, before)).content.split('\n').slice(0, length)
@@ -92,8 +157,38 @@ describe('ejectHookFile, the ABSPATH guard', () => {
     expect(start(before, lines.length)).toEqual(lines)
   })
 
+  it('goes after a declare written with a space', () => {
+    expect(start('declare (strict_types=1);\n', 4)).toEqual(['<?php', 'declare (strict_types=1);', '', guard])
+  })
+
+  it('refuses a declare it would be inserted before', () => {
+    expect(() => ejectHookFile('shop', hook(attribute, 'declare\n(strict_types=1);\n'))).toThrow('cannot add the ABSPATH guard')
+  })
+
+  it.each([`// ${guard}\n`, `const NOTE = "defined('ABSPATH')";\n`])('is added when the check is only text: %s', (before) => {
+    expect(ejectHookFile('shop', hook(attribute, before)).content.split('\n', 3)[2]).toBe(guard)
+  })
+
   it('is not added twice', () => {
     expect(start(`if (!defined('ABSPATH')) exit;\n`, 3)).toEqual(['<?php', "if (!defined('ABSPATH')) exit;", 'class Shop {'])
+  })
+})
+
+describe('ejectHookFile, what it refuses to convert', () => {
+  it.each(['Action', 'Filter', 'Cron'])('leaves an alias of a global %s alone', (name) => {
+    const raw = `<?php\nnamespace Acme;\nuse \\${name} as Other;\nclass Shop {\n#[Other('init')]\npublic function run(): void {}\n}\n`
+    expect(() => ejectHookFile('shop', raw)).toThrow('no public #[Action]')
+  })
+
+  it('leaves a global attribute alone: HookLoader does not bind it', () => {
+    expect(() => bindingsOf(String.raw`#[\Action('init')]`)).toThrow('no public #[Action], #[Filter], or #[Cron] method found')
+  })
+
+  it.each([
+    "<?php\nnamespace A { class Shop { #[Action('init')]\npublic function run(): void {} } }\n",
+    "<?php\nnamespace A; class Shop {\n#[Action('init')]\npublic function run(): void {}\n}\n",
+  ])('refuses a layout the ABSPATH guard would break: %s', (raw) => {
+    expect(() => ejectHookFile('shop', raw)).toThrow('cannot add the ABSPATH guard')
   })
 })
 
@@ -120,6 +215,18 @@ describe('planEject, what it takes and leaves', () => {
 
   afterEach(() => {
     rmSync(dir, {force: true, recursive: true})
+  })
+
+  it('lists a hook or route file it cannot read as unsupported', async () => {
+    write('hooks/broken.php', '<?php\nclass A {')
+    write('routes/broken.php', '<?php\nclass A {')
+
+    const plan = await planEject(dir, {}, 'site')
+
+    expect(plan.unsupported).toEqual([
+      expect.stringContaining('hooks/broken.php: cannot be read as PHP ('),
+      expect.stringContaining('api/broken.php: cannot be read as PHP ('),
+    ])
   })
 
   it('counts each kind in the plural', async () => {
@@ -180,12 +287,16 @@ describe('planEject, what it takes and leaves', () => {
   it('leaves a shared file with no opening tag as it is, and guards an empty one', async () => {
     write('lib/plain.php', '<p>Hi</p>\n<p>Bye</p>')
     write('lib/empty.php', '<?php')
+    write('lib/declared.php', "<?php\ndeclare(\nstrict_types=1\n);\n// defined('ABSPATH')\nclass A {}\n")
+    write('lib/inline.php', '<?php\nnamespace LoopressLib; class I {\n}\n')
     write('lib/guarded.php', "<?php\ndefined('ABSPATH') || exit;\nclass G {}\n")
 
     const plan = await planEject(dir, {}, 'site')
 
     expect(fileOf(plan, 'lib/plain.php')).toBe('<p>Hi</p>\n<p>Bye</p>')
     expect(fileOf(plan, 'lib/empty.php')).toBe("<?php\n\ndefined('ABSPATH') || exit;\n")
+    expect(fileOf(plan, 'lib/declared.php')).toBe("<?php\ndeclare(\nstrict_types=1\n);\n\ndefined('ABSPATH') || exit;\n\n// defined('ABSPATH')\nclass A {}\n")
+    expect(fileOf(plan, 'lib/inline.php')).toBe('<?php\nnamespace LoopressLib; class I {\n}\n')
     expect(fileOf(plan, 'lib/guarded.php')).toBe("<?php\ndefined('ABSPATH') || exit;\nclass G {}\n")
   })
 
