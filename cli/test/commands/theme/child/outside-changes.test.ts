@@ -127,6 +127,15 @@ describe('theme child, files changed on the server', () => {
     expect(next.error).toContain('templates/single.html (edited)')
   })
 
+  it('stops the rollback on a file added since the push, whatever its name', async () => {
+    write('templates/single.html', '<p>v2</p>')
+    await run(Push)
+    site.files = {...site.files, constructor: 'by hand'}
+
+    expect((await run(Rollback)).error).not.toBe('')
+    expect(site.files.constructor).toBe('by hand')
+  })
+
   it('refuses even with --overwrite when a file cannot be saved, or the snapshot cannot be written', async () => {
     site.files['functions.php'] = FUNCTIONS
     site.unreadable.add('functions.php')
@@ -358,6 +367,10 @@ describe('compareOutsideFiles', () => {
     const compared = withoutUnreadable(compareOutsideFiles(child({'a.php': 'one', 'inc.php': 'unreadable'}), child({'a.php': 'two', 'inc.php': other})))
 
     expect(compared).toEqual({left: new Map([['a.php', {sha256: 'one'}]]), right: new Map([['a.php', {sha256: 'two'}]]), unreadable: ['inc.php']})
+  })
+
+  it('sees a file only one environment has, whatever its name', () => {
+    expect(compareOutsideFiles(child({constructor: 'one'}), child({}))).toEqual({left: new Map([['constructor', {sha256: 'one'}]]), right: new Map()})
   })
 
   it('leaves out every file under a folder one environment cannot read', () => {

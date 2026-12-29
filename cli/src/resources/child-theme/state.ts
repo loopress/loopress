@@ -43,9 +43,9 @@ export function childThemeSnapshotState(child: ChildTheme): ResourceState {
 
   for (const [file, hash] of Object.entries(child.css ?? {})) state.set(`css/${file}`, hash)
   // What Loopress did not write (`files/functions.php`) or no longer recognizes. Templates, parts and
-  // block stylesheets are above.
+  // block stylesheets are above. Own keys only: a file can be named `constructor`.
   for (const {path, status} of child.outsideChanges ?? []) {
-    if (status !== 'deleted' && !isTemplateFile(path) && (path === 'style.css' || child.css?.[path] === undefined)) state.set(`files/${path}`, child.files?.[path])
+    if (status !== 'deleted' && !isTemplateFile(path) && (path === 'style.css' || !Object.hasOwn(child.css ?? {}, path))) state.set(`files/${path}`, child.files?.[path])
   }
 
   // The child of the active theme: another parent activated since the push shows as drift, and

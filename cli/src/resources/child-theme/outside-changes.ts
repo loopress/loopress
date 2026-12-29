@@ -69,8 +69,9 @@ export function outsideChangeStates(child: ChildTheme): {pushed: ResourceState; 
 // the same content on the other.
 export function compareOutsideFiles(left: ChildTheme, right: ChildTheme): {left: ResourceState; right: ResourceState} {
   const paths = new Set([left, right].flatMap((child) => (child.outsideChanges ?? []).map(({path}) => path)).filter((path) => !isTemplateFile(path)))
-  const state = (child: ChildTheme): ResourceState =>
-    new Map([...paths].flatMap((path) => (child.files?.[path] === undefined ? [] : [[path, {sha256: child.files[path]}]])))
+  // Own keys only: a file can be named `constructor`.
+  const state = ({files = {}}: ChildTheme): ResourceState =>
+    new Map([...paths].flatMap((path) => (Object.hasOwn(files, path) ? [[path, {sha256: files[path]}]] : [])))
   return {left: state(left), right: state(right)}
 }
 
