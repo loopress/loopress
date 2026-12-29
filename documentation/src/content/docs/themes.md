@@ -116,7 +116,7 @@ File names are lowercase letters, digits, `_` and `-`, the characters of a post 
 
 ## Theme CSS
 
-The same push bundles your theme's CSS into the child theme, with [esbuild](https://esbuild.github.io/), and the plugin loads it with WordPress's own functions. Two folders, two ways of loading:
+The same push bundles your theme's CSS into the child theme, with [esbuild](https://esbuild.github.io/), and the plugin loads it with WordPress's own functions, `style.css` after the parent theme's CSS, so your rule wins over the parent's when both have the same specificity. Two folders, two ways of loading:
 
 ```
 theme/css/style.css             → twentytwentyfive-loopress/style.css, on every page
@@ -135,7 +135,7 @@ theme/blocks/core/button.css    → twentytwentyfive-loopress/blocks/core/button
   CSS files without a `style.css` to import them are refused, nothing would load them.
 - **`theme/blocks/<namespace>/<block>.css` styles one block**, named like the block: `core/button.css`, `core/navigation.css`, `woocommerce/product-price.css`. WordPress only prints it on a page that renders that block ([`wp_enqueue_block_style()`](https://developer.wordpress.org/reference/functions/wp_enqueue_block_style/)). A block style variation such as `is-style-outline` goes in its block's file. The push warns about a file named after no block registered on the site: a typo, or a block from a plugin that isn't active there.
 - **Bundled.** `@import` is resolved, a relative `url()` to a font or an image is copied to the child's `assets/` and rewritten, and the result is minified. Absolute URLs are left alone. Sass and vendor prefixes aren't part of it: native CSS nesting and custom properties cover most of what they did.
-- **Loaded on the site and in the editor**, once the child is the active theme. A small stylesheet is inlined in the page instead of costing a request. Every push changes its version, so browsers never keep a stale copy.
+- **Loaded on the site and in the editor**, once the child is the active theme. In both, `theme/css/style.css` comes after the parent theme's stylesheets. The files of `theme/blocks/` print where WordPress prints block CSS, which can be before them: to override a rule of the parent from a block file, give yours a higher specificity, or move it to `theme/css/`. A small stylesheet is inlined in the page instead of costing a request. Every push changes its version, so browsers never keep a stale copy.
 - **Classes without a block of their own go in `theme/css/`.** A `.c-card` typed in the **Additional CSS class** field of a Group has nothing for WordPress to load it on. Same for blocks on nearly every page (`core/group`, `core/paragraph`): their file loads everywhere anyway.
 - **Content loaded later can miss its block CSS.** A block rendered by a shortcode gets its CSS at the end of the page, so it can show unstyled for a moment. Content loaded with JavaScript (AJAX, REST) never gets it. Move that CSS to `theme/css/`.
 - **Colors, fonts and spacing belong in [Global Styles](#global-styles)** first: WordPress turns them into CSS variables you can use here.
