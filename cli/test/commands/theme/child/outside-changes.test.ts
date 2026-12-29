@@ -10,7 +10,7 @@ import Rollback from '../../../../src/commands/theme/child/rollback.js'
 import {type LoopressCommand} from '../../../../src/core/base.js'
 import {type DiffJson} from '../../../../src/core/diff-command.js'
 import {type ChildTheme} from '../../../../src/resources/child-theme/format.js'
-import {compareOutsideFiles} from '../../../../src/resources/child-theme/outside-changes.js'
+import {compareOutsideFiles, unreadableFiles} from '../../../../src/resources/child-theme/outside-changes.js'
 import {ChildThemeSite} from '../../../helpers/child-theme-site.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
@@ -115,7 +115,9 @@ describe('theme child, files changed on the server', () => {
     expect(push.log).toContain('Undoing what changed on the server since the last push: ')
     expect(new Set(Object.keys(site.files))).toEqual(new Set(['style.css', 'templates/single.html', 'theme.json']))
 
+    const put = vi.spyOn(site.client, 'put')
     const rollback = await run(Rollback)
+    expect(put).toHaveBeenCalledWith(expect.anything(), expect.anything(), {retry: {limit: 0}})
     expect(rollback.error).toBe('')
     expect(rollback.warnings).toBe('')
     expect(site.files).toEqual(before)
@@ -137,6 +139,27 @@ describe('theme child, files changed on the server', () => {
 
     expect(site.puts).toEqual([])
     expect(site.files['functions.php']).toBe(FUNCTIONS)
+  })
+
+  it('refuses even with --overwrite when the rollback would not fit in one request', async () => {
+    site.files['functions.php'] = FUNCTIONS
+    site.maxTotalBytes = 30
+
+    expect((await run(Push, {overwrite: true})).error).toContain('over the 30 byte limit of the site, so nothing was pushed')
+    expect(site.puts).toEqual([])
+  })
+
+  it('does not take markup read before an edit for what the site holds', async () => {
+    const read = site.client.get
+    site.files['templates/single.html'] = '<p>ftp</p>'
+    // The markup was read before that edit, the hashes after it.
+    vi.spyOn(site.client, 'get').mockImplementation(async (path) => {
+      const child = (await read(path)) as ChildTheme
+      return {...child, templates: [{html: '<p>v1</p>', slug: 'single'}]}
+    })
+
+    expect((await run(Push)).error).toContain('templates/single.html (edited)')
+    expect(site.puts).toEqual([])
   })
 
   it('keeps no undo point when the site refuses because a file changed since the read', async () => {
@@ -270,6 +293,12 @@ describe('theme child, files changed on the server', () => {
 })
 
 describe('compareOutsideFiles', () => {
+  it('cannot tell about a file neither environment can read', () => {
+    const child = {files: {'inc.php': 'unreadable'}, outsideChanges: [{path: 'inc.php', status: 'added'}]} as unknown as ChildTheme
+
+    expect(unreadableFiles(child, child)).toEqual(['inc.php'])
+  })
+
   it('finds no difference for a file only one environment changed back to what the other holds', () => {
     const child = (outsideChanges: ChildTheme['outsideChanges']) => ({files: {'style.css': 'same'}, outsideChanges}) as unknown as ChildTheme
     const {left, right} = compareOutsideFiles(child([{path: 'style.css', status: 'edited'}]), child([]))

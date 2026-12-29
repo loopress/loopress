@@ -125,13 +125,15 @@ export const restoreChildTheme: RollbackRestore = async ({ids, snapshot, warn, w
   }
 
   const serverFiles = SERVER_FILES.safeParse(snapshot.payload?.serverFiles)
-  const child = await wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, {
+  // No retry, as for the push: a second PUT after a lost answer is refused by its own `expectedFiles`.
+  const body = {
     ...css,
     ...(expectedFiles && {expectedFiles}),
     parts: files.parts,
     ...(serverFiles.success && {restoredFiles: serverFiles.data}),
     templates: files.templates,
-  })
+  }
+  const child = await wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, body, {retry: {limit: 0}})
   for (const warning of child.warnings ?? []) warn(warning)
   // The PUT only writes the child's files: a Site Editor copy keeps winning over them.
   if (child.customized.length > 0) {

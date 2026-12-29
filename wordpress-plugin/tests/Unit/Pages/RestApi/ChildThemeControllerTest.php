@@ -417,6 +417,14 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
         $this->assertStringContainsString('"templates": {}', $this->child(ChildThemeController::MANIFEST));
     }
 
+    public function test_reports_the_bytes_one_put_takes(): void
+    {
+        /** @var array{maxTotalBytes: int} $data */
+        $data = $this->controller()->get_child_theme()->get_data();
+
+        $this->assertSame(8 * 1024 * 1024, $data['maxTotalBytes']);
+    }
+
     public function test_reports_the_hash_of_every_asset(): void
     {
         $response = $this->put([], [], ['assets' => [

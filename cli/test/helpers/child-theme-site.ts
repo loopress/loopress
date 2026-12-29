@@ -53,6 +53,7 @@ export class ChildThemeSite {
 
   files: Record<string, string> = {}
   legacy: 'no-record' | 'old-plugin' | undefined
+  maxTotalBytes: number | undefined
   puts: Body[] = []
   recorded: Record<string, string> = {}
 
@@ -75,6 +76,7 @@ export class ChildThemeSite {
       customized: [],
       exists: Object.keys(this.files).length > 0,
       generatedCurrent: this.files['theme.json'] === '{}' && (this.files['style.css'] ?? '').startsWith(HEADER),
+      ...(this.maxTotalBytes !== undefined && {maxTotalBytes: this.maxTotalBytes}),
       parent: 'bakery',
       parts: html('parts').map((part) => ({...part, area: 'uncategorized', title: part.slug})),
       stylesheet: 'bakery-loopress',

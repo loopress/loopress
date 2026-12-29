@@ -12,7 +12,7 @@ import {SITE_REQUEST_CONCURRENCY, WpClient} from '../adapters/wordpress/wp-clien
 import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../resources/api-namespace.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../resources/child-theme/format.js'
-import {compareOutsideFiles, noBaselineMessage, noOutsideCheckMessage, outsideChangeStates} from '../resources/child-theme/outside-changes.js'
+import {compareOutsideFiles, noBaselineMessage, noOutsideCheckMessage, outsideChangeStates, unreadableFiles} from '../resources/child-theme/outside-changes.js'
 import {composerLocalState, composerRemoteState, normalizeComposerState} from '../resources/dependencies/composer-state.js'
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -143,7 +143,10 @@ export abstract class DiffCommand extends LoopressCommand {
           ...(own.exists && own.recorded === false ? [sides.leftLabel] : []),
           ...(other?.exists && other.recorded === false ? [sides.rightLabel] : []),
         ]
-        return unrecorded.length > 0 ? noBaselineMessage(unrecorded.join(' and ')) : undefined
+        if (unrecorded.length > 0) return noBaselineMessage(unrecorded.join(' and '))
+        // Two environments: two unreadable markers are equal and say nothing of the contents.
+        const unreadable = other ? unreadableFiles(own, other) : []
+        return unreadable.length > 0 ? `These files of the child theme cannot be read, so they are not compared: ${unreadable.join(', ')}.` : undefined
       },
       left: async () => (await states()).left,
       resource: 'child-theme-files',

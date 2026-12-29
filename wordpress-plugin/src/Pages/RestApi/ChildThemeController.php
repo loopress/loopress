@@ -567,6 +567,8 @@ final class ChildThemeController
             // Every file of the folder, and what differs from the last write. `recorded` is false
             // for a child written by a plugin older than this record.
             'files'          => (object) $hashes,
+            // What one PUT takes, for a push to tell its rollback will fit.
+            'maxTotalBytes'  => $this->maxTotalBytes(),
             'outsideChanges' => $files->outsideChanges($hashes, $manifest),
             'recorded'       => $files->recorded($manifest) !== null,
         ];

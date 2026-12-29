@@ -1,5 +1,6 @@
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
+import {isDeepStrictEqual} from 'node:util'
 
 import type {WpClient} from '../../adapters/wordpress/wp-client.js'
 import type {ResourceState} from '../../core/diff-state.js'
@@ -71,6 +72,13 @@ export function compareOutsideFiles(left: ChildTheme, right: ChildTheme): {left:
   const state = (child: ChildTheme): ResourceState =>
     new Map([...paths].flatMap((path) => (child.files?.[path] === undefined ? [] : [[path, {sha256: child.files[path]}]])))
   return {left: state(left), right: state(right)}
+}
+
+// The files compareOutsideFiles cannot tell about.
+export function unreadableFiles(left: ChildTheme, right: ChildTheme): string[] {
+  const {left: own, right: other} = compareOutsideFiles(left, right)
+  const unreadable = [...own, ...other].filter(([, value]) => isDeepStrictEqual(value, {sha256: 'unreadable'})).map(([path]) => path)
+  return [...new Set(unreadable)].toSorted((a, b) => a.localeCompare(b))
 }
 
 export function noBaselineMessage(site: string): string {

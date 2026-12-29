@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer'
 import {join, resolve} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 
@@ -13,8 +14,8 @@ import {isClientError} from '../../../adapters/wordpress/wp-client.js'
 import {logChanges, type PushChange, pushChanges, PushCommand} from '../../../core/push-command.js'
 import {bundleThemeCss, type ThemeCss} from '../../../resources/child-theme/css.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme, type OutsideChange, type Part, readLocalTemplates, type Template} from '../../../resources/child-theme/format.js'
-import {nameOutsideChanges, noOutsideCheckMessage, readServerFiles, sha256Base64, undoneByPush} from '../../../resources/child-theme/outside-changes.js'
-import {CHILD_THEME_RESOURCE, cssBeforePush, cssHashState} from '../../../resources/child-theme/rollback.js'
+import {nameOutsideChanges, noOutsideCheckMessage, readServerFiles, type ServerFile, sha256Base64, undoneByPush} from '../../../resources/child-theme/outside-changes.js'
+import {CHILD_THEME_RESOURCE, cssBeforePush, cssHashState, sha256} from '../../../resources/child-theme/rollback.js'
 import {childThemeProvider, childThemeSnapshotState} from '../../../resources/child-theme/state.js'
 import {errorMessage} from '../../../utils/narrow.js'
 import {pluralize} from '../../../utils/pluralize.js'
@@ -198,6 +199,15 @@ export default class Push extends PushCommand {
       )
     }
 
+    // The rollback sends all of it in one PUT, which the site limits as a whole.
+    const restored = restoreSize(before, beforeCss ?? css, serverFiles)
+    if (serverFiles.length > 0 && before.maxTotalBytes !== undefined && restored > before.maxTotalBytes) {
+      throw new Error(
+        `A rollback of this push would send ${restored} bytes, over the ${before.maxTotalBytes} byte limit of the site, so nothing was pushed. ` +
+          'Move large files changed on the server out of the child theme, or raise the loopress_max_files_total_bytes filter, then push again.',
+      )
+    }
+
     return {beforeState, payload: {afterCss: css, ...(beforeCss && {beforeCss}), ...(serverFiles.length > 0 && {serverFiles})}}
   }
 
@@ -354,9 +364,21 @@ function pushedPaths(child: ChildTheme, changes: ChildThemeChanges, local: Local
 
   for (const {slug} of kept.templates) same.add(`templates/${slug}.html`)
   for (const {slug} of kept.parts) same.add(`parts/${slug}.html`)
-  // Reported with empty markup: it looks unchanged, but nothing tells what it holds.
-  for (const [path, hash] of Object.entries(child.files ?? {})) if (hash === 'unreadable') same.delete(path)
+  for (const path of untrusted(child)) same.delete(path)
   return {same, sent}
+}
+
+// The files the read does not tell the content of. Unreadable ones are reported with empty markup:
+// they look unchanged. A template or part whose markup does not match its hash changed between the
+// two reads of the site: what was compared is not what is there.
+function untrusted(child: ChildTheme): string[] {
+  const unreadable = Object.entries(child.files ?? {}).flatMap(([path, hash]) => (hash === 'unreadable' ? [path] : []))
+  const markup = [
+    ...child.templates.map(({html, slug}) => ({html, path: `templates/${slug}.html`})),
+    ...child.parts.map(({html, slug}) => ({html, path: `parts/${slug}.html`})),
+  ]
+  const moved = markup.flatMap(({html, path}) => (child.files?.[path] !== undefined && child.files[path] !== sha256(html) ? [path] : []))
+  return [...unreadable, ...moved]
 }
 
 // The site's child theme against the project, file by file. Kept files are held back, they are
@@ -372,6 +394,17 @@ function childThemeChanges(child: ChildTheme, {css, parts, templates}: LocalChil
     parts: withoutKept(pushChanges(bySlug([...parts, ...kept.parts]), bySlug(child.parts), {mirror: true}), kept.parts),
     templates: withoutKept(pushChanges(bySlug([...templates, ...kept.templates]), bySlug(child.templates), {mirror: true}), kept.templates),
   }
+}
+
+// The bytes restoreChildTheme's PUT holds, as the plugin counts them: a saved server file replaces
+// the other copy of its path.
+function restoreSize(before: ChildTheme, css: ThemeCss, serverFiles: ServerFile[]): number {
+  const sizes = new Map<string, number>([['style.css', Buffer.byteLength(css.style)]])
+  for (const {html, slug} of before.templates) sizes.set(`templates/${slug}.html`, Buffer.byteLength(html))
+  for (const {html, slug} of before.parts) sizes.set(`parts/${slug}.html`, Buffer.byteLength(html))
+  for (const block of css.blocks) sizes.set(`blocks/${block.name}.css`, Buffer.byteLength(block.css))
+  for (const {content, path} of [...css.assets, ...serverFiles]) sizes.set(path, Buffer.from(content, 'base64').length)
+  return sizes.values().reduce((total, size) => total + size, 0)
 }
 
 // The site's assets this push removes or replaces, the ones saved for a rollback aside.

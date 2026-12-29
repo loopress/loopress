@@ -11,6 +11,7 @@ The webhook variant below needs no account token: the job only reads from the si
 
 - `lps diff --env <name> --json` prints a machine readable report.
 - The exit code is `0` when in sync, `1` on drift, `2` when a resource could not be compared (the site did not answer, a local file could not be read).
+- The child theme files changed on the server are a partial check on a site whose Loopress plugin is older, or has not recorded them yet: `lps diff` warns, sets `unchecked` in `--json`, and leaves the exit code to what it could compare.
 - The report has this shape:
 
 ```json

@@ -97,6 +97,7 @@ describe('restoreChildTheme', () => {
           style: 'old{}',
           templates: [{html: '<p>i</p>', slug: 'index'}],
         },
+        {retry: {limit: 0}},
       ],
     ])
     expect(warn).not.toHaveBeenCalled()
@@ -107,7 +108,7 @@ describe('restoreChildTheme', () => {
     const warn = vi.fn()
     await restoreChildTheme({ids: [], snapshot: snapshotOf({}, {afterCss: css('new{}')}), warn, wp} as never)
 
-    expect(wp.put).toHaveBeenCalledWith(CHILD_THEME_ENDPOINT, {assets: [], blocks: [], parts: [], style: 'new{}', templates: []})
+    expect(wp.put).toHaveBeenCalledWith(CHILD_THEME_ENDPOINT, {assets: [], blocks: [], parts: [], style: 'new{}', templates: []}, {retry: {limit: 0}})
     expect(warn).toHaveBeenCalledWith(
       'The theme CSS is not restored: this snapshot has no copy of the CSS the site had before that push (the first CSS push from this machine, ' +
         'or CSS pushed from somewhere else since). It keeps the CSS that push sent.',
