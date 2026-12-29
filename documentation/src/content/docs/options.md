@@ -19,6 +19,11 @@ Each tracked option is one JSON file in `options/` (or `loopress.json`'s `option
 
 An option value is copied as is between environments. Before pushing one to another site, check it doesn't embed post, page, term or user ids: those differ from one environment to the next.
 
+A theme's settings are in `theme_mods_<theme>`, where some values do not travel:
+
+- **Additional CSS**: the CSS is a post, not an option. `theme_mods_*` only holds its id (`custom_css_post_id`), which `pull` leaves out of the file and `push` and `rollback` never write: each site keeps its own.
+- **Image ids** (logo, header or background image) and **menu locations** (`nav_menu_locations`): copied as is, they point at whatever has that id on the target. Set menu locations with [`lps menu`](/menus/).
+
 ## Quick example
 
 ```bash

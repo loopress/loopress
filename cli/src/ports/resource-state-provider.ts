@@ -34,6 +34,9 @@ export type ResourceStateProvider = {
   // (diff, push preview, outside-edit check), never for snapshots or two-site comparisons, which
   // must keep what each site reports.
   matchSite?(local: ResourceState, remote: ResourceState): ResourceState
+  // Rewrites a state saved by an older version so it reads like the site's does today, for a
+  // rollback: the snapshot's two states. Unlike `matchBaseline`, no rule of what a push may write.
+  readSaved?(saved: ResourceState): ResourceState
   // True when `remote` only reads the items `dir` tracks (options): what it leaves out is unread, not
   // gone from the site.
   readsTrackedOnly?: true

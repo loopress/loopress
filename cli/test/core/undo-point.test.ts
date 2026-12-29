@@ -129,6 +129,7 @@ describe('the undo point of a push', () => {
     for (const [snapshot, ...others] of seen) {
       expect(others).toEqual([])
       expect(snapshot).toMatchObject({afterState: {a: 1, b: 1, c: 1}, beforeState: {a: 1, b: 1, c: 1}, unfinished: {planned: {a: 2, b: 2}, writes: ['a', 'b']}})
+      expect(snapshot?.unfinished?.readAt?.localeCompare(snapshot.createdAt)).toBeLessThanOrEqual(0)
     }
   })
 
@@ -291,7 +292,8 @@ describe('the undo point of a push', () => {
       site.a = 2
     })
 
-    expect(saved).toEqual([{planned: {a: 2}, writes: ['a']}, {planned: {a: 2}, writes: ['a', 'b']}, {planned: {a: 2}}])
+    const readAt: unknown = expect.any(String)
+    expect(saved).toEqual([{planned: {a: 2}, readAt, writes: ['a']}, {planned: {a: 2}, readAt, writes: ['a', 'b']}, {planned: {a: 2}, readAt}])
     expect(await snapshots()).toHaveLength(1)
   })
 
@@ -376,6 +378,34 @@ describe('the undo point of a push', () => {
       site.a = 2
 
       await expect(next({b: 1, c: 1}, {}, true)).rejects.toThrow('outside Loopress')
+    })
+
+    // The push read the site, a pull recorded it, then the push saved its undo point and was cut.
+    async function pulledBeforeUndoPoint(): Promise<void> {
+      const readAt = new Date(Date.now() - 1000).toISOString()
+      await seen({a: 1, b: 3, c: 1})
+      await writeSnapshot({
+        afterState: new Map(Object.entries({a: 1, b: 1, c: 1})),
+        beforeState: new Map(Object.entries({a: 1, b: 1, c: 1})),
+        environment: 'staging',
+        resource: 'snippet',
+        rootDir,
+        unfinished: {planned: {a: 2, b: 2}, readAt, writes: ['a', 'b']},
+      })
+    }
+
+    it('sees an edit made after a pull that is newer than what the cut push read', async () => {
+      await pulledBeforeUndoPoint()
+      site = {a: 2, b: 1, c: 1}
+
+      await expect(next({a: 4, b: 4})).rejects.toThrow(/outside Loopress since this machine last pulled or pushed \(\S+\), this push would overwrite: b\./u)
+    })
+
+    it('still takes what the cut push wrote after that pull for its own', async () => {
+      await pulledBeforeUndoPoint()
+      site = {a: 2, b: 3, c: 1}
+
+      await expect(next({a: 4, b: 4})).resolves.toBeUndefined()
     })
 
     it('keeps what was recorded of the items a cut rollback never read', async () => {

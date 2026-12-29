@@ -200,8 +200,10 @@ export function resourceRollbackCommand(
       const removable = options.removable?.(saved)
       const unfinished = saved.unfinished !== undefined
       const snapshot = resolveUnfinished(saved, currentState, (id) => options.mirror === true || removable?.includes(id) === true, provider.matchSite)
+      // A snapshot of an older version can hold what the site's state no longer reads.
+      const savedState = (record: Snapshot['beforeState']) => provider.readSaved?.(recordToState(record)) ?? recordToState(record)
       // What a rollback cut halfway had read is what it was already told to overwrite.
-      const expected = recordToState({...snapshot.afterState, ...resumed?.beforeState})
+      const expected = savedState({...snapshot.afterState, ...resumed?.beforeState})
       const plan = planRollback({
         current: currentState,
         downgrades: options.downgrades?.({current: currentState, snapshot}) ?? [],
@@ -213,7 +215,7 @@ export function resourceRollbackCommand(
         mirror: options.mirror === true,
         overwrite: this.overwrite,
         removable,
-        restore: recordToState(snapshot.beforeState),
+        restore: savedState(snapshot.beforeState),
         unfinished,
         yes: this.yes,
       })

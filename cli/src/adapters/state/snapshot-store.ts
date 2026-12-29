@@ -24,6 +24,8 @@ export const SNAPSHOT_RETENTION = 10
 // push was the write of a rollback to that snapshot.
 const UNFINISHED = z.object({
   planned: z.record(z.string(), z.unknown()),
+  // When the push read `beforeState`, earlier than `createdAt`: a pull can land in between.
+  readAt: z.string().optional(),
   rollbackOf: z.string().optional(),
   writes: z.array(z.string()).optional(),
 })

@@ -15,7 +15,7 @@ import {findExecutable} from '../adapters/files/executable.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
 import {readSnapshotWithSite, sendSiteSnapshot} from '../adapters/state/site-snapshots.js'
-import {deleteSnapshot, listSnapshots, recordToState, type Snapshot, stateToRecord, writeSnapshot} from '../adapters/state/snapshot-store.js'
+import {deleteSnapshot, listSnapshots, recordToState, type Snapshot, stateToRecord, type Unfinished, writeSnapshot} from '../adapters/state/snapshot-store.js'
 import {environmentUrlWarnings, type ScannedItem} from '../adapters/wordpress/environment-urls.js'
 import {isNotFoundError} from '../adapters/wordpress/wp-client.js'
 import {withoutSpinner} from '../render/spinner.js'
@@ -194,6 +194,8 @@ export abstract class PushCommand extends LoopressCommand {
   private restorePoint: string | undefined
   // Whether skipUnchanged kept something (to write) and left something out (already on the site), over every call.
   private readonly seen = {changed: false, unchanged: false}
+  // When captureBeforePushState started to read the site.
+  private siteReadAt: string | undefined
   // The unfinished snapshot saved before the first write, until the push completes or drops it.
   private undoPoint: string | undefined
   private undoSource: undefined | UndoSource
@@ -304,6 +306,7 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     let remote: ResourceState
+    this.siteReadAt = new Date().toISOString()
     try {
       remote = await provider.remote(
         this.wp,
@@ -650,6 +653,7 @@ export abstract class PushCommand extends LoopressCommand {
         rootDir: resolve(process.cwd(), this.rootDir),
         unfinished: {
           planned: stateToRecord(planned),
+          ...(this.siteReadAt !== undefined && {readAt: this.siteReadAt}),
           ...(this.rollbackOf !== undefined && {rollbackOf: this.rollbackOf}),
           ...(writes && {writes}),
         },
@@ -1098,18 +1102,7 @@ function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snap
   }
 
   if (!snapshot) return undefined
-  if (isUnfinished(snapshot)) {
-    const expected = expectedAfterCut(snapshot, remote)
-    // A push that only reads what it tracks (a rollback: what it restores) says nothing about the
-    // other items, so what was recorded of them stands.
-    const {writes} = snapshot.unfinished
-    const recorded = readsTrackedOnly ? lastSeen?.state : undefined
-    for (const [id, value] of recorded ?? []) {
-      if (!Object.hasOwn(snapshot.beforeState, id) && !writes?.includes(id)) expected.set(id, value)
-    }
-
-    return {expected, since: `since the push of ${snapshot.createdAt}, which did not finish`}
-  }
+  if (isUnfinished(snapshot)) return cutPushBaseline(lastSeen, snapshot, remote, readsTrackedOnly)
 
   return {expected: recordToState(snapshot.afterState), since: `since the last push (${snapshot.createdAt})`}
 }
@@ -1147,4 +1140,25 @@ function relativeAge(iso: string): string {
 
 function matchSite(provider: ResourceStateProvider, local: ResourceState, remote: ResourceState): ResourceState {
   return provider.matchSite ? provider.matchSite(local, remote) : local
+}
+
+// The baseline an unfinished push newer than the last-seen record leaves.
+function cutPushBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snapshot: Snapshot & {unfinished: Unfinished}, remote: ResourceState, readsTrackedOnly: boolean): {expected: ResourceState; since: string} {
+  const {readAt = snapshot.createdAt, writes} = snapshot.unfinished
+  // A pull landed after that push read the site and before it wrote: the record is the newer
+  // observation, the push only adds what it wrote since.
+  if (lastSeen?.state && readAt < lastSeen.updatedAt) {
+    const expected = expectedAfterCut({...snapshot, beforeState: stateToRecord(lastSeen.state)}, remote)
+    return {expected, since: `since this machine last pulled or pushed (${lastSeen.updatedAt})`}
+  }
+
+  const expected = expectedAfterCut(snapshot, remote)
+  // A push that only reads what it tracks (a rollback: what it restores) says nothing about the
+  // other items, so what was recorded of them stands.
+  const recorded = readsTrackedOnly ? lastSeen?.state : undefined
+  for (const [id, value] of recorded ?? []) {
+    if (!Object.hasOwn(snapshot.beforeState, id) && !writes?.includes(id)) expected.set(id, value)
+  }
+
+  return {expected, since: `since the push of ${snapshot.createdAt}, which did not finish`}
 }
