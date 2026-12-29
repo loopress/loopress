@@ -65,10 +65,23 @@ export type RemoteOption = {
   value: unknown
 }
 
+// `theme_mods_<theme>` holds the id of the site's Additional CSS post, which means nothing on
+// another site: never kept in a file, compared or sent. The plugin enforces it on write
+// (OptionsService), this covers older files and older plugins.
+export function withoutSiteOnlyKeys(name: string, value: unknown): unknown {
+  // ASCII case only, like the plugin's stripos: a `/iu` regex also takes `ſ` for `s`.
+  if (!name.toLowerCase().startsWith('theme_mods_') || !isRecord(value)) return value
+
+  const rest = Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'custom_css_post_id'))
+  // PHP sends an array keyed 0 to n-1 (or empty) as a JSON array: theme_mods often holds a `0`.
+  // Also without the site-only key: PHP keeps insertion order, so `{"1":…,"0":…}` arrives as an object.
+  return Object.keys(rest).every((key, index) => key === String(index)) ? Object.values(rest) : rest
+}
+
 // What `option add` and `option pull` write: the same fields in the same order, so a pull right
 // after an add or a push leaves the file as it is. `revision` is never kept (see RemoteOption).
 export function toLocalOption(remote: RemoteOption, readonly: boolean | undefined, refs: OptionRefs | undefined): LocalOption {
-  return {autoload: remote.autoload, name: remote.name, readonly, value: remote.value, ...(refs && {refs})}
+  return {autoload: remote.autoload, name: remote.name, readonly, value: withoutSiteOnlyKeys(remote.name, remote.value), ...(refs && {refs})}
 }
 
 // GET /options row shape: discovery only, never a value (see OptionsController). `core` is a
@@ -175,5 +188,5 @@ export function parseLocalOption(raw: string): LocalOption {
   const result = LOCAL_OPTION.safeParse(data)
   if (!result.success) throw new TypeError(result.error.issues[0]?.message)
 
-  return result.data
+  return {...result.data, value: withoutSiteOnlyKeys(result.data.name, result.data.value)}
 }

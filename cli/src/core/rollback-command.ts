@@ -175,18 +175,20 @@ export function resourceRollbackCommand(
       const readCurrent = async () => provider.remote(this.wp, warn, dir, ids, payload)
       const currentState = await readCurrent()
       const force = (flags as {force?: boolean}).force === true
+      // A snapshot of an older version can hold what the site's state no longer reads.
+      const savedState = (record: Snapshot['beforeState']) => provider.readSaved?.(recordToState(record)) ?? recordToState(record)
       const plan = planRollback({
         current: currentState,
         downgrades: options.downgrades?.({current: currentState, snapshot}) ?? [],
         dryRun: this.dryRun,
-        expected: recordToState(snapshot.afterState),
+        expected: savedState(snapshot.afterState),
         force,
         interactive: isInteractive(),
         labels: {expected: `expected (right after the ${snapshot.createdAt} push)`, snapshot: `snapshot ${snapshot.id}`},
         mirror: options.mirror === true,
         overwrite: this.overwrite,
         removable: options.removable?.(snapshot),
-        restore: recordToState(snapshot.beforeState),
+        restore: savedState(snapshot.beforeState),
         yes: this.yes,
       })
       // Set once a confirmation prompt was shown: the plan is then re-checked against the site.
