@@ -143,6 +143,14 @@ describe('missingIntegration', () => {
     expect(missingModule('dependencies', 'plugins', makeLightCapabilities())?.needsFull).toBe(true)
   })
 
+  it.each(['template', 'part', 'css', 'blockCss'] as const)('refuses the %s files on a classic theme, after the Full check', (kind) => {
+    const classic = {active: 'astra', isBlock: false}
+
+    expect(missingIntegration(kind, makeCapabilities({theme: classic}))).toEqual({reason: 'the active theme "astra" is a classic theme'})
+    expect(missingIntegration(kind, makeLightCapabilities({theme: classic}))?.needsFull).toBe(true)
+    expect(missingIntegration(kind, makeCapabilities())).toBeUndefined()
+  })
+
   it('refuses Global Styles on a classic theme', () => {
     expect(missingIntegration('theme-style', makeCapabilities({theme: {active: 'astra', isBlock: false}}))).toEqual({
       reason: 'the active theme "astra" is a classic theme',

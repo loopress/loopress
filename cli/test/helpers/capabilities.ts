@@ -37,3 +37,11 @@ export function makeCapabilities(overrides: Overrides = {}): SiteCapabilities {
 export function stubCapabilities(cmd: unknown, capabilities: SiteCapabilities = makeCapabilities()): void {
   ;(cmd as {capabilities: () => Promise<SiteCapabilities>}).capabilities = async () => capabilities
 }
+
+// A `wp.get` that also answers the capabilities endpoint: the site's theme is a block theme when
+// the active one of `themes` supports block templates.
+export async function answerThemes(path: string, themes: unknown[]) {
+  if (path !== 'loopress/v1/capabilities') return themes
+  const active = (themes as Array<{status?: string; theme_supports?: Record<string, unknown>}>).find((theme) => theme.status === 'active')
+  return makeCapabilities({theme: {isBlock: active?.theme_supports?.['block-templates'] === true}})
+}

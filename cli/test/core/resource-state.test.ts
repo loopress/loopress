@@ -7,6 +7,7 @@ import {type WpClient} from '../../src/adapters/wordpress/wp-client.js'
 import {compareStates, isEmptyDiff} from '../../src/core/diff-state.js'
 import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS, type ResourceStateProvider} from '../../src/core/resource-state.js'
 import {composerLocalState, composerRemoteState, normalizeComposerState} from '../../src/resources/dependencies/composer-state.js'
+import {answerThemes} from '../helpers/capabilities.js'
 
 const labels = {left: 'remote', right: 'local'}
 const noWarn = (): void => {}
@@ -20,7 +21,11 @@ function notFound(body?: string): Error {
 // stay silent. `getAll` here is a single lookup, not a real page walk (see wp-client.test.ts
 // for the pagination itself).
 function fakeWp(responses: Record<string, unknown>, overrides: Record<string, unknown> = {}): WpClient {
-  const lookup = vi.fn(async (path: string) => (Object.hasOwn(responses, path) ? responses[path] : []))
+  const lookup = vi.fn(async (path: string) => {
+    const themes = responses['wp/v2/themes'] as undefined | unknown[]
+    if (path === 'loopress/v1/capabilities') return answerThemes(path, themes ?? [])
+    return Object.hasOwn(responses, path) ? responses[path] : []
+  })
   return {get: lookup, getAll: lookup, ...overrides} as unknown as WpClient
 }
 

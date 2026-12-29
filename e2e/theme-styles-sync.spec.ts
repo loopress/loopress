@@ -1,12 +1,13 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-import {expect, test, unwrap} from './helpers/environment.js'
+import {expect, output, test, unwrap} from './helpers/environment.js'
 import {authHeader, uniqueSlug} from './helpers/rest.js'
 
 const BLOCK_THEME = 'twentytwentyfour'
 
-function classicThemeRoute(slug: string): string {
+// `themeJson`: WordPress then adds the `block-templates` support, on a theme that stays classic.
+function classicThemeRoute(slug: string, themeJson = false): string {
   return `<?php
 
 declare(strict_types=1);
@@ -20,7 +21,7 @@ final class ${slug.replaceAll('-', '_')}
         wp_mkdir_p(self::DIR);
         file_put_contents(self::DIR . '/style.css', "/*\\nTheme Name: E2E classic\\nVersion: 1.0\\n*/\\n");
         file_put_contents(self::DIR . '/index.php', "<?php\\n");
-        wp_clean_themes_cache();
+${themeJson ? `        file_put_contents(self::DIR . '/theme.json', '{"version": 2}');\n` : ''}        wp_clean_themes_cache();
 
         return ['written' => true];
     }
@@ -90,6 +91,71 @@ test.describe('theme style sync (block theme)', () => {
       }
     }
   })
+
+  for (const themeJson of [false, true]) {
+    test(`classic theme ${themeJson ? 'with' : 'without'} a theme.json: push and diff treat theme/ files as unsupported`, async ({
+      projectDir,
+      request,
+      requestUtils,
+      runCli,
+      wp,
+    }) => {
+      const slug = uniqueSlug('e2e-classic-')
+      const route = `${wp.url}/wp-json/loopress-api/v1/${slug}`
+      const headers = {Authorization: authHeader(wp)}
+      const pages = () => requestUtils.rest<Array<{id: number}>>({params: {slug, status: 'any'}, path: '/wp/v2/pages'})
+      mkdirSync(join(projectDir, 'routes'), {recursive: true})
+      writeFileSync(join(projectDir, 'routes', `${slug}.php`), classicThemeRoute(slug, themeJson))
+      const routePush = await runCli(['route', 'push'])
+      expect(routePush.exitCode, routePush.stderr).toBe(0)
+
+      mkdirSync(join(projectDir, 'theme', 'templates'), {recursive: true})
+      mkdirSync(join(projectDir, 'theme', 'css'), {recursive: true})
+      mkdirSync(join(projectDir, 'pages'), {recursive: true})
+      writeFileSync(join(projectDir, 'theme', 'templates', 'index.html'), '<!-- wp:post-content /-->\n')
+      writeFileSync(join(projectDir, 'theme', 'css', 'style.css'), '.e2e-classic { margin: 0 }\n')
+      writeFileSync(join(projectDir, 'theme', `${slug}-global-styles.json`), JSON.stringify({settings: {}, styles: {}}))
+      writeFileSync(join(projectDir, 'pages', `${slug}.html`), '<!-- status: publish -->\n<p>classic</p>\n')
+
+      try {
+        expect((await request.post(route, {headers})).status()).toBe(200)
+        await requestUtils.activateTheme(slug)
+        const reason = `the active theme "${slug}" is a classic theme`
+
+        const refused = await runCli(['push', '--yes'])
+        expect(refused.exitCode).not.toBe(0)
+        expect(output(refused)).toContain(`templates and parts: ${reason}`)
+        expect(await pages()).toHaveLength(0)
+
+        const inconclusive = await runCli(['diff'])
+        expect(inconclusive.exitCode).not.toBe(0)
+        expect(output(inconclusive)).toContain('Pass --skip-unsupported')
+
+        const pushed = await runCli(['push', '--skip-unsupported', '--yes'])
+        expect(pushed.exitCode, pushed.stdout + pushed.stderr).toBe(0)
+        expect(output(pushed)).toContain(`templates and parts: ${reason}`)
+        expect(output(pushed)).toContain(`Global Styles: ${reason}, skipped`)
+        expect(await pages()).toHaveLength(1)
+
+        const diff = await runCli(['diff', '--skip-unsupported'])
+        expect(diff.exitCode, diff.stdout + diff.stderr).toBe(0)
+        expect(output(diff)).toContain(reason)
+
+        const styles = await runCli(['theme', 'style', 'push'])
+        expect(output(styles)).toContain('classic theme')
+      } finally {
+        try {
+          await requestUtils.activateTheme(BLOCK_THEME)
+          for (const {id} of await pages()) await requestUtils.rest({method: 'DELETE', params: {force: true}, path: `/wp/v2/pages/${id}`})
+        } finally {
+          const deleted = await request.delete(route, {headers})
+          const removed = await runCli(['route', 'rm', slug, '--yes'])
+          expect.soft(deleted.status()).toBe(200)
+          expect.soft(removed.exitCode, removed.stderr).toBe(0)
+        }
+      }
+    })
+  }
 
   test('pulls a color set via the REST API, then a locally edited color pushes back and reads live', async ({
     projectDir,

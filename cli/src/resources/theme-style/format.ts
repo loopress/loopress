@@ -3,6 +3,7 @@ import {resolve} from 'node:path'
 import type {WpClient} from '../../adapters/wordpress/wp-client.js'
 
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
+import {getCapabilities} from '../../adapters/wordpress/capabilities.js'
 
 // Global Styles are the user's customizations from the Site Editor's "Styles" screen (colors,
 // typography, spacing), stored by WordPress core in a `wp_global_styles` post, one per theme.
@@ -38,14 +39,6 @@ export function projectStylesheet(theme: Pick<WpThemeSupportInfo, 'stylesheet' |
   return template && stylesheet === `${template}${CHILD_THEME_SUFFIX}` ? template : stylesheet
 }
 
-// WordPress core surfaces `wp_is_block_theme()` over the `wp/v2/themes` REST response as
-// `theme_supports['block-templates']` (see `_add_default_theme_supports()` in
-// wp-includes/theme.php): core adds that feature flag itself exactly when the theme has its own
-// block templates. No Loopress-side controller is needed to detect this.
-export function isBlockTheme(theme: Pick<WpThemeSupportInfo, 'theme_supports'>): boolean {
-  return theme.theme_supports?.['block-templates'] === true
-}
-
 // The `wp/v2/themes` list item links to its theme's editable `wp_global_styles` post under this
 // core-defined relation rather than exposing the id as a plain field (the same relation
 // @wordpress/e2e-test-utils-playwright's `getCurrentThemeGlobalStylesPostId()` reads). The href
@@ -62,11 +55,14 @@ export function getUserGlobalStylesId(theme: Pick<WpThemeSupportInfo, '_links'>)
   return match ? Number(match[1]) : null
 }
 
-async function getActiveTheme(wp: WpClient): Promise<WpThemeSupportInfo> {
+// `isBlock` is the site's `wp_is_block_theme()`, the one check for every command: the
+// `block-templates` theme support is also set on any classic theme with a `theme.json`.
+async function getActiveTheme(wp: WpClient): Promise<WpThemeSupportInfo & {isBlock: boolean}> {
   const themes = await wp.get<WpThemeSupportInfo[]>('wp/v2/themes')
   const active = themes.find((theme) => theme.status === 'active')
   if (!active) throw new Error('Could not determine the active theme on WordPress.')
-  return active
+  const {theme} = await getCapabilities(wp, 'the site')
+  return {...active, isBlock: theme.isBlock}
 }
 
 // The project's Global Styles files, one per theme it was pulled from. None: the project doesn't
@@ -92,7 +88,7 @@ export async function globalStylesSkipNote(wp: WpClient, dir: string, action: 'p
 // where a first pull has no file yet.
 export async function activeThemeStylesNote(wp: WpClient, files: string[], action: 'pull' | 'push'): Promise<string | undefined> {
   const active = await getActiveTheme(wp)
-  if (!isBlockTheme(active)) return `the active theme "${active.stylesheet}" is a classic theme, skipped`
+  if (!active.isBlock) return `the active theme "${active.stylesheet}" is a classic theme, skipped`
   if (action === 'push' && !files.includes(themeStylesFileName(projectStylesheet(active)))) {
     return `no file for the active theme "${projectStylesheet(active)}", skipped`
   }
@@ -105,7 +101,7 @@ export async function activeThemeStylesNote(wp: WpClient, files: string[], actio
 // isn't a block theme: classic themes have no Styles screen and no `wp_global_styles` post at all.
 export async function getActiveThemeGlobalStyles(wp: WpClient): Promise<{id: number; stylesheet: string}> {
   const active = await getActiveTheme(wp)
-  if (!isBlockTheme(active)) {
+  if (!active.isBlock) {
     throw new Error(
       `Global Styles sync only supports block themes (Full Site Editing). The active theme "${active.stylesheet}" is a classic theme.`,
     )

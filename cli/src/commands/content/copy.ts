@@ -118,7 +118,7 @@ export default class Copy extends LoopressCommand {
     // The plugins go first: the push meets the source's active plugins (a snippet push needs its
     // plugin), so the check must see what they provide. Activating touches no content.
     await this.alignPlugins(alignment, from)
-    if (!this.dryRun && !flags['skip-unsupported']) await this.refuseUnsupported()
+    if (!this.dryRun && !flags['skip-unsupported']) await this.refuseUnsupported(alignment)
 
     if (!this.dryRun) {
       // A tracked site_logo or site_icon is left alone: the push restores it, and a value changed
@@ -196,13 +196,11 @@ export default class Copy extends LoopressCommand {
   // Activates locally the theme active on <from>. When that is the Loopress child, not written
   // here yet, its parent is activated now and the child returned, to activate once the push has
   // written it.
-  private async alignTheme({here, installedThemes: installed, there}: Alignment, from: string): Promise<string | undefined> {
+  private async alignTheme(alignment: Alignment, from: string): Promise<string | undefined> {
+    const {here, there} = alignment
     if (here.active === there.active) return undefined
 
-    const isChild = there.active === `${there.template}${CHILD_THEME_SUFFIX}`
-    let now: string | undefined
-    if (installed.has(there.active)) now = there.active
-    else if (isChild && installed.has(there.template)) now = there.template
+    const now = this.themeToActivate(alignment)
     if (!now) {
       this.warn(`${there.active} is active on ${from} but not installed locally, the local site keeps ${here.active}.`)
       return undefined
@@ -265,13 +263,23 @@ export default class Copy extends LoopressCommand {
   }
 
   // The push would refuse this project, and it runs after the reset: stop while the local site
-  // is still untouched, with the push's own message.
-  private async refuseUnsupported(): Promise<void> {
-    const capabilities = await getCapabilities(this.wp, this.siteConfig.name, true)
+  // is still untouched, with the push's own message. The push meets the theme alignTheme activates.
+  private async refuseUnsupported(alignment: Alignment): Promise<void> {
+    const local = await getCapabilities(this.wp, this.siteConfig.name, true)
+    const active = this.themeToActivate(alignment)
+    const capabilities = active ? {...local, theme: {...local.theme, active, isBlock: alignment.there.isBlock}} : local
     const hasComposerJson = existsSync(join(process.cwd(), this.rootDir, 'composer.json'))
     const steps = siteSteps({capabilities, config: this.localConfig, dryRun: false, hasComposerJson, pluginPushSelected: true, skips: new Map()})
     const blockers = blockerLines(steps, this.siteConfig.name, Object.keys(this.localConfig.plugins ?? {}))
     if (blockers.length > 0) this.error(refusalMessage(blockers))
+  }
+
+  // The theme alignTheme activates before the push, undefined when the local one stays.
+  private themeToActivate({here, installedThemes: installed, there}: Alignment): string | undefined {
+    if (here.active === there.active) return undefined
+    if (installed.has(there.active)) return there.active
+    const isChild = there.active === `${there.template}${CHILD_THEME_SUFFIX}`
+    return isChild && installed.has(there.template) ? there.template : undefined
   }
 
   // Each page posted to the local site as read, in order. Returns how many rows they hold.

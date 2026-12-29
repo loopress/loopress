@@ -7,6 +7,7 @@ import {type LoopressLocalConfig} from '../../../../src/adapters/files/loopress-
 import {readLastSeen} from '../../../../src/adapters/state/last-seen.js'
 import Pull from '../../../../src/commands/theme/style/pull.js'
 import {type EnvironmentConfig} from '../../../../src/types/config.js'
+import {answerThemes} from '../../../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
 import {readJson} from '../../../helpers/read-json.js'
@@ -54,7 +55,7 @@ describe('theme style pull', () => {
   it('writes the active theme Global Styles to <stylesheet>-global-styles.json', async () => {
     const {cmd, get} = make(false, {rootDir: dir})
     get.mockImplementation(async (path: string) => {
-      if (path === 'wp/v2/themes') return [activeTheme('twentytwentyfour')]
+      if (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities') return answerThemes(path, [activeTheme('twentytwentyfour')])
       return {settings: {color: {palette: []}}, styles: {}}
     })
 
@@ -68,7 +69,7 @@ describe('theme style pull', () => {
     const {cmd, get, internals} = make(false, {rootDir: dir})
     let reads = 0
     get.mockImplementation(async (path: string) => {
-      if (path === 'wp/v2/themes') return [activeTheme('twentytwentyfour')]
+      if (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities') return answerThemes(path, [activeTheme('twentytwentyfour')])
       reads++
       // Edited in the Site Editor between the pull's read and its baseline record.
       return reads === 1 ? {settings: {}, styles: {}} : {settings: {}, styles: {color: {text: 'red'}}}
@@ -84,7 +85,7 @@ describe('theme style pull', () => {
   it('fails clearly when the active theme is a classic theme', async () => {
     const {cmd, get} = make(false, {rootDir: dir})
     get.mockImplementation(async (path: string) => {
-      if (path === 'wp/v2/themes') return [activeTheme('astra', false)]
+      if (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities') return answerThemes(path, [activeTheme('astra', false)])
       return {}
     })
 
@@ -94,7 +95,7 @@ describe('theme style pull', () => {
   it('writes nothing on a dry run', async () => {
     const {cmd, get, logs} = make(true, {rootDir: dir})
     get.mockImplementation(async (path: string) => {
-      if (path === 'wp/v2/themes') return [activeTheme('twentytwentyfour')]
+      if (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities') return answerThemes(path, [activeTheme('twentytwentyfour')])
       return {settings: {}, styles: {}}
     })
 
@@ -107,7 +108,7 @@ describe('theme style pull', () => {
   it('drops the id and _links bookkeeping fields from the written file', async () => {
     const {cmd, get} = make(false, {rootDir: dir})
     get.mockImplementation(async (path: string) => {
-      if (path === 'wp/v2/themes') return [activeTheme('twentytwentyfour')]
+      if (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities') return answerThemes(path, [activeTheme('twentytwentyfour')])
       return {_links: {self: [{href: 'x'}]}, id: 9, settings: {}, styles: {}}
     })
 
