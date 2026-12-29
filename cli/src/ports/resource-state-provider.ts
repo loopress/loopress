@@ -37,6 +37,9 @@ export type ResourceStateProvider = {
   // Rewrites a state saved by an older version so it reads like the site's does today, for a
   // rollback: the snapshot's two states. Unlike `matchBaseline`, no rule of what a push may write.
   readSaved?(saved: ResourceState): ResourceState
+  // True when `remote` only reads the items `dir` tracks (options): what it leaves out is unread, not
+  // gone from the site.
+  readsTrackedOnly?: true
   // `ids`: items to read even when no local file names them (a rollback's snapshot). Only for a
   // provider that reads what `dir` tracks, the others return their full inventory anyway.
   // `payload`: that snapshot's payload, for a provider with a `snapshotPayload`.

@@ -24,6 +24,7 @@ const BASE_FLAGS = z.object({
   env: z.string().optional(),
   overwrite: z.boolean().optional(),
   'production-confirmed': z.boolean().optional(),
+  'rollback-of': z.string().optional(),
   yes: z.boolean().optional(),
 })
 
@@ -92,6 +93,8 @@ export abstract class LoopressCommand extends Command {
   protected projectId!: string
   // The `--env` the command ran with, for the `rm` lines a command suggests.
   protected requestedEnv?: string | undefined
+  // Set on the push a rollback runs: the snapshot it restores.
+  protected rollbackOf: string | undefined
   protected siteConfig!: EnvironmentConfig
   protected yes = false
   // What warn() said, once each: oclif prints none of it under --json (see toSuccessJson).
@@ -277,6 +280,7 @@ export abstract class LoopressCommand extends Command {
     this.yes = Boolean(flags.yes)
     this.overwrite = Boolean(flags.overwrite)
     this.productionConfirmed = Boolean(flags['production-confirmed'])
+    this.rollbackOf = flags['rollback-of']
     this.localConfig = await readLocalConfig()
     this.requestedEnv = flags.env
 

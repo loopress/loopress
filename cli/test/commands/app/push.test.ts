@@ -14,6 +14,7 @@ import {makeEnv} from '../../helpers/project-fixtures.js'
 type AppFile = {path: string; sha256: string; size: number}
 type PushInternals = {
   appDirNames(path: string, only?: string): Promise<string[]>
+  beforeState?: Map<string, unknown>
   dryRun: boolean
   pushApp(appDir: string, dirName: string, task?: {output: string}): Promise<unknown>
   remoteManifest(name: string): Promise<undefined | {files?: AppFile[]}>
@@ -159,6 +160,21 @@ describe('app push', () => {
       expect(manifest).toMatchObject({name: 'search', routing: 'hash', entry: {scripts: ['assets/app.js']}})
       expect(result).toMatchObject({name: 'search', uploaded: 3})
       expect(task.output).toContain('committed build')
+    })
+
+    it('uploads nothing when the bundle cannot be kept for the undo point', async () => {
+      const appDir = scaffoldApp(dir, 'search')
+      const {internals} = makeCmd()
+      internals.beforeState = new Map()
+      // The file goes away once the manifest is built, so keeping the bundle fails.
+      internals.wpClient.get = vi.fn(async () => {
+        rmSync(join(appDir, 'dist', 'assets', 'app.js'))
+        throw Object.assign(new Error('not found'), notFound)
+      })
+
+      await expect(internals.pushApp(appDir, 'search', {output: ''})).rejects.toThrow(/could not keep a copy of the bundle/u)
+      expect(internals.wpClient.put).not.toHaveBeenCalled()
+      expect(internals.wpClient.post).not.toHaveBeenCalled()
     })
 
     it('warns when the plugin commits the build but does not echo the crossOrigin it was sent', async () => {

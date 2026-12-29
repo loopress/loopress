@@ -178,7 +178,7 @@ describe('snippet rollback', () => {
     const [commandId, argv] = vi.mocked(fakeOclifConfig.runCommand).mock.calls[0] ?? []
     expect(commandId).toBe('snippet:push')
     // --overwrite: the drift check above already answered the push's outside-edit question.
-    expect(argv).toEqual([expect.any(String), '--env', 'staging', '--yes', '--overwrite'])
+    expect(argv).toEqual([expect.any(String), '--env', 'staging', '--yes', '--overwrite', '--rollback-of', expect.stringMatching(/^\d+$/u)])
     // The temp dir materialized the old, pre-push name.
     expect(materializedFiles.some((file) => file.includes('old-name'))).toBe(true)
   })

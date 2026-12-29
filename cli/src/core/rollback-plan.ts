@@ -1,3 +1,5 @@
+import {isDeepStrictEqual} from 'node:util'
+
 import {compareStates, isEmptyDiff, type ResourceState, type StateDiff} from './diff-state.js'
 
 // What an `lps <resource> rollback` does, decided before anything is written (rule 6): the changes
@@ -31,6 +33,8 @@ export type RollbackPlanInput = {
   removable?: string[] | undefined
   // What the snapshot puts back (`beforeState`).
   restore: ResourceState
+  // The snapshot's push did not finish: what it wrote is unknown, so the restore is asked for.
+  unfinished?: boolean
   yes: boolean
 }
 
@@ -40,7 +44,8 @@ export type RollbackPlan = {
   // A downgrade does not undo the database migrations the newer version ran: refused without
   // --force, warned otherwise (a dry run too). Undefined: no downgrade.
   downgrades: undefined | {action: 'refuse' | 'warn'; flag: '--force'; names: string[]}
-  // The changes made on the site since the snapshot's push. Undefined: none.
+  // The changes made on the site since the snapshot's push. Undefined: none. An item already back
+  // at the snapshot's value (a rollback cut halfway) is none: nothing of it is overwritten.
   drift: StateDiff | undefined
   // The items the restore writes back.
   ids: string[]
@@ -55,6 +60,9 @@ export type RollbackPlan = {
   remove: string[]
   // From the site now to the snapshot.
   restoreDiff: StateDiff
+  // How the restore of a push that did not finish is accepted. Undefined: it finished, there is
+  // nothing to restore, `outsideChanges` already asks, --yes, --overwrite, or a dry run.
+  unfinishedPush: RollbackGate<'--yes'> | undefined
 }
 
 function gate<Flag extends string>(needed: boolean, interactive: boolean, flag: Flag): RollbackGate<Flag> | undefined {
@@ -66,19 +74,33 @@ export function planRollback(input: RollbackPlanInput): RollbackPlan {
   const {current, dryRun, interactive} = input
   // Has anything else changed the site since the snapshot's push? Compared to what that push left
   // behind, not to the snapshot: those are expected to differ, that's the point of rolling back.
-  const driftDiff = compareStates(input.expected, current, {left: input.labels.expected, right: 'current'})
+  const created = new Set(input.removable)
+  const removes = (id: string) => input.mirror || created.has(id)
+  const driftDiff = compareStates(withRestored(input.expected, input.restore, current, removes), current, {left: input.labels.expected, right: 'current'})
   const drift = isEmptyDiff(driftDiff) ? undefined : driftDiff
   // A rollback over a later change made outside Loopress would silently overwrite it.
   const outsideChanges = gate(drift !== undefined && !dryRun && !input.overwrite, interactive, '--overwrite')
 
   const restoreDiff = compareStates(current, input.restore, {left: 'current', right: input.labels.snapshot})
-  const created = new Set(input.removable)
-  const remove = restoreDiff.removed.filter((id) => input.mirror || created.has(id))
+  const remove = restoreDiff.removed.filter((id) => removes(id))
   const kept = restoreDiff.removed.filter((id) => !remove.includes(id))
   const deletions = gate(remove.length > 0 && !dryRun && !input.yes, interactive, '--yes')
   const ids = [...restoreDiff.added, ...restoreDiff.changed.map((change) => change.id)]
 
   const downgrades = input.downgrades.length === 0 ? undefined : {action: dryRun || input.force ? 'warn' as const : 'refuse' as const, flag: '--force' as const, names: input.downgrades}
 
-  return {deletions, downgrades, drift, ids, kept, noop: isEmptyDiff(restoreDiff), outsideChanges, remove, restoreDiff}
+  const noop = isEmptyDiff(restoreDiff)
+  const unfinishedPush = gate(input.unfinished === true && !noop && !dryRun && !input.yes && !input.overwrite && !outsideChanges, interactive, '--yes')
+
+  return {deletions, downgrades, drift, ids, kept, noop, outsideChanges, remove, restoreDiff, unfinishedPush}
+}
+
+// `expected`, with the items the restore already put back on the site, and without those it already
+// removed.
+function withRestored(expected: ResourceState, restore: ResourceState, current: ResourceState, removes: (id: string) => boolean): ResourceState {
+  const result = new Map(expected)
+  for (const [id, value] of current) if (restore.has(id) && isDeepStrictEqual(value, restore.get(id))) result.set(id, value)
+  for (const id of expected.keys()) if (!current.has(id) && !restore.has(id) && removes(id)) result.delete(id)
+
+  return result
 }

@@ -46,6 +46,31 @@ describe('planRollback', () => {
     expect(planRollback(input({current: drifted, dryRun: true})).outsideChanges).toBeUndefined()
   })
 
+  it('does not call an item already restored a change, only the others', () => {
+    const plan = planRollback(input({current: state({a: '1', b: '2', c: '3'}), expected: state({a: '2', b: '2', c: '2'}), restore: state({a: '1', b: '1', c: '1'})}))
+    expect(plan.drift?.changed.map(({id}) => id)).toEqual(['c'])
+    expect(plan.ids).toEqual(['b', 'c'])
+  })
+
+  it('nor an item it already removed, but still an outside deletion of one it keeps', () => {
+    const gone = {current: state({a: '2'}), expected: state({a: '2', b: 'x'})}
+    expect(planRollback(input({...gone, mirror: true})).drift).toBeUndefined()
+    expect(planRollback(input({...gone, removable: ['b']})).drift).toBeUndefined()
+    expect(planRollback(input(gone)).drift?.removed).toEqual(['b'])
+  })
+
+  it('asks before undoing a push that did not finish, unless something else already asked or accepted it', () => {
+    const cut = (overrides: Partial<RollbackPlanInput> = {}) => planRollback(input({unfinished: true, ...overrides})).unfinishedPush
+    expect(cut()).toEqual({action: 'refuse', flag: '--yes'})
+    expect(cut({interactive: true})).toEqual({action: 'confirm'})
+    expect(cut({unfinished: false})).toBeUndefined()
+    expect(cut({yes: true})).toBeUndefined()
+    expect(cut({overwrite: true})).toBeUndefined()
+    expect(cut({dryRun: true})).toBeUndefined()
+    expect(cut({current: drifted})).toBeUndefined()
+    expect(cut({current: state({a: '1'})})).toBeUndefined()
+  })
+
   it('removes only what the push created, and keeps the rest', () => {
     const now = state({a: '1', b: 'x', c: 'y'})
     const plan = planRollback(input({current: now, expected: now, removable: ['b']}))
