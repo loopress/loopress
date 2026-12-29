@@ -57,8 +57,15 @@ final class PageTakeover
      */
     public static function release(int $id, array $original): void
     {
-        $record = Narrow::map(get_post_meta($id, self::META, true));
-        if ($id < 1 || !Revision::matches($record['revision'] ?? null, Revision::of($original))) {
+        $record   = Narrow::map(get_post_meta($id, self::META, true));
+        $revision = Revision::of($original);
+        // Given back by an earlier run of a rollback that stopped further on: nothing left to write,
+        // even if WordPress has since published it (a scheduled page) or someone has edited it.
+        if ($id > 0 && !ManagedPage::isManaged($id) && Revision::matches($record['released'] ?? null, $revision)) {
+            return;
+        }
+
+        if ($id < 1 || !Revision::matches($record['revision'] ?? null, $revision)) {
             throw new StaleRevisionException('This page was not taken over by the push being undone, so it was left as it is.');
         }
 
@@ -69,8 +76,29 @@ final class PageTakeover
         self::write($id, $original);
 
         self::restoreFrontPage($id, $record);
-        foreach ([ManagedPage::MARKER_META, ManagedPage::HTML_META, ManagedPage::FULL_WIDTH_META, ManagedPage::HIDE_TITLE_META, self::META] as $key) {
+        delete_post_meta($id, ManagedPage::MARKER_META);
+        // Still managed: the rest is what a retry needs.
+        if (ManagedPage::isManaged($id)) {
+            throw new PageWriteException('WordPress gave this page its content back but could not remove the Loopress marker from it. Roll back again.');
+        }
+
+        foreach ([ManagedPage::HTML_META, ManagedPage::FULL_WIDTH_META, ManagedPage::HIDE_TITLE_META] as $key) {
             delete_post_meta($id, $key);
+        }
+        update_post_meta($id, self::META, ['released' => $revision]);
+    }
+
+    /**
+     * Notes on a page taken over what a push last did to the Reading settings: giving it back only
+     * undoes a change Loopress made.
+     *
+     * @param 'set'|'unset' $change
+     */
+    public static function noteFrontPage(int $id, string $change): void
+    {
+        $record = Narrow::map(get_post_meta($id, self::META, true));
+        if (isset($record['revision'])) {
+            update_post_meta($id, self::META, ['frontPage' => $change] + $record);
         }
     }
 
@@ -124,24 +152,23 @@ final class PageTakeover
     }
 
     /**
-     * Only when the settings are still what the takeover left: this page as the front page, or
-     * none when it was the front page and went back to draft.
+     * Only when a push changed them and they are still what it left: this page as the front page
+     * (`set`), or the latest posts (`unset`).
      *
      * @param array<string, mixed> $record
      */
     private static function restoreFrontPage(int $id, array $record): void
     {
-        $showOnFront = Narrow::string($record['showOnFront'] ?? null);
-        $pageOnFront = Narrow::int($record['pageOnFront'] ?? null);
-
-        $onFront  = get_option('show_on_front');
-        $isFront  = $onFront === 'page' && Narrow::int(get_option('page_on_front')) === $id;
-        $wasFront = $showOnFront === 'page' && $pageOnFront === $id;
-        if ($isFront === $wasFront || ($wasFront && $onFront !== 'posts')) {
+        $untouched = match ($record['frontPage'] ?? null) {
+            'set'   => get_option('show_on_front') === 'page' && Narrow::int(get_option('page_on_front')) === $id,
+            'unset' => get_option('show_on_front') === 'posts',
+            default => false,
+        };
+        if (!$untouched) {
             return;
         }
 
-        update_option('show_on_front', $showOnFront);
-        update_option('page_on_front', $pageOnFront);
+        update_option('show_on_front', Narrow::string($record['showOnFront'] ?? null));
+        update_option('page_on_front', Narrow::int($record['pageOnFront'] ?? null));
     }
 }

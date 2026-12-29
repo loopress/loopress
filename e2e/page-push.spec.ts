@@ -164,7 +164,9 @@ test("a takeover is named before it happens, and rollback gives the page back as
 	const response = await page.goto(`${wp.url}/${slug}/`);
 	expect(response?.status()).toBe(200);
 	await expect(page.locator("#e2e-hand-made")).toHaveText("keep me");
-	expect((await runCli(["page", "list"])).stdout).not.toContain(slug);
+	const list = await runCli(["page", "list"]);
+	expect(list.exitCode, list.stderr).toBe(0);
+	expect(list.stdout).not.toContain(slug);
 	// A page Loopress manages refuses this: it can be edited in wp-admin again.
 	const edited = await requestUtils.rest<WpPage & { title: { raw: string } }>({
 		method: "POST",

@@ -40,6 +40,7 @@ class PageTakeoverTest extends BrainMonkeyTestCase
         Functions\when('is_wp_error')->alias(static fn(mixed $value): bool => $value instanceof \WP_Error);
         Functions\when('get_post')->alias($this->post(...));
         Functions\when('get_post_status')->alias(fn(): string => $this->post['post_status']);
+        Functions\when('get_post_type')->justReturn('page');
         Functions\when('get_page_template_slug')->alias(fn(): string => Narrow::string($this->meta['_wp_page_template'] ?? null));
         Functions\when('get_post_meta')->alias(fn(int $id, string $key): mixed => $this->meta[$key] ?? '');
         Functions\when('update_post_meta')->alias(function (int $id, string $key, mixed $value): void {
@@ -89,7 +90,8 @@ class PageTakeoverTest extends BrainMonkeyTestCase
         PageTakeover::release(7, self::ORIGINAL);
 
         $this->assertSame($post, $this->post);
-        $this->assertEquals($meta, $this->meta);
+        $this->assertEquals($meta, array_diff_key($this->meta, [PageTakeover::META => true]));
+        $this->assertSame(['released'], array_keys(Narrow::map($this->meta[PageTakeover::META])));
     }
 
     public function test_gives_back_a_page_without_a_template(): void
@@ -197,29 +199,70 @@ class PageTakeoverTest extends BrainMonkeyTestCase
         $this->assertArrayNotHasKey('_loopress_page', $this->meta);
     }
 
-    /** @return array<string, array{array{string, int}, array{string, int}, array{string, int}}> before the takeover, at the rollback, after it */
+    // A rollback that stopped on a later page asks again: the page may read differently by then.
+    public function test_a_page_already_given_back_is_left_as_it_is(): void
+    {
+        $this->post['post_status'] = 'future';
+        $this->takeOver();
+        $original = array_replace(self::ORIGINAL, ['status' => 'future']);
+        PageTakeover::release(7, $original);
+        $this->post['post_status'] = 'publish';
+        $before                    = [$this->post, $this->meta];
+        $this->calls               = [];
+
+        PageTakeover::release(7, $original);
+
+        $this->assertSame($before, [$this->post, $this->meta]);
+        $this->assertSame([], $this->calls);
+    }
+
+    public function test_a_marker_that_cannot_be_removed_keeps_what_a_retry_needs(): void
+    {
+        $this->takeOver();
+        Functions\when('delete_post_meta')->alias(function (int $id, string $key): void {
+            if ($key !== '_loopress_page') {
+                unset($this->meta[$key]);
+            }
+        });
+
+        try {
+            PageTakeover::release(7, self::ORIGINAL);
+            $this->fail('Expected a PageWriteException.');
+        } catch (PageWriteException $e) {
+            $this->assertStringContainsString('Roll back again', $e->getMessage());
+        }
+        $this->assertSame('<p>v2</p>', $this->meta['_loopress_page_html']);
+        $this->assertArrayHasKey('revision', Narrow::map($this->meta[PageTakeover::META]));
+    }
+
+    /** @return array<string, array{array{string, int}, 'set'|'unset'|null, array{string, int}, array{string, int}}> before the takeover, what the push did, at the rollback, after it */
     public static function readingSettings(): array
     {
         return [
-            'the push made it the front page'          => [['posts', 0], ['page', 7], ['posts', 0]],
-            'in place of another page'                 => [['page', 3], ['page', 7], ['page', 3]],
-            'the push unset it, going back to draft'   => [['page', 7], ['posts', 0], ['page', 7]],
-            'it stayed the front page'                 => [['page', 7], ['page', 7], ['page', 7]],
-            'another front page was chosen since'      => [['page', 7], ['page', 4], ['page', 4]],
-            'it never was, and something else changed' => [['posts', 0], ['page', 4], ['page', 4]],
+            'the push made it the front page'            => [['posts', 0], 'set', ['page', 7], ['posts', 0]],
+            'in place of another page'                   => [['page', 3], 'set', ['page', 7], ['page', 3]],
+            'the push unset it, going back to draft'     => [['page', 7], 'unset', ['posts', 0], ['page', 7]],
+            'it stayed the front page'                   => [['page', 7], null, ['page', 7], ['page', 7]],
+            'latest posts chosen since it stayed front'  => [['page', 7], null, ['posts', 0], ['posts', 0]],
+            'another front page was chosen since'        => [['posts', 0], 'set', ['page', 4], ['page', 4]],
+            'another front page chosen after the unset'  => [['page', 7], 'unset', ['page', 4], ['page', 4]],
         ];
     }
 
     /**
      * @param array{string, int} $before
+     * @param 'set'|'unset'|null $change
      * @param array{string, int} $now
      * @param array{string, int} $after
      */
     #[DataProvider('readingSettings')]
-    public function test_puts_back_the_front_page_the_takeover_changed(array $before, array $now, array $after): void
+    public function test_puts_back_the_front_page_the_takeover_changed(array $before, ?string $change, array $now, array $after): void
     {
         $this->options = array_combine(['show_on_front', 'page_on_front'], $before);
         $this->takeOver();
+        if ($change !== null) {
+            PageTakeover::noteFrontPage(7, $change);
+        }
         $this->options = array_combine(['show_on_front', 'page_on_front'], $now);
 
         PageTakeover::release(7, self::ORIGINAL);

@@ -347,6 +347,7 @@ final class PagesController
         $frontPage = $slug === self::FRONT_PAGE_SLUG ? $this->syncFrontPage($id, $status) : null;
         $data      = $this->toArray($id);
         if ($frontPage !== null) {
+            PageTakeover::noteFrontPage($id, $frontPage);
             $data['frontPage'] = $frontPage;
         }
 
@@ -376,6 +377,7 @@ final class PagesController
     // becomes the front page: a draft one would show visitors an empty home. Going back to draft
     // while it is the front page reverts to the latest posts, the same reset WordPress itself
     // applies when a front page is trashed (_reset_front_page_settings_for_post()).
+    /** @return 'set'|'unset'|null */
     private function syncFrontPage(int $id, string $status): ?string
     {
         $isFrontPage = get_option('show_on_front') === 'page' && Narrow::int(get_option('page_on_front')) === $id;
