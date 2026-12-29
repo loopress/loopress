@@ -10,7 +10,7 @@ import Rollback from '../../../../src/commands/theme/child/rollback.js'
 import {type LoopressCommand} from '../../../../src/core/base.js'
 import {type DiffJson} from '../../../../src/core/diff-command.js'
 import {type ChildTheme} from '../../../../src/resources/child-theme/format.js'
-import {compareOutsideFiles, unreadableFiles} from '../../../../src/resources/child-theme/outside-changes.js'
+import {compareOutsideFiles, outsideChangeStates, unreadableFiles} from '../../../../src/resources/child-theme/outside-changes.js'
 import {ChildThemeSite} from '../../../helpers/child-theme-site.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
@@ -297,6 +297,27 @@ describe('compareOutsideFiles', () => {
     const child = {files: {'inc.php': 'unreadable'}, outsideChanges: [{path: 'inc.php', status: 'added'}]} as unknown as ChildTheme
 
     expect(unreadableFiles(child, child)).toEqual(['inc.php'])
+  })
+
+  it('leaves a file only one environment can read out of the difference', () => {
+    const child = (hash: string) => ({files: {'inc.php': hash}, outsideChanges: [{path: 'inc.php', status: 'added'}]}) as unknown as ChildTheme
+    const [left, right] = [child('unreadable'), child('abc')]
+
+    expect(unreadableFiles(left, right)).toEqual(['inc.php'])
+    expect(compareOutsideFiles(left, right)).toEqual({left: new Map(), right: new Map()})
+  })
+
+  it('keeps an unreadable file that only one side has', () => {
+    const child = (files: Record<string, string>, status: string) => ({files, outsideChanges: [{path: 'inc.php', pushed: 'abc', status}]}) as unknown as ChildTheme
+    const added = child({'inc.php': 'unreadable'}, 'added')
+
+    expect(compareOutsideFiles(added, {files: {}} as unknown as ChildTheme).left.size).toBe(1)
+    expect(unreadableFiles(added)).toEqual([])
+    expect(outsideChangeStates(added).site.size).toBe(1)
+
+    const edited = child({'inc.php': 'unreadable'}, 'edited')
+    expect(unreadableFiles(edited)).toEqual(['inc.php'])
+    expect(outsideChangeStates(edited)).toEqual({pushed: new Map(), site: new Map()})
   })
 
   it('finds no difference for a file only one environment changed back to what the other holds', () => {

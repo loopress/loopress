@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Tests\Unit\Snapshots;
 
+use Brain\Monkey\Functions;
 use Loopress\Snapshots\SnapshotStore;
 use Loopress\Snapshots\SnapshotTooLargeException;
 use Loopress\Snapshots\SnapshotsController;
@@ -142,6 +143,30 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
         $refused = $this->controller->store($this->request(['resource' => 'acf', 'before' => [], 'after' => [], 'payload' => 'text']));
         $this->assertSame(400, $refused->status);
         $this->assertSame(['error' => 'before and after (objects) are required, payload must be an object'], $refused->data);
+    }
+
+    public function test_on_a_network_only_a_super_admin_stores_or_reads_a_snapshot_of_code(): void
+    {
+        $superAdmin = false;
+        Functions\when('current_user_can')->justReturn(true);
+        Functions\when('is_multisite')->justReturn(true);
+        Functions\when('is_super_admin')->alias(static function () use (&$superAdmin): bool {
+            return $superAdmin;
+        });
+        $code   = ['id' => 9, 'resource' => 'theme-template', 'createdAt' => 'now', 'before' => [], 'after' => [], 'payload' => ['serverFiles' => []]];
+        $option = ['id' => 8, 'resource' => 'option', 'createdAt' => 'now', 'before' => [], 'after' => [], 'payload' => null];
+        $this->store->method('find')->willReturnMap([[9, $code], [8, $option]]);
+        $this->store->expects($this->once())->method('add')->willReturn(['id' => 10, 'resource' => 'hook', 'createdAt' => 'now']);
+
+        $read = $this->controller->show(RestRequest::with(['id' => '9']));
+        $this->assertSame(403, $read->status);
+        $this->assertStringContainsString('only a super admin', json_encode($read->data, JSON_THROW_ON_ERROR));
+        $this->assertSame(403, $this->controller->store($this->request(['resource' => 'hook', 'before' => [], 'after' => []]))->status);
+        $this->assertSame(200, $this->controller->show(RestRequest::with(['id' => '8']))->status);
+
+        $superAdmin = true;
+        $this->assertSame([200, $code], [$this->controller->show(RestRequest::with(['id' => '9']))->status, $this->controller->show(RestRequest::with(['id' => '9']))->data]);
+        $this->assertSame(201, $this->controller->store($this->request(['resource' => 'hook', 'before' => [], 'after' => []]))->status);
     }
 
     public function test_a_held_lock_tells_the_caller_to_retry(): void

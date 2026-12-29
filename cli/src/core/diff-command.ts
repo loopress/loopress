@@ -143,10 +143,12 @@ export abstract class DiffCommand extends LoopressCommand {
           ...(own.exists && own.recorded === false ? [sides.leftLabel] : []),
           ...(other?.exists && other.recorded === false ? [sides.rightLabel] : []),
         ]
-        if (unrecorded.length > 0) return noBaselineMessage(unrecorded.join(' and '))
-        // Two environments: two unreadable markers are equal and say nothing of the contents.
-        const unreadable = other ? unreadableFiles(own, other) : []
-        return unreadable.length > 0 ? `These files of the child theme cannot be read, so they are not compared: ${unreadable.join(', ')}.` : undefined
+        const unreadable = unreadableFiles(own, other)
+        const reasons = [
+          ...(unrecorded.length > 0 ? [noBaselineMessage(unrecorded.join(' and '))] : []),
+          ...(unreadable.length > 0 ? [`These files of the child theme cannot be read, so they are not compared: ${unreadable.join(', ')}.`] : []),
+        ]
+        return reasons.length > 0 ? reasons.join(' ') : undefined
       },
       left: async () => (await states()).left,
       resource: 'child-theme-files',

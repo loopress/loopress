@@ -8,8 +8,10 @@ use Loopress\Shared\InvalidRequestException;
 use Loopress\Shared\Narrow;
 use Loopress\Shared\NotFoundException;
 use Loopress\Shared\RestApi\MapsServiceExceptions;
+use Loopress\Shared\RestApi\RequiresCodeCapability;
 use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
 use Loopress\Shared\TooLargeException;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -18,18 +20,23 @@ use WP_REST_Response;
 /**
  * The CLI stores the snapshot it builds around a push here, lists the last ones of a resource and
  * reads one back (rollback, outside-edit guard). Admin capability only: an option snapshot can
- * hold a key that was replaced.
+ * hold a key that was replaced. A snapshot of a code resource also needs the capability its push
+ * needs: a rollback writes what it holds with the rights of whoever runs it.
  * @psalm-api
  */
 final readonly class SnapshotsController
 {
     use MapsServiceExceptions;
+    use RequiresCodeCapability;
     use RequiresManageOptionsCapability;
 
     // A write is one insert and one prune; a lock held longer than this means something is stuck.
     private const int LOCK_TIMEOUT_SECONDS = 10;
 
     private const string RESOURCE_PATTERN = '^[a-z0-9:_-]{1,64}$';
+
+    // The CLI's snapshot names of the resources whose routes check codePermissionCallback().
+    private const array CODE_RESOURCES = ['app', 'block', 'composer', 'hook', 'route', 'snippet', 'theme-template', 'theme-version'];
 
     public function __construct(private SnapshotStore $store) {}
 
@@ -74,14 +81,20 @@ final readonly class SnapshotsController
 
     public function show(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->mapServiceExceptions(fn(): WP_REST_Response => new WP_REST_Response(
-            $this->store->find(Narrow::int($request->get_param('id'))) ?? throw new NotFoundException('Snapshot not found'),
-            200,
-        ));
+        return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            $snapshot = $this->store->find(Narrow::int($request->get_param('id'))) ?? throw new NotFoundException('Snapshot not found');
+
+            return $this->refusal($snapshot['resource']) ?? new WP_REST_Response($snapshot, 200);
+        });
     }
 
     public function store(WP_REST_Request $request): WP_REST_Response
     {
+        $refusal = $this->refusal(Narrow::string($request->get_param('resource')));
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
         return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
             $body = $request->get_json_params();
             $body = is_array($body) ? $body : [];
@@ -111,6 +124,21 @@ final readonly class SnapshotsController
         return $this->mapServiceExceptions(fn(): WP_REST_Response => $this->locked(
             fn(): WP_REST_Response => new WP_REST_Response(['deleted' => $this->store->clear(is_string($resource) ? $resource : null)], 200),
         ));
+    }
+
+    /** The 403 for a snapshot of code the current user could not push, null when they may use it. */
+    private function refusal(string $kind): ?WP_REST_Response
+    {
+        if (!in_array($kind, self::CODE_RESOURCES, true)) {
+            return null;
+        }
+
+        $allowed = $this->codePermissionCallback()();
+        if ($allowed === true) {
+            return null;
+        }
+
+        return new WP_REST_Response(['error' => $allowed instanceof WP_Error ? $allowed->get_error_message() : 'You cannot use a snapshot of code.'], 403);
     }
 
     /**

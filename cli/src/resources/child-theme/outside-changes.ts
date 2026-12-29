@@ -1,6 +1,5 @@
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
-import {isDeepStrictEqual} from 'node:util'
 
 import type {WpClient} from '../../adapters/wordpress/wp-client.js'
 import type {ResourceState} from '../../core/diff-state.js'
@@ -58,7 +57,8 @@ export function isTemplateFile(path: string): boolean {
 // The outside changes as the two sides of a comparison: what the server holds, and what Loopress last
 // wrote. Templates and parts have their own.
 export function outsideChangeStates(child: ChildTheme): {pushed: ResourceState; site: ResourceState} {
-  const changes = (child.outsideChanges ?? []).filter((change) => !isTemplateFile(change.path))
+  const unreadable = new Set(unreadableFiles(child))
+  const changes = (child.outsideChanges ?? []).filter(({path}) => !isTemplateFile(path) && !unreadable.has(path))
   return {
     pushed: new Map(changes.flatMap(({path, pushed}) => (pushed === undefined ? [] : [[path, {sha256: pushed}]]))),
     site: new Map(changes.flatMap(({path, status}) => (status === 'deleted' ? [] : [[path, {sha256: child.files?.[path]}]]))),
@@ -68,17 +68,30 @@ export function outsideChangeStates(child: ChildTheme): {pushed: ResourceState; 
 // Two environments, on every file changed by hand on either: one listed by only one of them may hold
 // the same content on the other.
 export function compareOutsideFiles(left: ChildTheme, right: ChildTheme): {left: ResourceState; right: ResourceState} {
-  const paths = new Set([left, right].flatMap((child) => (child.outsideChanges ?? []).map(({path}) => path)).filter((path) => !isTemplateFile(path)))
+  const unreadable = new Set(unreadableFiles(left, right))
+  const paths = outsidePaths([left, right]).filter((path) => !unreadable.has(path))
   const state = (child: ChildTheme): ResourceState =>
-    new Map([...paths].flatMap((path) => (child.files?.[path] === undefined ? [] : [[path, {sha256: child.files[path]}]])))
+    new Map(paths.flatMap((path) => (child.files?.[path] === undefined ? [] : [[path, {sha256: child.files[path]}]])))
   return {left: state(left), right: state(right)}
 }
 
-// The files compareOutsideFiles cannot tell about.
-export function unreadableFiles(left: ChildTheme, right: ChildTheme): string[] {
-  const {left: own, right: other} = compareOutsideFiles(left, right)
-  const unreadable = [...own, ...other].filter(([, value]) => isDeepStrictEqual(value, {sha256: 'unreadable'})).map(([path]) => path)
-  return [...new Set(unreadable)].toSorted((a, b) => a.localeCompare(b))
+function outsidePaths(children: ChildTheme[]): string[] {
+  const paths = children.flatMap((child) => (child.outsideChanges ?? []).map(({path}) => path))
+  return [...new Set(paths)].filter((path) => !isTemplateFile(path))
+}
+
+// The files whose content cannot be compared: there on both sides, unreadable on one. A file only one
+// side has is a difference, whatever it holds. Without `right`, the other side is the last push.
+export function unreadableFiles(left: ChildTheme, right?: ChildTheme): string[] {
+  const added = new Set((left.outsideChanges ?? []).filter(({status}) => status === 'added').map(({path}) => path))
+  const isUnreadable = (path: string): boolean => {
+    const own = left.files?.[path]
+    if (!right) return own === 'unreadable' && !added.has(path)
+    const other = right.files?.[path]
+    return own !== undefined && other !== undefined && (own === 'unreadable' || other === 'unreadable')
+  }
+
+  return outsidePaths(right ? [left, right] : [left]).filter((path) => isUnreadable(path)).toSorted((a, b) => a.localeCompare(b))
 }
 
 export function noBaselineMessage(site: string): string {
