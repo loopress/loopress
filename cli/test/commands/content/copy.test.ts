@@ -237,6 +237,38 @@ describe('content copy', () => {
       expect(activations(local)).toEqual([{stylesheet: 'twentytwentyfive'}])
     })
 
+    const withTemplate = (cmd: Copy) => {
+      const root = mkdtempSync(join(tmpdir(), 'lps-templates-'))
+      mkdirSync(join(root, 'theme', 'templates'), {recursive: true})
+      writeFileSync(join(root, 'theme', 'templates', 'single.html'), '<!-- wp:post-content /-->')
+      ;(cmd as unknown as {localConfig: unknown}).localConfig = {rootDir: root}
+    }
+
+    const classic = makeCapabilities({theme: {active: 'astra', isBlock: false, template: 'astra'}})
+
+    it('accepts templates on a local classic theme when the block theme active there gets activated', async () => {
+      const {cmd, local} = make(['production'], 'local', {
+        local: site({capabilities: classic, themes: [{status: 'active', stylesheet: 'astra'}, {status: 'inactive', stylesheet: 'twentytwentyfive'}]}),
+      })
+      withTemplate(cmd)
+
+      await cmd.run()
+
+      expect(activations(local)).toEqual([{stylesheet: 'twentytwentyfive'}])
+      expect(fakeOclifConfig.runCommand).toHaveBeenCalledWith('push', ['--env', 'local', '--yes'])
+    })
+
+    it('stops before the reset when the classic theme active there would replace the local block theme', async () => {
+      const {cmd, local} = make(['production'], 'local', {
+        local: site({themes: [{status: 'active', stylesheet: 'twentytwentyfive'}, {status: 'inactive', stylesheet: 'astra'}]}),
+        source: site({capabilities: classic}),
+      })
+      withTemplate(cmd)
+
+      await expect(cmd.run()).rejects.toThrow(/Nothing was pushed.*"astra" is a classic theme/su)
+      expect(local.post).not.toHaveBeenCalled()
+    })
+
     it('activates the parent of a Loopress child not written here yet, then the child once the push wrote it', async () => {
       const {cmd, local} = make(['production'], 'local', {
         local: site({
