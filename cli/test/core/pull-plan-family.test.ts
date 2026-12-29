@@ -24,7 +24,7 @@ import SnippetPull from '../../src/commands/snippet/pull.js'
 import TaxonomyPull from '../../src/commands/taxonomy/pull.js'
 import ThemeStylePull from '../../src/commands/theme/style/pull.js'
 import ThemeVersionPull from '../../src/commands/theme/version/pull.js'
-import {makeCapabilities, stubCapabilities} from '../helpers/capabilities.js'
+import {answerThemes, makeCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {notFoundError} from '../helpers/http-error.js'
 import {fakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
@@ -203,8 +203,8 @@ const ROOT_FILES = {
   },
   'theme style': {
     Command: ThemeStylePull,
-    get: (path: string) => (path === 'wp/v2/themes' ? [ACME_BLOCK_THEME] : STYLES),
-    moved: (path: string) => (path === 'wp/v2/themes' ? [ACME_BLOCK_THEME] : {...STYLES, styles: {color: {text: '#fff'}}}),
+    get: async (path: string) => (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities' ? answerThemes(path, [ACME_BLOCK_THEME]) : STYLES),
+    moved: async (path: string) => (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities' ? answerThemes(path, [ACME_BLOCK_THEME]) : {...STYLES, styles: {color: {text: '#fff'}}}),
     pulled: ['theme/acme-global-styles.json'],
   },
   'theme version': {

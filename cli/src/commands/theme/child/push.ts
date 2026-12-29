@@ -1,6 +1,7 @@
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {join, resolve} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 
 import type {ResourceState} from '../../../core/diff-state.js'
 
@@ -8,7 +9,7 @@ import {hasExclusions, isExcluded} from '../../../adapters/files/exclude.js'
 import {formatPageProblems} from '../../../adapters/files/html-files.js'
 import {projectHasChildThemeFiles, resolveResourceDir} from '../../../adapters/files/resource-dirs.js'
 import {sendSiteSnapshot} from '../../../adapters/state/site-snapshots.js'
-import {readSnapshot, writeSnapshot} from '../../../adapters/state/snapshot-store.js'
+import {readSnapshot} from '../../../adapters/state/snapshot-store.js'
 import {activateTheme} from '../../../adapters/wordpress/capabilities.js'
 import {logChanges, type PushChange, pushChanges, PushCommand} from '../../../core/push-command.js'
 import {bundleThemeCss, type ThemeCss} from '../../../resources/child-theme/css.js'
@@ -180,6 +181,33 @@ export default class Push extends PushCommand {
     }
   }
 
+  // `lps theme child rollback`'s restore point. The site only reports hashes of the CSS, so the
+  // snapshot keeps the bundle this push sent (`afterCss`) and, when it can be told, the one the
+  // site had before (`beforeCss`, the previous push's bundle, see cssBeforePush).
+  private async childThemeUndo(before: ChildTheme, css: ThemeCss): Promise<ChildThemeUndo> {
+    const beforeState = childThemeSnapshotState(before)
+    let previous
+    try {
+      previous = await readSnapshot(resolve(process.cwd(), this.rootDir), CHILD_THEME_RESOURCE, this.siteConfig.name)
+    } catch {
+      // No earlier snapshot: the CSS before this push is only known when the site has none.
+    }
+
+    const beforeCss = cssBeforePush(beforeState, before.css !== undefined, previous)
+    return {beforeState, payload: {afterCss: css, ...(beforeCss && {beforeCss})}}
+  }
+
+  // The PUT failed: with the site as it was before, there is nothing to undo. Otherwise, or when it
+  // cannot be read, the undo point stays.
+  private async dropUndoPointIfUnchanged(beforeState: ResourceState): Promise<void> {
+    try {
+      const now = childThemeSnapshotState(await this.wp.get<ChildTheme>(CHILD_THEME_ENDPOINT))
+      if (isDeepStrictEqual(now, beforeState)) await this.dropUndoPoint(CHILD_THEME_RESOURCE)
+    } catch {
+      // The push's own error is the one to report.
+    }
+  }
+
   // The site's templates and parts under an excluded path the project doesn't push. Refuses when
   // the site can't be read: pushing blind would remove them.
   private async keptFromSite(templatesPath: string, partsPath: string, templates: Template[], parts: Part[]): Promise<{parts: Part[]; templates: Template[]}> {
@@ -212,44 +240,40 @@ export default class Push extends PushCommand {
     }
 
     const {css, parts, templates} = local
-    const child = await this.wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, {...css, parts: [...parts, ...kept.parts], templates: [...templates, ...kept.templates]})
+    const sent = {parts: [...parts, ...kept.parts], templates: [...templates, ...kept.templates]}
+    const undo = before && (await this.childThemeUndo(before, css))
+    if (before && undo) {
+      const planned = childThemeSnapshotState({...before, ...sent, css: Object.fromEntries([...cssHashState(css)].map(([id, hash]) => [id.slice('css/'.length), String(hash)]))})
+      await this.saveUndoPoint({beforeState: undo.beforeState, payload: () => Promise.resolve(undo.payload), planned, resource: CHILD_THEME_RESOURCE, writes: undefined})
+    }
+
+    let child: ChildTheme
+    try {
+      child = await this.wp.put<ChildTheme>(CHILD_THEME_ENDPOINT, {...css, ...sent})
+    } catch (error) {
+      if (undo) await this.dropUndoPointIfUnchanged(undo.beforeState)
+      throw error
+    }
+
     this.countPush(1)
-    await this.writeChildThemeSnapshot(before, child, css)
+    if (undo) await this.writeChildThemeSnapshot(undo, child)
     this.log(`Child theme ${child.stylesheet} written.`)
     return child
   }
 
-  // `lps theme child rollback`'s restore point. The site only reports hashes of the CSS, so the
-  // snapshot keeps the bundle this push sent (`afterCss`) and, when it can be told, the one the
-  // site had before (`beforeCss`, the previous push's bundle, see cssBeforePush).
-  private async writeChildThemeSnapshot(before: ChildTheme | undefined, after: ChildTheme, css: ThemeCss): Promise<void> {
-    if (!before) return
-
+  private async writeChildThemeSnapshot(undo: ChildThemeUndo, after: ChildTheme): Promise<void> {
     try {
-      const rootDir = resolve(process.cwd(), this.rootDir)
-      const environment = this.siteConfig.name
-      const beforeState = childThemeSnapshotState(before)
-      let previous
-      try {
-        previous = await readSnapshot(rootDir, CHILD_THEME_RESOURCE, environment)
-      } catch {
-        // No earlier snapshot: the CSS before this push is only known when the site has none.
-      }
-
-      const beforeCss = cssBeforePush(beforeState, before.css !== undefined, previous)
-      const snapshot = {
-        afterState: childThemeSnapshotState(after),
-        beforeState,
-        payload: {afterCss: css, ...(beforeCss && {beforeCss})},
-        resource: CHILD_THEME_RESOURCE,
-      }
-      await writeSnapshot({...snapshot, environment, rootDir})
+      const snapshot = {...undo, afterState: childThemeSnapshotState(after), resource: CHILD_THEME_RESOURCE}
+      await this.completeUndoPoint(snapshot)
       await sendSiteSnapshot(this.siteSnapshots, snapshot)
     } catch (error) {
-      this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
+      this.warnUncompleted(error)
     }
   }
 }
+
+// The state to put back, with the CSS the site had and the one this push sends.
+type ChildThemeUndo = {beforeState: ResourceState; payload: Record<string, unknown>}
 
 // The site's child theme against the project, file by file. Kept files are held back, they are
 // neither changes nor removals.

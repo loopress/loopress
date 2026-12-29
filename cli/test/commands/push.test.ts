@@ -11,7 +11,7 @@ import Push from '../../src/commands/push.js'
 import {PruneRefusedError} from '../../src/core/php-files-command.js'
 import {collectInSyncStep} from '../../src/core/push-command.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
-import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
+import {answerThemes, makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
@@ -89,7 +89,7 @@ function make(
   } = {},
 ) {
   const cmd = new TestPush(options.argv ?? [], fakeOclifConfig)
-  ;(cmd as unknown as {wpClient: unknown}).wpClient = {get: vi.fn(async () => themes.value)}
+  ;(cmd as unknown as {wpClient: unknown}).wpClient = {get: vi.fn(async (path: string) => answerThemes(path, themes.value))}
   stubCapabilities(cmd, options.capabilities ?? makeCapabilities())
   cmd.setup({
     dryRun: options.dryRun,
@@ -380,6 +380,29 @@ describe('push', () => {
 
     const ran = vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)
     expect(ran).toContain('snippet:push')
+  })
+
+  it('still runs the step of a resource whose last file was deleted', async () => {
+    rmSync(join(projectDir, 'cpt'), {recursive: true})
+    await writeLastSeen(projectDir, 'cpt', 'staging', {keys: ['film']})
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
+    const {cmd} = make()
+
+    await cmd.run()
+
+    expect(vi.mocked(fakeOclifConfig.runCommand).mock.calls.map(([id]) => id)).toContain('cpt:push')
+  })
+
+  it('says there is nothing to push in a folder with no resource', async () => {
+    rmSync(projectDir, {force: true, recursive: true})
+    mkdirSync(projectDir)
+    const {cmd, logs} = make({localConfig: {}})
+
+    await cmd.run()
+
+    expect(fakeOclifConfig.runCommand).not.toHaveBeenCalled()
+    expect(logs.log).toHaveBeenCalledWith('\nNothing to push here.')
+    expect(logs.log).not.toHaveBeenCalledWith('\nAll resources pushed.')
   })
 
   it('skips the snippet step when the last push to this site held no snippet', async () => {

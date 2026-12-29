@@ -5,6 +5,7 @@ import type {ResourceDirKind} from '../adapters/files/resource-dirs.js'
 
 import {parseHtmlHeader, titleFromSlug} from '../adapters/files/html-files.js'
 import {CPT, META, PATTERN, ROLE, TAXONOMY} from '../resources/declared-type/descriptor.js'
+import {describeKeys, unknownKeys} from '../utils/unknown-keys.js'
 
 // A WordPress object type declared as one file per item: post types (`lps cpt`, cpt/), taxonomies
 // (`lps taxonomy`, taxonomies/), post meta keys (`lps meta`, meta/) and roles (`lps role`, roles/)
@@ -32,6 +33,9 @@ export type DeclaredTypeSpec = {
     format(args: DeclaredArgs): string
     parse(slug: string, raw: string): DeclaredArgs
   }
+  // The keys a file may hold, when checked. `refuse`: Loopress owns the format, another key is a
+  // typo. Otherwise only a warning, plugins read arguments of their own.
+  keys?: {known: string[]; refuse: boolean}
   // What the item is for the user, singular and lowercase ("post type").
   noun: string
   plural: string
@@ -55,6 +59,17 @@ export const CPT_SPEC: DeclaredTypeSpec = {
   dir: CPT.directory.default,
   dirKind: CPT.id,
   endpoint: 'loopress/v1/post-types',
+  keys: {
+    known: [
+      'autosave_rest_controller_class', 'can_export', 'capabilities', 'capability_type', 'delete_with_user', 'description',
+      'embeddable', 'exclude_from_search', 'has_archive', 'hierarchical', 'label', 'labels', 'late_route_registration',
+      'map_meta_cap', 'menu_icon', 'menu_position', 'public', 'publicly_queryable', 'query_var', 'register_meta_box_cb',
+      'rest_base', 'rest_controller_class', 'rest_namespace', 'revisions_rest_controller_class', 'rewrite',
+      'show_in_admin_bar', 'show_in_menu', 'show_in_nav_menus', 'show_in_rest', 'show_ui', 'supports', 'taxonomies',
+      'template', 'template_lock',
+    ],
+    refuse: false,
+  },
   noun: 'post type',
   plural: 'post types',
   registeredEndpoint: 'loopress/v1/registered-post-types',
@@ -77,6 +92,15 @@ export const TAXONOMY_SPEC: DeclaredTypeSpec = {
   dir: TAXONOMY.directory.default,
   dirKind: TAXONOMY.id,
   endpoint: 'loopress/v1/taxonomies',
+  keys: {
+    known: [
+      'args', 'capabilities', 'default_term', 'description', 'hierarchical', 'label', 'labels', 'meta_box_cb',
+      'meta_box_sanitize_cb', 'object_type', 'public', 'publicly_queryable', 'query_var', 'rest_base',
+      'rest_controller_class', 'rest_namespace', 'rewrite', 'show_admin_column', 'show_in_menu', 'show_in_nav_menus',
+      'show_in_quick_edit', 'show_in_rest', 'show_tagcloud', 'show_ui', 'sort', 'update_count_callback',
+    ],
+    refuse: false,
+  },
   noun: 'taxonomy',
   plural: 'taxonomies',
   registeredEndpoint: 'loopress/v1/registered-taxonomies',
@@ -196,6 +220,7 @@ export const ROLE_SPEC: DeclaredTypeSpec = {
   dir: ROLE.directory.default,
   dirKind: ROLE.id,
   endpoint: 'loopress/v1/roles',
+  keys: {known: ['capabilities', 'grant', 'name'], refuse: true},
   noun: 'role',
   plural: 'roles',
   registeredEndpoint: 'loopress/v1/registered-roles',
@@ -286,7 +311,21 @@ export function fileExtension(spec: DeclaredTypeSpec): string {
 
 export function parseDeclaredFile(spec: DeclaredTypeSpec, filePath: string, raw: string): {args: DeclaredArgs; slug: string} {
   const slug = basename(filePath, fileExtension(spec))
-  return {args: spec.file ? spec.file.parse(slug, raw) : parseDeclaredArgs(raw), slug}
+  const args = spec.file ? spec.file.parse(slug, raw) : parseDeclaredArgs(raw)
+  if (spec.keys?.refuse) {
+    const unknown = unknownKeys(args, spec.keys.known)
+    if (unknown.length > 0) throw new Error(`unknown key(s) ${describeKeys(unknown, spec.keys.known)}`)
+  }
+
+  return {args, slug}
+}
+
+// What to say about the arguments of a file that are pushed as they are but look like typos.
+export function unknownKeysWarning(spec: DeclaredTypeSpec, args: DeclaredArgs): string | undefined {
+  if (!spec.keys || spec.keys.refuse) return undefined
+  const unknown = unknownKeys(args, spec.keys.known)
+  if (unknown.length === 0) return undefined
+  return `unknown argument(s) ${describeKeys(unknown, spec.keys.known)} of ${spec.registerFunction}, pushed as is in case a plugin reads them`
 }
 
 export function formatDeclaredFile(spec: DeclaredTypeSpec, args: DeclaredArgs): string {
@@ -329,7 +368,7 @@ export function parseDeclaredArgs(raw: string): DeclaredArgs {
 
 // `lps validate`'s check of one file: the file name is a valid slug, array arguments are arrays,
 // and no argument is code.
-export function declaredFileChecker(spec: DeclaredTypeSpec): (raw: string, filePath: string) => void {
+export function declaredFileChecker(spec: DeclaredTypeSpec, warn?: (filePath: string, message: string) => void): (raw: string, filePath: string) => void {
   return (raw, filePath) => {
     const slug = basename(filePath, fileExtension(spec))
     if (!/^[a-z0-9_-]+$/u.test(slug) || slug.length > spec.slugMaxLength) {
@@ -356,5 +395,7 @@ export function declaredFileChecker(spec: DeclaredTypeSpec): (raw: string, fileP
     if (code) throw new Error(`"${code}" runs PHP code, use a hook instead of a file for it`)
 
     spec.checkArgs?.(args, slug)
+    const warning = unknownKeysWarning(spec, args)
+    if (warning) warn?.(filePath, warning)
   }
 }

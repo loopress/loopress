@@ -10,7 +10,7 @@ This guide is for a site that already exists and was built by clicking in wp-adm
 | Blocker | Why it matters | How to check |
 |---|---|---|
 | PHP older than 8.3 | The plugin needs PHP 8.3+, and PHP 8.4+ from its first release of January 2028. | **Tools → Site Health → Info → Server** in wp-admin, or ask your host. |
-| `DISALLOW_FILE_MODS` set to `true` in `wp-config.php` | WordPress then refuses plugin and theme installs and uploads, and so does Composer. The automatic install of Loopress Full fails, and [Composer](/composer/) packages cannot be installed. | Look for the constant in `wp-config.php`, or wp-admin has no **Add New Plugin** button. |
+| `DISALLOW_FILE_MODS` set to `true` in `wp-config.php` | WordPress then refuses plugin and theme installs and uploads, and so does Composer. The automatic install of Loopress Full fails, and [Composer](/composer/) packages cannot be installed. The [templates, parts and CSS](/themes/#templates-and-parts) push still writes its child theme files. | Look for the constant in `wp-config.php`, or wp-admin has no **Add New Plugin** button. |
 | Plain permalinks | The CLI talks to `/wp-json/`, which WordPress does not serve with the **Plain** structure. | **Settings → Permalinks** in wp-admin: choose any other structure and save. |
 
 Without Full you still get [Loopress Light](/wordpress-plugin/#feature-comparison): ACF, forms, menus, custom post types, taxonomies, post meta, roles, options and theme styles. Install Light from the WordPress.org plugin directory, or [upload Full by hand](/wordpress-plugin/#installation) if the host allows uploads another way. If the constant is yours to change, remove it while you set up. If the host sets it, ask them, or work with Light.
@@ -68,7 +68,7 @@ A resource the site does not use is skipped.
 
 **Themes are not ticked.** `lps theme pull` pins every installed theme in `loopress.json`, the unused default themes (such as Twenty Twenty-Five) included. A theme with no version, such as the Loopress child theme, is skipped and not added. Remove the ones you do not want pushed from `loopress.json` before the first push.
 
-**What it does not capture.** Posts, pages' content, orders, users and media are not read: they are content, and content is never put in Git. Pages you write as files and block templates are pushed to a site, never pulled, so a page built in the editor is not in your repository. The repository holds the site's configuration and code, not a copy of the site.
+**What it does not capture.** Posts, pages' content, orders, users and media are not read: they are content, and content is never put in Git. Pages you write as files and block templates are pushed to a site, never pulled, so a page built in the editor is not in your repository. The files of a child theme already on the site are not read either. The repository holds the site's configuration and code, not a copy of the site.
 
 Pull is safe to run on a live site: it only reads from WordPress and only writes local files.
 

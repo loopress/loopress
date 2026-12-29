@@ -19,12 +19,13 @@ Request profiling must be on (**Loopress > Settings**). A request is logged when
 On a local or staging site:
 
 1. `lps performance` names the costly endpoint, the repeated query, and the file and line of the route.
-2. Edit the file in your project. The paths are those of the repository, following `loopress.json`.
-3. `lps validate`, then push the resource, for example `lps route push`.
-4. Send requests to the site, then `lps performance --since push` to see what was logged since.
-5. `lps logs --since push` to check that nothing new fails. See [lps logs](/cli/logs/).
+2. [`lps measure`](/cli/measure/) on that endpoint, for example `lps measure /loopress-api/v1/catalog`, and note the number of SQL queries.
+3. Edit the file in your project. The paths are those of the repository, following `loopress.json`.
+4. `lps validate`, then push the resource, for example `lps route push`.
+5. Measure the same route again and compare the number of queries: times move from one run to the next.
+6. `lps logs --since push` to check that nothing new fails. See [lps logs](/cli/logs/).
 
-A request under the threshold is only logged when it is sampled, so an empty answer after a fix does not prove it worked. Turn the threshold down, or compare the queries of the response's `Server-Timing` header.
+`lps measure` only sends `GET` requests to REST routes. For a page, `admin-ajax.php`, WP-Cron or a `POST` route, send requests to the site after the push, then run `lps performance --since push`. A request under the threshold is only logged when it is sampled, so an empty answer there does not prove the fix worked.
 
 ## What you get
 

@@ -50,6 +50,7 @@ describe('snippet-format', () => {
     it('maps each type to its sensible default', () => {
       expect(defaultLocationForType('php')).toBe('everywhere')
       expect(defaultLocationForType('css')).toBe('header')
+      expect(defaultLocationForType('css', 'code-snippets')).toBe('frontend')
       expect(defaultLocationForType('html')).toBe('footer')
       expect(defaultLocationForType('js')).toBe('footer')
       expect(defaultLocationForType('text')).toBe('footer')

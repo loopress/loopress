@@ -3,7 +3,7 @@ import {z} from 'zod'
 
 import {buildArgs} from '../lib/build-args.js'
 import {runMutatingTool} from '../lib/mutating-tool.js'
-import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool} from '../lib/resource-tools.js'
+import {confirmationFlag, envFlag, PREVIEW_SUFFIX, pullOverwriteFlag, registerRollbackTool, UNINSTALL_SUFFIX} from '../lib/resource-tools.js'
 import {runPull} from '../lib/run-pull.js'
 import {toCallToolResult, unwrap} from '../lib/tool-result.js'
 
@@ -20,12 +20,14 @@ export function registerComposerTools(server: McpServer): void {
     {
       description:
         'Push the PHP libraries of composer.json to WordPress and run Composer to resolve and install them. Plugins and themes are declared in loopress.json.' +
-        PREVIEW_SUFFIX,
+        PREVIEW_SUFFIX +
+        UNINSTALL_SUFFIX,
       inputSchema: {confirmation: confirmationFlag, env: envFlag, force: forceFlag},
     },
     async ({confirmation, env, force}) => {
       const args = buildArgs(['composer', 'push'], {env})
       if (force) args.push('--force')
+      args.push('--yes')
       return toCallToolResult(
         await runMutatingTool('composer_push', args, confirmation, {timeoutMs: COMPOSER_PUSH_TIMEOUT_MS}),
       )

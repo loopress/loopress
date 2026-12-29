@@ -195,6 +195,19 @@ describe('push', () => {
     expect(lines().at(-1)).toBe('All REST routes pushed.')
   })
 
+  it('changes nothing, the namespace included, when the undo point cannot be saved', async () => {
+    writeRoute('hello')
+    site.namespace = 'old/v1'
+    mkdirSync(join(dir, '.loopress'))
+    writeFileSync(join(dir, '.loopress', 'snapshots'), 'a file where the directory should be')
+    const {cmd} = make(RoutePush, routes())
+
+    await expect(cmd.run()).rejects.toThrow('Could not save the undo point of this push')
+
+    expect(put).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('has no warnings on a route dry run', async () => {
     writeRoute('hello')
     const {cmd} = make(RoutePush, routes(), {dryRun: true})

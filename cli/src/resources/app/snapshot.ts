@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 import {z} from 'zod'
 
@@ -36,10 +37,10 @@ export type AppBundles = z.infer<typeof APP_BUNDLES>
 export type AppPayload = z.infer<typeof APP_PAYLOAD>
 
 type RemoteApp = {committed: boolean; name: string}
-type RemoteManifest = Partial<AppManifest> & {crossOrigin?: null | string}
+type RemoteManifest = Partial<AppManifest> & {crossOrigin?: null | string; intact?: boolean}
 
 // The manifest the site serves (AppsController::get_manifest), as compared and committed back.
-function manifestState(manifest: RemoteManifest): Record<string, unknown> {
+export function manifestState(manifest: RemoteManifest): Record<string, unknown> {
   return {
     buildId: manifest.buildId ?? null,
     crossOrigin: manifest.crossOrigin ?? null,
@@ -52,7 +53,9 @@ function manifestState(manifest: RemoteManifest): Record<string, unknown> {
 
 // Every committed app on the site, keyed by name. An app uploaded but never committed has no
 // manifest to restore, it is left out, but still added to `names` (every app on the site) when given.
-export async function appsState(wp: WpClient, names?: Set<string>): Promise<ResourceState> {
+// `broken`: marks an app whose files are not those of its committed build (a push cut during its
+// upload), which its manifest alone does not show.
+export async function appsState(wp: WpClient, names?: Set<string>, broken = new Set<string>()): Promise<ResourceState> {
   const state: ResourceState = new Map()
   const apps = await wp.get<RemoteApp[]>('loopress/v1/apps')
   for (const app of apps) names?.add(app.name)
@@ -68,9 +71,22 @@ export async function appsState(wp: WpClient, names?: Set<string>): Promise<Reso
         }
       }),
   )
-  for (const entry of manifests) if (entry !== null) state.set(entry[0], manifestState(entry[1]))
+  for (const entry of manifests) if (entry !== null) state.set(entry[0], {...manifestState(entry[1]), ...(broken.has(entry[0]) && entry[1].intact === false && {intact: false})})
 
   return state
+}
+
+// Files sent by a push or a rollback that did not reach its commit: the committed build is still the
+// expected one, so it is no outside change, only something to restore.
+export function matchBrokenApps(expected: ResourceState, current: ResourceState): ResourceState {
+  const matched = new Map(expected)
+  for (const [name, app] of current) {
+    if (!isRecord(app) || app.intact !== false) continue
+    const manifest = Object.fromEntries(Object.entries(app).filter(([key]) => key !== 'intact'))
+    if (isDeepStrictEqual(manifest, expected.get(name))) matched.set(name, app)
+  }
+
+  return matched
 }
 
 // The apps of the directory as `lps app push` would commit them, read from the committed dist/
@@ -94,10 +110,17 @@ async function localAppsState(dir: string, onWarn: (message: string) => void): P
   return state
 }
 
+function bundledApps(payload: Record<string, unknown> | undefined): Set<string> {
+  const bundles = APP_BUNDLES.safeParse(payload?.bundles)
+  return new Set(bundles.success ? Object.keys(bundles.data) : [])
+}
+
 export const appProvider: ResourceStateProvider = {
   dirKind: 'app',
   local: localAppsState,
-  remote: async (wp) => appsState(wp),
+  // With a payload (a rollback), a broken app it kept a bundle of counts as different: it has files
+  // to put back. Another one has nothing to restore from and stays out of the plan.
+  remote: async (wp, _onWarn, _dir, _ids, payload) => appsState(wp, undefined, bundledApps(payload)),
   resource: APP_RESOURCE,
   title: 'Apps',
 }

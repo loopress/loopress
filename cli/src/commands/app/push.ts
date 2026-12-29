@@ -2,6 +2,7 @@ import {Args, Flags} from '@oclif/core'
 import {existsSync} from 'node:fs'
 import {readdir, readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
 import type {ResourceState} from '../../core/diff-state.js'
@@ -9,7 +10,6 @@ import type {PushChange} from '../../core/push-plan.js'
 
 import {withoutExcluded} from '../../adapters/files/exclude.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
-import {writeSnapshot} from '../../adapters/state/snapshot-store.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {PushCommand} from '../../core/push-command.js'
 import {buildApp} from '../../resources/app/build.js'
@@ -22,7 +22,7 @@ import {
   loadAppManifest,
   type RemoteAppManifest,
 } from '../../resources/app/manifest.js'
-import {APP_RESOURCE, APP_SNAPSHOT_MAX_BYTES, type AppBundle, type AppBundles, appSnapshotPayload, appsState, megabytes, readBundle, replacedBundle} from '../../resources/app/snapshot.js'
+import {APP_RESOURCE, APP_SNAPSHOT_MAX_BYTES, type AppBundle, type AppBundles, appSnapshotPayload, appsState, manifestState, megabytes, readBundle, replacedBundle} from '../../resources/app/snapshot.js'
 import {errorCode, errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
@@ -70,10 +70,14 @@ export default class Push extends PushCommand {
   private readonly buildFailures: string[] = []
   // A dry run's preview, one entry per app.
   private readonly changes: AppChange[] = []
+  // Whether a build of this push was committed.
+  private committed = false
   private readonly createdApps: string[] = []
   // Every app on the site before this push, committed or not: the others are the ones it creates.
   private readonly existingApps = new Set<string>()
   private missingBundles: Record<string, string> = {}
+  // What the apps reached so far are being replaced with.
+  private readonly planned: ResourceState = new Map()
   private pushedBundles: AppBundles = {}
   private replacedBundles: Record<string, AppBundle> = {}
 
@@ -160,14 +164,19 @@ export default class Push extends PushCommand {
     }
   }
 
-  // Once its commit succeeded: what this push sent, and whether it created the app.
+  // Before anything of it is sent: the build this push sends, and whether it creates the app.
+  // Without that build the push has no undo point for the app, so it stops unless --overwrite.
   private async keepBundle(distDir: string, manifest: AppManifest): Promise<void> {
-    if (this.beforeState && !this.existingApps.has(manifest.name)) this.createdApps.push(manifest.name)
     try {
       this.pushedBundles[manifest.name] = {after: await readBundle(distDir, manifest)}
     } catch (error) {
-      this.warn(`${manifest.name}: could not keep a copy of the bundle for \`lps app rollback\`: ${errorMessage(error)}`)
+      const reason = `${manifest.name}: could not keep a copy of the bundle for \`lps app rollback\`: ${errorMessage(error)}`
+      // Without the site's state the push has no undo point to lose.
+      if (this.beforeState) this.stopWithoutUndoPoint(reason)
+      else this.warn(reason)
     }
+
+    if (this.beforeState && !this.existingApps.has(manifest.name)) this.createdApps.push(manifest.name)
   }
 
   // Before the upload overwrites it, the build this push replaces, for `lps app rollback`. A
@@ -234,6 +243,12 @@ export default class Push extends PushCommand {
 
     this.countPush(1)
     await this.keepReplaced(distDir, manifest, task)
+    try {
+      await this.keepBundle(distDir, manifest)
+      await this.saveAppUndoPoint(manifest)
+    } catch (error) {
+      this.reportTaskFailure(`${manifest.name}: ${errorMessage(error)}`, error, task)
+    }
 
     await pMap(changed, async (file, index) => {
       if (task) task.output = `${manifest.name}: uploading ${file.path} (${index + 1}/${changed.length})`
@@ -247,8 +262,8 @@ export default class Push extends PushCommand {
       this.reportTaskFailure(`${manifest.name}: commit failed: ${errorMessage(error)}`, error, task)
     }
 
+    this.committed = true
     this.warnIfCrossOriginIgnored(manifest, committed)
-    await this.keepBundle(distDir, manifest)
 
     if (task) task.output = `${manifest.name}: uploaded ${pluralize(changed.length, 'file')}, committed build ${manifest.buildId}`
 
@@ -273,6 +288,24 @@ export default class Push extends PushCommand {
       if (isNotFoundError(error)) return undefined
       throw error
     }
+  }
+
+  // Before an app's first file is sent: the upload overwrites the files the site serves. One undo
+  // point for the push, saved again with each app it reaches.
+  private async saveAppUndoPoint(manifest: AppManifest): Promise<void> {
+    if (!this.beforeState || !Object.hasOwn(this.pushedBundles, manifest.name)) return
+    this.planned.set(manifest.name, manifestState(manifest))
+    await this.saveUndoPoint({
+      beforeState: this.beforeState,
+      payload: () => Promise.resolve(this.snapshotPayload().payload),
+      planned: this.planned,
+      resource: APP_RESOURCE,
+      writes: this.planned.keys().toArray(),
+    })
+  }
+
+  private snapshotPayload(): ReturnType<typeof appSnapshotPayload> {
+    return appSnapshotPayload({created: this.createdApps, missing: this.missingBundles, pushed: this.pushedBundles, replaced: this.replacedBundles})
   }
 
   private async uploadAsset(name: string, distDir: string, file: AppFile): Promise<void> {
@@ -301,13 +334,14 @@ export default class Push extends PushCommand {
     if (Object.keys(this.pushedBundles).length === 0) return
 
     try {
-      const rootDir = resolve(process.cwd(), this.rootDir)
-      const {bytes, overCap, payload} = appSnapshotPayload({
-        created: this.createdApps,
-        missing: this.missingBundles,
-        pushed: this.pushedBundles,
-        replaced: this.replacedBundles,
-      })
+      // No build committed: files may still have been sent, over the ones the site serves.
+      if (!this.committed) {
+        const sent = new Set(Object.keys(this.pushedBundles))
+        if (isDeepStrictEqual(await appsState(this.wp, undefined, sent), beforeState)) await this.dropUndoPoint(APP_RESOURCE)
+        return
+      }
+
+      const {bytes, overCap, payload} = this.snapshotPayload()
       if (overCap) {
         this.warn(
           `This push's bundles take ${megabytes(bytes)}, above the ${megabytes(APP_SNAPSHOT_MAX_BYTES)} a rollback snapshot keeps: \`lps app rollback\` cannot put back the builds it replaced. ` +
@@ -315,9 +349,9 @@ export default class Push extends PushCommand {
         )
       }
 
-      await writeSnapshot({afterState: await appsState(this.wp), beforeState, environment: this.siteConfig.name, payload, resource: APP_RESOURCE, rootDir})
+      await this.completeUndoPoint({afterState: await appsState(this.wp), beforeState, payload, resource: APP_RESOURCE})
     } catch (error) {
-      this.warn(`Could not save a rollback snapshot after this push: ${errorMessage(error)}`)
+      this.warnUncompleted(error)
     }
   }
 }

@@ -108,10 +108,12 @@ export function snippetSidecarProblem(meta: Record<string, unknown>): null | str
 }
 
 // The sensible default placement for a freshly pushed snippet that doesn't specify a location.
-export function defaultLocationForType(type: SnippetType): SnippetLocation {
+// `snippetPlugin`: the site's snippet plugin, when known. Code Snippets places CSS on the frontend
+// or in wp-admin, and refuses `header`.
+export function defaultLocationForType(type: SnippetType, snippetPlugin?: null | string): SnippetLocation {
   switch (type) {
     case 'css': {
-      return 'header'
+      return snippetPlugin === 'code-snippets' ? 'frontend' : 'header'
     }
 
     case 'html':
@@ -146,7 +148,14 @@ export function buildSnippetFile(snippet: NormalizedSnippet): string {
   return snippet.code
 }
 
-export function buildMetaFile(snippet: NormalizedSnippet): string {
+// The keys of a sidecar that come from no site: `$schema`, or one the CLI doesn't know.
+export function handWrittenKeys(meta: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(meta).filter(([key]) => key === '$schema' || !SIDECAR_KEYS.has(key)))
+}
+
+// The sidecar both a pull and a push write, so that one never rewrites the other's. `handWritten`:
+// the handWrittenKeys() of the file it replaces, kept first.
+export function buildMetaFile(snippet: NormalizedSnippet, handWritten: Record<string, unknown> = {}): string {
   const meta: LoopressSnippetMetadata = {
     id: snippet.id,
     name: snippet.name,
@@ -159,7 +168,7 @@ export function buildMetaFile(snippet: NormalizedSnippet): string {
   if (snippet.insertMethod === 'shortcode') meta.insertMethod = snippet.insertMethod
   if (snippet.priority !== 10) meta.priority = snippet.priority
   if (snippet.shortcodeAttributes.length > 0) meta.shortcodeAttributes = snippet.shortcodeAttributes
-  return JSON.stringify(meta, null, 2) + '\n'
+  return JSON.stringify({...handWritten, ...meta}, null, 2) + '\n'
 }
 
 // Defensive coercion for whatever JSON the `loopress/v1/snippets` endpoint returns, in case a

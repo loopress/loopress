@@ -3,6 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {activateExclusions} from '../../../src/adapters/files/exclude.js'
 import Push from '../../../src/commands/form/push.js'
 import {notFoundError} from '../../helpers/http-error.js'
 import {outputsOf, resetListrInstances, titlesOf} from '../../helpers/listr.js'
@@ -138,6 +139,23 @@ describe('form push, against a site that keeps its forms', () => {
       path: join(dir, 'forms'),
       status: 'dry-run',
     })
+  })
+
+  // The excluded file's name gives no form id, its content does.
+  it('does not name an excluded form as left on the site', async () => {
+    write('1-contact.json', form(1, 'Contact'))
+    write('7-beta.json', form(7, 'Beta'))
+    forms = new Map([[1, form(1, 'Contact')], [7, form(7, 'Beta')], [8, form(8, 'Old')]])
+    activateExclusions({config: {environments: {staging: {exclude: ['forms/7-beta.json']}}, rootDir: dir}, cwd: dir, envName: 'staging', honors: true})
+    const {cmd, warnings} = make()
+
+    try {
+      await cmd.run()
+    } finally {
+      activateExclusions({config: {}, cwd: dir, envName: 'staging', honors: false})
+    }
+
+    expect(warnings()).toContain('Left 1 form in place, not present locally: 8 "Old". Delete it in wp-admin.')
   })
 
   it('writes the id of a created form into its file, and names the file after it', async () => {

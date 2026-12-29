@@ -215,7 +215,7 @@ describe('declared type commands', () => {
     })
 
     it('touches nothing on a dry run', async () => {
-      const {cmd, internals, logs} = make(CptRm, ['book'], {dryRun: true})
+      const {cmd, internals, logs} = make(CptRm, ['book'], {dryRun: true, get: vi.fn().mockResolvedValue([{args: {}, slug: 'book'}])})
 
       expect(await cmd.run()).toEqual({removed: false, slug: 'book', status: 'dry-run'})
 
@@ -273,6 +273,23 @@ describe('declared type commands', () => {
       seams.wpClient = {get, post}
       return {...made, seams}
     }
+
+    it.each([false, true])('names what the site holds and no file does (dry run: %s)', async (dryRun) => {
+      writeFileSync(join(dir, 'book.json'), '{}')
+      const get = vi.fn().mockRejectedValue(notFound())
+      const {cmd, logs, seams} = makePush([dir], {dryRun, get, post: vi.fn().mockResolvedValue({})})
+      // The states the push read, as captureBeforePushState leaves them.
+      seams.captureBeforePushState = vi.fn(async () => {
+        Object.assign(cmd, {previewStates: {local: new Map([['book', {}]]), remote: new Map([['book', {}], ['film', {}]])}})
+        return dryRun ? undefined : new Map()
+      })
+
+      Object.assign(cmd, {requestedEnv: 'staging'})
+
+      await cmd.run()
+
+      expect(logs.warn).toHaveBeenCalledWith('Left 1 post type in place, not present locally: film. Remove it with `lps cpt rm film --env staging`.')
+    })
 
     it('pushes every file, warns about a broken one, and fails the run naming it', async () => {
       writeFileSync(join(dir, 'book.json'), '{"public": true}')

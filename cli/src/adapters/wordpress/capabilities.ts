@@ -10,8 +10,9 @@ export type SiteCapabilities = {
   environmentType: string
   // `snippets` is absent on Loopress Light, which has no snippet sync at all. `acfVersion`: the ACF
   // loaded on the site (null when none is, absent on a plugin from before it). With `acf` false,
-  // an ACF older than the 6.1 Loopress needs.
-  integrations: {acf: boolean; acfVersion?: null | string | undefined; form: boolean; snippets?: boolean | undefined}
+  // an ACF older than the 6.1 Loopress needs. `snippetPlugin`: the wordpress.org slug of the snippet
+  // plugin in use, null when none or several are, absent on a plugin from before it.
+  integrations: {acf: boolean; acfVersion?: null | string | undefined; form: boolean; snippetPlugin?: null | string | undefined; snippets?: boolean | undefined}
   // Same list as `resources`, sent by the plugin until a later release drops it.
   modules?: string[] | undefined
   // A multisite network, where the routes that change code or switch themes need a super admin.
@@ -98,6 +99,13 @@ function missingAcf(version: null | string | undefined): MissingIntegration {
   return {plugins: ['advanced-custom-fields', 'secure-custom-fields'], reason: 'ACF is not active'}
 }
 
+function classicTheme({theme}: SiteCapabilities): MissingIntegration | undefined {
+  return theme.isBlock ? undefined : {reason: `the active theme "${theme.active}" is a classic theme`}
+}
+
+// The files of the Loopress child theme, which only a block theme can have.
+const needsChildTheme: IntegrationCheck = (capabilities) => missingModule('pages', 'templates and parts', capabilities) ?? classicTheme(capabilities)
+
 // The kinds of resource a site may be unable to hold. The table keys are resource ids; the first
 // argument of needsModule/missingModule is the capability name the plugin returns in the site's
 // `resources` list (`hooks`, `snippets`...), a contract with installed sites: never rename it. Every other kind needs nothing from it.
@@ -106,12 +114,12 @@ const INTEGRATION_CHECKS: Partial<Record<ResourceDirKind, IntegrationCheck>> = {
   [APP.id]: needsModule('apps', 'apps'),
   route: needsModule('api', 'REST routes'),
   [BLOCK.id]: needsModule('blocks', 'dynamic blocks'),
-  blockCss: needsModule('pages', 'templates and parts'),
-  css: needsModule('pages', 'templates and parts'),
+  blockCss: needsChildTheme,
+  css: needsChildTheme,
   [FORM.id]: ({integrations}) => (integrations.form ? undefined : {plugins: ['wpforms-lite'], reason: 'no supported form plugin is active'}),
   hook: needsModule('hooks', 'hooks'),
   [PAGE.id]: needsModule('pages', 'pages'),
-  part: needsModule('pages', 'templates and parts'),
+  part: needsChildTheme,
   pattern: needsModule('pages', 'block patterns'),
   snippet(capabilities) {
     const missing = missingModule('snippets', 'snippets', capabilities)
@@ -120,8 +128,8 @@ const INTEGRATION_CHECKS: Partial<Record<ResourceDirKind, IntegrationCheck>> = {
       ? undefined
       : {plugins: ['code-snippets', 'insert-headers-and-footers'], reason: 'no supported snippet plugin is active'}
   },
-  template: needsModule('pages', 'templates and parts'),
-  [THEME_STYLE.id]: ({theme}) => (theme.isBlock ? undefined : {reason: `the active theme "${theme.active}" is a classic theme`}),
+  template: needsChildTheme,
+  [THEME_STYLE.id]: classicTheme,
 }
 
 // Why the site can't hold this kind of resource, or undefined when it can (or the kind needs

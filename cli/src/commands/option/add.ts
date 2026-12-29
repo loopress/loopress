@@ -18,6 +18,7 @@ import {
   optionFileName,
   type RemoteOption,
   toLocalOption,
+  withoutSiteOnlyKeys,
 } from '../../resources/option/format.js'
 import {errorMessage} from '../../utils/narrow.js'
 
@@ -147,7 +148,7 @@ export default class Add extends LoopressCommand {
         keys = new Set([...(lastSeen?.keys ?? []), ...state.keys()])
       }
 
-      state.set(name, {autoload: remote.autoload, value: remote.value})
+      state.set(name, {autoload: remote.autoload, value: withoutSiteOnlyKeys(name, remote.value)})
       await writeLastSeen(rootDir, 'option', environment, {keys: [...(keys ?? []), name], state})
     } catch (error) {
       this.warn(`Could not record what ${this.siteConfig.url} holds for ${name}: ${errorMessage(error)}`)

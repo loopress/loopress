@@ -5,7 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import Pull from '../../src/commands/pull.js'
 import {type EnvironmentConfig} from '../../src/types/config.js'
-import {makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
+import {answerThemes, makeCapabilities, makeLightCapabilities, stubCapabilities} from '../helpers/capabilities.js'
 import {fakeOclifConfig, resetFakeOclifConfig, silenceLogs} from '../helpers/oclif.js'
 import {makeEnv} from '../helpers/project-fixtures.js'
 
@@ -159,7 +159,7 @@ describe('pull', () => {
 
     function withActiveTheme(theme: Record<string, unknown>) {
       const made = make()
-      ;(made.cmd as unknown as {wpClient: unknown}).wpClient = {get: vi.fn(async () => [{status: 'active', ...theme}])}
+      ;(made.cmd as unknown as {wpClient: unknown}).wpClient = {get: vi.fn(async (path: string) => answerThemes(path, [{status: 'active', ...theme}]))}
       return made
     }
 

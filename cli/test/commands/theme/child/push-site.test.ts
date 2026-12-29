@@ -6,11 +6,12 @@ import {dirname, join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {activateExclusions} from '../../../../src/adapters/files/exclude.js'
-import {readSnapshot} from '../../../../src/adapters/state/snapshot-store.js'
+import {listSnapshots, readSnapshot} from '../../../../src/adapters/state/snapshot-store.js'
 import Push from '../../../../src/commands/theme/child/push.js'
 import {type ThemeCss} from '../../../../src/resources/child-theme/css.js'
 import {type ChildTheme, type Part, type Template} from '../../../../src/resources/child-theme/format.js'
 import {CHILD_THEME_RESOURCE, cssHashState} from '../../../../src/resources/child-theme/rollback.js'
+import {childThemeSnapshotState} from '../../../../src/resources/child-theme/state.js'
 import {makeCapabilities, stubCapabilities} from '../../../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
@@ -241,6 +242,53 @@ describe('theme child push, against a site that keeps its child theme', () => {
       expect(writes).toHaveLength(1)
       expect(warnings()).toEqual(['Could not read the child theme for a rollback snapshot: down'])
       await expect(readSnapshot(dir, CHILD_THEME_RESOURCE, 'staging')).rejects.toThrow()
+    })
+
+    it('is saved before the write, unfinished, with the CSS a rollback needs', async () => {
+      const {cmd} = make({
+        wpClient: {
+          ...wpClient,
+          async put(path: string, body: Body) {
+            const saved = await readSnapshot(dir, CHILD_THEME_RESOURCE, 'staging')
+            expect(Object.keys(saved.beforeState)).toEqual(['stylesheet'])
+            expect(saved.payload).toHaveProperty('beforeCss')
+            const answer = await wpClient.put(path, body)
+            // What the push planned is what the site then holds.
+            expect(saved.unfinished).toEqual({planned: Object.fromEntries(childThemeSnapshotState(site))})
+            return answer
+          },
+        },
+      })
+
+      await cmd.run()
+
+      const list = await listSnapshots(dir, CHILD_THEME_RESOURCE, 'staging')
+      expect(list).toHaveLength(1)
+      expect(list[0]).not.toHaveProperty('unfinished')
+    })
+
+    it('leaves none when the site refused the write, and keeps the unfinished one when it may have landed', async () => {
+      const refuse = {...wpClient, async put() { throw new Error('refused'); }}
+      await expect(make({wpClient: refuse}).cmd.run()).rejects.toThrow('refused')
+      expect(await listSnapshots(dir, CHILD_THEME_RESOURCE, 'staging')).toEqual([])
+
+      const timeout = {
+        ...wpClient,
+        async put(path: string, body: Body) {
+          await wpClient.put(path, body)
+          throw new Error('timeout')
+        },
+      }
+      await expect(make({wpClient: timeout}).cmd.run()).rejects.toThrow('timeout')
+      expect(await listSnapshots(dir, CHILD_THEME_RESOURCE, 'staging')).toMatchObject([{unfinished: true}])
+    })
+
+    it('stops the push before the write when it cannot be saved', async () => {
+      writeFileSync(join(dir, '.loopress'), 'a file where the directory should be')
+
+      await expect(make().cmd.run()).rejects.toThrow('Could not save the undo point of this push')
+
+      expect(writes).toEqual([])
     })
 
     it('does not fail a push that landed when it cannot be saved', async () => {

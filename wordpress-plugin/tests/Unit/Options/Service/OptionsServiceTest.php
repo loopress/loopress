@@ -355,6 +355,70 @@ class OptionsServiceTest extends BrainMonkeyTestCase
         $this->assertSame('member', $result['value']);
     }
 
+    // A source site's id can be a page on the target: WordPress would print it as CSS, then
+    // overwrite it on the next save of Additional CSS. A copied -1 stops the site's CSS loading.
+    #[\PHPUnit\Framework\Attributes\DataProvider('customCssPostIds')]
+    public function test_update_option_keeps_the_sites_own_additional_css_post_id(int $pushed): void
+    {
+        $stored = $this->fakeStoredOption(['custom_css_post_id' => 12, 'color' => 'red']);
+
+        $result = $this->service->updateOption('theme_mods_astra', ['custom_css_post_id' => $pushed, 'color' => 'blue'], null);
+
+        $this->assertSame(['color' => 'blue', 'custom_css_post_id' => 12], $stored->value);
+        $this->assertSame(['color' => 'blue'], $result['value']);
+    }
+
+    /** @return array<string, array{int}> */
+    public static function customCssPostIds(): array
+    {
+        return ['another site\'s post' => [47], 'no Additional CSS there' => [-1]];
+    }
+
+    public function test_update_option_does_not_create_an_additional_css_post_id(): void
+    {
+        $stored = $this->fakeStoredOption(false);
+
+        $this->service->updateOption('theme_mods_astra', ['custom_css_post_id' => 47, 'color' => 'blue'], null);
+
+        $this->assertSame(['color' => 'blue'], $stored->value);
+    }
+
+    public function test_the_revision_ignores_the_additional_css_post_id(): void
+    {
+        $this->fakeStoredOption(['color' => 'red']);
+        $without = $this->service->getOption('theme_mods_astra');
+
+        $this->fakeStoredOption(['color' => 'red', 'custom_css_post_id' => -1]);
+
+        $this->assertSame($without, $this->service->getOption('theme_mods_astra'));
+    }
+
+    public function test_another_option_keeps_a_key_of_the_same_name(): void
+    {
+        $stored = $this->fakeStoredOption(['custom_css_post_id' => 12]);
+
+        $result = $this->service->updateOption('my_plugin_settings', ['custom_css_post_id' => 47], null);
+
+        $this->assertSame(['custom_css_post_id' => 47], $stored->value);
+        $this->assertSame(['custom_css_post_id' => 47], $result['value']);
+    }
+
+    /** @return object{value: mixed} what the single option holds, false when it does not exist */
+    private function fakeStoredOption(mixed $initial): object
+    {
+        $stored = (object) ['value' => $initial];
+        Functions\when('get_option')->alias(
+            static fn (string $name, mixed $fallback = false): mixed => $stored->value === false ? $fallback : $stored->value,
+        );
+        Functions\when('update_option')->alias(static function (string $name, mixed $value) use ($stored): bool {
+            $stored->value = $value;
+
+            return true;
+        });
+
+        return $stored;
+    }
+
     public function test_update_option_stores_and_returns_the_new_value(): void
     {
         Functions\when('update_option')->justReturn(true);

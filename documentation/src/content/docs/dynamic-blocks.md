@@ -17,7 +17,7 @@ The `block` command group deploys dynamic blocks: a piece of HTML rendered by PH
 
 Compared with a shortcode in a hook, a block:
 
-- **loads its CSS and JS only on pages where it renders**, not site-wide;
+- **loads its JS only on pages where it renders**, not site-wide, and its CSS too, except on a classic theme before WordPress 6.9, which loads it on every page;
 - **takes typed attributes**: `<!-- wp:loopress/featured-scenes {"limit":3} /-->`;
 - **works inside a Query Loop**: it receives each item's `postId` through its context, where a shortcode only ever sees the page's own post (see [pages](/pages/));
 - **lives in one folder**, easy to read and to remove.
@@ -115,7 +115,7 @@ Errors never break the page:
 - **A block that can't load** (invalid `block.json`, a `name` that isn't `loopress/<slug>`, a name another plugin already registered) is skipped. `lps block list` shows why.
 - **A `render.php` that throws** renders nothing in place of the block, the rest of the page renders normally. The error is logged, and `lps block list` shows the last one until the block is pushed again.
 
-`lps block push` checks every folder first (required files, `name`, every `file:./` path exists), and the site refuses a `render.php` with a PHP syntax error, so most mistakes never reach the site. `lps validate` runs the same local checks.
+`lps block push` checks every folder first (required files, `name`, every `file:./` path exists), and the site refuses a `render.php` with a PHP syntax error, so most mistakes never reach the site. `lps validate` runs the same local checks. Every file of a block folder must be UTF-8, excluded ones too.
 
 ### Not supported
 

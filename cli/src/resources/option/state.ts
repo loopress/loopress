@@ -6,7 +6,7 @@ import type {ResourceStateProvider} from '../../ports/resource-state-provider.js
 import {loadFiles} from '../../adapters/files/load-files.js'
 import {isNotFoundError, SITE_REQUEST_CONCURRENCY} from '../../adapters/wordpress/wp-client.js'
 import {isRecord} from '../../utils/narrow.js'
-import {defaultRefsFor, type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption, snapshotRefs} from './format.js'
+import {defaultRefsFor, type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption, snapshotRefs, withoutSiteOnlyKeys} from './format.js'
 
 const WORDPRESS_DECIDED_AUTOLOAD = new Set(['auto', 'auto-off', 'auto-on'])
 
@@ -27,6 +27,10 @@ function isSameAutoload(file: unknown, site: unknown): boolean {
 // the locally tracked set, read from `dir` on the remote side too (see ResourceStateProvider's
 // docstring). `readonly` is a local policy flag with no WordPress counterpart, left out of both
 // sides so it can never itself show up as drift.
+// A state saved by an older version still holds what is no longer read from the site.
+const readSaved = (saved: ResourceState): ResourceState =>
+  new Map([...saved].map(([name, entry]) => [name, isRecord(entry) ? {...entry, value: withoutSiteOnlyKeys(name, entry.value)} : entry]))
+
 export const optionStateProvider: ResourceStateProvider = {
   dirKind: 'option',
   fileExtension: '.json',
@@ -44,6 +48,8 @@ export const optionStateProvider: ResourceStateProvider = {
     for (const {autoload, name, value} of entries) state.set(name, {autoload, value})
     return state
   },
+  matchBaseline: readSaved,
+  readSaved,
   // "auto" spellings mean WordPress decides, and reports what it decided: equal to the site's value
   // by design. `yes`/`no` are how WordPress stores `on`/`off` before 6.6. Only against the site:
   // remote() keeps the raw value for snapshots and diffs between two sites.
@@ -56,6 +62,7 @@ export const optionStateProvider: ResourceStateProvider = {
       }),
     )
   },
+  readsTrackedOnly: true,
   async remote(wp, onWarn, dir, ids, payload) {
     const files = await loadFiles<LocalOption>(dir, {
       extension: '.json',
@@ -77,7 +84,7 @@ export const optionStateProvider: ResourceStateProvider = {
         try {
           // With its refs, so post references compare as paths on both sides.
           const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
-          return [name, {autoload: option.autoload, value: option.value}] as const
+          return [name, {autoload: option.autoload, value: withoutSiteOnlyKeys(name, option.value)}] as const
         } catch (error) {
           if (!isNotFoundError(error)) throw error
           // Absent on this environment (never pushed here, or deleted there): left out of the

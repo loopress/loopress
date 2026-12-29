@@ -5,7 +5,6 @@ import {basename, dirname, extname, join} from 'node:path'
 import pMap from 'p-map'
 
 import type {Snippet} from '../../resources/snippet/types.js'
-import type {LoopressSnippetMetadata} from '../../types/snippet.generated.js'
 
 import {isExcluded} from '../../adapters/files/exclude.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
@@ -13,9 +12,9 @@ import {isInteractive} from '../../adapters/prompts/interactive.js'
 import {putOrCreate} from '../../adapters/wordpress/put-or-create.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {numericPrefixKey} from '../../core/find-orphaned-files.js'
-import {planRefusals, type PushChange, PushCommand, type PushRefusal} from '../../core/push-command.js'
+import {planRefusals, type PushChange, PushCommand, type PushRefusal, SavedButFailedError} from '../../core/push-command.js'
 import {getResourceStateProvider} from '../../core/resource-state.js'
-import {normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../../resources/snippet/format.js'
+import {buildMetaFile, handWrittenKeys, normalizeSnippet, SNIPPETS_ENDPOINT, stripPhpOpeningTag, unsupportedLocation} from '../../resources/snippet/format.js'
 import {loadSnippets as loadSnippetsFromDisk} from '../../resources/snippet/load.js'
 import {causeOf, errorCode, errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
@@ -148,15 +147,15 @@ export default class Push extends PushCommand {
       if (errorCode(error) !== 'ENOENT') throw error
     }
 
-    // Spread, not rebuilt: keys the CLI doesn't know about survive, in their original order.
-    const meta = {...existing, id, name, type: snippet.type} satisfies LoopressSnippetMetadata
+    // What the next pull writes, so that it finds nothing to change.
+    const meta = buildMetaFile({...snippet, description: snippet.description ?? '', id, name}, handWrittenKeys(existing))
 
     // Persist the id against the *current* file pairing before renaming anything, so a
     // crash between the rename and the sidecar write still leaves a valid `<name>.<ext>` /
     // `<name>.json` pair with the id on disk, and a retried `snippet push` won't re-create
     // this snippet as a duplicate because it looks unlinked. Atomic: the MCP server copies the file
     // back to the project even from a run killed midway.
-    await writeFileAtomic(oldMetaPath, JSON.stringify(meta, null, 2) + '\n')
+    await writeFileAtomic(oldMetaPath, meta)
 
     if (currentBase === canonicalBase) return
 
@@ -164,7 +163,7 @@ export default class Push extends PushCommand {
     const newMetaPath = join(dir, `${canonicalBase}.json`)
 
     await renameWithRetry(snippet.path, newPath)
-    await writeFileAtomic(newMetaPath, JSON.stringify(meta, null, 2) + '\n')
+    await writeFileAtomic(newMetaPath, meta)
     await rm(oldMetaPath, {force: true})
   }
 
@@ -185,7 +184,7 @@ export default class Push extends PushCommand {
       return await loadSnippetsFromDisk(path, (message) => {
         this.skippedFiles++
         this.skipFile(message)
-      })
+      }, this.wp)
     } catch (error) {
       // No directory left (its last file deleted): no snippet, the site's ones are reported below.
       if (errorCode(causeOf(error)) === 'ENOENT') {
@@ -267,6 +266,7 @@ export default class Push extends PushCommand {
       }
     }
 
+    await this.saveBeforeWriting(orphans.map((orphan) => String(orphan.id)))
     // One DELETE at a time: a failure stops the run with the rest untouched.
     const done = await pMap(orphans, async (orphan) => {
       await this.wp.delete(`${SNIPPETS_ENDPOINT}/${orphan.id}`)
@@ -286,37 +286,7 @@ export default class Push extends PushCommand {
     }
 
     try {
-      const payload = this.toPayload(snippet)
-
-      // The snippet's revision, read by planRefusals before the writes, sent back as
-      // `expectedRevision`: WordPress refuses the write (412) if something else changed the
-      // snippet in between, instead of this push silently overwriting it (#234). No revision to
-      // condition on when there's no known remote id yet (a first push): putPayload then equals
-      // payload, and putOrCreate falls back to POST below exactly as before this existed. Kept
-      // out of the POST body specifically (see postPayload): a spurious expectedRevision on a
-      // create would be meaningless there.
-      let putPayload: Record<string, unknown> = payload
-      if (snippet.id !== undefined) {
-        const site = this.siteRevisions.get(snippet)
-        if (site?.error !== undefined) throw site.error
-        const createdName = this.createdNames.get(snippet.id)
-        if (createdName !== undefined && this.idsUnverified && createdName !== snippet.name) {
-          throw new Error(`snippet ${snippet.id} was created earlier in this push as "${createdName}"`)
-        }
-
-        const {revision} = site ?? {}
-        if (revision !== undefined) putPayload = {...payload, expectedRevision: revision}
-      }
-
-      // The id recorded locally may not exist on this site (e.g. a fresh install): putOrCreate
-      // falls back to POST instead of failing, adopting whatever id the site assigns.
-      const {body, created} = await putOrCreate(this.wp, {
-        id: snippet.id ?? null,
-        payload: putPayload,
-        postEndpoint: SNIPPETS_ENDPOINT,
-        postPayload: payload,
-        putEndpoint: (id) => `${SNIPPETS_ENDPOINT}/${id}`,
-      })
+      const {body, created} = await this.writeSnippet(snippet)
 
       let {id} = snippet
       if (created) {
@@ -326,6 +296,12 @@ export default class Push extends PushCommand {
         await this.ensureCanonicalFilename(snippet, createdSnippet.id, createdSnippet.name)
       } else if (id !== undefined) {
         await this.ensureCanonicalFilename(snippet, id, snippet.name)
+      }
+
+      // After the sidecar has its id: the snippet is on the site, the next push must not create it again.
+      if (activationRefused(snippet, body)) {
+        const reason = typeof body.activationError === 'string' ? `: ${body.activationError}` : ', without saying why'
+        throw new SavedButFailedError(`the site saved it but refused to activate it${reason}`)
       }
 
       if (task) task.output = `Pushed: ${snippet.name}`
@@ -397,6 +373,59 @@ export default class Push extends PushCommand {
     })
     return {duplicates, snippets: kept}
   }
+
+  // The write itself: the site's answer, and whether it created the snippet.
+  private async writeSnippet(snippet: Snippet): Promise<{body: Record<string, unknown>; created: boolean}> {
+    const payload = this.toPayload(snippet)
+
+    // The snippet's revision, read by planRefusals before the writes, sent back as
+    // `expectedRevision`: WordPress refuses the write (412) if something else changed the
+    // snippet in between, instead of this push silently overwriting it (#234). No revision to
+    // condition on when there's no known remote id yet (a first push): putPayload then equals
+    // payload, and putOrCreate falls back to POST below exactly as before this existed. Kept
+    // out of the POST body specifically (see postPayload): a spurious expectedRevision on a
+    // create would be meaningless there.
+    let putPayload: Record<string, unknown> = payload
+    if (snippet.id !== undefined) {
+      const site = this.siteRevisions.get(snippet)
+      if (site?.error !== undefined) throw site.error
+      const createdName = this.createdNames.get(snippet.id)
+      if (createdName !== undefined && this.idsUnverified && createdName !== snippet.name) {
+        throw new Error(`snippet ${snippet.id} was created earlier in this push as "${createdName}"`)
+      }
+
+      const {revision} = site ?? {}
+      if (revision !== undefined) putPayload = {...payload, expectedRevision: revision}
+    }
+
+    // The id recorded locally may not exist on this site (e.g. a fresh install): putOrCreate
+    // falls back to POST instead of failing, adopting whatever id the site assigns.
+    const answer = await putOrCreate(this.wp, {
+      id: snippet.id ?? null,
+      payload: putPayload,
+      postEndpoint: SNIPPETS_ENDPOINT,
+      postPayload: payload,
+      putEndpoint: (id) => `${SNIPPETS_ENDPOINT}/${id}`,
+    })
+
+    // Code Snippets tests the new code while the version it replaces is still loaded: an active
+    // snippet that declares a function is refused as a duplicate of itself, and turned off. Off,
+    // its code is tested alone, so the second answer is the real one.
+    if (answer.created || snippet.id === undefined || !activationRefused(snippet, answer.body)) return answer
+    const {revision} = answer.body
+    const retryPayload = {...payload, ...(typeof revision === 'string' && {expectedRevision: revision})}
+    try {
+      return {body: await this.wp.put<Record<string, unknown>>(`${SNIPPETS_ENDPOINT}/${snippet.id}`, retryPayload), created: false}
+    } catch (error) {
+      // The first write is on the site all the same.
+      throw new SavedButFailedError(errorMessage(error), {cause: error})
+    }
+  }
+}
+
+// The snippet is meant to be active and the site answers that it is not.
+function activationRefused(snippet: Snippet, body: Record<string, unknown>): boolean {
+  return snippet.active && body.active === false
 }
 
 // See Push.planRefusals: the site's snippet at the sidecar id `id` is `raw`.

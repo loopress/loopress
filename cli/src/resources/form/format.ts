@@ -1,4 +1,5 @@
 import {isRecord} from '../../utils/narrow.js'
+import {nearKey} from '../../utils/unknown-keys.js'
 
 export const FORM_ENDPOINT = 'loopress/v1/forms'
 
@@ -31,6 +32,16 @@ export function getFormId(data: Record<string, unknown>): null | number {
 export function getFormTitle(data: Record<string, unknown>): string {
   const title = isRecord(data.settings) ? data.settings.form_title : undefined
   return typeof title === 'string' && title.trim() !== '' ? title : '(untitled)'
+}
+
+// The format is the form plugin's, which has keys of its own: only a near miss of the two keys
+// that hold the form itself is worth a word (`feilds` would push a form without fields).
+export function formKeysWarning(data: Record<string, unknown>): string | undefined {
+  const typos = Object.keys(data).flatMap((key) => {
+    const near = nearKey(key, ['fields', 'settings'])
+    return near && near !== key && !Object.hasOwn(data, near) ? [`"${key}" (did you mean "${near}"?)`] : []
+  })
+  return typos.length > 0 ? `unknown key(s) ${typos.join(', ')}` : undefined
 }
 
 // Mirrors SyncSanitizer::stripActiveContent (wordpress-plugin/src/Shared/RestApi/SyncSanitizer.php):

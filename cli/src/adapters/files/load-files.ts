@@ -51,7 +51,7 @@ export async function loadFiles<T>(
 // keeps a byte order mark in the text, as 'utf8' did.
 const UTF8 = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true})
 
-function decodeUtf8(bytes: Uint8Array): string {
+export function decodeUtf8(bytes: Uint8Array): string {
   try {
     return UTF8.decode(bytes)
   } catch {
