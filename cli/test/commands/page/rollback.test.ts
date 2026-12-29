@@ -84,4 +84,45 @@ describe('page rollback', () => {
 
     expect((await cmd.run()).status).toBe('no-op')
   })
+
+  describe('of a push that took a page over', () => {
+    const CONTACT = {content: 'Call', status: 'publish', template: 'wide', title: 'Contact'}
+
+    async function rollBack(post: ReturnType<typeof vi.fn>): Promise<{put: ReturnType<typeof vi.fn>; result: Promise<RollbackResult>}> {
+      const pushed = {html: '<p>v2</p>', status: 'draft', title: 'Contact'}
+      await writeSnapshot({
+        afterState: new Map([['about', {html: '<p>new</p>', status: 'publish', title: 'about'}], ['contact', pushed]]),
+        beforeState: new Map<string, unknown>([['about', {html: '<p>old</p>', status: 'publish', title: 'about'}], ['contact', {...CONTACT, managed: false}]]),
+        environment: 'staging',
+        resource: 'page',
+        rootDir,
+      })
+      const get = vi.fn().mockResolvedValue([page('about', {html: '<p>new</p>'}), page('contact', {...pushed})])
+      const put = vi.fn().mockResolvedValue({})
+      const cmd = new ConcreteRollback([], fakeOclifConfig)
+      silenceLogs(cmd)
+      Object.assign(cmd, {dryRun: false, localConfig: {rootDir}, siteConfig: makeEnv('staging'), wpClient: {get, post, put}, yes: false})
+      return {put, result: cmd.run()}
+    }
+
+    it('gives that page back as it was, and writes the others', async () => {
+      const post = vi.fn().mockResolvedValue({slug: 'contact'})
+
+      const {put, result} = await rollBack(post)
+
+      expect(new Set((await result).restored?.changed)).toEqual(new Set(['about', 'contact']))
+      expect(post).toHaveBeenCalledWith('loopress/v1/pages/contact/release', CONTACT)
+      expect(put).toHaveBeenCalledTimes(1)
+      expect(put).toHaveBeenCalledWith('loopress/v1/pages', expect.objectContaining({html: '<p>old</p>', slug: 'about'}))
+    })
+
+    it('writes nothing on a plugin too old to give it back', async () => {
+      const post = vi.fn().mockRejectedValue(new Error('No route', {cause: {response: {body: '{"code":"rest_no_route"}', statusCode: 404}}}))
+
+      const {put, result} = await rollBack(post)
+
+      await expect(result).rejects.toThrow('too old to give back "contact"')
+      expect(put).not.toHaveBeenCalled()
+    })
+  })
 })

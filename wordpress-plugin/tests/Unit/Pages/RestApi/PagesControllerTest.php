@@ -6,8 +6,10 @@ namespace Loopress\Tests\Unit\Pages\RestApi;
 
 use Brain\Monkey\Functions;
 use Loopress\Pages\ManagedPage;
+use Loopress\Pages\PageTakeover;
 use Loopress\Pages\RestApi\PagesController;
 use Loopress\Shared\Narrow;
+use Loopress\Shared\Revision;
 use Loopress\Tests\Stubs\FakeLockWpdb;
 use Loopress\Tests\Stubs\RestRequest;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
@@ -176,6 +178,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
         bool $hideTitle = false,
         string $template = '',
         bool $adopt = false,
+        ?string $expectedRevision = null,
     ): \WP_REST_Response {
         return $this->controller->put_page(RestRequest::with([
             'slug'      => $slug,
@@ -186,7 +189,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
             'hideTitle' => $hideTitle,
             'template'  => $template,
             'adopt'     => $adopt,
-        ]));
+        ] + ($expectedRevision === null ? [] : ['expectedRevision' => $expectedRevision])));
     }
 
     public function test_creates_a_new_page_with_empty_post_content_and_the_html_in_meta(): void
@@ -261,10 +264,14 @@ class PagesControllerTest extends BrainMonkeyTestCase
             return 8;
         });
 
+        Functions\when('get_option')->alias(static fn(string $name): mixed => ['show_on_front' => 'page', 'page_on_front' => '7'][$name] ?? null);
+
         $response = $this->put('about', '<h1>Hi</h1>', 'publish', adopt: true);
 
         $this->assertSame(200, $response->status);
         $this->assertSame('update', $this->writes[0]['fn']);
+        $record = self::at($this->writes[0]['postarr'], 'meta_input', PageTakeover::META);
+        $this->assertSame(['revision' => Revision::of(['title' => 'Title', 'status' => 'publish', 'content' => '', 'template' => '']), 'showOnFront' => 'page', 'pageOnFront' => 7], $record);
         $postarr = $this->writes[0]['postarr'];
         $this->assertSame(7, $postarr['ID']);
         $this->assertSame('1', self::at($postarr, 'meta_input', '_loopress_page'));
@@ -533,6 +540,8 @@ class PagesControllerTest extends BrainMonkeyTestCase
         $response = $this->controller->list_pages();
 
         $this->assertSame(200, $response->status);
+        $pages = $response->get_data();
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', self::stringAt($pages, 0, 'revision'));
         $this->assertSame([[
             'slug'      => 'about',
             'title'     => 'Title',
@@ -543,7 +552,80 @@ class PagesControllerTest extends BrainMonkeyTestCase
             'fullWidth' => false,
             'hideTitle' => false,
             'template'  => '',
-        ],], $response->get_data());
+            'revision'  => self::at($pages, 0, 'revision'),
+        ],], $pages);
+    }
+
+    public function test_the_revision_tells_a_change_of_the_page_from_a_change_of_its_link(): void
+    {
+        $this->pages[1] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+        $revision       = self::at($this->controller->list_pages()->get_data(), 0, 'revision');
+
+        Functions\when('get_permalink')->justReturn('https://example.test/?page_id=1');
+        $this->assertSame($revision, self::at($this->controller->list_pages()->get_data(), 0, 'revision'));
+
+        $this->pages[1]['content'] = 'typed elsewhere';
+        $this->assertNotSame($revision, self::at($this->controller->list_pages()->get_data(), 0, 'revision'));
+    }
+
+    public function test_lists_the_unmanaged_pages_at_the_given_slugs_only(): void
+    {
+        $this->pages[1] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+        $this->pages[2] = ['name' => 'contact', 'status' => 'private', 'managed' => false, 'html' => '', 'content' => 'Call', 'template' => 'wide'];
+        $this->pages[3] = ['name' => 'team', 'status' => 'publish', 'managed' => false, 'html' => ''];
+
+        $pages = $this->controller->list_unmanaged_pages(RestRequest::with(['slugs' => 'about,contact,contact,missing']))->get_data();
+
+        $this->assertIsArray($pages);
+        $this->assertCount(1, $pages);
+        $page = self::at($pages, 0);
+        $this->assertIsArray($page);
+        unset($page['revision']);
+        $this->assertSame(['slug' => 'contact', 'title' => 'Title', 'status' => 'private', 'content' => 'Call', 'template' => 'wide'], $page);
+    }
+
+    // Read, changed or not since, then pushed with the revision that was read.
+    public function test_a_page_changed_since_it_was_read_is_not_overwritten(): void
+    {
+        $this->pages[1] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+        $this->pages[2] = ['name' => 'contact', 'status' => 'publish', 'managed' => false, 'html' => '', 'content' => 'Call'];
+        Functions\when('get_option')->justReturn('posts');
+        Functions\when('wp_save_post_revision')->justReturn(8);
+        $managed   = self::stringAt($this->controller->list_pages()->get_data(), 0, 'revision');
+        $unmanaged = self::stringAt($this->controller->list_unmanaged_pages(RestRequest::with(['slugs' => 'contact']))->get_data(), 0, 'revision');
+
+        $before                    = $this->pages;
+        $this->pages[1]['content'] = 'edited';
+        $this->pages[2]['content'] = 'edited';
+        $this->assertSame(412, $this->put('about', expectedRevision: $managed)->status);
+        $this->assertSame(412, $this->put('contact', adopt: true, expectedRevision: $unmanaged)->status);
+        // Created since the push read the site, or deleted.
+        $this->assertSame(412, $this->put('about', expectedRevision: '')->status);
+        $this->assertSame(412, $this->put('gone', expectedRevision: $managed)->status);
+        $this->assertSame([], $this->writes);
+
+        $this->pages = $before;
+        $this->assertSame(200, $this->put('about', expectedRevision: $managed)->status);
+        $this->assertSame(200, $this->put('contact', adopt: true, expectedRevision: $unmanaged)->status);
+        $this->assertSame(201, $this->put('new', expectedRevision: '')->status);
+    }
+
+    public function test_releasing_a_page_that_is_not_there_is_a_404(): void
+    {
+        $response = $this->controller->release_page(RestRequest::with(['slug' => 'gone', 'title' => '', 'status' => 'publish', 'content' => '', 'template' => '']));
+
+        $this->assertSame(404, $response->status);
+        $this->assertSame(['error' => 'Page not found'], $response->get_data());
+    }
+
+    public function test_a_page_no_push_took_over_is_not_released(): void
+    {
+        $this->pages[1] = ['name' => 'about', 'status' => 'publish', 'managed' => true, 'html' => '<p>a</p>'];
+
+        $response = $this->controller->release_page(RestRequest::with(['slug' => 'about', 'title' => 'Title', 'status' => 'publish', 'content' => '', 'template' => '']));
+
+        $this->assertSame(412, $response->status);
+        $this->assertSame([], $this->writes);
     }
 
     // A push blanks post_content: the CLI must see it to stop before it does.

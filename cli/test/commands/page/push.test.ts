@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {isInteractive} from '../../../src/adapters/prompts/interactive.js'
+import {readSnapshot} from '../../../src/adapters/state/snapshot-store.js'
 import Push from '../../../src/commands/page/push.js'
 import {type Page} from '../../../src/resources/page/format.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
@@ -14,6 +15,7 @@ vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
 vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: vi.fn(() => false)}))
 
 type PushInternals = {
+  collectedWarnings: Set<string>
   dryRun: boolean
   failedCount: number
   localConfig: {pageDir?: string; rootDir?: string}
@@ -113,6 +115,7 @@ describe('page push', () => {
       expect(result).toEqual({pushed: ['about'], status: 'success'})
       expect(put).toHaveBeenCalledTimes(1)
       expect(put).toHaveBeenCalledWith('loopress/v1/pages', {
+        expectedRevision: '',
         fullWidth: false,
         hideTitle: false,
         html: '<p>a</p>',
@@ -208,53 +211,156 @@ describe('page push', () => {
       vi.mocked(isInteractive).mockReturnValue(false)
     })
 
-    function makeRunCommand(put: Parameters<typeof makeCommand>[0]): PushInternals {
+    const CONTACT = {content: 'Call', revision: 'r1', slug: 'about', status: 'publish', template: '', title: 'About'}
+
+    // A site with one page made in wp-admin, taken over by the PUT, unless `plugin` is too old to list it.
+    function makeRunCommand(options: {plugin?: 'old'; put?: Parameters<typeof makeCommand>[0]} = {}): PushInternals {
+      const {plugin, put = vi.fn().mockResolvedValue({link: '', status: 'draft'})} = options
       const cmd = makeCommand(put)
+      cmd.wpClient.get = vi.fn(async (path: string) => {
+        if (path.startsWith('loopress/v1/page-takeovers')) {
+          if (plugin === 'old') throw new Error('No route', {cause: {response: {body: '{"code":"rest_no_route"}', statusCode: 404}}})
+          return [CONTACT]
+        }
+
+        return []
+      })
       cmd.localConfig = {pageDir: '.', rootDir: dir}
       cmd.parse = async () => ({args: {}})
       return cmd
     }
 
-    it('sends adopt on the first try with --overwrite', async () => {
-      const put = vi.fn().mockResolvedValue({link: '', status: 'draft'})
-      const cmd = makeRunCommand(put)
+    const warnings = (cmd: PushInternals) => (cmd as unknown as {warn: ReturnType<typeof vi.fn>}).warn.mock.calls.flat().join('\n')
+
+    it('names the takeover with --overwrite, and only replaces the page it read', async () => {
+      const cmd = makeRunCommand()
       cmd.overwrite = true
 
       await cmd.run()
 
-      expect(put).toHaveBeenCalledWith('loopress/v1/pages', expect.objectContaining({adopt: true, slug: 'about'}))
+      expect(cmd.wpClient.put).toHaveBeenCalledWith('loopress/v1/pages', expect.objectContaining({adopt: true, expectedRevision: 'r1', slug: 'about'}))
+      expect(warnings(cmd)).toContain('take over about (published, will become draft)')
+      expect(warnings(cmd)).not.toContain('Pass --overwrite')
     })
 
-    it('fails without a terminal to ask in, naming --overwrite', async () => {
-      const cmd = makeRunCommand(vi.fn().mockRejectedValue(notManaged()))
-      const {warn} = (cmd as unknown as {warn: ReturnType<typeof vi.fn>})
-
-      await expect(cmd.run()).rejects.toThrow('1 page failed to push.')
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('not created by Loopress: about. '))
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('--overwrite'))
-      expect(confirm).not.toHaveBeenCalled()
-    })
-
-    it('asks once, then pushes again with adopt', async () => {
-      vi.mocked(isInteractive).mockReturnValue(true)
-      vi.mocked(confirm).mockResolvedValueOnce(true)
-      const put = vi.fn().mockRejectedValueOnce(notManaged()).mockResolvedValue({link: '', status: 'draft'})
-      const cmd = makeRunCommand(put)
+    it('names the takeover on a dry run', async () => {
+      const cmd = makeRunCommand()
+      cmd.dryRun = true
 
       const result = await cmd.run()
 
-      expect(result).toEqual({pushed: ['about'], status: 'success'})
-      expect(put).toHaveBeenLastCalledWith('loopress/v1/pages', expect.objectContaining({adopt: true}))
+      expect(result).toMatchObject({changes: [{id: 'about', status: 'changed'}], status: 'dry-run'})
+      expect(warnings(cmd)).toContain('take over about (published, will become draft)')
+      expect(cmd.wpClient.put).not.toHaveBeenCalled()
     })
 
-    it('counts the page as failed when the takeover is declined', async () => {
-      vi.mocked(isInteractive).mockReturnValue(true)
-      vi.mocked(confirm).mockResolvedValueOnce(false)
-      const put = vi.fn().mockRejectedValue(notManaged())
-      const cmd = makeRunCommand(put)
+    it('saves the page as it was in the rollback snapshot', async () => {
+      const pushed = {...page, html: '<p>a</p>', link: ''}
+      const site: unknown[] = []
+      const cmd = makeRunCommand({put: vi.fn(async () => {
+        site.push(pushed)
+        return pushed
+      })})
+      cmd.overwrite = true
+      const get = cmd.wpClient.get as unknown as (path: string) => Promise<unknown>
+      cmd.wpClient.get = vi.fn(async (path: string): Promise<unknown> => (path === 'loopress/v1/pages' ? [...site] : get(path)))
+
+      await cmd.run()
+
+      const snapshot = await readSnapshot(dir, 'page', 'local')
+      expect(snapshot.beforeState).toEqual({about: {content: 'Call', managed: false, status: 'publish', template: '', title: 'About'}})
+      expect(snapshot.afterState).toEqual({about: {html: '<p>a</p>', status: 'draft', title: 'About'}})
+    })
+
+    it('refuses the page without a terminal to ask in, naming --overwrite, and pushes the others', async () => {
+      writeFileSync(join(dir, 'team.html'), '<p>t</p>')
+      const cmd = makeRunCommand()
 
       await expect(cmd.run()).rejects.toThrow('1 page failed to push.')
+
+      expect(warnings(cmd)).toContain('not created by Loopress: take over about')
+      expect(warnings(cmd)).toContain('--overwrite')
+      expect(confirm).not.toHaveBeenCalled()
+      expect(cmd.wpClient.put).toHaveBeenCalledTimes(1)
+      expect(cmd.wpClient.put).toHaveBeenCalledWith('loopress/v1/pages', expect.objectContaining({slug: 'team'}))
+    })
+
+    it('asks once, then takes the page over', async () => {
+      vi.mocked(isInteractive).mockReturnValue(true)
+      vi.mocked(confirm).mockResolvedValueOnce(true)
+      const cmd = makeRunCommand()
+
+      expect(await cmd.run()).toEqual({pushed: ['about'], status: 'success'})
+      expect(cmd.wpClient.put).toHaveBeenCalledWith('loopress/v1/pages', expect.objectContaining({adopt: true}))
+    })
+
+    it('writes nothing when the takeover is declined', async () => {
+      vi.mocked(isInteractive).mockReturnValue(true)
+      vi.mocked(confirm).mockResolvedValueOnce(false)
+      const cmd = makeRunCommand()
+
+      await expect(cmd.run()).rejects.toThrow('1 page failed to push.')
+      expect(cmd.wpClient.put).not.toHaveBeenCalled()
+    })
+
+    it('never takes a page over on a plugin too old to give it back', async () => {
+      const put = vi.fn().mockRejectedValue(notManaged())
+      const cmd = makeRunCommand({plugin: 'old', put})
+      cmd.overwrite = true
+
+      await expect(cmd.run()).rejects.toThrow('1 page failed to push.')
+
       expect(put).toHaveBeenCalledTimes(1)
+      expect(put).not.toHaveBeenCalledWith('loopress/v1/pages', expect.objectContaining({adopt: true}))
+    })
+  })
+
+  // The site answers 412 when the page is no longer the one the push read.
+  describe('a page edited while the push runs', () => {
+    let dir: string
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'lps-page-race-test-'))
+      writeFileSync(join(dir, 'about.html'), '<p>a</p>')
+      writeFileSync(join(dir, 'team.html'), '<p>t</p>')
+    })
+
+    afterEach(() => {
+      rmSync(dir, {force: true, recursive: true})
+    })
+
+    function makeRacingCommand(): PushInternals {
+      const site = [{...page, link: '', revision: 'read-about'}, {...page, link: '', revision: 'read-team', slug: 'team'}]
+      const cmd = makeCommand(vi.fn(async (_path: string, body: {expectedRevision?: string; slug: string}) => {
+        if (body.slug === 'about' && body.expectedRevision === 'read-about') {
+          throw new Error('Page "about" changed', {cause: {response: {body: '{"error":"changed"}', statusCode: 412}}})
+        }
+
+        return {link: '', status: 'draft'}
+      }))
+      cmd.wpClient.get = vi.fn(async (path: string) => {
+        if (path === 'loopress/v1/pages') return site
+        return path === 'loopress/v1/pushes' ? {resources: []} : []
+      })
+      cmd.localConfig = {pageDir: '.', rootDir: dir}
+      cmd.parse = async () => ({args: {}})
+      return cmd
+    }
+
+    it('is refused, the others are written', async () => {
+      const cmd = makeRacingCommand()
+
+      await expect(cmd.run()).rejects.toThrow('1 page failed to push.')
+
+      expect(cmd.wpClient.put).toHaveBeenCalledWith('loopress/v1/pages', expect.objectContaining({expectedRevision: 'read-team', slug: 'team'}))
+      expect([...cmd.collectedWarnings].join('\n')).toContain('page "about" changed on')
+    })
+
+    it('is overwritten with --overwrite', async () => {
+      const cmd = makeRacingCommand()
+      cmd.overwrite = true
+
+      expect(await cmd.run()).toEqual({pushed: ['about', 'team'], status: 'success'})
     })
   })
 
