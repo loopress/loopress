@@ -300,4 +300,42 @@ test.describe('theme child sync (block theme)', () => {
       await runCli(['route', 'push', '--yes'])
     }
   })
+
+  // Same selector as the parent's own: only the order decides. Twenty Twenty-Five loads an `a` rule
+  // setting text-underline-offset on the front (style.css) and in the editor (editor-style.css).
+  test("the project's CSS wins over the parent's at equal specificity, on the front and in the editor, loaded once", async ({
+    page,
+    projectDir,
+    requestUtils,
+    runCli,
+    wp,
+  }) => {
+    await requestUtils.activateTheme('twentytwentyfive')
+    mkdirSync(join(projectDir, 'theme', 'css'), {recursive: true})
+    writeFileSync(join(projectDir, 'theme', 'css', 'style.css'), 'a { text-underline-offset: 7px }\n')
+    const push = await runCli(['theme', 'child', 'push', '--yes'])
+    expect(push.exitCode, output(push)).toBe(0)
+    await requestUtils.activateTheme('twentytwentyfive-loopress')
+
+    const linkOffset = (root: Element) => {
+      const link = root.ownerDocument.createElement('a')
+      link.href = '#e2e'
+      root.append(link)
+      return root.ownerDocument.defaultView!.getComputedStyle(link).textUnderlineOffset
+    }
+    // Stylesheet text, inline or linked, holding the project's rule.
+    const copies = (root: Element) => {
+      const sheets = [...root.ownerDocument.styleSheets]
+      return sheets.filter((sheet) => [...sheet.cssRules].some((rule) => rule.cssText.includes('text-underline-offset: 7px'))).length
+    }
+
+    await page.goto(`${wp.url}/`)
+    expect(await page.locator('body').evaluate(linkOffset)).toBe('7px')
+    expect(await page.locator('body').evaluate(copies)).toBe(1)
+
+    await page.goto(`${wp.url}/wp-admin/post-new.php`)
+    const canvas = page.frameLocator('iframe[name="editor-canvas"]').locator('.editor-styles-wrapper')
+    await expect.poll(() => canvas.evaluate(linkOffset)).toBe('7px')
+    expect(await canvas.evaluate(copies)).toBe(1)
+  })
 })

@@ -7,6 +7,7 @@ import {type LoopressLocalConfig} from '../../../../src/adapters/files/loopress-
 import {writeLastSeen} from '../../../../src/adapters/state/last-seen.js'
 import Push from '../../../../src/commands/theme/style/push.js'
 import {type EnvironmentConfig} from '../../../../src/types/config.js'
+import {answerThemes} from '../../../helpers/capabilities.js'
 import {fakeOclifConfig, silenceLogs} from '../../../helpers/oclif.js'
 import {makeEnv} from '../../../helpers/project-fixtures.js'
 
@@ -60,7 +61,7 @@ describe('theme style push', () => {
       JSON.stringify({settings: {color: {palette: []}}, styles: {}}),
     )
     const {cmd, get, post} = make({rootDir: dir})
-    get.mockResolvedValue([activeTheme('twentytwentyfour')])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('twentytwentyfour')]))
 
     await cmd.run()
 
@@ -69,14 +70,14 @@ describe('theme style push', () => {
 
   it('fails clearly when no local file exists for the active theme', async () => {
     const {cmd, get} = make({rootDir: dir})
-    get.mockResolvedValue([activeTheme('twentytwentyfour')])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('twentytwentyfour')]))
 
     await expect(cmd.run()).rejects.toThrow(/Run `lps theme style pull` first/u)
   })
 
   it('fails clearly when the active theme is a classic theme', async () => {
     const {cmd, get} = make({rootDir: dir})
-    get.mockResolvedValue([activeTheme('astra', {isBlockTheme: false})])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('astra', {isBlockTheme: false})]))
 
     await expect(cmd.run()).rejects.toThrow(/classic theme/u)
   })
@@ -85,7 +86,7 @@ describe('theme style push', () => {
     mkdirSync(join(dir, 'theme'), {recursive: true})
     writeFileSync(join(dir, 'theme', 'twentytwentyfour-global-styles.json'), JSON.stringify({settings: {}, styles: {}}))
     const {cmd, get} = make({rootDir: dir})
-    get.mockResolvedValue([activeTheme('twentytwentyfour', {withLink: false})])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('twentytwentyfour', {withLink: false})]))
 
     await expect(cmd.run()).rejects.toThrow(/Could not resolve the editable Global Styles post/u)
   })
@@ -94,7 +95,7 @@ describe('theme style push', () => {
     mkdirSync(join(dir, 'theme'), {recursive: true})
     writeFileSync(join(dir, 'theme', 'twentytwentyfour-global-styles.json'), JSON.stringify({settings: {}, styles: {}}))
     const {cmd, get, post} = make({rootDir: dir}, [], true)
-    get.mockResolvedValue([activeTheme('twentytwentyfour')])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('twentytwentyfour')]))
 
     await cmd.run()
 
@@ -105,7 +106,7 @@ describe('theme style push', () => {
     mkdirSync(join(dir, 'theme'), {recursive: true})
     writeFileSync(join(dir, 'theme', 'tt4-global-styles.json'), '{}')
     const {cmd, get, logs} = make({rootDir: dir}, [], true)
-    get.mockResolvedValue([activeTheme('tt4')])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('tt4')]))
 
     expect((await cmd.run()).changes).toEqual([{id: 'tt4', status: 'unchanged'}])
 
@@ -118,7 +119,7 @@ describe('theme style push', () => {
     const file = join(dir, 'theme', 'tt4-global-styles.json')
     writeFileSync(file, '{}')
     const {cmd, get, logs, post} = make({rootDir: dir})
-    get.mockResolvedValue([activeTheme('tt4')])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('tt4')]))
 
     expect(await cmd.run()).toEqual({file, status: 'success'})
 
@@ -131,7 +132,7 @@ describe('theme style push', () => {
     const file = join(dir, 'theme', 'tt4-global-styles.json')
     writeFileSync(file, JSON.stringify({styles: {color: {text: 'red'}}}))
     const {cmd, get, logs, post} = make({rootDir: dir})
-    get.mockResolvedValue([activeTheme('tt4')])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('tt4')]))
 
     expect(await cmd.run()).toEqual({file, status: 'success'})
 
@@ -144,7 +145,7 @@ describe('theme style push', () => {
     mkdirSync(join(dir, 'theme'), {recursive: true})
     writeFileSync(join(dir, 'theme', 'tt4-global-styles.json'), JSON.stringify({settings: {}, stlyes: {color: {}}}))
     const {cmd, get, post} = make({rootDir: dir})
-    get.mockResolvedValue([activeTheme('tt4')])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('tt4')]))
 
     await expect(cmd.run()).rejects.toThrow('unknown key: "stlyes"')
 
@@ -154,7 +155,7 @@ describe('theme style push', () => {
   it('rethrows a read error other than a missing file', async () => {
     mkdirSync(join(dir, 'theme', 'tt4-global-styles.json'), {recursive: true})
     const {cmd, get, post} = make({rootDir: dir})
-    get.mockResolvedValue([activeTheme('tt4')])
+    get.mockImplementation(async (path: string) => answerThemes(path, [activeTheme('tt4')]))
 
     await expect(cmd.run()).rejects.toThrow(/EISDIR/u)
     expect(post).not.toHaveBeenCalled()
@@ -166,7 +167,7 @@ describe('theme style push', () => {
     writeFileSync(file, JSON.stringify({settings: {}, styles: {color: {text: 'red'}}}))
     writeFileSync(join(dir, 'theme', 'other-global-styles.json'), JSON.stringify({settings: {}, styles: {}}))
     const {cmd, get, post} = make({rootDir: dir}, [], true)
-    get.mockImplementation(async (path: string) => (path === 'wp/v2/themes' ? [activeTheme('tt4')] : {settings: {}, styles: {}}))
+    get.mockImplementation(async (path: string) => (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities' ? answerThemes(path, [activeTheme('tt4')]) : {settings: {}, styles: {}}))
 
     const result = await cmd.run()
 
@@ -178,7 +179,7 @@ describe('theme style push', () => {
   // clears the site's customizations: the outside-edits guard and the dry run must see it.
   describe('an empty file, a reset', () => {
     function siteHolds(get: ReturnType<typeof make>['get'], styles: Record<string, unknown>) {
-      get.mockImplementation(async (path: string) => (path === 'wp/v2/themes' ? [activeTheme('tt4')] : {settings: {}, styles}))
+      get.mockImplementation(async (path: string) => (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities' ? answerThemes(path, [activeTheme('tt4')]) : {settings: {}, styles}))
     }
 
     beforeEach(() => {

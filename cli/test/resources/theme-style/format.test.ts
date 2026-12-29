@@ -5,22 +5,23 @@ import {describe, expect, it} from 'vitest'
 
 import {type WpClient} from '../../../src/adapters/wordpress/wp-client.js'
 import {
+  activeThemeStylesNote,
   canonicalGlobalStyles,
   getActiveThemeGlobalStyles,
   getUserGlobalStylesId,
   globalStylesEndpoint,
   globalStylesFiles,
   globalStylesSkipNote,
-  isBlockTheme,
   projectStylesheet,
   themeStylesFileName,
   type WpThemeSupportInfo,
 } from '../../../src/resources/theme-style/format.js'
+import {answerThemes, makeCapabilities} from '../../helpers/capabilities.js'
 
 function fakeWp(themes: WpThemeSupportInfo[]): WpClient {
   return {
-    async get() {
-      return themes
+    async get(path: string) {
+      return answerThemes(path, themes)
     },
   } as unknown as WpClient
 }
@@ -36,18 +37,6 @@ describe('theme-styles-format', () => {
 
   it('builds the global styles post endpoint', () => {
     expect(globalStylesEndpoint(42)).toBe('wp/v2/global-styles/42')
-  })
-
-  describe('isBlockTheme', () => {
-    it('is true when the theme supports block-templates', () => {
-      expect(isBlockTheme({theme_supports: {'block-templates': true}})).toBe(true)
-    })
-
-    it('is false for a classic theme', () => {
-      expect(isBlockTheme({theme_supports: {'block-templates': false}})).toBe(false)
-      expect(isBlockTheme({theme_supports: {}})).toBe(false)
-      expect(isBlockTheme({})).toBe(false)
-    })
   })
 
   describe('projectStylesheet', () => {
@@ -194,9 +183,16 @@ describe('theme-styles-format', () => {
   })
 
   describe('exact values and edge cases', () => {
-    it('requires block-templates to be exactly true', () => {
-      expect(isBlockTheme({theme_supports: {'block-templates': 'true'}})).toBe(false)
-      expect(isBlockTheme({theme_supports: {'block-templates': 1}})).toBe(false)
+    // Kadence, Hello Elementor, any classic theme with a theme.json: WordPress adds the support.
+    it('refuses a theme that supports block templates but is not a block theme', async () => {
+      const get = async (path: string) =>
+        path === 'wp/v2/themes'
+          ? [{status: 'active', stylesheet: 'kadence', theme_supports: {'block-templates': true}}]
+          : makeCapabilities({theme: {active: 'kadence', isBlock: false}})
+      const wp = {get} as unknown as WpClient
+
+      await expect(getActiveThemeGlobalStyles(wp)).rejects.toThrow('The active theme "kadence" is a classic theme.')
+      await expect(activeThemeStylesNote(wp, [], 'pull')).resolves.toBe('the active theme "kadence" is a classic theme, skipped')
     })
 
     it.each([
@@ -214,10 +210,7 @@ describe('theme-styles-format', () => {
     })
 
     it('reads the themes collection and uses the exact error messages', async () => {
-      const get = async (path: string) => {
-        expect(path).toBe('wp/v2/themes')
-        return [{status: 'active', stylesheet: 'astra'}]
-      }
+      const get = async (path: string) => answerThemes(path, [{status: 'active', stylesheet: 'astra'}])
 
       await expect(getActiveThemeGlobalStyles({get} as unknown as WpClient)).rejects.toThrow(
         'Global Styles sync only supports block themes (Full Site Editing). The active theme "astra" is a classic theme.',

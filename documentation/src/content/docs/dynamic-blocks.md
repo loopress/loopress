@@ -17,7 +17,7 @@ The `block` command group deploys dynamic blocks: a piece of HTML rendered by PH
 
 Compared with a shortcode in a hook, a block:
 
-- **loads its CSS and JS only on pages where it renders**, not site-wide;
+- **loads its JS only on pages where it renders**, not site-wide, and its CSS too, except on a classic theme before WordPress 6.9, which loads it on every page;
 - **takes typed attributes**: `<!-- wp:loopress/featured-scenes {"limit":3} /-->`;
 - **works inside a Query Loop**: it receives each item's `postId` through its context, where a shortcode only ever sees the page's own post (see [pages](/pages/));
 - **lives in one folder**, easy to read and to remove.
