@@ -138,6 +138,42 @@ test("--overwrite takes over a page Loopress didn't create, keeping its ID", asy
 	expect(takenOver.content.rendered).toContain("replacement");
 });
 
+// Rule 6: the file has no status, so the takeover puts a live page offline.
+test("a takeover is named before it happens, and rollback gives the page back as it was", async ({ page, projectDir, requestUtils, runCli, wp }) => {
+	const handMade = await requestUtils.rest<WpPage>({
+		method: "POST",
+		path: "/wp/v2/pages",
+		data: { slug, status: "publish", title: "Hand made", content: '<p id="e2e-hand-made">keep me</p>' },
+	});
+	writePage(projectDir, slug, "<!-- title: Hand made -->\n<p>replacement</p>");
+	const named = `take over ${slug} (published, will become draft)`;
+
+	// oclif wraps its warnings.
+	const unwrapped = (text: string) => unwrap(text).replaceAll(/\s+/g, " ");
+	const dryRun = await runCli(["page", "push", "--overwrite", "--dry-run"]);
+	expect(dryRun.exitCode, dryRun.stderr).toBe(0);
+	expect(unwrapped(dryRun.stderr)).toContain(named);
+
+	const push = await runCli(["page", "push", "--overwrite"]);
+	expect(push.exitCode, push.stderr).toBe(0);
+	expect(unwrapped(push.stderr)).toContain(named);
+
+	const rollback = await runCli(["page", "rollback", "--yes"]);
+	expect(rollback.exitCode, rollback.stderr).toBe(0);
+
+	const response = await page.goto(`${wp.url}/${slug}/`);
+	expect(response?.status()).toBe(200);
+	await expect(page.locator("#e2e-hand-made")).toHaveText("keep me");
+	expect((await runCli(["page", "list"])).stdout).not.toContain(slug);
+	// A page Loopress manages refuses this: it can be edited in wp-admin again.
+	const edited = await requestUtils.rest<WpPage & { title: { raw: string } }>({
+		method: "POST",
+		path: `/wp/v2/pages/${handMade.id}`,
+		data: { title: "Edited since" },
+	});
+	expect(edited.title.raw).toBe("Edited since");
+});
+
 test("refuses a non-.html file in pages/ before any network call", async ({ projectDir, runCli }) => {
 	writePage(projectDir, slug, "<p>ok</p>");
 	writeFileSync(join(projectDir, "pages", "evil.php"), "<?php");

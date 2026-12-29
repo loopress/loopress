@@ -291,6 +291,11 @@ export function isConflictCode(error: unknown, code: string): boolean {
   return statusCode === 409 && parseBody(body).code === code
 }
 
+// A 412: the write's `expectedRevision` is no longer what the site holds, so nothing was written.
+export function isStaleRevision(error: unknown): boolean {
+  return responseOf(causeOf(error)).statusCode === 412
+}
+
 // A 422 a Loopress controller raises with an `error` message (e.g. an option reference that
 // points at a post missing on this environment): the message, or undefined for any other error.
 export function unprocessableReason(error: unknown): string | undefined {

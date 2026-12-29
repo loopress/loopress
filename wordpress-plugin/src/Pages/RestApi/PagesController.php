@@ -6,10 +6,15 @@ namespace Loopress\Pages\RestApi;
 
 use Loopress\Pages\ManagedPage;
 use Loopress\Pages\PageNotFoundException;
+use Loopress\Pages\PageTakeover;
 use Loopress\Shared\AbstractFilesDirectory;
 use Loopress\Shared\Filters;
 use Loopress\Shared\Narrow;
+use Loopress\Shared\NotFoundException;
+use Loopress\Shared\RestApi\MapsServiceExceptions;
 use Loopress\Shared\RestApi\RequiresManageOptionsCapability;
+use Loopress\Shared\Revision;
+use Loopress\Shared\StaleRevisionException;
 use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -22,6 +27,7 @@ use WP_REST_Response;
  */
 final class PagesController
 {
+    use MapsServiceExceptions;
     use RequiresManageOptionsCapability;
 
     // Mirrored in cli/src/utils/page-format.ts. Stricter than an api/ path segment on purpose:
@@ -68,6 +74,9 @@ final class PagesController
                     'restore'   => ['required' => false, 'type' => 'boolean', 'default' => false],
                     // Only with `restore`: the post_content the snapshot held, which a push blanks.
                     'content'   => ['required' => false, 'type' => 'string', 'default' => ''],
+                    // The `revision` the page had when the push read it, '' when there was no page:
+                    // a page changed since is not written.
+                    'expectedRevision' => ['required' => false, 'type' => 'string'],
                 ],
             ],
         ]);
@@ -84,6 +93,33 @@ final class PagesController
                 'permission_callback' => $this->permissionCallback(),
             ],
         ]);
+
+        // Pages Loopress does not manage, at the slugs a push is about to write: what it would take over.
+        register_rest_route('loopress/v1', '/page-takeovers', [
+            [
+                'methods'             => 'GET',
+                'callback'            => [$this, 'list_unmanaged_pages'],
+                'permission_callback' => $this->permissionCallback(),
+                'args'                => [
+                    'slugs' => ['required' => true, 'type' => 'string'],
+                ],
+            ],
+        ]);
+
+        // `lps page rollback` of a takeover: the page goes back to what it was, no longer managed.
+        register_rest_route('loopress/v1', '/pages/(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)/release', [
+            [
+                'methods'             => 'POST',
+                'callback'            => [$this, 'release_page'],
+                'permission_callback' => $this->permissionCallback(),
+                'args'                => [
+                    'title'    => ['required' => true, 'type' => 'string'],
+                    'status'   => ['required' => true, 'type' => 'string'],
+                    'content'  => ['required' => true, 'type' => 'string'],
+                    'template' => ['required' => false, 'type' => 'string', 'default' => ''],
+                ],
+            ],
+        ]);
     }
 
     public function list_pages(): WP_REST_Response
@@ -91,6 +127,39 @@ final class PagesController
         $pages = array_map(fn(int $id): array => $this->toArray($id), $this->managedPageIds());
 
         return new WP_REST_Response($pages, 200);
+    }
+
+    public function list_unmanaged_pages(WP_REST_Request $request): WP_REST_Response
+    {
+        $pages = [];
+        foreach (array_unique(explode(',', Narrow::string($request->get_param('slugs')))) as $slug) {
+            $id   = $slug === '' ? null : $this->pageIdBySlug($slug);
+            $post = $id === null || ManagedPage::isManaged($id) ? null : get_post($id);
+            if ($post instanceof WP_Post) {
+                $page    = PageTakeover::describe($post);
+                $pages[] = ['slug' => $slug, 'revision' => Revision::of($page)] + $page;
+            }
+        }
+
+        return new WP_REST_Response($pages, 200);
+    }
+
+    public function release_page(WP_REST_Request $request): WP_REST_Response
+    {
+        return $this->withPagesLock(fn(): WP_REST_Response => $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
+            $slug = Narrow::string($request->get_param('slug'));
+            // A page that took the slug of a trashed one is not the page to give back: it has no
+            // takeover record, so release() refuses it.
+            $id = $this->pageIdBySlug($slug) ?? $this->trashedManagedPageId($slug) ?? throw new NotFoundException('Page not found');
+            PageTakeover::release($id, [
+                'title'    => Narrow::string($request->get_param('title')),
+                'status'   => Narrow::string($request->get_param('status')),
+                'content'  => Narrow::string($request->get_param('content')),
+                'template' => Narrow::string($request->get_param('template')),
+            ]);
+
+            return new WP_REST_Response(['slug' => $slug], 200);
+        }));
     }
 
     // One managed page, plus what points at it (Reading settings, menu items): `lps page rm`
@@ -123,7 +192,7 @@ final class PagesController
     }
 
     /**
-     * @param callable(int, array{slug: string, title: string, status: string, link: string, html: string, content: string, fullWidth: bool, hideTitle: bool, template: string, references: string[]}): WP_REST_Response $handle given the managed page's
+     * @param callable(int, array{slug: string, title: string, status: string, link: string, html: string, content: string, fullWidth: bool, hideTitle: bool, template: string, revision: string, references: string[]}): WP_REST_Response $handle given the managed page's
      *        ID and its representation with its references, or a 404 when no managed page has the slug
      */
     private function withManagedPage(WP_REST_Request $request, callable $handle): WP_REST_Response
@@ -138,7 +207,7 @@ final class PagesController
 
     public function put_page(WP_REST_Request $request): WP_REST_Response
     {
-        return $this->withPagesLock(fn(): WP_REST_Response => $this->upsert($request));
+        return $this->withPagesLock(fn(): WP_REST_Response => $this->mapServiceExceptions(fn(): WP_REST_Response => $this->upsert($request)));
     }
 
     /**
@@ -211,6 +280,8 @@ final class PagesController
             ), 'loopress_page_not_managed');
         }
 
+        $this->assertUnchanged($slug, $existingId, $request->get_param('expectedRevision'));
+
         // wp_insert_post() would otherwise silently rename a taken slug ("about" -> "about-2")
         // and break the file/page identity. Always checked as 'publish': wp_unique_post_slug()
         // skips the check for drafts, which would only defer the rename to the day the page
@@ -254,8 +325,10 @@ final class PagesController
         // Taking over blanks post_content like any managed page (search, RSS and SEO plugins
         // still read it), so its original content is kept as a revision first. A no-op when the
         // latest revision already matches, or when the site disables revisions.
-        if ($adopting) {
-            wp_save_post_revision($existingId);
+        $original = $adopting ? get_post($existingId) : null;
+        if ($original instanceof WP_Post) {
+            wp_save_post_revision($original->ID);
+            $postarr['meta_input'][PageTakeover::META] = PageTakeover::record($original);
         }
 
         // wp_slash(): both functions, and update_post_meta() behind meta_input, unslash their
@@ -278,6 +351,25 @@ final class PagesController
         }
 
         return new WP_REST_Response($data, $existingId === null ? 201 : 200);
+    }
+
+    // Under the pages lock, right before the write: what a push read when it started is what it overwrites.
+    private function assertUnchanged(string $slug, ?int $id, mixed $expectedRevision): void
+    {
+        $expected = Revision::expected($expectedRevision);
+        if ($expected === null) {
+            return;
+        }
+
+        $post    = $id === null ? null : get_post($id);
+        $current = match (true) {
+            !$post instanceof WP_Post           => '',
+            ManagedPage::isManaged($post->ID)   => $this->toArray($post->ID)['revision'],
+            default                             => Revision::of(PageTakeover::describe($post)),
+        };
+        if (!Revision::matches($current, $expected)) {
+            throw new StaleRevisionException(sprintf('Page "%s" changed on WordPress since it was last read.', $slug));
+        }
     }
 
     // Returns what changed on the Reading settings, null when nothing did. Only a published page
@@ -403,7 +495,7 @@ final class PagesController
         return $total;
     }
 
-    /** @return array{slug: string, title: string, status: string, link: string, html: string, content: string, fullWidth: bool, hideTitle: bool, template: string} */
+    /** @return array{slug: string, title: string, status: string, link: string, html: string, content: string, fullWidth: bool, hideTitle: bool, template: string, revision: string} */
     private function toArray(int $id): array
     {
         $post = get_post($id);
@@ -411,7 +503,7 @@ final class PagesController
             throw new PageNotFoundException(esc_html("Page {$id} not found"));
         }
 
-        return [
+        $page = [
             'slug'      => $post->post_name,
             'title'     => $post->post_title,
             'status'    => $post->post_status,
@@ -423,6 +515,9 @@ final class PagesController
             'hideTitle' => get_post_meta($id, ManagedPage::HIDE_TITLE_META, true) === '1',
             'template'  => (string) get_page_template_slug($post),
         ];
+
+        // Not the link: it changes with the site's permalinks, not with the page.
+        return $page + ['revision' => Revision::of(['link' => ''] + $page)];
     }
 
     private function refuseOverTotal(string $slug, string $html, ?int $existingId): ?WP_REST_Response

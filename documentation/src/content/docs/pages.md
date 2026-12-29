@@ -60,6 +60,7 @@ When several pages are pushed, each one is pushed on its own: a refused page doe
 The push is refused, and nothing is written for that page, when:
 
 - a page with the same slug already exists on WordPress but wasn't created by Loopress, unless you [take it over](#taking-over-an-existing-page).
+- the page was edited on the site while the push ran, unless you pass `--overwrite`. Look at the change with `lps page diff`, then push again.
 - the page Loopress manages is in the trash, `--overwrite` included. Restore it manually in wp-admin before pushing it again.
 - the slug is already used by another page, a media file, or is reserved by WordPress. WordPress would otherwise rename your page to `about-2` behind your back. Rename your file.
 - the HTML is over 512 KB, or all managed pages together are over 8 MB. Both limits can be raised with the `loopress_max_file_bytes` and `loopress_max_files_total_bytes` filters (the second argument is `'pages'`).
@@ -99,7 +100,19 @@ lps page push about --overwrite
 
 When a page with the same slug already exists on WordPress but wasn't created by Loopress (you're rebuilding your current `/about/` page as a file), the push lists those pages and asks once whether to take them over. Without a terminal to ask in (CI, the MCP server), they count as failed unless you pass `--overwrite`.
 
-Taking over keeps the page's URL and ID, so its menu items, internal links and SEO plugin data keep working, which deleting it in wp-admin and pushing a new one would break. From then on the page shows your file and is locked in wp-admin like any Loopress page. Its original content is saved as a WordPress revision first, unless your site disables revisions. `--dry-run` doesn't detect these pages, only the real push does.
+Taking over keeps the page's URL and ID, so its menu items, internal links and SEO plugin data keep working, which deleting it in wp-admin and pushing a new one would break. From then on the page shows your file and is locked in wp-admin like any page Loopress manages. Its original content is saved as a WordPress revision first, unless your site disables revisions.
+
+Before it writes anything, the push names each page and what changes besides its content, and `--dry-run` does too:
+
+```
+take over contact (published, will become draft)
+```
+
+A file without a `status` is a draft, so taking over a published page with it puts the page offline: add `status: publish` to keep it online.
+
+`lps page rollback` undoes a takeover: the page gets its status, title, content and template back, is no longer managed by Loopress, and can be edited in wp-admin again. A page edited on the site between the moment the push read it and the moment it writes it is not taken over, even with `--overwrite`, because the rollback could not give that edit back: push again.
+
+Taking over needs a Loopress plugin that can give the page back. On an older one the push refuses it, with `--overwrite` too, and asks you to update the plugin.
 
 ### `lps page rm`
 
@@ -113,7 +126,7 @@ Undo it with `lps page rollback`: the page is taken out of the trash and rewritt
 
 ### `lps page rollback`
 
-Put back the pages the last `lps page push` or `lps page rm` changed, as they were before it: HTML, title, status and header. A page that push created is not removed, the command lists it. See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
+Put back the pages the last `lps page push` or `lps page rm` changed, as they were before it: HTML, title, status and header. A page that push took over is [given back](#taking-over-an-existing-page) as it was. A page that push created is not removed, the command lists it. See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
 
 ## In wp-admin
 

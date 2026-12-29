@@ -321,10 +321,21 @@ class RouteContractTest extends BrainMonkeyTestCase
                         'adopt' => ['required' => false, 'type' => 'boolean', 'default' => false],
                         'restore' => ['required' => false, 'type' => 'boolean', 'default' => false],
                         'content' => ['required' => false, 'type' => 'string', 'default' => ''],
+                        'expectedRevision' => ['required' => false, 'type' => 'string'],
                     ],
                 ],
                 'GET /pages/(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)' => ['get_page', []],
                 'DELETE /pages/(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)' => ['trash_page', []],
+                'GET /page-takeovers' => ['list_unmanaged_pages', ['slugs' => ['required' => true, 'type' => 'string']]],
+                'POST /pages/(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)/release' => [
+                    'release_page',
+                    [
+                        'title' => ['required' => true, 'type' => 'string'],
+                        'status' => ['required' => true, 'type' => 'string'],
+                        'content' => ['required' => true, 'type' => 'string'],
+                        'template' => ['required' => false, 'type' => 'string', 'default' => ''],
+                    ],
+                ],
             ],],
             'DeclaredTypesController' => [DeclaredTypesController::class, [
                 'GET /post-types' => ['list_items', []],
