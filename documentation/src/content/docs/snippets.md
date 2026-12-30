@@ -1,10 +1,10 @@
 ---
 title: Snippets
-description: Push, pull and list WordPress code snippets from the command line.
+description: WPCode or Code Snippets snippets in Git, as one code file and one .json sidecar each, synced with lps snippet. Site-only snippets are kept by default.
 edition: full
 ---
 
-The `snippet` command group puts the PHP, CSS, JS and HTML snippets of a site in Git: one code file and one `.json` sidecar per snippet, in a local directory that you commit like any other code. Not sure a snippet is the right resource? See [Which one to use](/which-one/).
+The `snippet` command group puts the PHP, CSS, JS and HTML snippets of a site in Git: one code file and one `.json` sidecar per snippet, in a local directory (`snippets/` by default) that you commit like any other code. Not sure a snippet is the right resource? See [Which one to use](/which-one/).
 
 Works with either [WPCode](https://wpcode.com/) or the [Code Snippets](https://wordpress.org/plugins/code-snippets/) plugin. The Loopress WordPress plugin detects whichever one is active on the site, so the CLI commands are the same either way. If the site has neither, add one: `lps plugin add code-snippets` (or `insert-headers-and-footers` for WPCode).
 
@@ -44,6 +44,7 @@ snippets/
 `lps snippet pull` writes a `.json` sidecar next to each snippet file. The sidecar holds the metadata that `lps snippet push` uses to identify and configure the snippet on WordPress.
 
 ```json
+// snippets/42-price-formatter.json
 {
   "id": 42,
   "name": "Price Formatter",
@@ -85,15 +86,15 @@ A sidecar holds only these fields (and `$schema`), each with the type above: `"a
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--yes`, and `--json` where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetDir`, else `./snippets`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--yes` and `--json`, each where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetDir`, else `snippets`. `snippetDir` and its default are relative to `rootDir`, a `path` argument is used as given.
 
 | Command | What it does |
 |---------|--------------|
-| `lps snippet pull [path]` | Download all snippets from WordPress and write them as files. `--dry-run` / `-d` shows what would be written. |
+| `lps snippet pull [path]` | Download all snippets from WordPress and write them as files. |
 | `lps snippet push [path]` | Upload the snippets of a local directory, see below. |
 | `lps snippet list` | Print all snippets currently on WordPress. `--json` outputs raw JSON. |
 | `lps snippet diff [path]` | What differs between your local snippets and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only snippet`). Exits `0` in sync, `1` on differences, `2` when the comparison failed. |
-| `lps snippet rm <id>` | Delete one snippet by id (see `lps snippet list`). `lps snippet remove` is an alias. `--yes` / `-y` skips the confirmation (required in a non-interactive shell), `--dry-run` / `-d` shows what would be removed. |
+| `lps snippet rm <id>` | Delete one snippet by id (see `lps snippet list`). `lps snippet remove` is an alias. |
 | `lps snippet rollback` | Restore the snippets to the snapshot saved before an earlier push. `--list` shows the snapshots, `--to <id>` picks an older one. |
 
 ### `lps snippet push`
@@ -105,9 +106,7 @@ lps snippet push ./wp-snippets --dry-run
 
 | Flag | Description |
 |------|-------------|
-| `--dry-run` / `-d` | Show what would be pushed and pruned without making any changes |
 | `--prune` | Delete site snippets that have no local file (kept by default; `--no-prune` is accepted) |
-| `--yes` / `-y` | Confirm the prune on `production` without asking |
 | `--overwrite` | Push over changes made outside Loopress, and over a snippet whose id belongs to a different snippet on the site |
 
 Output of `lps snippet list`:

@@ -19,16 +19,34 @@ const logoBlack = require.resolve("@loopress/assets/loopress-logo-black.svg");
 const logoWhite = require.resolve("@loopress/assets/loopress-logo-white.svg");
 
 /**
+ * The source of the page behind a sidebar slug, to read its frontmatter.
+ * @param {string} slug
+ */
+function source(slug) {
+	const dir = join(__dirname, "src", "content", "docs");
+	const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((ext) => join(dir, slug + ext)).find((p) => existsSync(p));
+	return file ? readFileSync(file, "utf8") : "";
+}
+
+/**
  * A resource sidebar item with a Light or Full badge, read from the page's `edition` frontmatter.
  * @param {string} label
  * @param {string} slug
  */
 function resource(label, slug) {
-	const dir = join(__dirname, "src", "content", "docs");
-	const file = [".md", ".mdx", "/index.md", "/index.mdx"].map((ext) => join(dir, slug + ext)).find((p) => existsSync(p));
-	const edition = file ? /^edition:\s*(light|full)\s*$/m.exec(readFileSync(file, "utf8"))?.[1] : undefined;
+	const edition = /^edition:\s*(light|full)\s*$/m.exec(source(slug))?.[1];
 	if (!edition) return { label, slug };
 	return { label, slug, badge: edition === "full" ? { text: "Full", variant: "note" } : { text: "Light", variant: "success" } };
+}
+
+/**
+ * A sidebar item with a "Soon" badge while the page's frontmatter says `soon: true`.
+ * @param {string} label
+ * @param {string} slug
+ */
+function upcoming(label, slug) {
+	if (!/^soon:\s*true\s*$/m.test(source(slug))) return { label, slug };
+	return { label, slug, badge: { text: "Soon", variant: "caution" } };
 }
 
 /**
@@ -82,7 +100,7 @@ export default defineConfig({
 					description:
 						"Loopress puts the configuration and code of a WordPress site (hooks, REST routes, ACF, options, menus, themes, plugins) in Git: pull, diff, push and roll back with the lps CLI, on the site you already have.",
 					details:
-						"Site: https://loopress.dev/. Sections of these docs: Start, Understand (concepts, safety, leaving Loopress), How-to (rollback, CI), Resources (one guide per resource: hooks, routes, acf, options, menus, themes, plugins, ...), Reference (CLI, loopress.json, WordPress plugin), Cookbook (recipes) and Blog.",
+						"Site: https://loopress.dev/. Sections of these docs: Start, Understand (concepts, safety, leaving Loopress), How-to (rollback, CI), Resources (one guide per resource: hooks, routes, acf, options, menus, themes, plugins, ...), Reference (CLI, loopress.json, WordPress plugin), Cookbook (recipes) and Blog. Every page is also served as Markdown: replace the trailing slash of its URL with .md, so https://docs.loopress.dev/hooks/ is at https://docs.loopress.dev/hooks.md.",
 					customSets: [
 						{
 							label: "Core concepts",
@@ -124,7 +142,7 @@ export default defineConfig({
 						{
 							label: "CI and WordPress plugin",
 							description: "setup-ci and the Loopress plugin",
-							paths: ["ci/**", "wordpress-plugin/**"],
+							paths: ["ci/**", "wordpress-plugin/**", "performance-and-logs"],
 						},
 						{
 							label: "Cookbook",
@@ -160,6 +178,7 @@ export default defineConfig({
 						"menus",
 						"options",
 						"pages",
+						"performance-and-logs",
 						"plugins",
 						"post-meta",
 						"releases",
@@ -297,9 +316,10 @@ export default defineConfig({
 									items: [
 										{ label: "lps status", slug: "cli/status" },
 										{ label: "lps smoke", slug: "cli/smoke" },
-										{ label: "lps logs", slug: "cli/logs" },
-										{ label: "lps measure", slug: "cli/measure" },
-										{ label: "Debug a slow or broken site", slug: "cli/performance" },
+										upcoming("Performance and Logs", "performance-and-logs"),
+										upcoming("lps logs", "cli/logs"),
+										upcoming("lps measure", "cli/measure"),
+										upcoming("Debug a slow or broken site", "cli/performance"),
 										{ label: "Application Passwords", slug: "application-passwords" },
 									],
 								},

@@ -253,6 +253,7 @@ class RouteContractTest extends BrainMonkeyTestCase
                 'DELETE /options/(?P<name>[^/]+)' => ['delete_option', []],
             ],],
             'ChildThemeController' => [ChildThemeController::class, [
+                'GET /child-theme/files' => ['get_child_theme_files', []],
                 'GET /child-theme' => ['get_child_theme', []],
                 'PUT /child-theme' => [
                     'put_child_theme',
@@ -299,6 +300,19 @@ class RouteContractTest extends BrainMonkeyTestCase
                                         'type' => 'string',
                                         'pattern' => '^assets/[A-Za-z0-9_-][A-Za-z0-9._-]*\\.(avif|eot|gif|jpe?g|otf|png|svg|ttf|webp|woff2?)(?![\\s\\S])',
                                     ],
+                                    'content' => ['type' => 'string'],
+                                ],
+                            ],
+                        ],
+                        'expectedFiles' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
+                        'restoredFiles' => [
+                            'type' => 'array',
+                            'default' => [],
+                            'items' => [
+                                'type' => 'object',
+                                'required' => ['path', 'content'],
+                                'properties' => [
+                                    'path' => ['type' => 'string', 'pattern' => ChildThemeController::FILE_PATH_PATTERN],
                                     'content' => ['type' => 'string'],
                                 ],
                             ],

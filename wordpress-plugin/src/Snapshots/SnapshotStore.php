@@ -23,7 +23,7 @@ class SnapshotStore
 {
     public const string DB_VERSION_OPTION = 'loopress_snapshots_db_version';
 
-    public const string DB_VERSION = '1';
+    public const string DB_VERSION = '2';
 
     public const int RETENTION = 10;
 
@@ -63,13 +63,15 @@ class SnapshotStore
             before_state longtext NOT NULL,
             after_state longtext NOT NULL,
             payload longtext NULL,
+            by_code_author tinyint(1) NOT NULL DEFAULT 0,
             PRIMARY KEY  (id),
             KEY resource_site (resource, site_url(191))
         ) {$charset};");
 
-        // dbDelta() reports no failure: only a table that exists is recorded as migrated, so a
-        // request after a restored permission retries.
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table) {
+        // dbDelta() reports no failure: only a table that exists with its last column is recorded as
+        // migrated, so a request after a restored permission retries.
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) === $table
+            && $wpdb->get_var($wpdb->prepare('SHOW COLUMNS FROM %i LIKE %s', $table, $wpdb->esc_like('by_code_author'))) === 'by_code_author') {
             update_option(self::DB_VERSION_OPTION, self::DB_VERSION, true);
         }
     }
@@ -78,11 +80,12 @@ class SnapshotStore
      * @param array<array-key, mixed> $before
      * @param array<array-key, mixed> $after
      * @param array<array-key, mixed>|null $payload
+     * @param bool $byCodeAuthor Whether the user saving it may change code (RequiresCodeCapability), never taken from the request body.
      * @return array{id: int, resource: string, createdAt: string}
      * @throws SnapshotTooLargeException
      * @throws \RuntimeException When the database refuses the row.
      */
-    public function add(string $kind, array $before, array $after, ?array $payload): array
+    public function add(string $kind, array $before, array $after, ?array $payload, bool $byCodeAuthor): array
     {
         $encoded = [
             'before'  => (string) wp_json_encode($before),
@@ -108,6 +111,7 @@ class SnapshotStore
             'before_state' => $encoded['before'],
             'after_state'  => $encoded['after'],
             'payload'      => $encoded['payload'],
+            'by_code_author' => $byCodeAuthor ? 1 : 0,
         ]);
         if ($inserted === false) {
             throw new SnapshotStoreException('The snapshot could not be stored'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
@@ -145,7 +149,7 @@ class SnapshotStore
         return $summaries;
     }
 
-    /** @return array{id: int, resource: string, createdAt: string, before: array<array-key, mixed>, after: array<array-key, mixed>, payload: array<array-key, mixed>|null}|null */
+    /** @return array{id: int, resource: string, createdAt: string, before: array<array-key, mixed>, after: array<array-key, mixed>, payload: array<array-key, mixed>|null, byCodeAuthor: bool}|null `byCodeAuthor` is false for a row saved before the column. */
     public function find(int $id): ?array
     {
         $this->migrate();
@@ -168,6 +172,7 @@ class SnapshotStore
             'before'    => $this->decode($row['before_state'] ?? null) ?? [],
             'after'     => $this->decode($row['after_state'] ?? null) ?? [],
             'payload'   => $this->decode($row['payload'] ?? null),
+            'byCodeAuthor' => Narrow::int($row['by_code_author'] ?? 0) === 1,
         ];
     }
 

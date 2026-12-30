@@ -106,6 +106,15 @@ export default class Push extends PushCommand {
 
   private async pushOption(option: LocalOption, task?: {output: string}): Promise<void> {
     if (this.dryRun) {
+      // Not in the preview: the site refused to hand it out, and will refuse the push too.
+      if (this.previewStates && !this.previewStates.local.has(option.name)) {
+        try {
+          await this.currentOption(option)
+        } catch (error) {
+          this.reportTaskFailure(`Failed to push ${option.name}: ${errorMessage(error)}`, error, task)
+        }
+      }
+
       // The preview already printed `unchanged` for this option: one line per option, not two.
       const unchanged = this.previewChanges.some((change) => change.id === option.name && change.status === 'unchanged')
       if (task && !unchanged) task.output = `[dry-run] Would push: ${option.name}`

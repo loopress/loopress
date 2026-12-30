@@ -45,6 +45,12 @@ class OptionsService
         '/credential/i',
     ];
 
+    // Field names, at any depth of a value, that hold a credential with no recognizable format (a
+    // PayPal password, a webhook secret). A short exact list, unlike DENY_READ_PATTERNS: `password`
+    // or `token` alone would refuse harmless settings. A prefix (`test_`, `stripe-`) and a mode
+    // suffix (`_sandbox`) count too.
+    private const string CREDENTIAL_FIELD = '/(?:^|[_-])(?:client[_-]secret|webhook[_-]secret|secret[_-]key|private[_-]key|api[_-]password|api[_-]signature)(?:[_-](?:test|sandbox|live|production))?$/i';
+
     // The id of the Additional CSS post, held in theme_mods_<theme>. An id only means something on
     // its own site: elsewhere it can be a page, which WordPress would print as CSS and overwrite
     // on the next save of Additional CSS.
@@ -140,6 +146,9 @@ class OptionsService
         if ($expectedRevision !== null) {
             $this->assertRevisionMatches($name, $expectedRevision);
         }
+
+        // Before the write: getOption() below would refuse this value once it is already stored.
+        $this->assertValueReadable($name, $value);
 
         // update_option() returns false both on a genuine failure and when the new value equals
         // the old one (a no-op, not an error): re-reading afterwards is the only way to report
@@ -263,15 +272,17 @@ class OptionsService
         }
 
         if (!(bool) apply_filters('loopress_option_readable', !$denied, $name)) {
-            throw new ProtectedOptionException(esc_html(
+            // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+            throw new ProtectedOptionException(
                 "\"{$name}\" looks like a stored secret and is not readable through the option resource. " .
                 'Allow it explicitly with the loopress_option_readable filter if that is wrong.',
-            ));
+            );
+            // phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped
         }
     }
 
-    // Refuses a value holding a well-known credential format (see CredentialPatterns), scalar or
-    // nested in an array or object. The message names the format and the path inside the value,
+    // Refuses a value holding a well-known credential format (see CredentialPatterns), or a filled
+    // CREDENTIAL_FIELD, scalar or nested in an array or object. The message names the format and the path inside the value,
     // never the value itself. The same loopress_option_readable filter overrides it.
     private function assertValueReadable(string $name, mixed $value): void
     {
@@ -280,15 +291,18 @@ class OptionsService
         if ($found !== null && !(bool) apply_filters('loopress_option_readable', false, $name)) {
             [$rule, $path] = $found;
             $where = $path === '' ? 'its value' : "its value at \"{$path}\"";
-            throw new ProtectedOptionException(esc_html(
+            $rule  = $rule === '' ? 'a credential field name' : $rule;
+            // phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+            throw new ProtectedOptionException(
                 "\"{$name}\" holds what looks like a credential ({$rule}) in {$where} and is not readable through the option resource. " .
                 'Allow it explicitly with the loopress_option_readable filter if that is wrong.',
-            ));
+            );
+            // phpcs:enable WordPress.Security.EscapeOutput.ExceptionNotEscaped
         }
     }
 
-    // Returns [rule id, path] ("" for the root, "a.b.0" nested) of the first string matching a
-    // credential format, or null. Depth-capped so a self-referencing object cannot loop.
+    // Returns [rule id ("" for a CREDENTIAL_FIELD), path ("" for the root, "a.b.0" nested)] of the
+    // first string matching a credential format or held by a credential field, or null. Depth-capped so a self-referencing object cannot loop.
     /** @return array{string, string}|null */
     private function findCredential(mixed $value, string $path, int $depth): ?array
     {
@@ -308,7 +322,11 @@ class OptionsService
 
         $children = is_array($value) ? $value : get_object_vars($value);
         foreach ($children as $key => $child) {
-            $found = $this->findCredential($child, $path === '' ? (string) $key : "{$path}.{$key}", $depth + 1);
+            $childPath = $path === '' ? (string) $key : "{$path}.{$key}";
+            $found     = $this->findCredential($child, $childPath, $depth + 1);
+            if ($found === null && is_string($child) && $child !== '' && preg_match(self::CREDENTIAL_FIELD, (string) $key) === 1) {
+                $found = ['', $childPath];
+            }
             if ($found !== null) {
                 return $found;
             }

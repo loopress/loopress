@@ -105,7 +105,7 @@ The files are written to the path resolved from `rootDir` in `loopress.json` (de
 
 `lps diff` compares `composer.json` and `composer.lock` without the PHP platform pin (`config.platform.php`, `platform-overrides`), the Composer version and the packages' `time` and `published-time`: they are set per site, so two sites on different PHP patch versions are not reported as drift.
 
-## Typical workflow
+### Typical workflow
 
 ```bash
 # 1. Add a dependency locally
@@ -118,6 +118,6 @@ lps composer push
 lps composer pull
 ```
 
-## Relation to the WordPress plugin
+### Relation to the WordPress plugin
 
 The `lps composer push` command uses the same REST endpoint (`/wp-json/loopress/v1/composer/sync`) as Loopress Full's [Admin UI](/composer/admin-ui/) panel. Both tools write to `wp-content/loopress/`. You can use either depending on your workflow: the admin panel for interactive installs, the CLI for scripted or CI deployments.

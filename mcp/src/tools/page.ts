@@ -51,9 +51,13 @@ export function registerPageTools(server: McpServer): void {
           confirmation: confirmationFlag,
           env: envFlag,
           ...(slugExample === undefined
-            ? {}
+            ? {
+                // Never a Site Editor edit: its database copy wins over the child theme's file.
+                overwrite: overwriteFlag.describe(
+                  'Push even over files of the child theme added, edited or deleted on the server since the last push, which the push otherwise refuses, naming them. The rollback snapshot keeps the added and edited ones',
+                ),
+              }
             : {
-                // Pages only: template pushes never overwrite Site Editor edits (their database copy wins).
                 overwrite: overwriteFlag.describe(
                   `${overwriteFlag.description}. Also takes over a page with the same slug that Loopress did not create, which the push otherwise refuses`,
                 ),

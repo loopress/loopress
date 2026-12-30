@@ -387,7 +387,7 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
             }
 
             JSON, $this->child('theme.json'));
-        $this->assertSame(<<<'JSON'
+        $this->assertSame(sprintf(<<<'JSON'
             {
                 "templates": {
                     "single": [],
@@ -398,18 +398,32 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
                         ]
                     }
                 },
-                "parts": {}
+                "parts": {},
+                "files": {
+                    "style.css": "%s",
+                    "templates/bare.html": "%s",
+                    "templates/single.html": "%s",
+                    "theme.json": "%s"
+                }
             }
 
-            JSON, $this->child(ChildThemeController::MANIFEST));
+            JSON, ...array_map(fn(string $file): string => hash('sha256', $this->child($file)), ['style.css', 'templates/bare.html', 'templates/single.html', 'theme.json'])), $this->child(ChildThemeController::MANIFEST));
 
         $this->put([], [['slug' => 'header', 'html' => 'h', 'area' => 'header']]);
 
-        $this->assertSame(
-            ['templates' => [], 'parts' => ['header' => ['area' => 'header']]],
-            json_decode($this->child(ChildThemeController::MANIFEST), true),
-        );
+        $manifest = json_decode($this->child(ChildThemeController::MANIFEST), true);
+        $this->assertSame([], self::at($manifest, 'templates'));
+        $this->assertSame(['header' => ['area' => 'header']], self::at($manifest, 'parts'));
         $this->assertStringContainsString('"templates": {}', $this->child(ChildThemeController::MANIFEST));
+    }
+
+    public function test_reports_the_bytes_one_put_takes(): void
+    {
+        /** @var array{maxFileBytes: int, maxTotalBytes: int} $data */
+        $data = $this->controller()->get_child_theme()->get_data();
+
+        $this->assertSame(8 * 1024 * 1024, $data['maxTotalBytes']);
+        $this->assertSame(\Loopress\Shared\AbstractFilesDirectory::MAX_FILE_BYTES, $data['maxFileBytes']);
     }
 
     public function test_reports_the_hash_of_every_asset(): void
@@ -503,5 +517,252 @@ class ChildThemeControllerTest extends BrainMonkeyTestCase
         ];
 
         $this->assertSame(['templates/single'], self::at($this->controller()->get_child_theme()->get_data(), 'customized'));
+    }
+
+    private function dumpInChild(string $file, string $content): void
+    {
+        (new Filesystem())->dumpFile("{$this->root}/twentytwentyfive-loopress/{$file}", $content);
+    }
+
+    /** @return array<string, string> status by path, as reported */
+    private function outsideChanges(): array
+    {
+        $statuses = [];
+        foreach (self::arrayAt($this->controller()->get_child_theme()->get_data(), 'outsideChanges') as $change) {
+            $statuses[self::stringAt($change, 'path')] = self::stringAt($change, 'status');
+        }
+
+        return $statuses;
+    }
+
+    /** @return array<array-key, mixed> the `files` a push reads before it writes */
+    private function readHashes(): array
+    {
+        return (array) self::at($this->controller()->get_child_theme()->get_data(), 'files');
+    }
+
+    public function test_reports_every_file_changed_on_the_server_since_the_last_push(): void
+    {
+        $response = $this->put([['slug' => 'single', 'html' => 'a'], ['slug' => 'page', 'html' => 'b']], [], ['style' => '.a{}']);
+        $this->assertSame([], self::at($response->get_data(), 'outsideChanges'));
+        $this->assertTrue(self::at($response->get_data(), 'recorded'));
+        $this->assertSame([], self::at($response->get_data(), 'warnings'));
+
+        $this->dumpInChild('functions.php', '<?php');
+        $this->dumpInChild('inc/.hidden.php', '<?php');
+        $this->dumpInChild('templates/single.html', 'edited');
+        // An FTP upload that keeps an old date: only the content tells.
+        touch("{$this->root}/twentytwentyfive-loopress/templates/single.html", 1000);
+        (new Filesystem())->remove("{$this->root}/twentytwentyfive-loopress/templates/page.html");
+
+        $this->assertSame([
+            'functions.php'         => 'added',
+            'inc/.hidden.php'       => 'added',
+            'templates/single.html' => 'edited',
+            'templates/page.html'   => 'deleted',
+        ], $this->outsideChanges());
+        $this->assertSame(hash('sha256', '<?php'), $this->readHashes()['inc/.hidden.php'] ?? null);
+    }
+
+    public function test_a_child_written_before_hashes_were_recorded_reports_only_what_loopress_cannot_have_written(): void
+    {
+        $this->put(
+            [['slug' => 'single', 'html' => 'a']],
+            [['slug' => 'header', 'html' => 'h']],
+            ['blocks' => [['name' => 'core/button', 'css' => '.a{}']], 'assets' => [['path' => 'assets/a.png', 'content' => base64_encode('a')]]],
+        );
+        $manifest = json_decode($this->child(ChildThemeController::MANIFEST), true);
+        $this->assertIsArray($manifest);
+        unset($manifest['files']);
+        $this->dumpInChild(ChildThemeController::MANIFEST, (string) json_encode($manifest));
+
+        $this->assertSame([], $this->outsideChanges());
+        $this->assertFalse(self::at($this->controller()->get_child_theme()->get_data(), 'recorded'));
+
+        foreach (['functions.php', 'assets/a.php', 'blocks/core/button.php', 'templates/hand-made.html'] as $file) {
+            $this->dumpInChild($file, 'x');
+        }
+        $this->assertSame(
+            ['assets/a.php' => 'added', 'blocks/core/button.php' => 'added', 'functions.php' => 'added', 'templates/hand-made.html' => 'added'],
+            $this->outsideChanges(),
+        );
+
+        (new Filesystem())->remove("{$this->root}/twentytwentyfive-loopress/" . ChildThemeController::MANIFEST);
+        $this->assertArrayHasKey('style.css', $this->outsideChanges(), 'no manifest: a folder Loopress did not write');
+    }
+
+    public function test_refuses_to_replace_files_that_changed_since_the_push_read_them(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        $expected = $this->readHashes();
+        $this->dumpInChild('functions.php', '<?php // added meanwhile');
+        $this->dumpInChild('templates/single.html', 'edited meanwhile');
+
+        $response = $this->put([['slug' => 'single', 'html' => 'b']], [], ['expectedFiles' => $expected]);
+
+        $this->assertSame(409, $response->status);
+        $this->assertStringContainsString('functions.php, templates/single.html', self::stringAt($response->get_data(), 'error'));
+        $this->assertSame('<?php // added meanwhile', $this->child('functions.php'));
+        $this->assertSame('edited meanwhile', $this->child('templates/single.html'));
+        $this->assertEmpty(glob("{$this->root}/.*-staging"));
+
+        $this->assertSame(200, $this->put([['slug' => 'single', 'html' => 'b']], [], ['expectedFiles' => $this->readHashes()])->status);
+        $this->assertFileDoesNotExist("{$this->root}/twentytwentyfive-loopress/functions.php");
+    }
+
+    // The CLI read the files, then someone uploads one while the plugin already builds the new child.
+    public function test_checks_the_files_again_right_before_the_swap(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        $expected = $this->readHashes();
+        $upload   = new class("{$this->root}/twentytwentyfive-loopress/functions.php") extends Filesystem {
+            public function __construct(private readonly string $uploaded) {}
+
+            public function dumpFile(string $filename, $content): void
+            {
+                parent::dumpFile($filename, $content);
+                file_put_contents($this->uploaded, 'uploaded');
+            }
+        };
+
+        $response = (new ChildThemeController($this->root, $upload))->put_child_theme(
+            RestRequest::with(['templates' => [['slug' => 'single', 'html' => 'b']], 'parts' => [], 'expectedFiles' => $expected]),
+        );
+
+        $this->assertSame(409, $response->status);
+        $this->assertSame('uploaded', $this->child('functions.php'));
+        $this->assertSame('a', $this->child('templates/single.html'));
+    }
+
+    public function test_an_old_folder_that_cannot_be_deleted_is_a_warning_and_the_next_push_removes_it(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'v1']]);
+        $stuck = new class() extends Filesystem {
+            /** @param string|iterable<mixed> $files */
+            public function remove(string|iterable $files): void
+            {
+                if (is_string($files) && str_contains($files, '-old') && is_dir($files)) {
+                    throw new \Symfony\Component\Filesystem\Exception\IOException('Permission denied');
+                }
+                parent::remove($files);
+            }
+        };
+        $push = fn(string $html): \WP_REST_Response => (new ChildThemeController($this->root, $stuck))
+            ->put_child_theme(RestRequest::with(['templates' => [['slug' => 'single', 'html' => $html]], 'parts' => []]));
+
+        $response = $push('v2');
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame('v2', $this->child('templates/single.html'));
+        $this->assertStringContainsString('Permission denied. It stays in the themes folder as .twentytwentyfive-loopress-old', self::stringAt($response->get_data(), 'warnings', 0));
+
+        // Still stuck: it does not block the next push either.
+        $this->assertSame(200, $push('v3')->status);
+        $this->assertSame('v3', $this->child('templates/single.html'));
+        $this->assertCount(2, (array) glob("{$this->root}/.*-old*"));
+
+        $this->assertSame([], self::at($this->put([['slug' => 'single', 'html' => 'v4']])->get_data(), 'warnings'));
+        $this->assertEmpty(glob("{$this->root}/.*-old*"));
+    }
+
+    public function test_refuses_to_replace_a_file_it_cannot_read(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        chmod("{$this->root}/twentytwentyfive-loopress/templates/single.html", 0);
+        if (is_readable("{$this->root}/twentytwentyfive-loopress/templates/single.html")) {
+            $this->markTestSkipped('This user reads any file.');
+        }
+
+        // The same marker on both sides says nothing of the content.
+        $response = $this->put([['slug' => 'single', 'html' => '']], [], ['expectedFiles' => $this->readHashes()]);
+
+        $this->assertSame(409, $response->status);
+        chmod("{$this->root}/twentytwentyfive-loopress/templates/single.html", 0o644);
+        $this->assertSame('a', $this->child('templates/single.html'));
+    }
+
+    public function test_keeps_a_folder_that_only_shares_the_prefix_of_the_old_one(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        foreach (['-old-backup', '-older', '-old-0a1b2c3d'] as $suffix) {
+            mkdir("{$this->root}/.twentytwentyfive-loopress{$suffix}");
+        }
+
+        $this->put([['slug' => 'single', 'html' => 'b']]);
+
+        $this->assertDirectoryExists("{$this->root}/.twentytwentyfive-loopress-old-backup");
+        $this->assertDirectoryExists("{$this->root}/.twentytwentyfive-loopress-older");
+        $this->assertDirectoryDoesNotExist("{$this->root}/.twentytwentyfive-loopress-old-0a1b2c3d");
+    }
+
+    public function test_does_not_give_a_file_whose_name_a_rollback_could_not_write_back(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        $this->dumpInChild('notes\\draft.txt', 'by hand');
+
+        $this->assertSame([], self::arrayAt($this->controller()->get_child_theme_files()->get_data(), 'files'));
+    }
+
+    public function test_gives_the_changed_files_and_a_rollback_puts_them_back_without_owning_them(): void
+    {
+        $this->put([['slug' => 'single', 'html' => 'a']]);
+        $this->dumpInChild('inc/a.php', "<?php\n\xff");
+        $this->dumpInChild('templates/single.html', 'edited');
+        symlink("{$this->root}/twentytwentyfive", "{$this->root}/twentytwentyfive-loopress/link");
+
+        $files = self::arrayAt($this->controller()->get_child_theme_files()->get_data(), 'files');
+        // A link has no content to give: the push refuses to replace what is missing here.
+        $this->assertSame([
+            ['path' => 'inc/a.php', 'content' => base64_encode("<?php\n\xff")],
+            ['path' => 'templates/single.html', 'content' => base64_encode('edited')],
+        ], $files);
+
+        $this->put([['slug' => 'single', 'html' => 'b']]);
+        $this->assertSame([], $this->outsideChanges());
+
+        $this->assertSame(200, $this->put([['slug' => 'single', 'html' => 'edited']], [], ['restoredFiles' => $files])->status);
+        $this->assertSame("<?php\n\xff", $this->child('inc/a.php'));
+        $this->assertSame('edited', $this->child('templates/single.html'));
+        $this->assertSame(['inc/a.php' => 'added', 'templates/single.html' => 'edited'], $this->outsideChanges());
+
+        $response = $this->put([], [], ['restoredFiles' => [['path' => 'a.php', 'content' => '!!']]]);
+        $this->assertSame(400, $response->status);
+    }
+
+    public function test_leaves_out_a_changed_file_over_the_limits(): void
+    {
+        $this->put([]);
+        $this->dumpInChild('a.php', '1234');
+        $this->dumpInChild('b.php', '12345');
+        $this->dumpInChild('c.php', '123');
+        $this->dumpInChild('d.php', '1');
+        Functions\when('apply_filters')->alias(static fn(string $hook, mixed $value): mixed => ['loopress_max_file_bytes' => 4, 'loopress_max_files_total_bytes' => 6][$hook] ?? $value);
+
+        $files = self::arrayAt($this->controller()->get_child_theme_files()->get_data(), 'files');
+
+        $this->assertSame(['a.php', 'd.php'], array_column($files, 'path'));
+    }
+
+    #[DataProvider('themesWithoutAChild')]
+    public function test_the_changed_files_are_refused_like_the_child_theme(bool $blockTheme, string $stylesheet, string $error): void
+    {
+        $this->blockTheme = $blockTheme;
+        $this->stylesheet = $stylesheet;
+
+        $response = $this->controller()->get_child_theme_files();
+
+        $this->assertSame(409, $response->status);
+        $this->assertStringContainsString($error, self::stringAt($response->get_data(), 'error'));
+    }
+
+    public function test_a_restored_path_stays_inside_the_child(): void
+    {
+        $pattern = '#' . ChildThemeController::FILE_PATH_PATTERN . '#u';
+        foreach (['functions.php', 'inc/a.php', '.htaccess', 'a b/..c.php', 'loopress-manifest.json.bak'] as $path) {
+            $this->assertSame(1, preg_match($pattern, $path), $path);
+        }
+        foreach (['', '/etc/passwd', '../x.php', 'a/../x.php', 'a/..', '.', './a', 'a//b', 'a/', 'a\\b.php', "a.php\n", "a\0.php", ChildThemeController::MANIFEST] as $path) {
+            $this->assertSame(0, preg_match($pattern, $path), $path);
+        }
     }
 }

@@ -23,10 +23,13 @@ final readonly class PagesModule implements Module
         private PagesController $pagesController,
         private PageFilters $pageFilters,
         private ChildThemeStyles $childThemeStyles,
+        private ChildThemeSkip $childThemeSkip,
     ) {}
 
     public function boot(): void
     {
+        $this->childThemeSkip->register();
+
         // Push log entries reported by this feature's `lps` command (the shared Pushes module
         // reads them through this filter, never referenced from here by class).
         add_filter('loopress_push_resources', static fn(array $resources): array => $resources + [

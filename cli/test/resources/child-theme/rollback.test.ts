@@ -39,6 +39,15 @@ describe('cssBeforePush', () => {
     expect(cssBeforePush(stateOf(older), true, previous)).toEqual(older)
   })
 
+  it('refuses a bundle whose assets are not the ones of the site, once some CSS is left out', () => {
+    const bundle = {assets: [{content: 'QQ==', path: 'assets/a.woff2'}], blocks: [], style: 'a{}'}
+    const before = (font: string) =>
+      cssBeforePush(new Map(), true, snapshotOf({}, {afterCss: bundle}), {assets: {'assets/a.woff2': font}, outside: new Set(['style.css'])})
+
+    expect(before(sha256('B'))).toBeUndefined()
+    expect(before(sha256('A'))).toEqual({...bundle, style: ''})
+  })
+
   it('is unknown when no bundle matches every hash, or none is kept', () => {
     const previous = snapshotOf({}, {afterCss: sent, beforeCss: 'broken'})
     // One file of the bundle, not all of them.
@@ -88,6 +97,7 @@ describe('restoreChildTheme', () => {
           style: 'old{}',
           templates: [{html: '<p>i</p>', slug: 'index'}],
         },
+        {retry: {limit: 0}},
       ],
     ])
     expect(warn).not.toHaveBeenCalled()
@@ -98,7 +108,7 @@ describe('restoreChildTheme', () => {
     const warn = vi.fn()
     await restoreChildTheme({ids: [], snapshot: snapshotOf({}, {afterCss: css('new{}')}), warn, wp} as never)
 
-    expect(wp.put).toHaveBeenCalledWith(CHILD_THEME_ENDPOINT, {assets: [], blocks: [], parts: [], style: 'new{}', templates: []})
+    expect(wp.put).toHaveBeenCalledWith(CHILD_THEME_ENDPOINT, {assets: [], blocks: [], parts: [], style: 'new{}', templates: []}, {retry: {limit: 0}})
     expect(warn).toHaveBeenCalledWith(
       'The theme CSS is not restored: this snapshot has no copy of the CSS the site had before that push (the first CSS push from this machine, ' +
         'or CSS pushed from somewhere else since). It keeps the CSS that push sent.',

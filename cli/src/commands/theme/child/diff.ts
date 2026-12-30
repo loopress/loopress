@@ -3,7 +3,7 @@ import {getResourceStateProvider} from '../../../core/resource-state.js'
 
 export default class Diff extends DiffCommand {
   static override description =
-    'Compare local templates and parts with WordPress'
+    'Compare local templates and parts with WordPress, and list the child theme files changed on the server'
 
   static override enableJsonFlag = true
   static override examples = ['$ lps theme child diff', '$ lps theme child diff --env staging', '$ lps theme child diff --env staging --against production']
@@ -12,9 +12,7 @@ export default class Diff extends DiffCommand {
   async run(): Promise<DiffJson> {
     const {flags} = await this.parse(Diff)
     const sides = this.resolveSides(flags.against)
-    return this.report(
-      ['template', 'part'].map((resource) => this.providerTarget(getResourceStateProvider(resource), sides)),
-      sides,
-    )
+    const targets = ['template', 'part'].map((resource) => this.providerTarget(getResourceStateProvider(resource), sides))
+    return this.report([...targets, this.childThemeFilesTarget(sides)], sides)
   }
 }

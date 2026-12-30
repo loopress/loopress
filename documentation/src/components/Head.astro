@@ -13,6 +13,11 @@ const ogAlt = "Loopress: version control for WordPress configuration and code";
 const path = Astro.url.pathname;
 const isThinBlogListing = /^\/blog\/((tags|authors)\/|\d+\/?$)/.test(path);
 const isBlogIndex = path === "/blog/" || path === "/blog";
+// Every other page also has a Markdown version, built by pages/[...slug].md.ts.
+const markdownUrl =
+	!isThinBlogListing && Astro.locals.starlightRoute.entry.id !== "404"
+		? new URL(`${path.replace(/\/$/, "")}.md`, Astro.site ?? Astro.url).href
+		: undefined;
 
 // JSON-LD. starlight-blog already emits BlogPosting + BreadcrumbList on posts: they get the
 // publisher and dateModified it leaves out. Every other docs and cookbook page gets a TechArticle
@@ -100,6 +105,7 @@ if (isBlogIndex) {
 ---
 
 <Default {...Astro.props} />
+{markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
 <meta property="og:image" content={ogImage} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />

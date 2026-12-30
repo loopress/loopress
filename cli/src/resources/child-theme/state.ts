@@ -5,7 +5,7 @@ import type {ResourceStateProvider} from '../../ports/resource-state-provider.js
 import {formatPageProblems, readLocalHtmlFiles} from '../../adapters/files/html-files.js'
 import {isRecord} from '../../utils/narrow.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme, parsePartFile, parseTemplateFile, type Part, type Template, TEMPLATE_SLUG_RULE} from './format.js'
-
+import {isTemplateFile} from './outside-changes.js'
 
 // Both live in the Loopress child theme (ChildThemeController), one GET answers for both. A
 // template or part edited in the Site Editor gets `siteEditor: 'customized'` on the remote side
@@ -29,7 +29,8 @@ async function childThemeState(wp: WpClient, kind: 'parts' | 'templates'): Promi
 }
 
 // The whole child theme, as `lps theme child push` writes it in one mirroring PUT: ids are
-// `templates/<slug>`, `parts/<slug>` and `css/<file>` (`css/style.css`, `css/blocks/core/button.css`).
+// `templates/<slug>`, `parts/<slug>`, `css/<file>` (`css/style.css`, `css/blocks/core/button.css`) and
+// `files/<path>` for a file changed by hand on the server.
 // The site only reports each CSS file's sha256, so that is the compared value: the CSS itself is
 // kept in the push's snapshot payload (commands/theme/child/push.ts). Not in
 // RESOURCE_STATE_PROVIDERS: `lps diff` already compares templates and parts on their own, and
@@ -41,6 +42,12 @@ export function childThemeSnapshotState(child: ChildTheme): ResourceState {
   }
 
   for (const [file, hash] of Object.entries(child.css ?? {})) state.set(`css/${file}`, hash)
+  // What Loopress did not write (`files/functions.php`) or no longer recognizes. Templates, parts and
+  // block stylesheets are above. Own keys only: a file can be named `constructor`.
+  for (const {path, status} of child.outsideChanges ?? []) {
+    if (status !== 'deleted' && !isTemplateFile(path) && (path === 'style.css' || !Object.hasOwn(child.css ?? {}, path))) state.set(`files/${path}`, child.files?.[path])
+  }
+
   // The child of the active theme: another parent activated since the push shows as drift, and
   // the rollback refuses to write one theme's snapshot into another's child.
   state.set('stylesheet', child.stylesheet)

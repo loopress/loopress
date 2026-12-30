@@ -1,16 +1,16 @@
 ---
 title: Pages
-description: Version-control hand-written HTML pages and push them to WordPress.
+description: WordPress pages in Git, as HTML files in pages/ pushed with lps page. A page managed by Loopress can no longer be edited in wp-admin.
 edition: full
 ---
 
-A page is a plain `.html` file in your project's `pages/` directory. `lps page push` turns each file into a WordPress page (`post_type=page`) whose slug is the file name: `pages/legal-notice.html` becomes `/legal-notice/` on a site using pretty permalinks, or a `?page_id=` URL on Plain permalinks. Either way, use the URL `lps page list` reports rather than assuming the pretty form. The page is rendered inside your active theme, header and footer included, classic and block themes alike.
+A page is a plain `.html` file in your project's `pages/` directory. The `page` command group manages them: `lps page push` turns each file into a WordPress page (`post_type=page`) whose slug is the file name: `pages/legal-notice.html` becomes `/legal-notice/` on a site using pretty permalinks, or a `?page_id=` URL on Plain permalinks. Either way, use the URL `lps page list` reports rather than assuming the pretty form. The page is rendered inside your active theme, header and footer included, classic and block themes alike.
 
 `pages/home.html` is the exception: it becomes the site's **front page**, served at `/`. Once its `status` is `publish`, pushing it sets **Settings > Reading** to "A static page" with this page as the homepage, replacing whatever the site showed there before (its latest posts, or another page), and the push says so. A `draft` `home.html` is pushed like any other page but never becomes the front page, so visitors never land on an unpublished home. Switching it back to `draft` while it's the front page reverts the site to showing its latest posts.
 
 The file is the only source of truth. A page pushed by Loopress can no longer be edited in wp-admin, so what's in Git is always what's on the site.
 
-Not sure a page is the right resource? See [Which one to use](/which-one/). Templates, parts and theme CSS now live on the [Themes](/themes/) page.
+Not sure a page is the right resource? See [Which one to use](/which-one/). For templates, parts and theme CSS, see [Themes](/themes/).
 
 ## Quick example
 
@@ -78,7 +78,7 @@ The HTML is stored in a hidden post meta, never in the page's regular content (`
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. Pages have no `pull`: the files in Git are the source of truth. Pages are also part of [`lps push`, `lps diff`, and `lps dev`](/workflow/) (a saved file is pushed to your local environment right away).
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies. Pages have no `pull`: the files in Git are the source of truth. Pages are also part of [`lps push`, `lps diff`, and `lps dev`](/workflow/) (a saved file is pushed to your local environment right away).
 
 | Command | What it does |
 |---------|--------------|

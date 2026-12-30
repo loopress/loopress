@@ -48,9 +48,25 @@ class CapabilitiesControllerTest extends BrainMonkeyTestCase
             'multisite'       => false,
             'runtime'         => ['wordpress' => '6.8.3', 'php' => PHP_VERSION],
             'integrations'    => ['acf' => true, 'acfVersion' => '6.4.2', 'form' => false],
-            'theme'           => ['active' => 'twentytwentyfive', 'template' => 'twentytwentyfive', 'isBlock' => true],
+            'theme'           => ['active' => 'twentytwentyfive', 'template' => 'twentytwentyfive', 'isBlock' => true, 'parentMissing' => false],
             'resources'       => ['acf', 'content', 'form', 'menu', 'options', 'post-types', 'themes'],
         ], $response->get_data());
+    }
+
+    public function test_reports_a_child_theme_whose_parent_is_not_on_the_server(): void
+    {
+        Functions\when('get_stylesheet')->justReturn('acme-child');
+        $parentMissing = function (string $directory): mixed {
+            Functions\when('get_template_directory')->justReturn($directory);
+            $data = $this->controller(false, false)->get_capabilities()->get_data();
+            $this->assertIsArray($data);
+            $this->assertIsArray($data['theme']);
+
+            return $data['theme']['parentMissing'];
+        };
+
+        $this->assertTrue($parentMissing(__DIR__ . '/missing-theme'));
+        $this->assertFalse($parentMissing(__DIR__));
     }
 
     public function test_an_acf_too_old_is_inactive_with_its_version(): void

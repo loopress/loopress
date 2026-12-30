@@ -31,7 +31,7 @@ describe('theme child push, against a site that keeps its child theme', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'lps-child-push-'))
-    site = {active: true, assets: {}, css: {}, customized: [], exists: true, generatedCurrent: true, parent: 'bakery', parts: [], stylesheet: 'bakery-loopress', templates: []}
+    site = {active: true, assets: {}, css: {}, customized: [], exists: true, files: {}, generatedCurrent: true, outsideChanges: [], parent: 'bakery', parts: [], recorded: true, stylesheet: 'bakery-loopress', templates: []}
     writes = []
     reads = 0
   })
@@ -202,14 +202,14 @@ describe('theme child push, against a site that keeps its child theme', () => {
       expect(writes[0]?.templates.map(({slug}) => slug)).toEqual(['index', 'archive-games'])
     })
 
-    it('need one more read of the site, which a project without any does not make', async () => {
+    it('are told from the one read of the site every push makes', async () => {
       await make().cmd.run()
       expect(reads).toBe(1)
 
       activateExclusions({config: {environments: {staging: {exclude: ['theme/parts/none.html']}}, rootDir: dir}, cwd: dir, envName: 'staging', honors: true})
       reads = 0
       await make().cmd.run()
-      expect(reads).toBe(2)
+      expect(reads).toBe(1)
     })
   })
 
@@ -234,13 +234,12 @@ describe('theme child push, against a site that keeps its child theme', () => {
       expect((await readSnapshot(dir, CHILD_THEME_RESOURCE, 'staging')).payload).toHaveProperty('beforeCss')
     })
 
-    it('is left out, with a warning, when the site cannot be read, and the push goes on', async () => {
-      const {cmd, warnings} = make({wpClient: {...wpClient, async get() { throw new Error('down'); }}})
+    it.each([false, true])('cannot be saved when the site cannot be read, so the push writes nothing (--overwrite: %s)', async (overwrite) => {
+      const {cmd} = make({overwrite, wpClient: {...wpClient, async get() { throw new Error('down'); }}})
 
-      await cmd.run()
+      await expect(cmd.run()).rejects.toThrow('The site would refuse this push: down')
 
-      expect(writes).toHaveLength(1)
-      expect(warnings()).toEqual(['Could not read the child theme for a rollback snapshot: down'])
+      expect(writes).toEqual([])
       await expect(readSnapshot(dir, CHILD_THEME_RESOURCE, 'staging')).rejects.toThrow()
     })
 

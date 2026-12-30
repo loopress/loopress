@@ -80,6 +80,8 @@ From now on the loop is the one from [Getting Started](/getting-started/#3b-your
 
 To put your version back, push it. A push stops before overwriting something changed on the site since your last pull or push, and names it, so you see what you are about to replace. The check compares against what this working copy last saw. A fresh clone or a CI runner has no such record: it reads the latest snapshot kept on the site, then the site's push log, and refuses to push when it cannot check. See [Rollback](/rollback/) and [Concepts](/concepts/). Review the list, then run `lps push --overwrite`. Most pushes can also be [rolled back](/rollback/).
 
+The Loopress child theme is checked against what the last push wrote, from any machine: a file added, edited or deleted in its folder on the server stops the push, which names it. See [Templates and parts](/themes/#templates-and-parts).
+
 A push is additive: it creates and updates, and it does not delete by default. Something the client created in wp-admin, a menu or an ACF field group for example, stays on the site after your push. To remove it, delete it in wp-admin, or pull it into your files first and remove it explicitly. See [push never deletes by default](/concepts/#push-never-deletes-by-default).
 
 ### The first push refuses the plugins you ticked
@@ -97,7 +99,7 @@ Keep page-builder plugins out of `loopress.json` and leave their pages to wp-adm
 
 ## WooCommerce
 
-On a shop, Loopress reaches the `woocommerce_*` options (store address, currency, checkout and account settings), tracked by name: run `lps option list --plugin woocommerce --json | jq -j '.[].name + "\u0000"' | xargs -0 -r lps option add` (drop state options such as `*_db_version` first, see [Options](/options/#track-a-plugins-settings)), commit the new files in `options/`, then `lps pull` (it refuses to run over uncommitted files), see [Options](/options/). Tax rates, shipping zones and part of the payment gateway setup live in WooCommerce's own database tables, which no resource covers: configure them in wp-admin, they are not in the repository.
+On a shop, Loopress reaches the `woocommerce_*` options (store address, currency, checkout and account settings), tracked by name. Add them with the [filtered command](/options/#track-a-plugins-settings), review the new files in `options/` and delete those of state and [payment options](/options/#payment-options), commit the others, then `lps pull` (it refuses to run over uncommitted files). Tax rates, shipping zones and part of the payment gateway setup live in WooCommerce's own database tables, which no resource covers: configure them in wp-admin, they are not in the repository.
 
 ## Next steps
 

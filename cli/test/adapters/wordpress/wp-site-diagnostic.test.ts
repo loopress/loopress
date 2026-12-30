@@ -65,6 +65,20 @@ describe('diagnoseWpSite', () => {
     expect(got.get).toHaveBeenLastCalledWith('https://example.com/?rest_route=/', expect.anything())
   })
 
+  it('reports a 500 as a PHP fatal error, with the child theme rollback as a way out', async () => {
+    vi.mocked(got.get).mockReturnValueOnce({
+      async json() {
+        throw Object.assign(new Error('Request failed with status code 500'), {response: {body: '<html>critical error</html>', statusCode: 500}})
+      },
+    } as never)
+
+    const result = await diagnoseWpSite('https://example.com')
+
+    expect(result).toEqual({ok: false, reason: expect.stringMatching(/PHP fatal error.*`lps theme child rollback`/u)})
+    expect(result).not.toEqual({ok: false, reason: expect.stringContaining('security plugin')})
+    expect(got.get).toHaveBeenCalledTimes(1)
+  })
+
   it('does not blame the permalinks when ?rest_route= does not answer the index either', async () => {
     vi.mocked(got.get).mockReturnValueOnce({
       async json() {

@@ -2,7 +2,7 @@
 import {Buffer} from 'node:buffer'
 import {createServer, type IncomingMessage, type Server, type ServerResponse} from 'node:http'
 import {type AddressInfo} from 'node:net'
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {
   assertSecureSiteUrl,
@@ -85,6 +85,59 @@ describe('WpClient', () => {
     expect(seenUrl).toBe('/wp-json/loopress/v1/plugins')
     expect(seenAuth).toBe(`Basic ${Buffer.from('user:pass').toString('base64')}`)
     expect(seenMethod).toBe('GET')
+  })
+
+  describe('with a child theme that answers 500', () => {
+    const once = {retry: {limit: 0}}
+
+    // `honors`: whether the plugin skips the child theme when asked to.
+    async function brokenSite(honors = true) {
+      const requests: string[] = []
+      const {siteUrl} = await serve((req, res) => {
+        const skips = req.headers['x-loopress-skip-child-theme'] === '1'
+        requests.push(`${req.method} ${skips ? 'skip' : 'full'}`)
+        const ok = skips && honors
+        res.writeHead(ok ? 200 : 500, {'Content-Type': 'application/json'})
+        res.end(JSON.stringify(ok ? {done: true} : {error: skips ? 'second' : 'first'}))
+      })
+      const onSkip = vi.fn<() => void>()
+      return {onSkip, optedIn: new WpClient(siteUrl, 'user:pass', {type: 'local'}, onSkip), plain: new WpClient(siteUrl, 'user:pass', {type: 'local'}), requests}
+    }
+
+    it('sends a read again without the child theme, then skips it from the start, writes included', async () => {
+      const {onSkip, optedIn, requests} = await brokenSite()
+
+      await expect(optedIn.get('loopress/v1/child-theme', once)).resolves.toEqual({done: true})
+      await expect(optedIn.put('loopress/v1/child-theme', {}, once)).resolves.toEqual({done: true})
+
+      expect(requests).toEqual(['GET full', 'GET skip', 'PUT skip'])
+      expect(onSkip).toHaveBeenCalledTimes(1)
+    })
+
+    it('never sends a write twice', async () => {
+      const {onSkip, optedIn, requests} = await brokenSite()
+
+      await expect(optedIn.put('loopress/v1/child-theme', {}, once)).rejects.toThrow('first')
+
+      expect(requests).toEqual(['PUT full'])
+      expect(onSkip).not.toHaveBeenCalled()
+    })
+
+    it('does not send the request again for a command that did not ask for it', async () => {
+      const {plain, requests} = await brokenSite()
+
+      await expect(plain.get('loopress/v1/menus', once)).rejects.toThrow('first')
+
+      expect(requests).toEqual(['GET full'])
+    })
+
+    it('reports the first answer when skipping the child theme does not help', async () => {
+      const {onSkip, optedIn} = await brokenSite(false)
+
+      await expect(optedIn.get('loopress/v1/child-theme', once)).rejects.toThrow('first')
+
+      expect(onSkip).not.toHaveBeenCalled()
+    })
   })
 
   it('POSTs a JSON body', async () => {

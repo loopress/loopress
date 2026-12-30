@@ -121,7 +121,7 @@ const EXPECTED: Record<string, [string, string]> = {
   theme_activate: ['theme activate', 'theme activate stylesheet --env env'],
   theme_add: ['theme add slug', 'theme add slug --version version'],
   theme_child_list: ['theme child list', 'theme child list --env env'],
-  theme_child_push: ['theme child push', 'theme child push --env env'],
+  theme_child_push: ['theme child push', 'theme child push --env env --overwrite'],
   theme_child_rollback: ['theme child rollback --yes', 'theme child rollback path --env env --overwrite --to to --yes'],
   theme_pull: ['theme pull', 'theme pull --env env --overwrite'],
   theme_push: ['theme push --yes', 'theme push --env env --force --yes'],

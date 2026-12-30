@@ -1,10 +1,10 @@
 ---
 title: Block Patterns
-description: Version-control block patterns as HTML files and include them in your pages, templates and parts, so one change updates every page that uses them.
+description: Block patterns in Git, as HTML files in patterns/ pushed with lps pattern. A push never deletes a pattern.
 edition: full
 ---
 
-The `pattern` command group declares block patterns in code. A pattern is a group of blocks written once (a hero, a pricing table, a call to action), one `.html` file per pattern, registered by the Loopress plugin as `loopress/<slug>` on every request. Pattern content is HTML that can carry a `<script>`, so block patterns are part of Loopress Full, like pages.
+The `pattern` command group declares block patterns in code. A pattern is a group of blocks written once (a hero, a pricing table, a call to action), one `patterns/<slug>.html` file per pattern, registered by the Loopress plugin as `loopress/<slug>` on every request. Pattern content is HTML that can carry a `<script>`, so block patterns are part of Loopress Full, like pages.
 
 ## When to use a pattern
 
@@ -14,6 +14,8 @@ WordPress offers two ways to use a pattern, and they behave very differently:
 
 - **Inserted from the editor**, a pattern is **copied**: its blocks are pasted into the post, with no link to the pattern anymore. Updating the pattern changes nothing in that post. That's by design for starting layouts editors customize afterwards.
 - **Referenced** with a `wp:pattern` block, it is **rendered on every request**: updating the pattern updates every page that references it, without pushing those pages again.
+
+For example, in `pages/landing.html`:
 
 ```html
 <!-- wp:pattern {"slug":"loopress/hero"} /-->
@@ -93,7 +95,7 @@ Synced patterns (WordPress's `wp_block` posts, formerly "reusable blocks") are o
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
@@ -101,7 +103,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps pattern push [path]` | Create or update each pattern from `patterns/*.html`. |
 | `lps pattern list` | The patterns registered by Loopress, the theme and plugins. WordPress core's own patterns are left out. |
 | `lps pattern diff [path]` | What differs between `patterns/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only pattern`). |
-| `lps pattern rm <slug>` | Stop registering a Loopress pattern. Asks for confirmation, `--yes` skips it. |
+| `lps pattern rm <slug>` | Stop registering a Loopress pattern. Asks for confirmation. |
 | `lps pattern rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 
 ## In wp-admin
