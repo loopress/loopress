@@ -292,6 +292,17 @@ describe('validateLocal', () => {
     expect(flagged).toEqual(expect.arrayContaining([join(dir, 'hooks', 'cleanup.php'), join(dir, 'hooks', 'content', 'filters.php')]))
   })
 
+  it('flags the forbidden name of an empty hook file too', async () => {
+    write('hooks/index.php', '')
+
+    const result = await validateLocal(dir)
+
+    expect(result.problems).toEqual([
+      {file: join(dir, 'hooks', 'index.php'), message: 'Hook file is empty'},
+      {file: join(dir, 'hooks', 'index.php'), message: expect.stringContaining('Invalid filename "index"')},
+    ])
+  })
+
   // Regression: validate passed a hook file push then rejected (no declare(strict_types=1)).
   it('runs the same checks as push on hook and route files', async () => {
     write('hooks/reading-time.php', "<?php\nadd_filter('the_content', fn ($c) => $c);")

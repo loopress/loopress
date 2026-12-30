@@ -58,9 +58,12 @@ const DECLARE_PATTERN = /declare\s*\(\s*strict_types\s*=\s*1\s*\)\s*;/gu
 // shared with `lps validate`. The server still runs what needs WordPress (PHP syntax, class-name
 // collisions), so passing these doesn't guarantee the push.
 // `filename`: the path under the resource dir, without `.php`.
+export function filenameProblems(spec: Pick<PhpFilesResource, 'filenamePattern' | 'invalidFilenameHint'>, filename: string): string[] {
+  return spec.filenamePattern.test(filename) ? [] : [`Invalid filename "${filename}": ${spec.invalidFilenameHint}`]
+}
+
 export function phpFileProblems(spec: Pick<PhpFilesResource, 'filenamePattern' | 'invalidFilenameHint'>, filename: string, content: string): string[] {
-  const problems: string[] = []
-  if (!spec.filenamePattern.test(filename)) problems.push(`Invalid filename "${filename}": ${spec.invalidFilenameHint}`)
+  const problems = filenameProblems(spec, filename)
 
   const declareCount = content.match(DECLARE_PATTERN)?.length ?? 0
   if (declareCount !== 1) {

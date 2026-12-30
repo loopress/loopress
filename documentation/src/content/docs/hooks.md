@@ -68,7 +68,7 @@ hooks/
     └── cron/cleanup.php     # content/cron/cleanup
 ```
 
-Folder and file names are lowercase letters, digits and hyphens. No file can be named `index.php`. A [`#[Cron]`](#cron) without `hook` takes its job name from the path, so moving or renaming the file renames the job: pass `hook` to keep it.
+Folder and file names are lowercase letters, digits and hyphens. No file can be named `index.php`. A [`#[Cron]`](#cron) without `hook` takes its job name from the path, so moving or renaming the file renames the job: pass the current action name ([`loopress_hooks_cron_{slug}_{method}`](#cron)) as `hook` to keep its schedule.
 
 ### Anatomy of a hook file
 
