@@ -34,7 +34,7 @@ for (const page of pages) {
 	// Title and canonical URL alone is an empty page.
 	if (!markdown.split(/^Canonical URL: .*$/m)[1]?.trim()) errors.push(`${file} is empty`);
 	mapProse(markdown, (prose) => {
-		const found = /^import\s(?:[^\n"']*\sfrom\s|\s*["']).*$/m.exec(prose) ?? /(?<!\\)<\/?[a-z][^\n<>]*>/i.exec(prose);
+		const found = /^import\s(?:[^\n"']*\sfrom\s|\s*["']).*$/m.exec(prose) ?? /<!--|(?<!\\)<\/?[a-z][^\n<>]*>/i.exec(prose);
 		if (found) errors.push(`${file} holds an import line or a tag: ${found[0]}`);
 		return prose;
 	});

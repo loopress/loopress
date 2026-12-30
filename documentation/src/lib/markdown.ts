@@ -16,7 +16,6 @@ function transformProse(prose: string, url: URL) {
 	return (
 		prose
 			.replaceAll(/^(?:import|export)\s.*\n?/gm, "")
-			.replaceAll(/<!--[\s\S]*?-->/g, "")
 			.replaceAll(/<PluginDownload\b[^>]*>/g, (tag) => pluginDownload(attribute(tag, "edition")))
 			.replaceAll(/<SetupVideo\s*\/>/g, `[Watch the setup video](${url.href})`)
 			.replaceAll(/<video\b[\s\S]*?<\/video>/g, `[Watch the video](${url.href})`)
