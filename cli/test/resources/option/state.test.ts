@@ -62,7 +62,7 @@ describe('an option a site refuses to hand out', () => {
       warnings.push(message)
     }, dir)
 
-    const escaped = dir.replace("'", String.raw`'\''`)
+    const escaped = dir.replaceAll("'", String.raw`'\''`)
     expect(warnings).toEqual([expect.stringContaining(`lps option rm gateway --local-only --path '${escaped}'`)])
   })
 
