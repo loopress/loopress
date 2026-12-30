@@ -145,6 +145,13 @@ export default class Doctor extends LoopressCommand {
       this.out(`- Loopress child theme: ${theme.child.stylesheet}, ${childState}`)
     }
 
+    // The REST API still answers then, and the front answers a 200 with an empty body.
+    if (theme.parentMissing) {
+      await this.check('Parent theme installed', () =>
+        Promise.reject(new Error(`The active theme "${theme.active}" is a child of "${theme.template}", which is not installed: visitors get a blank page. Install "${theme.template}" again.`)),
+      )
+    }
+
     if (capabilities.multisite) {
       this.out('- Multisite network: not supported. Every site of the network shares the hooks, REST routes, blocks, apps, Composer dependencies and themes, so a push to one changes them all.')
     }

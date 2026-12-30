@@ -301,6 +301,57 @@ test.describe('theme child sync (block theme)', () => {
     }
   })
 
+  test('rollback repairs a site its child theme broke with a PHP fatal error', async ({projectDir, request, requestUtils, runCli, wp}) => {
+    const stamp = Date.now()
+    const routeFile = join(projectDir, 'routes', `e2e-child-fatal-${stamp}.php`)
+    mkdirSync(join(projectDir, 'routes'), {recursive: true})
+    writeFileSync(routeFile, ftpRoute(`E2eChildFatal${stamp}`))
+    const routePush = await runCli(['route', 'push'])
+    expect(routePush.exitCode, output(routePush)).toBe(0)
+
+    try {
+      for (const version of ['v1', 'v2']) {
+        writeTemplate(projectDir, 'templates', 'single', paragraph(`E2E fatal ${version}`))
+        const push = await runCli(['theme', 'child', 'push', '--yes'])
+        expect(push.exitCode, output(push)).toBe(0)
+      }
+
+      await requestUtils.activateTheme(CHILD_THEME)
+      // Ends by itself after a minute: a failure here must not leave the site down for the next specs.
+      const fatal = `<?php if (time() < ${Math.floor(stamp / 1000) + 60}) { loopress_e2e_missing_function(); }`
+      const upload = await request.post(`${wp.url}/wp-json/loopress-api/v1/e2e-child-fatal-${stamp}`, {
+        data: {content: fatal, path: 'functions.php'},
+        headers: {Authorization: authHeader(wp)},
+      })
+      expect(upload.status(), await upload.text()).toBe(200)
+      expect((await request.get(`${wp.url}/`)).status()).toBe(500)
+
+      const skip = {'X-Loopress-Skip-Child-Theme': '1'}
+      const statusOf = async (path: string) => (await request.get(`${wp.url}${path}`, {headers: skip})).status()
+      // The routes the rollback uses answer, and still refuse an anonymous visitor. No other does.
+      expect(await statusOf('/wp-json/loopress/v1/child-theme')).toBe(401)
+      expect(await statusOf('/?rest_route=/loopress/v1/child-theme')).toBe(401)
+      expect(await statusOf('/wp-json/loopress/v1/menus')).toBe(500)
+      expect(await statusOf('/wp-login.php?rest_route=/loopress/v1/child-theme')).toBe(500)
+
+      const doctor = await runCli(['doctor'])
+      expect(doctor.exitCode).toBe(1)
+      expect(output(doctor)).toContain('PHP fatal error')
+      expect(output(doctor)).toContain('lps theme child rollback')
+
+      const rollback = await runCli(['theme', 'child', 'rollback', '--yes', '--overwrite'])
+      expect(rollback.exitCode, output(rollback)).toBe(0)
+      expect(output(rollback)).toContain('Going on without loading the child theme')
+      expect(Date.now() - stamp, 'the rollback must run while the site is still down').toBeLessThan(60_000)
+      expect((await request.get(`${wp.url}/`)).status()).toBe(200)
+      const list = await runCli(['theme', 'child', 'list', '--json'])
+      expect(JSON.parse(list.stdout)).toMatchObject({active: true, templates: ['single']})
+    } finally {
+      rmSync(routeFile)
+      await runCli(['route', 'push', '--yes'])
+    }
+  })
+
   // Same selector as the parent's own: only the order decides. Twenty Twenty-Five loads an `a` rule
   // setting text-underline-offset on the front (style.css) and in the editor (editor-style.css).
   test("the project's CSS wins over the parent's at equal specificity, on the front and in the editor, loaded once", async ({

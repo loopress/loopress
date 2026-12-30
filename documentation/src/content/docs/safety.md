@@ -69,6 +69,8 @@ A route is closed by default: only a user with the `manage_options` capability (
 
 Fatal errors that are not exceptions still stop the request: memory exhaustion, a timeout, or a method declared twice in a class. PHP's parser accepts that last one, so on a host where `php -l` cannot run it passes the push check, then stops every request that loads the file. These are not `Throwable`, so no `try`/`catch` in the plugin sees them.
 
+The same goes for any error in a theme's `functions.php`, which stops every page and the REST API. If it is in the Loopress child theme, `lps theme child rollback` still runs, see [Themes](/themes/#behavior). `lps doctor` reports the 500 as a PHP fatal error.
+
 Test on staging first, then push the same commit to production:
 
 ```bash
