@@ -4,9 +4,9 @@ import type {ResourceState} from '../../core/diff-state.js'
 import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
 import {loadFiles} from '../../adapters/files/load-files.js'
-import {isNotFoundError, SITE_REQUEST_CONCURRENCY} from '../../adapters/wordpress/wp-client.js'
+import {isNotFoundError, protectedReason, SITE_REQUEST_CONCURRENCY} from '../../adapters/wordpress/wp-client.js'
 import {isRecord} from '../../utils/narrow.js'
-import {defaultRefsFor, type LocalOption, optionEndpoint, parseLocalOption, type RemoteOption, snapshotRefs, withoutSiteOnlyKeys} from './format.js'
+import {defaultRefsFor, type LocalOption, optionEndpoint, parseLocalOption, protectedOptionWarning, type RemoteOption, snapshotRefs, withoutSiteOnlyKeys} from './format.js'
 
 const WORDPRESS_DECIDED_AUTOLOAD = new Set(['auto', 'auto-off', 'auto-on'])
 
@@ -27,6 +27,13 @@ function isSameAutoload(file: unknown, site: unknown): boolean {
 // the locally tracked set, read from `dir` on the remote side too (see ResourceStateProvider's
 // docstring). `readonly` is a local policy flag with no WordPress counterpart, left out of both
 // sides so it can never itself show up as drift.
+// The tracked options the site refused to hand out, per state read from it: neither side of a
+// comparison with that state holds them.
+const refusedBy = new WeakMap<ResourceState, Set<string>>()
+
+const comparable = (state: ResourceState, remote: ResourceState): ResourceState =>
+  new Map([...state].filter(([name]) => !refusedBy.get(remote)?.has(name)))
+
 // A state saved by an older version still holds what is no longer read from the site.
 const readSaved = (saved: ResourceState): ResourceState =>
   new Map([...saved].map(([name, entry]) => [name, isRecord(entry) ? {...entry, value: withoutSiteOnlyKeys(name, entry.value)} : entry]))
@@ -48,14 +55,15 @@ export const optionStateProvider: ResourceStateProvider = {
     for (const {autoload, name, value} of entries) state.set(name, {autoload, value})
     return state
   },
-  matchBaseline: readSaved,
+  matchBaseline: (saved, remote) => comparable(readSaved(saved), remote),
+  matchPeer: comparable,
   readSaved,
   // "auto" spellings mean WordPress decides, and reports what it decided: equal to the site's value
   // by design. `yes`/`no` are how WordPress stores `on`/`off` before 6.6. Only against the site:
   // remote() keeps the raw value for snapshots and diffs between two sites.
   matchSite(local, remote) {
     return new Map(
-      [...local].map(([name, entry]) => {
+      [...comparable(local, remote)].map(([name, entry]) => {
         const siteEntry = remote.get(name)
         if (!isRecord(entry) || !isRecord(siteEntry) || !isSameAutoload(entry.autoload, siteEntry.autoload)) return [name, entry]
         return [name, {...entry, autoload: siteEntry.autoload}]
@@ -78,6 +86,7 @@ export const optionStateProvider: ResourceStateProvider = {
       ...(ids ?? []).filter((id) => !named.has(id)).map((name) => ({name, refs: saved.get(name)})),
     ]
 
+    const refused = new Set<string>()
     const options = await pMap(
       tracked,
       async ({name, refs}) => {
@@ -86,6 +95,13 @@ export const optionStateProvider: ResourceStateProvider = {
           const option = await wp.get<RemoteOption>(optionEndpoint(name, refs))
           return [name, {autoload: option.autoload, value: withoutSiteOnlyKeys(name, option.value)}] as const
         } catch (error) {
+          const reason = protectedReason(error)
+          if (reason !== undefined) {
+            onWarn(protectedOptionWarning(name, reason, dir))
+            refused.add(name)
+            return null
+          }
+
           if (!isNotFoundError(error)) throw error
           // Absent on this environment (never pushed here, or deleted there): left out of the
           // map, which reads as "removed" on this side, exactly the right signal.
@@ -95,7 +111,9 @@ export const optionStateProvider: ResourceStateProvider = {
       {concurrency: SITE_REQUEST_CONCURRENCY},
     )
 
-    return new Map(options.filter((option) => option !== null))
+    const state: ResourceState = new Map(options.filter((option) => option !== null))
+    refusedBy.set(state, refused)
+    return state
   },
   resource: 'option',
   async snapshotPayload(dir, ids = []) {

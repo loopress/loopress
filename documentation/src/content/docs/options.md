@@ -44,7 +44,7 @@ lps option push --env staging
 `lps option list --plugin <slug>` keeps only the options whose guessed source is that plugin (the `SOURCE?` column, unconfirmed guesses ending in `?` included). Combined with `--json`, it feeds `add`:
 
 ```bash
-lps option list --plugin woocommerce --json | jq -j '.[].name + "\u0000"' | xargs -0 -r lps option add
+lps option list --plugin woocommerce --json | jq -j '.[].name | select(test("^woocommerce_(bacs_accounts$|.*paypal|.*stripe|.*_[0-9]+_settings$)|^woocommerce-ppcp") | not) + "\u0000"' | xargs -0 -r lps option add
 ```
 
 Read the list before adding it: nothing is tracked by default and the guess can be wrong. Leave out the options that hold state rather than settings: `*_db_version`, `*_version`, install timestamps, dismissed notices, caches. WordPress or the plugin rewrites them on its own, so the diff would never come clean. Delete their files from `options/` before committing (`lps option rm` would also delete the option on the site, unless you pass `--local-only`).
@@ -54,6 +54,17 @@ Read the list before adding it: nothing is tracked by default and the guess can 
 - **Only tracked options are touched.** `lps option add` starts tracking one, pull and push never see the others. Push creates or updates, it never deletes an option you don't track.
 - **A push is refused when the option changed in between.** Right before writing each option, it reads the option again and compares it with the value the push read when it started (the one saved for `lps option rollback`), and WordPress also refuses the write if the option changes between that read and the write. A settings page saved while the push runs is never overwritten silently: that option fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
 - **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback. The snapshot keeps the [`refs`](#options-that-point-to-a-page) of each option, so a page reference is put back as the page's ID. A snapshot saved by an older CLI has none: the rollback then uses the ones in the option's file, so keep that file until the rollback is done.
+
+### Payment options
+
+The command above leaves out the payment options, and both kinds of `woocommerce_<method>_<n>_settings` options: the number belongs to one site. Keep it that way:
+
+- Gateway settings hold the provider's secrets. The plugin refuses the ones it recognizes (see below), which is not all of them.
+- `woocommerce_bacs_accounts` holds bank account details.
+
+The command still adds the settings of the other gateways, such as `woocommerce_bacs_settings` and `woocommerce_cod_settings`: review their files and delete them before committing.
+
+An option that was already tracked and is now refused is left out by `pull`, `diff` and `push` with a message naming the field, the other options still work. Stop tracking it with `lps option rm <name> --local-only`. If Git already holds the key, replace it at the provider: deleting the file does not remove it from the history.
 
 ### Readonly options
 
@@ -122,6 +133,7 @@ The Loopress plugin enforces its own limits, whatever the local files say:
   add_filter('loopress_option_readable', fn ($allowed, $name) => $name === 'my_plugin_public_key' ? true : $allowed, 10, 2);
   ```
 - **Credential-looking values are not readable either**: an option whose value, or any string nested in an array or object, matches a well-known credential format is refused: the prefix-based rules of [gitleaks](https://github.com/gitleaks/gitleaks)' default config, about a hundred formats (Stripe, GitHub, GitLab, Slack, AWS, Google API, SendGrid, OpenAI, Anthropic, Shopify, PEM private keys, ...). The error names the format and the path inside the value, never the value. Same best-effort caveat: a credential with no recognisable format passes. The same filter allows it.
+- **Credential fields are not readable**: an option holding a non-empty string in a field named `client_secret`, `webhook_secret`, `secret_key`, `private_key`, `api_password` or `api_signature`, at any depth, is refused too, prefixed (`test_webhook_secret`), hyphenated (`live-secret-key`) or with a mode suffix (`client_secret_sandbox`). The error names the field, never its value, and the same filter allows it. See [Payment options](#payment-options).
 - **Options that change who can do what are not writable**: `default_role`, `users_can_register`, `siteurl`, `home`, `cron`, `uninstall_plugins`, `db_version`, `initial_db_version`, the `mailserver_*` options, and every `loopress_*` option. The `loopress_option_writable` filter re-allows a name the same way.
 - **Values that aren't plain data**: an option holding a serialized PHP object can't be represented as JSON without losing information, so it's refused rather than corrupted.
 

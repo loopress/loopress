@@ -62,6 +62,8 @@ export type DiffTarget = {
   // A site-only id whose file would sit under an excluded path: held back too, not removed.
   isHeldBack?: ((id: string) => boolean) | undefined
   left: () => Promise<ResourceState>
+  // Only between two sites, see ResourceStateProvider.matchPeer.
+  matchPeer?: ((own: ResourceState, peer: ResourceState) => ResourceState) | undefined
   // Set when `right` is the local files: reads them like the site's where the files leave a decision to the site.
   matchSite?: ((local: ResourceState, remote: ResourceState) => ResourceState) | undefined
   resource: string
@@ -216,6 +218,7 @@ export abstract class DiffCommand extends LoopressCommand {
       resource: provider.resource,
       right: async () => complete(async (onWarn) => (againstWp ? provider.remote(againstWp, onWarn, dir) : provider.local(dir, onWarn, wp))),
       // Local files against the site only: two sites compare what each one reports.
+      matchPeer: againstWp ? provider.matchPeer?.bind(provider) : undefined,
       matchSite: againstWp ? undefined : provider.matchSite?.bind(provider),
       title: provider.title,
     }
@@ -353,7 +356,10 @@ export abstract class DiffCommand extends LoopressCommand {
       // that file, held back when the local one differs.
       const heldBackFiles = fullState ? rightState.keys().filter((id) => fullState.has(id) && !isDeepStrictEqual(fullState.get(id), rightState.get(id))).toArray() : []
       const heldBack = [...heldBackItems, ...heldBackFiles].toSorted((a, b) => a.localeCompare(b))
-      const stateDiff = compareStates(leftState, target.matchSite?.(rightState, leftState) ?? rightState, {left: `${sides.leftLabel} (site)`, right: sides.againstWp ? `${sides.rightLabel} (site)` : sides.rightLabel})
+      const stateDiff = compareStates(
+        target.matchPeer?.(leftState, rightState) ?? leftState,
+        target.matchPeer?.(rightState, leftState) ?? target.matchSite?.(rightState, leftState) ?? rightState,
+        {left: `${sides.leftLabel} (site)`, right: sides.againstWp ? `${sides.rightLabel} (site)` : sides.rightLabel})
       const incomplete = await target.incomplete?.()
       if (incomplete) sides.warn(incomplete)
       const unchecked = incomplete ? {unchecked: true} : {}

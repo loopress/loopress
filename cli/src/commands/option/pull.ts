@@ -9,10 +9,10 @@ import type {PlannedFile} from '../../core/pull-plan.js'
 import {loadFiles} from '../../adapters/files/load-files.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {asRecord, jsonFileContent} from '../../adapters/files/write-json-file.js'
-import {isNotFoundError, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../adapters/wordpress/wp-client.js'
+import {isNotFoundError, protectedReason, SITE_REQUEST_CONCURRENCY, unprocessableReason} from '../../adapters/wordpress/wp-client.js'
 import {LoopressCommand} from '../../core/base.js'
 import {OPTION} from '../../resources/option/descriptor.js'
-import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, type RemoteOption, toLocalOption} from '../../resources/option/format.js'
+import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, protectedOptionWarning, type RemoteOption, toLocalOption} from '../../resources/option/format.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class Pull extends LoopressCommand {
@@ -93,6 +93,12 @@ export default class Pull extends LoopressCommand {
       remote = await this.wp.get<RemoteOption>(optionEndpoint(option.name, refs))
     } catch (error) {
       if (isNotFoundError(error)) return null
+      const refusal = protectedReason(error)
+      if (refusal !== undefined) {
+        this.warn(protectedOptionWarning(option.name, refusal, dir))
+        return 'skipped'
+      }
+
       const reason = unprocessableReason(error)
       if (reason === undefined) throw error
       this.warn(`${option.name}: ${reason} Not pulled, the local file is left as is.`)
