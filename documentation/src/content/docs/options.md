@@ -62,6 +62,8 @@ The command above leaves out the payment options, and both kinds of `woocommerce
 - Gateway settings hold the provider's secrets. The plugin refuses the ones it recognizes (see below), which is not all of them.
 - `woocommerce_bacs_accounts` holds bank account details.
 
+The command still adds the settings of the other gateways, such as `woocommerce_bacs_settings` and `woocommerce_cod_settings`: review their files and delete them before committing.
+
 An option that was already tracked and is now refused is left out by `pull`, `diff` and `push` with a message naming the field, the other options still work. Stop tracking it with `lps option rm <name> --local-only`. If Git already holds the key, replace it at the provider: deleting the file does not remove it from the history.
 
 ### Readonly options
