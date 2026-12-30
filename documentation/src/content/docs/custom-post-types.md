@@ -87,7 +87,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps cpt rm <slug>` | Stop registering a Loopress post type. |
 | `lps cpt rollback` | Restore post types on WordPress to the snapshot saved automatically before an earlier `lps cpt push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
-`pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `cptDir`, else `./cpt`.
+`pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `cptDir`, else `cpt`. `cptDir` and its default are relative to `rootDir`, a `path` argument is used as given.
 
 Output of `lps cpt list`:
 

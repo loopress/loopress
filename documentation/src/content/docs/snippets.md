@@ -86,7 +86,7 @@ A sidecar holds only these fields (and `$schema`), each with the type above: `"a
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--yes` and `--json`, each where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetDir`, else `./snippets`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--yes` and `--json`, each where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `snippetDir`, else `snippets`. `snippetDir` and its default are relative to `rootDir`, a `path` argument is used as given.
 
 | Command | What it does |
 |---------|--------------|

@@ -54,7 +54,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps form diff [path]` | Show what differs between your local forms and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only form`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
 | `lps form rollback` | Restore forms on WordPress to the snapshot saved automatically before an earlier `lps form push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
-`pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `formDir`, else `./forms`.
+`pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `formDir`, else `forms`. `formDir` and its default are relative to `rootDir`, a `path` argument is used as given.
 
 Output of `lps form list`:
 

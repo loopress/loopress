@@ -49,10 +49,15 @@ function expected(page) {
 
 function headings(page) {
 	const found = [];
-	let fence = false;
+	let fence = null; // the opening marker, "```" or "~~~~"
 	for (const line of readFileSync(join(docsDir, page), "utf8").split("\n")) {
-		if (line.trimStart().startsWith("```")) fence = !fence;
-		else if (!fence && line.startsWith("## ")) found.push(line.slice(3).trim());
+		const text = line.trimStart();
+		const marker = text.match(/^(?:`{3,}|~{3,})/)?.[0];
+		if (fence) {
+			// Closed only by the same character, at least as long, with nothing after it.
+			if (marker?.startsWith(fence) && !text.slice(marker.length).trim()) fence = null;
+		} else if (marker) fence = marker;
+		else if (line.startsWith("## ")) found.push(line.slice(3).trim());
 	}
 	return found;
 }

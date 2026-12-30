@@ -176,7 +176,7 @@ Pushing mirrors the directory: a hook file on the server with no local counterpa
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `hookDir`, else `./hooks`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `hookDir`, else `hooks`. `hookDir` and its default are relative to `rootDir`, a `path` argument is used as given.
 
 | Command | What it does |
 |---------|--------------|
