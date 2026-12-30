@@ -302,6 +302,8 @@ test.describe('theme child sync (block theme)', () => {
   })
 
   test('rollback repairs a site its child theme broke with a PHP fatal error', async ({projectDir, request, requestUtils, runCli, wp}) => {
+    // Room for the cleanup to wait out the fatal error.
+    test.setTimeout(test.info().timeout + 70_000)
     const stamp = Date.now()
     const routeFile = join(projectDir, 'routes', `e2e-child-fatal-${stamp}.php`)
     mkdirSync(join(projectDir, 'routes'), {recursive: true})
@@ -347,6 +349,8 @@ test.describe('theme child sync (block theme)', () => {
       const list = await runCli(['theme', 'child', 'list', '--json'])
       expect(JSON.parse(list.stdout)).toMatchObject({active: true, templates: ['single']})
     } finally {
+      // After a failure the site can still be down, and the cleanup goes through its REST API.
+      await expect.poll(async () => (await request.get(`${wp.url}/`)).status(), {timeout: 70_000}).toBeLessThan(500)
       rmSync(routeFile)
       await runCli(['route', 'push', '--yes'])
     }
