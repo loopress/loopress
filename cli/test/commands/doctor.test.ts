@@ -462,6 +462,21 @@ describe('doctor', () => {
       expect(logs.log).toHaveBeenCalledWith(`- Loopress child theme: twentytwentyfive-loopress, ${state}`)
     })
 
+    it('fails on a child theme whose parent is not installed, naming it', async () => {
+      const {cmd, get} = make()
+      stubCapabilities(cmd, makeCapabilities({theme: {active: 'acme-child', isBlock: false, parentMissing: true, template: 'storefront'}}))
+      get.mockResolvedValue({})
+
+      const result = await cmd.run()
+
+      expect(result.ok).toBe(false)
+      expect(result.checks).toContainEqual({
+        message: 'The active theme "acme-child" is a child of "storefront", which is not installed: visitors get a blank page. Install "storefront" again.',
+        ok: false,
+        title: 'Parent theme installed',
+      })
+    })
+
     it('records a passing check with no message, and a failing one with its message', async () => {
       const {cmd, get} = make()
       get.mockImplementation(async (path) => {

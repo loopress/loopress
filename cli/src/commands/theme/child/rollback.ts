@@ -10,5 +10,6 @@ export default resourceRollbackCommand(CHILD_THEME_RESOURCE, {
   mirror: true,
   pathNoun: 'templates directory',
   provider: childThemeProvider,
+  skipsBrokenChildTheme: true,
   ...TEMPLATE_BEHAVIOR.rollback,
 })

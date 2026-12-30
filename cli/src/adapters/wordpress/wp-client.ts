@@ -1,4 +1,4 @@
-import got, {type Got} from 'got'
+import got, {type Got, type OptionsOfTextResponseBody, type Response} from 'got'
 import {Buffer} from 'node:buffer'
 
 import {withSpinner} from '../../render/spinner.js'
@@ -66,21 +66,31 @@ export function assertSecureSiteUrl(siteUrl: string, environment: undefined | {n
   }
 }
 
+// Asks the plugin to run this request without the child theme's files (its ChildThemeSkip, which
+// honors it on the routes `lps theme child rollback` uses only).
+export const SKIP_CHILD_THEME_HEADER = 'X-Loopress-Skip-Child-Theme'
+
 /**
  * HTTP client for a WordPress site's REST API.
  * Paths are relative to `<site>/wp-json/`, e.g. `loopress/v1/snippets` or `wp/v2/plugins`.
  */
 export class WpClient {
-  private readonly client: Got
+  private client: Got
+  private readonly onChildThemeSkip: (() => void) | undefined
   private readonly secrets: string[]
   private readonly siteUrl: string
+  private skipsChildTheme = false
 
   constructor(
     siteUrl: string,
     token: string,
     environment?: {name?: string; type?: string},
+    // Turns the skip on: a read answered 500 is sent again without the child theme. When that
+    // answers, this is called once and every later request skips it from the start.
+    onChildThemeSkip?: () => void,
   ) {
     assertSecureSiteUrl(siteUrl, environment)
+    this.onChildThemeSkip = onChildThemeSkip
     this.siteUrl = siteUrl
     const basic = Buffer.from(token).toString('base64')
     const password = token.slice(token.indexOf(':') + 1)
@@ -182,7 +192,7 @@ export class WpClient {
     const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS
     try {
       const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
-        this.client(path, {json, method, timeout: {request: timeoutMs}, ...(options?.retry && {retry: options.retry})}),
+        this.send(method, path, {json, timeout: {request: timeoutMs}, ...(options?.retry && {retry: options.retry})}),
       )
       const body = parseResponseBody<T>(response.body)
       const refusal = wpErrorInSuccess(body)
@@ -207,6 +217,30 @@ export class WpClient {
       const response = isRecord(error) ? error.response : undefined
       if (isRecord(response) && typeof response.body === 'string') response.body = this.redactBody(response.body)
       throw new Error(this.redact(formatWpError(error, `${this.siteUrl}/wp-json/${path}`, timeoutMs)), {cause: error})
+    }
+  }
+
+  // A write is never sent again: a 500 does not say whether its route ran. It skips the child theme
+  // from its first try when a read before it had to.
+  private async send(method: HttpMethod, path: string, options: OptionsOfTextResponseBody): Promise<Response<string>> {
+    try {
+      return await this.client(path, {...options, method})
+    } catch (error) {
+      const retries = method === 'get' && !this.skipsChildTheme && responseOf(error).statusCode === 500
+      if (!retries || !this.onChildThemeSkip) throw error
+      const client = this.client.extend({headers: {[SKIP_CHILD_THEME_HEADER]: '1'}})
+      let response: Response<string>
+      try {
+        response = await client(path, {...options, method, retry: {limit: 0}})
+      } catch {
+        // Not the child theme, or a plugin too old to skip it: the first answer is the one to report.
+        throw error
+      }
+
+      this.client = client
+      this.skipsChildTheme = true
+      this.onChildThemeSkip()
+      return response
     }
   }
 }

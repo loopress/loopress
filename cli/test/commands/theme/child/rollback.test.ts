@@ -66,6 +66,11 @@ describe('theme child rollback', () => {
     rmSync(dir, {force: true, recursive: true})
   })
 
+  it('is the command that goes on without a broken child theme, its push does not', () => {
+    expect(Rollback.skipsBrokenChildTheme).toBe(true)
+    expect(Push.skipsBrokenChildTheme).toBe(false)
+  })
+
   it('puts back the child theme the last push replaced: a removed template, an added part and the CSS', async () => {
     const site: Site = {css: {}, parts: [], templates: []}
     const wp = fakeSite(site)

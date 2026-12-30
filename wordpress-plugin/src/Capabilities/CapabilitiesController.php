@@ -50,7 +50,13 @@ final readonly class CapabilitiesController
             // `acfVersion`: the ACF loaded on the site, null when none is. With `acf` false, an
             // ACF too old for Loopress (before 6.1), so the CLI can say which version is needed.
             'integrations'    => ['acf' => $this->acf->isActive(), 'acfVersion' => $this->acf->version(), 'form' => $this->forms->isActive()],
-            'theme'           => ['active' => get_stylesheet(), 'template' => get_template(), 'isBlock' => wp_is_block_theme()],
+            // `parentMissing`: a child theme whose parent folder is gone, a blank page with a 200.
+            'theme'           => [
+                'active'        => get_stylesheet(),
+                'template'      => get_template(),
+                'isBlock'       => wp_is_block_theme(),
+                'parentMissing' => get_stylesheet() !== get_template() && !is_dir(get_template_directory()),
+            ],
         ]);
 
         // `resources` is the same list as `modules`, under the name the CLI reads. `modules` stays

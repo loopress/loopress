@@ -123,6 +123,8 @@ export function resourceRollbackCommand(
     // The items the original push created, which `restore` removes (passed as `remove`) when they are still there.
     removable?: (snapshot: Snapshot) => string[]
     restore?: RollbackRestore
+    // See LoopressCommand.skipsBrokenChildTheme.
+    skipsBrokenChildTheme?: boolean
   },
 ): typeof LoopressCommand {
   const command = options.command ?? resource
@@ -152,6 +154,8 @@ export function resourceRollbackCommand(
         force: Flags.boolean({default: false, description: 'Roll back even when it downgrades a package (database migrations are not undone)'}),
       }),
     }
+
+    static override skipsBrokenChildTheme = options.skipsBrokenChildTheme === true
 
     async run(): Promise<RollbackResult> {
       const {args, flags} = await this.parse(ResourceRollback)

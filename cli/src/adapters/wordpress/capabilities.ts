@@ -30,6 +30,8 @@ export type SiteCapabilities = {
     // have one (a classic theme, or another child theme active).
     child?: null | undefined | {active: boolean; exists: boolean; stylesheet: string}
     isBlock: boolean
+    // The active theme is a child theme whose parent is not on the server. Absent on a plugin from before it.
+    parentMissing?: boolean | undefined
     template: string
   }
   version: string

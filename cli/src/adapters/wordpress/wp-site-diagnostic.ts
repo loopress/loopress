@@ -3,6 +3,7 @@ import got from 'got'
 import {withSpinner} from '../../render/spinner.js'
 import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {installUrl} from './install-url.js'
+import {responseOf} from './wp-client.js'
 
 export const REQUEST_TIMEOUT_MS = 10_000
 
@@ -41,6 +42,13 @@ export async function diagnoseWpSite(siteUrl: string, {browserAuth = true}: {bro
       got.get(`${siteUrl}/wp-json/`, {timeout: {request: REQUEST_TIMEOUT_MS}}).json<WpIndexResponse>(),
     )
   } catch (error) {
+    if (responseOf(error).statusCode === 500) {
+      return {
+        ok: false,
+        reason: `WordPress answers 500 at ${siteUrl}/wp-json/, most likely a PHP fatal error in a theme or a plugin, which the server's PHP error log names. If it comes from the Loopress child theme, \`lps theme child rollback\` restores the version before the last push, even while the site is down. (${errorMessage(error)})`,
+      }
+    }
+
     if (await answersRestRoute(siteUrl)) {
       return {
         ok: false,

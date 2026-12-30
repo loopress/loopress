@@ -69,6 +69,10 @@ export abstract class LoopressCommand extends Command {
   // Files the first pass planned successfully (a failed read in it plans nothing).
   private static readonly plannedFirstPass = new Set<string>()
 
+  // `lps theme child rollback` only: goes on when the child theme it restores answers 500 everywhere (see
+  // WpClient). Any other command would read a site without what its child theme registers.
+  static skipsBrokenChildTheme = false
+
   // Opt-in on push, pull and diff: a resource the project uses but the site can't hold
   // (see adapters/wordpress/capabilities.ts) is reported skipped, with a final warning, instead of failing the run.
   static skipUnsupportedFlag = {
@@ -210,7 +214,13 @@ export abstract class LoopressCommand extends Command {
         this.error(`No credentials configured for ${url}. Run \`lps project config\` to add them.`)
       }
 
-      this.wpClient = new WpClient(url, appPassword, this.siteConfig)
+      const {ctor} = this
+      const onChildThemeSkip = isLoopressCommandClass(ctor) && ctor.skipsBrokenChildTheme
+        ? () => {
+            this.warn(`${url} answers 500 with its child theme loaded, most likely a PHP fatal error in its functions.php. Going on without loading the child theme.`)
+          }
+        : undefined
+      this.wpClient = new WpClient(url, appPassword, this.siteConfig, onChildThemeSkip)
     }
 
     return this.wpClient
