@@ -636,6 +636,8 @@ export abstract class PushCommand extends LoopressCommand {
     beforeState: ResourceState
     payload?: () => Promise<Record<string, unknown> | undefined>
     planned: ResourceState | undefined
+    // The push replaces what nothing else keeps: --overwrite does not go on without the undo point.
+    required?: boolean
     resource: string
     writes: string[] | undefined
   }): Promise<void> {
@@ -659,7 +661,7 @@ export abstract class PushCommand extends LoopressCommand {
         },
       })
     } catch (error) {
-      this.stopWithoutUndoPoint(errorMessage(error))
+      this.stopWithoutUndoPoint(errorMessage(error), point.required)
     }
   }
 
@@ -685,8 +687,26 @@ export abstract class PushCommand extends LoopressCommand {
     return write
   }
 
-  // Stops the push before it writes what it could not undo, unless --overwrite.
-  protected stopWithoutUndoPoint(reason: string): void {
+  // A change made on the site outside Loopress that this push would undo: refused, or asked in a
+  // terminal. A dry run only previews: it says what the real push would stop on.
+  protected async stopOnOutsideChange(message: string): Promise<void> {
+    if (this.dryRun) {
+      this.warn(message)
+      return
+    }
+
+    if (!isInteractive()) this.error(message)
+
+    this.warn(message)
+    if (!(await confirm({default: false, message: 'Overwrite those changes?'}))) this.error('Aborted.')
+  }
+
+  // Stops the push before it writes what it could not undo, unless --overwrite. `required`: even then.
+  protected stopWithoutUndoPoint(reason: string, required = false): void {
+    if (required) {
+      throw new UndoPointError(`Could not save the undo point of this push, so it stopped before writing: ${reason}. It would replace files changed on the server that nothing else keeps. Fix that and push again.`)
+    }
+
     if (!this.overwrite) {
       throw new UndoPointError(`Could not save the undo point of this push, so it stopped before writing: ${reason}. Fix that and push again, or pass --overwrite to push without one.`)
     }
@@ -944,15 +964,7 @@ export abstract class PushCommand extends LoopressCommand {
       `${provider.title} changed on ${this.siteConfig.url} since the last push${since}. ` +
       (pruned.length > 0 ? `This push would delete: ${pruned.join(', ')}. ` : '') +
       `Run \`lps ${topicOf(this.id)} pull\` to keep the change, or pass --overwrite.`
-    if (this.dryRun) {
-      this.warn(message)
-      return
-    }
-
-    if (!isInteractive()) this.error(message)
-
-    this.warn(message)
-    if (!(await confirm({default: false, message: 'Overwrite those changes?'}))) this.error('Aborted.')
+    await this.stopOnOutsideChange(message)
   }
 
   // Refuses to silently overwrite a change made on the site outside Loopress (wp-admin, another
@@ -1018,16 +1030,7 @@ export abstract class PushCommand extends LoopressCommand {
     const message =
       `Changed on ${this.siteConfig.url} outside Loopress ${since}, this push would overwrite: ${named.join(', ')}. ` +
       `Review with \`lps diff --only ${provider.resource}\`, bring the site's version into your files, or pass --overwrite.`
-    // A dry run only previews: say what the real push would stop on.
-    if (this.dryRun) {
-      this.warn(message)
-      return
-    }
-
-    if (!isInteractive()) this.error(message)
-
-    this.warn(message)
-    if (!(await confirm({default: false, message: 'Overwrite those changes?'}))) this.error('Aborted.')
+    await this.stopOnOutsideChange(message)
   }
 
   // applyPush lists the plan's removals before any write (rule 6), not on a dry run.

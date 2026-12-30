@@ -2,7 +2,7 @@ import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import pMap from 'p-map'
 
-import {projectUses, resolveResourceDir} from '../adapters/files/resource-dirs.js'
+import {projectHasChildThemeFiles, projectUses, resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {getCapabilities, integrationFix, type MissingIntegration, missingIntegration, missingModule, type SiteCapabilities} from '../adapters/wordpress/capabilities.js'
 import {SITE_REQUEST_CONCURRENCY, type WpClient} from '../adapters/wordpress/wp-client.js'
 import {DiffCommand, type DiffJson, type DiffSides, type DiffTarget, excludedFileFor} from '../core/diff-command.js'
@@ -21,7 +21,8 @@ const LOOPRESS_ONLY: ReadonlySet<string> = new Set(['app', 'block', 'cpt', 'hook
 // Their site list holds everything, wherever it comes from.
 const SHARED_WITH_SITE: ReadonlySet<string> = new Set(['acf', 'form', 'menu', 'snippet'])
 
-type Item = {composer: true} | {provider: ResourceStateProvider; target: DiffTarget}
+// `used`: known without the provider's directory.
+type Item = {composer: true} | {provider: ResourceStateProvider; target: DiffTarget; used?: boolean}
 
 // What this machine never saw on the site is not reported as removed from the project.
 function onlyKept(target: DiffTarget, kept: (id: string) => boolean): DiffTarget {
@@ -68,13 +69,19 @@ export default class Diff extends DiffCommand {
         const targets = [this.providerTarget(provider, sides)]
         // The namespace is the API module's own setting: it is skipped with it.
         if (id === 'route') targets.push(this.namespaceTarget(sides))
-        return targets.map((target) => ({provider, target}))
+        const items: Item[] = targets.map((target) => ({provider, target}))
+        // The rest of the folder a child theme push replaces, its CSS alone included.
+        if (id === 'template' && (sides.againstWp !== undefined || projectHasChildThemeFiles(this.localConfig))) {
+          items.push({provider, target: this.childThemeFilesTarget(sides), used: projectHasChildThemeFiles(this.localConfig)})
+        }
+
+        return items
       }),
       async (item) => {
         if ('composer' in item) return this.composerSiteTarget(sides, skipUnsupported)
         const {provider, target} = item
         const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
-        let used = await this.projectUses(provider)
+        let used = item.used ?? (await this.projectUses(provider))
         let compared = target
         if (!used && !lacking && !sides.againstWp) {
           const kept = await this.stillOnSite(provider)

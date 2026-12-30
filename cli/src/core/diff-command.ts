@@ -11,6 +11,8 @@ import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {SITE_REQUEST_CONCURRENCY, WpClient} from '../adapters/wordpress/wp-client.js'
 import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../resources/api-namespace.js'
+import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../resources/child-theme/format.js'
+import {compareOutsideFiles, noBaselineMessage, noOutsideCheckMessage, outsideChangeStates, withoutUnreadable} from '../resources/child-theme/outside-changes.js'
 import {composerLocalState, composerRemoteState, normalizeComposerState} from '../resources/dependencies/composer-state.js'
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -19,6 +21,12 @@ import {compareStates, indentPatch, isEmptyDiff, type ResourceState, type StateC
 import {getResourceStateProvider, type ResourceStateProvider} from './resource-state.js'
 
 const c = ux.colorize
+
+async function readOutsideChanges(wp: WpClient, label: string): Promise<ChildTheme> {
+  const child = await wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
+  if (child.exists && child.outsideChanges === undefined) throw new UncheckedError(noOutsideCheckMessage(label))
+  return child
+}
 
 async function remoteNamespaceState(wp: WpClient): Promise<ResourceState> {
   return new Map([['namespace', (await wp.get<{namespace: string}>('loopress/v1/api-namespace')).namespace]])
@@ -34,6 +42,8 @@ export type ResourceDiffJson = {
   reason?: string
   removed: string[]
   status?: 'skipped'
+  // Not compared, or only in part, as the site cannot report it: never "in sync".
+  unchecked?: boolean
 }
 
 export type DiffJson = {
@@ -47,6 +57,8 @@ export type DiffTarget = {
   // The local state with the environment's excluded files listed too: what it has more than
   // `right` is held back.
   heldBackFrom?: (() => Promise<ResourceState>) | undefined
+  // Why the comparison, once made, may miss changes: warned, and never "in sync".
+  incomplete?: (() => Promise<string | undefined>) | undefined
   // A site-only id whose file would sit under an excluded path: held back too, not removed.
   isHeldBack?: ((id: string) => boolean) | undefined
   left: () => Promise<ResourceState>
@@ -79,7 +91,12 @@ export type DiffSides = {
 }
 
 // `stateDiff` is set for a resource that was compared, `json.error` for one that could not be.
-type ComputedDiff = {json: ResourceDiffJson; resource: string; skipped?: boolean; stateDiff?: StateDiff; title: string; unsupported?: DiffTarget['unsupported']}
+type ComputedDiff = {json: ResourceDiffJson; resource: string; skipped?: boolean; stateDiff?: StateDiff; title: string; unchecked?: boolean; unsupported?: DiffTarget['unsupported']}
+
+// Thrown by a side the site cannot report: left out with a warning, and the run never says "in sync".
+class UncheckedError extends Error {
+  override name = 'UncheckedError'
+}
 
 // Shared machinery for `lps diff` and the per-resource `lps <resource> diff` commands: the
 // `--against` flag, resolving the two sides, turning a provider into a comparison target, and
@@ -99,6 +116,45 @@ export abstract class DiffCommand extends LoopressCommand {
   override async catch(err: Error & {exitCode?: number; oclif?: {exit?: number}}): Promise<unknown> {
     if (err.oclif?.exit === undefined && err.exitCode === undefined) err.oclif = {...err.oclif, exit: 2}
     return super.catch(err)
+  }
+
+  // The files of the child theme changed by hand on the server, templates and parts aside: against
+  // what the last push wrote, or against the other environment's.
+  protected childThemeFilesTarget(sides: DiffSides): DiffTarget {
+    const {againstWp} = sides
+    // Read once: both sides come from the same answers.
+    let read: Promise<[ChildTheme, ChildTheme | undefined]> | undefined
+    const sites = async () => {
+      read ??= Promise.all([readOutsideChanges(this.wp, sides.leftLabel), againstWp && readOutsideChanges(againstWp, sides.rightLabel)])
+      return read
+    }
+
+    const states = async () => {
+      const [own, other] = await sites()
+      if (other) return withoutUnreadable(compareOutsideFiles(own, other))
+      const {pushed, site} = outsideChangeStates(own)
+      return withoutUnreadable({left: site, right: pushed})
+    }
+
+    return {
+      async incomplete() {
+        const [own, other] = await sites()
+        const unrecorded = [
+          ...(own.exists && own.recorded === false ? [sides.leftLabel] : []),
+          ...(other?.exists && other.recorded === false ? [sides.rightLabel] : []),
+        ]
+        const {unreadable} = await states()
+        const reasons = [
+          ...(unrecorded.length > 0 ? [noBaselineMessage(unrecorded.join(' and '))] : []),
+          ...(unreadable.length > 0 ? [`These files of the child theme cannot be read, so they are not compared: ${unreadable.join(', ')}.`] : []),
+        ]
+        return reasons.length > 0 ? reasons.join(' ') : undefined
+      },
+      left: async () => (await states()).left,
+      resource: 'child-theme-files',
+      right: async () => (await states()).right,
+      title: 'Child theme files changed on the server',
+    }
   }
 
   protected composerTarget(sides: DiffSides): DiffTarget {
@@ -201,7 +257,7 @@ export abstract class DiffCommand extends LoopressCommand {
       added += result.json.added.length
       removed += result.json.removed.length
       changed += result.json.changed.length
-      this.renderSection(result.title, result.stateDiff)
+      this.renderSection(result.title, result.stateDiff, result.unchecked)
       if (!isEmptyDiff(result.stateDiff)) drift = true
     }
 
@@ -211,7 +267,9 @@ export abstract class DiffCommand extends LoopressCommand {
 
     this.out(`\n${compared} compared: ${changed} changed, ${added} added, ${removed} removed`)
     if (failed) this.out(c('red', 'Some resources could not be compared; this run is inconclusive.'))
-    else this.out(drift ? c('yellow', 'Drift detected.') : c('green', 'Everything is in sync.'))
+    else if (drift) this.out(c('yellow', 'Drift detected.'))
+    else if (results.some((result) => result.unchecked)) this.out(c('yellow', 'No drift found in what could be compared.'))
+    else this.out(c('green', 'Everything is in sync.'))
 
     if (unsupported.length > 0) this.warn(`Skipped, the site can't hold them, not compared:\n  ${unsupported.join('\n  ')}`)
 
@@ -230,7 +288,7 @@ export abstract class DiffCommand extends LoopressCommand {
       ...diff.removed.map((id) => ({change: 'removed', id, resource})),
       ...diff.changed.map(({id}) => ({change: 'changed', id, resource})),
     ])
-    const inconclusive = Object.values(result.resources).some((diff) => diff.error !== undefined)
+    const inconclusive = Object.values(result.resources).some((diff) => diff.error !== undefined || diff.unchecked)
     let status = result.drift ? 'drift' : 'clean'
     if (inconclusive) status = 'inconclusive'
 
@@ -296,14 +354,23 @@ export abstract class DiffCommand extends LoopressCommand {
       const heldBackFiles = fullState ? rightState.keys().filter((id) => fullState.has(id) && !isDeepStrictEqual(fullState.get(id), rightState.get(id))).toArray() : []
       const heldBack = [...heldBackItems, ...heldBackFiles].toSorted((a, b) => a.localeCompare(b))
       const stateDiff = compareStates(leftState, target.matchSite?.(rightState, leftState) ?? rightState, {left: `${sides.leftLabel} (site)`, right: sides.againstWp ? `${sides.rightLabel} (site)` : sides.rightLabel})
+      const incomplete = await target.incomplete?.()
+      if (incomplete) sides.warn(incomplete)
+      const unchecked = incomplete ? {unchecked: true} : {}
       return {
-        json: {added: stateDiff.added, changed: stateDiff.changed, removed: stateDiff.removed, ...(heldBack.length > 0 && {heldBack})},
+        json: {added: stateDiff.added, changed: stateDiff.changed, removed: stateDiff.removed, ...(heldBack.length > 0 && {heldBack}), ...unchecked},
+        ...unchecked,
         resource: target.resource,
         stateDiff,
         title: target.title,
       }
     } catch (error) {
       const message = errorMessage(error)
+      if (error instanceof UncheckedError) {
+        sides.warn(message)
+        return {json: {...empty, reason: message, status: 'skipped', unchecked: true}, resource: target.resource, skipped: true, title: target.title, unchecked: true}
+      }
+
       return {json: {...empty, error: message}, resource: target.resource, title: target.title}
     }
   }
@@ -328,9 +395,9 @@ export abstract class DiffCommand extends LoopressCommand {
     for (const {heldBack, title} of held) this.out(c('dim', `  ${title}: ${heldBack.join(', ')}`))
   }
 
-  private renderSection(title: string, stateDiff: StateDiff): void {
+  private renderSection(title: string, stateDiff: StateDiff, unchecked = false): void {
     if (isEmptyDiff(stateDiff)) {
-      this.out(`${c('bold', title)}  ${c('dim', 'in sync')}`)
+      this.out(`${c('bold', title)}  ${unchecked ? c('yellow', 'only partly checked, see the warning') : c('dim', 'in sync')}`)
       return
     }
 
@@ -346,7 +413,12 @@ export abstract class DiffCommand extends LoopressCommand {
   // The skipped resources' lines. Returns the --skip-unsupported ones for the final warning.
   private renderSkipped(skipped: ComputedDiff[]): string[] {
     const warnings: string[] = []
-    for (const {title, unsupported} of skipped) {
+    for (const {title, unchecked, unsupported} of skipped) {
+      if (unchecked) {
+        this.out(`${c('bold', title)}  ${c('yellow', 'not checked, see the warning')}`)
+        continue
+      }
+
       if (!unsupported) {
         this.out(`${c('bold', title)}  ${c('dim', 'not configured, skipped')}`)
         continue

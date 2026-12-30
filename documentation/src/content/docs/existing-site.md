@@ -80,6 +80,8 @@ From now on the loop is the one from [Getting Started](/getting-started/#3b-your
 
 To put your version back, push it. A push stops before overwriting something changed on the site since your last pull or push, and names it, so you see what you are about to replace. The check compares against what this working copy last saw. A fresh clone or a CI runner has no such record: it reads the latest snapshot kept on the site, then the site's push log, and refuses to push when it cannot check. See [Rollback](/rollback/) and [Concepts](/concepts/). Review the list, then run `lps push --overwrite`. Most pushes can also be [rolled back](/rollback/).
 
+The Loopress child theme is checked against what the last push wrote, from any machine: a file added, edited or deleted in its folder on the server stops the push, which names it. See [Templates and parts](/themes/#templates-and-parts).
+
 A push is additive: it creates and updates, and it does not delete by default. Something the client created in wp-admin, a menu or an ACF field group for example, stays on the site after your push. To remove it, delete it in wp-admin, or pull it into your files first and remove it explicitly. See [push never deletes by default](/concepts/#push-never-deletes-by-default).
 
 ### The first push refuses the plugins you ticked

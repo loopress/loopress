@@ -54,7 +54,7 @@ $ lps hook push --dry-run
 With `--json`, the same list is the result's `changes` array (`{"id": "products", "status": "changed"}`), next to the fields the result already had. A `changed` item also has `site`, a fingerprint of the value the site holds now: it changes when the site does. The dry runs of the child theme, Composer, plugin and theme version pushes have no `site`. A few pushes say more:
 
 - `lps acf push`: ids are `<type>/<key>` (`field-groups/group_product_details`), and a changed field group names its top-level fields under `fields` (`added`, `changed`, `removed`).
-- `lps theme child push`: `changes` is split into `templates`, `parts` and `css`. `css` has `style.css`, the bundle of `theme/css/`, and one entry per `theme/blocks/` file. The child theme mirrors the project, so a file it has and the project doesn't is `removed`. A CSS file is `unknown` when the site's Loopress plugin is too old to report its CSS.
+- `lps theme child push`: `changes` is split into `templates`, `parts` and `css`. `css` has `style.css`, the bundle of `theme/css/`, and one entry per `theme/blocks/` file. The child theme mirrors the project, so a file it has and the project doesn't is `removed`. A CSS file is `unknown` when the site's Loopress plugin is too old to report its CSS. `outsideChanges` lists the files changed on the server that the push would undo (`{"path": "functions.php", "status": "added"}`), when there are some.
 - `lps app push`: `files` is the number of files the push would upload.
 - `lps push` and `lps theme push`: each step under `results` carries that step's own result in `result`.
 

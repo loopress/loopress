@@ -11,6 +11,7 @@ The webhook variant below needs no account token: the job only reads from the si
 
 - `lps diff --env <name> --json` prints a machine readable report.
 - The exit code is `0` when in sync, `1` on drift, `2` when a resource could not be compared (the site did not answer, a local file could not be read).
+- Child theme files changed on the server are a partial check when the site's plugin is older, has no record yet, or cannot read some: `lps diff` warns, sets `unchecked` in `--json`, and exits `0` if nothing else differs.
 - The report has this shape:
 
 ```json
@@ -135,7 +136,7 @@ jobs:
         run: lps diff --env production
 ```
 
-Reporting is best effort: it never changes the exit code nor the `--json` output, and a failure to reach Loopress is silent. The exit code still fails the job on drift (`1`) or when the comparison is inconclusive (`2`); add `|| true` to the command if you only want the console to show the result. The report sends the site URL, status, and exit code, plus the resource, ID, and kind of change (added, changed, removed) for each item. It never sends the content of the diff.
+Reporting is best effort: it never changes the exit code nor the `--json` output, and a failure to reach Loopress is silent. The exit code still fails the job on drift (`1`) or when a resource could not be compared (`2`, not for a partial check); add `|| true` to only show the result in the console. The report sends the site URL, status, and exit code, plus the resource, ID, and kind of change (added, changed, removed) for each item. It never sends the content of the diff.
 
 ## Preview a pull request
 

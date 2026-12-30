@@ -65,6 +65,12 @@ describe('site-snapshots', () => {
     expect(ctx.warnings).toHaveBeenCalledWith(expect.stringContaining('without site-side snapshots'))
   })
 
+  it('says why the site does not give a snapshot back', async () => {
+    const get = vi.fn().mockRejectedValue(httpError(403, {error: 'Only a super admin can read it'}))
+
+    await expect(readSnapshotWithSite(context({get}), rootDir, 'theme-template', 'production', '7')).rejects.toThrow('Request failed (403)')
+  })
+
   it('only warns when the site refuses the snapshot', async () => {
     const ctx = context({post: vi.fn().mockRejectedValue(httpError(413, {error: 'Snapshot too large'}))})
 

@@ -3,7 +3,7 @@ import {z} from 'zod'
 import type {ResourceState} from '../../core/diff-state.js'
 
 import {errorMessage} from '../../utils/narrow.js'
-import {isApplicative404, isNotFoundError, type WpClient} from '../wordpress/wp-client.js'
+import {isApplicative404, isForbiddenError, isNotFoundError, type WpClient} from '../wordpress/wp-client.js'
 import {listSnapshots, readSnapshot, type Snapshot, type SnapshotSummary, stateToRecord} from './snapshot-store.js'
 
 // Snapshots kept on the site (plugin route `loopress/v1/snapshots`, a table of its own, scoped
@@ -101,6 +101,8 @@ async function readSiteSnapshot(context: SiteContext, resource: string, id: stri
       resource,
     }
   } catch (error) {
+    // The snapshot is there and the site says why it does not give it back.
+    if (isForbiddenError(error)) throw error
     if (isUnsupported(error)) warnUnsupported(context)
     return undefined
   }

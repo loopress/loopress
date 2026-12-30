@@ -82,7 +82,7 @@ On connect it sends the agent `instructions` (`src/instructions.ts`): what a Loo
 | `page_list` | No | `env?` | List the static pages managed by Loopress on WordPress (slug, status, URL) |
 | `page_rm` | Yes | `env?`, `slug`, `confirmation?` | Move a static page to the WordPress trash and delete its local file |
 | `page_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore static pages to the snapshot saved automatically before an earlier `page_push` (`list` shows what's available) |
-| `theme_child_push` | Yes | `env?`, `confirmation?` | Push local block templates (`theme/templates/<slug>.html`), parts (`theme/parts/<slug>.html`) and theme CSS (`theme/css/`, `theme/blocks/`) as the files of the Loopress child theme |
+| `theme_child_push` | Yes | `env?`, `overwrite?`, `confirmation?` | Push local block templates (`theme/templates/<slug>.html`), parts (`theme/parts/<slug>.html`) and theme CSS (`theme/css/`, `theme/blocks/`) as the files of the Loopress child theme |
 | `theme_child_list` | No | `env?` | Show the Loopress child theme: active or not, its templates and parts, and Site Editor edits |
 | `theme_child_rollback` | Yes | `env?`, `path?`, `list?`, `overwrite?`, `to?`, `confirmation?` | Restore the Loopress child theme (templates, parts, theme CSS) to the snapshot saved automatically before an earlier `theme_child_push`, removing what that push added (`list` shows what's available) |
 | `app_push` | Yes | `env?`, `name?`, `noBuild?`, `confirmation?` | Build (package.json `build` script) and push single-page app bundles (`apps/<name>/dist/`) to WordPress |
