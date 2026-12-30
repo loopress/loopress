@@ -1,16 +1,16 @@
 ---
 title: Post Meta
-description: Declare WordPress post meta keys as JSON files in Git, with their type, default and REST exposure. Meta values stay content.
+description: WordPress post meta keys in Git, as JSON files in meta/ pushed with lps meta. Meta values stay content.
 edition: light
 ---
 
-The `meta` command group declares post meta keys in code, the same way [`lps cpt`](/custom-post-types/) declares post types. Each post type gets one JSON file listing its keys, each with the arguments of WordPress's own [`register_post_meta()`](https://developer.wordpress.org/reference/functions/register_post_meta/), and the Loopress plugin registers them on every request.
+The `meta` command group declares post meta keys in code. Each post type gets one JSON file, `meta/<post-type>.json`, listing its keys, each with the arguments of WordPress's own [`register_post_meta()`](https://developer.wordpress.org/reference/functions/register_post_meta/), and the Loopress plugin registers them on every request.
 
 Only the keys are versioned: their name, type, default value, and whether they appear in the REST API. The **values** (the ISBN of each book, the page count of each post) are content, edited in WordPress, and stay in the database. Loopress never pulls, pushes or deletes them.
 
 A declared key gets a type WordPress enforces, a default returned when no value is set, and, with `show_in_rest`, a place in the REST API response of its post type: what a headless front or a script reads. To give editors a form to fill those values in, use [ACF](/acf/): `lps meta` declares, ACF edits.
 
-Like post types, a `meta/` file is data, never PHP, so post meta works with both editions of the plugin, Loopress Light included.
+A `meta/` file is data, never PHP, so post meta works with both editions of the plugin, Loopress Light included.
 
 ## Quick example
 
@@ -55,6 +55,7 @@ The content maps each meta key (1 to 255 letters, digits, `_` or `-`) to its `re
 An `array` key exposed in REST, for example:
 
 ```json
+// meta/book.json
 {
   "authors": {
     "type": "array",
@@ -71,6 +72,7 @@ An `array` key exposed in REST, for example:
 WordPress only includes meta in the REST response of a post type whose `supports` includes `custom-fields`. `post` and `page` have it. For a post type from `cpt/`, add it:
 
 ```json
+// cpt/book.json
 {
   "supports": ["title", "editor", "custom-fields"],
   "show_in_rest": true
@@ -92,15 +94,15 @@ A key starting with `_` (`_internal_ref`) is a protected key: WordPress hides it
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
-| `lps meta push [path]` | Create or update the keys of each post type from `meta/*.json`. Never deletes, never touches values. Refused if the post type's keys changed on WordPress since they were last read. |
 | `lps meta pull [path]` | Write the keys Loopress manages to `meta/<post-type>.json`. Keys registered by a theme or another plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps meta push [path]` | Create or update the keys of each post type from `meta/*.json`. Never deletes, never touches values. Refused if the post type's keys changed on WordPress since they were last read. |
 | `lps meta list` | Every meta key registered for a post type on the site, whether Loopress declares it, its type, and whether it's in REST. |
-| `lps meta rm <post-type>` | Stop registering the Loopress keys of one post type. Their values are **not** deleted. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps meta rollback` puts it back. |
 | `lps meta diff [path]` | What differs between `meta/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only meta`). |
+| `lps meta rm <post-type>` | Stop registering the Loopress keys of one post type. Their values are **not** deleted. The local file is left alone. Asks for confirmation. Saves a snapshot: `lps meta rollback` puts it back. |
 | `lps meta rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 
 **Example `lps meta list` output:**

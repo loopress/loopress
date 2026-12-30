@@ -1,6 +1,6 @@
 ---
 title: Themes
-description: Put a theme's versions, Global Styles, templates, template parts and CSS in Git, and push them to WordPress.
+description: Theme versions in loopress.json, plus Global Styles, templates, parts and CSS as files, pushed with lps theme. Styles and templates need a block theme.
 edition: full
 ---
 
@@ -114,7 +114,6 @@ theme/parts/header.html            → twentytwentyfive-loopress/parts/header.ht
 
 File names are lowercase letters, digits, `_` and `-`, the characters of a post type or taxonomy slug (`taxonomy-download_tag.html`). Same directory rules as pages otherwise. The directories are `theme/templates/` and `theme/parts/` by default, set `templateDir` and `partDir` in [`loopress.json`](/loopress-json/#resource-directories) to change them. `lps push` pushes templates and parts before pages, so a new page can use a template pushed in the same run.
 
-
 ## Theme CSS
 
 The same push bundles your theme's CSS into the child theme, with [esbuild](https://esbuild.github.io/), and the plugin loads it with WordPress's own functions, `style.css` after the parent theme's CSS, so your rule wins over the parent's when both have the same specificity. Two folders, two ways of loading:
@@ -157,21 +156,21 @@ The directories are `theme/css/` and `theme/blocks/` by default, set `cssDir` an
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. Theme templates and pages are also part of [`lps push`, `lps diff`, and `lps dev`](/workflow/).
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies. Theme templates and pages are also part of [`lps push`, `lps diff`, and `lps dev`](/workflow/).
 
 | Command | What it does |
 |---------|--------------|
 | `lps theme pull` / `lps theme push` | Everything theme related, in the order above. |
 | `lps theme add <slug>` | Add a theme to `loopress.json`, pinned to `"latest"` unless you pass `--version`. Local file only. |
-| `lps theme version pull` / `push` | The versions-only half: `pull` snapshots the installed themes into `loopress.json`, `push` installs the pins. `--force` and `--dry-run`. |
+| `lps theme version pull` / `push` | The versions-only half: `pull` snapshots the installed themes into `loopress.json`, `push` installs the pins. `--force` downgrades or takes over. |
 | `lps theme version rollback` | Restore the installed versions from the last snapshot. |
 | `lps theme status` | Report version drift between the themes on WordPress and `loopress.json`. Exits non-zero on drift, so it can gate a CI job. With `--json`, the result lists what differs (`missing`, `wrongVersion`, `collisions` for a theme installed outside Loopress, `removed` for one dropped from `loopress.json`). |
 | `lps theme activate [slug]` | Activate a theme, see below. |
-| `lps theme style pull [path]` | Write the active theme's Global Styles to a `.json` file. `--dry-run` / `-d`. |
-| `lps theme style push [path]` | Upload the local Global Styles file. `--dry-run` / `-d`. |
+| `lps theme style pull [path]` | Write the active theme's Global Styles to a `.json` file. |
+| `lps theme style push [path]` | Upload the local Global Styles file. |
 | `lps theme style diff [path]` | What differs between the file and an environment, or between two with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only theme-style`). Exits `0` when nothing differs, `1` on drift, `2` when the comparison failed. |
 | `lps theme style rollback` | Restore the Global Styles from the snapshot saved before an earlier push. `--list`, `--to <id>`. |
-| `lps theme child push` | Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Supports `--dry-run`. Stops when files of the child theme changed on the server, unless `--overwrite`. Refuses with "Nothing to push" when the project has no template, part or CSS directory. |
+| `lps theme child push` | Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Stops when files of the child theme changed on the server, unless `--overwrite`. Refuses with "Nothing to push" when the project has no template, part or CSS directory. |
 | `lps theme child list` | Show the child theme: active or not, its templates and parts, and those edited in the Site Editor. |
 | `lps theme child diff` | What differs between `theme/templates/` + `theme/parts/` and the child theme, Site Editor edits included, and the other files of the child theme changed on the server since the last push. Also part of [`lps diff`](/workflow/#lps-diff) (`--only template`, `--only part`). |
 | `lps theme child rollback` | Put back the child theme the last push replaced. |

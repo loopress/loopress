@@ -1,10 +1,10 @@
 ---
 title: ACF
-description: Push, pull and list Advanced Custom Fields configuration from the command line.
+description: ACF field groups, post types, taxonomies and options pages in Git, as JSON files in acf/ synced with lps acf. Field values stay content.
 edition: light
 ---
 
-The `acf` command group lets you version-control [Advanced Custom Fields](https://www.advancedcustomfields.com/) configuration as plain JSON files in Git: field groups, post types, taxonomies, and options pages.
+The `acf` command group lets you version-control [Advanced Custom Fields](https://www.advancedcustomfields.com/) configuration as plain JSON files in Git, in `acf/`: field groups, post types, taxonomies, and options pages.
 
 Requires ACF 6.1 or later to be installed and active on the WordPress site, either ACF PRO or the free [Secure Custom Fields](https://wordpress.org/plugins/secure-custom-fields/) fork. Every `lps acf` command also answers to `lps scf` (`lps scf pull`, `lps scf push`, ...), use whichever matches your plugin. On an older ACF, the commands stop and name the version the site runs. Options pages must be registered with `acf_add_options_page()` for pull/push to see them.
 
@@ -49,7 +49,7 @@ Files round-trip ACF's own export format untouched, the CLI only reads the `key`
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
@@ -59,70 +59,17 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps acf diff [path]` | Show what differs between your local ACF objects and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only acf`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
 | `lps acf rollback` | Restore ACF objects on WordPress to the snapshot saved automatically before an earlier `lps acf push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
-### `lps acf pull`
+`pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `acfDir`, else `./acf`.
 
-Download ACF field groups, post types, taxonomies, and options pages from WordPress and write them as `.json` files, one per object.
+### `--type`
 
-```bash
-lps acf pull [path]
-```
-
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `path` | `./acf` (or `loopress.json`'s `acfDir`) | Local directory where ACF configuration is written |
-
-| Flag | Description |
-|------|-------------|
-| `--type` | Limit to specific object types: `field-groups`, `post-types`, `taxonomies`, `options-pages`. Repeatable. |
-| `--dry-run` / `-d` | Show what would be written without touching the filesystem |
-
-Local files with a `key` no longer present on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first.
-
-**Example:**
+`lps acf pull`, `push` and `list` accept `--type` to limit the command to `field-groups`, `post-types`, `taxonomies` or `options-pages`. Repeatable.
 
 ```bash
 lps acf pull --type field-groups --dry-run
 ```
 
-### `lps acf push`
-
-Upload `.json` files from a local directory to WordPress. Each object is identified by its own stable `key`, so push always resolves to create-or-update on that object, there's no id/slug matching step like snippets.
-
-Active content is stripped from every string in the imported object (field labels, instructions, choices, a Message field's content) before it is stored: those are rendered in the block editor for every user who opens a post using the group, so a `<script>` or `onerror=` handler pushed there would otherwise run in an admin session. Benign HTML and plain text are left byte-for-byte unchanged.
-
-```bash
-lps acf push [path]
-```
-
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `path` | `./acf` (or `loopress.json`'s `acfDir`) | Local directory to read `.json` files from |
-
-| Flag | Description |
-|------|-------------|
-| `--type` | Limit to specific object types: `field-groups`, `post-types`, `taxonomies`, `options-pages`. Repeatable. |
-| `--dry-run` / `-d` | Show what would be pushed without making any changes |
-
-**Example:**
-
-```bash
-lps acf push ./acf
-```
-
-### `lps acf list`
-
-Print all ACF objects currently on WordPress, grouped by type.
-
-```bash
-lps acf list
-```
-
-| Flag | Description |
-|------|-------------|
-| `--type` | Limit to specific object types: `field-groups`, `post-types`, `taxonomies`, `options-pages`. Repeatable. |
-| `--json` | Output raw JSON instead of formatted text |
-
-**Example output:**
+Output of `lps acf list`:
 
 ```
 field-groups (2):
@@ -132,6 +79,10 @@ field-groups (2):
 options-pages (0):
   (none)
 ```
+
+## In wp-admin
+
+The **Config** tab of the Loopress admin page lists the site's field groups, post types, taxonomies and options pages, read-only.
 
 ## Related
 

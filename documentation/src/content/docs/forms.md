@@ -1,10 +1,10 @@
 ---
 title: Forms
-description: Push, pull and list WordPress forms from the command line.
+description: WPForms forms in Git, as JSON files in forms/ synced with lps form. Notifications and confirmations are not pushed unless you ask.
 edition: light
 ---
 
-The `form` command group lets you version-control forms as plain JSON files in Git.
+The `form` command group lets you version-control forms as plain JSON files in Git, one per form in `forms/`.
 
 Requires [WPForms](https://wpforms.com/) to be installed and active on the WordPress site. Other form plugins aren't supported yet.
 
@@ -44,7 +44,7 @@ Files round-trip WPForms' own export format untouched, the CLI only reads `id` t
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
@@ -54,75 +54,28 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps form diff [path]` | Show what differs between your local forms and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only form`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
 | `lps form rollback` | Restore forms on WordPress to the snapshot saved automatically before an earlier `lps form push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
-### `lps form pull`
+`pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `formDir`, else `./forms`.
 
-Download all forms from WordPress and write them as `.json` files, one per form.
-
-```bash
-lps form pull [path]
-```
-
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `path` | `./forms` (or `loopress.json`'s `formDir`) | Local directory where forms are written |
-
-| Flag | Description |
-|------|-------------|
-| `--dry-run` / `-d` | Show what would be written without touching the filesystem |
-
-Local files with an id no longer present on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first. Forms with no id are skipped with a warning.
-
-**Example:**
-
-```bash
-lps form pull --dry-run
-```
-
-### `lps form push`
-
-Upload `.json` files from a local directory to WordPress. Each form is matched by its `id`; if a local id doesn't exist on the target site (e.g. a fresh install), a new form is created instead and the local file is renamed to match the assigned id.
-
-```bash
-lps form push [path]
-```
-
-By default a push does **not** touch a form's notification or confirmation settings on the server: those decide where every submission is emailed and what the visitor sees, so a stray push must not be able to redirect them. Pass `--allow-notifications` to push those sections too; recipient addresses are then validated and the sender address must be on the site's own domain.
-
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `path` | `./forms` (or `loopress.json`'s `formDir`) | Local directory to read `.json` files from |
-
-| Flag | Description |
-|------|-------------|
-| `--dry-run` / `-d` | Show what would be pushed without making any changes |
-| `--allow-notifications` | Also push each form's notification and confirmation settings (recipients, sender, messages) |
-| `--overwrite` | Push even when the site would strip active content from a form, or over changes made on the site outside Loopress |
-
-**Example:**
-
-```bash
-lps form push ./forms
-```
-
-### `lps form list`
-
-Print all forms currently on WordPress.
-
-```bash
-lps form list
-```
-
-| Flag | Description |
-|------|-------------|
-| `--json` | Output raw JSON instead of formatted text |
-
-**Example output:**
+Output of `lps form list`:
 
 ```
 Forms (2):
   12. Contact Form
   17. Newsletter Signup
 ```
+
+### `lps form push`
+
+By default a push does **not** touch a form's notification or confirmation settings, see [Behavior](#behavior). Pass `--allow-notifications` to push them too.
+
+| Flag | Description |
+|------|-------------|
+| `--allow-notifications` | Also push each form's notification and confirmation settings (recipients, sender, messages) |
+| `--overwrite` | Push even when the site would strip active content from a form, or over changes made on the site outside Loopress |
+
+## In wp-admin
+
+The **Config** tab of the Loopress admin page lists the site's forms, read-only.
 
 ## Related
 

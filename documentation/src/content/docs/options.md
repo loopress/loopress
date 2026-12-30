@@ -1,28 +1,10 @@
 ---
 title: Options
-description: Track individual WordPress options (wp_options rows) as JSON files in Git and push them to other environments.
+description: Chosen wp_options rows in Git, as JSON files in options/ synced with lps option. Only the options you add are tracked.
 edition: light
 ---
 
-The `option` command group version-controls individual rows of the WordPress `wp_options` table: a plugin's settings array, the site's date format, the front page setting. Unlike the other resources, nothing is tracked by default. You pick the options you care about one by one with `lps option add`, and only those are ever pulled, pushed or compared.
-
-Each tracked option is one JSON file in `options/` (or `loopress.json`'s `optionDir`), named after the option:
-
-```json
-{
-  "autoload": "on",
-  "name": "wpseo_titles",
-  "readonly": false,
-  "value": {"separator": "sc-dash", "title-home-wpseo": "%%sitename%%"}
-}
-```
-
-An option value is copied as is between environments. Before pushing one to another site, check it doesn't embed post, page, term or user ids: those differ from one environment to the next.
-
-A theme's settings are in `theme_mods_<theme>`, where some values do not travel:
-
-- **Additional CSS**: the CSS is a post, not an option. `theme_mods_*` only holds its id (`custom_css_post_id`), which `pull` leaves out of the file and `push` and `rollback` never write: each site keeps its own.
-- **Image ids** (logo, header or background image) and **menu locations** (`nav_menu_locations`): copied as is, they point at whatever has that id on the target. Set menu locations with [`lps menu`](/menus/).
+The `option` command group version-controls individual rows of the WordPress `wp_options` table: a plugin's settings array, the site's date format, the front page setting. Nothing is tracked by default. You pick the options you care about one by one with `lps option add`, and only those are ever pulled, pushed or compared.
 
 ## Quick example
 
@@ -49,11 +31,35 @@ lps option list --plugin woocommerce --json | jq -j '.[].name | select(test("^wo
 
 Read the list before adding it: nothing is tracked by default and the guess can be wrong. Leave out the options that hold state rather than settings: `*_db_version`, `*_version`, install timestamps, dismissed notices, caches. WordPress or the plugin rewrites them on its own, so the diff would never come clean. Delete their files from `options/` before committing (`lps option rm` would also delete the option on the site, unless you pass `--local-only`).
 
+## File format
+
+Each tracked option is one JSON file in `options/` (or `loopress.json`'s `optionDir`), named after the option:
+
+```json
+// options/wpseo_titles.json
+{
+  "autoload": "on",
+  "name": "wpseo_titles",
+  "readonly": false,
+  "value": {"separator": "sc-dash", "title-home-wpseo": "%%sitename%%"}
+}
+```
+
+An option value is copied as is between environments. Before pushing one to another site, check it doesn't embed post, page, term or user ids: those differ from one environment to the next.
+
 ## Behavior
 
+- **Not shown in wp-admin.** The Loopress admin page does not list the tracked options.
 - **Only tracked options are touched.** `lps option add` starts tracking one, pull and push never see the others. Push creates or updates, it never deletes an option you don't track.
 - **A push is refused when the option changed in between.** Right before writing each option, it reads the option again and compares it with the value the push read when it started (the one saved for `lps option rollback`), and WordPress also refuses the write if the option changes between that read and the write. A settings page saved while the push runs is never overwritten silently: that option fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
 - **Every push and removal saves a snapshot**, so `lps option rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback. The snapshot keeps the [`refs`](#options-that-point-to-a-page) of each option, so a page reference is put back as the page's ID. A snapshot saved by an older CLI has none: the rollback then uses the ones in the option's file, so keep that file until the rollback is done.
+
+### Theme settings
+
+A theme's settings are in `theme_mods_<theme>`, where some values do not travel:
+
+- **Additional CSS**: the CSS is a post, not an option. `theme_mods_*` only holds its id (`custom_css_post_id`), which `pull` leaves out of the file and `push` and `rollback` never write: each site keeps its own.
+- **Image ids** (logo, header or background image) and **menu locations** (`nav_menu_locations`): copied as is, they point at whatever has that id on the target. Set menu locations with [`lps menu`](/menus/).
 
 ### Payment options
 
@@ -96,6 +102,7 @@ Some plugins store a page's ID in their settings: Easy Digital Downloads keeps i
 Declare those values in the file with `refs`, mapping where the ID sits in the value to its post type:
 
 ```json
+// options/edd_settings.json
 {
   "name": "edd_settings",
   "autoload": "yes",
@@ -141,7 +148,7 @@ Each refusal comes back with the plugin's own explanation.
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. Options are also part of the aggregate [`lps push`, `lps pull` and `lps diff`](/workflow/).
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies. Options are also part of the aggregate [`lps push`, `lps pull` and `lps diff`](/workflow/).
 
 | Command | What it does |
 |---------|--------------|
@@ -153,17 +160,9 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps option rollback` | Restore tracked options on WordPress to the snapshot saved automatically before an earlier `lps option push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 | `lps option add <name>` | Read an option from WordPress and write its file, which starts tracking it. |
 
-### `lps option add`
-
-Read an option from WordPress and write its file, which starts tracking it.
-
-```bash
-lps option add <name>
-```
-
 ### `lps option push`
 
-Write every tracked, non-readonly option to WordPress. Create or update only, it never deletes an option you don't track. Supports `--dry-run`.
+Write every tracked, non-readonly option to WordPress. Create or update only, it never deletes an option you don't track.
 
 ```bash
 lps option push --env staging
@@ -184,7 +183,7 @@ lps option list --no-core   # hide WordPress's own options
 
 ### `lps option rm`
 
-Stop tracking an option and delete it from WordPress. Supports `--dry-run`. Saves a snapshot, so `lps option rollback` puts it back: see [Rollback and Snapshots](/rollback/).
+Stop tracking an option and delete it from WordPress. Saves a snapshot, so `lps option rollback` puts it back: see [Rollback and Snapshots](/rollback/).
 
 ```bash
 lps option rm <name>

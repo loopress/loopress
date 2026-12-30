@@ -1,10 +1,10 @@
 ---
 title: Single-Page Apps
-description: Ship a pre-built Vue, React or Svelte bundle to WordPress and mount it into any page with a shortcode.
+description: Single-page apps in Git, one folder per app in apps/, whose built bundle lps app ships to WordPress. Loopress never installs dependencies.
 edition: full
 ---
 
-Single-page apps let you version-control a front-end application (Vue, React, Svelte, anything that builds to static files) alongside the rest of your WordPress config, ship its built output to the site over the REST API, and drop it into a page with a shortcode.
+With the `app` command group, you version-control a front-end application (Vue, React, Svelte, anything that builds to static files) alongside the rest of your WordPress config, one folder per app in `apps/`, ship its built output to the site over the REST API, and drop it into a page with a shortcode.
 
 Loopress ships the **build output**. When the app has a `package.json` with a `build` script, `lps app push` runs it first with the app's own package manager (read from `packageManager`, else from the nearest lockfile, else npm), so a forgotten rebuild never ships a stale `dist/`. Without a `build` script, the `dist/` folder is pushed as is. Loopress never installs dependencies: run the install yourself once.
 
@@ -79,6 +79,7 @@ Every field is optional.
 By default, any website can load your app's files straight from your server with `<script src="https://your-site/wp-content/loopress/apps/<name>/...">`. Set `crossOrigin` to stop that:
 
 ```json
+// apps/search/loopress.app.json
 { "crossOrigin": "same-origin" }
 ```
 
@@ -128,7 +129,7 @@ Pushing never removes another app on the site, and a build that fails to upload 
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. There is no `lps app diff`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies. There is no `lps app diff`.
 
 | Command | What it does |
 |---------|--------------|
@@ -137,6 +138,33 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps app list` | Print the apps currently on the site, with their build id, file count and total size. An app that was uploaded but never committed is flagged. `--json` outputs the raw array. |
 | `lps app rm <name>` | Delete an app's bundle from `wp-content/loopress/apps/` and unregister its shortcode. Local files are left untouched. `--dry-run` / `-d` reports what would be deleted, `--yes` / `-y` skips the confirmation (and the extra one shown for a `production` environment), `--json` prints `{ name, deleted, status }`. Saves a snapshot, so `lps app rollback` puts it back: see [Rollback and Snapshots](/rollback/). |
 | `lps app rollback` | Put back the builds the last push replaced, see below. |
+
+### `lps app pull`
+
+Pull every committed app into `apps/<name>/dist/`, writing a `loopress.app.json` alongside. When the app already has a `loopress.app.json`, its files go into its `assetsDir` and its local-only settings (`assetsDir`, `entry`) are kept: only `name`, `mountSelector`, `routing` and `crossOrigin` are refreshed from the site.
+
+```bash
+lps app pull [path]
+```
+
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `path` | `./apps` (or `loopress.json`'s `appDir`) | Local directory to write into |
+
+
+Local app directories (a folder with a `loopress.app.json`) whose app the site held at your last pull from this machine and no longer has are removed on pull, so the directory mirrors what is on the site. An app the site never had is kept and listed as not on the site yet, and one with uncommitted changes in any of its files is kept too (`--overwrite` removes it), see [pull mirrors the site](/concepts/#pull-mirrors-the-site). An asset whose content already matches the site's is not downloaded again. In a terminal the list is shown and confirmed first; in scripts and CI they are removed with a warning.
+
+With `--json`, `app pull` prints `{ pulled, orphans, status }`.
+
+Output of `lps app list`:
+
+```
+Apps (1):
+  search
+     Build:  9f2a1c7b4e10
+     Files:  22 files, 2.44 MB
+     Deployed: 2026-08-30T12:00:00+00:00
+```
 
 ### `lps app push`
 
@@ -157,13 +185,12 @@ lps app push [name]
 | Flag | Description |
 |------|-------------|
 | `--no-build` | Skip the `build` script and push `dist/` as is, for a CI that already built in an earlier step |
-| `--dry-run` / `-d` | List what would be uploaded and committed without touching the site |
-| `--yes` / `-y` | Skip the confirmation prompt shown when the target environment is of type `production` |
-| `--json` | Print the result as JSON (`{ pushed: [{ name, buildId, uploaded }], status }`) |
 
 Pushing never removes another app on the site, but it removes the assets of builds older than the one generation it keeps (see "One generation of grace" above). A build that fails to upload or commit leaves the previous build serving.
 
 Every real push also saves a [snapshot](/rollback/) for `lps app rollback`, with a copy of the bundles it sent and of the builds it replaced. Before uploading, the push reads the build it replaces from an earlier snapshot of this machine or, when none has it (a build pushed from CI or another machine), from the site: only the files the new build overwrites or drops are downloaded. When the site cannot give that build back, or when both builds take more than 25 MB, the push still succeeds and says so: a rollback that needs those files refuses before changing anything, undo the push by checking out the previous build in Git and pushing again.
+
+With `--json`, `app push` prints `{ pushed: [{ name, buildId, uploaded }], status }`.
 
 ### `lps app rollback`
 
@@ -174,36 +201,6 @@ lps app rollback
 ```
 
 The rollback uploads each app's previous build from the snapshot and commits it, and removes the apps the push created (`--dry-run` lists them). An app that existed before the push, or was created since by someone else, is never removed. When the snapshot has no full copy of a build to put back (see the size limit above), the rollback refuses, says why, and changes nothing.
-
-### `lps app pull`
-
-Pull every committed app into `apps/<name>/dist/`, writing a `loopress.app.json` alongside. When the app already has a `loopress.app.json`, its files go into its `assetsDir` and its local-only settings (`assetsDir`, `entry`) are kept: only `name`, `mountSelector`, `routing` and `crossOrigin` are refreshed from the site.
-
-```bash
-lps app pull [path]
-```
-
-| Argument | Default | Description |
-|----------|---------|-------------|
-| `path` | `./apps` (or `loopress.json`'s `appDir`) | Local directory to write into |
-
-| Flag | Description |
-|------|-------------|
-| `--dry-run` / `-d` | Show what would be written and removed without touching the filesystem |
-| `--yes` / `-y` | Skip the confirmation asked before removing local app directories |
-| `--json` | Print the result as JSON (`{ pulled, orphans, status }`) |
-
-Local app directories (a folder with a `loopress.app.json`) whose app the site held at your last pull from this machine and no longer has are removed on pull, so the directory mirrors what is on the site. An app the site never had is kept and listed as not on the site yet, and one with uncommitted changes in any of its files is kept too (`--overwrite` removes it), see [pull mirrors the site](/concepts/#pull-mirrors-the-site). An asset whose content already matches the site's is not downloaded again. In a terminal the list is shown and confirmed first; in scripts and CI they are removed with a warning.
-
-Output of `lps app list`:
-
-```
-Apps (1):
-  search
-     Build:  9f2a1c7b4e10
-     Files:  22 files, 2.44 MB
-     Deployed: 2026-08-30T12:00:00+00:00
-```
 
 ## In wp-admin
 

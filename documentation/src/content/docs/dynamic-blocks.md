@@ -1,10 +1,10 @@
 ---
 title: Dynamic Blocks
-description: Version-control server-rendered blocks (block.json + render.php, with their own CSS and JS) and place them in your pages and templates.
+description: Dynamic blocks in Git, as block.json and render.php folders in blocks/ pushed with lps block. A push never deletes a block.
 edition: full
 ---
 
-The `block` command group deploys dynamic blocks: a piece of HTML rendered by PHP on every request, with its own attributes, CSS and JS. One folder per block, in WordPress's own block format (`block.json` + `render.php`), registered by the Loopress plugin as `loopress/<slug>`.
+The `block` command group deploys dynamic blocks: a piece of HTML rendered by PHP on every request, with its own attributes, CSS and JS. One folder per block in `blocks/`, in WordPress's own block format (`block.json` + `render.php`), registered by the Loopress plugin as `loopress/<slug>`.
 
 ## When to use a block
 
@@ -124,7 +124,7 @@ Errors never break the page:
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
