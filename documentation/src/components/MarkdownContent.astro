@@ -4,6 +4,7 @@ import StarlightBlogMarkdownContent from "starlight-blog/components/MarkdownCont
 import { Aside } from "@astrojs/starlight/components";
 import ImageZoom from "starlight-image-zoom/components/ImageZoom.astro";
 import { getCollection } from "astro:content";
+import { groupRecipes } from "../lib/cookbook";
 
 const { entry } = Astro.locals.starlightRoute;
 const isBlogPost = entry.id.startsWith("blog/");
@@ -48,44 +49,9 @@ const cookbookKindCopy = {
 } as const;
 const cookbookKind = cookbookKindCopy[kind ?? "route"];
 
-// Keep in sync with the "Cookbook" sidebar section in astro.config.mjs.
-const cookbookCategoryLabels: Record<string, string> = {
-	"documents-and-files": "Documents & Files",
-	"content-and-data": "Content & Data",
-	"search-and-data-services": "Search & Data Services",
-	"auth-and-security": "Auth & Security",
-	"third-party-integrations": "Third-Party Integrations",
-	"site-as-code": "Site as Code",
-};
-
-let cookbookGroups: {
-	label: string;
-	recipes: { href: string; title: string; description?: string }[];
-}[] = [];
-
-if (isCookbookIndex) {
-	const recipes = await getCollection(
-		"docs",
-		(e) => e.id.startsWith("cookbook/") && !e.data.draft,
-	);
-
-	const byCategory = new Map<string, typeof recipes>();
-	for (const recipe of recipes) {
-		const category = recipe.id.split("/")[1] ?? "";
-		if (!byCategory.has(category)) byCategory.set(category, []);
-		byCategory.get(category)!.push(recipe);
-	}
-
-	cookbookGroups = Object.keys(cookbookCategoryLabels)
-		.filter((category) => byCategory.has(category))
-		.map((category) => ({
-			label: cookbookCategoryLabels[category],
-			recipes: byCategory
-				.get(category)!
-				.sort((a, b) => a.data.title.localeCompare(b.data.title))
-				.map((r) => ({ href: `/${r.id}/`, title: r.data.title, description: r.data.description })),
-		}));
-}
+const cookbookGroups = isCookbookIndex
+	? groupRecipes(await getCollection("docs", (e) => e.id.startsWith("cookbook/") && !e.data.draft))
+	: [];
 ---
 
 <ImageZoom />
