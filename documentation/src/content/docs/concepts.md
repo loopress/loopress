@@ -125,7 +125,7 @@ A branch often carries a feature that isn't ready for production next to changes
 }
 ```
 
-`*` matches within one directory, `**` across directories, `?` one character, `{a,b}` either of the two. Brackets are literal, so `routes/[order_id].php` means that file. A glob that names a directory (`apps/games`) covers everything inside it.
+`*` matches within one directory, `**` across directories, `?` one character, `{a,b}` either one. `[id]` is literal. A glob that names a directory (`apps/games`) covers everything inside it.
 
 Excluded means "leave alone", not "absent": an excluded file is never pushed, and never pruned or mirrored away either. `route push` and `hook push` keep a server file under an excluded path, and the child theme keeps the site's copy of an excluded template or part. Adding an exclude never deletes the feature from the environment.
 
