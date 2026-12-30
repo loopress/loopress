@@ -99,7 +99,7 @@ Keep page-builder plugins out of `loopress.json` and leave their pages to wp-adm
 
 ## WooCommerce
 
-On a shop, Loopress reaches the `woocommerce_*` options (store address, currency, checkout and account settings), tracked by name. Leave the payment options out (see [Options](/options/#payment-options)): add them with the [filtered command](/options/#track-a-plugins-settings), which skips them, delete the files of state options such as `*_db_version`, commit the new files in `options/`, then `lps pull` (it refuses to run over uncommitted files). Tax rates, shipping zones and part of the payment gateway setup live in WooCommerce's own database tables, which no resource covers: configure them in wp-admin, they are not in the repository.
+On a shop, Loopress reaches the `woocommerce_*` options (store address, currency, checkout and account settings), tracked by name. Leave the payment options out (see [Options](/options/#payment-options)): add them with the [filtered command](/options/#track-a-plugins-settings), which skips them, review the new files in `options/` and delete those of state options (such as `*_db_version`) and of the gateway settings the command leaves in (such as `woocommerce_bacs_settings` and `woocommerce_cod_settings`), commit the others, then `lps pull` (it refuses to run over uncommitted files). Tax rates, shipping zones and part of the payment gateway setup live in WooCommerce's own database tables, which no resource covers: configure them in wp-admin, they are not in the repository.
 
 ## Next steps
 

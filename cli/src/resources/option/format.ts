@@ -191,10 +191,18 @@ export function parseLocalOption(raw: string): LocalOption {
   return {...result.data, value: withoutSiteOnlyKeys(result.data.name, result.data.value)}
 }
 
+// Double quotes read the same in POSIX shells, PowerShell and cmd (which ignores single ones).
+// A path holding a character they expand is single quoted, in the syntax of the platform's shell.
+export function quotePath(path: string, platform: NodeJS.Platform = process.platform): string {
+  if (/^[\w./-]+$/u.test(path)) return path
+  if (!/["$`!%]/u.test(path)) return `"${path}"`
+  const apostrophe = platform === 'win32' ? "''" : String.raw`'\''`
+  const escaped = path.replaceAll("'", () => apostrophe)
+  return `'${escaped}'`
+}
+
 // Said wherever a tracked option the site refuses to hand out is left out.
 export function protectedOptionWarning(name: string, reason: string, dir: string): string {
   // Always named: the command may have read another directory than the configured one.
-  const escaped = dir.replaceAll("'", String.raw`'\''`)
-  const path = /^[\w./-]+$/u.test(dir) ? dir : `'${escaped}'`
-  return `${name}: ${reason} Left out, the other options are not affected. To stop tracking it: \`lps option rm ${name} --local-only --path ${path}\`. If Git already holds the key, replace it at the provider: deleting the file does not remove it from the history.`
+  return `${name}: ${reason} Left out, the other options are not affected. To stop tracking it: \`lps option rm ${name} --local-only --path ${quotePath(dir)}\`. If Git already holds the key, replace it at the provider: deleting the file does not remove it from the history.`
 }

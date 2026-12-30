@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {type WpClient} from '../../../src/adapters/wordpress/wp-client.js'
+import {quotePath} from '../../../src/resources/option/format.js'
 import {optionStateProvider} from '../../../src/resources/option/state.js'
 
 describe('optionStateProvider.remote', () => {
@@ -62,8 +63,14 @@ describe('an option a site refuses to hand out', () => {
       warnings.push(message)
     }, dir)
 
-    const escaped = dir.replaceAll("'", String.raw`'\''`)
-    expect(warnings).toEqual([expect.stringContaining(`lps option rm gateway --local-only --path '${escaped}'`)])
+    expect(warnings).toEqual([expect.stringContaining(`lps option rm gateway --local-only --path "${dir}"`)])
+  })
+
+  it('quotes the directory for the shell that reads it', () => {
+    expect(quotePath('config/options')).toBe('config/options')
+    expect(quotePath(String.raw`C:\work\option's`, 'win32')).toBe(String.raw`"C:\work\option's"`)
+    expect(quotePath("/srv/$site's", 'linux')).toBe(String.raw`'/srv/$site'\''s'`)
+    expect(quotePath("C:/$site's", 'win32')).toBe("'C:/$site''s'")
   })
 
   it('is left out of both sides of a comparison between two sites', async () => {

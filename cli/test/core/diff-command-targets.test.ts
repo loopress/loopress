@@ -105,6 +105,7 @@ describe('the targets of a diff', () => {
     const result = await cmd.report([cmd.providerTarget(provider, against)], against)
 
     expect(result.drift).toBe(false)
+    expect(result.resources.option).toEqual({added: [], changed: [], removed: []})
   })
 
   const composer = (name: string) => site({'loopress/v1/composer/json': {composerJson: `{"name": "${name}"}`}, 'loopress/v1/composer/lock': {composerLock: '{}'}})
