@@ -95,7 +95,7 @@ export default class Pull extends LoopressCommand {
       if (isNotFoundError(error)) return null
       const refusal = protectedReason(error)
       if (refusal !== undefined) {
-        this.warn(protectedOptionWarning(option.name, refusal))
+        this.warn(protectedOptionWarning(option.name, refusal, dir))
         return 'skipped'
       }
 

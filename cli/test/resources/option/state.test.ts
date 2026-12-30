@@ -35,6 +35,46 @@ describe('optionStateProvider.remote', () => {
   })
 })
 
+describe('an option a site refuses to hand out', () => {
+  let dir: string
+  const refusal = new Error('forbidden', {cause: {response: {body: JSON.stringify({error: 'Option holds "client_secret".'}), statusCode: 403}}})
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "lps option's "))
+    for (const name of ['gateway', 'plain']) writeFileSync(join(dir, `${name}.json`), JSON.stringify({autoload: 'on', name, value: 'local'}))
+  })
+
+  afterEach(() => {
+    rmSync(dir, {force: true, recursive: true})
+  })
+
+  const site = (refuses: boolean) =>
+    ({
+      async get(path: string) {
+        if (refuses && path.endsWith('/gateway')) throw refusal
+        return {autoload: 'on', value: path.split('/').at(-1)}
+      },
+    }) as unknown as WpClient
+
+  it('says how to untrack it in the directory it was read from', async () => {
+    const warnings: string[] = []
+    await optionStateProvider.remote(site(true), (message) => {
+      warnings.push(message)
+    }, dir)
+
+    const escaped = dir.replace("'", String.raw`'\''`)
+    expect(warnings).toEqual([expect.stringContaining(`lps option rm gateway --local-only --path '${escaped}'`)])
+  })
+
+  it('is left out of both sides of a comparison between two sites', async () => {
+    const refusing = await optionStateProvider.remote(site(true), () => {}, dir)
+    const serving = await optionStateProvider.remote(site(false), () => {}, dir)
+
+    expect((optionStateProvider.matchPeer?.(serving, refusing) ?? serving).keys().toArray()).toEqual(['plain'])
+    expect((optionStateProvider.matchPeer?.(refusing, serving) ?? refusing).keys().toArray()).toEqual(['plain'])
+  })
+})
+
 describe('option refs in a snapshot', () => {
   let dir: string
   const refs = {'.': 'page'}

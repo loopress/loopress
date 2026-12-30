@@ -56,6 +56,7 @@ export const optionStateProvider: ResourceStateProvider = {
     return state
   },
   matchBaseline: (saved, remote) => comparable(readSaved(saved), remote),
+  matchPeer: comparable,
   readSaved,
   // "auto" spellings mean WordPress decides, and reports what it decided: equal to the site's value
   // by design. `yes`/`no` are how WordPress stores `on`/`off` before 6.6. Only against the site:
@@ -96,7 +97,7 @@ export const optionStateProvider: ResourceStateProvider = {
         } catch (error) {
           const reason = protectedReason(error)
           if (reason !== undefined) {
-            onWarn(protectedOptionWarning(name, reason))
+            onWarn(protectedOptionWarning(name, reason, dir))
             refused.add(name)
             return null
           }

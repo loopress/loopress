@@ -84,6 +84,29 @@ const target = (title: string, left: Record<string, unknown>, right: Record<stri
 })
 
 describe('the targets of a diff', () => {
+  it('leaves what one site of --against refuses out of both', async () => {
+    const answers = new Map([['a', 1]])
+    const provider = {
+      dirKind: 'option',
+      async local() {
+        return new Map()
+      },
+      matchPeer: (own: ResourceState, peer: ResourceState) => new Map([...own].filter(([id]) => peer.has(id))),
+      async remote(wp: WpClient) {
+        return wp === other ? new Map() : new Map(answers)
+      },
+      resource: 'option',
+      title: 'Options',
+    } as unknown as ResourceStateProvider
+    const other = site({})
+    const {cmd, sides} = make()
+    const against = sides(other)
+
+    const result = await cmd.report([cmd.providerTarget(provider, against)], against)
+
+    expect(result.drift).toBe(false)
+  })
+
   const composer = (name: string) => site({'loopress/v1/composer/json': {composerJson: `{"name": "${name}"}`}, 'loopress/v1/composer/lock': {composerLock: '{}'}})
 
   it('reads Composer from the other site with --against, from the project otherwise', async () => {
