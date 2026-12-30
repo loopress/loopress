@@ -306,6 +306,14 @@ export function unprocessableReason(error: unknown): string | undefined {
   return statusCode === 422 && typeof reason === 'string' ? reason : undefined
 }
 
+// A 403 the plugin raises with an `error` message (an option holding a credential): the message,
+// or undefined for any other error, WordPress's own `code`/`message` refusals included.
+export function protectedReason(error: unknown): string | undefined {
+  const {body, statusCode} = responseOf(causeOf(error))
+  const reason = parseBody(body).error
+  return statusCode === 403 && typeof reason === 'string' ? reason : undefined
+}
+
 export function isTimeoutError(error: unknown): boolean {
   const cause = causeOf(error)
   return isRecord(cause) && cause.name === 'TimeoutError'

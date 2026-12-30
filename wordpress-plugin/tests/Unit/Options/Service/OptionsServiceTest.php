@@ -260,7 +260,7 @@ class OptionsServiceTest extends BrainMonkeyTestCase
         $this->wpdb->rows = ['my_settings' => 'yes'];
 
         $this->expectException(ProtectedOptionException::class);
-        $this->expectExceptionMessage('(aws-access-token) in its value at &quot;a.b&quot;');
+        $this->expectExceptionMessage('(aws-access-token) in its value at "a.b"');
         $this->service->getOption('my_settings');
     }
 
@@ -800,5 +800,64 @@ class OptionsServiceTest extends BrainMonkeyTestCase
         }
 
         $this->fail('Expected a StaleRevisionException.');
+    }
+
+    // ── credential field names ──────────────────────────────────────────────
+
+    /** @return array<string, array{string, array<mixed>, string}> */
+    public static function credentialFieldProvider(): array
+    {
+        return [
+            'stripe webhook only' => ['woocommerce_stripe_settings', ['webhook_secret' => 'invented-1'], 'webhook_secret'],
+            'paypal password'     => ['woocommerce_paypal_settings', ['api_password' => 'invented-2'], 'api_password'],
+            'paypal signature'    => ['woocommerce_paypal_settings', ['sandbox_api_signature' => 'invented-3'], 'sandbox_api_signature'],
+            'paypal payments'     => ['woocommerce-ppcp-data-common', ['client_secret' => 'invented-4'], 'client_secret'],
+            'nested, prefixed'    => ['my_settings', ['a' => [['test_webhook_secret' => 'invented-5']]], 'a.0.test_webhook_secret'],
+            'in an object'        => ['my_settings', ['a' => (object) ['private_key' => 'invented-6']], 'a.private_key'],
+            'hyphenated'          => ['wpforms_settings', ['stripe-live-secret-key' => 'invented-7'], 'stripe-live-secret-key'],
+            'mode suffix'         => ['my_settings', ['client_secret_sandbox' => 'invented-8'], 'client_secret_sandbox'],
+        ];
+    }
+
+    /** @param array<mixed> $value */
+    #[\PHPUnit\Framework\Attributes\DataProvider('credentialFieldProvider')]
+    public function test_get_option_refuses_a_filled_credential_field(string $name, array $value, string $path): void
+    {
+        $this->wpdb->rows = [$name => 'yes'];
+        Functions\when('get_option')->justReturn($value);
+
+        try {
+            $this->service->getOption($name);
+            $this->fail('Expected the credential field to be refused');
+        } catch (ProtectedOptionException $e) {
+            $this->assertStringContainsString($path, $e->getMessage());
+            $this->assertStringNotContainsString('invented-', $e->getMessage());
+        }
+    }
+
+    public function test_get_option_accepts_empty_credential_fields_and_harmless_names(): void
+    {
+        $value = ['webhook_secret' => '', 'password_reset_subject' => 'Reset', 'token_lifetime' => '3600', 'secret_key_label' => 'Key'];
+        $this->wpdb->rows = ['my_settings' => 'yes'];
+        Functions\when('get_option')->justReturn($value);
+
+        $this->assertSame($value, $this->service->getOption('my_settings')['value'] ?? null);
+    }
+
+    public function test_the_readable_filter_allows_a_credential_field(): void
+    {
+        $this->wpdb->rows = ['my_settings' => 'yes'];
+        Functions\when('get_option')->justReturn(['client_secret' => 'invented']);
+        Functions\when('apply_filters')->justReturn(true);
+
+        $this->assertNotNull($this->service->getOption('my_settings'));
+    }
+
+    public function test_update_option_refuses_a_credential_before_writing_it(): void
+    {
+        Functions\expect('update_option')->never();
+
+        $this->expectException(ProtectedOptionException::class);
+        $this->service->updateOption('my_settings', ['api_password' => 'invented'], null);
     }
 }

@@ -190,3 +190,8 @@ export function parseLocalOption(raw: string): LocalOption {
 
   return {...result.data, value: withoutSiteOnlyKeys(result.data.name, result.data.value)}
 }
+
+// Said wherever a tracked option the site refuses to hand out is left out.
+export function protectedOptionWarning(name: string, reason: string): string {
+  return `${name}: ${reason} Left out, the other options are not affected. To stop tracking it: \`lps option rm ${name} --local-only\`. If Git already holds the key, replace it at the provider: deleting the file does not remove it from the history.`
+}
