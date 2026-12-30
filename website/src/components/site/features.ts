@@ -8,8 +8,8 @@ export type Feature = {
   slug: string;
   name: string;
   edition: "Light" | "Full";
-  // Merged, not released yet. On release: remove it, put the texts in the present tense and add the
-  // docs link (/wordpress-plugin/#request-profiling).
+  // Merged, not released yet. On release: remove it, put the texts in the present tense, add the
+  // docs link (/performance-and-logs/) and remove `soon: true` in the docs pages.
   soon?: boolean;
   line: string; // the home
   seoTitle: string; // 30 to 65 characters
