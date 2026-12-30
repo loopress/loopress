@@ -1,6 +1,6 @@
 ---
 title: Plugins
-description: Pin WordPress.org plugin versions as pins in `loopress.json` and install the identical set on any environment, via Composer and WPackagist.
+description: WordPress.org plugin versions in Git, as pins in loopress.json, installed by lps plugin push. Plugin settings are not part of the pins.
 edition: full
 ---
 
@@ -22,6 +22,7 @@ lps plugin push --env staging
 ## File format
 
 ```json
+// loopress.json
 {
   "plugins": {
     "woocommerce": "9.4.2",
@@ -52,6 +53,7 @@ A `composer.json` in your repo (from `lps composer init`) is for PHP libraries o
 
 ## Behavior
 
+- **The pins don't show in wp-admin.** The Loopress admin page has no view of them: installed plugins are on WordPress's own **Plugins** screen.
 - **Exact pins reproduce identically**; a `"latest"` entry is re-resolved on each push.
 - **Every real push saves a snapshot**, so `lps plugin rollback` puts it back, see [Rollback and Snapshots](/rollback/).
 - **A Composer run can outlive the request.** When `lps plugin push` or a plugin or theme rollback times out, the CLI ends its message with "The Composer run may still be in progress on the server. Once it is done, check `lps plugin status`", and adds "and activate <slug> if needed" when the run had switched plugins off. Wait a minute, run `lps plugin status`, then activate what is still off. `lps composer push` prints the same first sentence with no next step: wait, then run `lps diff --only composer` and push again if it still reports a difference.
@@ -67,7 +69,7 @@ A `composer.json` in your repo (from `lps composer init`) is for PHP libraries o
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
@@ -79,20 +81,6 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps plugin audit` | Check every pinned plugin against a WordPress vulnerability database ([wpvulnerability.net](https://www.wpvulnerability.net/)) and the WordPress.org plugin API for health signals (removed from the directory, PHP requirement, abandonment). Exits non-zero when a known vulnerability affects a pinned version. |
 | `lps plugin outdated` | Compare every plugin in `loopress.json` to the latest version on WordPress.org. The table lists the slug, the current pin, the latest version and the jump (`major`, `minor` or `patch`). Plugins that are not on WordPress.org (zip, premium) are listed as `unknown`, never as an error, a plugin closed on WordPress.org is reported as `closed` and fails the check, and a `latest` pin is never behind. Exits non-zero when a plugin is behind, so it works in CI. Add `--json` for a machine-readable result. It reads `loopress.json` only: no configured project or environment is needed, and the same goes for `lps plugin update` and `lps plugin audit`. |
 | `lps plugin update [slug...]` | Rewrite plugin versions in `loopress.json` to the latest WordPress.org release, for every plugin or only the slugs you name. |
-
-### `lps plugin add`
-
-```bash
-lps plugin add woocommerce                 # pins "latest"
-lps plugin add woocommerce --version 9.4.2 # pins an exact version
-```
-
-| Flag | Description |
-|------|-------------|
-| `--version` | Exact version to pin (default `"latest"`) |
-| `--dry-run` / `-d` | Show what would be written without touching `loopress.json` |
-
-A plugin that requires others (its `Requires Plugins` header, e.g. `dokan-lite` requires `woocommerce`) brings them along: `lps plugin add` reads the dependencies from WordPress.org and adds the missing ones as `"latest"`, transitively. A dependency already in `loopress.json` keeps its pin. If WordPress.org is unreachable, only the plugin itself is added.
 
 ### `lps plugin pull`
 
@@ -125,7 +113,6 @@ Install the pins on the site via Composer + WPackagist, and apply each plugin's 
 |------|-------------|
 | `--force` | Allow downgrades, and let Loopress take over a plugin installed by hand (replaces its files) |
 | `--prune` | Deactivate WordPress.org plugins that are active on the site but absent from `loopress.json`. Premium and other plugins WordPress.org doesn't list are skipped and reported as `pruneSkipped` in `--json` |
-| `--dry-run` / `-d` | Show the plan without making changes |
 
 The plan lists what will be installed, re-pinned, activated, taken over, or uninstalled:
 
@@ -143,6 +130,21 @@ Activation follows dependencies: WordPress refuses to activate a plugin while a 
 **Downgrades** are refused without `--force`: reinstalling older plugin files does not undo database migrations the newer version ran. **Plugins installed outside Loopress** are refused without `--force`, because Composer can't cleanly install over an unmanaged folder. With `--force`, the push replaces them and leaves each one in the state `loopress.json` asks for (active unless pinned `"active": false`). A copy outside the plugin's folder is deleted: on a fresh WordPress, taking over `hello-dolly` installs `wp-content/plugins/hello-dolly/` and removes core's `hello.php`, so the two never coexist.
 
 A `composer.json` of libraries next to `loopress.json` changes nothing here: `lps plugin push` sends the plugins only, and `lps composer push` sends the libraries only. Each push leaves the other's packages as they are on the site.
+
+### `lps plugin add`
+
+```bash
+lps plugin add woocommerce                 # pins "latest"
+lps plugin add woocommerce --version 9.4.2 # pins an exact version
+```
+
+| Flag | Description |
+|------|-------------|
+| `--version` | Exact version to pin (default `"latest"`) |
+
+`lps plugin add --dry-run` shows what would be written without touching `loopress.json`.
+
+A plugin that requires others (its `Requires Plugins` header, e.g. `dokan-lite` requires `woocommerce`) brings them along: `lps plugin add` reads the dependencies from WordPress.org and adds the missing ones as `"latest"`, transitively. A dependency already in `loopress.json` keeps its pin. If WordPress.org is unreachable, only the plugin itself is added.
 
 ### `lps plugin update [slug...]`
 

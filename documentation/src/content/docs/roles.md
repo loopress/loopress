@@ -1,10 +1,10 @@
 ---
 title: Roles
-description: Declare custom WordPress user roles and their capabilities as JSON files in Git, the same on every environment.
+description: Custom WordPress roles and capabilities in Git, as JSON files in roles/ pushed with lps role. Which users have a role stays content.
 edition: light
 ---
 
-The `role` command group declares custom WordPress user roles in code: a "Client editor" that can edit pages but not plugins, a "Shop manager" for a store. Each role is one JSON file holding its name and its capabilities, and the Loopress plugin adds it on every request, so the role is identical on local, staging and production.
+The `role` command group declares custom WordPress user roles in code: a "Client editor" that can edit pages but not plugins, a "Shop manager" for a store. Each role is one JSON file, `roles/<slug>.json`, holding its name and its capabilities, and the Loopress plugin adds it on every request, so the role is identical on local, staging and production.
 
 Only the role itself is versioned. Which users have it is content, set in wp-admin, and Loopress never pulls or pushes it.
 
@@ -52,7 +52,7 @@ The file name is the role's slug: 1 to 50 lowercase letters, digits, `_` or `-`.
 
 There is no inheritance: list every capability the role needs. WordPress documents the capabilities of each built-in role in [Roles and Capabilities](https://wordpress.org/documentation/article/roles-and-capabilities/), a good starting point to copy from. `lps validate` checks all of this before you push.
 
-## Granting capabilities to a built-in role
+### Granting capabilities to a built-in role
 
 A custom post type with its own `capabilities` is invisible to administrators and editors until they are granted those capabilities. A file named after a built-in role adds capabilities to it, and only that:
 
@@ -90,15 +90,15 @@ A role with the same slug already saved on the site, created by hand or by a plu
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
-| `lps role push [path]` | Create or update each role from `roles/*.json`. Never deletes a role, never changes which users have it. Refused if the role changed on WordPress since it was last read. |
 | `lps role pull [path]` | Write the roles Loopress manages to `roles/<slug>.json`. Roles created by a plugin are never pulled, and a built-in role only with the grants Loopress manages. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps role push [path]` | Create or update each role from `roles/*.json`. Never deletes a role, never changes which users have it. Refused if the role changed on WordPress since it was last read. |
 | `lps role list` | Every role on the site, where it comes from (Loopress, WordPress, a plugin) and how many users have it. |
-| `lps role rm <slug>` | Stop registering a Loopress role. The stored assignment remains. A removed custom role is not shown in users' profiles and grants no capability until it's pushed again; removing a built-in role's declaration only stops its additional Loopress grants, the native role stays. Capabilities from other roles and direct grants still apply. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps role rollback` puts it back. |
 | `lps role diff [path]` | What differs between `roles/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only role`). |
+| `lps role rm <slug>` | Stop registering a Loopress role. The stored assignment remains. A removed custom role is not shown in users' profiles and grants no capability until it's pushed again; removing a built-in role's declaration only stops its additional Loopress grants, the native role stays. Capabilities from other roles and direct grants still apply. The local file is left alone. Asks for confirmation. Saves a snapshot: `lps role rollback` puts it back. |
 | `lps role rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 
 **Example `lps role list` output:**

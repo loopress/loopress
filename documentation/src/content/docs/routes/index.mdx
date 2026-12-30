@@ -1,13 +1,13 @@
 ---
 title: REST routes
-description: Push custom WordPress REST API endpoints from version-controlled PHP files, and see what's live from the plugin's admin UI.
+description: Custom REST API endpoints in Git, as PHP files in routes/ pushed with lps route. Administrators only, unless a file opens access.
 edition: full
 ---
 
 import { Image } from 'astro:assets';
 import apiTabImg from '../../images/loopress-ui-api.png';
 
-REST routes let you version-control custom WordPress REST API endpoints as plain PHP files in Git. Each file becomes one REST route on the site, no other plugin required. Routes are closed by default (administrators only), and every file can opt into its own access rules, CORS headers, and Composer dependencies. A broken file is skipped and logged, never breaking the rest of the site's REST API.
+REST routes let you version-control custom WordPress REST API endpoints as plain PHP files in Git. The `route` command group pushes them from `routes/`. Each file becomes one REST route on the site, no other plugin required. Routes are closed by default (administrators only), and every file can opt into its own access rules, CORS headers, and Composer dependencies. A broken file is skipped and logged, never breaking the rest of the site's REST API.
 
 A route is the right resource when something needs a URL that answers with data. For the other resources that ship code, see [Which one to use](/which-one/). For everything a route file can do (request handling, responses, authentication, CORS, namespaces, the security model), see [Writing REST Routes](/routes/routes/).
 
@@ -17,6 +17,7 @@ Write a PHP class with one public method per HTTP verb, push it with `lps route 
 
 ```php
 <?php
+// routes/hello-world.php
 
 declare(strict_types=1);
 
@@ -76,15 +77,15 @@ What push does, and deliberately does not do:
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--yes`, and `--json` where it applies.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--yes` and `--json`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
-| `lps route pull [path]` | Download all REST route files from WordPress, one `.php` file per route. `--dry-run` / `-d` shows what would be written. |
+| `lps route pull [path]` | Download all REST route files from WordPress, one `.php` file per route. |
 | `lps route push [path]` | Upload `.php` files from a local directory, see below. |
 | `lps route list` | Print all REST route files currently on WordPress, see below. |
 | `lps route diff [path]` | What differs between your local REST route files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only route`). Exits `0` in sync, `1` on differences, `2` when the comparison failed. |
-| `lps route rm <filename>` | Delete one REST route file by slug without `.php` (`hello-world` or `invoice-pdf/[order_id]`). `lps route remove` is an alias. The command for deleting one route on purpose (`lps route push` also prunes routes with no local file): the files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them. `--yes` / `-y` skips the confirmation (required in a non-interactive shell), `--dry-run` / `-d` shows what would be removed. Saves a snapshot, so `lps route rollback` puts it back. |
+| `lps route rm <filename>` | Delete one REST route file by slug without `.php` (`hello-world` or `invoice-pdf/[order_id]`). `lps route remove` is an alias. The command for deleting one route on purpose (`lps route push` also prunes routes with no local file): the files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them. Saves a snapshot, so `lps route rollback` puts it back. |
 | `lps route rollback` | Restore REST route files to the snapshot saved before an earlier push. `--list` shows the snapshots, `--to <id>` picks an older one. See [Rollback and Snapshots](/rollback/). |
 
 `lps api` was renamed `lps route`: the old name still works and prints a warning, and will be removed at 1.0. Likewise `--only api` and `--skip api` became `route`, and the `apiDir` key of `loopress.json` became `routeDir` (default `routes/`, was `api/`). The old key and an existing `api/` directory are still read, with a warning, when the new ones are absent.
@@ -98,9 +99,7 @@ lps route push --no-prune     # keep routes that are only on the site
 
 | Flag | Description |
 |------|-------------|
-| `--dry-run` / `-d` | Show what would be pushed without making any changes |
 | `--no-prune` | Keep REST route files on WordPress that have no local counterpart (by default push deletes them) |
-| `--yes` / `-y` | Skip the confirmation prompt when pushing to `production` (required in a non-interactive shell) |
 
 What push does, and deliberately does not do, is under [Behavior](#push).
 

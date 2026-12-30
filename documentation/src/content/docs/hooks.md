@@ -1,6 +1,6 @@
 ---
 title: Hooks
-description: Version-control WordPress actions, filters, and scheduled (cron) tasks as plain PHP files.
+description: WordPress actions, filters and cron tasks in Git, as PHP files in hooks/ pushed with lps hook. A push deletes server hooks that have no local file.
 edition: full
 ---
 
@@ -18,6 +18,7 @@ Since these files call WordPress functions from a repo where WordPress isn't ins
 
 ```php
 <?php
+// hooks/content-hooks.php
 
 declare(strict_types=1);
 
@@ -94,6 +95,7 @@ public function shorten(int $length): int
 Runs a method on a recurring schedule instead of an existing WordPress event:
 
 ```php
+// hooks/invoice-cleanup.php
 use Loopress\Hooks\Attribute\Cron;
 
 class InvoiceCleanup
@@ -111,6 +113,7 @@ class InvoiceCleanup
 By default the WordPress action bound to the job is `loopress_hooks_cron_{slug}_{method}` (slashes in a nested slug become underscores), pass `hook` to `#[Cron]` to name it yourself, useful if another part of your code needs to `do_action()` the same job on demand:
 
 ```php
+// hooks/invoice-cleanup.php
 #[Cron('daily', hook: 'acme_invoice_cleanup')]
 public function cleanup(): void { /* ... */ }
 ```
@@ -127,6 +130,7 @@ Falling back to the unfiltered value is right for `the_content`, wrong for a fil
 Pass `onError: 'throw'` to `#[Filter]` or `#[Action]` for those hooks: the error is still recorded (`lps hook list`, `lps doctor`), then rethrown, so the request ends in an error and nothing is granted. The default is `onError: 'catch'`, the behavior described above.
 
 ```php
+// hooks/require-login.php
 #[Filter('rest_authentication_errors', onError: 'throw')]
 public function requireLogin(mixed $result): mixed
 {
@@ -137,6 +141,7 @@ public function requireLogin(mixed $result): mixed
 To return a specific restrictive value instead of failing the request, catch the error yourself:
 
 ```php
+// hooks/require-login.php
 #[Filter('rest_authentication_errors')]
 public function requireLogin(mixed $result): mixed
 {
@@ -171,15 +176,15 @@ Pushing mirrors the directory: a hook file on the server with no local counterpa
 
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `hookDir`, else `./hooks`.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies. All of them take the directory from the `path` argument, else `loopress.json`'s `hookDir`, else `hooks`. `hookDir` and its default are relative to `rootDir`, a `path` argument is used as given.
 
 | Command | What it does |
 |---------|--------------|
-| `lps hook pull [path]` | Download all hook files from WordPress. A local `.php` file whose slug no longer exists on WordPress is removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). `--dry-run` / `-d` shows what would be written. |
+| `lps hook pull [path]` | Download all hook files from WordPress. A local `.php` file whose slug no longer exists on WordPress is removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps hook push [path]` | Upload `.php` files from a local directory, see below. |
 | `lps hook list` | Print all hook files on WordPress, with load and runtime errors, see below. |
 | `lps hook diff [path]` | What differs between your local hook files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only hook`). Exits `0` in sync, `1` on differences, `2` when the comparison failed. |
-| `lps hook rm <filename>` | Delete one hook file from WordPress, by slug without `.php` (`content-filters` or `content/filters`). `lps hook remove` is an alias. Hook files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them. `--yes` / `-y` skips the confirmation (required in a non-interactive shell), `--dry-run` / `-d` shows what would be removed. |
+| `lps hook rm <filename>` | Delete one hook file from WordPress, by slug without `.php` (`content-filters` or `content/filters`). `lps hook remove` is an alias. Hook files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them. |
 | `lps hook rollback` | Restore hook files to the snapshot saved before an earlier push. `--list` shows the snapshots, `--to <id>` picks an older one. See [Rollback and Snapshots](/rollback/). |
 
 `lps hook rm` saves a snapshot too, so `lps hook rollback` puts the file back.
@@ -192,9 +197,7 @@ lps hook push [path]
 
 | Flag | Description |
 |------|-------------|
-| `--dry-run` / `-d` | Show what would be pushed without making any changes |
 | `--no-prune` | Keep hook files on WordPress that have no local counterpart (by default push deletes them) |
-| `--yes` / `-y` | Skip the confirmation prompt when pushing to `production` (required in a non-interactive shell) |
 
 What the push checks and keeps is described under [Behavior](#what-a-push-checks-and-keeps).
 
@@ -212,10 +215,6 @@ Found 2 hook files:
 ```
 
 A runtime error is reported until the file changes: push a fixed version and it disappears. The same error is recorded at most once a minute, so a hook failing on every request doesn't write to the database on every request.
-
-| Flag | Description |
-|------|-------------|
-| `--json` | Output raw JSON instead of formatted text |
 
 ## In wp-admin
 

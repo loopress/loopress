@@ -1,14 +1,14 @@
 ---
 title: Taxonomies
-description: Declare WordPress taxonomies as JSON files in Git, attach them to post types, and see every taxonomy on the site in wp-admin. Terms stay content.
+description: WordPress taxonomies in Git, as JSON files in taxonomies/ pushed with lps taxonomy. Terms stay content.
 edition: light
 ---
 
-The `taxonomy` command group declares WordPress taxonomies in code, the same way [`lps cpt`](/custom-post-types/) declares post types. Each taxonomy is one JSON file holding the arguments of WordPress's own [`register_taxonomy()`](https://developer.wordpress.org/reference/functions/register_taxonomy/), and the Loopress plugin registers it on every request.
+The `taxonomy` command group declares WordPress taxonomies in code. Each taxonomy is one JSON file, `taxonomies/<slug>.json`, holding the arguments of WordPress's own [`register_taxonomy()`](https://developer.wordpress.org/reference/functions/register_taxonomy/), and the Loopress plugin registers it on every request.
 
 Only the taxonomy itself is versioned: its name, labels, whether it nests like categories or stays flat like tags, its URL. Its **terms** ("Fantasy", "Sci-fi", every tag on a post) are content, created by editors, and stay in the database like posts do. Loopress never pulls, pushes or deletes them.
 
-Like post types, a `taxonomies/` file is data, never PHP, so taxonomies work with both editions of the plugin, Loopress Light included.
+A `taxonomies/` file is data, never PHP, so taxonomies work with both editions of the plugin, Loopress Light included.
 
 ## Quick example
 
@@ -66,17 +66,29 @@ Need one of those? Register that taxonomy from a [hook](/hooks/) instead.
 - **Every push and removal saves a snapshot**, so `lps taxonomy rollback` puts it back, see [Rollback and Snapshots](/rollback/). If a push prints a snapshot warning, no snapshot was saved and it cannot be rolled back, so check for one before relying on rollback.
 - **A changed `rewrite.slug` is warned about.** `lps taxonomy push` prints one `/old-path/ will return 404 after this push` warning per prefix that stops answering (also on `--dry-run`, and as `brokenUrls` in `--json`), then pushes anyway. WordPress does not redirect it: see [Redirects after a rename](/cookbook/site-as-code/redirects-after-a-rename/).
 
+### Other ways to declare taxonomies
+
+| Where the taxonomy lives | How Loopress syncs it |
+|--------------------------|-----------------------|
+| `taxonomies/<slug>.json` files | `lps taxonomy`, this page |
+| ACF's own taxonomy screen (ACF 6.1+) | [`lps acf`](/acf/), `--type taxonomies` |
+| PHP code calling `register_taxonomy()` | a [hook](/hooks/) (Loopress Full) |
+
+:::note
+Terms are out of scope by design: a taxonomy is structure, its terms are content. Versioning a closed list of terms that code depends on (an "event type" with a fixed set of values) may come later as an opt-in. Free tagging never will.
+:::
+
 ## Commands
 
-Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--json`, and `--yes` where it applies. They work exactly like their [`lps cpt`](/custom-post-types/#commands) counterparts.
+Every command below also accepts the [common flags](/cli/common-flags/#common-flags): `--env`, `--dry-run`, `--json` and `--yes`, each where it applies.
 
 | Command | What it does |
 |---------|--------------|
-| `lps taxonomy push [path]` | Create or update each taxonomy from `taxonomies/*.json`. Never deletes a taxonomy, never touches terms. Refused if the taxonomy changed on WordPress since it was last read. |
 | `lps taxonomy pull [path]` | Write the taxonomies Loopress manages to `taxonomies/<slug>.json`. Taxonomies from WordPress, a theme or another plugin are never pulled. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps taxonomy push [path]` | Create or update each taxonomy from `taxonomies/*.json`. Never deletes a taxonomy, never touches terms. Refused if the taxonomy changed on WordPress since it was last read. |
 | `lps taxonomy list` | Every taxonomy on the site, where it comes from (Loopress, WordPress, ACF, CPT UI, a theme or plugin), how many terms it has and which post types it's attached to. |
-| `lps taxonomy rm <slug>` | Stop registering a Loopress taxonomy. Its terms are **not** deleted: they stay in the database, hidden until it's registered again. The local file is left alone. Asks for confirmation, `--yes` skips it. Saves a snapshot: `lps taxonomy rollback` puts it back. |
 | `lps taxonomy diff [path]` | What differs between `taxonomies/` and an environment, or two environments with `--against`. Also part of [`lps diff`](/workflow/#lps-diff) (`--only taxonomy`). |
+| `lps taxonomy rm <slug>` | Stop registering a Loopress taxonomy. Its terms are **not** deleted: they stay in the database, hidden until it's registered again. The local file is left alone. Asks for confirmation. Saves a snapshot: `lps taxonomy rollback` puts it back. |
 | `lps taxonomy rollback` | Restore the snapshot saved before an earlier push, see [Rollback and Snapshots](/rollback/). |
 
 **Example `lps taxonomy list` output:**
@@ -90,18 +102,6 @@ genre (Genres): Loopress, 7 terms, on book
 ## In wp-admin
 
 The **Config** tab of the Loopress admin page lists every taxonomy on the site next to the post types, read-only: name, slug, source, the post types it's attached to and its number of terms. A Loopress taxonomy skipped because its slug was already registered shows a **Conflict** badge.
-
-## Other ways to declare taxonomies
-
-| Where the taxonomy lives | How Loopress syncs it |
-|--------------------------|-----------------------|
-| `taxonomies/<slug>.json` files | `lps taxonomy`, this page |
-| ACF's own taxonomy screen (ACF 6.1+) | [`lps acf`](/acf/), `--type taxonomies` |
-| PHP code calling `register_taxonomy()` | a [hook](/hooks/) (Loopress Full) |
-
-:::note
-Terms are out of scope by design: a taxonomy is structure, its terms are content. Versioning a closed list of terms that code depends on (an "event type" with a fixed set of values) may come later as an opt-in. Free tagging never will.
-:::
 
 ## Related
 
