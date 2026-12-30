@@ -59,7 +59,7 @@ Read the list before adding it: nothing is tracked by default and the guess can 
 
 The command above leaves out the payment options, and both kinds of `woocommerce_<method>_<n>_settings` options: the number belongs to one site. Keep it that way:
 
-- Gateway settings hold API keys. The plugin refuses the ones it recognizes (see below), which is not all of them.
+- Gateway settings hold the provider's secrets. The plugin refuses the ones it recognizes (see below), which is not all of them.
 - `woocommerce_bacs_accounts` holds bank account details.
 
 An option that was already tracked and is now refused is left out by `pull`, `diff` and `push` with a message naming the field, the other options still work. Stop tracking it with `lps option rm <name> --local-only`. If Git already holds the key, replace it at the provider: deleting the file does not remove it from the history.
