@@ -9,7 +9,7 @@ const { entry } = Astro.locals.starlightRoute;
 const isBlogPost = entry.id.startsWith("blog/");
 const isCookbookIndex = entry.id === "cookbook";
 const isCookbookRecipe = entry.id.startsWith("cookbook/");
-const { cliVersion, wordpressPluginVersion, kind, youtubeId, edition } = entry.data;
+const { cliVersion, wordpressPluginVersion, kind, youtubeId, edition, soon } = entry.data;
 
 // Cookbook-only copy, keyed by `kind`, feeding both the intro Aside and the closing CTA below.
 const cookbookKindCopy = {
@@ -108,6 +108,14 @@ if (isCookbookIndex) {
 			)}
 			.
 		</p>
+	)
+}
+{
+	soon && (
+		<Aside type="caution" title="Coming soon">
+			Not released yet, and there is no date. Releases are announced in the{" "}
+			<a href="https://loopress.dev/changelog">changelog</a>.
+		</Aside>
 	)
 }
 {

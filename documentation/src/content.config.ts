@@ -19,6 +19,9 @@ export const collections = {
 					// the top of the page by MarkdownContent.astro. `light`: both editions (Loopress Light
 					// and Loopress Full). `full`: Loopress Full only.
 					edition: z.enum(['light', 'full']).optional(),
+					// Documented but not released yet: renders a "Coming soon" note at the top of the page and
+					// a "Soon" badge in the sidebar. Remove the line at the release.
+					soon: z.boolean().optional(),
 					// Cookbook recipes only: which Loopress mechanism the recipe is built on, drives
 					// the closing CTA that MarkdownContent.astro appends automatically. `site`: a recipe
 					// built from several Loopress resources (post types, taxonomies, routes...) rather

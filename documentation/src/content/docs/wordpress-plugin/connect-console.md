@@ -3,7 +3,7 @@ title: Connect a site to the console
 description: Paste a site token in Loopress Full so the site reports its WordPress, PHP and plugin versions, pending updates, Site Health, errors and performance to the console.
 ---
 
-Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates, Site Health and which pushed resources changed since their last push. With [profiling](/wordpress-plugin/#request-profiling) on, it also reports its errors and performance every hour.
+Without a connection, the [console](/account/) only knows what the CLI sends when someone runs a command against a site, and only what `loopress.json` says. Once connected, Loopress Full reports the site's real state twice a day: versions, installed plugins, pending updates, Site Health and which pushed resources changed since their last push. Coming soon: with [profiling](/performance-and-logs/#request-profiling) on, it will also report its errors and performance every hour.
 
 The data flows out of the site: Loopress never holds a WordPress credential and never calls into your site. This is a Loopress Full feature, Loopress Light never sends anything.
 
@@ -41,7 +41,7 @@ Available updates come from what WordPress already stored after its own update c
 
 ## Errors and performance, every hour
 
-While profiling is on, the site also sends what its [profile logs](/wordpress-plugin/#request-profiling) hold, summed by hour:
+Coming soon: while profiling is on, the site will also send what its [profile logs](/performance-and-logs/#request-profiling) hold, summed by hour:
 
 | Field | Content |
 | --- | --- |
