@@ -134,18 +134,22 @@ export async function readSnapshotWithSite(
   }
 }
 
-// Every finished snapshot there is: the site's, which has every machine's pushes, then this
-// machine's (a plugin without the routes). Newest first within each, read as they are asked for.
-export async function* eachSnapshot(context: SiteContext, rootDir: string, resource: string, environment: string): AsyncGenerator<Snapshot> {
-  for (const {id} of (await listSiteSnapshots(context, resource)) ?? []) {
-    // eslint-disable-next-line no-await-in-loop -- one at a time, the caller stops as soon as it can
-    const snapshot = await readSiteSnapshot(context, resource, id).catch(() => null)
-    if (snapshot) yield snapshot
-  }
+// The site dates its snapshots `Y-m-d H:i:s` in UTC, this machine in ISO 8601.
+export function timeOf(date: string): number {
+  return Date.parse(`${date.replace(' ', 'T').replace('Z', '')}Z`)
+}
 
-  for (const {id, unfinished} of await listSnapshots(rootDir, resource, environment)) {
-    // eslint-disable-next-line no-await-in-loop -- as above
-    const snapshot = unfinished ? null : await readSnapshot(rootDir, resource, environment, id).catch(() => null)
+// Every finished snapshot there is: the site's, which has every machine's pushes, and this
+// machine's (a plugin without the routes, a failed upload). Newest first, read as they are asked for.
+export async function* eachSnapshot(context: SiteContext, rootDir: string, resource: string, environment: string): AsyncGenerator<Snapshot> {
+  const site = ((await listSiteSnapshots(context, resource)) ?? []).map((summary) => ({...summary, read: () => readSiteSnapshot(context, resource, summary.id)}))
+  const local = (await listSnapshots(rootDir, resource, environment))
+    .filter(({unfinished}) => !unfinished)
+    .map((summary) => ({...summary, read: () => readSnapshot(rootDir, resource, environment, summary.id)}))
+
+  for (const {read} of [...site, ...local].toSorted((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))) {
+    // eslint-disable-next-line no-await-in-loop -- one at a time, the caller stops as soon as it can
+    const snapshot = await read().catch(() => null)
     if (snapshot) yield snapshot
   }
 }

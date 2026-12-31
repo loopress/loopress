@@ -353,7 +353,7 @@ describe('the undo point of a push', () => {
   })
 
   describe('of a resource that only reads what it tracks, without some of its items', () => {
-    type Saved = {after: State; createdAt: string}
+    type Saved = {after: State; before?: State; createdAt: string}
     const tracked = {readsTrackedOnly: true} as const
 
     const seen = async (entries: State) => writeLastSeen(rootDir, 'snippet', 'staging', {keys: Object.keys(entries), state: new Map(Object.entries(entries))})
@@ -372,8 +372,8 @@ describe('the undo point of a push', () => {
         reads.push(route)
         const id = /snapshots\/(\d+)$/u.exec(route)?.[1]
         if (id === undefined) return {snapshots: onSite.map(({createdAt}, index) => ({createdAt, id: index}))}
-        const {after, createdAt} = onSite.at(Number(id)) ?? {after: {}, createdAt: ''}
-        return {after, before: {}, createdAt, id: Number(id), resource: 'snippet'}
+        const {after, before = {}, createdAt} = onSite.at(Number(id)) ?? {after: {}, createdAt: ''}
+        return {after, before, createdAt, id: Number(id), resource: 'snippet'}
       }
 
       Object.assign(cmd, {wpClient: {get, post}})
@@ -432,6 +432,28 @@ describe('the undo point of a push', () => {
       await expect(next({a: 4, b: 4, c: 4})).resolves.toBeDefined()
       site.c = 2
       await expect(next({a: 4, b: 4, c: 4})).rejects.toThrow('this push would overwrite: c.')
+    })
+
+    it('reads the snapshots of the site and of this machine newest first', async () => {
+      // The upload of this push failed: only this machine has its snapshot.
+      await save({b: 1})
+      await save({a: 1})
+      const history = [{after: {a: 1}, createdAt: '2099-01-01 00:00:00'}, {after: {b: 0}, createdAt: '2026-01-01 00:00:00'}]
+
+      await expect(next({a: 4, b: 4}, history)).resolves.toBeDefined()
+      site.b = 0
+      await expect(next({a: 4, b: 4}, history)).rejects.toThrow('this push would overwrite: b.')
+    })
+
+    it('takes no older value of an item a later push removed', async () => {
+      site = {a: 1, b: 1}
+      const history = [
+        {after: {a: 1}, createdAt: '2026-01-03 00:00:00'},
+        {after: {}, before: {b: 1}, createdAt: '2026-01-02 00:00:00'},
+        {after: {b: 1}, createdAt: '2026-01-01 00:00:00'},
+      ]
+
+      await expect(next({a: 4, b: 4}, history)).rejects.toThrow('this push would overwrite: b.')
     })
 
     it('prefers what this machine saw after the older snapshot', async () => {

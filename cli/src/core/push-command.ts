@@ -14,7 +14,7 @@ import {hasExclusions, heldBackPaths, withoutExclusions} from '../adapters/files
 import {findExecutable} from '../adapters/files/executable.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
-import {eachSnapshot, readSnapshotWithSite, sendSiteSnapshot} from '../adapters/state/site-snapshots.js'
+import {eachSnapshot, readSnapshotWithSite, sendSiteSnapshot, timeOf} from '../adapters/state/site-snapshots.js'
 import {deleteSnapshot, listSnapshots, recordToState, type Snapshot, stateToRecord, type Unfinished, writeSnapshot} from '../adapters/state/snapshot-store.js'
 import {environmentUrlWarnings, type ScannedItem} from '../adapters/wordpress/environment-urls.js'
 import {isNotFoundError} from '../adapters/wordpress/wp-client.js'
@@ -1124,7 +1124,10 @@ async function completeBaseline(known: ResourceState, snapshots: AsyncIterable<S
   const recorded = lastSeen?.state ?? new Map<string, unknown>()
   for await (const snapshot of snapshots) {
     const seenSince = lastSeen !== undefined && timeOf(lastSeen.updatedAt) >= timeOf(snapshot.createdAt)
-    takeMissing(state, missing, recordToState(snapshot.afterState), seenSince ? recorded : undefined)
+    const newer = seenSince ? recorded : undefined
+    const after = recordToState(snapshot.afterState)
+    takeMissing(state, missing, after, newer)
+    dropRemoved(state, missing, {after, before: snapshot.beforeState, newer})
     if (missing.size === 0) return state
   }
 
@@ -1142,9 +1145,13 @@ function takeMissing(state: ResourceState, missing: Set<string>, held: ResourceS
   }
 }
 
-// The site dates its snapshots `Y-m-d H:i:s` in UTC, this machine in ISO 8601.
-function timeOf(date: string): number {
-  return Date.parse(`${date.replace(' ', 'T').replace('Z', '')}Z`)
+// What a push removed has no older value to compare with: found again, it was made outside.
+function dropRemoved(state: ResourceState, missing: Set<string>, {after, before, newer}: {after: ResourceState; before: Snapshot['beforeState']; newer: ResourceState | undefined}): void {
+  const removed = Object.keys(before).filter((id) => missing.has(id) && !after.has(id))
+  for (const id of removed) {
+    if (newer?.has(id)) state.set(id, newer.get(id))
+    missing.delete(id)
+  }
 }
 
 function newApply(changes?: PushChange[]): ActiveApply {
