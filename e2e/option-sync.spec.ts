@@ -85,6 +85,25 @@ test('push creates an untracked-yet option on WordPress with the exact JSON valu
   expect(await remote.json()).toMatchObject({name, value})
 })
 
+// `auto` leaves the autoload to WordPress, and `lps diff` reads it as the site's own choice: so does a pull.
+test('a pull keeps an "auto" autoload the site answers with its own choice', async ({projectDir, request, runCli, wp}) => {
+  const name = uniqueName()
+  created.push(name)
+  writeOption(projectDir, {autoload: 'on', name, value: 'v1'})
+  expect((await runCli(['option', 'push'])).exitCode).toBe(0)
+  const file = writeOption(projectDir, {autoload: 'auto', name, value: 'v1'})
+  const before = readFileSync(file, 'utf8')
+
+  const unchanged = await runCli(['option', 'pull', '--overwrite'])
+  expect(unchanged.exitCode, output(unchanged)).toBe(0)
+  expect(readFileSync(file, 'utf8')).toBe(before)
+
+  await restPut(request, wp, `loopress/v1/options/${name}`, {autoload: 'on', value: 'v2'})
+  const changed = await runCli(['option', 'pull', '--overwrite'])
+  expect(changed.exitCode, output(changed)).toBe(0)
+  expect(readOption(projectDir, name)).toMatchObject({autoload: 'auto', value: 'v2'})
+})
+
 // WordPress hands the route's raw path segment over: an encoded name must not become a second option.
 test('an option name with a space and an accent is written, read and pulled under its real name', async ({projectDir, request, runCli, wp}) => {
   const name = `e2e opt é ${Date.now()}`

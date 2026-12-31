@@ -58,6 +58,15 @@ describe('option pull', () => {
       expect(written).toMatchObject({readonly: true, value: {new: true}})
     })
 
+    it('keeps an "auto" autoload of the file whatever the site decided', async () => {
+      const {internals} = makeCmd([])
+      internals.wpClient = {get: vi.fn().mockResolvedValueOnce({autoload: 'on', name: 'blogname', value: 'New'})}
+
+      const result = await internals.pullOption(dir, {autoload: 'auto', name: 'blogname', value: 'Old'})
+
+      expect(result).toMatchObject({local: {autoload: 'auto', value: 'New'}})
+    })
+
     it('asks for declared refs as paths and keeps them in the file', async () => {
       const {internals} = makeCmd([])
       const get = vi.fn().mockResolvedValueOnce({autoload: 'yes', name: 'edd_settings', value: {purchase_page: 'checkout'}})
