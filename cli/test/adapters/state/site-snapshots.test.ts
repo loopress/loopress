@@ -141,7 +141,7 @@ describe('site-snapshots', () => {
     const ctx = context({get})
 
     const latest = readSnapshotWithSite(ctx, rootDir, 'option', 'production', undefined, {ofLastPush: true})
-    const outcome = await latest.then((snapshot) => snapshot.id).catch((error: unknown) => String(error))
+    const outcome = await latest.then((snapshot) => snapshot.id).catch(String)
     expect(outcome).toContain(missing ? 'left no snapshot' : '7')
     // A snapshot picked by id is restored either way.
     await expect(readSnapshotWithSite(ctx, rootDir, 'option', 'production', '7', {ofLastPush: true})).resolves.toMatchObject({id: '7'})
