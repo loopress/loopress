@@ -24,11 +24,11 @@ npm install -g @loopress/cli
 lps project config
 ```
 
-Enter the site's URL, then choose **Authorize in my browser**. WordPress asks you to log in and approve, and creates an [Application Password](/application-passwords/) for the CLI. Nothing goes through the cloud, and the credential stays on your machine. On a WordPress older than 7.0 the command falls back to manual entry.
+Enter the site's URL, choose the project (a new one is named after the site), then choose **Authorize in my browser**. WordPress asks you to log in and approve, and creates an [Application Password](/application-passwords/) for the CLI. Nothing goes through the cloud, and the credential stays on your machine. On a WordPress older than 7.0 the command falls back to manual entry.
 
-If Loopress Full is not active on the site, the command offers to install it. If you say yes, it creates a temporary administrator account, installs and activates the plugin, then removes the account, even if the install fails. If you say no, the site keeps Loopress Light (or nothing, if no edition was there: install Light from WordPress.org). [Concepts](/concepts/#configuring-an-environment) details both steps.
+If neither Loopress edition is active on the site, the command offers **Full**, **Light** or no install. For Full, it creates a temporary administrator account, installs and activates the plugin, then removes the account, even if the install fails. Light is installed from WordPress.org with no temporary account. [Concepts](/concepts/#configuring-an-environment) details both.
 
-Name the environment after what it is, and for an inherited live site select `production` as the **Environment type**: that type is what makes pushes ask for confirmation. Naming a `local` environment "production" does not turn the confirmation on.
+The environment type and name come from the site. An inherited live site reports `production` unless it sets something else, and that type is what makes pushes ask for confirmation.
 
 ## 2. Initialize the repository
 

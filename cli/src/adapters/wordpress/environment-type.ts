@@ -9,8 +9,8 @@ export function siteEnvironmentType(reported: string): string {
 
 export function environmentTypeFix(chosen: string): string {
   return chosen === 'local'
-    ? `Set WP_ENVIRONMENT_TYPE to "local" on the site (\`define( 'WP_ENVIRONMENT_TYPE', 'local' );\` in wp-config.php, or with DDEV \`ddev config --web-environment-add=WP_ENVIRONMENT_TYPE=local\`), or choose the type the site reports with \`lps project config\`.`
-    : 'Set WP_ENVIRONMENT_TYPE on the site, or choose the type the site reports with `lps project config`.'
+    ? `Set WP_ENVIRONMENT_TYPE to "local" on the site (\`define( 'WP_ENVIRONMENT_TYPE', 'local' );\` in wp-config.php, or with DDEV \`ddev config --web-environment-add=WP_ENVIRONMENT_TYPE=local\`), or run \`lps project config\` again, which saves the type the site reports.`
+    : 'Set WP_ENVIRONMENT_TYPE on the site, or run `lps project config` again, which saves the type the site reports.'
 }
 
 // A message when the type chosen in the config is not the one the site reports, else undefined.

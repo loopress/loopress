@@ -6,9 +6,10 @@ import type {EnvironmentConfig, ProjectConfig} from '../../types/config.js'
 import {isInteractive} from '../../adapters/prompts/interactive.js'
 import {bootstrapLoopressFull} from '../../adapters/wordpress/bootstrap-full-install.js'
 import {getCapabilities} from '../../adapters/wordpress/capabilities.js'
-import {environmentTypeMismatch} from '../../adapters/wordpress/environment-type.js'
+import {siteEnvironmentType} from '../../adapters/wordpress/environment-type.js'
 import {installUrl} from '../../adapters/wordpress/install-url.js'
-import {isLoopressFullActive} from '../../adapters/wordpress/plugin-detection.js'
+import {detectLoopressPlugins} from '../../adapters/wordpress/plugin-detection.js'
+import {fetchSiteTitle} from '../../adapters/wordpress/site-title.js'
 import {sweepTempAdmins} from '../../adapters/wordpress/temp-admin.js'
 import {authorizeWithBrowser} from '../../adapters/wordpress/wp-authorize-flow.js'
 import {isLocalHost, PLAIN_HTTP_HOST_MESSAGE, WpClient} from '../../adapters/wordpress/wp-client.js'
@@ -16,7 +17,7 @@ import {diagnoseWpSite} from '../../adapters/wordpress/wp-site-diagnostic.js'
 import {authManager} from '../../config/auth.manager.js'
 import {configManager} from '../../config/project-config.manager.js'
 import {withSpinner} from '../../render/spinner.js'
-import {ENVIRONMENT_TYPES, type EnvironmentType} from '../../types/environment-type.js'
+import {ENVIRONMENT_TYPES, type EnvironmentType, isEnvironmentType} from '../../types/environment-type.js'
 import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 import Link from './link.js'
@@ -24,6 +25,23 @@ import Link from './link.js'
 const NEW_PROJECT = '__new__'
 const AUTH_BROWSER = 'browser'
 const AUTH_MANUAL = 'manual'
+const INSTALL_FULL = 'full'
+const INSTALL_LIGHT = 'light'
+const INSTALL_NONE = 'none'
+
+function stripTrailingSlashes(url: string): string {
+  let stripped = url
+  while (stripped.endsWith('/')) {
+    stripped = stripped.slice(0, -1)
+  }
+
+  return stripped
+}
+
+// Two spellings of one site (trailing slash, host case). A hand-edited config.json may hold anything.
+function comparableUrl(url: string): string {
+  return stripTrailingSlashes(URL.canParse(url) ? new URL(url).href : url)
+}
 
 export default class Config extends Command {
   static override description =
@@ -40,36 +58,57 @@ export default class Config extends Command {
       )
     }
 
-    const {projectId, projectName} = await this.resolveProject()
+    const url = await this.askUrl()
+    const {projectId, projectName} = await this.resolveProject(url)
+    const {appPassword, user} = await this.resolveCredentials(url)
+    const credentials = `${user}:${appPassword}`
 
-    const envType = await select<EnvironmentType>({
-      choices: ENVIRONMENT_TYPES.map((value) => ({name: value, value})),
-      message: 'Environment type',
-    })
+    // The type is not known yet, and a WpClient needs one to accept plain HTTP: askUrl() only lets
+    // `http://` through to a local host, and the type is checked before anything is saved.
+    const wp = new WpClient(url, credentials, {type: 'local'})
 
-    const envName =
-      (
-        await input({
-          default: envType,
-          message: 'Environment name',
-          validate: (value) => (value.trim().length > 0 ? true : 'Name cannot be empty'),
-        })
-      ).trim()
+    await this.ensurePlugin(wp, url)
+    const envType = await this.resolveType(wp, url)
 
-    const existingEnv = configManager.getEnvironment(projectId, envName)
-
-    if (existingEnv) {
-      const isOverwrite = await confirm({
-        default: false,
-        message: `"${projectName}/${envName}" already exists. Overwrite?`,
-      })
-      if (!isOverwrite) {
-        this.log('Aborted.')
-        return
-      }
+    if (envType !== 'local' && new URL(url).protocol === 'http:') {
+      this.error(
+        `Plain HTTP would send the Application Password in cleartext, and it is allowed only for an environment of type "local" (this site is "${envType}"). Use HTTPS, or set WP_ENVIRONMENT_TYPE to "local" on the site. Nothing was saved.`,
+      )
     }
 
-    const rawUrl = await input({
+    const {existingEnv, name: envName} = await this.resolveEnvironment(projectId, projectName, url, envType)
+
+    const env: EnvironmentConfig = {
+      addedAt: new Date().toISOString(),
+      ...(existingEnv?.apiEnvironmentId && {apiEnvironmentId: existingEnv.apiEnvironmentId}),
+      appPassword: credentials,
+      name: envName,
+      type: envType,
+      url,
+    }
+
+    if (configManager.getProject(projectId)) {
+      configManager.setEnvironment(projectId, envName, env)
+    } else {
+      const project: ProjectConfig = {
+        addedAt: new Date().toISOString(),
+        environments: {[envName]: env},
+        name: projectName,
+      }
+      configManager.setProject(projectId, project)
+    }
+
+    if (existingEnv && existingEnv.type !== envType) {
+      this.log(`The type of "${projectName}/${envName}" changed from "${existingEnv.type}" to "${envType}".`)
+    }
+
+    this.log(`✓ "${projectName}/${envName}" configured`)
+
+    await this.maybeLink(projectId, envName)
+  }
+
+  private async askUrl(): Promise<string> {
+    const url = await input({
       message: 'WordPress URL',
       validate(value): string | true {
         let parsed: URL
@@ -83,10 +122,6 @@ export default class Config extends Command {
           return 'URL must start with http:// or https://'
         }
 
-        if (envType !== 'local' && parsed.protocol === 'http:') {
-          return `Plain HTTP would send the Application Password in cleartext. Use HTTPS. Plain HTTP is allowed only for an environment of type "local" (this one is "${envName}", of type "${envType}").`
-        }
-
         if (parsed.protocol === 'http:' && !isLocalHost(parsed.hostname)) {
           return `Plain HTTP to ${parsed.hostname} would send the Application Password in cleartext. ${PLAIN_HTTP_HOST_MESSAGE}`
         }
@@ -94,83 +129,40 @@ export default class Config extends Command {
         return true
       },
     })
-    let url = rawUrl
-    while (url.endsWith('/')) {
-      url = url.slice(0, -1)
-    }
-
-    const {appPassword, user} = await this.resolveCredentials(url)
-
-    const credentials = `${user}:${appPassword}`
-
-    const env: EnvironmentConfig = {
-      addedAt: new Date().toISOString(),
-      ...(existingEnv?.apiEnvironmentId && {apiEnvironmentId: existingEnv.apiEnvironmentId}),
-      appPassword: credentials,
-      name: envName,
-      type: envType,
-      url,
-    }
-
-    await this.checkTypeAgainstSite(env)
-
-    if (configManager.getProject(projectId)) {
-      configManager.setEnvironment(projectId, envName, env)
-    } else {
-      const project: ProjectConfig = {
-        addedAt: new Date().toISOString(),
-        environments: {[envName]: env},
-        name: projectName,
-      }
-      configManager.setProject(projectId, project)
-    }
-
-    this.log(`✓ "${projectName}/${envName}" configured`)
-
-    await this.maybeBootstrapLoopressFull(env)
-    await this.maybeLink(projectId, envName)
+    return stripTrailingSlashes(url)
   }
 
-  // The type is only what is typed here: the site knows its own. A mismatch stops before anything
-  // is saved; a site that cannot be asked skips the check, it never blocks.
-  private async checkTypeAgainstSite(env: EnvironmentConfig): Promise<void> {
-    if (!env.appPassword) return
-    let reported: string
-    try {
-      reported = (await getCapabilities(new WpClient(env.url, env.appPassword, env), env.name)).environmentType
-    } catch (error) {
-      this.log(`Could not check the environment type against the site (${errorMessage(error)}): check skipped.`)
-      return
-    }
-
-    const mismatch = environmentTypeMismatch(env.name, env.type, reported)
-    if (mismatch) this.error(`${mismatch} Nothing was saved.`)
-  }
-
-  private async maybeBootstrapLoopressFull(env: EnvironmentConfig): Promise<void> {
-    const {appPassword, url} = env
-    if (!appPassword) return // env was just built with one a few lines up; guard only narrows the type
-
-    const wp = new WpClient(url, appPassword, env)
-
-    // Before the "already active" early return: an install killed mid-way (SIGKILL, power loss)
-    // may have activated Full and still left its temp admin behind, and re-running this command
-    // is the documented fix for both.
+  private async ensurePlugin(wp: WpClient, url: string): Promise<void> {
+    // Before the detection: an install killed mid-way (SIGKILL, power loss) may have activated Full
+    // and still left its temp admin behind, and re-running this command is the documented fix for both.
     await this.sweepLeftoverTempAdmins(wp)
 
     // A detection failure (network hiccup, plugins REST disabled) is treated as "assume it's
     // there" rather than surprising the user with an account-creating prompt they didn't ask
     // for; `lps project config` can simply be re-run if it genuinely isn't installed.
-    const isAlreadyActive = await isLoopressFullActive(wp).catch(() => true)
-    if (isAlreadyActive) return
+    const plugins = await detectLoopressPlugins(wp).catch(() => null)
+    if (!plugins || plugins.full) return
 
-    const isProceed = await confirm({
-      default: true,
-      message:
-        'Loopress Full was not detected on this site. Install it now? (creates a temporary admin account, removed automatically afterward)',
+    if (plugins.light?.active) {
+      this.log('Loopress Light is active on this site: Loopress Full adds code and Composer.')
+      return
+    }
+
+    const choice = await select({
+      choices: [
+        {name: 'Loopress Full: configuration and code (creates a temporary admin account, removed automatically afterward)', value: INSTALL_FULL},
+        {name: 'Loopress Light: configuration only, from WordPress.org', value: INSTALL_LIGHT},
+        {name: 'No install', value: INSTALL_NONE},
+      ],
+      default: INSTALL_FULL,
+      message: 'Loopress is not active on this site. Install it now?',
     })
-    if (!isProceed) return
 
+    if (choice === INSTALL_FULL) await this.installFull(wp, url)
+    if (choice === INSTALL_LIGHT) await this.installLight(wp, plugins.light?.file)
+  }
+
+  private async installFull(wp: WpClient, url: string): Promise<void> {
     const wpUrl = installUrl(await wp.get<unknown>('').catch((): unknown => null), url)
     try {
       await withSpinner('Installing Loopress Full', async () =>
@@ -180,6 +172,21 @@ export default class Config extends Command {
       )
     } catch (error) {
       this.warn(errorMessage(error))
+    }
+  }
+
+  // Through WordPress's own REST API: no temporary admin, no browser. `installed`: Light is there
+  // but inactive, so it is only activated.
+  private async installLight(wp: WpClient, installed: string | undefined): Promise<void> {
+    try {
+      await withSpinner('Installing Loopress Light', async () =>
+        installed
+          ? wp.put(`wp/v2/plugins/${installed.replace(/\.php$/u, '')}`, {status: 'active'})
+          : wp.post('wp/v2/plugins', {slug: 'loopress-light', status: 'active'}),
+      )
+      this.log('Loopress Light installed and activated.')
+    } catch (error) {
+      this.warn(`Could not install Loopress Light: ${errorMessage(error)}`)
     }
   }
 
@@ -246,7 +253,46 @@ export default class Config extends Command {
     }
   }
 
-  private async resolveProject(): Promise<{projectId: string; projectName: string}> {
+  // An environment at this URL is updated under its own name (how credentials are renewed). A new
+  // one is named after its type, and never takes over a name that points elsewhere.
+  private async resolveEnvironment(
+    projectId: string,
+    projectName: string,
+    url: string,
+    envType: EnvironmentType,
+  ): Promise<{existingEnv?: EnvironmentConfig | undefined; name: string}> {
+    const sameUrl = configManager.listEnvironments(projectId).filter((env) => comparableUrl(env.url) === comparableUrl(url))
+
+    const [first, ...others] = sameUrl
+    if (first) {
+      const name =
+        others.length === 0
+          ? first.name
+          : await select({
+              choices: sameUrl.map((env) => ({name: env.name, value: env.name})),
+              message: `Several environments use ${url}. Which one do you want to update?`,
+            })
+      return {existingEnv: sameUrl.find((env) => env.name === name), name}
+    }
+
+    const taken = configManager.getEnvironment(projectId, envType)
+    if (!taken) return {name: envType}
+
+    this.log(
+      `"${projectName}/${envType}" is already ${taken.url}. A site that sets no WP_ENVIRONMENT_TYPE reports "production". Choose another name for this one.`,
+    )
+    const name = await input({
+      message: 'Environment name',
+      validate(value): string | true {
+        const trimmed = value.trim()
+        if (trimmed.length === 0) return 'Name cannot be empty'
+        return configManager.getEnvironment(projectId, trimmed) ? `"${trimmed}" already exists` : true
+      },
+    })
+    return {name: name.trim()}
+  }
+
+  private async resolveProject(url: string): Promise<{projectId: string; projectName: string}> {
     const projects = configManager.listProjects()
 
     if (projects.length > 0) {
@@ -265,6 +311,7 @@ export default class Config extends Command {
     const existingNames = new Set(projects.map((project) => project.name.trim().toLowerCase()))
 
     const projectName = await input({
+      default: await withSpinner(`Checking ${url}`, () => fetchSiteTitle(url)),
       message: 'Project name',
       validate(value) {
         const trimmed = value.trim()
@@ -275,6 +322,29 @@ export default class Config extends Command {
     })
 
     return {projectId: configManager.createProjectId(projectName.trim()), projectName: projectName.trim()}
+  }
+
+  // The site knows its own type: it is only asked when it cannot be read.
+  private async resolveType(wp: WpClient, url: string): Promise<EnvironmentType> {
+    try {
+      // `fresh`: the plugin may just have been installed.
+      const reported = (await getCapabilities(wp, url, true)).environmentType
+      const type = siteEnvironmentType(reported)
+      if (isEnvironmentType(type)) {
+        const hint = type === 'production' ? '. If that is wrong, set WP_ENVIRONMENT_TYPE on the site: a site that sets nothing reports "production"' : ''
+        this.log(`Environment type, as the site reports it: ${type}${hint}.`)
+        return type
+      }
+
+      this.log(`The site reports an environment type Loopress does not know: "${reported}".`)
+    } catch (error) {
+      this.log(`Could not read the environment type from the site (${errorMessage(error)}).`)
+    }
+
+    return select<EnvironmentType>({
+      choices: ENVIRONMENT_TYPES.map((value) => ({name: value, value})),
+      message: 'Environment type',
+    })
   }
 
   private async sweepLeftoverTempAdmins(wp: WpClient): Promise<void> {

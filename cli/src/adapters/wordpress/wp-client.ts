@@ -477,7 +477,7 @@ function extractLoopressError(body: string | undefined): string | undefined {
 // Plugin exception messages go through esc_html() (WordPress coding standards require it for
 // anything thrown), so quotes and ampersands reach the JSON body as entities. They're meant for
 // a terminal here, not an HTML page. `&amp;` last, so "&amp;quot;" stays a literal "&quot;".
-function decodeEntities(text: string): string {
+export function decodeEntities(text: string): string {
   return text
     .replaceAll('&quot;', '"')
     .replaceAll('&#039;', "'")
