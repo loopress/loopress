@@ -88,4 +88,4 @@ The `composer.json` of the project is not valid JSON or does not have the shape 
 Request refused (403) on <url>: On a multisite network, only a super admin can change code or themes with Loopress: ...
 ```
 
-The site is part of a multisite network and the user of the application password is not a super admin. Hooks, API routes, blocks, apps, Composer dependencies and themes are shared by every site of the network, so only a super admin can push them. Use an application password of a super admin, see [Multisite](/wordpress-plugin/#multisite).
+The site is part of a multisite network and the user of the application password is not a super admin. Hooks, REST routes, blocks, apps, Composer dependencies and themes are shared by every site of the network, so only a super admin can push them. Use an application password of a super admin, see [Multisite](/wordpress-plugin/#multisite).

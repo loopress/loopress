@@ -1,6 +1,6 @@
 ---
 title: lps smoke
-description: Request the home page and every Loopress page after a push, and fail on a 5xx, a WordPress critical error or a hook runtime error.
+description: Request the home page and every managed page after a push, and fail on a 5xx, a WordPress critical error or a hook runtime error.
 ---
 
 `lps smoke` checks that a site still answers after a change. It only sends read only `GET` requests, and it needs no Loopress account or token.

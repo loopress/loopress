@@ -173,6 +173,7 @@ export default defineConfig({
 						"dynamic-blocks",
 						"editor-setup",
 						"forms",
+						"glossary",
 						"hooks",
 						"leaving-loopress",
 						"menus",

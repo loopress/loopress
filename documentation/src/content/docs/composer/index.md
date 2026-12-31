@@ -57,7 +57,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | Command | What it does |
 |---------|--------------|
 | `lps composer pull` | Pull `composer.json`, and `composer.lock` when the server has one. |
-| `lps composer push` | Upload `composer.json` and run Composer on the server. |
+| `lps composer push` | Push `composer.json` and run Composer on the server. |
 | `lps composer rollback` | Put back the `composer.json` of an earlier snapshot and run Composer on it. |
 | `lps composer init` | Create a `composer.json` for your libraries. |
 

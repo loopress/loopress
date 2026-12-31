@@ -10,7 +10,7 @@ The webhook variant below needs no account token: the job only reads from the si
 ## How it works
 
 - `lps diff --env <name> --json` prints a machine readable report.
-- The exit code is `0` when in sync, `1` on drift, `2` when a resource could not be compared (the site did not answer, a local file could not be read).
+- The exit code is `0` when clean, `1` on drift, `2` when a resource could not be compared (the site did not answer, a local file could not be read).
 - Child theme files changed on the server are a partial check when the site's plugin is older, has no record yet, or cannot read some: `lps diff` warns, sets `unchecked` in `--json`, and exits `0` if nothing else differs.
 - The report has this shape:
 
@@ -142,9 +142,11 @@ Reporting is best effort: it never changes the exit code nor the `--json` output
 
 `lps diff --env production --json` on a pull request previews tracked resource changes, with no secret beyond `LOOPRESS_CONFIG`. It excludes plugins declared in `loopress.json`: run `lps plugin status --env production` to check plugin drift (floating versions can still update on push). See [GitHub Actions](/ci/github-actions/#preview-what-a-pull-request-will-change).
 
-## Guard a deploy
+<a id="guard-a-deploy"></a>
 
-`lps push` itself refuses to overwrite a change made on the site outside Loopress, from CI too, and names what it would overwrite. Run `lps push --overwrite` to replace the site's version on purpose. See [Deploy without overwriting outside changes](/ci/github-actions/#deploy-without-overwriting-outside-changes).
+## Guard a push
+
+`lps push` itself refuses to overwrite a change made on the site outside Loopress, from CI too, and names what it would overwrite. Run `lps push --overwrite` to replace the site's version on purpose. See [Push without overwriting outside changes](/ci/github-actions/#push-without-overwriting-outside-changes).
 
 ## Variations
 

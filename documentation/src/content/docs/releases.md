@@ -38,7 +38,7 @@ A CLI release and a plugin release do not share a number.
 The CLI does not compare version numbers. Before acting on a site, it asks the plugin what it can do (`GET loopress/v1/capabilities`: edition, active modules, detected integrations) and works from that answer:
 
 - If the route does not exist, the CLI stops with "The Loopress plugin on `<site>` is not active, or is too old for this CLI. Activate or update it, then try again." If the answer has neither a `resources` nor a `modules` list, the plugin is too old and the message says only that.
-- If the site cannot hold a kind of resource, the command says so and what to do about it instead of failing on the server's error. For instance, hooks, API routes, apps, pages and snippets answer "need Loopress Full" on Loopress Light, and ACF or forms say which plugin is not active.
+- If the site cannot hold a kind of resource, the command says so and what to do about it instead of failing on the server's error. For instance, hooks, REST routes, apps, pages and snippets answer "need Loopress Full" on Loopress Light, and ACF or forms say which plugin is not active.
 - `lps doctor` prints the plugin edition and version it found.
 
 Nothing else is checked: a plugin newer or older than the CLI that still answers the capabilities route is not refused or warned about. To avoid surprises, update both together.

@@ -1,6 +1,6 @@
 ---
 title: Snippets
-description: WPCode or Code Snippets snippets in Git, as one code file and one .json sidecar each, synced with lps snippet. Site-only snippets are kept by default.
+description: WPCode or Code Snippets snippets in Git, as one code file and one .json sidecar each, managed with lps snippet. Site-only snippets are kept by default.
 edition: full
 ---
 
@@ -90,10 +90,10 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps snippet pull [path]` | Download all snippets from WordPress and write them as files. |
-| `lps snippet push [path]` | Upload the snippets of a local directory, see below. |
+| `lps snippet pull [path]` | Pull all snippets from WordPress and write them as files. |
+| `lps snippet push [path]` | Push the snippets of a local directory, see below. |
 | `lps snippet list` | Print all snippets currently on WordPress. `--json` outputs raw JSON. |
-| `lps snippet diff [path]` | What differs between your local snippets and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only snippet`). Exits `0` in sync, `1` on differences, `2` when the comparison failed. |
+| `lps snippet diff [path]` | What differs between your local snippets and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only snippet`). Exits `0` when clean, `1` on differences, `2` when the comparison failed. |
 | `lps snippet rm <id>` | Delete one snippet by id (see `lps snippet list`). `lps snippet remove` is an alias. |
 | `lps snippet rollback` | Restore the snippets to the snapshot saved before an earlier push. `--list` shows the snapshots, `--to <id>` picks an older one. |
 
@@ -125,7 +125,7 @@ Found 3 snippets:
 
 ## In wp-admin
 
-Snippets show in the snippet plugin's own list (Code Snippets or WPCode), with a notice once a push has reached the site saying the developer deploys them from the site's code: a change made there to an existing snippet is shown to them at their next deployment, which stops until they decide to keep it or replace it. A snippet deleted there is recreated by the next deployment. The Loopress admin page has no snippets section.
+Snippets show in the snippet plugin's own list (Code Snippets or WPCode), with a notice once a push has reached the site saying the developer pushes them from the site's code: a change made there to an existing snippet is shown to them at their next push, which stops until they decide to keep it or replace it. A snippet deleted there is recreated by the next push. The Loopress admin page has no snippets section.
 
 ## Related
 

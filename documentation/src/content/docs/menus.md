@@ -1,6 +1,6 @@
 ---
 title: Menus
-description: WordPress nav menus and menu locations in Git, as JSON files in menus/ synced with lps menu. Menu items are matched by slug, not by id.
+description: WordPress nav menus and menu locations in Git, as JSON files in menus/ managed with lps menu. Menu items are matched by slug, not by id.
 edition: light
 ---
 
@@ -103,10 +103,10 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps menu pull [path]` | Download every nav menu and the active theme's menu locations from WordPress and write them as `.json` files. |
-| `lps menu push [path]` | Upload local `.json` files to WordPress. |
+| `lps menu pull [path]` | Pull every nav menu and the active theme's menu locations from WordPress and write them as `.json` files. |
+| `lps menu push [path]` | Push local `.json` files to WordPress. |
 | `lps menu list` | Print every nav menu and the active theme's menu locations currently on WordPress. |
-| `lps menu diff [path]` | Show what differs between your local menus and menu locations and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only menu`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps menu diff [path]` | Show what differs between your local menus and menu locations and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only menu`). Exits `0` when clean, `1` on drift, `2` when the comparison failed. |
 | `lps menu rollback` | Restore menus and menu locations on WordPress to the snapshot saved automatically before an earlier `lps menu push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
 `pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `menuDir`, else `menus`. `menuDir` and its default are relative to `rootDir`, a `path` argument is used as given.

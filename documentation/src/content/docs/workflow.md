@@ -21,7 +21,7 @@ All of them accept the [common flags](/cli/common-flags/#common-flags) where the
 
 Not every resource takes part in every command. This is the one place that lists what each resource supports: [rollback](/rollback/), the [WordPress plugin editions](/wordpress-plugin/#feature-comparison) and [leaving Loopress](/leaving-loopress/) link here instead of keeping their own list. A test (`cli/test/docs/capability-matrix.test.ts`) fails when this table and the CLI disagree.
 
-- **Edition**: the plugin edition that provides the resource. Light is on WordPress.org, Full adds everything that deploys or installs code, see [Light vs Full](/wordpress-plugin/#feature-comparison).
+- **Edition**: the plugin edition that provides the resource. Light is on WordPress.org, Full adds everything that pushes or installs code, see [Light vs Full](/wordpress-plugin/#feature-comparison).
 - **`pull`, `push`, `diff`**: ✓ means the aggregate `lps pull`, `lps push` and `lps diff` cover it. A command name means the resource has its own command only, `no pull` means there is none.
 - **`rollback`**: the resource's [`rollback`](/rollback/) command.
 - **`dev`**: ✓ when [`lps dev`](#lps-dev) watches it.
@@ -158,7 +158,7 @@ A resource your project does not use (no `composer.json`, no `menus/` directory,
 
 Resource names: `snippet`, `form`, `acf`, `route`, `hook`, `page`, `template`, `part`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`, `theme-style`, `composer`, `app`.
 
-The exit code makes it a CI drift gate: `0` in sync, `1` on drift, `2` when a resource could not be compared. A resource the project doesn't use (no `acf/`, `forms/` or `snippets/` directory, no Global Styles file) is reported as skipped, not as a failure, when the site lacks its plugin, runs a classic theme, or runs Loopress Light for a feature of Full. A project that uses only what Light holds exits `0` on it. Every feature also has its own `diff` subcommand (`lps snippet diff`, `lps acf diff`, ...) with the same `--against` flag and exit codes.
+The exit code makes it a CI drift gate: `0` when clean, `1` on drift, `2` when a resource could not be compared. A resource the project doesn't use (no `acf/`, `forms/` or `snippets/` directory, no Global Styles file) is reported as skipped, not as a failure, when the site lacks its plugin, runs a classic theme, or runs Loopress Light for a feature of Full. A project that uses only what Light holds exits `0` on it. Every feature also has its own `diff` subcommand (`lps snippet diff`, `lps acf diff`, ...) with the same `--against` flag and exit codes.
 
 Against local files, what the environment [excludes](/concepts/#holding-a-feature-back-from-an-environment) in `loopress.json` is left out of the comparison and listed in a separate "held back" group (`heldBack` per resource in `--json`), so a feature held back from production doesn't trip the drift gate.
 

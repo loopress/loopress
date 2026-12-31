@@ -3,7 +3,7 @@ title: CLI Commands
 description: Every Loopress CLI command, grouped by topic, with a link to its full documentation.
 ---
 
-The Loopress CLI (`lps`) is a Node.js command-line tool. It connects to the WordPress REST API exposed by the [Loopress plugin](/wordpress-plugin/) and syncs your site's code and configuration with local files you commit to Git. To install it, see [Getting Started](/getting-started/). The rules shared by every command (`--env`, `--dry-run`, `--yes`, `--json`, how pull and push treat your files) are on the [Concepts](/concepts/) page.
+The Loopress CLI (`lps`) is a Node.js command-line tool. It connects to the WordPress REST API exposed by the [Loopress plugin](/wordpress-plugin/) to pull your site's code and configuration into local files you commit to Git, and push them back. To install it, see [Getting Started](/getting-started/). The rules shared by every command (`--env`, `--dry-run`, `--yes`, `--json`, how pull and push treat your files) are on the [Concepts](/concepts/) page.
 
 Run `lps <command> --help` for the exact arguments and flags of any command.
 
@@ -43,7 +43,7 @@ Run `lps <command> --help` for the exact arguments and flags of any command.
 
 ## Resources
 
-Each resource syncs one kind of WordPress data as files. Most share the same subcommands: `pull`, `push`, `list`, `diff`, and [`rollback`](/rollback/).
+Each resource covers one kind of WordPress data as files. Most share the same subcommands: `pull`, `push`, `list`, `diff`, and [`rollback`](/rollback/).
 
 | Command group | Subcommands | Resource |
 |---------------|-------------|---------|

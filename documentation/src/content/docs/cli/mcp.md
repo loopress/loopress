@@ -3,9 +3,9 @@ title: MCP Server
 description: Connect an AI agent to your WordPress site with the Loopress MCP server.
 ---
 
-`@loopress/mcp` is an [MCP](https://modelcontextprotocol.io/) server that exposes Loopress CLI operations as tool calls, so an AI agent (Claude Code, Claude Desktop, or any MCP client) can pull and push snippets, REST routes, hooks, ACF objects, forms, nav menus, custom post types, taxonomies, post meta, roles, block patterns, options, Global Styles, plugins, themes and Composer dependencies on a WordPress site (plus push, list and diff pages and block templates and parts, which don't support pull, and deploy single-page apps), one resource at a time or all at once, and check project status. It ships as the `lps-mcp` binary.
+`@loopress/mcp` is an [MCP](https://modelcontextprotocol.io/) server that exposes Loopress CLI operations as tool calls, so an AI agent (Claude Code, Claude Desktop, or any MCP client) can pull and push snippets, REST routes, hooks, ACF objects, forms, nav menus, custom post types, taxonomies, post meta, roles, block patterns, options, Global Styles, plugins, themes and Composer dependencies on a WordPress site (plus push, list and diff pages and block templates and parts, which don't support pull, and push single-page apps), one resource at a time or all at once, and check project status. It ships as the `lps-mcp` binary.
 
-It doesn't reimplement any sync logic: every tool runs the [CLI](/cli/) installed alongside it (both installed globally with `npm install -g`), falling back to the `lps` binary on your `PATH`.
+It doesn't reimplement any push or pull logic: every tool runs the [CLI](/cli/) installed alongside it (both installed globally with `npm install -g`), falling back to the `lps` binary on your `PATH`.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ On Windows, npm installs `lps-mcp` as a `.cmd` shim, so launch it through `cmd`:
 
 The server communicates over stdio from the directory your client launches it in, and takes no arguments of its own.
 
-When an agent connects, the server tells it what a Loopress project is and links the documentation page of each file format (hooks, API routes, ACF and the others). An agent asked for a feature then writes a Loopress hook, not plain WordPress code that push would refuse.
+When an agent connects, the server tells it what a Loopress project is and links the documentation page of each file format (hooks, REST routes, ACF and the others). An agent asked for a feature then writes a Loopress hook, not plain WordPress code that push would refuse.
 
 ## Tools
 
@@ -76,7 +76,7 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `theme_child_rollback` | Yes | Restore the Loopress child theme to the snapshot saved automatically before an earlier `theme_child_push`, removing what that push added (`list` shows what's available) |
 | `app_push` | Yes | Build and push single-page app bundles to WordPress |
 | `app_pull` | No | Pull single-page app bundles from WordPress into local files |
-| `app_list` | No | List single-page apps currently deployed to WordPress |
+| `app_list` | No | List single-page apps currently on WordPress |
 | `app_rm` | Yes | Remove a single-page app from WordPress |
 | `app_rollback` | Yes | Restore app builds to the snapshot saved before an earlier `app_push` |
 | `acf_push` | Yes | Push local ACF field groups, post types, taxonomies and options pages to WordPress |
@@ -115,7 +115,7 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `option_push` | Yes | Push locally tracked, non-readonly options to WordPress |
 | `option_pull` | No | Refresh locally tracked options from WordPress |
 | `option_list` | No | List WordPress option names and autoload flags currently on the site (names only, never values) |
-| `option_add` | No | Fetch a WordPress option by name and start tracking it locally |
+| `option_add` | No | Pull a WordPress option by name and start tracking it locally |
 | `option_rm` | Yes | Stop tracking an option locally and delete it from WordPress (`localOnly` skips the delete) |
 | `option_rollback` | Yes | Restore tracked options to the snapshot saved automatically before an earlier `option_push` (`list` shows what's available) |
 | `form_push` | Yes | Push local form files to WordPress |
@@ -152,7 +152,7 @@ When an agent connects, the server tells it what a Loopress project is and links
 | `doctor` | No | Diagnose connectivity, plugin, credential and hook problems for the targeted environment |
 | `logs` | No | Coming soon: read the end of the [PHP log](/cli/logs/). Lines can hold personal data and reach the model's provider: prefer a local or staging site |
 | `performance` | No | Coming soon: show what costs the most: endpoints, code with its file and line, repeated SQL queries, errors. See [Debug a slow or broken site](/cli/performance/) |
-| `smoke` | No | Request the home page and every Loopress page of the environment, fail on a 5xx, a WordPress critical error or a hook runtime error |
+| `smoke` | No | Request the home page and every managed page of the environment, fail on a 5xx, a WordPress critical error or a hook runtime error |
 | `measure` | No | Coming soon: time a REST route on demand, see [`lps measure`](/cli/measure/). Takes `route` and an optional `count`. Sends 5 requests by default, and any side effect of the route happens each time |
 | `validate` | No | Check local tracked files are well formed and push-ready, without contacting WordPress |
 
@@ -178,7 +178,7 @@ The second dry run only catches what a dry run lists. An item already listed as 
 
 The applied result and an error carry `warnings` too: why each item failed, a file left out, a rollback snapshot that could not be saved. So do the other tools, next to their result. One that returns a list answers `{result, warnings}` only when there are warnings, and the list itself otherwise. A stale preview refusal carries the warnings of its second dry run too.
 
-A push that stops partway is not rolled back. For most resources the answer then carries `partialPush` next to the error, with the ids `written`, the ids that `failed` and the `restorePoint` to pass as `to` to the resource's `_rollback` tool (`null` when there is none). Some pushes (`push`, `theme_push`, `app_push`) don't report it, so its absence does not mean that nothing changed. Make a new dry run to see what is left to push. After `app_push`, it lists an app whose files only partly reached the site as `changed` (`created` if it was never deployed), which `app_list` does not show. If the answer also has `writebackConflicts` or `writebackError`, the snapshot may not have reached the project: recover it from `writebackSnapshot` before rolling back. If a `_rollback` tool refuses because the project has grown too large to copy, run `lps <resource> rollback` with that id on the same environment. `app_rollback` can only put back a previous build that the snapshot holds a copy of, see the [size limit](/apps/#lps-app-push).
+A push that stops partway is not rolled back. For most resources the answer then carries `partialPush` next to the error, with the ids `written`, the ids that `failed` and the `restorePoint` to pass as `to` to the resource's `_rollback` tool (`null` when there is none). Some pushes (`push`, `theme_push`, `app_push`) don't report it, so its absence does not mean that nothing changed. Make a new dry run to see what is left to push. After `app_push`, it lists an app whose files only partly reached the site as `changed` (`created` if it was never pushed), which `app_list` does not show. If the answer also has `writebackConflicts` or `writebackError`, the snapshot may not have reached the project: recover it from `writebackSnapshot` before rolling back. If a `_rollback` tool refuses because the project has grown too large to copy, run `lps <resource> rollback` with that id on the same environment. `app_rollback` can only put back a previous build that the snapshot holds a copy of, see the [size limit](/apps/#lps-app-push).
 
 This handshake can't be skipped, so a real change is never pushed without a dry run and a confirmation first. The agent makes both calls itself: a human sees the dry run only if the MCP client shows it to them or asks for approval. Mutating tools also refuse an environment of type `production` outright (the type set in `lps project config`, whatever the environment is called), run those changes with `lps`, where they are confirmed interactively. When `env` is omitted, the dry run resolves the default environment and pins it, so this refusal covers the default environment too, and the confirmed call applies to the environment that the dry run showed even if the configuration changes in between. A `path` that resolves outside the working directory (symlinks followed), or a `loopress.json` that maps `rootDir` or a resource directory outside it, is refused at the dry run, because the private copy cannot hold it: run that change with `lps`, where you confirm it. Pull tools refuse the same paths and directories outright, symlinks inside them included (the pull of one resource only checks what it writes), since a pull writes (and, for mirrored directories, deletes) local files: run that pull with `lps`. One known gap: the revalidation dry-run and the real apply are still two separate requests rather than one atomic check-and-write, so a WordPress change landing in that (much narrower) window can still be overwritten, closing that fully needs a conditional write enforced by WordPress itself, tracked separately.
 

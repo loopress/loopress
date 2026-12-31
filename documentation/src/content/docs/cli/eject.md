@@ -15,7 +15,7 @@ It reads the repository only. It never contacts a site, needs no account and no 
 
 ## Composer libraries
 
-When the project has Composer libraries, `lps eject` runs `composer install --no-dev --optimize-autoloader` in the output folder after writing the files, with Composer's output shown. Composer reaches Packagist (and your private repositories), so this step needs the network. No Loopress server is involved.
+When the project has Composer libraries, `lps eject` runs `composer install --no-dev --optimize-autoloader` in the output folder after writing the files, with Composer's output shown. Composer reaches Packagist (and your private repositories), so this step needs the network. The cloud is not involved.
 
 If `composer` is not on the PATH, or the install fails (offline, a private repository), the files stay written, the command says why and prints the step to run by hand before zipping the plugin, and it still exits 0. `--dry-run` never runs Composer and lists the step it would run.
 

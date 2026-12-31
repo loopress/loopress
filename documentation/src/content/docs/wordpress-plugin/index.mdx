@@ -5,10 +5,10 @@ description: The Loopress plugin connects your site to the CLI. Loopress Light p
 
 import PluginDownload from '../../../components/PluginDownload.astro';
 
-Loopress ships as a single WordPress plugin, built in two editions from the same codebase. Both are free:
+Loopress ships as a single WordPress plugin, built in two editions from the same source code. Both are free:
 
 - **Loopress Light** ([on the WordPress.org directory](https://wordpress.org/plugins/loopress-light/)) pushes and pulls configuration stored as plain data: [ACF](/acf/), [Forms](/forms/), [Menus](/menus/), [Custom Post Types](/custom-post-types/), [Taxonomies](/taxonomies/), [Post Meta](/post-meta/), [Roles](/roles/), [Options](/options/), and [Theme Styles](/themes/#global-styles).
-- **Loopress Full** (from loopress.dev) does everything Loopress Light does, plus everything that pushes or installs code: [Snippets](/snippets/), [Hooks](/hooks/), [REST routes](/routes/), [Pages](/pages/), [Block Patterns](/block-patterns/), [Dynamic Blocks](/dynamic-blocks/), [Single-Page Apps](/apps/), the [plugin](/plugins/) and [theme](/themes/) lockfile, and [Composer](/composer/) dependency management.
+- **Loopress Full** (from loopress.dev) does everything Loopress Light does, plus everything that pushes or installs code: [Snippets](/snippets/), [Hooks](/hooks/), [REST routes](/routes/), [Pages](/pages/), [Block Patterns](/block-patterns/), [Dynamic Blocks](/dynamic-blocks/), [Single-Page Apps](/apps/), the [plugin](/plugins/) and [theme](/themes/) pins, and [Composer](/composer/) dependency management.
 
 Loopress Full is not a paid upgrade. It is distributed outside WordPress.org because the directory guidelines forbid installing code from Packagist and writing PHP into another plugin, see [About WordPress.org-hosted plugins](#about-wordpressorg-hosted-plugins). Installing Loopress Full deactivates Loopress Light automatically: it is a full replacement, not an add-on, and the two editions never run side by side.
 
@@ -145,7 +145,7 @@ Or install it [from the WordPress.org page](https://wordpress.org/plugins/loopre
 2. In your WordPress admin, go to **Plugins → Add New → Upload Plugin**
 3. Upload and activate the plugin, then find **Loopress** in the sidebar
 
-Installing Loopress Full deactivates Loopress Light automatically. From then on, updates show up on **Plugins** like any other plugin, since Loopress Full checks GitHub Releases for a newer `loopress-full.zip` and lets WordPress install it in place. The check runs at most twice a day; to look right away, click **Check for updates** in the header of the Loopress page, or **Check again** on **Dashboard → Updates**.
+Installing Loopress Full deactivates Loopress Light automatically. From then on, updates show up on **Plugins** like any other plugin, since Loopress Full checks GitHub Releases for a newer `loopress-full.zip` and lets WordPress install it in place. The check runs at most twice a day; to look right away, click **Check for updates** in the header of the Loopress admin page, or **Check again** on **Dashboard → Updates**.
 
 ## Admin pages
 
@@ -170,11 +170,11 @@ Administrators also get a **Loopress** link in the WordPress top bar: in wp-admi
 Every successful `lps <resource> push` (not a dry run) tells the plugin it happened, once per command. The **Overview** tab lists each pushed resource with:
 
 - **Last push**: when, by which WordPress user, and through which [application password](/application-passwords/) (its name, e.g. "CI"), so a push from CI is told apart from one from a laptop
-- **Status**: **In sync**, or **Changed since** when the resource changed on the site after that push, outside the CLI (an edit in wp-admin, WP-CLI, another plugin). Run [`lps diff`](/workflow/#lps-diff) to see what changed, then pull to keep the change, push again to undo it, or put back the version before the last push with [`lps <resource> rollback`](/rollback/), which each row names. Options and theme styles show **Not tracked**: Loopress can't fingerprint them. A resource also shows **Not tracked** when it can't be compared with its last push: the site URL changed since (a clone or a restored database), or WordPress, Loopress, ACF or WPForms was updated, which can change what a resource looks like without anyone editing it. The next push takes a new baseline.
+- **Status**: **In sync**, or **Changed since** when the resource changed on the site after that push, outside the CLI (an edit in wp-admin, WP-CLI, another plugin). Run [`lps diff`](/workflow/#lps-diff) to see what changed, then pull to keep the change, push again to undo it, or put back the version before the last push with [`lps <resource> rollback`](/rollback/), which each row names. Options and theme styles show **Not tracked**: Loopress can't fingerprint them. A resource also shows **Not tracked** when it can't be compared with its last push: the site URL changed since (a clone or a restored database), or WordPress, Loopress, ACF or WPForms was updated, which can change what a resource looks like without anyone editing it. The next push records it again.
 
 The last 50 pushes are kept. Before the first push, the tab shows how to connect the CLI, from installing it to a first `lps pull`, with this site's URL ready to copy.
 
-Once a resource has been pushed to a site, its own WordPress screens (ACF field groups, post types and taxonomies, **Appearance → Menus**, WPForms, Code Snippets or WPCode) show a notice saying the developer deploys that screen's settings from the site's code: a change made there to an existing item is shown to them at their next deployment, which stops until they decide to keep it or replace it. An item deleted there is recreated by the next deployment.
+Once a resource has been pushed to a site, its own WordPress screens (ACF field groups, post types and taxonomies, **Appearance → Menus**, WPForms, Code Snippets or WPCode) show a notice saying the developer pushes that screen's settings from the site's code: a change made there to an existing item is shown to them at their next push, which stops until they decide to keep it or replace it. An item deleted there is recreated by the next push.
 
 A CLI older than this feature simply doesn't report its pushes; the rest of the plugin works the same.
 
