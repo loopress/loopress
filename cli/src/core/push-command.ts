@@ -14,7 +14,7 @@ import {hasExclusions, heldBackPaths, withoutExclusions} from '../adapters/files
 import {findExecutable} from '../adapters/files/executable.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
-import {readSnapshotWithSite, sendSiteSnapshot} from '../adapters/state/site-snapshots.js'
+import {eachSnapshot, readSnapshotWithSite, sendSiteSnapshot, timeOf} from '../adapters/state/site-snapshots.js'
 import {deleteSnapshot, listSnapshots, recordToState, type Snapshot, stateToRecord, type Unfinished, writeSnapshot} from '../adapters/state/snapshot-store.js'
 import {environmentUrlWarnings, type ScannedItem} from '../adapters/wordpress/environment-urls.js'
 import {isNotFoundError} from '../adapters/wordpress/wp-client.js'
@@ -1003,16 +1003,21 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     const {since} = baseline
-    const expected = provider.matchBaseline?.(baseline.expected, remote) ?? baseline.expected
-
+    let completed = baseline.expected
     let local: ResourceState
-    // Unreadable files are skipped with a warning, so a failure here is the site's (ACF's
-    // normalize route): the check can't run, and a push must not go on unchecked.
+    // Unreadable files are skipped with a warning, so a failure here is a snapshot's or the site's
+    // (ACF's normalize route): the check can't run, and a push must not go on unchecked.
     try {
+      if (provider.readsTrackedOnly) {
+        completed = await completeBaseline(completed, eachSnapshot(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name), {lastSeen, remote, writes})
+      }
+
       local = await provider.local(dir, () => {/* no progress output */}, this.wp)
     } catch (error) {
       this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
     }
+
+    const expected = provider.matchBaseline?.(completed, remote) ?? completed
 
     // A site-only item a pruning push deletes counts only against what this machine saw itself,
     // even when a newer snapshot is the baseline above (a teammate's push after this machine's
@@ -1108,6 +1113,54 @@ function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snap
   if (isUnfinished(snapshot)) return cutPushBaseline(lastSeen, snapshot, remote, readsTrackedOnly)
 
   return {expected: recordToState(snapshot.afterState), since: `since the last push (${snapshot.createdAt})`}
+}
+
+// A push that only reads what it tracks leaves a snapshot (a rollback: what it restores), and a
+// record from a fresh checkout, without the other items: that is no reason to take their value for
+// an outside edit. Each is completed with the newest observation of it, an older snapshot or what
+// this machine saw since. Only items the site holds (one deleted on purpose is not "deleted") and
+// this push writes: a readonly option must not stop it on a snapshot that cannot be read.
+async function completeBaseline(
+  known: ResourceState,
+  snapshots: AsyncIterable<Snapshot>,
+  {lastSeen, remote, writes}: Pick<PushPlanInput, 'writes'> & {lastSeen: Awaited<ReturnType<typeof readLastSeen>>; remote: ResourceState},
+): Promise<ResourceState> {
+  const missing = new Set(remote.keys().filter((id) => writes?.(id) ?? true))
+  for (const id of known.keys()) missing.delete(id)
+  if (missing.size === 0) return known
+
+  const state = new Map(known)
+  const recorded = lastSeen?.state ?? new Map<string, unknown>()
+  for await (const snapshot of snapshots) {
+    const seenSince = lastSeen !== undefined && timeOf(lastSeen.updatedAt) >= timeOf(snapshot.createdAt)
+    const newer = seenSince ? recorded : undefined
+    const after = recordToState(snapshot.afterState)
+    takeMissing(state, missing, after, newer)
+    dropRemoved(state, missing, {after, before: snapshot.beforeState, newer})
+    if (missing.size === 0) return state
+  }
+
+  // What was recorded and no snapshot holds.
+  takeMissing(state, missing, recorded)
+  return state
+}
+
+// Moves into `state` the `missing` items `held` has, as `newer` knows them when it does.
+function takeMissing(state: ResourceState, missing: Set<string>, held: ResourceState, newer?: ResourceState): void {
+  for (const id of missing) {
+    if (!held.has(id)) continue
+    state.set(id, newer?.has(id) ? newer.get(id) : held.get(id))
+    missing.delete(id)
+  }
+}
+
+// What a push removed has no older value to compare with: found again, it was made outside.
+function dropRemoved(state: ResourceState, missing: Set<string>, {after, before, newer}: {after: ResourceState; before: Snapshot['beforeState']; newer: ResourceState | undefined}): void {
+  const removed = Object.keys(before).filter((id) => missing.has(id) && !after.has(id))
+  for (const id of removed) {
+    if (newer?.has(id)) state.set(id, newer.get(id))
+    missing.delete(id)
+  }
 }
 
 function newApply(changes?: PushChange[]): ActiveApply {

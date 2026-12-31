@@ -82,8 +82,10 @@ export async function sendSiteSnapshot(
   }
 }
 
-// Undefined when the site cannot say (old plugin, failed request): callers behave as without.
-async function listSiteSnapshots(context: SiteContext, resource: string): Promise<undefined | {missingSince?: null | string | undefined; snapshots: SnapshotSummary[]}> {
+type SiteSnapshots = {missingSince?: null | string | undefined; snapshots: SnapshotSummary[]}
+
+// Undefined: a plugin without the routes. Throws when the site has them and does not answer.
+async function fetchSiteSnapshots(context: SiteContext, resource: string): Promise<SiteSnapshots | undefined> {
   try {
     const parsed = SITE_SUMMARIES.parse(await context.wp.get(`${ROUTE}?resource=${encodeURIComponent(resource)}`, {timeoutMs: 10_000}))
     return {
@@ -91,25 +93,40 @@ async function listSiteSnapshots(context: SiteContext, resource: string): Promis
       snapshots: parsed.snapshots.map(({createdAt, id}) => ({createdAt, environment: context.siteUrl, id: String(id), resource})),
     }
   } catch (error) {
-    if (isUnsupported(error)) warnUnsupported(context)
+    if (!isUnsupported(error)) throw error
+    warnUnsupported(context)
     return undefined
+  }
+}
+
+// Undefined when the site cannot say (old plugin, failed request): callers behave as without.
+async function listSiteSnapshots(context: SiteContext, resource: string): Promise<SiteSnapshots | undefined> {
+  try {
+    return await fetchSiteSnapshots(context, resource)
+  } catch {
+    return undefined
+  }
+}
+
+// Undefined: a snapshot of another resource, never a restore point for this one. Throws when the
+// site does not give it back.
+async function fetchSiteSnapshot(context: SiteContext, resource: string, id: string): Promise<(Snapshot & {id: string}) | undefined> {
+  const row = SITE_SNAPSHOT.parse(await context.wp.get(`${ROUTE}/${encodeURIComponent(id)}`, {timeoutMs: 10_000}))
+  if (row.resource !== resource) return undefined
+  return {
+    afterState: row.after,
+    beforeState: row.before,
+    createdAt: row.createdAt,
+    environment: context.siteUrl,
+    id,
+    ...(row.payload && {payload: row.payload}),
+    resource,
   }
 }
 
 async function readSiteSnapshot(context: SiteContext, resource: string, id: string): Promise<(Snapshot & {id: string}) | undefined> {
   try {
-    const row = SITE_SNAPSHOT.parse(await context.wp.get(`${ROUTE}/${encodeURIComponent(id)}`, {timeoutMs: 10_000}))
-    // A snapshot of another resource is never a restore point for this one.
-    if (row.resource !== resource) return undefined
-    return {
-      afterState: row.after,
-      beforeState: row.before,
-      createdAt: row.createdAt,
-      environment: context.siteUrl,
-      id,
-      ...(row.payload && {payload: row.payload}),
-      resource,
-    }
+    return await fetchSiteSnapshot(context, resource, id)
   } catch (error) {
     // The snapshot is there and the site says why it does not give it back.
     if (isForbiddenError(error)) throw error
@@ -161,6 +178,27 @@ export async function readSnapshotWithSite(
     const fromSite = siteId === undefined ? undefined : await readSiteSnapshot(context, resource, siteId)
     if (fromSite) return fromSite
     throw error
+  }
+}
+
+// The site dates its snapshots `Y-m-d H:i:s` in UTC, this machine in ISO 8601.
+export function timeOf(date: string): number {
+  return Date.parse(`${date.replace(' ', 'T').replace('Z', '')}Z`)
+}
+
+// Every finished snapshot there is: the site's, which has every machine's pushes, and this
+// machine's (a plugin without the routes, a failed upload). Newest first, read as they are asked for.
+// Throws when the site does not list its own, or when one cannot be read: older ones would stand in.
+export async function* eachSnapshot(context: SiteContext, rootDir: string, resource: string, environment: string): AsyncGenerator<Snapshot> {
+  const site = ((await fetchSiteSnapshots(context, resource))?.snapshots ?? []).map((summary) => ({...summary, read: () => fetchSiteSnapshot(context, resource, summary.id)}))
+  const local = (await listSnapshots(rootDir, resource, environment, {keepUnreadable: true}))
+    .filter(({unfinished}) => !unfinished)
+    .map((summary) => ({...summary, read: () => readSnapshot(rootDir, resource, environment, summary.id)}))
+
+  for (const {read} of [...site, ...local].toSorted((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))) {
+    // eslint-disable-next-line no-await-in-loop -- one at a time, the caller stops as soon as it can
+    const snapshot = await read()
+    if (snapshot) yield snapshot
   }
 }
 

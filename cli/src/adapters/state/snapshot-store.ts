@@ -169,8 +169,9 @@ async function ignoreCacheDirInGit(rootDir: string): Promise<void> {
 
 // Newest first. A missing snapshots directory (never pushed, or pruned to nothing) reads as
 // "no snapshots", not an error, the same ENOENT tolerance every resource-state provider gives
-// a never-pulled local directory.
-export async function listSnapshots(rootDir: string, resource: string, environment: string): Promise<SnapshotSummary[]> {
+// a never-pulled local directory. `keepUnreadable` also lists the files that cannot be read, dated by
+// their id, for a caller that must not take an older snapshot for them: reading one throws.
+export async function listSnapshots(rootDir: string, resource: string, environment: string, {keepUnreadable = false}: {keepUnreadable?: boolean} = {}): Promise<SnapshotSummary[]> {
   const dir = snapshotsDir(rootDir, resource, environment)
 
   let entries: string[]
@@ -193,6 +194,7 @@ export async function listSnapshots(rootDir: string, resource: string, environme
     } catch {
       // A corrupted or partially-written snapshot file (e.g. an interrupted write) is skipped
       // rather than failing the whole listing; it stays on disk for a human to inspect.
+      if (keepUnreadable) summaries.push({createdAt: new Date(Number(id)).toISOString(), environment, id, resource})
     }
   }, {concurrency: 1})
 
@@ -230,7 +232,11 @@ export async function readSnapshot(rootDir: string, resource: string, environmen
     throw error
   }
 
-  return {...SNAPSHOT.parse(JSON.parse(raw)), id: targetId}
+  try {
+    return {...SNAPSHOT.parse(JSON.parse(raw)), id: targetId}
+  } catch (error) {
+    throw new Error(`The snapshot ${snapshotPath(rootDir, resource, environment, targetId)} cannot be read, it is damaged`, {cause: error})
+  }
 }
 
 export async function deleteSnapshot(rootDir: string, resource: string, environment: string, id: string): Promise<void> {
