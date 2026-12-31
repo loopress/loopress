@@ -1,6 +1,6 @@
 import type {ResourceDirKind} from '../../adapters/files/resource-dirs.js'
 
-import {idleHookWarnings, securityHookWarnings} from '../../adapters/files/hook-warnings.js'
+import {emptyFilterWarnings, idleHookWarnings, routePermissionWarnings, securityHookWarnings} from '../../adapters/files/hook-warnings.js'
 import {firstTopLevelSideEffect, startsWithStrictTypes} from '../../utils/php-top-level.js'
 import {HOOK, ROUTE} from './descriptor.js'
 
@@ -46,6 +46,8 @@ export type PhpFilesResource = {
   syncsNamespace?: boolean
   // The heading of its `lps diff` section.
   title: string
+  // Advice printed by `lps validate` alone: a choice that works, not worth a line on every push.
+  validateWarnings?: (filename: string, content: string) => string[]
 }
 
 // Mirrors wordpress-plugin FileWriter::DECLARE_PATTERN / withGuard(): the server rejects both
@@ -106,6 +108,7 @@ export const API_FILES_RESOURCE: PhpFilesResource = {
   rmDescription: 'Remove a REST route from WordPress',
   syncsNamespace: true,
   title: 'REST routes',
+  validateWarnings: routePermissionWarnings,
 }
 
 export const HOOK_FILES_RESOURCE: PhpFilesResource = {
@@ -121,7 +124,7 @@ export const HOOK_FILES_RESOURCE: PhpFilesResource = {
     'each path segment must be lowercase letters, digits, and hyphens (e.g. "content-filters.php" or "content/filters.php")',
   label: 'hooks',
   listDescription: 'List hooks (actions, filters, cron) on WordPress',
-  localWarnings: idleHookWarnings,
+  localWarnings: (filename, content) => [...idleHookWarnings(filename, content), ...emptyFilterWarnings(filename, content)],
   noun: 'hook file',
   orphanReason: 'no longer present on WordPress',
   pathLabel: 'Hooks',

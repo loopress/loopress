@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {idleHookWarnings, securityHookWarnings} from '../../../src/adapters/files/hook-warnings.js'
+import {emptyFilterWarnings, idleHookWarnings, routePermissionWarnings, securityHookWarnings} from '../../../src/adapters/files/hook-warnings.js'
 
 describe('securityHookWarnings', () => {
   it('warns on a Filter inside a grouped declaration', () => {
@@ -97,5 +97,62 @@ describe('idleHookWarnings', () => {
   it('does not take a trait adaptation for an import', () => {
     const file = `<?php\nuse Loopress\\Hooks\\Attribute\\Action;\nclass Notice {\n    use Shared { boot as Action; }\n    #[Action('wp_footer')]\n    public function show(): void {}\n}\n`
     expect(idleHookWarnings('a', file)).toEqual([])
+  })
+})
+
+describe('emptyFilterWarnings', () => {
+  const filter = (body: string, attribute = "#[Filter('the_title')]") =>
+    `<?php\ndeclare(strict_types=1);\nuse Loopress\\Hooks\\Attribute\\{Action, Filter};\nclass A {\n${attribute}\npublic function title(string $title) {\n${body}\n}\npublic function other() { return 1; }\n}\n`
+
+  it.each([
+    'echo esc_html($title);',
+    'if (is_admin()) { return; } echo $title;',
+    '$f = function () { return 1; }; $f();',
+    '$o = new class { function a() { return 1; } };',
+    'if ($title === "") { throw new Exception("empty"); } echo "{$title}";',
+  ])('warns for %s', (body) => {
+    expect(emptyFilterWarnings('titles', filter(body))).toEqual([expect.stringContaining("hooks/titles.php: title() is a filter on 'the_title' but returns nothing")])
+  })
+
+  it.each([
+    'return $title;',
+    'if (is_admin()) { return $title . "{$title}"; }',
+    '$f = function () { return; }; return $f;',
+    'yield $title;',
+    "throw new Exception('refused');",
+    'wp_safe_redirect("/"); exit;',
+  ])('says nothing for %s', (body) => {
+    expect(emptyFilterWarnings('titles', filter(body))).toEqual([])
+  })
+
+  it('leaves actions, other attributes and unreadable files alone', () => {
+    expect(emptyFilterWarnings('a', filter('echo 1;', "#[Action('init')]"))).toEqual([])
+    expect(emptyFilterWarnings('a', filter('echo 1;', String.raw`#[\Acme\Filter('x')]`))).toEqual([])
+    expect(emptyFilterWarnings('a', "<?php\n#[Filter('x')")).toEqual([])
+  })
+})
+
+describe('routePermissionWarnings', () => {
+  const route = (members: string, before = '', heritage = '') =>
+    `<?php\ndeclare(strict_types=1);\nuse Loopress\\Api\\Attribute\\Permission;\nuse Loopress\\Api\\Attribute\\Permission as P;\n${before}\nfinal class Stock${heritage} {\n${members}\n}\n`
+
+  it('warns for each verb nobody said who can call', () => {
+    const warnings = routePermissionWarnings('stock', route('#[Permission(public: true)]\npublic function get(): array { return []; }\nfunction post(): array { return []; }\npublic function delete(): array { return []; }'))
+    expect(warnings).toEqual([
+      expect.stringContaining('routes/stock.php: post() does not say who can call it, so only administrators can.'),
+      expect.stringContaining('routes/stock.php: delete() does not say'),
+    ])
+  })
+
+  it.each([
+    ['a class attribute', route('public function get() {}', "#[Permission(capability: 'edit_posts')]")],
+    ['an aliased attribute', route('#[P(public: true)]\npublic function get() {}')],
+    ['a permission() method', route('public function get() {}\npublic function permission(): bool { return true; }')],
+    ['no public verb', route('private function get() {}\npublic function headers() {}')],
+    ['a parent class', route('public function get() {}', '', ' extends Base')],
+    ['a trait', route('use Guarded;\npublic function get() {}')],
+    ['a file that cannot be read', '<?php class {'],
+  ])('says nothing for %s', (_case, content) => {
+    expect(routePermissionWarnings('stock', content)).toEqual([])
   })
 })

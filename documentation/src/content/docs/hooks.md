@@ -76,7 +76,7 @@ Two things tie everything together:
 
 Both map straight onto WordPress's own [`add_action()`](https://developer.wordpress.org/reference/functions/add_action/) / [`add_filter()`](https://developer.wordpress.org/reference/functions/add_filter/): `hook` is the WordPress hook name, `priority` and `acceptedArgs` behave exactly as they do there.
 
-A `#[Filter]` method must return the (possibly modified) value it receives:
+A `#[Filter]` method must return the (possibly modified) value it receives. `lps validate` and `lps hook push` warn when it returns nothing:
 
 ```php
 #[Filter('excerpt_length')]

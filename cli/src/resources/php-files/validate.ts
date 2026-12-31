@@ -10,7 +10,7 @@ import {phpFileProblems, type PhpFilesResource} from './spec.js'
 // Recursive: both routes/ and hooks/ files can live in a nested path-segment directory
 // (invoice-pdf/[order_id].php, content/filters.php), a non-recursive scan would silently
 // never check those.
-export function phpFilesValidator(spec: Pick<PhpFilesResource, 'emptyFileMessage' | 'filenamePattern' | 'invalidFilenameHint' | 'localWarnings'>): ResourceValidator {
+export function phpFilesValidator(spec: Pick<PhpFilesResource, 'emptyFileMessage' | 'filenamePattern' | 'invalidFilenameHint' | 'localWarnings' | 'validateWarnings'>): ResourceValidator {
   return async (dir, problems, _dirOf, warnings) => {
     const entries = await readdirTolerant(dir, {recursive: true, withFileTypes: true})
     // parentPath is the entry's actual containing directory, which only equals `dir` itself
@@ -29,7 +29,7 @@ export function phpFilesValidator(spec: Pick<PhpFilesResource, 'emptyFileMessage
       // The same checks push runs, so a file that passes here doesn't fail there.
       const filename = relative(dir, filePath).replaceAll(sep, '/').replace(/\.php$/u, '')
       for (const message of phpFileProblems(spec, filename, content)) problems.push({file: filePath, message})
-      for (const message of [...unreadablePhpWarnings(filename, content), ...(spec.localWarnings?.(filename, content) ?? [])]) warnings?.push({file: filePath, message})
+      for (const message of [...unreadablePhpWarnings(filename, content), ...(spec.localWarnings?.(filename, content) ?? []), ...(spec.validateWarnings?.(filename, content) ?? [])]) warnings?.push({file: filePath, message})
     }
 
     return files.length

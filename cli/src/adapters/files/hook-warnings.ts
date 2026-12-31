@@ -1,4 +1,4 @@
-import {type PhpToken, phpTokens} from '../../utils/php-source.js'
+import {parsePhp, type PhpStatement, type PhpToken, phpTokens} from '../../utils/php-source.js'
 
 // Hooks that restrict something: a callback on one of them that throws and is caught skips the
 // restriction. Mirror of the plugin's SecurityHooks::NAMES, which is what a real push warns from;
@@ -129,4 +129,89 @@ export function idleHookWarnings(filename: string, content: string): string[] {
   return [...missing].map(
     (name) => `hooks/${filename}.php: #[${name}] is not imported, so nothing in the file will run for it. Add \`use Loopress\\Hooks\\Attribute\\${name};\` above the class.`,
   )
+}
+
+type Range = {end: number; start: number}
+
+const inside = (ranges: Range[], index: number): boolean => ranges.some(({end, start}) => index > start && index < end)
+
+// The body of the function whose `function` keyword is at `start`, undefined when it has none.
+function bodyAt(tokens: PhpToken[], start: number): Range | undefined {
+  const open = tokens.findIndex((token, index) => index > start && (token.type === '{' || token.type === ';'))
+  return tokens[open]?.type === '{' ? {end: listAt(tokens, open).end, start: open} : undefined
+}
+
+// Whether the function whose `function` keyword is at `start` can give a value back. True too when
+// it always ends by throwing or exiting, or has no body. The functions declared inside it have
+// returns of their own.
+function givesValue(tokens: PhpToken[], start: number): boolean {
+  const body = bodyAt(tokens, start)
+  if (!body) return true
+  const own = tokens.map((token, index) => ({index, type: token.type})).filter(({index}) => inside([body], index))
+  const nested = own.filter(({type}) => type === 'T_FUNCTION').flatMap(({index}) => bodyAt(tokens, index) ?? [])
+  const blocks = own.filter(({type}) => type === '{').map(({index}) => ({end: listAt(tokens, index).end, start: index}))
+
+  return own
+    .filter(({index}) => !inside(nested, index))
+    .some(({index, type}) => {
+      if (type === 'T_RETURN') return ![';', 'T_CLOSE_TAG'].includes(tokens[index + 1]?.type ?? '')
+      if (type === 'T_EXIT' || type === 'T_THROW') return !inside(blocks, index)
+      return type === 'T_YIELD' || type === 'T_YIELD_FROM'
+    })
+}
+
+// A filter that prints its result, or forgets it: WordPress goes on with null, so the title, the
+// content or the price it was given disappears from the page. No linter sees it.
+export function emptyFilterWarnings(filename: string, content: string): string[] {
+  const tokens = tokensOf(content)
+  const names = importsIn(tokens)
+  return attributes(tokens).flatMap(({args, end, name}) => {
+    if (resolveName(name, names).toLowerCase() !== String.raw`loopress\hooks\attribute\filter`) return []
+    const start = tokens.findIndex((token, index) => index > end && token.type === 'T_FUNCTION')
+    if (start === -1 || givesValue(tokens, start)) return []
+    const hook = stringArg(args, 'hook', 0)
+    const on = hook === undefined ? '' : ` on '${hook}'`
+    return [
+      `hooks/${filename}.php: ${methodAfter(tokens, end)}() is a filter${on} but returns nothing, so WordPress loses the value it filters. Return the value, or use #[Action] if there is none.`,
+    ]
+  })
+}
+
+const ROUTE_VERBS = new Set(['delete', 'get', 'patch', 'post', 'put'])
+
+function classesOf(statements: PhpStatement[]): Array<Extract<PhpStatement, {kind: 'class'}>> {
+  return statements.flatMap((statement) => {
+    if (statement.kind === 'namespace') return classesOf(statement.children)
+    return statement.kind === 'class' ? [statement] : []
+  })
+}
+
+// A route method nobody said who can call: only administrators can, which looks like a broken
+// feature to everyone else. A class that extends another or uses a trait may get its permission()
+// from there, which this file cannot tell.
+export function routePermissionWarnings(filename: string, content: string): string[] {
+  const tokens = phpTokens(content)
+  if (tokens === undefined) return []
+  let statements: PhpStatement[]
+  try {
+    statements = parsePhp(content)
+  } catch {
+    return [] // the tokenizer reads more than the parser: the site checks the file on push
+  }
+
+  const names = importsIn(tokens)
+  const declares = (groups: Array<{attrs: Array<{name: string}>}>): boolean =>
+    groups.some(({attrs}) => attrs.some(({name}) => lastSegment(resolveName(name, names)).toLowerCase() === 'permission'))
+
+  return classesOf(statements).flatMap((declared) => {
+    const methods = declared.body.filter((member) => member.kind === 'method').filter(({visibility}) => visibility === '' || visibility === 'public')
+    const inherits = declared.extends !== null || declared.body.some(({kind}) => kind === 'traituse')
+    if (inherits || declares(declared.attrGroups) || methods.some(({name}) => name.name.toLowerCase() === 'permission')) return []
+    return methods
+      .filter(({attrGroups, name}) => ROUTE_VERBS.has(name.name.toLowerCase()) && !declares(attrGroups))
+      .map(
+        ({name}) =>
+          `routes/${filename}.php: ${name.name}() does not say who can call it, so only administrators can. Add #[Permission(public: true)] or #[Permission(capability: 'edit_posts')], or #[Permission(capability: 'manage_options')] to keep it as it is.`,
+      )
+  })
 }
