@@ -2,9 +2,12 @@ import {confirm, input, password as passwordPrompt, select} from '@inquirer/prom
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {bootstrapLoopressFull} from '../../../src/adapters/wordpress/bootstrap-full-install.js'
-import {isLoopressFullActive} from '../../../src/adapters/wordpress/plugin-detection.js'
+import {getCapabilities, type SiteCapabilities} from '../../../src/adapters/wordpress/capabilities.js'
+import {detectLoopressPlugins} from '../../../src/adapters/wordpress/plugin-detection.js'
+import {fetchSiteTitle} from '../../../src/adapters/wordpress/site-title.js'
 import {sweepTempAdmins} from '../../../src/adapters/wordpress/temp-admin.js'
 import {authorizeWithBrowser} from '../../../src/adapters/wordpress/wp-authorize-flow.js'
+import {WpClient} from '../../../src/adapters/wordpress/wp-client.js'
 import {diagnoseWpSite} from '../../../src/adapters/wordpress/wp-site-diagnostic.js'
 import Config from '../../../src/commands/project/config.js'
 import Link from '../../../src/commands/project/link.js'
@@ -28,7 +31,9 @@ vi.mock('../../../src/commands/project/link.js', () => ({
 }))
 vi.mock('../../../src/adapters/wordpress/wp-authorize-flow.js', () => ({authorizeWithBrowser: vi.fn()}))
 vi.mock('../../../src/adapters/wordpress/wp-site-diagnostic.js', () => ({diagnoseWpSite: vi.fn()}))
-vi.mock('../../../src/adapters/wordpress/plugin-detection.js', () => ({isLoopressFullActive: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/plugin-detection.js', () => ({detectLoopressPlugins: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/capabilities.js', () => ({getCapabilities: vi.fn()}))
+vi.mock('../../../src/adapters/wordpress/site-title.js', () => ({fetchSiteTitle: vi.fn()}))
 vi.mock('../../../src/adapters/wordpress/bootstrap-full-install.js', () => ({bootstrapLoopressFull: vi.fn()}))
 vi.mock('../../../src/adapters/wordpress/temp-admin.js', () => ({sweepTempAdmins: vi.fn()}))
 const {spinnerLabels} = vi.hoisted(() => ({spinnerLabels: [] as string[]}))
@@ -50,20 +55,57 @@ function make(): Config {
   return new Config([], fakeOclifConfig)
 }
 
-function setUpNewProject(): void {
+function siteReports(environmentType: string): void {
+  vi.mocked(getCapabilities).mockResolvedValue({environmentType} as SiteCapabilities)
+}
+
+// What the prompts answer, whatever the order they are asked in: keyed by message, so that a test
+// only states what it cares about.
+type Answers = Partial<Record<'auth' | 'envName' | 'install' | 'project' | 'projectName' | 'type' | 'url' | 'which', string>>
+
+function answer(answers: Answers = {}): void {
+  const all: Answers = {auth: 'manual', projectName: 'mon site', url: 'https://example.com', ...answers}
+  const pick = (message: string): string => {
+    const key: keyof Answers | undefined = (
+      {
+        'Environment name': 'envName',
+        'Environment type': 'type',
+        'How do you want to authenticate?': 'auth',
+        'Loopress is not active on this site. Install it now?': 'install',
+        Project: 'project',
+        'Project name': 'projectName',
+        'WordPress URL': 'url',
+      } as const
+    )[message] ?? (message.startsWith('Several environments') ? 'which' : undefined)
+    if (message === 'Username') return 'admin'
+    const value = key && all[key]
+    if (value === undefined) throw new Error(`unexpected prompt "${message}"`)
+    return value
+  }
+
+  vi.mocked(input).mockImplementation(async ({message}: {message: string}) => pick(message))
+  vi.mocked(select).mockImplementation(async ({message}: {message: string}) => pick(message))
+  vi.mocked(passwordPrompt).mockResolvedValue('secret')
+}
+
+function setUpNewProject(answers: Answers = {}) {
   vi.spyOn(configManager, 'listProjects').mockReturnValue([])
   vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
   vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
   vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-  vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+  const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+  answer(answers)
+  return {setProject}
+}
 
-  vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
-  vi.mocked(input)
-    .mockResolvedValueOnce('mon site')
-    .mockResolvedValueOnce('production')
-    .mockResolvedValueOnce('https://example.com')
-    .mockResolvedValueOnce('admin')
-  vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+function setUpExistingProject(environments: Record<string, ReturnType<typeof makeEnv>>, answers: Answers = {}) {
+  const project = makeListedProject('id-acme', 'acme', environments)
+  vi.spyOn(configManager, 'listProjects').mockReturnValue([project])
+  vi.spyOn(configManager, 'getProject').mockReturnValue(project)
+  vi.spyOn(configManager, 'getEnvironment').mockImplementation((_id, name) => environments[name] ?? null)
+  const setEnvironment = vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
+  answer({project: 'id-acme', ...answers})
+  return {setEnvironment}
 }
 
 function callByMessage(prompt: unknown, message: string): Record<string, unknown> {
@@ -79,7 +121,9 @@ describe('project config', () => {
     // Default every pre-existing test to "already installed" so the bootstrap prompt/flow
     // introduced below doesn't inject an unexpected confirm() call into flows that don't care
     // about it; tests that do care override this per-case.
-    vi.mocked(isLoopressFullActive).mockResolvedValue(true)
+    vi.mocked(detectLoopressPlugins).mockResolvedValue({full: true})
+    siteReports('production')
+    vi.mocked(fetchSiteTitle).mockResolvedValue('My Site')
     vi.mocked(sweepTempAdmins).mockResolvedValue([])
     linkProjects.mockReset().mockResolvedValue(undefined)
     vi.spyOn(authManager, 'getAuth').mockReturnValue(null)
@@ -97,21 +141,7 @@ describe('project config', () => {
   })
 
   it('creates a brand new project when none exist yet', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    const createProjectId = vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(input)
-      .mockResolvedValueOnce('  mon site  ') // project name (untrimmed)
-      .mockResolvedValueOnce('production') // environment name
-      .mockResolvedValueOnce('https://example.com') // url
-      .mockResolvedValueOnce('admin') // username
-    vi.mocked(select)
-      .mockResolvedValueOnce('production') // environment choice
-      .mockResolvedValueOnce('manual') // auth mode choice
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+    const {setProject} = setUpNewProject({projectName: '  mon site  '})
 
     const cmd = make()
     const {log} = silenceLogs(cmd)
@@ -122,157 +152,40 @@ describe('project config', () => {
       environments: {
         production: {
           addedAt: expect.any(String),
-          name: 'production',
           appPassword: 'admin:secret',
+          name: 'production',
           type: 'production',
           url: 'https://example.com',
         },
       },
       name: 'mon site',
     })
-    expect(createProjectId).toHaveBeenCalledWith('mon site')
+    expect(configManager.createProjectId).toHaveBeenCalledWith('mon site')
     expect(log).toHaveBeenCalledWith('✓ "mon site/production" configured')
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('a site that sets nothing reports "production"'))
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('lps project switch'))
   })
 
-  it('adds a new environment to an existing project without a confirmation prompt', async () => {
-    const existingProject = makeListedProject('id-acme', 'acme', {production: makeEnv('production')})
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([existingProject])
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(existingProject)
-    const setEnvironment = vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('id-acme').mockResolvedValueOnce('staging').mockResolvedValueOnce('manual')
-    vi.mocked(input).mockResolvedValueOnce('staging').mockResolvedValueOnce('https://staging.acme.com').mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-
-    const cmd = make()
-    const {log} = silenceLogs(cmd)
-    await cmd.run()
-
-    expect(confirm).not.toHaveBeenCalled()
-    expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'staging', {
-      addedAt: expect.any(String),
-      name: 'staging',
-      appPassword: 'admin:secret',
-      type: 'staging',
-      url: 'https://staging.acme.com',
-    })
-    expect(log).toHaveBeenCalledWith('✓ "acme/staging" configured')
-  })
-
-  it('aborts without writing when the user declines to overwrite an existing environment', async () => {
-    const existingProject = makeListedProject('id-acme', 'acme', {production: makeEnv('production')})
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([existingProject])
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(makeEnv('production'))
-    const setEnvironment = vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
-    const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('id-acme').mockResolvedValueOnce('production')
-    vi.mocked(input).mockResolvedValueOnce('production')
-    vi.mocked(confirm).mockResolvedValueOnce(false)
-
-    const cmd = make()
-    const {log} = silenceLogs(cmd)
-    await cmd.run()
-
-    expect(log).toHaveBeenCalledWith('Aborted.')
-    expect(input).toHaveBeenCalledOnce() // the name, nothing about the site
-    expect(setEnvironment).not.toHaveBeenCalled()
-    expect(setProject).not.toHaveBeenCalled()
-  })
-
-  it('overwrites an existing environment when the user confirms', async () => {
-    const existingProject = makeListedProject('id-acme', 'acme', {production: makeEnv('production')})
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([existingProject])
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(makeEnv('production'))
-    vi.spyOn(configManager, 'getProject').mockReturnValue(existingProject)
-    const setEnvironment = vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
-
-    vi.mocked(select)
-      .mockResolvedValueOnce('id-acme')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('manual')
-    vi.mocked(confirm).mockResolvedValueOnce(true)
-    vi.mocked(input).mockResolvedValueOnce('production').mockResolvedValueOnce('https://new-url.acme.com').mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+  it('takes the type from the site without asking, "development" being saved as "local"', async () => {
+    const {setProject} = setUpNewProject()
+    siteReports('development')
 
     const cmd = make()
     silenceLogs(cmd)
     await cmd.run()
 
-    expect(setEnvironment).toHaveBeenCalledWith(
-      'id-acme',
-      'production',
-      expect.objectContaining({url: 'https://new-url.acme.com'}),
-    )
+    expect(select).not.toHaveBeenCalledWith(expect.objectContaining({message: 'Environment type'}))
+    expect(input).not.toHaveBeenCalledWith(expect.objectContaining({message: 'Environment name'}))
+    expect(getCapabilities).toHaveBeenCalledWith(expect.anything(), 'https://example.com', true)
+    expect(setProject).toHaveBeenCalledWith('new-id', expect.objectContaining({environments: {local: expect.objectContaining({type: 'local'})}}))
   })
 
-  it('lets the name differ from the type', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('staging').mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('qa')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-
-    const cmd = make()
-    const {log} = silenceLogs(cmd)
-    await cmd.run()
-
-    expect(log).toHaveBeenCalledWith('✓ "mon site/qa" configured')
-  })
-
-  it('rejects a duplicate (case-insensitive) or empty project name when creating a new project', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([makeListedProject('id-acme', '  Acme  ', {})])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select)
-      .mockResolvedValueOnce(('__new__'))
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('beta')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-
-    const cmd = make()
-    silenceLogs(cmd)
-    await cmd.run()
-
-    const {validate} = callByMessage(input, 'Project name') as {validate: (value: string) => string | true}
-    expect(validate('')).toBe('Name cannot be empty')
-    expect(validate(' '.repeat(3))).toBe('Name cannot be empty')
-    expect(validate('acme')).toBe('A project named "acme" already exists')
-    expect(validate('ACME')).toBe('A project named "ACME" already exists')
-    expect(validate('beta')).toBe(true)
-  })
-
-  it('asks the environment type, then its name defaulting to the type', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+  it.each([
+    ['the capabilities cannot be read', () => { vi.mocked(getCapabilities).mockRejectedValue(new Error('not active')) }],
+    ['the site reports a type the CLI does not know', () => { siteReports('preprod'); }],
+  ])('asks the type when %s', async (_case, arrange) => {
+    const {setProject} = setUpNewProject({type: 'staging'})
+    arrange()
 
     const cmd = make()
     silenceLogs(cmd)
@@ -286,112 +199,160 @@ describe('project config', () => {
       ],
       message: 'Environment type',
     })
-    expect(input).toHaveBeenCalledWith(expect.objectContaining({default: 'production', message: 'Environment name'}))
+    expect(setProject).toHaveBeenCalledWith('new-id', expect.objectContaining({environments: {staging: expect.objectContaining({type: 'staging'})}}))
   })
 
-  it('rejects an empty custom environment name', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+  it('adds a new environment to an existing project', async () => {
+    const {setEnvironment} = setUpExistingProject({production: makeEnv('production')}, {url: 'https://staging.acme.com'})
+    siteReports('staging')
 
-    vi.mocked(select).mockResolvedValueOnce('staging').mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('qa')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(fetchSiteTitle).not.toHaveBeenCalled()
+    expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'staging', {
+      addedAt: expect.any(String),
+      appPassword: 'admin:secret',
+      name: 'staging',
+      type: 'staging',
+      url: 'https://staging.acme.com',
+    })
+    expect(log).toHaveBeenCalledWith('✓ "acme/staging" configured')
+  })
+
+  it('updates the environment that has this URL, keeping its name and its Loopress link, and says its type changed', async () => {
+    const {setEnvironment} = setUpExistingProject(
+      {live: {...makeEnv('live'), apiEnvironmentId: 'api-env-1', type: 'staging', url: 'https://acme.com'}},
+      {url: 'https://ACME.com/'},
+    )
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    expect(confirm).not.toHaveBeenCalled()
+    expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'live', expect.objectContaining({apiEnvironmentId: 'api-env-1', name: 'live', type: 'production'}))
+    expect(log).toHaveBeenCalledWith('The type of "acme/live" changed from "staging" to "production".')
+  })
+
+  it('asks which environment to update when several have this URL', async () => {
+    const at = (name: string) => ({...makeEnv(name), url: 'https://acme.com'})
+    const {setEnvironment} = setUpExistingProject({one: at('one'), two: at('two')}, {url: 'https://acme.com', which: 'two'})
 
     const cmd = make()
     silenceLogs(cmd)
     await cmd.run()
 
+    expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'two', expect.objectContaining({name: 'two'}))
+  })
+
+  it('asks another name when the type is taken by another URL, and leaves that environment alone', async () => {
+    const {setEnvironment} = setUpExistingProject(
+      {production: {...makeEnv('production'), url: 'https://acme.com'}},
+      {envName: '  preprod  ', url: 'https://preprod.acme.com'},
+    )
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('"acme/production" is already https://acme.com. A site that sets no WP_ENVIRONMENT_TYPE reports "production".'))
+    expect(setEnvironment).toHaveBeenCalledExactlyOnceWith('id-acme', 'preprod', expect.objectContaining({name: 'preprod', type: 'production'}))
     const {validate} = callByMessage(input, 'Environment name') as {validate: (value: string) => string | true}
     expect(validate(' '.repeat(3))).toBe('Name cannot be empty')
-    expect(validate('qa')).toBe(true)
+    expect(validate(' production ')).toBe('"production" already exists')
+    expect(validate('preprod')).toBe(true)
   })
 
-  it('prompts to overwrite with the project/env name and a false default', async () => {
-    const existingProject = makeListedProject('id-acme', 'acme', {production: makeEnv('production')})
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([existingProject])
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(makeEnv('production'))
-    vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
+  it('says how to get a "local" environment when the one updated as local has another name', async () => {
+    setUpExistingProject({production: {...makeEnv('production'), url: 'https://acme.ddev.site'}}, {url: 'https://acme.ddev.site'})
+    vi.mocked(getCapabilities).mockResolvedValue({environmentType: 'local'} as SiteCapabilities)
 
-    vi.mocked(select).mockResolvedValueOnce('id-acme').mockResolvedValueOnce('production')
-    vi.mocked(input).mockResolvedValueOnce('production')
-    vi.mocked(confirm).mockResolvedValueOnce(false)
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('remove "production" with `lps project rm`'))
+  })
+
+  it('offers the site title as the project name', async () => {
+    setUpNewProject()
 
     const cmd = make()
     silenceLogs(cmd)
     await cmd.run()
 
-    expect(confirm).toHaveBeenCalledWith({default: false, message: '"acme/production" already exists. Overwrite?'})
+    expect(fetchSiteTitle).toHaveBeenCalledWith('https://example.com')
+    expect(callByMessage(input, 'Project name')).toMatchObject({default: 'My Site'})
   })
 
-  it('accepts https but rejects http for a non-local environment', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+  it('offers no project name when the site title cannot be read', async () => {
+    setUpNewProject()
+    vi.mocked(fetchSiteTitle).mockResolvedValue(undefined)
 
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+    const cmd = make()
+    silenceLogs(cmd)
+    await cmd.run()
+
+    expect(callByMessage(input, 'Project name').default).toBeUndefined()
+  })
+
+  it('rejects a duplicate (case-insensitive) or empty project name when creating a new project', async () => {
+    setUpNewProject({project: '__new__', projectName: 'beta'})
+    vi.spyOn(configManager, 'listProjects').mockReturnValue([makeListedProject('id-acme', '  Acme  ', {})])
+
+    const cmd = make()
+    silenceLogs(cmd)
+    await cmd.run()
+
+    const {validate} = callByMessage(input, 'Project name') as {validate: (value: string) => string | true}
+    expect(validate('')).toBe('Name cannot be empty')
+    expect(validate(' '.repeat(3))).toBe('Name cannot be empty')
+    expect(validate('acme')).toBe('A project named "acme" already exists')
+    expect(validate('ACME')).toBe('A project named "ACME" already exists')
+    expect(validate('beta')).toBe(true)
+  })
+
+  it('validates the WordPress URL, refusing plain HTTP to a public host before any request', async () => {
+    setUpNewProject()
 
     const cmd = make()
     silenceLogs(cmd)
     await cmd.run()
 
     const {validate} = callByMessage(input, 'WordPress URL') as {validate: (value: string) => string | true}
+    expect(validate('not a url')).toBe('Invalid URL')
+    expect(validate('ftp://example.com')).toBe('URL must start with http:// or https://')
     expect(validate('https://example.com')).toBe(true)
-    // production is not the "local" environment, so plain http is refused.
     expect(validate('http://example.com')).toMatch(/HTTPS/u)
-  })
-
-  it('accepts an http:// URL for the local environment', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('local').mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('local')
-      .mockResolvedValueOnce('http://my-site.local')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-
-    const cmd = make()
-    silenceLogs(cmd)
-    await cmd.run()
-
-    const {validate} = callByMessage(input, 'WordPress URL') as {validate: (value: string) => string | true}
     expect(validate('http://my-site.local')).toBe(true)
   })
 
-  it('prompts for username and application password with the expected shape', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+  it('accepts an http:// local host whose site is "local"', async () => {
+    const {setProject} = setUpNewProject({url: 'http://my-site.local'})
+    siteReports('local')
 
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+    const cmd = make()
+    silenceLogs(cmd)
+    await cmd.run()
+
+    expect(setProject).toHaveBeenCalledWith('new-id', expect.objectContaining({environments: {local: expect.objectContaining({url: 'http://my-site.local'})}}))
+  })
+
+  it('saves nothing for an http:// local host whose site is not "local"', async () => {
+    const {setProject} = setUpNewProject({url: 'http://my-site.local'})
+
+    const cmd = make()
+    silenceLogs(cmd)
+
+    await expect(cmd.run()).rejects.toThrow(/Use HTTPS.*Nothing was saved/u)
+    expect(setProject).not.toHaveBeenCalled()
+  })
+
+  it('prompts for username and application password with the expected shape', async () => {
+    setUpNewProject()
 
     const cmd = make()
     silenceLogs(cmd)
@@ -401,36 +362,10 @@ describe('project config', () => {
     expect(usernameCall.validate(' '.repeat(3))).toBe('Username cannot be empty')
     expect(usernameCall.validate('admin')).toBe(true)
 
-    expect(passwordPrompt).toHaveBeenCalledWith({
-      mask: '*',
-      message: 'Application password',
-      validate: expect.any(Function),
-    })
+    expect(passwordPrompt).toHaveBeenCalledWith({mask: '*', message: 'Application password', validate: expect.any(Function)})
     const passwordCall = vi.mocked(passwordPrompt).mock.calls[0]?.[0] as {validate: (value: string) => string | true}
     expect(passwordCall.validate(' '.repeat(3))).toBe('Application password cannot be empty')
     expect(passwordCall.validate('secret')).toBe(true)
-  })
-
-  it('logs the follow-up hint after configuring', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-
-    const cmd = make()
-    const {log} = silenceLogs(cmd)
-    await cmd.run()
-
-    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('lps project switch'))
   })
 
   it('offers existing projects plus "Add a new project…" and selects the chosen one', async () => {
@@ -440,13 +375,7 @@ describe('project config', () => {
     vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
     vi.spyOn(configManager, 'getProject').mockReturnValue(beta)
     const setEnvironment = vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
-
-    vi.mocked(select)
-      .mockResolvedValueOnce('id-beta')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('manual')
-    vi.mocked(input).mockResolvedValueOnce('production').mockResolvedValueOnce('https://beta.com').mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+    answer({project: 'id-beta', url: 'https://beta.com'})
 
     const cmd = make()
     const {log} = silenceLogs(cmd)
@@ -464,41 +393,8 @@ describe('project config', () => {
     expect(log).toHaveBeenCalledWith('✓ "beta/production" configured')
   })
 
-  it('validates the WordPress URL format', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-
-    const cmd = make()
-    silenceLogs(cmd)
-    await cmd.run()
-
-    const {validate} = callByMessage(input, 'WordPress URL') as {validate: (value: string) => string | true}
-    expect(validate('not a url')).toBe('Invalid URL')
-    expect(validate('ftp://example.com')).toBe('URL must start with http:// or https://')
-    expect(validate('https://example.com')).toBe(true)
-  })
-
   it('prompts for the authentication mode with the expected options', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
-    vi.mocked(input).mockResolvedValueOnce('mon site').mockResolvedValueOnce('production').mockResolvedValueOnce('https://example.com').mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
+    setUpNewProject()
 
     const cmd = make()
     silenceLogs(cmd)
@@ -514,163 +410,167 @@ describe('project config', () => {
   })
 
   it('authorizes via the browser and stores the resulting credentials as user:appPassword', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('browser')
-    vi.mocked(input).mockResolvedValueOnce('mon site').mockResolvedValueOnce('production').mockResolvedValueOnce('https://example.com')
+    const {setProject} = setUpNewProject({auth: 'browser'})
     vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true, wpUrl: 'https://example.com/wp'})
-    vi.mocked(authorizeWithBrowser).mockResolvedValueOnce({password: 'app-pass-1234', userLogin: 'admin'})
+    vi.mocked(authorizeWithBrowser).mockImplementationOnce(async (_url, log) => {
+      log('Open the authorization page')
+      return {password: 'app-pass-1234', userLogin: 'admin'}
+    })
 
     const cmd = make()
-    silenceLogs(cmd)
+    const {log} = silenceLogs(cmd)
     await cmd.run()
 
     expect(diagnoseWpSite).toHaveBeenCalledWith('https://example.com')
     expect(authorizeWithBrowser).toHaveBeenCalledWith('https://example.com/wp', expect.any(Function))
+    expect(log).toHaveBeenCalledWith('Open the authorization page')
     expect(input).not.toHaveBeenCalledWith(expect.objectContaining({message: 'Username'}))
     expect(passwordPrompt).not.toHaveBeenCalled()
     expect(setProject).toHaveBeenCalledWith(
       'new-id',
-      expect.objectContaining({
-        environments: {production: expect.objectContaining({appPassword: 'admin:app-pass-1234'})},
-      }),
+      expect.objectContaining({environments: {production: expect.objectContaining({appPassword: 'admin:app-pass-1234'})}}),
     )
   })
 
-  it('falls back to manual credential entry when the pre-flight diagnostic fails', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
+  it.each([
+    [
+      'the pre-flight diagnostic fails',
+      'Could not reach the WordPress REST API.',
+      () => {
+        vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: false, reason: 'Could not reach the WordPress REST API.'})
+      },
+    ],
+    [
+      'the browser authorization flow fails',
+      'Authorization rejected in WordPress.',
+      () => {
+        vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true, wpUrl: 'https://example.com'})
+        vi.mocked(authorizeWithBrowser).mockRejectedValueOnce(new Error('Authorization rejected in WordPress.'))
+      },
+    ],
+  ])('falls back to manual credential entry when %s', async (_case, reason, arrange) => {
+    const {setProject} = setUpNewProject({auth: 'browser'})
+    arrange()
 
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('browser')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-    vi.mocked(diagnoseWpSite).mockResolvedValueOnce({
-      ok: false,
-      reason: 'Could not reach the WordPress REST API.',
+    const cmd = make()
+    const {warn} = silenceLogs(cmd)
+    await cmd.run()
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(reason))
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Falling back to manual credential entry.'))
+    expect(setProject).toHaveBeenCalledWith(
+      'new-id',
+      expect.objectContaining({environments: {production: expect.objectContaining({appPassword: 'admin:secret'})}}),
+    )
+  })
+
+  describe('Loopress plugin install', () => {
+    const INSTALL = 'Loopress is not active on this site. Install it now?'
+
+    beforeEach(() => {
+      spinnerLabels.length = 0
+      vi.mocked(detectLoopressPlugins).mockResolvedValue({full: false})
+      vi.spyOn(WpClient.prototype, 'get').mockResolvedValue({})
     })
 
-    const cmd = make()
-    const {warn} = silenceLogs(cmd)
-    await cmd.run()
-
-    expect(authorizeWithBrowser).not.toHaveBeenCalled()
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Could not reach the WordPress REST API.'))
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Falling back to manual credential entry.'))
-    expect(setProject).toHaveBeenCalledWith(
-      'new-id',
-      expect.objectContaining({
-        environments: {production: expect.objectContaining({appPassword: 'admin:secret'})},
-      }),
-    )
-  })
-
-  it('falls back to manual credential entry when the browser authorization flow fails', async () => {
-    vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-    vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-    vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-    vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-    const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-
-    vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('browser')
-    vi.mocked(input)
-      .mockResolvedValueOnce('mon site')
-      .mockResolvedValueOnce('production')
-      .mockResolvedValueOnce('https://example.com')
-      .mockResolvedValueOnce('admin')
-    vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-    vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true, wpUrl: 'https://example.com'})
-    vi.mocked(authorizeWithBrowser).mockRejectedValueOnce(
-      new Error('Authorization rejected in WordPress. You can enter credentials manually instead.'),
-    )
-
-    const cmd = make()
-    const {warn} = silenceLogs(cmd)
-    await cmd.run()
-
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Authorization rejected in WordPress.'))
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Falling back to manual credential entry.'))
-    expect(setProject).toHaveBeenCalledWith(
-      'new-id',
-      expect.objectContaining({
-        environments: {production: expect.objectContaining({appPassword: 'admin:secret'})},
-      }),
-    )
-  })
-
-  describe('Loopress Full bootstrap', () => {
-    it('prompts and installs when Loopress Full is not detected and the user confirms', async () => {
-      setUpNewProject()
-      vi.mocked(isLoopressFullActive).mockResolvedValue(false)
-      vi.mocked(confirm).mockResolvedValueOnce(true)
+    it('offers Full by default and installs it, under its spinner, before reading the type', async () => {
+      setUpNewProject({install: 'full'})
+      vi.mocked(bootstrapLoopressFull).mockImplementation(async (_wp, _url, log) => {
+        expect(getCapabilities).not.toHaveBeenCalled()
+        log('Installing the plugin')
+      })
 
       const cmd = make()
-      silenceLogs(cmd)
+      const {log} = silenceLogs(cmd)
       await cmd.run()
 
-      expect(confirm).toHaveBeenCalledWith(
-        expect.objectContaining({message: expect.stringContaining('Loopress Full was not detected')}),
-      )
+      expect(callByMessage(select, INSTALL)).toMatchObject({default: 'full'})
       expect(bootstrapLoopressFull).toHaveBeenCalledWith(expect.anything(), 'https://example.com', expect.any(Function))
+      expect(spinnerLabels).toContain('Installing Loopress Full')
+      expect(log).toHaveBeenCalledWith('Installing the plugin')
     })
 
-    it('does not install when the user declines the prompt', async () => {
-      setUpNewProject()
-      vi.mocked(isLoopressFullActive).mockResolvedValue(false)
-      vi.mocked(confirm).mockResolvedValueOnce(false)
+    it('installs Light through the REST API, without a temporary admin', async () => {
+      setUpNewProject({install: 'light'})
+      const post = vi.spyOn(WpClient.prototype, 'post').mockResolvedValue({})
+
+      const cmd = make()
+      silenceLogs(cmd)
+      await cmd.run()
+
+      expect(post).toHaveBeenCalledWith('wp/v2/plugins', {slug: 'loopress-light', status: 'active'})
+      expect(bootstrapLoopressFull).not.toHaveBeenCalled()
+    })
+
+    it('activates a Light already installed but inactive', async () => {
+      setUpNewProject({install: 'light'})
+      vi.mocked(detectLoopressPlugins).mockResolvedValue({full: false, light: {active: false, file: 'loopress-light/loopress.php'}})
+      const put = vi.spyOn(WpClient.prototype, 'put').mockResolvedValue({})
+      const post = vi.spyOn(WpClient.prototype, 'post').mockResolvedValue({})
+
+      const cmd = make()
+      silenceLogs(cmd)
+      await cmd.run()
+
+      expect(put).toHaveBeenCalledWith('wp/v2/plugins/loopress-light/loopress', {status: 'active'})
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('installs nothing when declined, then asks the type', async () => {
+      setUpNewProject({install: 'none', type: 'staging'})
+      vi.mocked(getCapabilities).mockRejectedValue(new Error('not active'))
+      const post = vi.spyOn(WpClient.prototype, 'post')
 
       const cmd = make()
       silenceLogs(cmd)
       await cmd.run()
 
       expect(bootstrapLoopressFull).not.toHaveBeenCalled()
+      expect(post).not.toHaveBeenCalled()
+      expect(select).toHaveBeenCalledWith(expect.objectContaining({message: 'Environment type'}))
     })
 
-    it('never prompts when Loopress Full is already active', async () => {
+    it('asks nothing when Light is active, and says what Full adds', async () => {
       setUpNewProject()
-      vi.mocked(isLoopressFullActive).mockResolvedValue(true)
+      vi.mocked(detectLoopressPlugins).mockResolvedValue({full: false, light: {active: true, file: 'loopress-light/loopress.php'}})
+
+      const cmd = make()
+      const {log} = silenceLogs(cmd)
+      await cmd.run()
+
+      expect(select).not.toHaveBeenCalledWith(expect.objectContaining({message: INSTALL}))
+      expect(log).toHaveBeenCalledWith('Loopress Light is active on this site: Loopress Full adds code and Composer.')
+    })
+
+    it.each([
+      ['Full is already active', () => vi.mocked(detectLoopressPlugins).mockResolvedValue({full: true})],
+      ['the detection fails', () => vi.mocked(detectLoopressPlugins).mockRejectedValue(new Error('network hiccup'))],
+    ])('asks nothing when %s', async (_case, arrange) => {
+      setUpNewProject()
+      arrange()
 
       const cmd = make()
       silenceLogs(cmd)
       await cmd.run()
 
-      expect(confirm).not.toHaveBeenCalled()
+      expect(select).not.toHaveBeenCalledWith(expect.objectContaining({message: INSTALL}))
       expect(bootstrapLoopressFull).not.toHaveBeenCalled()
     })
 
-    it('treats a detection failure as already installed rather than prompting', async () => {
-      setUpNewProject()
-      vi.mocked(isLoopressFullActive).mockRejectedValue(new Error('network hiccup'))
-
-      const cmd = make()
-      silenceLogs(cmd)
-      await cmd.run()
-
-      expect(confirm).not.toHaveBeenCalled()
-      expect(bootstrapLoopressFull).not.toHaveBeenCalled()
-    })
-
-    it('warns without failing the command when the automated install fails', async () => {
-      setUpNewProject()
-      vi.mocked(isLoopressFullActive).mockResolvedValue(false)
-      vi.mocked(confirm).mockResolvedValueOnce(true)
+    it.each([
+      ['full', 'Could not install Loopress Full automatically.'],
+      ['light', 'Could not install Loopress Light: DISALLOW_FILE_MODS'],
+    ])('warns and carries on when the %s install fails', async (install, warning) => {
+      const {setProject} = setUpNewProject({install})
       vi.mocked(bootstrapLoopressFull).mockRejectedValue(new Error('Could not install Loopress Full automatically.'))
+      vi.spyOn(WpClient.prototype, 'post').mockRejectedValue(new Error('DISALLOW_FILE_MODS'))
 
       const cmd = make()
       const {warn} = silenceLogs(cmd)
-      await expect(cmd.run()).resolves.toBeUndefined()
+      await cmd.run()
 
-      expect(warn).toHaveBeenCalledWith('Could not install Loopress Full automatically.')
+      expect(warn).toHaveBeenCalledWith(warning)
+      expect(setProject).toHaveBeenCalled()
     })
   })
 
@@ -700,8 +600,9 @@ describe('project config', () => {
     it('warns and still offers the install when the sweep fails', async () => {
       setUpNewProject()
       vi.mocked(sweepTempAdmins).mockRejectedValue(new Error('Failed to remove the temporary admin account "lps-temp-abc"'))
-      vi.mocked(isLoopressFullActive).mockResolvedValue(false)
-      vi.mocked(confirm).mockResolvedValueOnce(true)
+      vi.mocked(detectLoopressPlugins).mockResolvedValue({full: false})
+      vi.spyOn(WpClient.prototype, 'get').mockResolvedValue({})
+      answer({install: 'full'})
 
       const cmd = make()
       const {warn} = silenceLogs(cmd)
@@ -766,92 +667,8 @@ describe('project config', () => {
       expect(confirm).not.toHaveBeenCalledWith(expect.objectContaining({message: LINK}))
     })
   })
-  describe('details', () => {
+  describe('linking failures', () => {
     const loggedIn = {email: 'a@b.com', savedAt: '2024-01-01', token: 'jwt'}
-
-    beforeEach(() => {
-      spinnerLabels.length = 0
-    })
-
-    it('trims the environment name and drops every trailing slash of the URL', async () => {
-      vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-      vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-      vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-      vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-      const setProject = vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-      vi.mocked(select).mockResolvedValueOnce('staging').mockResolvedValueOnce('manual')
-      vi.mocked(input)
-        .mockResolvedValueOnce('mon site')
-        .mockResolvedValueOnce('  preprod  ')
-        .mockResolvedValueOnce('https://example.com//')
-        .mockResolvedValueOnce('admin')
-      vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-
-      const cmd = make()
-      silenceLogs(cmd)
-      await cmd.run()
-
-      expect(setProject).toHaveBeenCalledWith('new-id', expect.objectContaining({environments: {preprod: expect.objectContaining({name: 'preprod', url: 'https://example.com'})}}))
-    })
-
-    it('keeps the Loopress link of an environment it overwrites', async () => {
-      const existingProject = makeListedProject('id-acme', 'acme', {production: makeEnv('production')})
-      vi.spyOn(configManager, 'listProjects').mockReturnValue([existingProject])
-      vi.spyOn(configManager, 'getEnvironment').mockReturnValue({...makeEnv('production'), apiEnvironmentId: 'api-env-1'})
-      vi.spyOn(configManager, 'getProject').mockReturnValue(existingProject)
-      const setEnvironment = vi.spyOn(configManager, 'setEnvironment').mockImplementation(() => {})
-      vi.mocked(select).mockResolvedValueOnce('id-acme').mockResolvedValueOnce('production').mockResolvedValueOnce('manual')
-      vi.mocked(confirm).mockResolvedValueOnce(true)
-      vi.mocked(input).mockResolvedValueOnce('production').mockResolvedValueOnce('https://acme.com').mockResolvedValueOnce('admin')
-      vi.mocked(passwordPrompt).mockResolvedValueOnce('secret')
-
-      const cmd = make()
-      silenceLogs(cmd)
-      await cmd.run()
-
-      expect(setEnvironment).toHaveBeenCalledWith('id-acme', 'production', expect.objectContaining({apiEnvironmentId: 'api-env-1'}))
-    })
-
-    it('offers the Full install by default, under its spinner, logging each step', async () => {
-      setUpNewProject()
-      vi.mocked(isLoopressFullActive).mockResolvedValue(false)
-      vi.mocked(confirm).mockResolvedValueOnce(true)
-      vi.mocked(bootstrapLoopressFull).mockImplementation(async (_wp, _url, log) => {
-        log('Installing the plugin')
-      })
-
-      const cmd = make()
-      const {log} = silenceLogs(cmd)
-      await cmd.run()
-
-      expect(confirm).toHaveBeenCalledWith({
-        default: true,
-        message: 'Loopress Full was not detected on this site. Install it now? (creates a temporary admin account, removed automatically afterward)',
-      })
-      expect(spinnerLabels).toEqual(['Installing Loopress Full'])
-      expect(log).toHaveBeenCalledWith('Installing the plugin')
-    })
-
-    it('logs what the browser authorization prints', async () => {
-      vi.spyOn(configManager, 'listProjects').mockReturnValue([])
-      vi.spyOn(configManager, 'createProjectId').mockReturnValue('new-id')
-      vi.spyOn(configManager, 'getEnvironment').mockReturnValue(null)
-      vi.spyOn(configManager, 'getProject').mockReturnValue(null)
-      vi.spyOn(configManager, 'setProject').mockImplementation(() => {})
-      vi.mocked(select).mockResolvedValueOnce('production').mockResolvedValueOnce('browser')
-      vi.mocked(input).mockResolvedValueOnce('mon site').mockResolvedValueOnce('production').mockResolvedValueOnce('https://example.com')
-      vi.mocked(diagnoseWpSite).mockResolvedValueOnce({ok: true, wpUrl: 'https://example.com'})
-      vi.mocked(authorizeWithBrowser).mockImplementationOnce(async (_url, log) => {
-        log('Open https://example.com/wp-admin/authorize-application.php')
-        return {password: 'p', userLogin: 'admin'}
-      })
-
-      const cmd = make()
-      const {log} = silenceLogs(cmd)
-      await cmd.run()
-
-      expect(log).toHaveBeenCalledWith('Open https://example.com/wp-admin/authorize-application.php')
-    })
 
     it('offers to link an environment whose project alone is linked, and warns when the link fails', async () => {
       setUpNewProject()

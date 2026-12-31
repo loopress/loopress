@@ -36,7 +36,7 @@ export default class Dev extends Command {
     const projectId = localConfig.projectId ?? configManager.getCurrentProject()?.id
     if (!projectId) this.error('No project configured. Run `lps project config` first.')
     if (!configManager.getEnvironment(projectId, 'local')) {
-      this.error('No "local" environment configured for this project. Run `lps project config` and add a "local" environment.')
+      this.error('No "local" environment configured for this project. Run `lps project config` to add one. If the local site is saved under another name, remove that environment with `lps project rm` first.')
     }
 
     const targets = buildWatchTargets(types, localConfig, process.cwd())

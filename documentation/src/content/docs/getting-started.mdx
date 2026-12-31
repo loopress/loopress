@@ -47,15 +47,15 @@ The CLI checks npm in the background (at most once a day, never blocking a comma
 lps project config
 ```
 
-The first command asks whether to send crash reports: answer either way, it changes nothing else. Then name the project and its environment, enter your WordPress URL, and choose **Authorize in my browser (recommended)**. This opens your WordPress admin and creates an Application Password for you automatically (WordPress 7.0 or later). If it can't complete, your site runs an older WordPress, or you'd rather enter credentials yourself, the command falls back to manual entry. If you can't find the Application Passwords section in your WordPress admin, see [Application Passwords](/application-passwords/).
+The first command asks whether to send crash reports: answer either way, it changes nothing else. Then enter your WordPress URL, choose the project (a new one is named after the site), and choose **Authorize in my browser (recommended)**. This opens your WordPress admin and creates an Application Password for you automatically (WordPress 7.0 or later). If it can't complete, your site runs an older WordPress, or you'd rather enter credentials yourself, the command falls back to manual entry. If you can't find the Application Passwords section in your WordPress admin, see [Application Passwords](/application-passwords/). The environment is normally named after the type the site reports, without asking.
 
-If Loopress Full isn't active on the site yet, `project config` offers to install it for you, after a confirmation prompt. When the automatic install can't complete (some managed hosts block uploads), it falls back to instructions for a [manual upload](/wordpress-plugin/#installation). [Concepts](/concepts/#configuring-an-environment) details both steps.
+If neither Loopress edition is active on the site, `project config` offers to install **Full**, **Light** or neither. When the automatic install can't complete (some managed hosts block uploads), it falls back to instructions for a [manual upload](/wordpress-plugin/#installation). [Concepts](/concepts/#configuring-an-environment) details both steps.
 
 ### 3. Choose your path
 
 #### Your site already exists (recommended)
 
-If the Loopress Full install or manual upload fails, check the [blockers](/existing-site/#check-the-blockers) first, especially `DISALLOW_FILE_MODS`. If this is a live site, make sure you selected `production` as the **Environment type** when connecting: that type is what makes pushes ask for confirmation, naming a `local` environment "production" does not. Then continue in [Take over an existing site](/existing-site/#2-initialize-the-repository), from its "2. Initialize the repository": install and connect are already done. It pulls what the site already has into Git before you change anything, which is the safe way to start on a site with content and settings you cannot lose.
+If the Loopress Full install or manual upload fails, check the [blockers](/existing-site/#check-the-blockers) first, especially `DISALLOW_FILE_MODS`. If this is a live site, check that `project config` printed `production` as the type the site reports: that type is what makes pushes ask for confirmation, naming a `local` environment "production" does not. If it printed another type, set `WP_ENVIRONMENT_TYPE` to `production` on the site, then run the command again. Then continue in [Take over an existing site](/existing-site/#2-initialize-the-repository), from its "2. Initialize the repository": install and connect are already done. It pulls what the site already has into Git before you change anything, which is the safe way to start on a site with content and settings you cannot lose.
 
 #### A fresh site
 
