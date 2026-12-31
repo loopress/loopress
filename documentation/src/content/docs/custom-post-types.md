@@ -62,7 +62,7 @@ Arguments WordPress uses as arrays must be arrays: `capabilities`, `labels`, `ta
 
 ### Other ways to declare post types
 
-| Where the post type lives | How Loopress syncs it |
+| Where the post type lives | How Loopress manages it |
 |---------------------------|-----------------------|
 | `cpt/<slug>.json` files | `lps cpt`, this page |
 | ACF's own post type screen (ACF 6.1+) | [`lps acf`](/acf/), `--type post-types` |
@@ -80,10 +80,10 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps cpt pull [path]` | Download the post types Loopress manages on WordPress into `cpt/<slug>.json` files. Post types registered by WordPress, a theme or another plugin (ACF, CPT UI...) are never written. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps cpt pull [path]` | Pull the post types Loopress manages on WordPress into `cpt/<slug>.json` files. Post types registered by WordPress, a theme or another plugin (ACF, CPT UI...) are never written. Local files no longer on WordPress are removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps cpt push [path]` | Create or update each post type from `cpt/*.json`: a file replaces the post type's arguments. Never deletes a post type. Refused if the post type changed on WordPress since it was last read. |
 | `lps cpt list` | Print every post type registered on WordPress and where it comes from: Loopress, WordPress, ACF, CPT UI, or a theme or plugin. |
-| `lps cpt diff [path]` | Show what differs between your local `cpt/` files and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only cpt`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps cpt diff [path]` | Show what differs between your local `cpt/` files and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only cpt`). Exits `0` when clean, `1` on drift, `2` when the comparison failed. |
 | `lps cpt rm <slug>` | Stop registering a Loopress post type. |
 | `lps cpt rollback` | Restore post types on WordPress to the snapshot saved automatically before an earlier `lps cpt push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 

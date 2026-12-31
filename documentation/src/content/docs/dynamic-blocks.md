@@ -4,7 +4,7 @@ description: Dynamic blocks in Git, as block.json and render.php folders in bloc
 edition: full
 ---
 
-The `block` command group deploys dynamic blocks: a piece of HTML rendered by PHP on every request, with its own attributes, CSS and JS. One folder per block in `blocks/`, in WordPress's own block format (`block.json` + `render.php`), registered by the Loopress plugin as `loopress/<slug>`.
+The `block` command group pushes dynamic blocks: a piece of HTML rendered by PHP on every request, with its own attributes, CSS and JS. One folder per block in `blocks/`, in WordPress's own block format (`block.json` + `render.php`), registered by the Loopress plugin as `loopress/<slug>`.
 
 ## When to use a block
 
@@ -120,7 +120,7 @@ Errors never break the page:
 ### Not supported
 
 - **Static blocks** (a `save()` function in JS): their HTML is frozen into the content, a [block pattern](/block-patterns/) does the same with less.
-- **A custom editor UI** (`editorScript`, an `edit()` function): at most the server-rendered preview `autoRegister` gives. Loopress pages and templates are written as files, not edited in wp-admin.
+- **A custom editor UI** (`editorScript`, an `edit()` function): at most the server-rendered preview `autoRegister` gives. Managed pages and templates are written as files, not edited in wp-admin.
 
 ## Commands
 

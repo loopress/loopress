@@ -1,10 +1,10 @@
 ---
 title: Composer CLI
-description: Sync composer.json and composer.lock between your local machine and WordPress without SSH.
+description: Push composer.json to WordPress and pull composer.json and composer.lock back, without SSH.
 edition: full
 ---
 
-The `composer` command group lets you synchronize your Composer setup with a WordPress server. This is useful when you manage PHP dependencies locally (or with Loopress Full) and need to keep remote environments in sync.
+The `composer` command group lets you manage the Composer setup of a WordPress server. This is useful when you manage PHP dependencies locally (or with Loopress Full) and need to keep remote environments matching.
 
 ## Commands
 
@@ -28,7 +28,7 @@ lps composer init
 
 ### `lps composer push`
 
-Upload `composer.json` to WordPress and run Composer on the server to resolve and install the dependencies.
+Push `composer.json` to WordPress and run Composer on the server to resolve and install the dependencies.
 
 ```bash
 lps composer push
@@ -85,7 +85,7 @@ lps composer rollback --force
 
 ### `lps composer pull`
 
-Download `composer.json` from the WordPress server, plus `composer.lock` when the server has one, to your local directory.
+Pull `composer.json` from the WordPress server, plus `composer.lock` when the server has one, to your local directory.
 
 ```bash
 lps composer pull

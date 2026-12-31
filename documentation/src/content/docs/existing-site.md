@@ -24,7 +24,7 @@ npm install -g @loopress/cli
 lps project config
 ```
 
-Enter the site's URL, then choose **Authorize in my browser**. WordPress asks you to log in and approve, and creates an [Application Password](/application-passwords/) for the CLI. Nothing goes through a Loopress server, and the credential stays on your machine. On a WordPress older than 7.0 the command falls back to manual entry.
+Enter the site's URL, then choose **Authorize in my browser**. WordPress asks you to log in and approve, and creates an [Application Password](/application-passwords/) for the CLI. Nothing goes through the cloud, and the credential stays on your machine. On a WordPress older than 7.0 the command falls back to manual entry.
 
 If Loopress Full is not active on the site, the command offers to install it. If you say yes, it creates a temporary administrator account, installs and activates the plugin, then removes the account, even if the install fails. If you say no, the site keeps Loopress Light (or nothing, if no edition was there: install Light from WordPress.org). [Concepts](/concepts/#configuring-an-environment) details both steps.
 
@@ -49,16 +49,16 @@ git add loopress.json .gitattributes && git commit -m "chore: connect the site"
 
 ```bash
 lps pull
-git add . && git commit -m "chore: import the existing site"
+git add . && git commit -m "chore: pull the existing site"
 lps app pull   # needs Loopress Full
 lps theme pull
-git add . && git commit -m "chore: import apps and themes"
+git add . && git commit -m "chore: pull apps and themes"
 ```
 
 [`lps pull`](/workflow/#lps-pull) writes every resource the site holds as files:
 
 - With Light: ACF field groups, forms, menus, custom post types, taxonomies, post meta keys, roles, options, plugins and installed themes. Options are tracked by name, see [Options](/options/). Plugin and theme pulls read WordPress core endpoints, so they work on Light.
-- With Full as well: hooks, API routes, snippets, block patterns, dynamic blocks and Composer packages.
+- With Full as well: hooks, REST routes, snippets, block patterns, dynamic blocks and Composer packages.
 
 Two things are pulled by their own command, so they follow the first commit: `lps theme pull` (installed theme versions, and a block theme's Site Editor customizations: Global Styles come with it) and, with Full, `lps app pull` for app bundles. Skip what the site does not have. Pushing plugins and themes needs Full, only their pull works on Light.
 
@@ -86,13 +86,13 @@ A push is additive: it creates and updates, and it does not delete by default. S
 
 ### The first push refuses the plugins you ticked
 
-The plugins you ticked (or named with `--plugin`) were installed by hand, outside Loopress. The first `lps push` after the import refuses them with a message like: "plugin(s) are already installed outside Loopress ... Run `lps plugin push --force` instead of `lps push`, keeping only the flags that command accepts". `lps push` has no `--force`: taking a plugin over stays an explicit step, `lps plugin push --force`, with the same `--env` as the refused push (for example `lps plugin push --force --env production`). That command pushes plugins only: run `lps push` again afterwards so the other resources are applied. It lets Loopress take them over: it replaces each plugin's files with the WPackagist build, on the site you push to, which is production for an inherited site. Only run it once you have checked the versions, and keep premium plugins out of `loopress.json`. See [Plugins](/plugins/).
+The plugins you ticked (or named with `--plugin`) were installed by hand, outside Loopress. The first `lps push` after the pull refuses them with a message like: "plugin(s) are already installed outside Loopress ... Run `lps plugin push --force` instead of `lps push`, keeping only the flags that command accepts". `lps push` has no `--force`: taking a plugin over stays an explicit step, `lps plugin push --force`, with the same `--env` as the refused push (for example `lps plugin push --force --env production`). That command pushes plugins only: run `lps push` again afterwards so the other resources are applied. It lets Loopress take them over: it replaces each plugin's files with the WPackagist build, on the site you push to, which is production for an inherited site. Only run it once you have checked the versions, and keep premium plugins out of `loopress.json`. See [Plugins](/plugins/).
 
 ### Limits: page builders
 
 A site built with a page builder such as Elementor is not fully taken over yet:
 
-- Taking over an active Elementor plugin fails when Loopress syncs it through Composer.
+- Taking over an active Elementor plugin fails when Loopress manages it through Composer.
 - A page pushed over the existing one with `--overwrite` keeps rendering the builder's content: the builder's own data is stored apart from the page content Loopress writes.
 
 Keep page-builder plugins out of `loopress.json` and leave their pages to wp-admin until both are fixed.
@@ -105,4 +105,4 @@ On a shop, Loopress reaches the `woocommerce_*` options (store address, currency
 
 - [Concepts](/concepts/): environments, `--env`, dry runs
 - [Multi-Environment Workflow](/workflow/): clone production to a staging site and compare
-- [CI/CD Integration](/ci/): deploy from a pipeline
+- [CI/CD Integration](/ci/): push from a pipeline

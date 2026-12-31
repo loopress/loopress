@@ -12,10 +12,10 @@ There are two ways in: take over a site that already exists, which is the usual 
 ## What you can do with it
 
 - **Version WordPress configuration**: [ACF](/acf/) field groups, [custom post types](/custom-post-types/), [menus](/menus/), [options](/options/), [roles](/roles/) and more, stored as JSON files instead of clicked together in wp-admin on each site.
-- **Deploy custom PHP**: [hooks](/hooks/), [REST routes](/routes/) and [Composer packages](/composer/) without FTP or a custom plugin.
-- **Move changes between environments**: [compare, pull and push](/workflow/) local, staging and production, and deploy from [CI](/ci/).
+- **Push custom PHP**: [hooks](/hooks/), [REST routes](/routes/) and [Composer packages](/composer/) without FTP or a custom plugin.
+- **Move changes between environments**: [compare, pull and push](/workflow/) local, staging and production, and push from [CI](/ci/).
 
-Configuration works with either plugin edition. Everything that deploys or installs code (hooks, REST routes, snippets, pages, patterns, templates, dynamic blocks, apps, plugin and theme pushes, Composer) needs Loopress Full. Both are free, see the [comparison](/wordpress-plugin/#feature-comparison).
+Configuration works with either plugin edition. Everything that pushes or installs code (hooks, REST routes, snippets, pages, patterns, templates, dynamic blocks, apps, plugin and theme pushes, Composer) needs Loopress Full. Both are free, see the [comparison](/wordpress-plugin/#feature-comparison).
 
 Here's the whole setup, from installing the CLI to the first push:
 
@@ -165,6 +165,6 @@ See [Multi-Environment Workflow](/workflow/) for what each one covers.
 - [Which one to use](/which-one/): snippet, hook, REST route, dynamic block, page or app
 - Pick a resource from the sidebar: [ACF](/acf/), [Options](/options/), [Plugins](/plugins/), [REST routes](/routes/), [Composer](/composer/), and more
 - [Editor Setup](/editor-setup/): WordPress autocomplete for the PHP files in your repository
-- [CI/CD Integration](/ci/): deploy from a pipeline
+- [CI/CD Integration](/ci/): push from a pipeline
 
 Want to see it all wired together, including CI and E2E tests? [github.com/loopress/cookbook](https://github.com/loopress/cookbook) is a small reference project you can clone.

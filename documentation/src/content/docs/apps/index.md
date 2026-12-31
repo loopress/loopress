@@ -112,7 +112,7 @@ The shortcode exposes a small config object on the page, named `loopressApp_<nam
 
 ## Behavior
 
-Pushing never removes another app on the site, and a build that fails to upload or commit leaves the previous build serving. Two apps deployed at the same moment take turns: the second commit waits up to 10 seconds, then fails and asks to try again.
+Pushing never removes another app on the site, and a build that fails to upload or commit leaves the previous build serving. Two apps pushed at the same moment take turns: the second commit waits up to 10 seconds, then fails and asks to try again.
 
 ### Constraints
 
@@ -134,7 +134,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | Command | What it does |
 |---------|--------------|
 | `lps app pull [path]` | Pull every committed app into `apps/<name>/dist/`, see below. |
-| `lps app push [name]` | Build and upload the bundle for one app, or every app when `name` is omitted, see below. |
+| `lps app push [name]` | Build and push the bundle for one app, or every app when `name` is omitted, see below. |
 | `lps app list` | Print the apps currently on the site, with their build id, file count and total size. An app that was uploaded but never committed is flagged. `--json` outputs the raw array. |
 | `lps app rm <name>` | Delete an app's bundle from `wp-content/loopress/apps/` and unregister its shortcode. Local files are left untouched. `--dry-run` / `-d` reports what would be deleted, `--yes` / `-y` skips the confirmation (and the extra one shown for a `production` environment), `--json` prints `{ name, deleted, status }`. Saves a snapshot, so `lps app rollback` puts it back: see [Rollback and Snapshots](/rollback/). |
 | `lps app rollback` | Put back the builds the last push replaced, see below. |
@@ -168,7 +168,7 @@ Apps (1):
 
 ### `lps app push`
 
-Build and upload the bundle for one app, or every app in the directory when `name` is omitted.
+Build and push the bundle for one app, or every app in the directory when `name` is omitted.
 
 When the app directory has a `package.json` with a `build` script, the push runs it first (`<pm> run build` in the app directory), on a `--dry-run` too so the preview diffs a fresh `dist/`. The package manager comes from the `packageManager` field, else from the nearest lockfile up to the repository root (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `package-lock.json`), else npm. A failing build fails that app with the end of the build output, and nothing is uploaded. Without a `build` script, `dist/` is pushed as is.
 
@@ -194,7 +194,7 @@ With `--json`, `app push` prints `{ pushed: [{ name, buildId, uploaded }], statu
 
 ### `lps app rollback`
 
-Put back the builds the last `lps app push` replaced: the CLI uploads the files of the previous build, then commits it, so a file the push changed or removed comes back and one it added leaves the build (it stays on disk for one more generation, like every replaced file on a deploy). See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
+Put back the builds the last `lps app push` replaced: the CLI uploads the files of the previous build, then commits it, so a file the push changed or removed comes back and one it added leaves the build (it stays on disk for one more generation, like every replaced file on a push). See [Rollback](/rollback/) for `--list`, `--to` and `--dry-run`.
 
 ```bash
 lps app rollback

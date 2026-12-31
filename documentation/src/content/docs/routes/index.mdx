@@ -81,10 +81,10 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps route pull [path]` | Download all REST route files from WordPress, one `.php` file per route. |
-| `lps route push [path]` | Upload `.php` files from a local directory, see below. |
+| `lps route pull [path]` | Pull all REST route files from WordPress, one `.php` file per route. |
+| `lps route push [path]` | Push `.php` files from a local directory, see below. |
 | `lps route list` | Print all REST route files currently on WordPress, see below. |
-| `lps route diff [path]` | What differs between your local REST route files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only route`). Exits `0` in sync, `1` on differences, `2` when the comparison failed. |
+| `lps route diff [path]` | What differs between your local REST route files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only route`). Exits `0` when clean, `1` on differences, `2` when the comparison failed. |
 | `lps route rm <filename>` | Delete one REST route file by slug without `.php` (`hello-world` or `invoice-pdf/[order_id]`). `lps route remove` is an alias. The command for deleting one route on purpose (`lps route push` also prunes routes with no local file): the files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them. Saves a snapshot, so `lps route rollback` puts it back. |
 | `lps route rollback` | Restore REST route files to the snapshot saved before an earlier push. `--list` shows the snapshots, `--to <id>` picks an older one. See [Rollback and Snapshots](/rollback/). |
 

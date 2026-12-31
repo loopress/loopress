@@ -5,7 +5,7 @@ description: Run Playwright end-to-end tests against the WordPress instance loop
 
 `loopress/setup-ci` boots a real, disposable WordPress instance in CI (see [CI/CD Integration](/ci/)). Since it's a real instance, not a mock, you can point [Playwright](https://playwright.dev/) at it and drive the actual wp-admin, using WordPress's own [`@wordpress/e2e-test-utils-playwright`](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-e2e-test-utils-playwright/) package for authentication and admin helpers.
 
-This is independent of `lps`: the CLI syncs snippets, plugins, and Composer dependencies as files, it doesn't drive a browser. E2E tests are for verifying the resulting site actually behaves correctly, for example that a page loads, a shortcode renders, or a form submits.
+This is independent of `lps`: the CLI manages snippets, plugins, and Composer dependencies as files, it doesn't drive a browser. E2E tests are for verifying the resulting site actually behaves correctly, for example that a page loads, a shortcode renders, or a form submits.
 
 ## Setup
 

@@ -166,7 +166,7 @@ An unknown recurrence is not scheduled: it is only written to PHP's error log, a
 
 The event is scheduled the first time the method is seen, and left alone after that: WordPress's own [`wp_next_scheduled()`](https://developer.wordpress.org/reference/functions/wp_next_scheduled/) check means it's only ever scheduled once. Changing `#[Cron('daily')]` to `#[Cron('hourly')]` later doesn't reschedule the already-running event, clear it yourself first with [`wp_clear_scheduled_hook()`](https://developer.wordpress.org/reference/functions/wp_clear_scheduled_hook/) if you need the new recurrence to take effect immediately.
 
-Removing a `#[Cron]` method, or its whole file (`lps hook rm`, or a deploy that drops it), unschedules its event on the next request. A file that fails to load keeps its events until it's fixed or removed, so a typo doesn't reset a schedule. Uninstalling the plugin unschedules every event a hook file scheduled.
+Removing a `#[Cron]` method, or its whole file (`lps hook rm`, or a push that drops it), unschedules its event on the next request. A file that fails to load keeps its events until it's fixed or removed, so a typo doesn't reset a schedule. Uninstalling the plugin unschedules every event a hook file scheduled.
 
 ### What a push checks and keeps
 
@@ -180,10 +180,10 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps hook pull [path]` | Download all hook files from WordPress. A local `.php` file whose slug no longer exists on WordPress is removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
-| `lps hook push [path]` | Upload `.php` files from a local directory, see below. |
+| `lps hook pull [path]` | Pull all hook files from WordPress. A local `.php` file whose slug no longer exists on WordPress is removed, see [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
+| `lps hook push [path]` | Push `.php` files from a local directory, see below. |
 | `lps hook list` | Print all hook files on WordPress, with load and runtime errors, see below. |
-| `lps hook diff [path]` | What differs between your local hook files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only hook`). Exits `0` in sync, `1` on differences, `2` when the comparison failed. |
+| `lps hook diff [path]` | What differs between your local hook files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only hook`). Exits `0` when clean, `1` on differences, `2` when the comparison failed. |
 | `lps hook rm <filename>` | Delete one hook file from WordPress, by slug without `.php` (`content-filters` or `content/filters`). `lps hook remove` is an alias. Hook files live under `wp-content/`, outside the plugin directory, so deactivating the plugin does not remove them. |
 | `lps hook rollback` | Restore hook files to the snapshot saved before an earlier push. `--list` shows the snapshots, `--to <id>` picks an older one. See [Rollback and Snapshots](/rollback/). |
 

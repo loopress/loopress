@@ -3,7 +3,7 @@ title: Leaving Loopress
 description: What keeps working on a site once the Loopress plugin is deactivated or uninstalled, what stops, and how to move out with `lps eject`.
 ---
 
-Your repository already holds everything as plain files: JSON for the configuration, PHP classes for the code, HTML for the pages. Nothing is locked on a Loopress server. The site is a different story: some resources are ordinary WordPress data once pushed and survive without the plugin, others are registered by the plugin on every request and stop the moment it is deactivated.
+Your repository already holds everything as plain files: JSON for the configuration, PHP classes for the code, HTML for the pages. Nothing is locked in the cloud. The site is a different story: some resources are ordinary WordPress data once pushed and survive without the plugin, others are registered by the plugin on every request and stop the moment it is deactivated.
 
 This page lists both, so you can plan the exit before you need it.
 
