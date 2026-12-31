@@ -134,6 +134,8 @@ describe('empty sidebars', () => {
     expect(matchEmptySidebars('other', {value: {a: []}}, {value: {}})).toEqual({value: {a: []}})
     expect(matchEmptySidebars('sidebars_widgets', {value: 'x'}, {value: {a: []}})).toEqual({value: 'x'})
     expect(matchEmptySidebars('sidebars_widgets', {value: {a: []}}, {})).toEqual({value: {a: []}})
+    // An option emptied to a list stays a list.
+    expect(matchEmptySidebars('sidebars_widgets', {value: []}, {value: []})).toEqual({value: []})
   })
 
   it.each(['matchSite', 'matchBaseline'] as const)('%s reads a sidebar the site dropped as the site does', (method) => {

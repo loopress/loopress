@@ -30,7 +30,8 @@ const isEmptyList = (sidebar: unknown) => Array.isArray(sidebar) && sidebar.leng
 export function matchEmptySidebars<T extends {value?: unknown}>(name: string, entry: T, like: {value?: unknown}): T {
   const {value} = entry
   const other = like.value
-  if (name !== 'sidebars_widgets' || !isRecord(value) || !isRecord(other)) return entry
+  // Arrays pass isRecord, and rebuilding one below would turn it into an object.
+  if (name !== 'sidebars_widgets' || !isRecord(value) || !isRecord(other) || Array.isArray(value) || Array.isArray(other)) return entry
   return {
     ...entry,
     value: Object.fromEntries([
