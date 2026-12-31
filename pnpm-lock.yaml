@@ -245,6 +245,9 @@ importers:
       '@sentry/node':
         specifier: ^11.29.0
         version: 11.29.0(webpack@5.114.1)
+      brace-expansion:
+        specifier: 5.1.6
+        version: 5.1.6
       chokidar:
         specifier: ^6.0.1
         version: 6.0.1

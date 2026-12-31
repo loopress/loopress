@@ -1,3 +1,4 @@
+import {expand} from 'brace-expansion'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {isAbsolute, relative, resolve, sep} from 'node:path'
 
@@ -33,7 +34,7 @@ export function activateExclusions(options: {config: LoopressLocalConfig; cwd: s
   active =
     patterns.length === 0
       ? undefined
-      : {matchers: patterns.map((pattern) => globToRegExp(pattern)), root: resolve(options.cwd, options.config.rootDir ?? '.')}
+      : {matchers: patterns.flatMap((pattern) => globMatchers(pattern)), root: resolve(options.cwd, options.config.rootDir ?? '.')}
 }
 
 export function disableExclusions(): void {
@@ -83,6 +84,12 @@ export function matchesAny(matchers: RegExp[], segments: string[]): boolean {
   }
 
   return false
+}
+
+// One matcher per path the braces stand for (`hooks/{a,b}.php`). The pattern as written is kept too:
+// a file whose own name holds braces stays excluded.
+export function globMatchers(glob: string): RegExp[] {
+  return [...new Set([glob, ...expand(glob)])].map((pattern) => globToRegExp(pattern))
 }
 
 // `**` any number of directories, `*` anything but '/', `?` one character but '/'. A leading

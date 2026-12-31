@@ -56,6 +56,20 @@ lps hook push
 
 ## File format
 
+### Subfolders
+
+Hook files can sit in subfolders of `hooks/`, at any depth. A hook's slug is its path under `hooks/` without `.php`:
+
+```text
+hooks/
+├── caps.php                 # caps
+└── content/
+    ├── filters.php          # content/filters
+    └── cron/cleanup.php     # content/cron/cleanup
+```
+
+Folder and file names are lowercase letters, digits and hyphens. No file can be named `index.php`. A [`#[Cron]`](#cron) without `hook` takes its job name from the path, so moving or renaming the file renames the job: pass the current action name ([`loopress_hooks_cron_{slug}_{method}`](#cron)) as `hook` to keep its schedule.
+
 ### Anatomy of a hook file
 
 The `use Loopress\Hooks\Attribute\...;` lines matter: without them PHP takes `#[Action]` for another attribute, says nothing, and the hook never runs. `lps validate` and `lps hook push` warn about it.
@@ -110,7 +124,7 @@ class InvoiceCleanup
 
 `recurrence` is any WordPress schedule name: the built-in `hourly`, `twicedaily`, `daily` and `weekly` (`weekly` is core since WordPress 5.4, and the plugin needs 6.2), or a custom one your own code registers via the [`cron_schedules`](https://developer.wordpress.org/reference/hooks/cron_schedules/) filter.
 
-By default the WordPress action bound to the job is `loopress_hooks_cron_{slug}_{method}` (slashes in a nested slug become underscores), pass `hook` to `#[Cron]` to name it yourself, useful if another part of your code needs to `do_action()` the same job on demand:
+By default the WordPress action bound to the job is `loopress_hooks_cron_{slug}_{method}` (slashes in a nested slug become underscores), so moving or renaming the file renames the job: the old one is unscheduled and the new one starts its own schedule. Pass `hook` to `#[Cron]` to name it yourself, useful if another part of your code needs to `do_action()` the same job on demand:
 
 ```php
 // hooks/invoice-cleanup.php

@@ -5,7 +5,7 @@ import {z} from 'zod'
 import type {Problem} from '../adapters/files/validate-files.js'
 import type {ResourceBehavior} from '../resources/behavior.js'
 
-import {globToRegExp, matchesAny} from '../adapters/files/exclude.js'
+import {globMatchers, matchesAny} from '../adapters/files/exclude.js'
 import {configuredResourceDir, isResourceDirKind, resolveRouteDir, RESOURCE_DIR_DEFAULTS, type ResourceDirKind} from '../adapters/files/resource-dirs.js'
 import {configManager} from '../config/project-config.manager.js'
 import {apiNamespaceProblem} from '../resources/api-namespace.js'
@@ -96,8 +96,8 @@ async function checkExcludes(localConfig: Record<string, unknown>, root: string,
   const files = await projectFiles(root)
   return excludes
     .filter(({pattern}) => {
-      const matcher = globToRegExp(pattern)
-      return files.every((segments) => !matchesAny([matcher], segments))
+      const matchers = globMatchers(pattern)
+      return files.every((segments) => !matchesAny(matchers, segments))
     })
     .map(({name, pattern}) => ({file: 'loopress.json', message: `environments.${name}.exclude: "${pattern}" matches no file`}))
 }
