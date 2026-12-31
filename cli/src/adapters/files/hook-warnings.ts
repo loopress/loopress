@@ -1,4 +1,5 @@
-import {parsePhp, type PhpStatement, type PhpToken, phpTokens} from '../../utils/php-source.js'
+import {isRecord} from '../../utils/narrow.js'
+import {parsePhp, type PhpNode, type PhpStatement, type PhpToken, phpTokens} from '../../utils/php-source.js'
 
 // Hooks that restrict something: a callback on one of them that throws and is caught skips the
 // restriction. Mirror of the plugin's SecurityHooks::NAMES, which is what a real push warns from;
@@ -131,53 +132,88 @@ export function idleHookWarnings(filename: string, content: string): string[] {
   )
 }
 
-type Range = {end: number; start: number}
+const isNode = (value: unknown): value is PhpNode => isRecord(value) && typeof value.kind === 'string'
 
-const inside = (ranges: Range[], index: number): boolean => ranges.some(({end, start}) => index > start && index < end)
+const nodesIn = (value: unknown): PhpNode[] => (Array.isArray(value) ? value : [value]).filter((item) => isNode(item))
 
-// The body of the function whose `function` keyword is at `start`, undefined when it has none.
-function bodyAt(tokens: PhpToken[], start: number): Range | undefined {
-  const open = tokens.findIndex((token, index) => index > start && (token.type === '{' || token.type === ';'))
-  return tokens[open]?.type === '{' ? {end: listAt(tokens, open).end, start: open} : undefined
+// What has a `return` or a `yield` of its own.
+const OWN_SCOPE = new Set(['arrowfunc', 'class', 'closure', 'function'])
+
+// Whether a `return` with a value or a `yield` stands anywhere in `node`.
+function returnsValue(node: PhpNode): boolean {
+  if (OWN_SCOPE.has(node.kind)) return false
+  if (node.kind === 'yield' || node.kind === 'yieldfrom' || (node.kind === 'return' && node.expr !== null)) return true
+  return Object.values(node).some((value) => nodesIn(value).some((child) => returnsValue(child)))
 }
 
-// Whether the function whose `function` keyword is at `start` can give a value back. True too when
-// it always ends by throwing or exiting, or has no body. The functions declared inside it have
-// returns of their own.
-function givesValue(tokens: PhpToken[], start: number): boolean {
-  const body = bodyAt(tokens, start)
-  if (!body) return true
-  const own = tokens.map((token, index) => ({index, type: token.type})).filter(({index}) => inside([body], index))
-  const nested = own.filter(({type}) => type === 'T_FUNCTION').flatMap(({index}) => bodyAt(tokens, index) ?? [])
-  const blocks = own.filter(({type}) => type === '{').map(({index}) => ({end: listAt(tokens, index).end, start: index}))
+// Whether every way through these statements throws or exits.
+function alwaysStops(value: unknown): boolean {
+  return nodesIn(value).some((node) => {
+    switch (node.kind) {
+      case 'block': {
+        return alwaysStops(node.children)
+      }
 
-  return own
-    .filter(({index}) => !inside(nested, index))
-    .some(({index, type}) => {
-      if (type === 'T_RETURN') return ![';', 'T_CLOSE_TAG'].includes(tokens[index + 1]?.type ?? '')
-      if (type === 'T_EXIT' || type === 'T_THROW') return !inside(blocks, index)
-      return type === 'T_YIELD' || type === 'T_YIELD_FROM'
-    })
+      case 'exit':
+      case 'throw': {
+        return true
+      }
+
+      case 'expressionstatement': {
+        return alwaysStops(node.expression)
+      }
+
+      case 'if': {
+        return alwaysStops(node.body) && alwaysStops(node.alternate)
+      }
+
+      case 'try': {
+        return alwaysStops(node.always) || (alwaysStops(node.body) && nodesIn(node.catches).every(({body}) => alwaysStops(body)))
+      }
+
+      default: {
+        return false
+      }
+    }
+  })
+}
+
+// The hook an attribute names, `on 'the_title'`, when it is written as a plain string.
+function onHook(args: unknown): string {
+  const [first] = nodesIn(args)
+  const named = nodesIn(args).find(({kind, name}) => kind === 'namedargument' && name === 'hook')?.value
+  const hook = named ?? first
+  return isNode(hook) && hook.kind === 'string' && typeof hook.value === 'string' ? ` on '${hook.value}'` : ''
 }
 
 // A filter that prints its result, or forgets it: WordPress goes on with null, so the title, the
 // content or the price it was given disappears from the page. No linter sees it.
 export function emptyFilterWarnings(filename: string, content: string): string[] {
-  const tokens = tokensOf(content)
-  const names = importsIn(tokens)
-  return attributes(tokens).flatMap(({args, end, name}) => {
-    if (resolveName(name, names).toLowerCase() !== String.raw`loopress\hooks\attribute\filter`) return []
-    const start = tokens.findIndex((token, index) => index > end && token.type === 'T_FUNCTION')
-    if (start === -1 || givesValue(tokens, start)) return []
-    const hook = stringArg(args, 'hook', 0)
-    const on = hook === undefined ? '' : ` on '${hook}'`
-    return [
-      `hooks/${filename}.php: ${methodAfter(tokens, end)}() is a filter${on} but returns nothing, so WordPress loses the value it filters. Return the value, or use #[Action] if there is none.`,
-    ]
-  })
+  const names = importsIn(tokensOf(content))
+  return classesOf(statementsOf(content))
+    .flatMap(({body}) => body.filter((member) => member.kind === 'method'))
+    .flatMap(({attrGroups, body, name}) => {
+      if (body === null || returnsValue(body) || alwaysStops(body)) return []
+      return attrGroups
+        .flatMap(({attrs}) => attrs)
+        .filter((attribute) => resolveName(attribute.name, names).toLowerCase() === String.raw`loopress\hooks\attribute\filter`)
+        .map(
+          ({args}) =>
+            `hooks/${filename}.php: ${name.name}() is a filter${onHook(args)} but returns nothing, so WordPress loses the value it filters. Return the value, or use #[Action] if there is none.`,
+        )
+    })
 }
 
 const ROUTE_VERBS = new Set(['delete', 'get', 'patch', 'post', 'put'])
+
+// None when the parser cannot read the file, it reads less than the tokenizer: the site checks it on push.
+function statementsOf(content: string): PhpStatement[] {
+  try {
+    return parsePhp(content)
+  } catch {
+    return []
+  }
+}
 
 function classesOf(statements: PhpStatement[]): Array<Extract<PhpStatement, {kind: 'class'}>> {
   return statements.flatMap((statement) => {
@@ -192,18 +228,11 @@ function classesOf(statements: PhpStatement[]): Array<Extract<PhpStatement, {kin
 export function routePermissionWarnings(filename: string, content: string): string[] {
   const tokens = phpTokens(content)
   if (tokens === undefined) return []
-  let statements: PhpStatement[]
-  try {
-    statements = parsePhp(content)
-  } catch {
-    return [] // the tokenizer reads more than the parser: the site checks the file on push
-  }
-
   const names = importsIn(tokens)
   const declares = (groups: Array<{attrs: Array<{name: string}>}>): boolean =>
-    groups.some(({attrs}) => attrs.some(({name}) => lastSegment(resolveName(name, names)).toLowerCase() === 'permission'))
+    groups.some(({attrs}) => attrs.some(({name}) => resolveName(name, names).toLowerCase() === String.raw`loopress\api\attribute\permission`))
 
-  return classesOf(statements).flatMap((declared) => {
+  return classesOf(statementsOf(content)).flatMap((declared) => {
     const methods = declared.body.filter((member) => member.kind === 'method').filter(({visibility}) => visibility === '' || visibility === 'public')
     const inherits = declared.extends !== null || declared.body.some(({kind}) => kind === 'traituse')
     if (inherits || declares(declared.attrGroups) || methods.some(({name}) => name.name.toLowerCase() === 'permission')) return []
@@ -211,7 +240,7 @@ export function routePermissionWarnings(filename: string, content: string): stri
       .filter(({attrGroups, name}) => ROUTE_VERBS.has(name.name.toLowerCase()) && !declares(attrGroups))
       .map(
         ({name}) =>
-          `routes/${filename}.php: ${name.name}() does not say who can call it, so only administrators can. Add #[Permission(public: true)] or #[Permission(capability: 'edit_posts')], or #[Permission(capability: 'manage_options')] to keep it as it is.`,
+          `routes/${filename}.php: ${name.name}() does not say who can call it, so only administrators can. Add #[Permission(public: true)] or #[Permission(capability: 'edit_posts')], or #[Permission(capability: 'manage_options')] to keep it as it is, with \`use Loopress\\Api\\Attribute\\Permission;\` above the class.`,
       )
   })
 }

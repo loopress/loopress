@@ -123,6 +123,9 @@ class BlocksTest extends BrainMonkeyTestCase
             'both ways'         => ["import '@wordpress/interactivity'\nimport('@wordpress/interactivity')", [$interactivity]],
             'files and URLs'    => ["import './a.js'\nimport x from '/wp-content/x.js'\nimport y from 'https://example.com/y.js'", []],
             'in a comment'      => ["// import {store} from '@wordpress/interactivity'\n/*\n * import '@wordpress/a11y'\n */\nconsole.log('import')", []],
+            'after a comment'   => ["/*\nimport {a} from 'b'\n*/ import {store /* it's */} from '@wordpress/interactivity' // it's\n// import('@wordpress/a11y')", [$interactivity]],
+            'exported strings'  => ["export const NAME = 'loopress';\nexport const state = {label: 'open'}\nexport {store} from '@wordpress/interactivity'", [$interactivity]],
+            'not a comment'     => ["const a = 'https://x.test', b = `//`, c = /[/*]https?:\\/\\//; import('@wordpress/interactivity')", [['id' => '@wordpress/interactivity', 'import' => 'dynamic']]],
             'no import'         => ["document.querySelector('p').textContent = 'from \"here\"'", []],
         ];
     }

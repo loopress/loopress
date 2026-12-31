@@ -193,7 +193,7 @@ By default, every route is **closed**: it requires an authenticated user with th
 - An [application password](/application-passwords/) for an administrator account, via HTTP Basic auth (what the CLI itself uses)
 - A logged-in admin session with a REST nonce (requests from the WordPress admin)
 
-`lps validate` warns about a verb that says nothing about who can call it. To keep a route for administrators and say so, write `#[Permission(capability: 'manage_options')]`.
+`lps validate` warns about a verb that says nothing about who can call it. To keep a route for administrators and say so, write `#[Permission(capability: 'manage_options')]`, with `use Loopress\Api\Attribute\Permission;` at the top of the file: without that line, the attribute is ignored.
 
 To change who can call a route, add a public `permission(WP_REST_Request $request): bool` method. It replaces the default check for every verb in the file, and is called directly by WordPress when the route is dispatched, so it can inspect headers, params, or anything else on the request:
 

@@ -27,10 +27,16 @@ final class BlockLoader
     private const int RUNTIME_ERROR_WRITE_INTERVAL = 60;
 
     // A static import (`import {store} from '@wordpress/interactivity'`, `import 'x'`, `export * from
-    // 'x'`), minified or not, at the start of a statement so that one in a comment does not count,
-    // and a dynamic `import('x')`. Group 1: the module, a bare name. A path or a URL needs no declaration.
-    private const string STATIC_IMPORT  = '~(?:^|[;}]|\*/)\s*(?:import|export)\b[^;"\'()]*["\']([^"\':./][^"\':]*)["\']~m';
+    // 'x'`), minified or not, at the start of a statement, and a dynamic `import('x')`, both read
+    // without the comments. Group 1: the module, a bare name. A path or a URL needs no declaration.
+    private const string STATIC_IMPORT  = '~(?:^|[;}])\s*(?:import|(?:import|export)\b[^;"\'()]*\bfrom)\s*["\']([^"\':./][^"\':]*)["\']~m';
     private const string DYNAMIC_IMPORT = '~\bimport\s*\(\s*["\']([^"\':./][^"\':]*)["\']~';
+
+    // A comment, or what can hold the start of one without being one (group 1): a string, a template
+    // or a regular expression, which only starts where a value can.
+    private const string COMMENT = <<<'REGEX'
+        ~("(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+'|`(?:[^`\\]++|\\.)*+`|(?:^|[=(,:;!&|?{}\[>]|\breturn\b)\s*+/(?![*/])(?:[^/\\\[\n]++|\\.|\[(?:[^\]\\\n]++|\\.)*+\])++/)|//[^\n]*+|/\*.*?\*/~s
+        REGEX;
 
     private ?string $root = null;
 
@@ -119,6 +125,7 @@ final class BlockLoader
     /** @return list<array{id: string, import: 'dynamic'|'static'}> */
     private static function importedModules(string $script): array
     {
+        $script = preg_replace_callback(self::COMMENT, static fn(array $found): string => $found[1] ?? ' ', $script) ?? $script;
         preg_match_all(self::STATIC_IMPORT, $script, $static, PREG_SET_ORDER);
         preg_match_all(self::DYNAMIC_IMPORT, $script, $dynamic, PREG_SET_ORDER);
         $modules = [

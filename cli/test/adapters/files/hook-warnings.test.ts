@@ -110,6 +110,12 @@ describe('emptyFilterWarnings', () => {
     '$f = function () { return 1; }; $f();',
     '$o = new class { function a() { return 1; } };',
     'if ($title === "") { throw new Exception("empty"); } echo "{$title}";',
+    'if ($title === "") throw new Exception("empty"); echo $title;',
+    'if ($title === "") { exit; } elseif (is_admin()) { exit; } echo $title;',
+    '$title ?? throw new Exception("empty"); echo $title;',
+    'try { throw new Exception("a"); } catch (Exception $e) { echo $title; }',
+    '$f = fn () => yield $title; echo $title;',
+    '$f = fn () => throw new Exception("unused"); echo $title;',
   ])('warns for %s', (body) => {
     expect(emptyFilterWarnings('titles', filter(body))).toEqual([expect.stringContaining("hooks/titles.php: title() is a filter on 'the_title' but returns nothing")])
   })
@@ -121,8 +127,17 @@ describe('emptyFilterWarnings', () => {
     'yield $title;',
     "throw new Exception('refused');",
     'wp_safe_redirect("/"); exit;',
+    'try { throw new Exception("a"); } finally {}',
+    'try { throw new Exception("a"); } catch (Exception $e) { exit; }',
+    'try { echo $title; } finally { exit; }',
+    'if (is_admin()) { exit; } else { throw new Exception("a"); }',
   ])('says nothing for %s', (body) => {
     expect(emptyFilterWarnings('titles', filter(body))).toEqual([])
+  })
+
+  it('names the hook only when it is a plain string', () => {
+    expect(emptyFilterWarnings('a', filter('echo 1;', "#[Filter(priority: 5, hook: 'the_content')]"))).toEqual([expect.stringContaining("title() is a filter on 'the_content' but")])
+    expect(emptyFilterWarnings('a', filter('echo 1;', '#[Filter(self::HOOK)]'))).toEqual([expect.stringContaining('title() is a filter but')])
   })
 
   it('leaves actions, other attributes and unreadable files alone', () => {
@@ -145,6 +160,14 @@ describe('routePermissionWarnings', () => {
   })
 
   it.each([
+    ['not imported', '<?php\nclass Stock {\n#[Permission(public: true)]\npublic function get() {}\n}'],
+    ['of another library', '<?php\nuse Acme\\Permission;\nclass Stock {\n#[Permission(public: true)]\npublic function get() {}\n}'],
+  ])('warns for a #[Permission] %s, which the plugin ignores', (_case, content) => {
+    expect(routePermissionWarnings('stock', content)).toEqual([expect.stringContaining('with `use Loopress\\Api\\Attribute\\Permission;` above the class.')])
+  })
+
+  it.each([
+    ['a fully qualified attribute', '<?php\nclass Stock {\n#[\\Loopress\\Api\\Attribute\\Permission(public: true)]\npublic function get() {}\n}'],
     ['a class attribute', route('public function get() {}', "#[Permission(capability: 'edit_posts')]")],
     ['an aliased attribute', route('#[P(public: true)]\npublic function get() {}')],
     ['a permission() method', route('public function get() {}\npublic function permission(): bool { return true; }')],
