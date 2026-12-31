@@ -79,6 +79,16 @@ describe('site-snapshots', () => {
     expect(ctx.warnings).toHaveBeenCalledWith(expect.stringContaining('Could not store the rollback snapshot on https://acme.com'))
   })
 
+  it('tells the site that a push left no snapshot when the upload fails', async () => {
+    const post = vi.fn().mockRejectedValueOnce(httpError(413)).mockRejectedValueOnce(httpError(400))
+    const ctx = context({post})
+
+    await sendSiteSnapshot(ctx, {afterState: new Map([['a', 2]]), beforeState: new Map([['a', 1]]), resource: 'option'})
+
+    expect(post).toHaveBeenLastCalledWith('loopress/v1/snapshots', {missing: true, resource: 'option'})
+    expect(ctx.warnings).toHaveBeenCalledTimes(1)
+  })
+
   it('reads the latest snapshot from the site when there is no local one', async () => {
     const get = vi.fn().mockImplementation(async (path: string) =>
       path.startsWith('loopress/v1/snapshots?') ? {snapshots: [{createdAt: ROW.createdAt, id: 7}]} : ROW,

@@ -128,8 +128,8 @@ class SnapshotStore
     }
 
     /**
-     * When the last push of this resource left no snapshot because it was over MAX_BYTES, null once
-     * a later one is stored. Without it, an older snapshot would pass for the last push's.
+     * When the last push of this resource left no snapshot here (over MAX_BYTES, or the CLI says its
+     * upload failed), null once a later one is stored. Without it, an older snapshot would pass for the last push's.
      */
     public function missingSince(string $kind): ?string
     {
@@ -138,11 +138,15 @@ class SnapshotStore
         return is_string($since) ? $since : null;
     }
 
-    private function recordMissing(string $kind): void
+    /** @throws SnapshotStoreException When the marker cannot be written. */
+    public function recordMissing(string $kind): void
     {
         $all = Narrow::map(get_option(self::MISSING_OPTION, []));
         $all[home_url()] = [$kind => gmdate('Y-m-d H:i:s')] + Narrow::map($all[home_url()] ?? []);
-        update_option(self::MISSING_OPTION, $all, false);
+        // false also means "unchanged" (same second): only a different stored value is a failure.
+        if (!update_option(self::MISSING_OPTION, $all, false) && get_option(self::MISSING_OPTION, []) !== $all) {
+            throw new SnapshotStoreException('The missing snapshot could not be recorded'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
+        }
     }
 
     private function forgetMissing(?string $kind): void

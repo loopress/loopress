@@ -113,6 +113,13 @@ final readonly class SnapshotsController
             $body = $request->get_json_params();
             $body = is_array($body) ? $body : [];
 
+            // The CLI could not upload a snapshot. No lock: a busy one may be why it failed.
+            if (($body['missing'] ?? null) === true) {
+                $this->store->recordMissing(Narrow::string($request->get_param('resource')));
+
+                return new WP_REST_Response(['missing' => true], 200);
+            }
+
             // The before and after states are objects (maps), never lists or scalars.
             $before  = $body['before'] ?? null;
             $after   = $body['after'] ?? null;

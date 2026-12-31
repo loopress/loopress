@@ -6,6 +6,7 @@ namespace Loopress\Tests\Unit\Snapshots;
 
 use Brain\Monkey\Functions;
 use Loopress\Snapshots\SnapshotStore;
+use Loopress\Snapshots\SnapshotStoreException;
 use Loopress\Snapshots\SnapshotTooLargeException;
 use Loopress\Tests\Stubs\FakeSnapshotsWpdb;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
@@ -149,6 +150,14 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         $this->assertSame([], $this->store->list('acf'));
         $this->assertCount(1, $this->store->list('menu'));
         $this->assertSame(1, $this->store->clear(null));
+    }
+
+    public function test_a_marker_the_database_refuses_is_an_error(): void
+    {
+        Functions\when('update_option')->justReturn(false);
+
+        $this->expectException(SnapshotStoreException::class);
+        $this->store->recordMissing('acf');
     }
 
     public function test_leaves_the_schema_alone_when_it_is_current(): void

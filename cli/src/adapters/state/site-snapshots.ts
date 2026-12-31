@@ -72,6 +72,13 @@ export async function sendSiteSnapshot(
     }
 
     context.warn(`Could not store the rollback snapshot on ${context.siteUrl}: ${errorMessage(error)}`)
+    // The site may never have seen the upload (a body limit in front of PHP, a busy lock): tell it,
+    // so an older snapshot is not taken for this push's. An older plugin refuses this, harmlessly.
+    try {
+      await context.wp.post(ROUTE, {missing: true, resource: snapshot.resource})
+    } catch {
+      // Already warned above, there is nothing more to do from here.
+    }
   }
 }
 
@@ -112,7 +119,7 @@ async function readSiteSnapshot(context: SiteContext, resource: string, id: stri
 }
 
 function noSnapshotOfLastPush({siteUrl}: SiteContext, since: string): string {
-  return `The last push to ${siteUrl} (${since}) left no snapshot there: it was too large to store. Older snapshots go back further than that push.`
+  return `The last push to ${siteUrl} (${since}) left no snapshot there: it could not be stored. Older snapshots go back further than that push.`
 }
 
 // Newest first. The local cache answers when it has any, else the site's copies.

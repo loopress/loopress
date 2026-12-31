@@ -145,6 +145,17 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
         $this->assertSame(200, $this->controller->clear(RestRequest::with([]))->status);
     }
 
+    public function test_records_a_snapshot_the_cli_could_not_upload_without_the_lock(): void
+    {
+        $this->store->expects($this->once())->method('recordMissing')->with('acf');
+        $this->store->expects($this->never())->method('add');
+
+        $response = $this->controller->store($this->request(['resource' => 'acf', 'missing' => true]));
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame([], $this->wpdb->queries);
+    }
+
     public function test_a_payload_is_stored_with_the_states_and_must_be_an_object(): void
     {
         $this->store->expects($this->once())->method('add')->with('acf', [], [], ['css' => 'x'], true)->willReturn(['id' => 1, 'resource' => 'acf', 'createdAt' => 'now']);
