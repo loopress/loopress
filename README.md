@@ -41,8 +41,10 @@ lps pull             # the site, as files
    └──────────────────┬─────────────────┘
                       │  live
    ┌────────────── watch ───────────────┐
-   │  lps performance --since push      │
-   │  lps logs --since push             │
+   │  lps performance --since push \    │
+   │      --env production              │
+   │  lps logs --since push \           │
+   │      --env production              │
    └──────────────────┬─────────────────┘
                       │  something is slow or broken: fix the file
                       │  someone edited wp-admin: lps diff spots it,
