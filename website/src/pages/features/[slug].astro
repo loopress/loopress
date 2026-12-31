@@ -115,7 +115,7 @@ const breadcrumbs = [
     <h2>Limits and requirements</h2>
     <ul>
       <li>{f.edition === "Light" ? "Works with both editions of the plugin, Loopress Light and Loopress Full." : <Fragment>{f.soon ? "It will be part of" : "Part of"} Loopress Full, the free edition that <code>lps project config</code> installs for you.</Fragment>}</li>
-      <li>WordPress 6.2+, PHP {f.soon ? "8.3+, the minimum of the release it ships in," : "8.2+"} and the REST API. Loopress is free, open source, and in alpha.</li>
+      <li>WordPress 6.2+, PHP 8.3+ and the REST API. Loopress is free, open source, and in alpha.</li>
       {f.limits.map((limit) => <li><Rich text={limit} /></li>)}
     </ul>
   </section>

@@ -1,28 +1,25 @@
 ---
 title: Performance and Logs
-description: "Coming soon: find the slow or failing WordPress requests and the code behind them, and read the site's logs from wp-admin or the terminal."
-soon: true
+description: "Find the slow or failing WordPress requests and the code behind them, and read the site's logs from wp-admin or the terminal."
 ---
 
-Coming soon: Performance and Logs will show which requests of your WordPress site are slow or failing, which code is behind them, and what the logs say. Both will be part of Loopress Full. There is no date yet, releases are announced in the [changelog](https://loopress.dev/changelog).
+Performance and Logs show which requests of your WordPress site are slow or failing, which code is behind them, and what the logs say. Both are part of Loopress Full.
 
 The two read the same files and are used together: **Performance** sums up the request logs, **Logs** shows their lines and those of the PHP log.
 
-## What you will get
+## What you get
 
-- **The Performance tab** in wp-admin: slow and failed requests per endpoint and per piece of code, the errors, the sampled traffic per endpoint, the SQL queries repeated within a request, and the outgoing HTTP calls per host. Debug mode and the share of requests sampled will be set there. Administrators only (on a multisite, network administrators only)
-- **The Logs tab** in wp-admin: the end of the site's PHP log or of the profile logs (the last 512 KB, newest first, with a filter), with [secrets removed](#what-is-removed-from-the-logs). Read-only, administrators only (on a multisite, network administrators only). Web server access logs are out of PHP's reach and will not be shown
+- **The Performance tab** in wp-admin: slow and failed requests per endpoint and per piece of code, the errors, the sampled traffic per endpoint, the SQL queries repeated within a request, and the outgoing HTTP calls per host. Debug mode and the share of requests sampled are set there. Administrators only (on a multisite, network administrators only)
+- **The Logs tab** in wp-admin: the end of the site's PHP log or of the profile logs (the last 512 KB, newest first, with a filter), with [secrets removed](#what-is-removed-from-the-logs). Read-only, administrators only (on a multisite, network administrators only). Web server access logs are out of PHP's reach and are not shown
 - **[`lps performance`](/cli/performance/)**: what the Performance tab shows, from the terminal
 - **[`lps logs`](/cli/logs/)**: the end of the PHP log or of the profile logs, from the terminal
 - **[`lps measure`](/cli/measure/)**: the time and SQL queries of a REST route, measured now
 
-Loopress Light will only get the `Server-Timing` header on REST responses and `lps measure`, which reads it. The request logs, the two tabs, `lps performance` and `lps logs` will need Loopress Full.
+Loopress Light only gets the `Server-Timing` header on REST responses and `lps measure`, which reads it. The request logs, the two tabs, `lps performance` and `lps logs` need Loopress Full.
 
 On the website: [Performance](https://loopress.dev/features/performance) and [Logs](https://loopress.dev/features/logs).
 
 ## Request profiling
-
-Coming soon: the rest of this page describes how request profiling will work once released.
 
 The plugin times the code it runs for you: each [REST route](/routes/) (and its permission check), [hook](/hooks/) action, filter and cron, [dynamic block](/dynamic-blocks/) render, and its own boot. For each one it counts the calls, the time, the time minus the code it triggers itself, and its own SQL queries. Nothing is sent anywhere, unless you [connect the site to the console](/wordpress-plugin/connect-console/), which then gets [hourly sums of the errors and performance](/wordpress-plugin/connect-console/#errors-and-performance-every-hour).
 

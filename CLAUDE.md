@@ -15,7 +15,7 @@ CI fails on things a quick local check misses, so a `wordpress-plugin` change ru
 - Code WordPress calls and Psalm can't trace carries `@psalm-api`, never a `psalm.xml` entry: on the class when every public method is a WordPress callback (REST controller, `Feature`), on the constructor when only the DI container builds it, on the method for a single filter callback. Copy the neighbouring class.
 - Plugin Check runs on the Light build with its own rules and ignores `phpcs.xml.dist`: Light code keeps its suppressions inline. An exception message with interpolation needs the file's `phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped` line already used in `src/`.
 - Every `phpcs:ignore`/`phpcs:disable` names its sniff and gives a reason after ` -- ` (`composer cs` checks it). A sniff with no real target in a whole category of files (`tests/`) is excluded in `phpcs.xml.dist`, not line by line.
-- CI runs PHP 8.2 and WordPress Plugin Check: no function newer than the plugin's minimum WordPress version (e.g. `array_is_list` needs WP 6.5).
+- CI runs PHP 8.3 and WordPress Plugin Check: no function newer than the plugin's minimum WordPress version (e.g. `array_is_list` needs WP 6.5).
 
 ## Changesets
 

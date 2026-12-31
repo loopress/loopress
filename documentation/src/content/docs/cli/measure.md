@@ -1,10 +1,9 @@
 ---
 title: lps measure
-description: "Coming soon: time a REST route from the terminal, with its SQL queries and the code that costs the most, to check that a fix worked."
-soon: true
+description: "Time a REST route from the terminal, with its SQL queries and the code that costs the most, to check that a fix worked."
 ---
 
-Coming soon: `lps measure` will time a REST route on demand. It sends `GET` requests one after the other with your Application Password and reads the `Server-Timing` header the plugin adds for administrators ([Request profiling](/performance-and-logs/#request-profiling)). It needs no Loopress account or token, and works with Loopress Light too.
+`lps measure` times a REST route on demand. It sends `GET` requests one after the other with your Application Password and reads the `Server-Timing` header the plugin adds for administrators ([Request profiling](/performance-and-logs/#request-profiling)). It needs no Loopress account or token, and works with Loopress Light too.
 
 ```bash
 lps measure /loopress-api/v1/catalog

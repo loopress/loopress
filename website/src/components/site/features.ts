@@ -184,7 +184,7 @@ jobs:
       },
       {
         q: "Do I need SSH, or a special host?",
-        a: "No. The CLI talks to the WordPress REST API over HTTPS, with an Application Password. Any host with WordPress 6.2 or later and PHP 8.2 or later will do.",
+        a: "No. The CLI talks to the WordPress REST API over HTTPS, with an Application Password. Any host with WordPress 6.2 or later and PHP 8.3 or later will do.",
       },
     ],
     guides: [
@@ -470,7 +470,7 @@ class HelloWorld
     faq: [
       {
         q: "How do I deploy WordPress code without SSH?",
-        a: "Install the Loopress CLI, connect the site with lps project config, then run lps push. The files go over HTTPS through the WordPress REST API, with an Application Password. The host only needs WordPress 6.2 or later, PHP 8.2 or later and the REST API.",
+        a: "Install the Loopress CLI, connect the site with lps project config, then run lps push. The files go over HTTPS through the WordPress REST API, with an Application Password. The host only needs WordPress 6.2 or later, PHP 8.3 or later and the REST API.",
       },
       {
         q: "Does it replace functions.php or a custom plugin?",
@@ -612,19 +612,18 @@ $ lps plugin audit`,
     slug: "performance",
     name: "Performance",
     edition: "Full",
-    soon: true,
     line: "Which endpoint is slow, which of your files is behind it, and what threw an error.",
     seoTitle: "WordPress Performance: Find the Slow Hook, Route or Query",
     description:
-      "Coming soon to Loopress Full: see which WordPress requests are slow or failing, and which of your hooks, routes, blocks or SQL queries is behind them.",
+      "See which WordPress requests are slow or failing with Loopress Full, and which of your hooks, routes, blocks or SQL queries is behind them.",
     heading: "Find the hook, route or query that slows WordPress down.",
     summary:
-      "Request profiling is a coming feature of Loopress Full. It will time the hooks, REST routes and blocks Loopress runs on a WordPress site, count their SQL queries, and log each slow or failed request with the file behind it. The Performance tab in wp-admin will sum the log up.",
-    lede: "Your host says a URL is slow, not why. Loopress will time the code it runs on your site and log the requests worth a look: slow, failed, or with an error.",
+      "Request profiling is a feature of Loopress Full. It times the hooks, REST routes and blocks Loopress runs on a WordPress site, counts their SQL queries, and logs each slow or failed request with the file behind it. The Performance tab in wp-admin and lps performance sum the log up.",
+    lede: "Your host says a URL is slow, not why. Loopress times the code it runs on your site and logs the requests worth a look: slow, failed, or with an error.",
     sections: [
       {
         title: "From the slow URL to your code",
-        body: "For each endpoint, you will see how many requests were slow or failed, and which route, hook or block took the time and the SQL queries.",
+        body: "For each endpoint, you see how many requests were slow or failed, and which route, hook or block took the time and the SQL queries.",
         code: `{
   "reasons": ["error", "slow"],
   "route": "/loopress-api/v1/catalog",
@@ -646,7 +645,7 @@ $ lps plugin audit`,
       },
       {
         title: "Errors a visitor never reports",
-        body: "When a hook throws, Loopress catches it and the page still answers 200. The error will be logged anyway, with its type, its file and the line in your repo, at most once a minute per file if the request is otherwise fine.",
+        body: "When a hook throws, Loopress catches it and the page still answers 200. The error is logged anyway, with its type, its file and the line in your repo, at most once a minute per file if the request is otherwise fine.",
       },
       {
         title: "Repeated queries, slow APIs",
@@ -668,12 +667,8 @@ $ lps plugin audit`,
     ],
     faq: [
       {
-        q: "When will it be available?",
-        a: "It is built and will ship in a coming release of Loopress Full. There is no date yet. Releases are announced in the changelog.",
-      },
-      {
         q: "Does it replace Query Monitor?",
-        a: "No, they answer different questions. Query Monitor details the request you are looking at. Loopress will log the requests of all your visitors, so you see the slow ones that happen when you are not there. You can run both.",
+        a: "No, they answer different questions. Query Monitor details the request you are looking at. Loopress logs the requests of all your visitors, so you see the slow ones that happen when you are not there. You can run both.",
       },
       {
         q: "Will profiling slow the site down?",
@@ -689,10 +684,11 @@ $ lps plugin audit`,
       },
       {
         q: "Will it work with Loopress Light?",
-        a: "Only in part. Both editions will send a Server-Timing header to administrators on REST responses, which the browser's developer tools show. The log and the Performance tab are for Loopress Full, which is free too.",
+        a: "Only in part. Both editions send a Server-Timing header to administrators on REST responses, which the browser's developer tools and lps measure show. The log, the Performance tab and lps performance are for Loopress Full, which is free too.",
       },
     ],
     guides: [
+      ["Performance and Logs documentation", `${DOCS}/performance-and-logs/`],
       ["Logs: the lines behind the numbers", "/features/logs"],
       ["Code: the hooks and routes it times", "/features/code"],
       ["Changelog", "/changelog"],
@@ -706,15 +702,14 @@ $ lps plugin audit`,
     slug: "logs",
     name: "Logs",
     edition: "Full",
-    soon: true,
     line: "The PHP log and the request logs, read in wp-admin.",
     seoTitle: "Read WordPress PHP Logs in wp-admin, Without SSH",
     description:
-      "Coming soon to Loopress Full: read the end of your WordPress site's PHP log and request logs from wp-admin, newest first, with a filter and no SSH.",
+      "Read the end of your WordPress site's PHP log and request logs from wp-admin with Loopress Full, newest first, with a filter and no SSH.",
     heading: "Read the WordPress PHP error log in wp-admin.",
     summary:
-      "The Logs tab is a coming feature of Loopress Full. It will show the end of a WordPress site's PHP error log and of the Loopress request logs in wp-admin, newest first, with a filter. No SSH, FTP or hosting panel needed, and it is read-only.",
-    lede: "Something broke, and the message is in a file on the server. Loopress will show the end of that file in wp-admin.",
+      "The Logs tab of Loopress Full shows the end of a WordPress site's PHP error log and of the Loopress request logs in wp-admin, newest first, with a filter. No SSH, FTP or hosting panel needed, and it is read-only. lps logs prints the same PHP log in a terminal.",
+    lede: "Something broke, and the message is in a file on the server. Loopress shows the end of that file in wp-admin.",
     sections: [
       {
         title: "Two kinds of logs",
@@ -722,7 +717,7 @@ $ lps plugin audit`,
       },
       {
         title: "Newest first, with a filter",
-        body: "The last 512 KB of each log, as written. Type a file name or an error to narrow it down.",
+        body: "The last 512 KB of each log. Type a file name or an error to narrow it down.",
       },
       {
         title: "Read-only, administrators only",
@@ -730,7 +725,7 @@ $ lps plugin audit`,
       },
       {
         title: "Careful with personal data",
-        body: "In the request logs, SQL values are replaced by `?`, the query string of each URL is dropped and error messages are left out. The PHP log is shown as PHP wrote it.",
+        body: "In the request logs, SQL values are replaced by `?`, the query string of each URL is dropped and error messages are left out. From every log shown, Loopress removes secrets, emails and IP addresses. Other personal data can remain.",
       },
     ],
     tab: "The end of the log you pick, and a box to filter it.",
@@ -741,12 +736,8 @@ $ lps plugin audit`,
     ],
     faq: [
       {
-        q: "When will it be available?",
-        a: "It is built and will ship in a coming release of Loopress Full. There is no date yet. Releases are announced in the changelog.",
-      },
-      {
         q: "Where is the WordPress error log?",
-        a: "With WP_DEBUG_LOG turned on, WordPress writes PHP errors to wp-content/debug.log by default. Without it, they go to the file set by PHP's error_log setting, which your host chooses. The Logs tab will look in both places.",
+        a: "With WP_DEBUG_LOG turned on, WordPress writes PHP errors to wp-content/debug.log by default. Without it, they go to the file set by PHP's error_log setting, which your host chooses. The Logs tab looks in both places.",
       },
       {
         q: "What if the tab can't find the PHP log?",
@@ -766,6 +757,7 @@ $ lps plugin audit`,
       },
     ],
     guides: [
+      ["Performance and Logs documentation", `${DOCS}/performance-and-logs/`],
       ["Performance: the logs, summed up", "/features/performance"],
       ["Code: what happens when a hook throws", "/features/code"],
       ["Changelog", "/changelog"],
