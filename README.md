@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@loopress/cli)](https://www.npmjs.com/package/@loopress/cli)
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue)](./LICENSE)
 ![WordPress 6.2+](https://img.shields.io/badge/WordPress-6.2%2B-21759b)
-![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777bb4)
+![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777bb4)
 
 **Build, review and ship WordPress, in one loop.**
 
@@ -39,8 +39,16 @@ lps pull             # the site, as files
    │  each push is snapshotted,         │
    │  undo with lps <resource> rollback │
    └──────────────────┬─────────────────┘
-                      │  meanwhile, someone edits wp-admin
-                      │  lps diff spots it, lps pull brings it back
+                      │  live
+   ┌────────────── watch ───────────────┐
+   │  lps performance --since push \    │
+   │      --env production              │
+   │  lps logs --since push \           │
+   │      --env production              │
+   └──────────────────┬─────────────────┘
+                      │  something is slow or broken: fix the file
+                      │  someone edited wp-admin: lps diff spots it,
+                      │  lps pull brings it back
                       └──────────────── ↺ build
 ```
 
@@ -66,6 +74,8 @@ WordPress.org does not allow a plugin to deploy, so it ships from loopress.dev. 
 | Apps (React, Vue, Svelte bundles) | | ✓ |
 | Pages, block templates and patterns, snippets | | ✓ |
 | Plugin and theme lockfile, Composer | | ✓ |
+| Performance and Logs (wp-admin tabs, `lps performance`, `lps logs`) | | ✓ |
+| Time a REST route (`lps measure`) | ✓ | ✓ |
 | Get it | [WordPress.org](https://wordpress.org/plugins/loopress-light/) | [loopress.dev](https://docs.loopress.dev/wordpress-plugin/) |
 
 ## Code, with conventions
@@ -91,6 +101,21 @@ class VatNotice
     }
 }
 ```
+
+## Performance and logs
+
+- `lps performance`: which endpoints, code and repeated SQL queries cost the most, and what threw an error.
+- `lps logs`: what the end of the site's PHP log says, with secrets, emails and IP addresses removed.
+- `lps measure`: how long a REST route takes now, and how many SQL queries it runs.
+
+```bash
+lps performance --since 24h
+lps logs --since 10m --grep Fatal
+lps measure /wp/v2/posts
+```
+
+`lps performance` and `lps logs` need Loopress Full. Only the code Loopress runs is named, not other
+plugins or the theme. More in [Performance and Logs](https://docs.loopress.dev/performance-and-logs/).
 
 ## Status
 

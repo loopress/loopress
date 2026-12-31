@@ -37,11 +37,11 @@ const sections = [
     items: [
       {
         q: "Which sites does it work with?",
-        a: "Any self-hosted site on WordPress 6.2+ and PHP 8.2+, with the REST API enabled. It works on the stock wp-content layout your host already runs: no restructuring, no host change, no SSH.",
+        a: "Any self-hosted site on WordPress 6.2+ and PHP 8.3+, with the REST API enabled. It works on the stock wp-content layout your host already runs: no restructuring, no host change, no SSH.",
       },
       {
         q: "Does it work on my host?",
-        a: "Almost any host, with two blockers to check first: PHP 8.2 or newer, and DISALLOW_FILE_MODS. When that constant is true, WordPress refuses plugin installs and uploads, so Composer cannot install packages and the automatic install of Full fails. Light, the configuration half, still works. Beyond that, no SSH and no host change.",
+        a: "Almost any host, with two blockers to check first: PHP 8.3 or newer, and DISALLOW_FILE_MODS. When that constant is true, WordPress refuses plugin installs and uploads, so Composer cannot install packages and the automatic install of Full fails. Light, the configuration half, still works. Beyond that, no SSH and no host change.",
         link: { href: "https://docs.loopress.dev/existing-site/", label: "Take over an existing site" },
       },
       {

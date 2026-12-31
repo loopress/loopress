@@ -1,10 +1,9 @@
 ---
 title: lps logs
-description: "Coming soon: read the end of the site's PHP log files from the terminal, or give them to an AI agent."
-soon: true
+description: "Read the end of the site's PHP log files from the terminal, or give them to an AI agent."
 ---
 
-Coming soon: `lps logs` will print the end of the PHP log of a site, the same lines as the Logs tab of the plugin. It only sends `GET` requests, and it needs no SSH, Loopress account or token. It needs [Loopress Full](/wordpress-plugin/), and the Application Password's user must be an administrator (a network administrator on a multisite).
+`lps logs` prints the end of the PHP log of a site, the same lines as the Logs tab of the plugin. It only sends `GET` requests, and it needs no SSH, Loopress account or token. It needs [Loopress Full](/wordpress-plugin/), and the Application Password's user must be an administrator (a network administrator on a multisite).
 
 ```bash
 lps logs

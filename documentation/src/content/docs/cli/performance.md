@@ -1,10 +1,9 @@
 ---
 title: Debug a slow or broken site
-description: "Coming soon: find the costly endpoint, the file and the repeated query with lps performance, fix it, push, and check for new errors with lps logs."
-soon: true
+description: "Find the costly endpoint, the file and the repeated query with lps performance, fix it, push, and check for new errors with lps logs."
 ---
 
-Coming soon: `lps performance` (alias `lps perf`) will show what the Performance tab shows, from the terminal or through the [MCP server](/cli/mcp/). It needs Loopress Full, a plugin up to date, and an Application Password of an administrator. It only reads the site, so it asks for no confirmation.
+`lps performance` (alias `lps perf`) shows what the Performance tab shows, from the terminal or through the [MCP server](/cli/mcp/). It needs Loopress Full, a plugin up to date, and an Application Password of an administrator. It only reads the site, so it asks for no confirmation.
 
 ```bash
 lps performance
