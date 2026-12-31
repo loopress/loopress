@@ -76,8 +76,11 @@ final readonly class SnapshotsController
     public function list(WP_REST_Request $request): WP_REST_Response
     {
         $resource = $request->get_param('resource');
+        if (!is_string($resource)) {
+            return new WP_REST_Response(['snapshots' => $this->store->list(null)], 200);
+        }
 
-        return new WP_REST_Response(['snapshots' => $this->store->list(is_string($resource) ? $resource : null)], 200);
+        return new WP_REST_Response(['snapshots' => $this->store->list($resource), 'missingSince' => $this->store->missingSince($resource)], 200);
     }
 
     public function show(WP_REST_Request $request): WP_REST_Response
@@ -109,6 +112,13 @@ final readonly class SnapshotsController
         return $this->mapServiceExceptions(function () use ($request): WP_REST_Response {
             $body = $request->get_json_params();
             $body = is_array($body) ? $body : [];
+
+            // The CLI could not upload a snapshot. No lock: a busy one may be why it failed.
+            if (($body['missing'] ?? null) === true) {
+                $this->store->recordMissing(Narrow::string($request->get_param('resource')));
+
+                return new WP_REST_Response(['missing' => true], 200);
+            }
 
             // The before and after states are objects (maps), never lists or scalars.
             $before  = $body['before'] ?? null;

@@ -103,6 +103,15 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
         $this->assertSame(['deleted' => 3], $this->controller->clear(RestRequest::with([]))->data);
     }
 
+    public function test_says_since_when_the_last_push_of_a_resource_has_no_snapshot(): void
+    {
+        $this->store->method('list')->willReturn([]);
+        $this->store->method('missingSince')->with('acf')->willReturn('2026-12-31 10:00:00');
+
+        $this->assertSame(['snapshots' => [], 'missingSince' => '2026-12-31 10:00:00'], $this->controller->list(RestRequest::with(['resource' => 'acf']))->data);
+        $this->assertSame(['snapshots' => []], $this->controller->list(RestRequest::with([]))->data);
+    }
+
     public function test_clears_only_the_resource_asked_for(): void
     {
         $this->store->expects($this->once())->method('clear')->with('acf')->willReturn(1);
@@ -134,6 +143,17 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
         $this->assertSame([200, ['snapshots' => [$summary]]], [$listed->status, $listed->data]);
 
         $this->assertSame(200, $this->controller->clear(RestRequest::with([]))->status);
+    }
+
+    public function test_records_a_snapshot_the_cli_could_not_upload_without_the_lock(): void
+    {
+        $this->store->expects($this->once())->method('recordMissing')->with('acf');
+        $this->store->expects($this->never())->method('add');
+
+        $response = $this->controller->store($this->request(['resource' => 'acf', 'missing' => true]));
+
+        $this->assertSame(200, $response->status);
+        $this->assertSame([], $this->wpdb->queries);
     }
 
     public function test_a_payload_is_stored_with_the_states_and_must_be_an_object(): void

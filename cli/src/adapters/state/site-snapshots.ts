@@ -26,7 +26,7 @@ const SITE_SNAPSHOT = z.object({
 })
 
 const SITE_SUMMARY = z.object({createdAt: z.string(), id: z.number()})
-const SITE_SUMMARIES = z.object({snapshots: z.array(SITE_SUMMARY)})
+const SITE_SUMMARIES = z.object({missingSince: z.string().nullish(), snapshots: z.array(SITE_SUMMARY)})
 
 export type SiteContext = {siteUrl: string; warn: (message: string) => void; wp: WpClient}
 
@@ -72,14 +72,24 @@ export async function sendSiteSnapshot(
     }
 
     context.warn(`Could not store the rollback snapshot on ${context.siteUrl}: ${errorMessage(error)}`)
+    // The site may never have seen the upload (a body limit in front of PHP, a busy lock): tell it,
+    // so an older snapshot is not taken for this push's. An older plugin refuses this, harmlessly.
+    try {
+      await context.wp.post(ROUTE, {missing: true, resource: snapshot.resource})
+    } catch {
+      // Already warned above, there is nothing more to do from here.
+    }
   }
 }
 
 // Undefined when the site cannot say (old plugin, failed request): callers behave as without.
-async function listSiteSnapshots(context: SiteContext, resource: string): Promise<SnapshotSummary[] | undefined> {
+async function listSiteSnapshots(context: SiteContext, resource: string): Promise<undefined | {missingSince?: null | string | undefined; snapshots: SnapshotSummary[]}> {
   try {
     const parsed = SITE_SUMMARIES.parse(await context.wp.get(`${ROUTE}?resource=${encodeURIComponent(resource)}`, {timeoutMs: 10_000}))
-    return parsed.snapshots.map(({createdAt, id}) => ({createdAt, environment: context.siteUrl, id: String(id), resource}))
+    return {
+      missingSince: parsed.missingSince,
+      snapshots: parsed.snapshots.map(({createdAt, id}) => ({createdAt, environment: context.siteUrl, id: String(id), resource})),
+    }
   } catch (error) {
     if (isUnsupported(error)) warnUnsupported(context)
     return undefined
@@ -108,11 +118,17 @@ async function readSiteSnapshot(context: SiteContext, resource: string, id: stri
   }
 }
 
+function noSnapshotOfLastPush({siteUrl}: SiteContext, since: string): string {
+  return `The last push to ${siteUrl} (${since}) left no snapshot there: it could not be stored. Older snapshots go back further than that push.`
+}
+
 // Newest first. The local cache answers when it has any, else the site's copies.
 export async function listSnapshotsWithSite(context: SiteContext, rootDir: string, resource: string, environment: string): Promise<SnapshotSummary[]> {
   const local = await listSnapshots(rootDir, resource, environment)
   if (local.length > 0) return local
-  return (await listSiteSnapshots(context, resource)) ?? []
+  const site = await listSiteSnapshots(context, resource)
+  if (site?.missingSince) context.warn(noSnapshotOfLastPush(context, site.missingSince))
+  return site?.snapshots ?? []
 }
 
 // Same contract as `readSnapshot`: the latest one when `id` is undefined, else that one. Local
@@ -123,11 +139,25 @@ export async function readSnapshotWithSite(
   resource: string,
   environment: string,
   id?: string,
+  {ofLastPush = false}: {ofLastPush?: boolean} = {},
 ): Promise<Snapshot & {id: string}> {
   try {
     return await readSnapshot(rootDir, resource, environment, id)
   } catch (error) {
-    const siteId = id ?? (await listSiteSnapshots(context, resource))?.at(0)?.id
+    let siteId = id
+    if (siteId === undefined) {
+      const site = await listSiteSnapshots(context, resource)
+      // The latest one stored is of an earlier push: restoring it would undo more than the last one.
+      if (ofLastPush && site?.missingSince) {
+        throw new Error(
+          `${noSnapshotOfLastPush(context, site.missingSince)} Roll back from the machine that pushed, or pick one with \`lps ${resource} rollback --list\` and \`--to <id>\`.`,
+          {cause: error},
+        )
+      }
+
+      siteId = site?.snapshots.at(0)?.id
+    }
+
     const fromSite = siteId === undefined ? undefined : await readSiteSnapshot(context, resource, siteId)
     if (fromSite) return fromSite
     throw error
