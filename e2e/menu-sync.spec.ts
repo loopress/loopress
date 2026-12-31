@@ -382,6 +382,7 @@ test('a locations file holding only locations the theme does not register is ski
 test('a pull and a push leave a locations file of another theme alone, and say nothing is to push', async ({projectDir, request, runCli, wp}) => {
   // Only on a theme with no menu location: the others write their own file.
   const registered = await request.get(`${wp.url}/wp-json/loopress/v1/menu-locations`, {headers: {Authorization: authHeader(wp)}})
+  expect(registered.ok()).toBe(true)
   test.skip(Object.keys((await registered.json()) as object).length > 0, 'the active theme registers menu locations')
 
   const dir = join(projectDir, 'menus')
