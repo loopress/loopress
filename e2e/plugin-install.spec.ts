@@ -63,6 +63,11 @@ test('plugin push installs a pinned WordPress.org plugin, and plugin rollback un
   const status = await runCli(['plugin', 'status'])
   expect(status.exitCode, output(status)).toBe(0)
 
+  // Nothing left to install: the plugins step counts as in sync for the whole `lps push`.
+  const again = await runCli(['push', '--only', 'plugin', '--yes'])
+  expect(again.exitCode, output(again)).toBe(0)
+  expect(again.stdout).toContain('Nothing to push, everything is in sync.')
+
   const rollback = await runCli(['plugin', 'rollback', '--yes'], {}, {timeoutMs: COMPOSER_TIMEOUT_MS})
   expect(rollback.exitCode, output(rollback)).toBe(0)
   expect(rollback.stdout).toContain('Rolled back')
