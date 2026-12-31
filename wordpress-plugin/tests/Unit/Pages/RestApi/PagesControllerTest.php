@@ -25,7 +25,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
 
     private PagesController $controller;
 
-    /** @var array<int, array{name: string, status: string, managed: bool, html: string, content?: string, desired?: string, fullWidth?: bool, hideTitle?: bool, template?: string}> */
+    /** @var array<int, array{name: string, status: string, managed: bool, html: string, title?: string, content?: string, desired?: string, fullWidth?: bool, hideTitle?: bool, template?: string}> */
     private array $pages = [];
 
     // What wp_unique_post_slug() answers for a given slug; unlisted slugs are free.
@@ -78,7 +78,7 @@ class PagesControllerTest extends BrainMonkeyTestCase
                 'ID'          => $id,
                 'post_name'   => $page['name'],
                 'post_status' => $page['status'],
-                'post_title'  => 'Title',
+                'post_title'  => $page['title'] ?? 'Title',
                 'post_type'   => 'page',
                 'post_content' => $page['content'] ?? '',
             ]);
@@ -498,6 +498,19 @@ class PagesControllerTest extends BrainMonkeyTestCase
         $response = $this->put('home', 'new', 'publish');
 
         $this->assertArrayNotHasKey('frontPage', self::arrayAt($response->get_data()));
+    }
+
+    public function test_repushing_an_unchanged_home_restores_the_front_page_without_writing_the_page(): void
+    {
+        $this->pages[7] = ['name' => 'home', 'status' => 'publish', 'managed' => true, 'html' => '<p>hi</p>', 'title' => 'About'];
+        $options        = ['show_on_front' => 'posts', 'page_on_front' => 0];
+        $this->withReadingOptions($options);
+
+        $response = $this->put('home', html: '<p>hi</p>', status: 'publish');
+
+        $this->assertSame([], $this->writes);
+        $this->assertSame(['show_on_front' => 'page', 'page_on_front' => 7], $options);
+        $this->assertSame('set', self::at($response->get_data(), 'frontPage'));
     }
 
     public function test_a_draft_home_never_becomes_the_front_page(): void

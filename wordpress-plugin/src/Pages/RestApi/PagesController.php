@@ -305,6 +305,20 @@ final class PagesController
             return $refusal;
         }
 
+        // `home` is sent on every push for its Reading settings: rewriting a page that already
+        // says the same would move its modified date (the sitemap's lastmod) for nothing.
+        if ($existingId !== null && !$adopting && !(bool) $request->get_param('restore') && $this->holds($existingId, [
+            'title'     => $title,
+            'status'    => $status,
+            'html'      => $html,
+            'content'   => '',
+            'fullWidth' => $fullWidth,
+            'hideTitle' => $hideTitle,
+            'template'  => $template,
+        ])) {
+            return $this->pushed($existingId, $slug, $status, false);
+        }
+
         $postarr = [
             'post_type'     => 'page',
             'post_name'     => $slug,
@@ -341,9 +355,26 @@ final class PagesController
             return $this->writeFailure($result, $template);
         }
 
+        return $this->pushed((int) $result, $slug, $status, $existingId === null);
+    }
+
+    /** @param array<string, bool|string> $fields */
+    private function holds(int $id, array $fields): bool
+    {
+        $held = $this->fields($id);
+        foreach ($fields as $name => $value) {
+            if ($held[$name] !== $value) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function pushed(int $id, string $slug, string $status, bool $created): WP_REST_Response
+    {
         // Reading settings synced before toArray(): get_permalink() answers the site root only
         // once this page is the front page, and /home/ again once it no longer is.
-        $id        = (int) $result;
         $frontPage = $slug === self::FRONT_PAGE_SLUG ? $this->syncFrontPage($id, $status) : null;
         $data      = $this->toArray($id);
         if ($frontPage !== null) {
@@ -351,7 +382,7 @@ final class PagesController
             $data['frontPage'] = $frontPage;
         }
 
-        return new WP_REST_Response($data, $existingId === null ? 201 : 200);
+        return new WP_REST_Response($data, $created ? 201 : 200);
     }
 
     // Under the pages lock, right before the write: what a push read when it started is what it overwrites.
@@ -500,12 +531,23 @@ final class PagesController
     /** @return array{slug: string, title: string, status: string, link: string, html: string, content: string, fullWidth: bool, hideTitle: bool, template: string, revision: string} */
     private function toArray(int $id): array
     {
+        $page = $this->fields($id);
+
+        // Not the link: it changes with the site's permalinks, not with the page.
+        return $page + ['revision' => Revision::of(['link' => ''] + $page)];
+    }
+
+    // The page without its revision: comparing a hash to pushed values reads as a timing attack to
+    // Psalm's taint analysis.
+    /** @return array{slug: string, title: string, status: string, link: string, html: string, content: string, fullWidth: bool, hideTitle: bool, template: string} */
+    private function fields(int $id): array
+    {
         $post = get_post($id);
         if (!$post instanceof WP_Post) {
             throw new PageNotFoundException(esc_html("Page {$id} not found"));
         }
 
-        $page = [
+        return [
             'slug'      => $post->post_name,
             'title'     => $post->post_title,
             'status'    => $post->post_status,
@@ -517,9 +559,6 @@ final class PagesController
             'hideTitle' => get_post_meta($id, ManagedPage::HIDE_TITLE_META, true) === '1',
             'template'  => (string) get_page_template_slug($post),
         ];
-
-        // Not the link: it changes with the site's permalinks, not with the page.
-        return $page + ['revision' => Revision::of(['link' => ''] + $page)];
     }
 
     private function refuseOverTotal(string $slug, string $html, ?int $existingId): ?WP_REST_Response
