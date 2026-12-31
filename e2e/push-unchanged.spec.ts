@@ -113,7 +113,8 @@ test("a second push of the home page restores the front-page setting without rew
 	runCli,
 }) => {
 	slug = "home";
-	writePage(projectDir, "<!-- status: publish -->\n<p>home</p>\n");
+	// `default` is stored by WordPress but read back as no template.
+	writePage(projectDir, "<!--\ntemplate: default\nstatus: publish\n-->\n<p>home</p>\n");
 	const first = await runCli(["page", "push", "--overwrite"]);
 	expect(first.exitCode, output(first)).toBe(0);
 

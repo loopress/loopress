@@ -307,15 +307,20 @@ final class PagesController
 
         // `home` is sent on every push for its Reading settings: rewriting a page that already
         // says the same would move its modified date (the sitemap's lastmod) for nothing.
-        if ($existingId !== null && !$adopting && !(bool) $request->get_param('restore') && $this->holds($existingId, [
+        $expected = [
             'title'     => $title,
             'status'    => $status,
             'html'      => $html,
             'content'   => '',
             'fullWidth' => $fullWidth,
             'hideTitle' => $hideTitle,
-            'template'  => $template,
-        ])) {
+        ];
+        // The write leaves the stored template alone when given an empty one, and
+        // get_page_template_slug() reads "default" back as ''.
+        if ($template !== '') {
+            $expected['template'] = $template === 'default' ? '' : $template;
+        }
+        if ($existingId !== null && !$adopting && !(bool) $request->get_param('restore') && $this->holds($existingId, $expected)) {
             return $this->pushed($existingId, $slug, $status, false);
         }
 

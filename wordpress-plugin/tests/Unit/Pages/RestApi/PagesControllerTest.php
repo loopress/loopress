@@ -513,6 +513,26 @@ class PagesControllerTest extends BrainMonkeyTestCase
         $this->assertSame('set', self::at($response->get_data(), 'frontPage'));
     }
 
+    /** @return array<string, array{string, string, int}> */
+    public static function repushedTemplates(): array
+    {
+        return [
+            'no header keeps the stored template'   => ['', 'templates/blank.php', 0],
+            'default on a page with no template'    => ['default', '', 0],
+            'default resets a page with a template' => ['default', 'templates/blank.php', 1],
+        ];
+    }
+
+    #[DataProvider('repushedTemplates')]
+    public function test_writes_a_repushed_page_only_when_its_template_would_change(string $template, string $stored, int $writes): void
+    {
+        $this->pages[7] = ['name' => 'about', 'status' => 'draft', 'managed' => true, 'html' => '<p>hi</p>', 'title' => 'About', 'template' => $stored];
+
+        $this->put('about', html: '<p>hi</p>', template: $template);
+
+        $this->assertCount($writes, $this->writes);
+    }
+
     public function test_a_draft_home_never_becomes_the_front_page(): void
     {
         $options = ['show_on_front' => 'posts', 'page_on_front' => 0];
