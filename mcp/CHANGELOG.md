@@ -1,5 +1,68 @@
 # @loopress/mcp
 
+## 0.42.0
+
+### Minor Changes
+
+- dac5c36: `lps theme child push` no longer deletes or overwrites what was changed on the server. When a file of the child theme was added, edited or deleted there since the last push, it stops before writing and names each file. `--overwrite` goes on, after saving the added and edited files in the snapshot, so `lps theme child rollback` puts them back. The dry run, `lps theme child diff` and `lps diff` show these files. The MCP tool `theme_child_push` takes `overwrite` too. Needs the matching Loopress Full: with an older one, the CLI warns that it cannot check.
+- 48d9070: `--json` now carries the warnings a command prints in the terminal, and the reason each item of a push failed, in a `warnings` array next to the result or the error. A command that returns a list prints them on stderr instead. The MCP server passes them to the agent, in the dry run too.
+- 8188f15: New `lps logs` command and `logs` MCP tool: read the end of the site's PHP log, filtered with `--since` (a duration, a date or the last push) and `--grep`. It needs Loopress Full and an up to date plugin.
+- 925e38c: New `lps measure <route>` command and `measure` MCP tool: time a REST route now, with its status, number of SQL queries, median and slowest time, and the time and queries of each piece of code Loopress runs. Run it before and after a fix to check that it worked. It only sends `GET` requests, follows no redirect, and needs no Loopress account.
+- 9e9e220: New `lps performance` command (alias `lps perf`) and `performance` MCP tool: the costliest endpoints, Loopress code with its file and line in your project, repeated SQL queries, outgoing calls and errors, filtered with `--since` and `--endpoint`. It needs Loopress Full and an up to date plugin.
+- 4d68667: The MCP server tells the agent more, and refuses what it cannot read. A dry run names the environment and its URL. An input the tool does not have (`environment` instead of `env`) is refused instead of ignored, and so is a value starting with `-`. A push confirmed with `overwrite` is refused when an item listed as changed was edited again on the site between the dry run and the check made just before the push (with a CLI of the same version, and not for the child theme, Composer, plugin and theme version pushes, nor for the files a hook or route push deletes). A confirmation is also refused when the environment points at another URL since the dry run. `diff` fails when it could not read the site, instead of answering "no drift". `push` and `diff` accept `app`, and `diff` accepts `block`.
+  
+  In the CLI, `lps push` names the steps already pushed when it stops partway, `lps app push --dry-run --json` lists what each app would become, the dry run of `lps option rm --json` says whether the option is deleted on the site, and the `--json` of a usage error no longer holds the whole command manifest.
+
+### Patch Changes
+
+- 5959c6b: An agent can now confirm a push that uninstalls: `push`, `plugin_push`, `composer_push`, `theme_push` and `theme_version_push` no longer fail with "Re-run with --yes". The dry run of `lps plugin push`, `lps composer push` and `lps theme version push`, alone or inside `lps push` and `lps theme push`, now warns with the name of each plugin or theme it would uninstall and of each PHP library dropped from `composer.json` (the dependencies Composer removes with it are not named), and the MCP server asks the agent to get your agreement before it confirms.
+- 0041bf5: The instructions given to AI agents for a slow site now use `measure` on the costly REST route before and after the fix, and compare the number of SQL queries.
+- 2b38d33: A push that stops partway now usually tells the agent what reached the site, what failed and which snapshot undoes it (`partialPush`), as `lps <resource> push --json` already does. The server's instructions no longer say that apps cannot be rolled back.
+- bdc7ad6: `lps diff` and `lps theme child diff` now compare the theme CSS with the site, under the `css` name: a stylesheet that differs is reported as drift instead of "Everything is in sync.".
+- Updated dependencies [dac5c36]
+- Updated dependencies [257c4ce]
+- Updated dependencies [2497acb]
+- Updated dependencies [274971c]
+- Updated dependencies [313ab2a]
+- Updated dependencies [313ab2a]
+- Updated dependencies [2723ce8]
+- Updated dependencies [bd70d86]
+- Updated dependencies [274971c]
+- Updated dependencies [48d9070]
+- Updated dependencies [8188f15]
+- Updated dependencies [925e38c]
+- Updated dependencies [9e9e220]
+- Updated dependencies [5959c6b]
+- Updated dependencies [4d68667]
+- Updated dependencies [f465700]
+- Updated dependencies [edb2ac5]
+- Updated dependencies [f386616]
+- Updated dependencies [274971c]
+- Updated dependencies [8fa0ec6]
+- Updated dependencies [a922e9d]
+- Updated dependencies [a75fc38]
+- Updated dependencies [148e637]
+- Updated dependencies [dfb2214]
+- Updated dependencies [0100c68]
+- Updated dependencies [eedb06e]
+- Updated dependencies [2bbf853]
+- Updated dependencies [15deb15]
+- Updated dependencies [a75fc38]
+- Updated dependencies [cc703b5]
+- Updated dependencies [bd70d86]
+- Updated dependencies [0133415]
+- Updated dependencies [83d1bd3]
+- Updated dependencies [1c9a8db]
+- Updated dependencies [2b38d33]
+- Updated dependencies [bdc7ad6]
+- Updated dependencies [274971c]
+- Updated dependencies [5ba359e]
+- Updated dependencies [dfc9599]
+- Updated dependencies [f247dad]
+- Updated dependencies [274971c]
+- Updated dependencies [274971c]
+  - @loopress/cli@0.42.0
+
 ## 0.41.1
 
 ### Patch Changes
