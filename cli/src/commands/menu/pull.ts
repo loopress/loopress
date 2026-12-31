@@ -59,14 +59,14 @@ export default class Pull extends LoopressCommand {
     const locationsFile = `${LOCATIONS_FILE_BASENAME}.json`
     const file = join(dir, locationsFile)
     const locations = await this.wp.get<MenuLocations>(MENU_LOCATIONS_ENDPOINT)
-    // A theme without nav menu locations has nothing to track: no file of `{}`. An earlier pull
-    // from another theme may have left assignments behind: they would read as drift, so it goes.
+    // A theme without nav menu locations has nothing to track: no file of `{}`. The one an earlier
+    // pull wrote for another theme is kept, as `lps menu push` says: it is no drift (matchSite).
     const hasLocations = Object.keys(locations).length > 0
 
     await this.pullDirectory(dir, remote, {
       deferLastSeen: true,
       dryRunMessage: `Would pull ${remote.length} menu(s) to ${dir}`,
-      extraFiles: async () => [{content: hasLocations ? Buffer.from(await jsonFileContent(file, locations)) : null, path: locationsFile}],
+      extraFiles: async () => (hasLocations ? [{content: Buffer.from(await jsonFileContent(file, locations)), path: locationsFile}] : []),
       // revision/warnings are server bookkeeping, never part of the tracked configuration (see
       // their doc comments on Menu in format.ts): never persisted locally.
       async files(menu) {

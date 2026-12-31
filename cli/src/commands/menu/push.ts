@@ -105,6 +105,17 @@ export default class Push extends PushCommand {
       throw error
     }
 
+    const unregistered = this.unregisteredOnly(raw)
+    if (unregistered) {
+      if (unregistered.length > 0) {
+        this.warn(`Skipping menu locations the active theme does not register: ${unregistered.join(', ')}. They stay in ${file}.`)
+        this.log(`Skipped: ${file} (no location in it is registered by the active theme)`)
+      }
+
+      this.countPush(0, 1)
+      return
+    }
+
     // Same id as the menu state's (core/resource-state.ts).
     await this.writePlanned({id: () => 'menu-locations', items: [file], plural: 'menu locations', write: async () => this.pushLocationsFile(file, raw)})
   }
@@ -218,5 +229,20 @@ export default class Push extends PushCommand {
       plural: 'menus',
       write: async (file, task) => this.pushMenuFile(join(basePath, file), task),
     })
+  }
+
+  // The locations of a file that has none the active theme registers (`{}`, or a theme switch):
+  // nothing to write, as in `lps diff`. Undefined when there is something to push, or when the
+  // file or the site could not be read: the push then reports it.
+  private unregisteredOnly(raw: string): string[] | undefined {
+    const site = this.beforeState ?? this.previewStates?.remote
+    if (!site) return undefined
+    try {
+      const names = Object.keys(MENU_LOCATIONS.parse(JSON.parse(raw)))
+      const registered = site.get('menu-locations')
+      return names.some((name) => isRecord(registered) && Object.hasOwn(registered, name)) ? undefined : names
+    } catch {
+      return undefined
+    }
   }
 }

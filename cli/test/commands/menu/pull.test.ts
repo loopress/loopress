@@ -121,7 +121,7 @@ describe('menu pull', () => {
       expect(existsSync(join(dir, 'menus', 'menu-locations.json'))).toBe(false)
     })
 
-    it('removes the locations file once the theme registers none, so a push cannot bring it back', async () => {
+    it('keeps the locations file once the theme registers none', async () => {
       await makeRunCmd().cmd.run()
       expect(existsSync(join(dir, 'menus', 'menu-locations.json'))).toBe(true)
 
@@ -129,7 +129,7 @@ describe('menu pull', () => {
       get.mockImplementation(async (path: string) => (path === 'loopress/v1/menus' ? [menu] : {}))
       await cmd.run()
 
-      expect(existsSync(join(dir, 'menus', 'menu-locations.json'))).toBe(false)
+      expect(readJson(dir, 'menus', 'menu-locations.json')).toEqual({primary: 'main'})
       expect(existsSync(join(dir, 'menus', 'main.json'))).toBe(true)
     })
 
