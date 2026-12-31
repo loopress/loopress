@@ -22,6 +22,24 @@ function isSameAutoload(file: unknown, site: unknown): boolean {
   return WORDPRESS_DECIDED_AUTOLOAD.has(file) || currentAutoload(file) === currentAutoload(site)
 }
 
+const isEmptyList = (sidebar: unknown) => Array.isArray(sidebar) && sidebar.length === 0
+
+// WordPress removes a sidebar no theme registers from `sidebars_widgets` once it holds no widget, on
+// its own (opening Appearance > Widgets is enough): an empty sidebar and a missing one say the same.
+// `entry` with the empty sidebars `like` has, and without those it hasn't.
+export function matchEmptySidebars<T extends {value?: unknown}>(name: string, entry: T, like: {value?: unknown}): T {
+  const {value} = entry
+  const other = like.value
+  if (name !== 'sidebars_widgets' || !isRecord(value) || !isRecord(other)) return entry
+  return {
+    ...entry,
+    value: Object.fromEntries([
+      ...Object.entries(value).filter(([id, sidebar]) => !isEmptyList(sidebar) || Object.hasOwn(other, id)),
+      ...Object.entries(other).filter(([id, sidebar]) => isEmptyList(sidebar) && !Object.hasOwn(value, id)),
+    ]),
+  }
+}
+
 // Unlike most providers, remote() has no "everything" endpoint to read: GET /options only
 // lists names, never values (by design, see OptionsController), so both sides compare exactly
 // the locally tracked set, read from `dir` on the remote side too (see ResourceStateProvider's
@@ -55,7 +73,16 @@ export const optionStateProvider: ResourceStateProvider = {
     for (const {autoload, name, value} of entries) state.set(name, {autoload, value})
     return state
   },
-  matchBaseline: (saved, remote) => comparable(readSaved(saved), remote),
+  // A sidebar WordPress dropped by itself since the baseline is no edit.
+  matchBaseline(saved, remote) {
+    return new Map(
+      [...comparable(readSaved(saved), remote)].map(([name, entry]) => {
+        const siteEntry = remote.get(name)
+        if (!isRecord(entry) || !isRecord(siteEntry)) return [name, entry]
+        return [name, matchEmptySidebars(name, entry, siteEntry)]
+      }),
+    )
+  },
   matchPeer: comparable,
   readSaved,
   // "auto" spellings mean WordPress decides, and reports what it decided: equal to the site's value
@@ -65,8 +92,9 @@ export const optionStateProvider: ResourceStateProvider = {
     return new Map(
       [...comparable(local, remote)].map(([name, entry]) => {
         const siteEntry = remote.get(name)
-        if (!isRecord(entry) || !isRecord(siteEntry) || !isSameAutoload(entry.autoload, siteEntry.autoload)) return [name, entry]
-        return [name, {...entry, autoload: siteEntry.autoload}]
+        if (!isRecord(entry) || !isRecord(siteEntry)) return [name, entry]
+        const matched = matchEmptySidebars(name, entry, siteEntry)
+        return [name, isSameAutoload(entry.autoload, siteEntry.autoload) ? {...matched, autoload: siteEntry.autoload} : matched]
       }),
     )
   },

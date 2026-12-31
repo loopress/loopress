@@ -5,7 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 import {type WpClient} from '../../../src/adapters/wordpress/wp-client.js'
 import {quotePath} from '../../../src/resources/option/format.js'
-import {optionStateProvider} from '../../../src/resources/option/state.js'
+import {matchEmptySidebars, optionStateProvider} from '../../../src/resources/option/state.js'
 
 describe('optionStateProvider.remote', () => {
   let dir: string
@@ -120,5 +120,29 @@ describe('option refs in a snapshot', () => {
 
   it('reads the empty refs PHP sends back as a list', async () => {
     await expect(optionStateProvider.remote(wp, () => {}, dir, ['gone'], {refs: []})).resolves.toHaveProperty('size', 3)
+  })
+})
+
+describe('empty sidebars', () => {
+  const widgets = (value: unknown) => new Map([['sidebars_widgets', {autoload: 'on', value}]])
+
+  it('takes the empty sidebars of the other side, never one that holds a widget', () => {
+    expect(matchEmptySidebars('sidebars_widgets', {value: {a: [], b: ['block-1'], v: 3}}, {value: {c: [], d: ['block-2']}})).toEqual({value: {b: ['block-1'], c: [], v: 3}})
+  })
+
+  it('leaves any other option, and a value that is no list of sidebars, as it is', () => {
+    expect(matchEmptySidebars('other', {value: {a: []}}, {value: {}})).toEqual({value: {a: []}})
+    expect(matchEmptySidebars('sidebars_widgets', {value: 'x'}, {value: {a: []}})).toEqual({value: 'x'})
+    expect(matchEmptySidebars('sidebars_widgets', {value: {a: []}}, {})).toEqual({value: {a: []}})
+  })
+
+  it.each(['matchSite', 'matchBaseline'] as const)('%s reads a sidebar the site dropped as the site does', (method) => {
+    const site = widgets({main: ['block-1']})
+
+    expect(optionStateProvider[method]?.(widgets({gone: [], main: ['block-1']}), site)).toEqual(site)
+    // A widget that is only on one side is a difference.
+    const edited = widgets({gone: ['block-2'], main: []})
+    expect(optionStateProvider[method]?.(edited, site)).toEqual(edited)
+    expect(optionStateProvider[method]?.(widgets({gone: []}), new Map())).toEqual(widgets({gone: []}))
   })
 })
