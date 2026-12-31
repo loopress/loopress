@@ -365,13 +365,14 @@ describe('the undo point of a push', () => {
       })
     }
 
-    async function next(local: State, onSite: Saved[] = []): Promise<string[]> {
+    async function next(local: State, onSite: Saved[] = [], unreadable?: number): Promise<string[]> {
       const reads: string[] = []
       const cmd = make()
       const get = async (route: string) => {
         reads.push(route)
         const id = /snapshots\/(\d+)$/u.exec(route)?.[1]
         if (id === undefined) return {snapshots: onSite.map(({createdAt}, index) => ({createdAt, id: index}))}
+        if (Number(id) === unreadable) throw new Error('site down')
         const {after, before = {}, createdAt} = onSite.at(Number(id)) ?? {after: {}, createdAt: ''}
         return {after, before, createdAt, id: Number(id), resource: 'snippet'}
       }
@@ -443,6 +444,16 @@ describe('the undo point of a push', () => {
       await expect(next({a: 4, b: 4}, history)).resolves.toBeDefined()
       site.b = 0
       await expect(next({a: 4, b: 4}, history)).rejects.toThrow('this push would overwrite: b.')
+    })
+
+    it('refuses the push when a snapshot it needs cannot be read, rather than use an older one', async () => {
+      const history = [
+        {after: {a: 1}, createdAt: '2026-01-03 00:00:00'},
+        {after: {b: 2}, createdAt: '2026-01-02 00:00:00'},
+        {after: {b: 1}, createdAt: '2026-01-01 00:00:00'},
+      ]
+
+      await expect(next({a: 4, b: 4}, history, 1)).rejects.toThrow('outside Loopress: site down. Retry, or pass --overwrite.')
     })
 
     it('takes no older value of an item a later push removed', async () => {

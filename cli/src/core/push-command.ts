@@ -1003,17 +1003,21 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     const {since} = baseline
-    const completed = provider.readsTrackedOnly ? await completeBaseline(baseline.expected, eachSnapshot(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name), {lastSeen, remote}) : baseline.expected
-    const expected = provider.matchBaseline?.(completed, remote) ?? completed
-
+    let completed = baseline.expected
     let local: ResourceState
-    // Unreadable files are skipped with a warning, so a failure here is the site's (ACF's
-    // normalize route): the check can't run, and a push must not go on unchecked.
+    // Unreadable files are skipped with a warning, so a failure here is a snapshot's or the site's
+    // (ACF's normalize route): the check can't run, and a push must not go on unchecked.
     try {
+      if (provider.readsTrackedOnly) {
+        completed = await completeBaseline(completed, eachSnapshot(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name), {lastSeen, remote})
+      }
+
       local = await provider.local(dir, () => {/* no progress output */}, this.wp)
     } catch (error) {
       this.error(`Could not check for changes made on ${this.siteConfig.url} outside Loopress: ${errorMessage(error)}. Retry, or pass --overwrite.`)
     }
+
+    const expected = provider.matchBaseline?.(completed, remote) ?? completed
 
     // A site-only item a pruning push deletes counts only against what this machine saw itself,
     // even when a newer snapshot is the baseline above (a teammate's push after this machine's

@@ -86,20 +86,25 @@ async function listSiteSnapshots(context: SiteContext, resource: string): Promis
   }
 }
 
+// Undefined: a snapshot of another resource, never a restore point for this one. Throws when the
+// site does not give it back.
+async function fetchSiteSnapshot(context: SiteContext, resource: string, id: string): Promise<(Snapshot & {id: string}) | undefined> {
+  const row = SITE_SNAPSHOT.parse(await context.wp.get(`${ROUTE}/${encodeURIComponent(id)}`, {timeoutMs: 10_000}))
+  if (row.resource !== resource) return undefined
+  return {
+    afterState: row.after,
+    beforeState: row.before,
+    createdAt: row.createdAt,
+    environment: context.siteUrl,
+    id,
+    ...(row.payload && {payload: row.payload}),
+    resource,
+  }
+}
+
 async function readSiteSnapshot(context: SiteContext, resource: string, id: string): Promise<(Snapshot & {id: string}) | undefined> {
   try {
-    const row = SITE_SNAPSHOT.parse(await context.wp.get(`${ROUTE}/${encodeURIComponent(id)}`, {timeoutMs: 10_000}))
-    // A snapshot of another resource is never a restore point for this one.
-    if (row.resource !== resource) return undefined
-    return {
-      afterState: row.after,
-      beforeState: row.before,
-      createdAt: row.createdAt,
-      environment: context.siteUrl,
-      id,
-      ...(row.payload && {payload: row.payload}),
-      resource,
-    }
+    return await fetchSiteSnapshot(context, resource, id)
   } catch (error) {
     // The snapshot is there and the site says why it does not give it back.
     if (isForbiddenError(error)) throw error
@@ -141,15 +146,16 @@ export function timeOf(date: string): number {
 
 // Every finished snapshot there is: the site's, which has every machine's pushes, and this
 // machine's (a plugin without the routes, a failed upload). Newest first, read as they are asked for.
+// A listed one that cannot be read throws: the older ones would stand in for it.
 export async function* eachSnapshot(context: SiteContext, rootDir: string, resource: string, environment: string): AsyncGenerator<Snapshot> {
-  const site = ((await listSiteSnapshots(context, resource)) ?? []).map((summary) => ({...summary, read: () => readSiteSnapshot(context, resource, summary.id)}))
+  const site = ((await listSiteSnapshots(context, resource)) ?? []).map((summary) => ({...summary, read: () => fetchSiteSnapshot(context, resource, summary.id)}))
   const local = (await listSnapshots(rootDir, resource, environment))
     .filter(({unfinished}) => !unfinished)
     .map((summary) => ({...summary, read: () => readSnapshot(rootDir, resource, environment, summary.id)}))
 
   for (const {read} of [...site, ...local].toSorted((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))) {
     // eslint-disable-next-line no-await-in-loop -- one at a time, the caller stops as soon as it can
-    const snapshot = await read().catch(() => null)
+    const snapshot = await read()
     if (snapshot) yield snapshot
   }
 }
