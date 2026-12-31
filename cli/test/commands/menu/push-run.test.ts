@@ -140,13 +140,13 @@ describe('lps menu push, against a site', () => {
     expect(written).toEqual([['loopress/v1/menu-locations', {primary: 'main'}]])
   })
 
-  it('sends an empty locations file as it is, with no warning', async () => {
+  it('sends nothing for an empty locations file, with no warning', async () => {
     write('menu-locations.json', {})
     const {cmd, warnings} = make()
 
     await cmd.run()
 
-    expect(written).toEqual([['loopress/v1/menu-locations', {}]])
+    expect(written).toEqual([])
     expect(warnings()).toEqual([])
   })
 

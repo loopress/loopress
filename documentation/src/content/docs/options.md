@@ -1,6 +1,6 @@
 ---
 title: Options
-description: Chosen wp_options rows in Git, as JSON files in options/ synced with lps option. Only the options you add are tracked.
+description: Chosen wp_options rows in Git, as JSON files in options/ managed with lps option. Only the options you add are tracked.
 edition: light
 ---
 
@@ -95,6 +95,10 @@ Per-post SEO meta and redirects are content, edited in wp-admin, and are not ver
 
 `autoload` accepts `on`/`yes`, `off`/`no` (the same thing, WordPress before 6.6 stores `yes` and `no`: `lps diff` reads them as equal), and `auto`, `auto-on`, `auto-off`. The three `auto` spellings are what `lps option add` writes when WordPress chose the autoload itself: on push they leave the decision to WordPress, which may reevaluate it when the value changes, and `lps diff` does not report the site's own choice as drift. Any other string is refused with a 422.
 
+### Empty sidebars
+
+In `sidebars_widgets`, an empty sidebar reads the same as a missing one: WordPress removes on its own the empty sidebars the theme does not register.
+
 ### Options that point to a page
 
 Some plugins store a page's ID in their settings: Easy Digital Downloads keeps its checkout and confirmation pages in `edd_settings`, WooCommerce its shop page in `woocommerce_shop_page_id`. IDs differ between environments, so copying them would point at the wrong page, or at nothing.
@@ -155,7 +159,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps option pull` | Refresh every tracked option from WordPress. Options you haven't added are never pulled. A tracked option the site held at your last pull or push (or `option add`) from this machine and no longer has has its local file removed. One the site never had is kept and listed as not on the site yet. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). |
 | `lps option push` | Write every tracked, non-readonly option to WordPress. |
 | `lps option list` | List option names and their autoload flag, never their values. |
-| `lps option diff` | Show what differs for tracked options between your files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only option`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps option diff` | Show what differs for tracked options between your files and an environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only option`). Exits `0` when clean, `1` on drift, `2` when the comparison failed. |
 | `lps option rm <name>` | Stop tracking an option and delete it from WordPress. |
 | `lps option rollback` | Restore tracked options on WordPress to the snapshot saved automatically before an earlier `lps option push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 | `lps option add <name>` | Read an option from WordPress and write its file, which starts tracking it. |

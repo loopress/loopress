@@ -1,6 +1,6 @@
 ---
 title: Menus
-description: WordPress nav menus and menu locations in Git, as JSON files in menus/ synced with lps menu. Menu items are matched by slug, not by id.
+description: WordPress nav menus and menu locations in Git, as JSON files in menus/ managed with lps menu. Menu items are matched by slug, not by id.
 edition: light
 ---
 
@@ -87,7 +87,7 @@ Out of scope: legacy menu widgets, multisite, and guessing at an orphaned item w
 
 ## Behavior
 
-- **Pull mirrors the site.** Local menu files no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). `menu-locations.json` is a single file, so it is always overwritten in place. A theme that registers no locations gets no file, and `lps diff` reads a missing file like `{}`: locations are additive. On push, a location the active theme does not register (for example after a theme switch) is skipped with a warning and stays in the file; when none of the file's locations is registered, the push says the file was skipped, and `lps diff` compares only the locations the active theme registers. A location assigned to a menu that does not exist on the site is refused with an error naming the menu.
+- **Pull mirrors the site.** Local menu files no longer present on WordPress are removed on pull. See [pull mirrors the site](/concepts/#pull-mirrors-the-site). `menu-locations.json` is a single file, so it is always overwritten in place. A theme that registers no locations gets no file, and a file written for another theme is kept. `lps diff` reads a missing file like `{}`: locations are additive. On push, a location the active theme does not register (for example after a theme switch) is skipped with a warning and stays in the file; when none of the file's locations is registered, the push says the file was skipped (a file holding `{}` is skipped without a message), and `lps diff` compares only the locations the active theme registers. A location assigned to a menu that does not exist on the site is refused with an error naming the menu.
 - **A menu is one atomic unit, matched by its `slug`.** A menu file needs `items` (an intentionally empty menu is `"items": []`) and refuses any top-level key other than `slug`, `name`, `items` and `$schema`, so a typo like `itmes` fails the push (a dry run too, and `lps validate`) instead of emptying the menu. Every `post_type` and `taxonomy` item is resolved on the target first: if one can't be, the push of that menu fails before anything is written. If one item fails halfway, the items of the menu are put back as they were.
 - **An item that is still in the file keeps its id**, and with it the data other plugins attached to it (an icon, a mega menu). The file holds no id, so an item is recognized by what it links to, then by its own fields (title, classes, ...) and its place: a renamed or moved item is found again. When two items link to the same page and nothing tells which is which, for example one was renamed and the other removed, neither is guessed: both are deleted and the one in the file is created again, without that data. The same goes for an item whose link changed.
 - **The `slug` must be one WordPress keeps as is.** WordPress would store `Up-Case` as `up-case`, and the next pull would write a second file: `lps validate` and `lps menu push` refuse it and name the slug to write.
@@ -103,10 +103,10 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps menu pull [path]` | Download every nav menu and the active theme's menu locations from WordPress and write them as `.json` files. |
-| `lps menu push [path]` | Upload local `.json` files to WordPress. |
+| `lps menu pull [path]` | Pull every nav menu and the active theme's menu locations from WordPress and write them as `.json` files. |
+| `lps menu push [path]` | Push local `.json` files to WordPress. |
 | `lps menu list` | Print every nav menu and the active theme's menu locations currently on WordPress. |
-| `lps menu diff [path]` | Show what differs between your local menus and menu locations and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only menu`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps menu diff [path]` | Show what differs between your local menus and menu locations and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only menu`). Exits `0` when clean, `1` on drift, `2` when the comparison failed. |
 | `lps menu rollback` | Restore menus and menu locations on WordPress to the snapshot saved automatically before an earlier `lps menu push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
 `pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `menuDir`, else `menus`. `menuDir` and its default are relative to `rootDir`, a `path` argument is used as given.

@@ -1009,7 +1009,7 @@ export abstract class PushCommand extends LoopressCommand {
     // (ACF's normalize route): the check can't run, and a push must not go on unchecked.
     try {
       if (provider.readsTrackedOnly) {
-        completed = await completeBaseline(completed, eachSnapshot(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name), {lastSeen, remote})
+        completed = await completeBaseline(completed, eachSnapshot(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name), {lastSeen, remote, writes})
       }
 
       local = await provider.local(dir, () => {/* no progress output */}, this.wp)
@@ -1118,9 +1118,14 @@ function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snap
 // A push that only reads what it tracks leaves a snapshot (a rollback: what it restores), and a
 // record from a fresh checkout, without the other items: that is no reason to take their value for
 // an outside edit. Each is completed with the newest observation of it, an older snapshot or what
-// this machine saw since. Only items the site holds: one deleted on purpose is not "deleted".
-async function completeBaseline(known: ResourceState, snapshots: AsyncIterable<Snapshot>, {lastSeen, remote}: {lastSeen: Awaited<ReturnType<typeof readLastSeen>>; remote: ResourceState}): Promise<ResourceState> {
-  const missing = new Set(remote.keys())
+// this machine saw since. Only items the site holds (one deleted on purpose is not "deleted") and
+// this push writes: a readonly option must not stop it on a snapshot that cannot be read.
+async function completeBaseline(
+  known: ResourceState,
+  snapshots: AsyncIterable<Snapshot>,
+  {lastSeen, remote, writes}: Pick<PushPlanInput, 'writes'> & {lastSeen: Awaited<ReturnType<typeof readLastSeen>>; remote: ResourceState},
+): Promise<ResourceState> {
+  const missing = new Set(remote.keys().filter((id) => writes?.(id) ?? true))
   for (const id of known.keys()) missing.delete(id)
   if (missing.size === 0) return known
 

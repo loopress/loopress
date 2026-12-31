@@ -1,4 +1,4 @@
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, readdirSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -365,11 +365,12 @@ describe('the undo point of a push', () => {
       })
     }
 
-    async function next(local: State, onSite: Saved[] = [], unreadable?: number): Promise<string[]> {
+    async function next(local: State, onSite: Error | Saved[] = [], {unreadable, writes = () => true}: {unreadable?: number; writes?: (id: string) => boolean} = {}): Promise<string[]> {
       const reads: string[] = []
       const cmd = make()
       const get = async (route: string) => {
         reads.push(route)
+        if (onSite instanceof Error) throw onSite
         const id = /snapshots\/(\d+)$/u.exec(route)?.[1]
         if (id === undefined) return {snapshots: onSite.map(({createdAt}, index) => ({createdAt, id: index}))}
         if (Number(id) === unreadable) throw new Error('site down')
@@ -378,7 +379,7 @@ describe('the undo point of a push', () => {
       }
 
       Object.assign(cmd, {wpClient: {get, post}})
-      await cmd.captureBeforePushState(provider(local, tracked), rootDir, () => true)
+      await cmd.captureBeforePushState(provider(local, tracked), rootDir, writes)
       return reads
     }
 
@@ -453,7 +454,37 @@ describe('the undo point of a push', () => {
         {after: {b: 1}, createdAt: '2026-01-01 00:00:00'},
       ]
 
-      await expect(next({a: 4, b: 4}, history, 1)).rejects.toThrow('outside Loopress: site down. Retry, or pass --overwrite.')
+      await expect(next({a: 4, b: 4}, history, {unreadable: 1})).rejects.toThrow('outside Loopress: site down. Retry, or pass --overwrite.')
+    })
+
+    it('refuses the push when the site does not list its snapshots, rather than use those of this machine', async () => {
+      await save({a: 1, b: 1})
+      await save({a: 1})
+
+      await expect(next({a: 4, b: 4}, new Error('site down'))).rejects.toThrow('outside Loopress: site down. Retry, or pass --overwrite.')
+      // A plugin without the routes has nothing more to say.
+      const noRoute = new Error('no route', {cause: {response: {body: '{}', statusCode: 404}}})
+      await expect(next({a: 4, b: 4}, noRoute)).resolves.toBeDefined()
+    })
+
+    it('refuses the push when a snapshot of this machine is damaged, rather than use an older one', async () => {
+      await save({a: 1, b: 1})
+      await save({a: 1, b: 2})
+      const dir = join(rootDir, '.loopress', 'snapshots', 'snippet', 'staging')
+      const damaged = readdirSync(dir).toSorted((a, b) => a.localeCompare(b)).at(-1) ?? ''
+      await save({a: 1})
+      writeFileSync(join(dir, damaged), '{')
+
+      await expect(next({a: 4, b: 4})).rejects.toThrow(`${damaged} cannot be read, it is damaged`)
+    })
+
+    it('needs no snapshot for an item this push does not write', async () => {
+      const history = [
+        {after: {a: 1}, createdAt: '2026-01-03 00:00:00'},
+        {after: {b: 1}, createdAt: '2026-01-02 00:00:00'},
+      ]
+
+      await expect(next({a: 4, b: 4}, history, {unreadable: 1, writes: (id) => id === 'a'})).resolves.toBeDefined()
     })
 
     it('takes no older value of an item a later push removed', async () => {

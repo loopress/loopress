@@ -16,6 +16,7 @@
     "@oclif/plugin-help": "^7.0.16",
     "@oclif/plugin-warn-if-update-available": "^4.0.5",
     "@sentry/node": "^11.29.0",
+    "brace-expansion": "5.1.6",
     "chokidar": "^6.0.1",
     "ci-info": "4.5.0",
     "compare-versions": "^6.1.1",

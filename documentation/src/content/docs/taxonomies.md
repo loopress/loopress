@@ -55,7 +55,7 @@ Every argument documented by WordPress works, except the ones it would run as co
 
 Need one of those? Register that taxonomy from a [hook](/hooks/) instead.
 
-`default_term` is refused too: WordPress creates that term when it doesn't exist, and Loopress doesn't sync terms. Create the default term in wp-admin instead. `labels`, `capabilities` and `object_type` must be JSON objects or arrays, `rewrite` an object or `true`/`false`: a wrong type is refused at push. `lps validate` checks all of this before you push.
+`default_term` is refused too: WordPress creates that term when it doesn't exist, and Loopress doesn't manage terms. Create the default term in wp-admin instead. `labels`, `capabilities` and `object_type` must be JSON objects or arrays, `rewrite` an object or `true`/`false`: a wrong type is refused at push. `lps validate` checks all of this before you push.
 
 ## Behavior
 
@@ -68,7 +68,7 @@ Need one of those? Register that taxonomy from a [hook](/hooks/) instead.
 
 ### Other ways to declare taxonomies
 
-| Where the taxonomy lives | How Loopress syncs it |
+| Where the taxonomy lives | How Loopress manages it |
 |--------------------------|-----------------------|
 | `taxonomies/<slug>.json` files | `lps taxonomy`, this page |
 | ACF's own taxonomy screen (ACF 6.1+) | [`lps acf`](/acf/), `--type taxonomies` |

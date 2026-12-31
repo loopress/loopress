@@ -1,6 +1,6 @@
 ---
 title: ACF
-description: ACF field groups, post types, taxonomies and options pages in Git, as JSON files in acf/ synced with lps acf. Field values stay content.
+description: ACF field groups, post types, taxonomies and options pages in Git, as JSON files in acf/ managed with lps acf. Field values stay content.
 edition: light
 ---
 
@@ -53,10 +53,10 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 | Command | What it does |
 |---------|--------------|
-| `lps acf pull [path]` | Download ACF field groups, post types, taxonomies, and options pages from WordPress and write them as `.json` files, one per object. |
-| `lps acf push [path]` | Upload `.json` files from a local directory to WordPress. |
+| `lps acf pull [path]` | Pull ACF field groups, post types, taxonomies, and options pages from WordPress and write them as `.json` files, one per object. |
+| `lps acf push [path]` | Push `.json` files from a local directory to WordPress. |
 | `lps acf list` | Print all ACF objects currently on WordPress, grouped by type. |
-| `lps acf diff [path]` | Show what differs between your local ACF objects and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only acf`). Exits `0` in sync, `1` on drift, `2` when the comparison failed. |
+| `lps acf diff [path]` | Show what differs between your local ACF objects and a WordPress environment, or between two environments with `--against`. Also part of the aggregate [`lps diff`](/workflow/#lps-diff) (`--only acf`). Exits `0` when clean, `1` on drift, `2` when the comparison failed. |
 | `lps acf rollback` | Restore ACF objects on WordPress to the snapshot saved automatically before an earlier `lps acf push`. See [Rollback and Snapshots](/rollback/). `--list` shows the snapshots, `--to <id>` picks an older one. |
 
 `pull`, `push` and `diff` take the directory from the `path` argument, else `loopress.json`'s `acfDir`, else `acf`. `acfDir` and its default are relative to `rootDir`, a `path` argument is used as given.

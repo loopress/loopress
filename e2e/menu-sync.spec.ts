@@ -379,6 +379,32 @@ test('a locations file holding only locations the theme does not register is ski
   expect(diff.stdout + diff.stderr).not.toContain('menu-locations')
 })
 
+test('a pull and a push leave a locations file of another theme alone, and say nothing is to push', async ({projectDir, request, runCli, wp}) => {
+  // Only on a theme with no menu location: the others write their own file.
+  const registered = await request.get(`${wp.url}/wp-json/loopress/v1/menu-locations`, {headers: {Authorization: authHeader(wp)}})
+  expect(registered.ok()).toBe(true)
+  test.skip(Object.keys((await registered.json()) as object).length > 0, 'the active theme registers menu locations')
+
+  const dir = join(projectDir, 'menus')
+  const file = join(dir, 'menu-locations.json')
+  mkdirSync(dir, {recursive: true})
+  for (const content of ['{}\n', `${JSON.stringify({'e2e-gone-location': 'main'})}\n`]) {
+    writeFileSync(file, content)
+    const pull = await runCli(['menu', 'pull', '--yes'])
+    expect(pull.exitCode, output(pull)).toBe(0)
+    expect(readFileSync(file, 'utf8')).toBe(content)
+
+    const dryRun = await runCli(['push', '--only', 'menu', '--dry-run'])
+    expect(dryRun.exitCode, output(dryRun)).toBe(0)
+    expect(dryRun.stdout).not.toContain('Would push')
+
+    const push = await runCli(['push', '--only', 'menu', '--yes'])
+    expect(push.exitCode, output(push)).toBe(0)
+    expect(push.stdout).not.toContain('Pushed: ')
+    expect(push.stdout).toContain('Nothing to push, everything is in sync.')
+  }
+})
+
 test('a location pointing at a menu that does not exist answers a 4xx naming the menu', async ({projectDir, request, runCli, wp}) => {
   await registerLocation(projectDir, runCli)
 

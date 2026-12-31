@@ -24,6 +24,7 @@ $loopress_clear_site_report = static function (): void {
     if (isset($wpdb)) {
         $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}loopress_snapshots"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- a fixed table name from $wpdb->prefix, dropped once on uninstall, no user input
         delete_option('loopress_snapshots_db_version');
+        delete_option('loopress_snapshots_missing');
     }
 };
 

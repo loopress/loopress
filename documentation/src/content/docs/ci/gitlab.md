@@ -47,7 +47,7 @@ When `LOOPRESS_WP_VERSION` or `LOOPRESS_PHP_VERSION` is not set, the template re
 
 `.loopress-test` boots WordPress and runs `lps push`. Triggers on branches and merge requests.
 
-`.loopress-deploy` deploys to a real site: it restores `LOOPRESS_CONFIG`, runs `lps push --env "$LOOPRESS_ENV" --yes`, then `lps diff --env "$LOOPRESS_ENV"` to verify the result. No account token is required; set `LOOPRESS_ACCOUNT_TOKEN` in your project CI settings only for the optional cloud features.
+`.loopress-deploy` pushes to a real site: it restores `LOOPRESS_CONFIG`, runs `lps push --env "$LOOPRESS_ENV" --yes`, then `lps diff --env "$LOOPRESS_ENV"` to verify the result. No account token is required; set `LOOPRESS_ACCOUNT_TOKEN` in your project CI settings only for the optional cloud features.
 
 ## Storing the credentials
 

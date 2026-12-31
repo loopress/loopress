@@ -42,11 +42,12 @@ describe('filename patterns', () => {
     ).toEqual(['orders', 'a-b-1', 'orders/[order_id]', '[id]', 'a/b/c', 'orders/index', 'index/x'])
   })
 
-  it('hooks: kebab-case segments only', () => {
-    expect(accepts(HOOK_FILES_RESOURCE.filenamePattern, ['filters', 'content/filters', 'index', 'a_b', '[id]', 'A', 'a//b', '/a', 'a/', 'x y', ''])).toEqual([
+  it('hooks: kebab-case segments only, never an index file at any depth', () => {
+    expect(accepts(HOOK_FILES_RESOURCE.filenamePattern, ['filters', 'content/filters', 'index', 'content/index', 'index/content-filters', 'index-x', 'a_b', '[id]', 'A', 'a//b', '/a', 'a/', 'x y', ''])).toEqual([
       'filters',
       'content/filters',
-      'index',
+      'index/content-filters',
+      'index-x',
     ])
   })
 
@@ -69,7 +70,7 @@ describe('filename patterns', () => {
     expect(HOOK_FILES_RESOURCE.pullDescription).toBe('Pull hooks from WordPress')
     expect(HOOK_FILES_RESOURCE.pushDescription).toBe('Push hooks to WordPress, removing the ones deleted locally')
     expect(HOOK_FILES_RESOURCE.rmDescription).toBe('Remove a hook from WordPress')
-    expect(HOOK_FILES_RESOURCE.invalidFilenameHint).toBe('each path segment must be lowercase letters, digits, and hyphens (e.g. "content-filters.php" or "content/filters.php")')
+    expect(HOOK_FILES_RESOURCE.invalidFilenameHint).toBe('each path segment must be lowercase letters, digits, and hyphens (e.g. "content-filters.php" or "content/filters.php"), and no file can be named "index.php", at any depth: WordPress would never load it (index.php is the directory guard), so name it after what it does')
     expect(API_FILES_RESOURCE.invalidFilenameHint).toContain('a root "index.php" is reserved')
   })
 })

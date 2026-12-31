@@ -390,7 +390,7 @@ A corrupted or missing `wp-content/loopress/vendor/autoload.php` is caught and l
 
 `wp-content/loopress/lib/` is for code reused across several REST route files, permission checks, formatters, anything that isn't a route itself. The plugin autoloads the classes there under the `LoopressLib\` namespace (through the Composer environment, so it needs `wp-content/loopress/vendor/autoload.php`, created by [`lps composer push`](/composer/)), the same `use`-and-go behavior as a Composer dependency.
 
-No `lps` command pushes or pulls `lib/` yet: `lps route push` only sends the route files. Put the class files in `wp-content/loopress/lib/` on the site yourself (SFTP, your deploy), and keep a copy in the project's `lib/` folder if you want [`lps eject`](/cli/eject/) to carry it. Example:
+No `lps` command pushes or pulls `lib/` yet: `lps route push` only sends the route files. Put the class files in `wp-content/loopress/lib/` on the site yourself (SFTP, your own release process), and keep a copy in the project's `lib/` folder if you want [`lps eject`](/cli/eject/) to carry it. Example:
 
 ```php
 // wp-content/loopress/lib/SharedChecks.php

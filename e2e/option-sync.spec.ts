@@ -500,3 +500,47 @@ test('a first push protects the site and rolls back from a checkout that never p
   expect(rollback.exitCode, output(rollback)).toBe(0)
   expect(output(rollback)).not.toContain('No snapshots found')
 })
+
+// WordPress drops an empty sidebar the theme does not register as soon as someone opens
+// Appearance > Widgets: no edit, so it is no drift and must not stop the next push.
+test('an empty sidebar WordPress dropped by itself is no change', async ({projectDir, request, runCli, wp}) => {
+  const path = 'loopress/v1/options/sidebars_widgets'
+  const site = async () => (await (await restGet(request, wp, path)).json()) as {autoload: string; value: Record<string, unknown>}
+  const initial = await site()
+  try {
+    // Lets WordPress move the widgets of the sidebars this theme does not register first: that is a change.
+    expect((await restGet(request, wp, 'wp/v2/sidebars')).ok()).toBe(true)
+    const original = await site()
+    const value = {...original.value, 'e2e-gone': []}
+    const file = writeOption(projectDir, {autoload: original.autoload, name: 'sidebars_widgets', value})
+    const before = readFileSync(file, 'utf8')
+    await restPut(request, wp, path, {autoload: original.autoload, value})
+    const push = await runCli(['option', 'push', '--overwrite'])
+    expect(push.exitCode, output(push)).toBe(0)
+    expect((await site()).value).toHaveProperty('e2e-gone')
+
+    // What the Widgets screen loads.
+    expect((await restGet(request, wp, 'wp/v2/sidebars')).ok()).toBe(true)
+    expect((await site()).value).not.toHaveProperty('e2e-gone')
+
+    const diff = await runCli(['diff', '--only', 'option'])
+    expect(diff.exitCode, output(diff)).toBe(0)
+    const pull = await runCli(['option', 'pull', '--overwrite'])
+    expect(pull.exitCode, output(pull)).toBe(0)
+    expect(readFileSync(file, 'utf8')).toBe(before)
+
+    // The file changes another sidebar: the dropped one is still no outside edit.
+    writeOption(projectDir, {autoload: original.autoload, name: 'sidebars_widgets', value: {...value, 'e2e-kept': ['block-99999']}})
+    expect((await restGet(request, wp, 'wp/v2/sidebars')).ok()).toBe(true)
+    const again = await runCli(['option', 'push'])
+    expect(again.exitCode, output(again)).toBe(0)
+
+    // A widget someone moved is still a change.
+    await restPut(request, wp, path, {autoload: original.autoload, value: {...value, 'e2e-kept': ['block-88888']}})
+    const edited = await runCli(['option', 'push'])
+    expect(edited.exitCode, output(edited)).toBe(2)
+    expect(output(edited)).toContain('outside Loopress')
+  } finally {
+    await restPut(request, wp, path, {autoload: initial.autoload, value: initial.value})
+  }
+})

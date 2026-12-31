@@ -13,6 +13,7 @@ import {isNotFoundError, protectedReason, SITE_REQUEST_CONCURRENCY, unprocessabl
 import {LoopressCommand} from '../../core/base.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, protectedOptionWarning, type RemoteOption, toLocalOption} from '../../resources/option/format.js'
+import {matchEmptySidebars} from '../../resources/option/state.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class Pull extends LoopressCommand {
@@ -106,7 +107,7 @@ export default class Pull extends LoopressCommand {
     }
 
     // The tracked name, never the site's echo of it: an older plugin answers with it percent-encoded.
-    const local = {...toLocalOption(remote, option.readonly, refs), name: option.name}
+    const local = {...toLocalOption(matchEmptySidebars(option.name, remote, option), option.readonly, refs), name: option.name}
     // A file that already says the same keeps its bytes, `revision` key included. Compared as JSON:
     // a key left undefined (`readonly`) is not in the file.
     const path = optionFileName(option.name)

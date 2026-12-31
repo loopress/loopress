@@ -19,9 +19,11 @@ description: Bootstrap a full WordPress environment in CI with a single step and
 
 No account token is required to push, locally, in CI, or to a real site. `LOOPRESS_ACCOUNT_TOKEN` is only read for best-effort cloud features (deployment record, drift report). Get one at [console.loopress.dev/settings?tab=tokens](https://console.loopress.dev/settings?tab=tokens) if you want them. The former name `LOOPRESS_TOKEN` still works with a deprecation warning.
 
-## Deploying to a real environment
+<a id="deploying-to-a-real-environment"></a>
 
-The ephemeral instance above is for tests. To deploy to a real site (staging, production), provide the project configuration as a CI secret and pick the environment per command with `--env`, instead of fabricating the active-environment state in the config file:
+## Pushing to a real environment
+
+The ephemeral instance above is for tests. To push to a real site (staging, production), provide the project configuration as a CI secret and pick the environment per command with `--env`, instead of fabricating the active-environment state in the config file:
 
 1. Configure the project once on your machine (`lps project config`).
 2. Store the export of the environment as a CI secret named `LOOPRESS_CONFIG`: `cfg=$(lps project export --env staging) && gh secret set LOOPRESS_CONFIG --body "$cfg"` (GitLab: `cfg=$(lps project export --env staging) && glab variable set LOOPRESS_CONFIG "$cfg" --type file --protected`). It holds that one environment only, not the other projects of your machine. Optionally set `LOOPRESS_ACCOUNT_TOKEN` (account token) for the cloud features. The export carries your machine's Application Password, so the CI shows in wp-admin under your machine name (`Loopress CLI (<machine>)`). For a long-lived setup, create a dedicated Application Password named `Loopress CI` instead, from wp-admin or with `lps project config` run from the CI's point of view.
@@ -42,7 +44,7 @@ Providers are detected by [`ci-info`](https://www.npmjs.com/package/ci-info) fro
 
 Limits: detection reads environment variables, so setting one on purpose fakes a CI. An agent that runs inside your pipeline (an agent job in GitHub Actions or GitLab) passes the check too: there, rely on the pipeline's own protections (protected branch, required review, environment approval).
 
-On a self-hosted or unknown CI, set your provider's usual variable (for instance `GITHUB_ACTIONS=true` or `GITLAB_CI=true`), or run the deploy interactively.
+On a self-hosted or unknown CI, set your provider's usual variable (for instance `GITHUB_ACTIONS=true` or `GITLAB_CI=true`), or run the push interactively.
 
 ### Refreshing the secret
 

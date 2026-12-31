@@ -79,6 +79,16 @@ describe('site-snapshots', () => {
     expect(ctx.warnings).toHaveBeenCalledWith(expect.stringContaining('Could not store the rollback snapshot on https://acme.com'))
   })
 
+  it('tells the site that a push left no snapshot when the upload fails', async () => {
+    const post = vi.fn().mockRejectedValueOnce(httpError(413)).mockRejectedValueOnce(httpError(400))
+    const ctx = context({post})
+
+    await sendSiteSnapshot(ctx, {afterState: new Map([['a', 2]]), beforeState: new Map([['a', 1]]), resource: 'option'})
+
+    expect(post).toHaveBeenLastCalledWith('loopress/v1/snapshots', {missing: true, resource: 'option'})
+    expect(ctx.warnings).toHaveBeenCalledTimes(1)
+  })
+
   it('reads the latest snapshot from the site when there is no local one', async () => {
     const get = vi.fn().mockImplementation(async (path: string) =>
       path.startsWith('loopress/v1/snapshots?') ? {snapshots: [{createdAt: ROW.createdAt, id: 7}]} : ROW,
@@ -130,6 +140,24 @@ describe('site-snapshots', () => {
 
     const old = context({get: vi.fn().mockRejectedValue(httpError(404, {code: 'rest_no_route'}))})
     expect(await listSnapshotsWithSite(old, rootDir, 'option', 'production')).toEqual([])
+  })
+
+  it.each([
+    ['set', {missingSince: '2026-12-31 10:00:00'}, true],
+    ['null', {missingSince: null}, false],
+    ['absent (older plugin)', {}, false],
+  ])('when missingSince is %s', async (_, extra, missing) => {
+    const get = vi.fn(async (path: string) => (path.endsWith('/7') ? ROW : {snapshots: [{createdAt: ROW.createdAt, id: 7}], ...extra}))
+    const ctx = context({get})
+
+    const latest = readSnapshotWithSite(ctx, rootDir, 'option', 'production', undefined, {ofLastPush: true})
+    const outcome = await latest.then((snapshot) => snapshot.id).catch(String)
+    expect(outcome).toContain(missing ? 'left no snapshot' : '7')
+    // A snapshot picked by id is restored either way.
+    await expect(readSnapshotWithSite(ctx, rootDir, 'option', 'production', '7', {ofLastPush: true})).resolves.toMatchObject({id: '7'})
+
+    expect(await listSnapshotsWithSite(ctx, rootDir, 'option', 'production')).toHaveLength(1)
+    expect(ctx.warnings).toHaveBeenCalledTimes(missing ? 1 : 0)
   })
 
   it('clears the site snapshots of one resource', async () => {

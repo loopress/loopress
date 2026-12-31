@@ -70,7 +70,7 @@ The snapshot path defaults to `/tmp/loopress-snapshot-clean.sql` and doesn't nee
 
 ## Test and deploy workflow
 
-A common pattern is to test on every branch push and deploy only from `main`:
+A common pattern is to test on every branch push and push to the site only from `main`:
 
 ```yaml
 name: Loopress
@@ -104,7 +104,9 @@ A deployment from CI is recorded only when the exported config carries the link 
 
 <a id="deploy-without-overwriting-wp-admin-edits"></a>
 
-## Deploy without overwriting outside changes
+<a id="deploy-without-overwriting-outside-changes"></a>
+
+## Push without overwriting outside changes
 
 `lps push` refuses to overwrite a change made on the site outside Loopress (an edit in wp-admin, another tool) and names what it would overwrite. In CI, where nothing was pulled or pushed before, it compares the site with the latest snapshot the last push kept on the site, and with the site's push log for a resource the site holds no snapshot of yet. If the site's state cannot be read, it stops before writing anything. See [changes made outside Loopress](/concepts/#changes-made-outside-loopress).
 
@@ -131,22 +133,22 @@ jobs:
           config: ${{ secrets.LOOPRESS_CONFIG }}
 ```
 
-The `loopress/setup-ci/deploy` action installs the CLI (`cli-version` pins it, default `latest`, 0.38.0 or later is required), restores the credentials from `config`, pushes with `--yes`, then verifies with `lps diff --json`. The job is the confirmation, so put it behind a GitHub `environment` with required reviewers: a person approves every production deploy.
+The `loopress/setup-ci/deploy` action installs the CLI (`cli-version` pins it, default `latest`, 0.38.0 or later is required), restores the credentials from `config`, pushes with `--yes`, then verifies with `lps diff --json`. The job is the confirmation, so put it behind a GitHub `environment` with required reviewers: a person approves every push to production.
 
 How it works:
 
-- When the push stops on an outside change, run `lps pull --env production`, commit the result and deploy again. `lps pull` does not cover pages (they have no `pull`): for a blocked page, copy the outside change into the page's file by hand, commit and deploy again.
+- When the push stops on an outside change, run `lps pull --env production`, commit the result and push again. `lps pull` does not cover pages (they have no `pull`): for a blocked page, copy the outside change into the page's file by hand, commit and push again.
 - To replace the site's version on purpose, push from your machine with `lps push --env production --overwrite`: the action has no input for `--overwrite`.
 - `lps diff --env production --json` after the push verifies that the site now matches the repository.
 - `concurrency` keeps two runs from deploying to the same environment at once.
 
 ## Staging then production from the same commit
 
-To ship one reviewed commit to staging, then to production after approval, deploy the same commit twice, one job per environment. Both jobs push what was committed and reviewed, never what staging holds at that moment.
+To ship one reviewed commit to staging, then to production after approval, push the same commit twice, one job per environment. Both jobs push what was committed and reviewed, never what staging holds at that moment.
 
 Export one secret per environment, each holding that environment's `config.json`. Run `lps project export --env <name>` for each one and store the output as its own secret, for example `LOOPRESS_CONFIG_STAGING` and `LOOPRESS_CONFIG_PRODUCTION` (same command as in [Test and deploy workflow](#test-and-deploy-workflow), once per environment).
 
-Then chain the two jobs. `production` waits for `staging` with `needs`, and sits behind a GitHub `environment` with required reviewers, so a person approves before anything reaches production. Replace or disable any other workflow that deploys to production on pushes to `main` (such as the one above), or put every such job behind the same approval gate: otherwise it deploys without waiting:
+Then chain the two jobs. `production` waits for `staging` with `needs`, and sits behind a GitHub `environment` with required reviewers, so a person approves before anything reaches production. Replace or disable any other workflow that pushes to production on pushes to `main` (such as the one above), or put every such job behind the same approval gate: otherwise it pushes without waiting:
 
 ```yaml
 name: Deploy

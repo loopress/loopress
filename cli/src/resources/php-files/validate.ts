@@ -5,7 +5,7 @@ import type {ResourceValidator} from '../../adapters/files/validate-files.js'
 
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {unreadablePhpWarnings} from '../../utils/php-source.js'
-import {phpFileProblems, type PhpFilesResource} from './spec.js'
+import {filenameProblems, phpFileProblems, type PhpFilesResource} from './spec.js'
 
 // Recursive: both routes/ and hooks/ files can live in a nested path-segment directory
 // (invoice-pdf/[order_id].php, content/filters.php), a non-recursive scan would silently
@@ -21,13 +21,15 @@ export function phpFilesValidator(spec: Pick<PhpFilesResource, 'emptyFileMessage
     const files = await Promise.all(filePaths.map(async (filePath) => ({content: await readFile(filePath, 'utf8'), filePath})))
 
     for (const {content, filePath} of files) {
+      const filename = relative(dir, filePath).replaceAll(sep, '/').replace(/\.php$/u, '')
       if (content.trim() === '') {
         problems.push({file: filePath, message: spec.emptyFileMessage})
+        // Filling the file in would not be enough: its name is checked now, not on the next run.
+        for (const message of filenameProblems(spec, filename)) problems.push({file: filePath, message})
         continue
       }
 
       // The same checks push runs, so a file that passes here doesn't fail there.
-      const filename = relative(dir, filePath).replaceAll(sep, '/').replace(/\.php$/u, '')
       for (const message of phpFileProblems(spec, filename, content)) problems.push({file: filePath, message})
       for (const message of [...unreadablePhpWarnings(filename, content), ...(spec.localWarnings?.(filename, content) ?? [])]) warnings?.push({file: filePath, message})
     }
