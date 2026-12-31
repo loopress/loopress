@@ -104,7 +104,7 @@ export default class Copy extends LoopressCommand {
     const [info, localInfo] = await Promise.all([source.get<ContentInfo>('loopress/v1/content'), this.wp.get<ContentInfo>('loopress/v1/content')])
     // The reset would empty the source itself, then copy nothing back from it.
     if (sameSite(info.home, localInfo.home)) {
-      this.error(`"${from}" is the same site as "${this.siteConfig.name}" (${info.home}): there is nothing to copy. Point "${from}" at another site with \`lps project config\`.`)
+      this.error(`"${from}" is the same site as "${this.siteConfig.name}" (${info.home}): there is nothing to copy. To point "${from}" at another site, remove it with \`lps project rm\`, then run \`lps project config\` with that site's URL.`)
     }
 
     if (!this.dryRun) await this.confirmReplace(from)

@@ -32,7 +32,7 @@ The **environment type** (`local`, `staging` or `production`) is not asked: it i
 
 The **environment name**, what `--env` takes, is the type. The default target is the environment named `local`. Two cases differ:
 
-- An environment of the project already has this URL: it is updated, keeping its name and its link to your Loopress account. Run the command again on the same URL to renew credentials. A change of type is printed.
+- An environment of the project already has this URL: it is updated, keeping its name and its link to your Loopress account. Run the command again on the same URL to renew credentials. A change of type is printed. If the type is now `local` and no environment is named `local`, which `lps dev` needs, remove this one with `lps project rm`, then run `lps project config` again.
 - The name is already taken by another URL: the command asks for another name, and never overwrites. A site that sets no type reports `production`, so a staging site may land here. To move an environment to another URL, run `lps project rm`, then `lps project config`.
 
 By default the CLI runs a quick diagnostic against your site, then opens your browser to log in to WordPress and creates an [Application Password](/application-passwords/) named `Loopress CLI (<machine>)` for you automatically, no copy-pasting required. If the diagnostic fails or the browser flow can't complete, it falls back to manual entry: your WordPress username and an Application Password you generate yourself under **Users → Profile → Application Passwords**. You can also choose manual entry upfront.

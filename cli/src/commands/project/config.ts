@@ -104,6 +104,13 @@ export default class Config extends Command {
 
     this.log(`✓ "${projectName}/${envName}" configured`)
 
+    // An environment keeps its name when its type becomes "local", and `lps dev` looks up the name.
+    if (envType === 'local' && envName !== 'local' && !configManager.getEnvironment(projectId, 'local')) {
+      this.log(
+        `\`lps dev\` needs an environment named "local". To get one, remove "${envName}" with \`lps project rm\`, then run \`lps project config\` again.`,
+      )
+    }
+
     await this.maybeLink(projectId, envName)
   }
 
@@ -279,7 +286,7 @@ export default class Config extends Command {
     if (!taken) return {name: envType}
 
     this.log(
-      `"${projectName}/${envType}" is already ${taken.url}. A site that sets no WP_ENVIRONMENT_TYPE reports "production". Choose another name for this one.`,
+      `"${projectName}/${envType}" is already ${taken.url}. A site that sets no WP_ENVIRONMENT_TYPE reports "production". Choose another name for this one. To move "${envType}" here instead, stop with Ctrl-C, remove it with \`lps project rm\`, then run \`lps project config\` again.`,
     )
     const name = await input({
       message: 'Environment name',

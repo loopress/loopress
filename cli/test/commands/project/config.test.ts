@@ -266,6 +266,17 @@ describe('project config', () => {
     expect(validate('preprod')).toBe(true)
   })
 
+  it('says how to get a "local" environment when the one updated as local has another name', async () => {
+    setUpExistingProject({production: {...makeEnv('production'), url: 'https://acme.ddev.site'}}, {url: 'https://acme.ddev.site'})
+    vi.mocked(getCapabilities).mockResolvedValue({environmentType: 'local'} as SiteCapabilities)
+
+    const cmd = make()
+    const {log} = silenceLogs(cmd)
+    await cmd.run()
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('remove "production" with `lps project rm`'))
+  })
+
   it('offers the site title as the project name', async () => {
     setUpNewProject()
 
