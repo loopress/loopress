@@ -90,6 +90,26 @@ test.describe('theme child sync (block theme)', () => {
     expect(cleanup.exitCode, output(cleanup)).toBe(0)
   })
 
+  test('diff compares the theme CSS with the site, and stays clean once it is pushed', async ({projectDir, runCli}) => {
+    writeTemplate(projectDir, 'templates', 'single', paragraph('css diff'))
+    mkdirSync(join(projectDir, 'theme', 'css'), {recursive: true})
+    const css = join(projectDir, 'theme', 'css', 'style.css')
+    writeFileSync(css, '.e2e-css { color: red }\n')
+    const pushed = await runCli(['theme', 'child', 'push', '--yes', '--overwrite'])
+    expect(pushed.exitCode, output(pushed)).toBe(0)
+
+    for (const command of [['theme', 'child', 'diff'], ['diff', '--only', 'template,css']]) {
+      writeFileSync(css, '.e2e-css { color: red }\n')
+      const clean = await runCli(command)
+      expect(clean.exitCode, output(clean)).toBe(0)
+
+      writeFileSync(css, '.e2e-css { color: blue }\n')
+      const drifted = await runCli([...command, '--json'])
+      expect(drifted.exitCode, output(drifted)).toBe(1)
+      expect(JSON.parse(drifted.stdout)).toMatchObject({drift: true, resources: {css: {changed: [{id: 'style.css'}]}, template: {changed: []}}})
+    }
+  })
+
   test('pushes a template and a part as a child theme that renders them once activated, never activating it itself', async ({
     projectDir,
     request,

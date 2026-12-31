@@ -1161,7 +1161,7 @@ exports[`command metadata > diff.ts 1`] = `
       "type": "option",
     },
     "only": {
-      "description": "Only compare these resources (comma-separated or repeated): composer, cpt, taxonomy, meta, role, acf, route, hook, block, form, pattern, template, part, theme-style, app, page, menu, option, snippet",
+      "description": "Only compare these resources (comma-separated or repeated): composer, cpt, taxonomy, meta, role, acf, route, hook, block, form, pattern, template, part, css, theme-style, app, page, menu, option, snippet",
       "input": [],
       "multiple": true,
       "parse": "[fn]",
@@ -4561,7 +4561,7 @@ exports[`command metadata > theme/child/diff.ts 1`] = `
 {
   "aliases": [],
   "args": {},
-  "description": "Compare local templates and parts with WordPress, and list the child theme files changed on the server",
+  "description": "Compare local templates, parts and theme CSS with WordPress, and list the child theme files changed on the server",
   "examples": [
     "$ lps theme child diff",
     "$ lps theme child diff --env staging",

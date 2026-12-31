@@ -36,6 +36,7 @@ describe('theme child diff', () => {
     cmd.setup(dir)
     silenceLogs(cmd)
     const get = vi.fn().mockResolvedValue({
+      css: {},
       customized: ['parts/header'],
       parts: [{area: 'header', html: '<p/>', slug: 'header', title: 'Header'}],
       templates: [{html: '<p/>', slug: 'single'}],
@@ -45,7 +46,7 @@ describe('theme child diff', () => {
     const result = await cmd.run()
 
     expect(get).toHaveBeenCalledWith('loopress/v1/child-theme')
-    expect(Object.keys(result.resources)).toEqual(['template', 'part', 'child-theme-files'])
+    expect(Object.keys(result.resources)).toEqual(['template', 'part', 'css', 'child-theme-files'])
     expect(result.resources.template).toEqual({added: [], changed: [], removed: []})
     expect(result.resources.part?.changed.map((change) => change.id)).toEqual(['header'])
     expect(result.drift).toBe(true)

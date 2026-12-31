@@ -7,12 +7,15 @@ import type {MissingIntegration} from '../adapters/wordpress/capabilities.js'
 
 import {sendCloudReport} from '../adapters/cloud/cloud.js'
 import {hasExclusions, isExcluded, withoutExclusions} from '../adapters/files/exclude.js'
+import {formatPageProblems} from '../adapters/files/html-files.js'
 import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
 import {SITE_REQUEST_CONCURRENCY, WpClient} from '../adapters/wordpress/wp-client.js'
 import {configManager} from '../config/project-config.manager.js'
 import {localApiNamespace} from '../resources/api-namespace.js'
+import {bundleThemeCss} from '../resources/child-theme/css.js'
 import {CHILD_THEME_ENDPOINT, type ChildTheme} from '../resources/child-theme/format.js'
 import {compareOutsideFiles, noBaselineMessage, noOutsideCheckMessage, outsideChangeStates, withoutUnreadable} from '../resources/child-theme/outside-changes.js'
+import {cssHashState} from '../resources/child-theme/rollback.js'
 import {composerLocalState, composerRemoteState, normalizeComposerState} from '../resources/dependencies/composer-state.js'
 import {errorMessage} from '../utils/narrow.js'
 import {pluralize} from '../utils/pluralize.js'
@@ -30,6 +33,13 @@ async function readOutsideChanges(wp: WpClient, label: string): Promise<ChildThe
 
 async function remoteNamespaceState(wp: WpClient): Promise<ResourceState> {
   return new Map([['namespace', (await wp.get<{namespace: string}>('loopress/v1/api-namespace')).namespace]])
+}
+
+// The site only reports a hash of each stylesheet of the child theme.
+async function remoteCssState(wp: WpClient): Promise<ResourceState> {
+  const {css} = await wp.get<ChildTheme>(CHILD_THEME_ENDPOINT)
+  if (css === undefined) throw new Error('This version of the Loopress plugin does not report the theme CSS, update it.')
+  return new Map(Object.entries(css))
 }
 
 export type ResourceDiffJson = {
@@ -170,6 +180,24 @@ export abstract class DiffCommand extends LoopressCommand {
       resource: 'composer',
       right: againstWp ? async () => normalizeComposerState(await composerRemoteState(againstWp)) : async () => normalizeComposerState(await composerLocalState(localRoot)),
       title: 'Composer',
+    }
+  }
+
+  // The bundle a push would send, against what the child theme holds. Not a provider: its files
+  // live in two directories, `theme/css/` and `theme/blocks/`.
+  protected cssTarget(sides: DiffSides): DiffTarget {
+    const {againstWp} = sides
+    const local = async (): Promise<ResourceState> => {
+      const {css, problems} = await bundleThemeCss(resolveResourceDir('css', this.localConfig), resolveResourceDir('blockCss', this.localConfig))
+      if (problems.length > 0) throw new Error(formatPageProblems(problems))
+      return new Map([...cssHashState(css)].map(([id, hash]) => [id.slice('css/'.length), hash]))
+    }
+
+    return {
+      left: async () => remoteCssState(this.wp),
+      resource: 'css',
+      right: async () => (againstWp ? remoteCssState(againstWp) : local()),
+      title: 'Theme CSS',
     }
   }
 

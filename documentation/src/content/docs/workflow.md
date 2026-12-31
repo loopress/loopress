@@ -143,7 +143,7 @@ lps diff --only snippet --only acf
 lps diff --skip composer
 ```
 
-The child theme, plugins and themes are only compared on the site: `lps diff` reports what the site holds for them, not a comparison with your local files.
+`template`, `part` and `css` are compared with your files (CSS by stylesheet, not by line). Plugins and themes are only compared on the site.
 
 The messages are "The child theme is only compared on the site, see `lps diff --only template --only part`." and "Plugins are only compared on the site." (or "Themes"): they mean the resource has no local side to compare, not that something failed. A `[PATH]` argument limits the comparison to local files, so it cannot be combined with `--against`: `lps diff` then fails with "A [PATH] argument cannot be combined with --against: --against compares two environments, not local files." Drop the path, or filter with `--only`.
 
@@ -156,7 +156,7 @@ A resource your project does not use (no `composer.json`, no `menus/` directory,
 | `--skip <resources>` | Compare every resource except these. Comma-separated or repeated |
 | `--skip-unsupported` | Skip, instead of reporting it as failed with the reason (`Not supported by <site>: ...`), a resource the project uses but a site can't hold, see [below](#skipping-what-a-site-cant-hold) |
 
-Resource names: `snippet`, `form`, `acf`, `route`, `hook`, `page`, `template`, `part`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`, `theme-style`, `composer`, `app`.
+Resource names: `snippet`, `form`, `acf`, `route`, `hook`, `page`, `template`, `part`, `menu`, `cpt`, `taxonomy`, `meta`, `role`, `pattern`, `option`, `theme-style`, `composer`, `app`, `css`.
 
 The exit code makes it a CI drift gate: `0` when clean, `1` on drift, `2` when a resource could not be compared. A resource the project doesn't use (no `acf/`, `forms/` or `snippets/` directory, no Global Styles file) is reported as skipped, not as a failure, when the site lacks its plugin, runs a classic theme, or runs Loopress Light for a feature of Full. A project that uses only what Light holds exits `0` on it. Every feature also has its own `diff` subcommand (`lps snippet diff`, `lps acf diff`, ...) with the same `--against` flag and exit codes.
 

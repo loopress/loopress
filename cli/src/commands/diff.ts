@@ -12,8 +12,9 @@ import {getResourceStateProvider, RESOURCE_STATE_PROVIDERS, type ResourceStatePr
 import {globalStylesFiles} from '../resources/theme-style/format.js'
 
 // Everything `lps diff` can compare, in report order: the push order, RESOURCE_IDS. Composer isn't
-// a directory-backed provider (see resource-state.ts), it is named here explicitly.
-const COMPARABLE: ReadonlySet<string> = new Set([...RESOURCE_STATE_PROVIDERS.map((provider) => provider.resource), 'composer'])
+// a directory-backed provider (see resource-state.ts), nor is the theme CSS, bundled from two
+// directories: both are named here explicitly.
+const COMPARABLE: ReadonlySet<string> = new Set([...RESOURCE_STATE_PROVIDERS.map((provider) => provider.resource), 'composer', 'css'])
 const RESOURCES = RESOURCE_IDS.filter((id) => COMPARABLE.has(id))
 
 // Their site list holds only what Loopress put there.
@@ -22,7 +23,7 @@ const LOOPRESS_ONLY: ReadonlySet<string> = new Set(['app', 'block', 'cpt', 'hook
 const SHARED_WITH_SITE: ReadonlySet<string> = new Set(['acf', 'form', 'menu', 'snippet'])
 
 // `used`: known without the provider's directory.
-type Item = {composer: true} | {provider: ResourceStateProvider; target: DiffTarget; used?: boolean}
+type Item = {composer: true} | {css: true} | {provider: ResourceStateProvider; target: DiffTarget; used?: boolean}
 
 // What this machine never saw on the site is not reported as removed from the project.
 function onlyKept(target: DiffTarget, kept: (id: string) => boolean): DiffTarget {
@@ -65,6 +66,7 @@ export default class Diff extends DiffCommand {
     const targets: DiffTarget[] = await pMap(
       RESOURCES.filter((id) => selected.has(id)).flatMap((id): Item[] => {
         if (id === 'composer') return [{composer: true}]
+        if (id === 'css') return [{css: true}]
         const provider = getResourceStateProvider(id)
         const targets = [this.providerTarget(provider, sides)]
         // The namespace is the API module's own setting: it is skipped with it.
@@ -79,6 +81,7 @@ export default class Diff extends DiffCommand {
       }),
       async (item) => {
         if ('composer' in item) return this.composerSiteTarget(sides, skipUnsupported)
+        if ('css' in item) return this.cssSiteTarget(sides, skipUnsupported)
         const {provider, target} = item
         const lacking = await this.siteMissing((capabilities) => missingIntegration(provider.dirKind, capabilities), sides)
         let used = item.used ?? (await this.projectUses(provider))
@@ -113,6 +116,13 @@ export default class Diff extends DiffCommand {
     const lacking = await this.siteMissing((capabilities) => missingModule('dependencies', 'Composer files', capabilities), sides)
     const used = existsSync(resolve(process.cwd(), this.rootDir, 'composer.json'))
     return this.withSiteSkip(this.composerTarget(sides), lacking, used, {againstWp: Boolean(sides.againstWp), skipUnsupported})
+  }
+
+  // Compared as soon as the project has any child theme file: a push of the templates alone removes
+  // the CSS the site still has.
+  private async cssSiteTarget(sides: DiffSides, skipUnsupported: boolean): Promise<DiffTarget> {
+    const lacking = await this.siteMissing((capabilities) => missingIntegration('css', capabilities), sides)
+    return this.withSiteSkip(this.cssTarget(sides), lacking, projectHasChildThemeFiles(this.localConfig), {againstWp: Boolean(sides.againstWp), skipUnsupported})
   }
 
   // Tells apart a resource the project doesn't use from one it does, for the ones a site can lack:
