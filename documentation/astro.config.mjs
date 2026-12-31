@@ -100,7 +100,7 @@ export default defineConfig({
 					description:
 						"Loopress puts the configuration and code of a WordPress site (hooks, REST routes, ACF, options, menus, themes, plugins) in Git: pull, diff, push and roll back with the lps CLI, on the site you already have.",
 					details:
-						"Site: https://loopress.dev/. Sections of these docs: Start, Understand (concepts, safety, leaving Loopress), How-to (rollback, CI), Resources (one guide per resource: hooks, routes, acf, options, menus, themes, plugins, ...), Reference (CLI, loopress.json, WordPress plugin), Cookbook (recipes) and Blog. Every page is also served as Markdown: replace the trailing slash of its URL with .md, so https://docs.loopress.dev/hooks/ is at https://docs.loopress.dev/hooks.md.",
+						"Site: https://loopress.dev/. Sections of these docs: Start, Understand (concepts, safety, leaving Loopress), How-to (rollback, CI, connecting a site to the console, editor setup), Resources (one guide per resource: hooks, routes, acf, options, menus, themes, plugins, ...), Reference (CLI commands, loopress.json, MCP server, WordPress plugin, account, releases, glossary), Troubleshooting (error messages, performance and logs, debugging a slow or broken site, application passwords), Cookbook (recipes) and Blog. Every page is also served as Markdown: replace the trailing slash of its URL with .md, so https://docs.loopress.dev/hooks/ is at https://docs.loopress.dev/hooks.md.",
 					customSets: [
 						{
 							label: "Core concepts",
@@ -244,6 +244,8 @@ export default defineConfig({
 												{ label: "Plugin update PRs", slug: "ci/plugin-update-prs" },
 											],
 										},
+										{ label: "Connect a Site to the Console", slug: "wordpress-plugin/connect-console" },
+										{ label: "Editor Setup", slug: "editor-setup" },
 									],
 								},
 								{
@@ -294,32 +296,35 @@ export default defineConfig({
 								{
 									label: "Reference",
 									items: [
-										{ label: "CLI Commands", slug: "cli" },
-										{ label: "Global Commands", slug: "workflow" },
-										{ label: "Common Flags, Dry Runs and CI", slug: "cli/common-flags" },
+										{
+											label: "CLI",
+											items: [
+												{ label: "CLI Commands", slug: "cli" },
+												{ label: "Global Commands", slug: "workflow" },
+												{ label: "Common Flags, Dry Runs and CI", slug: "cli/common-flags" },
+												{ label: "lps init", slug: "cli/init" },
+												{ label: "lps status", slug: "cli/status" },
+												{ label: "lps doctor", slug: "cli/doctor" },
+												{ label: "lps smoke", slug: "cli/smoke" },
+												upcoming("lps logs", "cli/logs"),
+												upcoming("lps measure", "cli/measure"),
+												{ label: "lps eject", slug: "cli/eject" },
+											],
+										},
 										{ label: "loopress.json", slug: "loopress-json" },
-										{ label: "Error Messages", slug: "troubleshooting" },
-										{ label: "lps init", slug: "cli/init" },
-										{ label: "lps doctor", slug: "cli/doctor" },
 										{ label: "MCP Server", slug: "cli/mcp" },
-										{ label: "lps eject", slug: "cli/eject" },
 										{ label: "WordPress Plugin", slug: "wordpress-plugin" },
-										{ label: "Connect a site to the console", slug: "wordpress-plugin/connect-console" },
-										{ label: "Releases and compatibility", slug: "releases" },
 										{ label: "Loopress Account", slug: "account" },
-										{ label: "Editor Setup", slug: "editor-setup" },
+										{ label: "Releases and Compatibility", slug: "releases" },
 										{ label: "Glossary", slug: "glossary" },
 									],
 								},
 								{
 									label: "Troubleshooting",
 									items: [
-										{ label: "lps status", slug: "cli/status" },
-										{ label: "lps smoke", slug: "cli/smoke" },
+										{ label: "Error Messages", slug: "troubleshooting" },
 										upcoming("Performance and Logs", "performance-and-logs"),
-										upcoming("lps logs", "cli/logs"),
-										upcoming("lps measure", "cli/measure"),
-										upcoming("Debug a slow or broken site", "cli/performance"),
+										upcoming("Debug a Slow or Broken Site", "cli/performance"),
 										{ label: "Application Passwords", slug: "application-passwords" },
 									],
 								},
