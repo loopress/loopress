@@ -17,6 +17,7 @@ const RESOURCES = [
   'app',
   'template',
   'part',
+  'css',
   'page',
   'menu',
   'cpt',

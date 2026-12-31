@@ -173,7 +173,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 | `lps theme style rollback` | Restore the Global Styles from the snapshot saved before an earlier push. `--list`, `--to <id>`. |
 | `lps theme child push` | Write every template, part and the [theme CSS](#theme-css) to the Loopress child theme. Stops when files of the child theme changed on the server, unless `--overwrite`. Refuses with "Nothing to push" when the project has no template, part or CSS directory. |
 | `lps theme child list` | Show the child theme: active or not, its templates and parts, and those edited in the Site Editor. |
-| `lps theme child diff` | What differs between `theme/templates/` + `theme/parts/` and the child theme, Site Editor edits included, and the other files of the child theme changed on the server since the last push. Also part of [`lps diff`](/workflow/#lps-diff) (`--only template`, `--only part`). |
+| `lps theme child diff` | What differs between `theme/templates/` + `theme/parts/` + [CSS](#theme-css) and the child theme, Site Editor edits included, and the other files of the child theme changed on the server since the last push. Also part of [`lps diff`](/workflow/#lps-diff) (`--only template`, `part`, `css`). |
 | `lps theme child rollback` | Put back the child theme the last push replaced. |
 
 ### `lps theme activate`
