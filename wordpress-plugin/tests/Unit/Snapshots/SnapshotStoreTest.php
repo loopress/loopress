@@ -128,6 +128,18 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         $this->assertNull($this->store->missingSince('acf'));
     }
 
+    public function test_keeps_the_marker_of_a_resource_with_a_numeric_name(): void
+    {
+        $this->store->recordMissing('123');
+        $this->store->recordMissing('acf');
+
+        $this->assertNotNull($this->store->missingSince('123'));
+
+        $this->store->add('123', [], [], null, false);
+        $this->assertNull($this->store->missingSince('123'));
+        $this->assertNotNull($this->store->missingSince('acf'));
+    }
+
     public function test_a_row_taken_on_another_url_is_never_listed_read_or_cleared(): void
     {
         $this->store->add('acf', [], [], null, false);

@@ -133,7 +133,7 @@ class SnapshotStore
      */
     public function missingSince(string $kind): ?string
     {
-        $since = Narrow::map(Narrow::map(get_option(self::MISSING_OPTION, []))[home_url()] ?? [])[$kind] ?? null;
+        $since = $this->siteMissing(Narrow::map(get_option(self::MISSING_OPTION, [])))[$kind] ?? null;
 
         return is_string($since) ? $since : null;
     }
@@ -142,7 +142,7 @@ class SnapshotStore
     public function recordMissing(string $kind): void
     {
         $all = Narrow::map(get_option(self::MISSING_OPTION, []));
-        $all[home_url()] = [$kind => gmdate('Y-m-d H:i:s')] + Narrow::map($all[home_url()] ?? []);
+        $all[home_url()] = [$kind => gmdate('Y-m-d H:i:s')] + $this->siteMissing($all);
         // false also means "unchanged" (same second): only a different stored value is a failure.
         if (!update_option(self::MISSING_OPTION, $all, false) && get_option(self::MISSING_OPTION, []) !== $all) {
             throw new SnapshotStoreException('The missing snapshot could not be recorded'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
@@ -152,13 +152,24 @@ class SnapshotStore
     private function forgetMissing(?string $kind): void
     {
         $all  = Narrow::map(get_option(self::MISSING_OPTION, []));
-        $site = Narrow::map($all[home_url()] ?? []);
+        $site = $this->siteMissing($all);
         if ($site === [] || ($kind !== null && !isset($site[$kind]))) {
             return;
         }
 
         $all[home_url()] = $kind === null ? [] : array_diff_key($site, [$kind => true]);
         update_option(self::MISSING_OPTION, $all, false);
+    }
+
+    /**
+     * @param array<string, mixed> $all
+     * @return array<array-key, mixed> Not Narrow::map(): PHP turns a resource named "123" into an int key.
+     */
+    private function siteMissing(array $all): array
+    {
+        $site = $all[home_url()] ?? [];
+
+        return is_array($site) ? $site : [];
     }
 
     /** @return list<array{id: int, resource: string, createdAt: string}> Newest first, this site's URL only. */
