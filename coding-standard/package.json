@@ -6,6 +6,7 @@
     "composer.json",
     "phpstan.neon.dist",
     "phpstan.php",
+    "ruleset-security.xml",
     "ruleset.xml",
     "CHANGELOG.md",
     "LICENSE",

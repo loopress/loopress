@@ -39,21 +39,34 @@ function project(string $root, string $fixture): string
     return $dir;
 }
 
+$phpcs = 'php ' . escapeshellarg($root . '/vendor/bin/phpcs') . ' -s --standard=vendor/loopress/coding-standard/';
 $tools = array(
-    'phpstan' => 'php ' . escapeshellarg($root . '/vendor/bin/phpstan') . ' analyse --no-progress --memory-limit=1G',
-    'phpcs'   => 'php ' . escapeshellarg($root . '/vendor/bin/phpcs') . ' -s --standard=vendor/loopress/coding-standard/ruleset.xml --extensions=php',
+    'phpstan'        => 'php ' . escapeshellarg($root . '/vendor/bin/phpstan') . ' analyse --no-progress --memory-limit=1G',
+    'phpcs'          => $phpcs . 'ruleset.xml',
+    'phpcs-security' => $phpcs . 'ruleset-security.xml',
 );
 
-$reported = array('phpstan' => 'argument.type', 'phpcs' => 'WordPress.Security.EscapeOutput');
+// What each tool must report on each fixture project, nothing when it must pass.
+$fixtures = array(
+    'valid'   => array(),
+    'invalid' => array(
+        'phpstan'        => array('argument.type', 'property.nonObject'),
+        'phpcs'          => array('WordPress.Security.EscapeOutput'),
+        'phpcs-security' => array('WordPress.Security.EscapeOutput'),
+    ),
+    'untidy'  => array('phpcs' => array('Universal.Operators.StrictComparisons')),
+);
 
-foreach (array('valid' => 0, 'invalid' => 1) as $fixture => $expected) {
-    $dir = project($root, $fixture);
+foreach ($fixtures as $fixture => $reported) {
+    $dir     = project($root, $fixture);
+    $folders = array_filter(array('routes', 'hooks', 'snippets', 'blocks'), static fn (string $d): bool => is_dir($dir . '/' . $d));
     foreach ($tools as $name => $command) {
-        $folders = array_filter(array('routes', 'hooks', 'snippets', 'blocks'), static fn (string $d): bool => is_dir($dir . '/' . $d));
         // phpcs takes the folders as arguments, phpstan reads them from the preset.
-        [$code, $output] = run($dir, 'phpcs' === $name ? $command . ' ' . implode(' ', $folders) : $command);
-        // The invalid fixture must fail for its known error, not for a broken setup.
-        $ok = 0 === $expected ? 0 === $code : 0 !== $code && str_contains($output, $reported[ $name ]);
+        [$code, $output] = run($dir, 'phpstan' === $name ? $command : $command . ' ' . implode(' ', $folders));
+        // A fixture must fail for its known errors, not for a broken setup.
+        $expected = $reported[ $name ] ?? array();
+        $missing  = array_filter($expected, static fn (string $rule): bool => ! str_contains($output, $rule));
+        $ok       = array() === $expected ? 0 === $code : 0 !== $code && array() === $missing;
         echo ($ok ? 'ok   ' : 'FAIL ') . $fixture . ' ' . $name . "\n";
         if (! $ok) {
             $failures[] = $fixture . ' ' . $name;
