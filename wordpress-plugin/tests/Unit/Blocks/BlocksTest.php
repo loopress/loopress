@@ -111,6 +111,50 @@ class BlocksTest extends BrainMonkeyTestCase
         $this->assertSame($level, ob_get_level());
     }
 
+    /** @return array<string, array{string, list<array{id: string, import: string}>}> */
+    public static function viewScripts(): array
+    {
+        $interactivity = ['id' => '@wordpress/interactivity', 'import' => 'static'];
+
+        return [
+            'written by hand'   => ["import {\n  store,\n  getContext,\n} from '@wordpress/interactivity'\n", [$interactivity]],
+            'minified'          => ['/*! x */import{store as e}from"@wordpress/interactivity";import"@acme/x";e()', [$interactivity, ['id' => '@acme/x', 'import' => 'static']]],
+            'on demand'         => ["button.onclick = () => import('@wordpress/interactivity-router')", [['id' => '@wordpress/interactivity-router', 'import' => 'dynamic']]],
+            'both ways'         => ["import '@wordpress/interactivity'\nimport('@wordpress/interactivity')", [$interactivity]],
+            'files and URLs'    => ["import './a.js'\nimport x from '/wp-content/x.js'\nimport y from 'https://example.com/y.js'", []],
+            'in a comment'      => ["// import {store} from '@wordpress/interactivity'\n/*\n * import '@wordpress/a11y'\n */\nconsole.log('import')", []],
+            'no import'         => ["document.querySelector('p').textContent = 'from \"here\"'", []],
+        ];
+    }
+
+    /** @param list<array{id: string, import: string}> $expected */
+    #[\PHPUnit\Framework\Attributes\DataProvider('viewScripts')]
+    public function test_registerAll_declares_the_modules_view_js_imports(string $script, array $expected): void
+    {
+        $json = '{"name":"loopress/hero","version":"3","supports":{"interactivity":true},"viewScriptModule":"file:./view.js"}';
+        $this->directory->write('hero', ['block.json' => $json, 'render.php' => '', 'view.js' => $script]);
+
+        \WP_Block_Type_Registry::$registered = [];
+        Functions\when('update_option')->justReturn(true);
+        Functions\when('content_url')->alias(static fn(string $path): string => 'https://site.test/wp-content/' . $path);
+        Functions\when('generate_block_asset_handle')->justReturn('loopress-hero-view-script-module');
+
+        $calls = [];
+        Functions\when('wp_register_script_module')->alias(static function (mixed ...$arguments) use (&$calls): void {
+            $calls[] = $arguments;
+        });
+        // WordPress keeps the first registration of an ID: ours has to come before its own.
+        Functions\when('register_block_type')->alias(static function () use (&$calls): bool {
+            $calls[] = 'WordPress';
+            return true;
+        });
+
+        (new BlockLoader($this->directory))->registerAll();
+
+        $ours = ['loopress-hero-view-script-module', 'https://site.test/wp-content/loopress/blocks/hero/view.js', $expected, '3', ['in_footer' => true, 'fetchpriority' => 'low']];
+        $this->assertSame($expected === [] ? ['WordPress'] : [$ours, 'WordPress'], $calls);
+    }
+
     public function test_filterMetadata_only_touches_loopress_blocks(): void
     {
         Functions\when('wp_normalize_path')->returnArg();

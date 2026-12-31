@@ -86,3 +86,27 @@ test('block rm needs --yes, takes the block off the site, and rollback puts it b
   expect(rollback.exitCode, output(rollback)).toBe(0)
   expect(await rendered(request, wp, slug)).toContain('kept')
 })
+
+// Read from a real page in a browser: only there does the import have to resolve. No theme loads
+// @wordpress/a11y by itself, which would hide a missing declaration.
+test("a block's view.js can import a WordPress script module", async ({page, projectDir, requestUtils, runCli, wp}) => {
+  const slug = uniqueSlug('e2e-block-')
+  declared = slug
+  writeBlock(projectDir, slug, `<p class="${slug}">before</p>\n`)
+  const dir = join(projectDir, 'blocks', slug)
+  writeFileSync(join(dir, 'block.json'), JSON.stringify({apiVersion: 3, name: `loopress/${slug}`, title: 'E2E block', viewScriptModule: 'file:./view.js'}))
+  writeFileSync(join(dir, 'view.js'), `import {speak} from '@wordpress/a11y'\ndocument.querySelector('.${slug}').textContent = typeof speak\n`)
+  mkdirSync(join(projectDir, 'pages'), {recursive: true})
+  writeFileSync(join(projectDir, 'pages', `${slug}.html`), `<!--\ntitle: E2E ${slug}\nstatus: publish\n-->\n<!-- wp:loopress/${slug} /-->\n`)
+
+  const blocks = await runCli(['block', 'push'])
+  expect(blocks.exitCode, output(blocks)).toBe(0)
+  const pages = await runCli(['page', 'push'])
+  expect(pages.exitCode, output(pages)).toBe(0)
+
+  const [created] = await requestUtils.rest<Array<{id: number}>>({params: {slug}, path: '/wp/v2/pages'})
+  await page.goto(`${wp.url}/?page_id=${created.id}`)
+  await expect(page.locator(`.${slug}`)).toHaveText('function')
+
+  await requestUtils.rest({method: 'DELETE', params: {force: true}, path: `/wp/v2/pages/${created.id}`})
+})

@@ -106,7 +106,23 @@ A helper shared by several blocks belongs in a [hook](/hooks/) file: hooks load 
 
 ### style.css and view.js
 
-Plain files, served as they are. Loopress doesn't build anything: a block that needs a bundler builds before `lps block push`. `view.js` is loaded as an ES module on the pages where the block renders. It can't import WordPress script modules such as `@wordpress/interactivity`: a block folder has no `view.asset.php` to declare them.
+Plain files, served as they are. Loopress doesn't build anything: a block that needs a bundler builds before `lps block push`. `view.js` is loaded as an ES module on the pages where the block renders.
+
+It can import WordPress's own script modules, `@wordpress/interactivity` first of all, or one that a plugin registers. Loopress reads the imports of `view.js` and declares them, there is no `view.asset.php` to write:
+
+```js
+import {store, getContext} from '@wordpress/interactivity'
+
+store('loopress/quote', {
+  actions: {
+    change(event) {
+      getContext().surface = Number(event.target.value)
+    },
+  },
+})
+```
+
+For the [Interactivity API](https://developer.wordpress.org/block-editor/reference-guides/interactivity-api/), also set `"supports": {"interactivity": true}` in `block.json`, so WordPress fills in the `data-wp-*` attributes of `render.php` on the server. A module that nothing registers on the site stops `view.js` from loading. This needs WordPress 6.5 or later.
 
 ## Behavior
 
