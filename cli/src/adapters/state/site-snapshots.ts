@@ -134,6 +134,22 @@ export async function readSnapshotWithSite(
   }
 }
 
+// Every finished snapshot there is: the site's, which has every machine's pushes, then this
+// machine's (a plugin without the routes). Newest first within each, read as they are asked for.
+export async function* eachSnapshot(context: SiteContext, rootDir: string, resource: string, environment: string): AsyncGenerator<Snapshot> {
+  for (const {id} of (await listSiteSnapshots(context, resource)) ?? []) {
+    // eslint-disable-next-line no-await-in-loop -- one at a time, the caller stops as soon as it can
+    const snapshot = await readSiteSnapshot(context, resource, id).catch(() => null)
+    if (snapshot) yield snapshot
+  }
+
+  for (const {id, unfinished} of await listSnapshots(rootDir, resource, environment)) {
+    // eslint-disable-next-line no-await-in-loop -- as above
+    const snapshot = unfinished ? null : await readSnapshot(rootDir, resource, environment, id).catch(() => null)
+    if (snapshot) yield snapshot
+  }
+}
+
 // `--clear`: the site's snapshots of this resource (the plugin only touches rows of its own URL).
 export async function clearSiteSnapshots(context: SiteContext, resource: string): Promise<number | undefined> {
   try {

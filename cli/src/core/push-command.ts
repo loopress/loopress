@@ -14,7 +14,7 @@ import {hasExclusions, heldBackPaths, withoutExclusions} from '../adapters/files
 import {findExecutable} from '../adapters/files/executable.js'
 import {isInteractive} from '../adapters/prompts/interactive.js'
 import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
-import {readSnapshotWithSite, sendSiteSnapshot} from '../adapters/state/site-snapshots.js'
+import {eachSnapshot, readSnapshotWithSite, sendSiteSnapshot} from '../adapters/state/site-snapshots.js'
 import {deleteSnapshot, listSnapshots, recordToState, type Snapshot, stateToRecord, type Unfinished, writeSnapshot} from '../adapters/state/snapshot-store.js'
 import {environmentUrlWarnings, type ScannedItem} from '../adapters/wordpress/environment-urls.js'
 import {isNotFoundError} from '../adapters/wordpress/wp-client.js'
@@ -1003,7 +1003,8 @@ export abstract class PushCommand extends LoopressCommand {
     }
 
     const {since} = baseline
-    const expected = provider.matchBaseline?.(baseline.expected, remote) ?? baseline.expected
+    const completed = provider.readsTrackedOnly ? await completeBaseline(baseline.expected, eachSnapshot(this.siteSnapshots, rootDir, provider.resource, this.siteConfig.name), {lastSeen, remote}) : baseline.expected
+    const expected = provider.matchBaseline?.(completed, remote) ?? completed
 
     let local: ResourceState
     // Unreadable files are skipped with a warning, so a failure here is the site's (ACF's
@@ -1108,6 +1109,42 @@ function newestBaseline(lastSeen: Awaited<ReturnType<typeof readLastSeen>>, snap
   if (isUnfinished(snapshot)) return cutPushBaseline(lastSeen, snapshot, remote, readsTrackedOnly)
 
   return {expected: recordToState(snapshot.afterState), since: `since the last push (${snapshot.createdAt})`}
+}
+
+// A push that only reads what it tracks leaves a snapshot (a rollback: what it restores), and a
+// record from a fresh checkout, without the other items: that is no reason to take their value for
+// an outside edit. Each is completed with the newest observation of it, an older snapshot or what
+// this machine saw since. Only items the site holds: one deleted on purpose is not "deleted".
+async function completeBaseline(known: ResourceState, snapshots: AsyncIterable<Snapshot>, {lastSeen, remote}: {lastSeen: Awaited<ReturnType<typeof readLastSeen>>; remote: ResourceState}): Promise<ResourceState> {
+  const missing = new Set(remote.keys())
+  for (const id of known.keys()) missing.delete(id)
+  if (missing.size === 0) return known
+
+  const state = new Map(known)
+  const recorded = lastSeen?.state ?? new Map<string, unknown>()
+  for await (const snapshot of snapshots) {
+    const seenSince = lastSeen !== undefined && timeOf(lastSeen.updatedAt) >= timeOf(snapshot.createdAt)
+    takeMissing(state, missing, recordToState(snapshot.afterState), seenSince ? recorded : undefined)
+    if (missing.size === 0) return state
+  }
+
+  // What was recorded and no snapshot holds.
+  takeMissing(state, missing, recorded)
+  return state
+}
+
+// Moves into `state` the `missing` items `held` has, as `newer` knows them when it does.
+function takeMissing(state: ResourceState, missing: Set<string>, held: ResourceState, newer?: ResourceState): void {
+  for (const id of missing) {
+    if (!held.has(id)) continue
+    state.set(id, newer?.has(id) ? newer.get(id) : held.get(id))
+    missing.delete(id)
+  }
+}
+
+// The site dates its snapshots `Y-m-d H:i:s` in UTC, this machine in ISO 8601.
+function timeOf(date: string): number {
+  return Date.parse(`${date.replace(' ', 'T').replace('Z', '')}Z`)
 }
 
 function newApply(changes?: PushChange[]): ActiveApply {

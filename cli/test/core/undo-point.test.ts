@@ -352,6 +352,124 @@ describe('the undo point of a push', () => {
     expect(seen?.keys).toEqual(new Set(['a', 'b']))
   })
 
+  describe('of a resource that only reads what it tracks, without some of its items', () => {
+    type Saved = {after: State; createdAt: string}
+    const tracked = {readsTrackedOnly: true} as const
+
+    const seen = async (entries: State) => writeLastSeen(rootDir, 'snippet', 'staging', {keys: Object.keys(entries), state: new Map(Object.entries(entries))})
+
+    const save = async (after: State) => {
+      await writeSnapshot({afterState: new Map(Object.entries(after)), beforeState: new Map(), environment: 'staging', resource: 'snippet', rootDir})
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+    }
+
+    async function next(local: State, onSite: Saved[] = []): Promise<string[]> {
+      const reads: string[] = []
+      const cmd = make()
+      const get = async (route: string) => {
+        reads.push(route)
+        const id = /snapshots\/(\d+)$/u.exec(route)?.[1]
+        if (id === undefined) return {snapshots: onSite.map(({createdAt}, index) => ({createdAt, id: index}))}
+        const {after, createdAt} = onSite.at(Number(id)) ?? {after: {}, createdAt: ''}
+        return {after, before: {}, createdAt, id: Number(id), resource: 'snippet'}
+      }
+
+      Object.assign(cmd, {wpClient: {get, post}})
+      await cmd.captureBeforePushState(provider(local, tracked), rootDir, () => true)
+      return reads
+    }
+
+    it('takes them from the older snapshots of the site, newest first', async () => {
+      site = {a: 1, b: 2, c: 3}
+      const history = [
+        {after: {a: 1}, createdAt: '2026-01-03 00:00:00'},
+        {after: {b: 2}, createdAt: '2026-01-02 00:00:00'},
+        {after: {b: 1, c: 3}, createdAt: '2026-01-01 00:00:00'},
+      ]
+
+      await expect(next({a: 4, b: 4, c: 4}, history)).resolves.toBeDefined()
+      site.b = 1
+      await expect(next({a: 4, b: 4, c: 4}, history)).rejects.toThrow('this push would overwrite: b.')
+    })
+
+    it('reads no further than the snapshot that holds the last missing item', async () => {
+      site = {a: 1, b: 1}
+      const history = [
+        {after: {a: 1}, createdAt: '2026-01-03 00:00:00'},
+        {after: {b: 1}, createdAt: '2026-01-02 00:00:00'},
+        {after: {b: 1}, createdAt: '2026-01-01 00:00:00'},
+      ]
+      // The latest is read once for the baseline, then once more while completing it.
+      const reads = await next({a: 4, b: 4}, history)
+      expect(reads.filter((route) => route.endsWith('/2'))).toEqual([])
+
+      // Nothing is missing: the latest is the only one read.
+      const complete = await next({a: 4, b: 4}, [{after: {a: 1, b: 1}, createdAt: '2026-01-03 00:00:00'}])
+      expect(complete.filter((route) => route.endsWith('/0'))).toHaveLength(1)
+    })
+
+    it('takes what was recorded in the very second of an older site snapshot', async () => {
+      vi.useFakeTimers({now: new Date('2026-01-02T10:00:00.000Z'), toFake: ['Date']})
+      try {
+        await seen({b: 1})
+        const history = [
+          {after: {a: 1}, createdAt: '2026-01-05 00:00:00'},
+          {after: {b: 0}, createdAt: '2026-01-02 10:00:00'},
+        ]
+
+        await expect(next({a: 4, b: 4}, history)).resolves.toBeDefined()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('takes them from the snapshots of this machine when the site has none', async () => {
+      await save({a: 1, b: 1, c: 1})
+      await save({a: 1})
+
+      await expect(next({a: 4, b: 4, c: 4})).resolves.toBeDefined()
+      site.c = 2
+      await expect(next({a: 4, b: 4, c: 4})).rejects.toThrow('this push would overwrite: c.')
+    })
+
+    it('prefers what this machine saw after the older snapshot', async () => {
+      await save({a: 1, b: 0, c: 1})
+      await seen({b: 1})
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+      await save({a: 1})
+
+      await expect(next({a: 4, b: 4, c: 4})).resolves.toBeDefined()
+    })
+
+    it('prefers a site snapshot newer than what this machine saw, its date read as UTC', async () => {
+      await seen({b: 0})
+      // Two days on, so the latest one is the baseline.
+      const later = new Date(Date.now() + 172_800_000).toISOString().slice(0, 19).replace('T', ' ')
+
+      await expect(next({a: 4, b: 4}, [{after: {a: 1}, createdAt: later}, {after: {b: 1}, createdAt: later}])).resolves.toBeDefined()
+    })
+
+    it('takes what this machine saw when no snapshot holds the item', async () => {
+      await seen({b: 1})
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5)
+      })
+      await save({a: 1})
+
+      await expect(next({a: 4, b: 4})).resolves.toBeDefined()
+    })
+
+    it('still refuses an item nothing ever recorded', async () => {
+      await save({a: 1})
+
+      await expect(next({a: 4, b: 4})).rejects.toThrow('this push would overwrite: b.')
+    })
+  })
+
   describe('older or narrower than the last-seen record', () => {
     const unfinished = async () =>
       writeSnapshot({

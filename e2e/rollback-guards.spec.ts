@@ -1,4 +1,4 @@
-import {mkdirSync, writeFileSync} from 'node:fs'
+import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
 import {expect, output, test} from './helpers/environment.js'
@@ -103,3 +103,35 @@ test('an item the rolled-back push created is reported, not deleted', async ({pr
   expect(await remoteValue(request, wp, first)).toBe('v1')
   expect(await remoteValue(request, wp, added)).toBe('new in the second push')
 })
+
+// A rollback pushes only the options it restores: what it records must not make the next push take
+// every other tracked option for an outside edit, from this machine or from a fresh checkout (CI).
+for (const from of ['the same machine', 'a fresh checkout']) {
+  test(`after a rollback, a push of another option from ${from} goes through`, async ({projectDir, request, runCli, wp}) => {
+    const rolledBack = uniqueName()
+    const other = uniqueName()
+    created.push(rolledBack, other)
+    writeOption(projectDir, rolledBack, 'v1')
+    writeOption(projectDir, other, 'v1')
+    expect((await runCli(['option', 'push'])).exitCode).toBe(0)
+    writeOption(projectDir, rolledBack, 'v2')
+    expect((await runCli(['option', 'push'])).exitCode).toBe(0)
+    const rollback = await runCli(['option', 'rollback'])
+    expect(rollback.exitCode, output(rollback)).toBe(0)
+    writeOption(projectDir, rolledBack, 'v1')
+
+    if (from === 'a fresh checkout') rmSync(join(projectDir, '.loopress'), {force: true, recursive: true})
+    writeOption(projectDir, other, 'v2')
+    const push = await runCli(['option', 'push'])
+    expect(push.exitCode, output(push)).toBe(0)
+    expect(await remoteValue(request, wp, other)).toBe('v2')
+
+    // An edit made in wp-admin is still refused.
+    if (from === 'a fresh checkout') rmSync(join(projectDir, '.loopress'), {force: true, recursive: true})
+    await restPut(request, wp, `loopress/v1/options/${other}`, {value: 'edited in wp-admin'})
+    writeOption(projectDir, other, 'v3')
+    const refused = await runCli(['option', 'push'])
+    expect(refused.exitCode, output(refused)).not.toBe(0)
+    expect(output(refused)).toContain('outside Loopress')
+  })
+}
