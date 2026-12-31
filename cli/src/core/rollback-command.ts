@@ -388,7 +388,7 @@ export function resourceRollbackCommand(
     // The snapshot to restore: `to`, else the latest one. When that is a rollback cut halfway
     // (`resumed`), the snapshot it was restoring.
     private async readTarget(rootDir: string, to: string | undefined): Promise<{resumed?: SavedSnapshot; snapshot: SavedSnapshot}> {
-      const read = async (id: string | undefined) => readSnapshotWithSite(this.siteSnapshots, rootDir, resource, this.siteConfig.name, id)
+      const read = async (id: string | undefined) => readSnapshotWithSite(this.siteSnapshots, rootDir, resource, this.siteConfig.name, id, {ofLastPush: true})
       try {
         const snapshot = await read(to)
         const target = to === undefined ? snapshot.unfinished?.rollbackOf : undefined

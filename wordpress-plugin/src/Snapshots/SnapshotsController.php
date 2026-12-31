@@ -76,8 +76,11 @@ final readonly class SnapshotsController
     public function list(WP_REST_Request $request): WP_REST_Response
     {
         $resource = $request->get_param('resource');
+        if (!is_string($resource)) {
+            return new WP_REST_Response(['snapshots' => $this->store->list(null)], 200);
+        }
 
-        return new WP_REST_Response(['snapshots' => $this->store->list(is_string($resource) ? $resource : null)], 200);
+        return new WP_REST_Response(['snapshots' => $this->store->list($resource), 'missingSince' => $this->store->missingSince($resource)], 200);
     }
 
     public function show(WP_REST_Request $request): WP_REST_Response

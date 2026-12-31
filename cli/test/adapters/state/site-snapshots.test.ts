@@ -132,6 +132,24 @@ describe('site-snapshots', () => {
     expect(await listSnapshotsWithSite(old, rootDir, 'option', 'production')).toEqual([])
   })
 
+  it.each([
+    ['set', {missingSince: '2026-12-31 10:00:00'}, true],
+    ['null', {missingSince: null}, false],
+    ['absent (older plugin)', {}, false],
+  ])('when missingSince is %s', async (_, extra, missing) => {
+    const get = vi.fn(async (path: string) => (path.endsWith('/7') ? ROW : {snapshots: [{createdAt: ROW.createdAt, id: 7}], ...extra}))
+    const ctx = context({get})
+
+    const latest = readSnapshotWithSite(ctx, rootDir, 'option', 'production', undefined, {ofLastPush: true})
+    const outcome = await latest.then((snapshot) => snapshot.id).catch((error: unknown) => String(error))
+    expect(outcome).toContain(missing ? 'left no snapshot' : '7')
+    // A snapshot picked by id is restored either way.
+    await expect(readSnapshotWithSite(ctx, rootDir, 'option', 'production', '7', {ofLastPush: true})).resolves.toMatchObject({id: '7'})
+
+    expect(await listSnapshotsWithSite(ctx, rootDir, 'option', 'production')).toHaveLength(1)
+    expect(ctx.warnings).toHaveBeenCalledTimes(missing ? 1 : 0)
+  })
+
   it('clears the site snapshots of one resource', async () => {
     const del = vi.fn().mockResolvedValue({deleted: 3})
 

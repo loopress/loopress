@@ -103,6 +103,15 @@ class SnapshotsControllerTest extends BrainMonkeyTestCase
         $this->assertSame(['deleted' => 3], $this->controller->clear(RestRequest::with([]))->data);
     }
 
+    public function test_says_since_when_the_last_push_of_a_resource_has_no_snapshot(): void
+    {
+        $this->store->method('list')->willReturn([]);
+        $this->store->method('missingSince')->with('acf')->willReturn('2026-12-31 10:00:00');
+
+        $this->assertSame(['snapshots' => [], 'missingSince' => '2026-12-31 10:00:00'], $this->controller->list(RestRequest::with(['resource' => 'acf']))->data);
+        $this->assertSame(['snapshots' => []], $this->controller->list(RestRequest::with([]))->data);
+    }
+
     public function test_clears_only_the_resource_asked_for(): void
     {
         $this->store->expects($this->once())->method('clear')->with('acf')->willReturn(1);

@@ -15,6 +15,8 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
     private FakeSnapshotsWpdb $wpdb;
     private SnapshotStore $store;
     private string $home = 'https://site.test';
+    /** @var array<string, mixed> */
+    private array $options = [];
 
     protected function setUp(): void
     {
@@ -23,7 +25,13 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         $GLOBALS['wpdb'] = $this->wpdb;
         $this->store     = new SnapshotStore();
 
-        Functions\when('get_option')->justReturn(SnapshotStore::DB_VERSION);
+        $this->options = ['loopress_snapshots_db_version' => SnapshotStore::DB_VERSION];
+        Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
+        Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
+            $this->options[$name] = $value;
+
+            return true;
+        });
         Functions\when('home_url')->alias(fn(): string => $this->home);
         Functions\when('wp_json_encode')->alias(static fn(mixed $value): string|false => json_encode($value));
     }
@@ -95,6 +103,28 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         $this->expectException(SnapshotTooLargeException::class);
 
         $this->store->add('option:push', ['big' => str_repeat('x', SnapshotStore::MAX_BYTES)], [], null, false);
+    }
+
+    public function test_remembers_a_push_too_large_to_store_until_the_next_one_is_stored(): void
+    {
+        $this->store->add('acf', ['n' => 1], [], null, false);
+        $this->assertNull($this->store->missingSince('acf'));
+
+        try {
+            $this->store->add('acf', ['big' => str_repeat('x', SnapshotStore::MAX_BYTES)], [], null, false);
+            $this->fail('A snapshot over the cap was stored');
+        } catch (SnapshotTooLargeException) {
+            $this->assertCount(1, $this->store->list('acf'));
+        }
+        $this->assertNotNull($this->store->missingSince('acf'));
+        $this->assertNull($this->store->missingSince('menu'));
+
+        $this->home = 'https://clone.test';
+        $this->assertNull($this->store->missingSince('acf'));
+        $this->home = 'https://site.test';
+
+        $this->store->add('acf', ['n' => 2], [], null, false);
+        $this->assertNull($this->store->missingSince('acf'));
     }
 
     public function test_a_row_taken_on_another_url_is_never_listed_read_or_cleared(): void
@@ -175,7 +205,8 @@ class SnapshotStoreTest extends BrainMonkeyTestCase
         foreach ($calls as $i => $call) {
             $asked->exchangeArray([]);
             $call();
-            $this->assertSame([SnapshotStore::DB_VERSION_OPTION], $asked->getArrayCopy(), "call {$i}");
+            $this->assertSame(SnapshotStore::DB_VERSION_OPTION, $asked->getArrayCopy()[0] ?? null, "call {$i}");
+            $this->assertCount(1, array_keys($asked->getArrayCopy(), SnapshotStore::DB_VERSION_OPTION, true), "call {$i}");
         }
     }
 }

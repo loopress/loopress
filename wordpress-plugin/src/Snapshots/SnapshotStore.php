@@ -29,6 +29,8 @@ class SnapshotStore
 
     public const int MAX_BYTES = 1048576;
 
+    private const string MISSING_OPTION = 'loopress_snapshots_missing';
+
     public static function table(): string
     {
         /** @var \wpdb $wpdb */
@@ -95,6 +97,7 @@ class SnapshotStore
 
         $size = strlen($encoded['before']) + strlen($encoded['after']) + strlen($encoded['payload'] ?? '');
         if ($size > self::MAX_BYTES) {
+            $this->recordMissing($kind);
             throw new SnapshotTooLargeException($size); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- an integer, JSON for the CLI, never HTML
         }
 
@@ -119,8 +122,39 @@ class SnapshotStore
         $id = (int) $wpdb->insert_id;
 
         $this->prune($kind);
+        $this->forgetMissing($kind);
 
         return ['id' => $id, 'resource' => $kind, 'createdAt' => $createdAt];
+    }
+
+    /**
+     * When the last push of this resource left no snapshot because it was over MAX_BYTES, null once
+     * a later one is stored. Without it, an older snapshot would pass for the last push's.
+     */
+    public function missingSince(string $kind): ?string
+    {
+        $since = Narrow::map(Narrow::map(get_option(self::MISSING_OPTION, []))[home_url()] ?? [])[$kind] ?? null;
+
+        return is_string($since) ? $since : null;
+    }
+
+    private function recordMissing(string $kind): void
+    {
+        $all = Narrow::map(get_option(self::MISSING_OPTION, []));
+        $all[home_url()] = [$kind => gmdate('Y-m-d H:i:s')] + Narrow::map($all[home_url()] ?? []);
+        update_option(self::MISSING_OPTION, $all, false);
+    }
+
+    private function forgetMissing(?string $kind): void
+    {
+        $all  = Narrow::map(get_option(self::MISSING_OPTION, []));
+        $site = Narrow::map($all[home_url()] ?? []);
+        if ($site === [] || ($kind !== null && !isset($site[$kind]))) {
+            return;
+        }
+
+        $all[home_url()] = $kind === null ? [] : array_diff_key($site, [$kind => true]);
+        update_option(self::MISSING_OPTION, $all, false);
     }
 
     /** @return list<array{id: int, resource: string, createdAt: string}> Newest first, this site's URL only. */
@@ -191,6 +225,8 @@ class SnapshotStore
         if ($deleted === false) {
             throw new SnapshotStoreException('The snapshots could not be deleted'); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- constant text, JSON for the CLI
         }
+
+        $this->forgetMissing($kind);
 
         return Narrow::int($deleted);
     }

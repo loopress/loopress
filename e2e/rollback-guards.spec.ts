@@ -1,7 +1,7 @@
-import {mkdirSync, writeFileSync} from 'node:fs'
+import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-import {expect, output, test} from './helpers/environment.js'
+import {expect, output, test, unwrap} from './helpers/environment.js'
 import {restDelete, restGet, restPut, uniqueSlug} from './helpers/rest.js'
 
 // The guards shared by every `<resource> rollback` (rollback-command.ts), driven through options
@@ -102,4 +102,34 @@ test('an item the rolled-back push created is reported, not deleted', async ({pr
   expect(output(rollback)).toContain(added)
   expect(await remoteValue(request, wp, first)).toBe('v1')
   expect(await remoteValue(request, wp, added)).toBe('new in the second push')
+})
+
+// A snapshot over 1 MB is refused by the site: the latest one stored is then of an earlier push, and
+// restoring it from CI or another clone would undo more than the last push.
+test('from a fresh checkout, a push whose snapshot was too large is not rolled back to an older one', async ({projectDir, request, runCli, wp}) => {
+  const name = uniqueName()
+  created.push(name)
+  const push = async (letter: string, length: number) => {
+    writeOption(projectDir, name, letter.repeat(length))
+    const result = await runCli(['option', 'push', '--overwrite'])
+    expect(result.exitCode, output(result)).toBe(0)
+    return result
+  }
+
+  await push('a', 5)
+  await push('b', 600_000)
+  expect(output(await push('c', 600_000))).toContain('413')
+  rmSync(join(projectDir, '.loopress'), {force: true, recursive: true})
+
+  const rollback = await runCli(['option', 'rollback', '--yes', '--overwrite'])
+  expect(rollback.exitCode, output(rollback)).not.toBe(0)
+  expect(unwrap(output(rollback))).toContain('left no snapshot')
+  expect(String(await remoteValue(request, wp, name)).slice(0, 5)).toBe('ccccc')
+
+  // The next snapshot that fits is the last push's again.
+  await push('d', 5)
+  rmSync(join(projectDir, '.loopress'), {force: true, recursive: true})
+  const again = await runCli(['option', 'rollback', '--yes'])
+  expect(again.exitCode, output(again)).toBe(0)
+  expect(String(await remoteValue(request, wp, name)).slice(0, 5)).toBe('ccccc')
 })
