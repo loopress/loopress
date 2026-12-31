@@ -66,6 +66,18 @@ describe('validateLocal', () => {
     expect(result.warnings).toEqual([{file: join(dir, 'hooks/notice.php'), message: expect.stringContaining('nothing in the file will run')}])
   })
 
+  it('warns about a filter that returns nothing and a route open to nobody but administrators, without failing', async () => {
+    write('hooks/title.php', "<?php\ndeclare(strict_types=1);\nuse Loopress\\Hooks\\Attribute\\Filter;\nfinal class Title {\n    #[Filter('the_title')]\n    public function run(string $title): void { echo $title; }\n}\n")
+    write('routes/stock.php', '<?php\ndeclare(strict_types=1);\nfinal class Stock {\n    public function get(): array { return []; }\n}\n')
+
+    const result = await validateLocal(dir)
+
+    expect(result.valid).toBe(true)
+    expect(result.warnings).toHaveLength(2)
+    expect(result.warnings).toContainEqual({file: join(dir, 'hooks/title.php'), message: expect.stringContaining('returns nothing')})
+    expect(result.warnings).toContainEqual({file: join(dir, 'routes/stock.php'), message: expect.stringContaining('only administrators can')})
+  })
+
   it('reports a malformed environments entry as a problem', async () => {
     write('loopress.json', JSON.stringify({environments: {production: {exclude: 'cpt/games.json'}}}))
 

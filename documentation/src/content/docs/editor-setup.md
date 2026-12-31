@@ -108,7 +108,7 @@ Until the package is on Packagist, `lps composer push` to a `local` site cannot 
 
 It is a ready-made PHPStan and PHPCS setup for the PHP of a Loopress project: route files (`routes/`), hook files (`hooks/`), snippets (`snippets/`) and block templates (`blocks/<slug>/render.php`).
 
-- **PHPStan**, at level 6, reports mistakes such as a misspelled WordPress function or a wrong argument type, with no WordPress install. It includes the WordPress stubs, the `phpstan-wordpress` extension and the Loopress attribute classes, and knows that `$attributes`, `$content` and `$block` exist in `render.php`.
+- **PHPStan**, at level 8, reports mistakes such as a misspelled WordPress function, a wrong argument type or a post used without checking it exists, with no WordPress install. It includes the WordPress stubs, the `phpstan-wordpress` extension and the Loopress attribute classes, and knows that `$attributes`, `$content` and `$block` exist in `render.php`.
 - **PHPCS** applies the `WordPress-Extra` rules on security, escaping, nonces, deprecated functions and correctness. The formatting and naming rules that clash with how Loopress files are written (spaces, short arrays, filenames, unprefixed globals, camelCase) are turned off.
 
 At the release, you will install it with:
@@ -124,7 +124,7 @@ includes:
     - vendor/loopress/coding-standard/phpstan.neon.dist
 ```
 
-To use a higher level, or if you renamed a folder in `loopress.json`, set `parameters.level` or `parameters.paths` below the `includes:` line.
+To use another level, or if you renamed a folder in `loopress.json`, set `parameters.level` or `parameters.paths` below the `includes:` line.
 
 The preset only expects `$attributes`, `$content` and `$block` in `blocks/*/render.php`. If you renamed `blockDir`, to `widgets` for example, add the folder to `parameters.paths` and tell PHPStan about these variables too:
 
@@ -143,10 +143,12 @@ Run both tools:
 
 ```bash
 vendor/bin/phpstan analyse
-vendor/bin/phpcs --standard=vendor/loopress/coding-standard/ruleset.xml --extensions=php $(ls -d routes hooks snippets blocks 2>/dev/null)
+vendor/bin/phpcs --standard=vendor/loopress/coding-standard/ruleset.xml $(ls -d routes hooks snippets blocks 2>/dev/null)
 ```
 
-If you renamed a folder in `loopress.json`, replace its name in this command too: `parameters.paths` only applies to PHPStan. The `ls` keeps only the folders your project has, and `--extensions=php` leaves a block's JavaScript and CSS alone.
+If you renamed a folder in `loopress.json`, replace its name in this command too: `parameters.paths` only applies to PHPStan. The `ls` keeps only the folders your project has. Only PHP files are read, a block's JavaScript and CSS are left alone.
+
+For the security checks alone (escaping, nonces, SQL, capabilities), with no remark on layout, use `ruleset-security.xml` instead of `ruleset.xml`.
 
 As a `require-dev` package, it also lands on a `local` site when you push, never on another environment. Do not add `dealerdirect/phpcodesniffer-composer-installer` or `phpstan/extension-installer`: they are Composer plugins, and a push to a local site refuses them.
 
@@ -158,5 +160,14 @@ The `php-stubs` organization publishes stubs for major plugins too, useful when 
 |---------|--------|
 | [`php-stubs/acf-pro-stubs`](https://github.com/php-stubs/acf-pro-stubs) | ACF functions like `get_field()` |
 | [`php-stubs/woocommerce-stubs`](https://github.com/php-stubs/woocommerce-stubs) | WooCommerce classes and functions |
+| [`wpsyntex/polylang-stubs`](https://github.com/polylang/polylang-stubs) | Polylang functions like `pll_current_language()` |
 
-Install them the same way and, for PHPStan, add their stub file to `bootstrapFiles`.
+Install the ones your site uses as dev dependencies, and list their files in `phpstan.neon`:
+
+```yaml
+parameters:
+    scanFiles:
+        - vendor/php-stubs/acf-pro-stubs/acf-pro-stubs.php
+        - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+        - vendor/wpsyntex/polylang-stubs/polylang-stubs.php
+```

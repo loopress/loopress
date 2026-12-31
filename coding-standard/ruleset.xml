@@ -6,6 +6,9 @@
          Relative to this file, which sits in vendor/loopress/coding-standard. -->
     <config name="installed_paths" value="../../wp-coding-standards/wpcs,../../phpcsstandards/phpcsextra,../../phpcsstandards/phpcsutils"/>
 
+    <!-- A block's view.js is not PHP: PHPCS would read it with PHP's rules. -->
+    <arg name="extensions" value="php"/>
+
     <rule ref="WordPress-Extra">
         <!-- Route, hook and snippet files, as the Loopress docs write them, are PSR-12 shaped:
              spaces, braces on their own line for classes and methods, short arrays. WordPress

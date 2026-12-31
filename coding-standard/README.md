@@ -6,12 +6,13 @@ It needs no Composer plugin: the site's Composer refuses every plugin but `compo
 
 ## What it checks
 
-**PHPStan** (`phpstan.neon.dist`), level 6:
+**PHPStan** (`phpstan.neon.dist`), level 8, which also reports a post used without checking it exists:
 
 - the [`phpstan-wordpress`](https://github.com/szepeviktor/phpstan-wordpress) extension and the WordPress stubs, so a misspelled WordPress function or a wrong argument type is reported without a WordPress install;
 - the Loopress attribute classes (`#[Permission]`, `#[Action]`, ...), through `loopress/php-attributes`;
 - the folders `routes`, `hooks`, `snippets` and `blocks`, those that exist in the project;
-- `$attributes`, `$content` and `$block` in `blocks/*/render.php` are not reported as undefined: WordPress puts them in scope.
+- `$attributes`, `$content` and `$block` in `blocks/*/render.php` are not reported as undefined: WordPress puts them in scope;
+- two checks that flag correct code are off: the columns of a row `$wpdb` returns, and an array whose content is not described.
 
 **PHPCS** (`ruleset.xml`, the `Loopress` standard): `WordPress-Extra` (security, escaping, nonces, deprecated functions, correctness), without what clashes with how Loopress files are written:
 
@@ -21,6 +22,10 @@ It needs no Composer plugin: the site's Composer refuses every plugin but `compo
 - camelCase methods and variables.
 
 Each exclusion is commented in `ruleset.xml` with the file shape that needs it.
+
+**PHPCS, security only** (`ruleset-security.xml`, the `LoopressSecurity` standard): escaping, nonces, input, prepared SQL, capabilities, deprecated functions and `eval()`. It says nothing about layout or naming.
+
+Both rulesets read PHP files only, never a block's `view.js`.
 
 ## Install
 
@@ -39,7 +44,7 @@ includes:
 vendor/bin/phpstan analyse
 ```
 
-If you renamed a folder in `loopress.json`, or want a higher level, set your own `parameters.paths` and `parameters.level` after the `includes:` line.
+If you renamed a folder in `loopress.json`, or want another level, set your own `parameters.paths` and `parameters.level` after the `includes:` line.
 
 PHPCS:
 
@@ -48,6 +53,29 @@ vendor/bin/phpcs --standard=vendor/loopress/coding-standard/ruleset.xml $(ls -d 
 ```
 
 The `ls` keeps only the folders your project has: PHPCS stops on a path that does not exist.
+
+For the security checks alone, use `ruleset-security.xml` in place of `ruleset.xml`.
+
+## Functions of other plugins
+
+PHPStan only knows WordPress: `get_field()` or `wc_get_product()` is reported as not found. Add the declarations of the plugins your site uses:
+
+```bash
+composer require --dev php-stubs/acf-pro-stubs php-stubs/woocommerce-stubs wpsyntex/polylang-stubs
+```
+
+```yaml
+includes:
+    - vendor/loopress/coding-standard/phpstan.neon.dist
+
+parameters:
+    scanFiles:
+        - vendor/php-stubs/acf-pro-stubs/acf-pro-stubs.php
+        - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+        - vendor/wpsyntex/polylang-stubs/polylang-stubs.php
+```
+
+## Composer plugins
 
 Do not add `dealerdirect/phpcodesniffer-composer-installer` or `phpstan/extension-installer` to the project: they are Composer plugins, and `lps composer push` to a local site refuses them. This package declares `replace` on the first one, which `phpcsstandards/phpcsutils` requires.
 
@@ -61,7 +89,7 @@ composer install
 composer test
 ```
 
-`tests/fixtures/valid` is a project with one file per resource kind that holds PHP, which must pass both tools. `tests/fixtures/invalid` holds a known error each tool must report. `tests/run.php` runs both from a copy of each fixture, where the preset sits in `vendor/loopress/coding-standard` as it does in a project.
+`tests/fixtures/valid` is a project with one file per resource kind that holds PHP, which every tool must pass. `tests/fixtures/invalid` holds known errors each tool must report, and `tests/fixtures/untidy` correct code that only `ruleset.xml` complains about. `tests/run.php` runs them from a copy of each fixture, where the preset sits in `vendor/loopress/coding-standard` as it does in a project.
 
 ## Contributing
 

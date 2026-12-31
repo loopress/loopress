@@ -12,9 +12,11 @@ type Located = {loc: {end: {offset: number}; start: {offset: number}}}
 
 export type PhpAttribute = Located & {args: Located[]; name: string}
 export type PhpAttributeGroup = Located & {attrs: PhpAttribute[]}
-export type PhpClassMember = Located & {attrGroups: PhpAttributeGroup[]; kind: 'method'; name: {name: string}; visibility: string}
+// A statement or an expression of a function's body: only what a check asks for is typed.
+export type PhpNode = {[key: string]: unknown; kind: string}
+export type PhpClassMember = Located & {attrGroups: PhpAttributeGroup[]; body: null | PhpNode; kind: 'method'; name: {name: string}; visibility: string}
 export type PhpStatement =
-  | (Located & {body: Array<(Located & {kind: 'property'}) | PhpClassMember>; kind: 'class'; name: {name: string}})
+  | (Located & {attrGroups: PhpAttributeGroup[]; body: Array<(Located & {kind: 'property' | 'traituse'}) | PhpClassMember>; extends: null | {name: string}; kind: 'class'; name: {name: string}})
   | (Located & {children: PhpStatement[]; kind: 'namespace'; name: string | string[]})
   | (Located & {directives: Array<{key: {name: string}}>; kind: 'declare'})
   | (Located & {items: Array<{name: string}>; kind: 'usegroup'; name: null | string})

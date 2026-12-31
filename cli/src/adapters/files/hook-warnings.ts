@@ -1,4 +1,5 @@
-import {type PhpToken, phpTokens} from '../../utils/php-source.js'
+import {isRecord} from '../../utils/narrow.js'
+import {parsePhp, type PhpNode, type PhpStatement, type PhpToken, phpTokens} from '../../utils/php-source.js'
 
 // Hooks that restrict something: a callback on one of them that throws and is caught skips the
 // restriction. Mirror of the plugin's SecurityHooks::NAMES, which is what a real push warns from;
@@ -129,4 +130,117 @@ export function idleHookWarnings(filename: string, content: string): string[] {
   return [...missing].map(
     (name) => `hooks/${filename}.php: #[${name}] is not imported, so nothing in the file will run for it. Add \`use Loopress\\Hooks\\Attribute\\${name};\` above the class.`,
   )
+}
+
+const isNode = (value: unknown): value is PhpNode => isRecord(value) && typeof value.kind === 'string'
+
+const nodesIn = (value: unknown): PhpNode[] => (Array.isArray(value) ? value : [value]).filter((item) => isNode(item))
+
+// What has a `return` or a `yield` of its own.
+const OWN_SCOPE = new Set(['arrowfunc', 'class', 'closure', 'function'])
+
+// Whether a `return` with a value or a `yield` stands anywhere in `node`.
+function returnsValue(node: PhpNode): boolean {
+  if (OWN_SCOPE.has(node.kind)) return false
+  if (node.kind === 'yield' || node.kind === 'yieldfrom' || (node.kind === 'return' && node.expr !== null)) return true
+  return Object.values(node).some((value) => nodesIn(value).some((child) => returnsValue(child)))
+}
+
+// Whether every way through these statements throws or exits.
+function alwaysStops(value: unknown): boolean {
+  return nodesIn(value).some((node) => {
+    switch (node.kind) {
+      case 'block': {
+        return alwaysStops(node.children)
+      }
+
+      case 'exit':
+      case 'throw': {
+        return true
+      }
+
+      case 'expressionstatement': {
+        return alwaysStops(node.expression)
+      }
+
+      case 'if': {
+        return alwaysStops(node.body) && alwaysStops(node.alternate)
+      }
+
+      case 'try': {
+        return alwaysStops(node.always) || (alwaysStops(node.body) && nodesIn(node.catches).every(({body}) => alwaysStops(body)))
+      }
+
+      default: {
+        return false
+      }
+    }
+  })
+}
+
+// The hook an attribute names, `on 'the_title'`, when it is written as a plain string.
+function onHook(args: unknown): string {
+  const [first] = nodesIn(args)
+  const named = nodesIn(args).find(({kind, name}) => kind === 'namedargument' && name === 'hook')?.value
+  const hook = named ?? first
+  return isNode(hook) && hook.kind === 'string' && typeof hook.value === 'string' ? ` on '${hook.value}'` : ''
+}
+
+// A filter that prints its result, or forgets it: WordPress goes on with null, so the title, the
+// content or the price it was given disappears from the page. No linter sees it.
+export function emptyFilterWarnings(filename: string, content: string): string[] {
+  const names = importsIn(tokensOf(content))
+  return classesOf(statementsOf(content))
+    .flatMap(({body}) => body.filter((member) => member.kind === 'method'))
+    .flatMap(({attrGroups, body, name}) => {
+      if (body === null || returnsValue(body) || alwaysStops(body)) return []
+      return attrGroups
+        .flatMap(({attrs}) => attrs)
+        .filter((attribute) => resolveName(attribute.name, names).toLowerCase() === String.raw`loopress\hooks\attribute\filter`)
+        .map(
+          ({args}) =>
+            `hooks/${filename}.php: ${name.name}() is a filter${onHook(args)} but returns nothing, so WordPress loses the value it filters. Return the value, or use #[Action] if there is none.`,
+        )
+    })
+}
+
+const ROUTE_VERBS = new Set(['delete', 'get', 'patch', 'post', 'put'])
+
+// None when the parser cannot read the file, it reads less than the tokenizer: the site checks it on push.
+function statementsOf(content: string): PhpStatement[] {
+  try {
+    return parsePhp(content)
+  } catch {
+    return []
+  }
+}
+
+function classesOf(statements: PhpStatement[]): Array<Extract<PhpStatement, {kind: 'class'}>> {
+  return statements.flatMap((statement) => {
+    if (statement.kind === 'namespace') return classesOf(statement.children)
+    return statement.kind === 'class' ? [statement] : []
+  })
+}
+
+// A route method nobody said who can call: only administrators can, which looks like a broken
+// feature to everyone else. A class that extends another or uses a trait may get its permission()
+// from there, which this file cannot tell.
+export function routePermissionWarnings(filename: string, content: string): string[] {
+  const tokens = phpTokens(content)
+  if (tokens === undefined) return []
+  const names = importsIn(tokens)
+  const declares = (groups: Array<{attrs: Array<{name: string}>}>): boolean =>
+    groups.some(({attrs}) => attrs.some(({name}) => resolveName(name, names).toLowerCase() === String.raw`loopress\api\attribute\permission`))
+
+  return classesOf(statementsOf(content)).flatMap((declared) => {
+    const methods = declared.body.filter((member) => member.kind === 'method').filter(({visibility}) => visibility === '' || visibility === 'public')
+    const inherits = declared.extends !== null || declared.body.some(({kind}) => kind === 'traituse')
+    if (inherits || declares(declared.attrGroups) || methods.some(({name}) => name.name.toLowerCase() === 'permission')) return []
+    return methods
+      .filter(({attrGroups, name}) => ROUTE_VERBS.has(name.name.toLowerCase()) && !declares(attrGroups))
+      .map(
+        ({name}) =>
+          `routes/${filename}.php: ${name.name}() does not say who can call it, so only administrators can. Add #[Permission(public: true)] or #[Permission(capability: 'edit_posts')], or #[Permission(capability: 'manage_options')] to keep it as it is, with \`use Loopress\\Api\\Attribute\\Permission;\` above the class.`,
+      )
+  })
 }

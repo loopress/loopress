@@ -17,6 +17,7 @@ use Loopress\Shared\Profiler;
  *   nothing instead of breaking the page (same stance as HookLoader's wrapped callbacks);
  * - working asset URLs: WordPress resolves `file:./style.css` with plugins_url(), which builds
  *   a broken URL for a folder outside wp-content/plugins/ (see filterAssetUrl());
+ * - the WordPress modules its view.js imports, declared for it (see registerViewModule());
  * - a cache-busting `version` and `"inserter": false` by default (see filterMetadata()).
  */
 final class BlockLoader
@@ -24,6 +25,18 @@ final class BlockLoader
     // Same throttle as HookLoader: a block failing on every request of a busy site must not
     // write to the database on every request.
     private const int RUNTIME_ERROR_WRITE_INTERVAL = 60;
+
+    // A static import (`import {store} from '@wordpress/interactivity'`, `import 'x'`, `export * from
+    // 'x'`), minified or not, at the start of a statement, and a dynamic `import('x')`, both read
+    // without the comments. Group 1: the module, a bare name. A path or a URL needs no declaration.
+    private const string STATIC_IMPORT  = '~(?:^|[;}])\s*(?:import|(?:import|export)\b[^;"\'()]*\bfrom)\s*["\']([^"\':./][^"\':]*)["\']~m';
+    private const string DYNAMIC_IMPORT = '~\bimport\s*\(\s*["\']([^"\':./][^"\':]*)["\']~';
+
+    // A comment, or what can hold the start of one without being one (group 1): a string, a template
+    // or a regular expression, which only starts where a value can.
+    private const string COMMENT = <<<'REGEX'
+        ~("(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+'|`(?:[^`\\]++|\\.)*+`|(?:^|[=(,:;!&|?{}\[>]|\breturn\b)\s*+/(?![*/])(?:[^/\\\[\n]++|\\.|\[(?:[^\]\\\n]++|\\.)*+\])++/)|//[^\n]*+|/\*.*?\*/~s
+        REGEX;
 
     private ?string $root = null;
 
@@ -62,12 +75,66 @@ final class BlockLoader
             return "{$name} is already registered by a theme or plugin";
         }
 
+        $this->registerViewModule($slug, $metadata);
+
         $registered = register_block_type($this->directory->blockPath($slug), [
             // Overrides the callback WordPress builds from a "render" field, if block.json has one.
             'render_callback' => fn(array $attributes = [], string $content = '', ?\WP_Block $block = null): string => $this->render($slug, $attributes, $content, $block),
         ]);
 
         return $registered === false ? 'WordPress refused to register the block' : null;
+    }
+
+    /**
+     * WordPress reads the modules a view.js imports from a view.asset.php, which a build writes and
+     * a Loopress block has not. Without them the browser only finds `@wordpress/interactivity` when
+     * something else on the page loads it, often the theme's menu: the same block works on one theme
+     * and fails on another. So view.js is registered here first, under the ID WordPress gives it,
+     * and WordPress keeps the first registration of an ID.
+     *
+     * @param array<array-key, mixed> $metadata
+     */
+    private function registerViewModule(string $slug, array $metadata): void
+    {
+        $file = $this->directory->blockPath($slug) . 'view.js';
+        // wp_register_script_module() needs WordPress 6.5.
+        if (!function_exists('wp_register_script_module') || !is_file($file)) {
+            return;
+        }
+
+        $modules = self::importedModules((string) file_get_contents($file)); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
+        if ($modules === []) {
+            return;
+        }
+
+        $supports = Narrow::map($metadata['supports'] ?? null)['interactivity'] ?? null;
+        // As WordPress does: such a block is already readable without its script, which can wait.
+        $args = $supports === true || (Narrow::map($supports)['interactive'] ?? null) === true ? ['in_footer' => true, 'fetchpriority' => 'low'] : [];
+        $mtime = filemtime($this->directory->blockPath($slug) . 'block.json');
+        // The same default as filterMetadata().
+        $version = $metadata['version'] ?? ($mtime === false ? null : (string) $mtime);
+        $version = is_string($version) ? $version : false;
+
+        foreach (array_values((array) ($metadata['viewScriptModule'] ?? [])) as $index => $asset) {
+            if ($asset === 'file:./view.js') {
+                wp_register_script_module(generate_block_asset_handle("loopress/{$slug}", 'viewScriptModule', $index), content_url("loopress/blocks/{$slug}/view.js"), $modules, $version, $args);
+            }
+        }
+    }
+
+    /** @return list<array{id: string, import: 'dynamic'|'static'}> */
+    private static function importedModules(string $script): array
+    {
+        $script = preg_replace_callback(self::COMMENT, static fn(array $found): string => $found[1] ?? ' ', $script) ?? $script;
+        preg_match_all(self::STATIC_IMPORT, $script, $static, PREG_SET_ORDER);
+        preg_match_all(self::DYNAMIC_IMPORT, $script, $dynamic, PREG_SET_ORDER);
+        $modules = [
+            ...array_fill_keys(array_column($dynamic, 1), 'dynamic'),
+            // Last: a module imported both ways is needed at once.
+            ...array_fill_keys(array_column($static, 1), 'static'),
+        ];
+
+        return array_map(static fn(string $id, string $import): array => ['id' => $id, 'import' => $import], array_keys($modules), array_values($modules));
     }
 
     /**
