@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 
 import {resolveResourceDir} from '../../../adapters/files/resource-dirs.js'
-import {asRecord, jsonFileContent} from '../../../adapters/files/write-json-file.js'
+import {asRecord, jsonFileContent, readJsonIfAny} from '../../../adapters/files/write-json-file.js'
 import {LoopressCommand} from '../../../core/base.js'
 import {THEME_STYLE} from '../../../resources/theme-style/descriptor.js'
 import {
@@ -12,6 +12,7 @@ import {
   getActiveThemeGlobalStyles,
   globalStylesEndpoint,
   type GlobalStylesRecord,
+  keepFileForm,
   themeStylesFileName,
 } from '../../../resources/theme-style/format.js'
 
@@ -50,9 +51,11 @@ export default class Pull extends LoopressCommand {
       return {file, status: 'dry-run'}
     }
 
-    // A file already holding these styles keeps its stored form (`var:preset|...`, one-line palettes).
+    // A file already holding these styles keeps its bytes. Otherwise each part that did not change
+    // keeps its form in the file (`var:preset|...`).
     const canonical = canonicalGlobalStyles(item)
-    const content = await jsonFileContent(file, canonical, (existing) => isDeepStrictEqual(canonicalGlobalStyles(asRecord(existing)), canonical))
+    const tracked = asRecord(await readJsonIfAny(file))
+    const content = await jsonFileContent(file, keepFileForm(tracked, canonical), (existing) => isDeepStrictEqual(canonicalGlobalStyles(asRecord(existing)), canonical))
     await this.pullFiles(dir, {files: [{content: typeof content === 'string' ? Buffer.from(content) : content, path: fileName}], only: [fileName]})
     // The baseline of the next push's outside-edits guard: what this pull brought in.
     this.recordPulledKeys('theme-style', [stylesheet])

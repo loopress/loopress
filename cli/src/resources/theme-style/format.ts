@@ -1,9 +1,11 @@
 import {resolve} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 
 import type {WpClient} from '../../adapters/wordpress/wp-client.js'
 
 import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {getCapabilities} from '../../adapters/wordpress/capabilities.js'
+import {isRecord} from '../../utils/narrow.js'
 
 // Global Styles are the user's customizations from the Site Editor's "Styles" screen (colors,
 // typography, spacing), stored by WordPress core in a `wp_global_styles` post, one per theme.
@@ -156,6 +158,19 @@ function expandVarReferences(value: unknown): unknown {
   if (typeof value !== 'object' || value === null) return value
   if (Array.isArray(value)) return value.map((item) => expandVarReferences(item))
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, expandVarReferences(item)]))
+}
+
+// What a pull writes: the site's styles, with every part the file already says the same way kept as
+// the file wrote it. Changing one color on the site must not turn every `var:preset|...` of the
+// file into its expanded form.
+export function keepFileForm(file: unknown, site: unknown, key = ''): unknown {
+  const canonical = expandVarReferences(unwrapPresets({[key]: file}))
+  if (isDeepStrictEqual(canonical, {[key]: site})) return file
+  if (Array.isArray(file) && Array.isArray(site)) return site.map((item, index) => keepFileForm(file[index], item))
+  if (!isRecord(file) || !isRecord(site)) return site
+  const known = Object.keys(file).filter((name) => Object.hasOwn(site, name))
+  const added = Object.keys(site).filter((name) => !Object.hasOwn(file, name))
+  return Object.fromEntries([...known, ...added].map((name) => [name, keepFileForm(file[name], site[name], name)]))
 }
 
 const STYLES_FILE_KEYS = new Set(['$schema', 'settings', 'styles', 'version'])
