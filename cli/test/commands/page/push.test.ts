@@ -7,7 +7,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {isInteractive} from '../../../src/adapters/prompts/interactive.js'
 import {readSnapshot} from '../../../src/adapters/state/snapshot-store.js'
 import Push from '../../../src/commands/page/push.js'
-import {type Page} from '../../../src/resources/page/format.js'
+import {type Page, readLocalPages} from '../../../src/resources/page/format.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 
@@ -252,6 +252,28 @@ describe('page push', () => {
       expect(result).toMatchObject({changes: [{id: 'about', status: 'changed'}], status: 'dry-run'})
       expect(warnings(cmd)).toContain('take over about (published, will become draft)')
       expect(cmd.wpClient.put).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['publish', [], true],
+      ['publish', ['it is the site front page (Settings > Reading)'], false],
+      ['draft', ['it is the site front page (Settings > Reading)'], true],
+      ['draft', [], false],
+    ])('flags a dry run whose unchanged home (%s, references %j) would change the front page: %s', async (status, references, rewrites) => {
+      writeFileSync(join(dir, 'home.html'), `<!--\n  title: Home\n  status: ${status}\n-->\n<p>h</p>\n`)
+      const cmd = makeRunCommand()
+      cmd.dryRun = true
+      const site = {revision: 'r2', slug: 'home', status, template: '', title: 'Home'}
+      let html = ''
+      cmd.wpClient.get = vi.fn(async (path: string) => {
+        if (path === 'loopress/v1/pages/home') return {references}
+        return path === 'loopress/v1/pages' ? [{...site, html}] : []
+      })
+      html = (await readLocalPages(dir)).pages.find((local) => local.slug === 'home')?.html ?? ''
+
+      const result = await cmd.run()
+
+      expect((result as {rewrites?: boolean}).rewrites ?? false).toBe(rewrites)
     })
 
     it('saves the page as it was in the rollback snapshot', async () => {

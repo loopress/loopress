@@ -77,6 +77,8 @@ type PushResult = {
   changes?: PushChange[]
   pruned: string[]
   pushed: string[]
+  // A dry run: the push would write the API namespace, which the file comparison does not see.
+  rewrites?: boolean
   status: 'dry-run' | 'success'
   // Hooks only: files with a restriction that a caught error would skip (see hook-warnings.ts).
   warnings?: string[]
@@ -158,6 +160,7 @@ async function loadPhpFiles(onSkip: (message: string) => void, dir: string): Pro
 export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFilesCommand> {
   class ResourcePush extends PushCommand {
     static override args = pathArg(spec.pathNoun)
+
     static override description = spec.pushDescription
     static override enableJsonFlag = true
     static override examples = [
@@ -175,6 +178,8 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         description: `Delete server-side ${spec.noun}s not present locally (default), --no-prune keeps them`,
       }),
     }
+
+    private namespaceWouldChange = false
 
     async run(): Promise<PushResult> {
       const {args, flags} = await this.parse(ResourcePush)
@@ -268,6 +273,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
           pruned: pruneList,
           pushed: files.map((file) => file.filename),
           status: 'dry-run',
+          ...(this.namespaceWouldChange && {rewrites: true}),
           ...(warnings.length > 0 && {warnings}),
         }
       }
@@ -352,6 +358,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
       if (current === wanted) return undefined
 
       if (this.dryRun) {
+        this.namespaceWouldChange = true
         this.log(`Would change the API namespace from ${current} to ${wanted}: every route URL moves`)
         return undefined
       }

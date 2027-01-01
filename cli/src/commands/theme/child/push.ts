@@ -29,6 +29,8 @@ type LocalChildTheme = {css: ThemeCss; parts: Part[]; templates: Template[]}
 type ChildThemeChanges = {css: CssChange[]; parts: PushChange[]; templates: PushChange[]}
 
 type PushResult = {
+  // Dry run only: the child theme the push would activate.
+  activates?: string
   active?: boolean
   blockStyles: string[]
   // Dry run only, against the child theme on the site. The child mirrors the project, so a file
@@ -38,6 +40,8 @@ type PushResult = {
   // Dry run only, when there are some: the files changed by hand on the server that the push would undo.
   outsideChanges?: OutsideChange[]
   parts: string[]
+  // Dry run only: the push writes although no listed file changes.
+  rewrites?: boolean
   status: 'dry-run' | 'success'
   stylesheet?: string
   templates: string[]
@@ -99,17 +103,7 @@ export default class Push extends PushCommand {
     const changes = childThemeChanges(before, {css, parts, templates}, kept)
     const outside = await this.guardOutsideChanges(before, changes, {css, parts, templates}, kept)
 
-    if (this.dryRun) {
-      logChanges((message) => { this.log(message); }, changes.templates, 'templates/')
-      logChanges((message) => { this.log(message); }, changes.parts, 'parts/')
-      logChanges((message) => { this.log(message); }, changes.css, 'css/')
-      if (this.localConfig.activateChildTheme) {
-        const {child} = (await this.capabilities()).theme
-        if (child && !child.active) this.log(`[dry-run] Would activate ${child.stylesheet}.`)
-      }
-
-      return {...names, changes, ...(outside.length > 0 && {outsideChanges: outside}), status: 'dry-run'}
-    }
+    if (this.dryRun) return {...names, ...(await this.previewChildTheme({before, changes, kept, local: {css, parts, templates}, outside})), status: 'dry-run'}
 
     const {active, child} = await this.applyChildTheme({before, changes, kept, local: {css, parts, templates}, outside}, templatesPath)
 
@@ -263,6 +257,26 @@ export default class Push extends PushCommand {
     return outside
   }
 
+  // What the real push would do, printed and returned without writing.
+  private async previewChildTheme({before, changes, local, outside}: ChildThemePlan): Promise<Pick<PushResult, 'activates' | 'changes' | 'outsideChanges' | 'rewrites'>> {
+    logChanges((message) => { this.log(message); }, changes.templates, 'templates/')
+    logChanges((message) => { this.log(message); }, changes.parts, 'parts/')
+    logChanges((message) => { this.log(message); }, changes.css, 'css/')
+    // Written although every listed file is unchanged: an asset or a generated file differs.
+    const rewrites = isUpToDate(changes) && !holdsPush(before, local.css, changes, outside)
+    if (rewrites) this.log('[dry-run] Would write the child theme again: its assets or generated files differ.')
+    const {child} = this.localConfig.activateChildTheme ? (await this.capabilities()).theme : {}
+    const activates = child && !child.active ? child.stylesheet : undefined
+    if (activates !== undefined) this.log(`[dry-run] Would activate ${activates}.`)
+
+    return {
+      ...(activates !== undefined && {activates}),
+      changes,
+      ...(outside.length > 0 && {outsideChanges: outside}),
+      ...(rewrites && {rewrites}),
+    }
+  }
+
   private async putChildTheme(body: Record<string, unknown>): Promise<ChildTheme> {
     // No retry: after a lost answer, a second PUT is refused by its own `expectedFiles`, and that 409 would
     // drop the undo point of a write that did happen.
@@ -287,7 +301,7 @@ export default class Push extends PushCommand {
     const {css, parts, templates} = local
     const sent = {parts: [...parts, ...kept.parts], templates: [...templates, ...kept.templates]}
     const body = {...css, ...(before.files && {expectedFiles: before.files}), ...sent}
-    if (before.exists && before.generatedCurrent === true && outside.length === 0 && sameAssets(before.assets, css.assets) && isUpToDate(changes)) {
+    if (holdsPush(before, css, changes, outside)) {
       this.countPush(0, 1)
       this.log(`Child theme ${before.stylesheet} already up to date.`)
       // Same bytes, so nothing to undo: the write only records their hashes, which the site lacks or
@@ -434,6 +448,11 @@ function sameAssets(remote: Record<string, string> | undefined, local: ThemeCss[
   if (!remote) return false
   const hashes = new Map(local.map((asset) => [asset.path, sha256Base64(asset.content)]))
   return Object.keys(remote).length === hashes.size && Object.entries(remote).every(([path, hash]) => hashes.get(path) === hash)
+}
+
+// The child theme on the site already holds every byte the push would send.
+function holdsPush(child: ChildTheme, css: ThemeCss, changes: ChildThemeChanges, outside: OutsideChange[]): boolean {
+  return child.exists && child.generatedCurrent === true && outside.length === 0 && sameAssets(child.assets, css.assets) && isUpToDate(changes)
 }
 
 function isUpToDate(changes: ChildThemeChanges): boolean {

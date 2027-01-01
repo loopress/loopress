@@ -18,6 +18,7 @@ import {pluralize} from '../../utils/pluralize.js'
 type PushResult = {
   changes?: PushChange[]
   pushed: string[]
+  rewrites?: boolean
   status: 'dry-run' | 'success'
 }
 
@@ -69,6 +70,7 @@ export default class Push extends PushCommand {
     const beforeState = await this.captureBeforePushState(provider, path, args.slug === undefined ? undefined : (id) => id === args.slug)
     this.beforeState = beforeState
     if (this.dryRun) this.announceTakeovers(selected)
+    const rewrites = this.dryRun && (await this.previewFrontPage(selected))
 
     const pushed: string[] = []
     // A single page pushed by slug compares nothing else.
@@ -90,7 +92,7 @@ export default class Push extends PushCommand {
       )
     })
 
-    if (this.dryRun) return {changes: this.previewChanges, pushed, status: 'dry-run'}
+    if (this.dryRun) return {changes: this.previewChanges, pushed, status: 'dry-run', ...(rewrites && {rewrites})}
 
     this.log(this.inSync ? 'All pages already up to date.' : 'All pages pushed.')
     return {pushed, status: 'success'}
@@ -114,6 +116,21 @@ export default class Push extends PushCommand {
   // or a later edit of it in wp-admin would stop the rollback of the others.
   private leaveUnmanaged(slug: string): void {
     if (this.takeovers.delete(slug)) this.beforeState?.delete(slug)
+  }
+
+  // A push always writes `home`, which restores the front-page setting: an unchanged file can
+  // still change the site, and the comparison does not see it.
+  private async previewFrontPage(pages: Page[]): Promise<boolean> {
+    const home = pages.find((page) => page.slug === 'home')
+    if (!home || this.previewChanges.every((change) => !(change.id === 'home' && change.status === 'unchanged'))) return false
+
+    const {references} = await this.wp.get<{references: string[]}>(`${PAGES_ENDPOINT}/home`)
+    const isFrontPage = references.some((reference) => reference.startsWith('it is the site front page'))
+    const wanted = home.status === 'publish'
+    if (isFrontPage === wanted) return false
+
+    this.log(`[dry-run] Would ${wanted ? 'make home the site front page' : 'put the latest posts back on the front page'} (Settings > Reading)`)
+    return true
   }
 
   private async pushPage(page: Page, task?: {output: string}): Promise<boolean> {

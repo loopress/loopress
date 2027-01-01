@@ -211,3 +211,57 @@ test("a second app push neither uploads nor commits", async ({ projectDir, reque
 		await restDelete(request, wp, `loopress/v1/apps/${app}`);
 	}
 });
+
+test("a dry run after a push says nothing is to push, and names only the step that would write", async ({ projectDir, runCli }) => {
+	writeOption(projectDir, "A");
+	writePage(projectDir, "<!-- status: draft -->\n<p>same</p>\n");
+	const only = ["push", "--only", "option,page", "--overwrite"];
+	const first = await runCli([...only, "--yes"]);
+	expect(first.exitCode, output(first)).toBe(0);
+
+	const clean = await runCli([...only, "--dry-run"]);
+	expect(clean.exitCode, output(clean)).toBe(0);
+	expect(clean.stdout).toContain("✓ options: nothing to push");
+	expect(clean.stdout).toContain("Nothing to push, every selected resource is in sync, the others are skipped.");
+	expect(clean.stdout).not.toContain("would push");
+
+	writeOption(projectDir, "B");
+	const changed = await runCli([...only, "--dry-run"]);
+	expect(changed.exitCode, output(changed)).toBe(0);
+	expect(changed.stdout).toContain("✓ options would push");
+	expect(changed.stdout).toContain("✓ pages: nothing to push");
+	expect(changed.stdout).toContain("Would push: options. The other selected resources are in sync, the rest are skipped.");
+});
+
+// A push always writes `home`, which restores the front-page setting: the file comparison does not
+// see that setting, so the dry run has to.
+test("a dry run says the pages would push when home is no longer the front page", async ({ projectDir, requestUtils, runCli }) => {
+	mkdirSync(join(projectDir, "pages"), { recursive: true });
+	writeFileSync(join(projectDir, "pages", "home.html"), "<!-- status: publish -->\n<p>home</p>\n");
+	const settings = await requestUtils.rest<{ page_on_front: number; show_on_front: string }>({ path: "/wp/v2/settings" });
+	const dryRun = ["push", "--only", "page", "--overwrite", "--dry-run"];
+	try {
+		const first = await runCli(["page", "push", "--overwrite"]);
+		expect(first.exitCode, output(first)).toBe(0);
+
+		const clean = await runCli(dryRun);
+		expect(clean.exitCode, output(clean)).toBe(0);
+		expect(clean.stdout).toContain("✓ pages: nothing to push");
+
+		await requestUtils.rest({ method: "POST", path: "/wp/v2/settings", data: { show_on_front: "posts" } });
+		const drifted = await runCli(dryRun);
+		expect(drifted.exitCode, output(drifted)).toBe(0);
+		expect(drifted.stdout).toContain("Would make home the site front page");
+		expect(drifted.stdout).toContain("✓ pages would push");
+	} finally {
+		await requestUtils.rest({
+			method: "POST",
+			path: "/wp/v2/settings",
+			data: { page_on_front: settings.page_on_front, show_on_front: settings.show_on_front },
+		});
+		const pages = await requestUtils.rest<WpPage[]>({ path: "/wp/v2/pages", params: { slug: "home", status: "any" } });
+		for (const page of pages) {
+			await requestUtils.rest({ method: "DELETE", path: `/wp/v2/pages/${page.id}`, params: { force: true } });
+		}
+	}
+});

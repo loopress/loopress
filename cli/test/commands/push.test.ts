@@ -216,6 +216,44 @@ describe('push', () => {
     expect(logs.log).toHaveBeenCalledWith('\nSelected resources pushed, the others are skipped.')
   })
 
+  it('says a dry run has nothing to push when every step found its items unchanged', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({changes: [{id: 'a', status: 'unchanged'}], status: 'dry-run'})
+    const {cmd, logs} = make({argv: ['--only', 'page,option'], dryRun: true})
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith('✓ pages: nothing to push')
+    expect(logs.log).toHaveBeenCalledWith('\nNothing to push, every selected resource is in sync, the others are skipped.')
+  })
+
+  it('says a step would push when its unchanged dry run would prune a file', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => ({
+      changes: [{id: 'a', status: 'unchanged'}],
+      ...(id === 'hook:push' && {pruned: ['obsolete']}),
+      status: 'dry-run',
+    }))
+    const {cmd, logs} = make({argv: ['--only', 'hook,page'], dryRun: true})
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith('✓ hooks would push')
+    expect(logs.log).toHaveBeenCalledWith('\nWould push: hooks. The other selected resources are in sync, the rest are skipped.')
+  })
+
+  it('says an unchanged child theme would push when the push would activate it', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => ({
+      ...(id === 'theme:child:push' && {activates: 'bakery-loopress'}),
+      changes: {css: [], parts: [], templates: [{id: 'single', status: 'unchanged'}]},
+      status: 'dry-run',
+    }))
+    const {cmd, logs} = make({argv: ['--only', 'template,page'], dryRun: true})
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith('✓ templates and parts would push')
+    expect(logs.log).toHaveBeenCalledWith('\nWould push: templates and parts. The other selected resources are in sync, the rest are skipped.')
+  })
+
   it('rejects an unknown --only resource', async () => {
     const {cmd} = make({argv: ['--only', 'nope']})
 
@@ -548,6 +586,18 @@ describe('push', () => {
       expect(ran).toContain('option:push')
       expect(result.results).toContainEqual({label: 'ACF', reason: 'ACF is not active on staging', status: 'skipped'})
       expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('ACF: ACF is not active on staging. Install and activate advanced-custom-fields (or secure-custom-fields) in wp-admin'))
+    })
+
+    it.each([
+      {expected: '\nNothing to push, every checked resource is in sync, the others are skipped.', wouldWrite: undefined},
+      {expected: '\nWould push: pages. The other checked resources are in sync, the rest are skipped.', wouldWrite: 'page:push'},
+    ])('with --skip-unsupported, a dry run only calls the checked resources in sync ($wouldWrite)', async ({expected, wouldWrite}) => {
+      vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => ({changes: [{id: 'a', status: id === wouldWrite ? 'update' : 'unchanged'}], status: 'dry-run'}))
+      const {cmd, logs} = make({argv: ['--skip-unsupported'], capabilities: makeCapabilities({integrations: {acf: false}}), dryRun: true})
+
+      await cmd.run()
+
+      expect(logs.log).toHaveBeenCalledWith(expected)
     })
 
     it('does not warn with --skip-unsupported when the site holds everything', async () => {
