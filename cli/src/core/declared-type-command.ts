@@ -3,8 +3,10 @@ import {Args} from '@oclif/core'
 import type {ResourceState} from './diff-state.js'
 import type {CommandClass} from './php-files-command.js'
 
+import {fileInside} from '../adapters/files/file-tree.js'
 import {loadFiles} from '../adapters/files/load-files.js'
 import {resolveResourceDir} from '../adapters/files/resource-dirs.js'
+import {jsonFileContent} from '../adapters/files/write-json-file.js'
 import {isApplicative404, isNotFoundError} from '../adapters/wordpress/wp-client.js'
 import {type BrokenUrl, brokenUrlWarning, changedRewriteUrls, permalinkFront} from '../resources/broken-urls.js'
 import {optionEndpoint} from '../resources/option/format.js'
@@ -192,7 +194,11 @@ export function declaredPullCommand(spec: DeclaredTypeSpec, description: string)
       await this.pullDirectory(path, remote, {
         dryRunMessage: `Would pull ${pluralize(remote.length, spec.noun, spec.plural)} to ${path}`,
         // Only the arguments: the slug is the file name, the revision is push bookkeeping.
-        files: (item) => [{content: formatDeclaredFile(spec, item.args), path: `${item.slug}${fileExtension(spec)}`}],
+        // A JSON file that already says the same keeps its bytes (a one-line `supports`, its key order).
+        async files(item) {
+          const file = `${item.slug}${fileExtension(spec)}`
+          return [{content: spec.file ? formatDeclaredFile(spec, item.args) : await jsonFileContent(fileInside(path, file), item.args), path: file}]
+        },
         orphanReason: `in ${path} no longer present on WordPress`,
         orphans: {keep: new Set(remote.map(({slug}) => slug)), matcher: {extensions: [fileExtension(spec)], key: basenameKey}, resource: spec.cliName},
         pulledMessage: `Pulled ${pluralize(remote.length, spec.noun, spec.plural)} to ${path}`,
