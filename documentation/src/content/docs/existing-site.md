@@ -92,10 +92,9 @@ The plugins you ticked (or named with `--plugin`) were installed by hand, outsid
 
 A site built with a page builder such as Elementor is not fully taken over yet:
 
-- Taking over an active Elementor plugin fails when Loopress manages it through Composer.
 - A page pushed over the existing one with `--overwrite` keeps rendering the builder's content: the builder's own data is stored apart from the page content Loopress writes.
 
-Keep page-builder plugins out of `loopress.json` and leave their pages to wp-admin until both are fixed.
+Pin the page-builder plugin like any other, and leave its pages to wp-admin until this is fixed.
 
 ## WooCommerce
 
