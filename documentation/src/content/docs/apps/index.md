@@ -152,7 +152,7 @@ lps app pull [path]
 | `path` | `./apps` (or `loopress.json`'s `appDir`) | Local directory to write into |
 
 
-Local app directories (a folder with a `loopress.app.json`) whose app the site held at your last pull from this machine and no longer has are removed on pull, so the directory mirrors what is on the site. An app the site never had is kept and listed as not on the site yet, and one with uncommitted changes in any of its files is kept too (`--overwrite` removes it), see [pull mirrors the site](/concepts/#pull-mirrors-the-site). An asset whose content already matches the site's is not downloaded again. In a terminal the list is shown and confirmed first; in scripts and CI they are removed with a warning.
+Local app directories (a folder with a `loopress.app.json`) whose app the site held at your last pull from this machine and no longer has are removed on pull, so the directory mirrors what is on the site. An app the site never had is kept and listed as not on the site yet, and one with uncommitted changes in any of its files is kept too (`--overwrite` removes it), see [pull mirrors the site](/concepts/#pull-mirrors-the-site). The build folder (`assetsDir`) ends up with exactly the files of the site's build: a file of another build left in it is removed and listed. Two exceptions, where nothing is removed: an `assetsDir` that is the app folder itself, and one outside it. An asset whose content already matches the site's is not downloaded again. In a terminal the list is shown and confirmed first; in scripts and CI they are removed with a warning.
 
 With `--json`, `app pull` prints `{ pulled, orphans, status }`.
 

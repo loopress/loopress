@@ -408,6 +408,40 @@ describe('app pull', () => {
       expect(readFileSync(join(dir, 'search', 'dist', 'app.js'), 'utf8')).toBe('new')
     })
 
+    it('removes the files of another build, in the build folder only', async () => {
+      mkdirSync(join(dir, 'search', 'build', 'assets'), {recursive: true})
+      mkdirSync(join(dir, 'search', 'src'))
+      writeFileSync(join(dir, 'search', 'loopress.app.json'), '{"assetsDir": "./build/"}')
+      writeFileSync(join(dir, 'search', 'src', 'main.ts'), 'source')
+      writeFileSync(join(dir, 'search', 'build', 'assets', 'old.js'), 'old')
+      const {cmd, internals, logs} = makeCmd([dir])
+      internals.wpClient = {get: remote([{committed: true, name: 'search'}], {search: {'assets/new.js': 'new'}})}
+
+      await cmd.run()
+
+      expect(existsSync(join(dir, 'search', 'build', 'assets', 'old.js'))).toBe(false)
+      expect(readFileSync(join(dir, 'search', 'build', 'assets', 'new.js'), 'utf8')).toBe('new')
+      expect(readFileSync(join(dir, 'search', 'src', 'main.ts'), 'utf8')).toBe('source')
+      expect(logs.log).toHaveBeenCalledWith('Removed 1 file the build on the site does not have: search/build/assets/old.js')
+    })
+
+    it.each([
+      ['the app folder itself', '.', 'search/main.ts', {'new.js': 'new'}],
+      ['a folder outside the app', '../shared', 'shared/main.ts', {'new.js': 'new'}],
+      ['a build the site lists no file of', 'dist', 'search/dist/main.js', {}],
+    ])('removes nothing from %s', async (_case, assetsDir, kept, files: Record<string, string>) => {
+      mkdirSync(join(dir, 'search', 'dist'), {recursive: true})
+      mkdirSync(join(dir, 'shared'))
+      writeFileSync(join(dir, 'search', 'loopress.app.json'), JSON.stringify({assetsDir}))
+      writeFileSync(join(dir, kept), 'mine')
+      const {cmd, internals} = makeCmd([dir])
+      internals.wpClient = {get: remote([{committed: true, name: 'search'}], {search: files})}
+
+      await cmd.run()
+
+      expect(readFileSync(join(dir, kept), 'utf8')).toBe('mine')
+    })
+
     it('asks nothing when no local app is left over', async () => {
       interactive.value = true
       const {cmd, internals, logs} = makeCmd([dir])

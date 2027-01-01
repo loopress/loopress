@@ -3,7 +3,7 @@ import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {readdir, readFile} from 'node:fs/promises'
-import {join, resolve, sep} from 'node:path'
+import {join, posix, resolve, sep} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
@@ -72,6 +72,7 @@ export default class Pull extends LoopressCommand {
       files: this.dryRun ? undefined : apps.flatMap(({files}) => files),
       noun: 'local app',
       orphans: {keep, keyed, resource: 'app'},
+      replace: apps.flatMap(({buildDir}) => buildDir ?? []),
     })
     const {orphans} = plan
 
@@ -85,6 +86,7 @@ export default class Pull extends LoopressCommand {
     }
 
     for (const {buildId, count, name} of apps) this.log(`  ${name}: ${pluralize(count, 'file')} (build ${buildId})`)
+    if (plan.removals.length > 0) this.log(`Removed ${pluralize(plan.removals.length, 'file')} the build on the site does not have: ${plan.removals.join(', ')}`)
     const removed = await this.removeOrphanedFiles(path, orphans, 'no longer on WordPress', 'local app')
     await this.recordApps(plan, removed)
 
@@ -126,7 +128,7 @@ export default class Pull extends LoopressCommand {
 
   // The files of one app, relative to the apps directory. Its assets are only fetched to be
   // written, one at a time: one the site has with the same SHA-256 is never downloaded.
-  private async planApp(path: string, name: string): Promise<{buildId: string; count: number; files: PlannedFile[]; name: string}> {
+  private async planApp(path: string, name: string): Promise<{buildDir: string | undefined; buildId: string; count: number; files: PlannedFile[]; name: string}> {
     const manifest = await this.wp.get<RemoteManifest>(`loopress/v1/apps/${name}/manifest`)
     const appDir = join(path, name)
     const configPath = join(appDir, APP_CONFIG_FILENAME)
@@ -155,7 +157,7 @@ export default class Pull extends LoopressCommand {
       routing: manifest.routing,
     }
     const files = [...assets, {content: Buffer.from(JSON.stringify(config, null, 2) + '\n'), path: `${name}/${APP_CONFIG_FILENAME}`}]
-    return {buildId: manifest.buildId, count: manifest.files.length, files, name}
+    return {buildDir: buildDirOf(name, assetsDir, manifest.files), buildId: manifest.buildId, count: manifest.files.length, files, name}
   }
 
   // The apps the site holds, and the orphans whose removal was declined: the next pull's
@@ -168,4 +170,12 @@ export default class Pull extends LoopressCommand {
       this.warn(`Could not record what ${this.siteConfig.url} holds for app: ${errorMessage(error)}`)
     }
   }
+}
+
+// The build folder a pull replaces as a whole: a file of another build left in it would ship with
+// the next push. Never the app's own folder (`assetsDir: "."`), which also holds its config and
+// sources, nor one outside it, and nothing when the site lists no file.
+function buildDirOf(name: string, assetsDir: string, files: AppFile[]): string | undefined {
+  const dir = posix.join(name, assetsDir.split(sep).join('/')).replace(/\/$/u, '')
+  return files.length > 0 && dir.startsWith(`${name}/`) ? dir : undefined
 }

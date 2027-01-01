@@ -1,5 +1,5 @@
 import {Buffer} from "node:buffer";
-import {mkdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 
 import {expect, test} from "./helpers/environment.js";
@@ -261,6 +261,25 @@ test("an explicit entry survives a pull on another machine", async ({projectDir,
 
 	const inSync = await runCli(["diff", "--only", "app"]);
 	expect(inSync.exitCode, inSync.stdout).toBe(0);
+
+	await runCli(["app", "remove", name, "--yes"]);
+});
+
+test("a pull leaves only the files of the site's build, so nothing is left to push", async ({projectDir, runCli}) => {
+	const name = `e2e-stale-${Date.now()}`;
+	scaffoldApp(projectDir, name, "export const v = 1");
+	const stale = join(projectDir, "apps", name, "dist", "assets", "stale-def.js");
+	const pushed = await runCli(["app", "push", name]);
+	expect(pushed.exitCode, pushed.stderr).toBe(0);
+
+	// What an earlier build leaves behind: its content-hashed files have other names.
+	writeFileSync(stale, "export const v = 0");
+	const pulled = await runCli(["app", "pull", "--overwrite"]);
+	expect(pulled.exitCode, pulled.stderr).toBe(0);
+	expect(existsSync(stale)).toBe(false);
+
+	const preview = await runCli(["app", "push", name, "--dry-run"]);
+	expect(preview.stdout + preview.stderr).toContain("up to date");
 
 	await runCli(["app", "remove", name, "--yes"]);
 });
