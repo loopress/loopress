@@ -78,7 +78,7 @@ test("a second page push leaves the page untouched, and lps push says everything
 	requestUtils,
 	runCli,
 }) => {
-	writePage(projectDir, "<!-- status: draft -->\n<p>unchanged</p>\n");
+	writePage(projectDir, "<!-- status: publish -->\n<p>unchanged</p>\n");
 	writeOption(projectDir, "same");
 	expect((await runCli(["page", "push", "--overwrite"])).exitCode).toBe(0);
 	expect((await runCli(["option", "push", "--overwrite"])).exitCode).toBe(0);
@@ -86,8 +86,10 @@ test("a second page push leaves the page untouched, and lps push says everything
 	const read = async (): Promise<WpPage> => {
 		const [page] = await requestUtils.rest<WpPage[]>({
 			path: "/wp/v2/pages",
-			params: { context: "edit", slug, status: "any" },
+			params: { slug },
 		});
+		// A managed page cannot be read with `context=edit`: its editing is blocked.
+		expect(page).toBeDefined();
 		return page;
 	};
 	const before = await read();
@@ -101,6 +103,37 @@ test("a second page push leaves the page untouched, and lps push says everything
 	expect(push.exitCode, output(push)).toBe(0);
 	expect(push.stdout).toContain("Nothing to push, everything is in sync.");
 	expect(await read()).toEqual(before);
+});
+
+// `home` is sent on every push, for the front-page setting: the page itself must stay as it is, or
+// each push moves its modified date (a sitemap's lastmod).
+test("a second push of the home page restores the front-page setting without rewriting the page", async ({
+	projectDir,
+	requestUtils,
+	runCli,
+}) => {
+	slug = "home";
+	// `default` is stored by WordPress but read back as no template.
+	writePage(projectDir, "<!--\ntemplate: default\nstatus: publish\n-->\n<p>home</p>\n");
+	const first = await runCli(["page", "push", "--overwrite"]);
+	expect(first.exitCode, output(first)).toBe(0);
+
+	const read = async (): Promise<WpPage> => {
+		const [page] = await requestUtils.rest<WpPage[]>({ path: "/wp/v2/pages", params: { slug } });
+		expect(page).toBeDefined();
+		return page;
+	};
+	const before = await read();
+	await requestUtils.updateSiteSettings({ show_on_front: "posts", page_on_front: 0 });
+	// modified_gmt counts in seconds.
+	await new Promise((resolve) => {
+		setTimeout(resolve, 1100);
+	});
+
+	const again = await runCli(["page", "push"]);
+	expect(again.exitCode, output(again)).toBe(0);
+	expect(await requestUtils.getSiteSettings()).toMatchObject({ show_on_front: "page", page_on_front: before.id });
+	expect((await read()).modified_gmt).toBe(before.modified_gmt);
 });
 
 function hookSource(className: string, value: string): string {
