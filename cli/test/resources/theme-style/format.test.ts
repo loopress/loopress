@@ -12,6 +12,7 @@ import {
   globalStylesEndpoint,
   globalStylesFiles,
   globalStylesSkipNote,
+  keepFileForm,
   projectStylesheet,
   themeStylesFileName,
   type WpThemeSupportInfo,
@@ -240,6 +241,56 @@ describe('theme-styles-format', () => {
       } finally {
         rmSync(dir, {force: true, recursive: true})
       }
+    })
+  })
+
+  describe('keepFileForm', () => {
+    const reference = 'var:preset|color|cream'
+    const expanded = 'var(--wp--preset--color--cream)'
+    const cream = {color: '#FBF6EE', slug: 'cream'}
+    const ink = {color: '#111111', slug: 'ink'}
+
+    it('keeps an unchanged reference next to a changed value', () => {
+      const file = {styles: {color: {background: reference, text: '#000000'}}}
+      const site = {styles: {color: {background: expanded, text: '#222222'}}}
+
+      expect(keepFileForm(file, site)).toEqual({styles: {color: {background: reference, text: '#222222'}}})
+    })
+
+    it('drops a key removed on the site and adds a new one', () => {
+      const file = {styles: {color: {background: reference, text: '#000000'}}}
+      const site = {styles: {color: {background: expanded, link: '#333333'}}}
+
+      expect(keepFileForm(file, site)).toEqual({styles: {color: {background: reference, link: '#333333'}}})
+    })
+
+    it('keeps a palette keyed by "custom" in the file when it did not change', () => {
+      const palette = {custom: [cream]}
+      const file = {settings: {color: {palette}}, styles: {}}
+      const site = {settings: {color: {palette: [cream]}}, styles: {spacing: {blockGap: '1rem'}}}
+
+      expect(keepFileForm(file, site)).toEqual({settings: {color: {palette}}, styles: {spacing: {blockGap: '1rem'}}})
+    })
+
+    it('writes an array when a palette keyed by "custom" changed, keeping its unchanged references', () => {
+      const file = {settings: {color: {palette: {custom: [{color: reference, slug: 'cream'}, ink]}}}}
+      const site = {settings: {color: {palette: [{color: expanded, slug: 'cream'}, {...ink, color: '#222222'}]}}}
+
+      expect(keepFileForm(file, site)).toEqual({
+        settings: {color: {palette: [{color: reference, slug: 'cream'}, {...ink, color: '#222222'}]}},
+      })
+    })
+
+    it('writes an empty array when a palette keyed by "custom" was emptied', () => {
+      const file = {settings: {color: {palette: {custom: [cream]}}}}
+
+      expect(keepFileForm(file, {settings: {color: {palette: []}}})).toEqual({settings: {color: {palette: []}}})
+    })
+
+    it('drops a palette entry removed on the site', () => {
+      const file = {settings: {color: {palette: [cream, ink]}}}
+
+      expect(keepFileForm(file, {settings: {color: {palette: [ink]}}})).toEqual({settings: {color: {palette: [ink]}}})
     })
   })
 })

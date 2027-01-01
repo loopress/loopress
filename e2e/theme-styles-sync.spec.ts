@@ -215,6 +215,26 @@ test.describe('theme style sync (block theme)', () => {
     expect(diffResult.stdout).toContain('in sync')
   })
 
+  test('a pull of one changed color keeps the other references as the file wrote them', async ({projectDir, request, requestUtils, runCli, wp}) => {
+    const file = join(projectDir, 'theme', `${BLOCK_THEME}-global-styles.json`)
+    const palette = (color: string) => [{color, name: 'Cream', slug: 'cream'}]
+    const styles = {color: {background: 'var:preset|color|cream'}}
+    mkdirSync(join(projectDir, 'theme'), {recursive: true})
+    writeFileSync(file, JSON.stringify({settings: {color: {palette: palette('#FBF6EE')}}, styles}))
+    expect((await runCli(['theme', 'style', 'push', '--overwrite'])).exitCode).toBe(0)
+
+    const id = await requestUtils.getCurrentThemeGlobalStylesPostId()
+    const edited = await request.post(`${wp.url}/wp-json/wp/v2/global-styles/${id}`, {
+      data: {settings: {color: {palette: {custom: palette('#FFFFFF')}}}},
+      headers: {Authorization: authHeader(wp)},
+    })
+    expect(edited.ok()).toBe(true)
+
+    const pull = await runCli(['theme', 'style', 'pull', '--overwrite'])
+    expect(pull.exitCode, pull.stderr).toBe(0)
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({settings: {color: {palette: palette('#FFFFFF')}}, styles})
+  })
+
   test('a dry run on a site never customized does not announce a creation', async ({requestUtils, runCli}) => {
     await requestUtils.resetThemeGlobalStyles()
     expect((await runCli(['theme', 'style', 'pull'])).exitCode).toBe(0)

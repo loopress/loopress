@@ -51,7 +51,7 @@ theme/
   parts/       # template parts
 ```
 
-Each file is named `<stylesheet-slug>-global-styles.json` and holds `{ "settings", "styles" }`, the same shape as the `settings`/`styles` keys of a theme's `theme.json`. WordPress bookkeeping fields (the post id, `_links`) are never part of the tracked file. The directory is `./theme`, or `themeStyleDir` in [`loopress.json`](/loopress-json/#resource-directories). Multiple named style variations (WordPress 6.6+) are not supported yet, only the single active style set is managed.
+Each file is named `<stylesheet-slug>-global-styles.json` and holds `{ "settings", "styles" }`, the same shape as the `settings`/`styles` keys of a theme's `theme.json`. WordPress bookkeeping fields (the post id, `_links`) are never part of the tracked file. A pull keeps the parts that did not change as your file wrote them, `var:preset|...` references included. The file is written again as JSON, so an entry written on one line is spread over several. The directory is `./theme`, or `themeStyleDir` in [`loopress.json`](/loopress-json/#resource-directories). Multiple named style variations (WordPress 6.6+) are not supported yet, only the single active style set is managed.
 
 ## Templates and parts
 
