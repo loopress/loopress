@@ -63,6 +63,27 @@ export function acfFieldChanges(before: unknown, after: unknown): {added: string
   return changes
 }
 
+// What a pull writes over a file the site no longer matches: the site's object, with every part that
+// did not change kept as the file wrote it, and the defaults the file leaves out still left out.
+// `normalized` is the file as ACF would store it, which tells a default from a real change.
+export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknown): unknown {
+  if (isDeepStrictEqual(normalized, site)) return file
+  if (Array.isArray(file) && Array.isArray(normalized) && Array.isArray(site)) {
+    return site.map((item: unknown, index) => {
+      // Fields and sub fields are matched by key: one added or moved must not shift the others.
+      const key = isRecord(item) ? item.key : undefined
+      const at = typeof key === 'string' ? file.findIndex((other) => isRecord(other) && other.key === key) : index
+      const from = typeof key === 'string' ? normalized.findIndex((other) => isRecord(other) && other.key === key) : index
+      return at === -1 || from === -1 ? item : keepAcfFileForm(file[at], normalized[from], item)
+    })
+  }
+
+  if (!isRecord(file) || !isRecord(normalized) || !isRecord(site)) return site
+  const known = Object.keys(file).filter((name) => Object.hasOwn(site, name))
+  const added = Object.keys(site).filter((name) => !Object.hasOwn(file, name) && !isDeepStrictEqual(normalized[name], site[name]))
+  return Object.fromEntries([...known, ...added].map((name) => [name, keepAcfFileForm(file[name], normalized[name], site[name])]))
+}
+
 // SCF stores `allow_in_bindings: false` on a field that does not say, ACF does not know the key.
 // An absent key is that default: comparisons add it to every field, on both sides, so a file
 // written without it reads the same as the site's copy.
