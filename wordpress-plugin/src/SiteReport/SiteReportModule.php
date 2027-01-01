@@ -9,7 +9,9 @@ use Loopress\Logs\RequestLog;
 
 /**
  * Registers the settings route, the twice-daily report and the hourly errors report. Their events
- * are scheduled when a token is saved and cleared on disconnect, so boot never reads the (not autoloaded) token option.
+ * are scheduled when a token is saved and cleared on disconnect. An update from a version without
+ * the hourly report saves no token: boot adds its event when the twice-daily one is there, which
+ * says the site is connected without reading the (not autoloaded) token option.
  */
 final readonly class SiteReportModule implements Module
 {
@@ -24,6 +26,17 @@ final readonly class SiteReportModule implements Module
         add_action(self::CRON_HOOK, [self::class, 'report']);
         add_action(ErrorReporter::CRON_HOOK, [ErrorReporter::class, 'report']);
         add_action('update_option_' . RequestLog::THRESHOLD_OPTION, [ErrorReporter::class, 'thresholdChanged'], 10, 2);
+        // Only where an update can be followed up without costing a visitor anything.
+        if (is_admin() || wp_doing_cron()) {
+            $this->scheduleMissingErrorReport();
+        }
+    }
+
+    private function scheduleMissingErrorReport(): void
+    {
+        if (!is_multisite() && wp_next_scheduled(self::CRON_HOOK) !== false && wp_next_scheduled(ErrorReporter::CRON_HOOK) === false) {
+            ErrorReporter::schedule(connectedBefore: true);
+        }
     }
 
     /** Static: a cron callback, run without the container. */
@@ -37,9 +50,8 @@ final readonly class SiteReportModule implements Module
             return;
         }
 
-        // A site connected before the hourly errors report existed gets its event here, without
-        // boot() reading the token on every request.
-        ErrorReporter::schedule();
+        // Should boot() not have added the hourly event, this run does.
+        ErrorReporter::schedule(connectedBefore: true);
         (new ReportSender())->sendInBackground($token);
     }
 

@@ -12,6 +12,7 @@ use Loopress\SiteReport\SiteToken;
 use Loopress\SiteReport\SiteTokenController;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class SiteReportModuleTest extends BrainMonkeyTestCase
 {
@@ -25,6 +26,8 @@ class SiteReportModuleTest extends BrainMonkeyTestCase
         }
         Functions\when('is_multisite')->justReturn(false);
         Functions\when('add_option')->justReturn(true);
+        Functions\when('is_admin')->justReturn(false);
+        Functions\when('wp_doing_cron')->justReturn(false);
     }
 
     public function test_boot_never_reads_the_token(): void
@@ -37,6 +40,45 @@ class SiteReportModuleTest extends BrainMonkeyTestCase
 
         (new SiteReportModule(new SiteTokenController()))->boot();
         $this->addToAssertionCount(1);
+    }
+
+    /** @return array<string, array{bool, bool, bool, list<string>, int}> admin, cron, multisite, scheduled, events added */
+    public static function boots(): array
+    {
+        $connected = [SiteReportModule::CRON_HOOK];
+
+        return [
+            'wp-admin after an update'   => [true, false, false, $connected, 1],
+            'cron run after an update'   => [false, true, false, $connected, 1],
+            'both already scheduled'     => [true, false, false, [SiteReportModule::CRON_HOOK, ErrorReporter::CRON_HOOK], 0],
+            'not connected'              => [true, false, false, [], 0],
+            'front-end request'          => [false, false, false, $connected, 0],
+            'multisite'                  => [true, false, true, $connected, 0],
+        ];
+    }
+
+    /** @param list<string> $scheduled */
+    #[DataProvider('boots')]
+    public function test_boot_adds_a_missing_hourly_event(bool $admin, bool $cron, bool $multisite, array $scheduled, int $added): void
+    {
+        Functions\when('is_admin')->justReturn($admin);
+        Functions\when('wp_doing_cron')->justReturn($cron);
+        Functions\when('is_multisite')->justReturn($multisite);
+        Functions\when('add_action')->justReturn(true);
+        Functions\when('wp_next_scheduled')->alias(static fn(string $hook): int|false => in_array($hook, $scheduled, true) ? 1234 : false);
+        Functions\expect('get_option')->never();
+        Functions\expect('wp_schedule_event')->times($added)->with(\Mockery::type('int'), 'hourly', ErrorReporter::CRON_HOOK)->andReturn(true);
+        // The hour only, not the format: the logs are still to be sent.
+        $options = [];
+        Functions\when('add_option')->alias(static function (string $name) use (&$options): bool {
+            $options[] = $name;
+
+            return true;
+        });
+
+        (new SiteReportModule(new SiteTokenController()))->boot();
+
+        self::assertSame($added === 1 ? [ErrorReporter::HOUR_OPTION] : [], $options);
     }
 
     public function test_schedules_both_reports_once(): void
