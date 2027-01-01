@@ -226,6 +226,20 @@ describe('push', () => {
     expect(logs.log).toHaveBeenCalledWith('\nNothing to push, every selected resource is in sync, the others are skipped.')
   })
 
+  it('says a step would push when its unchanged dry run would prune a file', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => ({
+      changes: [{id: 'a', status: 'unchanged'}],
+      ...(id === 'hook:push' && {pruned: ['obsolete']}),
+      status: 'dry-run',
+    }))
+    const {cmd, logs} = make({argv: ['--only', 'hook,page'], dryRun: true})
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith('✓ hooks would push')
+    expect(logs.log).toHaveBeenCalledWith('\nWould push: hooks. The other selected resources are in sync, the rest are skipped.')
+  })
+
   it('says an unchanged child theme would push when the push would activate it', async () => {
     vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => ({
       ...(id === 'theme:child:push' && {activates: 'bakery-loopress'}),

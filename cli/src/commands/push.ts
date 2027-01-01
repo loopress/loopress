@@ -29,6 +29,8 @@ const KEPT_WHEN_EMPTIED = new Set(['acf', 'block', 'cpt', 'form', 'menu', 'meta'
 function wouldWriteNothing(result: unknown): boolean {
   if (!isRecord(result) || result.activates !== undefined || result.rewrites === true) return false
   if (result.status === 'clean') return true
+  // A pruning push deletes files that no listed change shows.
+  if (Array.isArray(result.pruned) && result.pruned.length > 0) return false
   const changes: unknown[] = isRecord(result.changes) ? Object.values(result.changes).flat() : [result.changes].flat()
   return changes.length > 0 && changes.every((change) => isRecord(change) && change.status === 'unchanged')
 }
