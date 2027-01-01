@@ -93,6 +93,26 @@ describe('route namespace', () => {
       expect(wp.put).toHaveBeenCalledWith('loopress/v1/api-namespace', {namespace: 'loopress-api/v1'})
     })
 
+    it.each([
+      ['my-api/v2', true],
+      ['loopress-api/v1', undefined],
+    ])('flags a dry run from %s that would change the namespace, even with unchanged files', async (remote, rewrites) => {
+      const root = mkdtempSync(join(tmpdir(), 'lps-namespace-'))
+      try {
+        writeFileSync(join(root, 'hello.php'), "<?php\n\ndeclare(strict_types=1);\n\nfinal class Hello\n{\n}\n")
+        const cmd = new Push([root, '--dry-run'], fakeOclifConfig)
+        const {wp} = setup(cmd, 'my-api/v2', {rootDir: root, route: {namespace: remote === 'my-api/v2' ? 'new-api/v1' : remote}}, true)
+        wp.get = vi.fn(async (path: string) => (path === 'loopress/v1/api-namespace' ? {namespace: remote} : []))
+
+        const result = await cmd.run()
+
+        expect(result.rewrites).toBe(rewrites)
+        expect(wp.put).not.toHaveBeenCalled()
+      } finally {
+        rmSync(root, {force: true, recursive: true})
+      }
+    })
+
     it('only reports the change on a dry run', async () => {
       const cmd = new Push([], fakeOclifConfig)
       const {log, wp} = setup(cmd, 'loopress-api/v1', {route: {namespace: 'my-api/v2'}}, true)

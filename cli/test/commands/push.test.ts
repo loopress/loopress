@@ -223,7 +223,7 @@ describe('push', () => {
     await cmd.run()
 
     expect(logs.log).toHaveBeenCalledWith('✓ pages: nothing to push')
-    expect(logs.log).toHaveBeenCalledWith('\nNothing to push, everything is in sync.')
+    expect(logs.log).toHaveBeenCalledWith('\nNothing to push, every selected resource is in sync, the others are skipped.')
   })
 
   it('says an unchanged child theme would push when the push would activate it', async () => {
@@ -237,7 +237,7 @@ describe('push', () => {
     await cmd.run()
 
     expect(logs.log).toHaveBeenCalledWith('✓ templates and parts would push')
-    expect(logs.log).toHaveBeenCalledWith('\nWould push: templates and parts. The rest is in sync.')
+    expect(logs.log).toHaveBeenCalledWith('\nWould push: templates and parts. The other selected resources are in sync, the rest are skipped.')
   })
 
   it('rejects an unknown --only resource', async () => {
