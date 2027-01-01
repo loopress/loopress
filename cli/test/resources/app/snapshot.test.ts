@@ -93,6 +93,21 @@ describe('appsState', () => {
     expect(state.get('bare')).toEqual({buildId: null, crossOrigin: null, entry: {scripts: [], styles: []}, files: [], mountSelector: null, routing: 'hash'})
   })
 
+  it('marks an app whose files are not those of its committed build for a diff, only the ones it has a bundle of for a rollback', async () => {
+    const site = (intact?: boolean) => ({
+      get: vi.fn(async (path: string) => (path === 'loopress/v1/apps' ? [{committed: true, name: 'a'}] : {buildId: 'b1', intact})),
+    }) as unknown as WpClient
+    const read = async (intact?: boolean, ids?: string[], payload?: Record<string, unknown>) => (await appProvider.remote(site(intact), () => {}, '', ids, payload)).get('a')
+    const bundle = {buildId: 'b1', files: {}}
+
+    expect(await read(false)).toMatchObject({buildId: 'b1', intact: false})
+    expect(await read(true)).not.toHaveProperty('intact')
+    // A plugin too old to check its files.
+    expect(await read()).not.toHaveProperty('intact')
+    expect(await read(false, ['a'])).not.toHaveProperty('intact')
+    expect(await read(false, ['a'], {bundles: {a: {after: bundle}}})).toMatchObject({intact: false})
+  })
+
   it('rethrows a manifest error that is not a 404', async () => {
     const get = vi.fn(async (path: string) => {
       if (path === 'loopress/v1/apps') return [{committed: true, name: 'a'}]

@@ -1,6 +1,7 @@
 import {confirm} from '@inquirer/prompts'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
+import {writeSnapshot} from '../../../src/adapters/state/snapshot-store.js'
 import Remove from '../../../src/commands/app/rm.js'
 import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
@@ -38,6 +39,7 @@ describe('app remove', () => {
   beforeEach(() => {
     interactive.value = false
     vi.mocked(confirm).mockReset()
+    vi.mocked(writeSnapshot).mockClear()
   })
 
   it('does not touch the site on a dry run', async () => {
@@ -56,6 +58,20 @@ describe('app remove', () => {
 
     expect(await cmd.run()).toMatchObject({status: 'dry-run'})
     expect(get).toHaveBeenCalledWith('loopress/v1/apps/search/manifest')
+  })
+
+  it('saves the committed builds alone, not that a file of another app was edited on the site', async () => {
+    const {cmd} = makeCmd({yes: true})
+    ;(cmd as unknown as RemoveInternals).wpClient.get = vi.fn(async (path: string) =>
+      path === 'loopress/v1/apps' ? [{committed: true, name: 'other'}, {committed: false, name: 'search'}] : {buildId: 'b1', files: [], intact: false},
+    )
+
+    await cmd.run()
+
+    const saved = vi.mocked(writeSnapshot).mock.calls[0]?.[0]
+    expect(saved?.beforeState.get('other')).toMatchObject({buildId: 'b1'})
+    expect(saved?.beforeState.get('other')).not.toHaveProperty('intact')
+    expect(saved?.afterState.get('other')).not.toHaveProperty('intact')
   })
 
   it('deletes the app without prompting outside a TTY on a non-production env', async () => {

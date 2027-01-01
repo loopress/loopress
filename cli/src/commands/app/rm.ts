@@ -43,6 +43,9 @@ export default class Remove extends LoopressCommand {
         return payload
       },
       provider: appProvider,
+      // No item asked for: the committed builds alone, without the broken mark `lps diff` needs. The
+      // snapshot is what a rollback compares the site with.
+      read: async () => appProvider.remote(this.wp, () => {/* never warns */}, '', []),
       question: `Delete app "${name}" from ${url}?`,
       // Outside a TTY, an app is removed with no prompt.
       refusal: undefined,

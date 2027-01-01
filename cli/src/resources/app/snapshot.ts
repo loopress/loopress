@@ -54,8 +54,8 @@ export function manifestState(manifest: RemoteManifest): Record<string, unknown>
 // Every committed app on the site, keyed by name. An app uploaded but never committed has no
 // manifest to restore, it is left out, but still added to `names` (every app on the site) when given.
 // `broken`: marks an app whose files are not those of its committed build (a push cut during its
-// upload), which its manifest alone does not show.
-export async function appsState(wp: WpClient, names?: Set<string>, broken = new Set<string>()): Promise<ResourceState> {
+// upload, a file edited on the server), which its manifest alone does not show. `all`: any app.
+export async function appsState(wp: WpClient, names?: Set<string>, broken: 'all' | Set<string> = new Set()): Promise<ResourceState> {
   const state: ResourceState = new Map()
   const apps = await wp.get<RemoteApp[]>('loopress/v1/apps')
   for (const app of apps) names?.add(app.name)
@@ -71,7 +71,7 @@ export async function appsState(wp: WpClient, names?: Set<string>, broken = new 
         }
       }),
   )
-  for (const entry of manifests) if (entry !== null) state.set(entry[0], {...manifestState(entry[1]), ...(broken.has(entry[0]) && entry[1].intact === false && {intact: false})})
+  for (const entry of manifests) if (entry !== null) state.set(entry[0], {...manifestState(entry[1]), ...((broken === 'all' || broken.has(entry[0])) && entry[1].intact === false && {intact: false})})
 
   return state
 }
@@ -119,8 +119,9 @@ export const appProvider: ResourceStateProvider = {
   dirKind: 'app',
   local: localAppsState,
   // With a payload (a rollback), a broken app it kept a bundle of counts as different: it has files
-  // to put back. Another one has nothing to restore from and stays out of the plan.
-  remote: async (wp, _onWarn, _dir, _ids, payload) => appsState(wp, undefined, bundledApps(payload)),
+  // to put back. Another one has nothing to restore from and stays out of the plan. Without `ids`
+  // (`lps diff`), every broken app is drift: a push would send its files again.
+  remote: async (wp, _onWarn, _dir, ids, payload) => appsState(wp, undefined, ids ? bundledApps(payload) : 'all'),
   resource: APP_RESOURCE,
   title: 'Apps',
 }

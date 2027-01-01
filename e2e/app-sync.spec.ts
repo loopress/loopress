@@ -191,6 +191,32 @@ test("rollback restores a build pushed from another machine byte for byte, and r
 	await runCli(["app", "remove", name, "--yes"]);
 });
 
+test("lps diff reports an app whose file on the site is not the one of its build", async ({projectDir, request, runCli, wp}) => {
+	const name = `e2e-edited-${Date.now()}`;
+	scaffoldApp(projectDir, name, "export const v = 1");
+	const pushed = await runCli(["app", "push", name]);
+	expect(pushed.exitCode, pushed.stderr).toBe(0);
+
+	// The bytes change, the committed build does not: a file edited on the server, a push cut halfway.
+	const edit = await request.put(`${wp.url}/wp-json/loopress/v1/apps/${name}/assets`, {
+		data: {content: Buffer.from("edited()").toString("base64"), encoding: "base64", path: "assets/index-abc.js"},
+		headers: {Authorization: authHeader(wp)},
+	});
+	expect(edit.ok(), await edit.text()).toBe(true);
+
+	const drift = await runCli(["diff", "--only", "app"]);
+	expect(drift.exitCode, drift.stdout).toBe(1);
+	expect(drift.stdout).toContain("intact: false");
+
+	// A push puts the build back.
+	const repaired = await runCli(["app", "push", name]);
+	expect(repaired.exitCode, repaired.stderr).toBe(0);
+	const inSync = await runCli(["diff", "--only", "app"]);
+	expect(inSync.exitCode, inSync.stdout).toBe(0);
+
+	await runCli(["app", "remove", name, "--yes"]);
+});
+
 test("lps push ships the apps, lps diff sees them, --skip app leaves them out", async ({projectDir, request, runCli, wp}) => {
 	const name = `e2e-aggregate-${Date.now()}`;
 	scaffoldApp(projectDir, name, "export const v = 1");
