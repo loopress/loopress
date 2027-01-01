@@ -63,6 +63,17 @@ describe('menu pull', () => {
       expect(readJson(dir, 'menus', 'menu-locations.json')).toEqual({primary: 'main'})
     })
 
+    it('leaves a file that differs only by an old "warnings" key as it is', async () => {
+      mkdirSync(join(dir, 'menus'))
+      const file = join(dir, 'menus', 'main.json')
+      const old = '{"slug": "main", "name": "Main Menu", "items": [], "warnings": []}'
+      writeFileSync(file, old)
+
+      await makeRunCmd().cmd.run()
+
+      expect(readFileSync(file, 'utf8')).toBe(old)
+    })
+
     it('never persists revision or warnings, server bookkeeping not tracked configuration', async () => {
       const {cmd} = makeRunCmd()
 

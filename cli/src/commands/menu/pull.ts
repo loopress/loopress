@@ -1,12 +1,14 @@
 import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
 import {join} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
-import {jsonFileContent} from '../../adapters/files/write-json-file.js'
+import {asRecord, jsonFileContent} from '../../adapters/files/write-json-file.js'
 import {LoopressCommand} from '../../core/base.js'
 import {basenameKey} from '../../core/find-orphaned-files.js'
 import {type Menu, MENU_ENDPOINT, MENU_LOCATIONS_ENDPOINT, type MenuLocations} from '../../resources/menu/format.js'
+import {canonicalMenu} from '../../resources/menu/state.js'
 
 // The reserved local filename for menu locations (see pullMenus()): a menu genuinely slugged
 // "menu-locations" would collide with it, so it's skipped rather than silently overwriting that file.
@@ -71,7 +73,9 @@ export default class Pull extends LoopressCommand {
       // their doc comments on Menu in format.ts): never persisted locally.
       async files(menu) {
         const local: Pick<Menu, 'items' | 'name' | 'slug'> = {items: menu.items, name: menu.name, slug: menu.slug}
-        return [{content: await jsonFileContent(join(dir, `${menu.slug}.json`), local), path: `${menu.slug}.json`}]
+        // Compared like `lps diff`: a file that differs only by such keys keeps its bytes.
+        const same = (existing: unknown) => isDeepStrictEqual(canonicalMenu(asRecord(existing)), canonicalMenu(local))
+        return [{content: await jsonFileContent(join(dir, `${menu.slug}.json`), local, same), path: `${menu.slug}.json`}]
       },
       orphanReason: `in ${dir} no longer present on WordPress`,
       orphans: {
