@@ -53,3 +53,20 @@ test('a pull with nothing new leaves tracked files as they are and creates no em
     if (existsSync(path)) expect(readdirSync(path).length, `${folder}/ is empty`).toBeGreaterThan(0)
   }
 })
+
+// Pulls wrote `warnings` into menu files before #244, and a hand-written custom item has no target:
+// `lps diff` reads neither as a difference, so a pull must leave the file alone too.
+test('a pull leaves a menu file with an old "warnings" key as it is', async ({projectDir, runCli}) => {
+  const slug = uniqueSlug('e2ewarnings')
+  mkdirSync(join(projectDir, 'menus'), {recursive: true})
+  const file = join(projectDir, 'menus', `${slug}.json`)
+  const item = {children: [], classes: [], description: '', object: 'custom', target: '', title: 'Shop', type: 'custom', url: '/shop/', xfn: ''}
+  writeFileSync(file, JSON.stringify({slug, name: 'E2E warnings', items: [item], warnings: []}, null, 2))
+  const before = readFileSync(file, 'utf8')
+  const push = await runCli(['menu', 'push', '--overwrite'])
+  expect(push.exitCode, output(push)).toBe(0)
+
+  const pull = await runCli(['menu', 'pull', '--overwrite'])
+  expect(pull.exitCode, output(pull)).toBe(0)
+  expect(readFileSync(file, 'utf8')).toBe(before)
+})
