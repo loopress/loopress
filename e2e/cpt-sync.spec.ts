@@ -79,6 +79,20 @@ test('pull writes back exactly the arguments that were pushed, named after the s
   expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(args)
 })
 
+// Files are written by hand: a one-line `supports` is no reason for a Git diff after a pull.
+test('a pull with nothing new keeps the bytes of a hand-written file', async ({projectDir, runCli}) => {
+  const slug = uniqueSlug('e2e')
+  declared.push(slug)
+  const file = writeCpt(projectDir, slug, {})
+  const written = `{\n  "public": true,\n  "labels": { "name": "E2E Bytes", "singular_name": "E2E Byte" },\n  "supports": ["title", "editor"]\n}\n`
+  writeFileSync(file, written)
+  expect((await runCli(['cpt', 'push'])).exitCode).toBe(0)
+
+  const pull = await runCli(['cpt', 'pull', '--overwrite'])
+  expect(pull.exitCode, output(pull)).toBe(0)
+  expect(readFileSync(file, 'utf8')).toBe(written)
+})
+
 test('a local edit pushed again updates the registered post type', async ({projectDir, request, runCli, wp}) => {
   const slug = uniqueSlug('e2e')
   declared.push(slug)
