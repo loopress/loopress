@@ -216,6 +216,30 @@ describe('push', () => {
     expect(logs.log).toHaveBeenCalledWith('\nSelected resources pushed, the others are skipped.')
   })
 
+  it('says a dry run has nothing to push when every step found its items unchanged', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({changes: [{id: 'a', status: 'unchanged'}], status: 'dry-run'})
+    const {cmd, logs} = make({argv: ['--only', 'page,option'], dryRun: true})
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith('✓ pages: nothing to push')
+    expect(logs.log).toHaveBeenCalledWith('\nNothing to push, everything is in sync.')
+  })
+
+  it('says an unchanged child theme would push when the push would activate it', async () => {
+    vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => ({
+      ...(id === 'theme:child:push' && {activates: 'bakery-loopress'}),
+      changes: {css: [], parts: [], templates: [{id: 'single', status: 'unchanged'}]},
+      status: 'dry-run',
+    }))
+    const {cmd, logs} = make({argv: ['--only', 'template,page'], dryRun: true})
+
+    await cmd.run()
+
+    expect(logs.log).toHaveBeenCalledWith('✓ templates and parts would push')
+    expect(logs.log).toHaveBeenCalledWith('\nWould push: templates and parts. The rest is in sync.')
+  })
+
   it('rejects an unknown --only resource', async () => {
     const {cmd} = make({argv: ['--only', 'nope']})
 

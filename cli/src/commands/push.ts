@@ -12,7 +12,7 @@ import {PUSH_TARGETS, type PushTarget, refusalMessage, type SiteStep, siteSteps,
 import {parseSelectionFlag, selectionFlags, selectResources} from '../core/resource-selection.js'
 import {assertNoWpackagist} from '../resources/dependencies/composer.js'
 import {globalStylesSkipNote} from '../resources/theme-style/format.js'
-import {errorMessage} from '../utils/narrow.js'
+import {errorMessage, isRecord} from '../utils/narrow.js'
 
 // `result`: the step's own JSON result, e.g. a dry run's per-item `changes`.
 type PushTargetResult = {error?: string; label: string; reason?: string; result?: unknown; status: 'failed' | 'pushed' | 'skipped'}
@@ -23,6 +23,15 @@ const PUSH_IDS = PUSH_TARGETS.map((target) => target.id)
 
 // The additive pushes that name what they leave on the site.
 const KEPT_WHEN_EMPTIED = new Set(['acf', 'block', 'cpt', 'form', 'menu', 'meta', 'page', 'pattern', 'role', 'snippet', 'taxonomy'].map((id) => `${id}:push`))
+
+// A dry run's step whose every item the site already holds: the real push would write nothing.
+// A step that lists no change could not compare: it counts as one that would push.
+function wouldWriteNothing(result: unknown): boolean {
+  if (!isRecord(result) || result.activates !== undefined || result.rewrites === true) return false
+  if (result.status === 'clean') return true
+  const changes: unknown[] = isRecord(result.changes) ? Object.values(result.changes).flat() : [result.changes].flat()
+  return changes.length > 0 && changes.every((change) => isRecord(change) && change.status === 'unchanged')
+}
 
 export default class Push extends LoopressCommand {
   static override description =
@@ -79,7 +88,8 @@ export default class Push extends LoopressCommand {
       this.log(`\n→ Pushing ${target.label}...`)
       try {
         const result = await this.runStep(target.commandId, argv, target.label)
-        this.log(this.dryRun ? `✓ ${target.label} would push` : `✓ ${target.label} pushed`)
+        const dryRunNote = wouldWriteNothing(result) ? `✓ ${target.label}: nothing to push` : `✓ ${target.label} would push`
+        this.log(this.dryRun ? dryRunNote : `✓ ${target.label} pushed`)
         results.push({label: target.label, result, status: 'pushed'})
       } catch (error) {
         const message = appBuildHintForPush(forceHintForPush(errorMessage(error), target.commandId), target.commandId)
@@ -107,11 +117,14 @@ export default class Push extends LoopressCommand {
     }
 
     // Every step that ran found the site already holding its files: nothing was written.
-    const ran = results.filter((result) => result.status === 'pushed').length
-    const inSync = !this.dryRun && ran > 0 && collected.inSync === ran
+    const steps = results.filter((result) => result.status === 'pushed')
+    const ran = steps.length
+    const wouldPush = this.dryRun ? steps.filter((step) => !wouldWriteNothing(step.result)).map((step) => step.label) : []
+    const inSync = ran > 0 && (this.dryRun ? wouldPush.length === 0 : collected.inSync === ran)
     await record('success')
     let done = this.doneMessage(selected.size < PUSH_IDS.length)
     if (inSync) done = '\nNothing to push, everything is in sync.'
+    else if (this.dryRun && wouldPush.length < ran) done = `\nWould push: ${wouldPush.join(', ')}. The rest is in sync.`
     // No step had anything to send: a folder with no resource in it, or the wrong folder.
     else if (ran === 0 && this.unsupported.length === 0) done = '\nNothing to push here.'
     this.log(done)

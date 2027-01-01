@@ -34,7 +34,7 @@ With `--json`, the warnings a command prints in the terminal are in a `warnings`
 
 ## Dry runs
 
-Most commands accept `--dry-run` (`-d`), which shows what would happen without changing a site. `lps app push --dry-run` still runs the app's build script and can change its local build output (`dist/`): add `--no-build` to preview without building.
+Most commands accept `--dry-run` (`-d`), which shows what would happen without changing a site. `lps app push --dry-run` still runs the app's build script and can change its local build output (`dist/`): add `--no-build` to preview without building. `lps push --dry-run` says "nothing to push" for each step the site already holds, and ends by naming the steps that would write. A step that cannot compare its files, like Composer, counts as one that would push.
 
 ```bash
 lps snippet push --dry-run

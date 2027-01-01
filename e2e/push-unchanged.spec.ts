@@ -178,3 +178,24 @@ test("a second app push neither uploads nor commits", async ({ projectDir, reque
 		await restDelete(request, wp, `loopress/v1/apps/${app}`);
 	}
 });
+
+test("a dry run after a push says nothing is to push, and names only the step that would write", async ({ projectDir, runCli }) => {
+	writeOption(projectDir, "A");
+	writePage(projectDir, "<!-- status: draft -->\n<p>same</p>\n");
+	const only = ["push", "--only", "option,page", "--overwrite"];
+	const first = await runCli([...only, "--yes"]);
+	expect(first.exitCode, output(first)).toBe(0);
+
+	const clean = await runCli([...only, "--dry-run"]);
+	expect(clean.exitCode, output(clean)).toBe(0);
+	expect(clean.stdout).toContain("✓ options: nothing to push");
+	expect(clean.stdout).toContain("Nothing to push, everything is in sync.");
+	expect(clean.stdout).not.toContain("would push");
+
+	writeOption(projectDir, "B");
+	const changed = await runCli([...only, "--dry-run"]);
+	expect(changed.exitCode, output(changed)).toBe(0);
+	expect(changed.stdout).toContain("✓ options would push");
+	expect(changed.stdout).toContain("✓ pages: nothing to push");
+	expect(changed.stdout).toContain("Would push: options. The rest is in sync.");
+});

@@ -101,6 +101,15 @@ describe('template push', () => {
     expect(put).toHaveBeenCalledTimes(1)
   })
 
+  it('says on a dry run that stale generated files would be written, though no listed file changes', async () => {
+    writeFileSync(join(dir, 'theme', 'templates', 'single.html'), '<!-- wp:post-content /-->')
+    const cmd = makeCommand()
+    cmd.wpClient.get = vi.fn().mockResolvedValue({...child, assets: {}, css: {}, generatedCurrent: false, templates: [{html: '<!-- wp:post-content /-->', slug: 'single'}]})
+    cmd.dryRun = true
+
+    expect(await cmd.run()).toMatchObject({rewrites: true, status: 'dry-run'})
+  })
+
   it('writes the child theme when a template changed', async () => {
     writeFileSync(join(dir, 'theme', 'templates', 'single.html'), '<!-- wp:post-content /-->')
     const put = vi.fn().mockResolvedValue(child)
