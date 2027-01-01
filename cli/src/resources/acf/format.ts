@@ -71,12 +71,13 @@ function orderedMap(name: string, parent: OrderedMap): OrderedMap {
   return name === 'layouts' ? 'layouts' : undefined
 }
 
-// `value` with its ordered maps turned into entry lists, so that a deep comparison sees their order.
+// `value` with its ordered maps turned into wrapped entry lists, so that a deep comparison sees their
+// order. The wrapper keeps a map different from a real list of pairs.
 function withOrder(value: unknown, map: OrderedMap): unknown {
   if (Array.isArray(value)) return value.map((item: unknown) => withOrder(item, undefined))
   if (!isRecord(value)) return value
   const entries = Object.entries(value).map(([name, child]) => [name, withOrder(child, orderedMap(name, map))])
-  return map === undefined ? Object.fromEntries(entries) : entries
+  return map === undefined ? Object.fromEntries(entries) : {ordered: entries}
 }
 
 // Deep equality that also sees a reorder of `choices` or keyed `layouts`.

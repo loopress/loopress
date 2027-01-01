@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {acfEndpoint, acfFieldChanges, acfObjectEndpoint, getAcfKey, keepAcfFileForm, withDefaultBindings} from '../../../src/resources/acf/format.js'
+import {acfEndpoint, acfFieldChanges, acfObjectEndpoint, getAcfKey, isSameAcf, keepAcfFileForm, withDefaultBindings} from '../../../src/resources/acf/format.js'
 
 describe('acf-format', () => {
   describe('keepAcfFileForm', () => {
@@ -55,6 +55,12 @@ describe('acf-format', () => {
       expect(Object.keys(kept.choices)).toEqual(['a', 'b', 'c'])
       expect(Object.keys(kept.groups.choices.G)).toEqual(['z', 'y'])
       expect(Object.keys(kept.layouts)).toEqual(['one', 'two'])
+    })
+  })
+
+  describe('isSameAcf', () => {
+    it('tells a choices map from a list of the same pairs', () => {
+      expect(isSameAcf({choices: {a: 'A'}}, {choices: [['a', 'A']]})).toBe(false)
     })
   })
 
