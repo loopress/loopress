@@ -4,7 +4,7 @@ import pMap from 'p-map'
 
 import {confirmUninstall} from '../../adapters/prompts/interactive.js'
 import {isNotFoundError, parseBody, responseOf} from '../../adapters/wordpress/wp-client.js'
-import {PushCommand, type PushRefusal} from '../../core/push-command.js'
+import {collectInSyncStep, PushCommand, type PushRefusal} from '../../core/push-command.js'
 import {assertNoWpackagist} from '../../resources/dependencies/composer.js'
 import {planPlugins, pluginLockProvider} from '../../resources/dependencies/lockfile.js'
 import {
@@ -102,8 +102,13 @@ export default class Push extends PushCommand {
     const hasFloatingPin = Object.values(source.manifest).some((pin) => !isExactVersion(pinVersion(pin)))
     if (!hasFloatingPin && isNoop(diff, toPrune)) {
       this.log('Everything is already clean.')
-      // The inventory still matters to the console when nothing had to change.
-      if (!this.dryRun) await this.recordDeployment('success')
+      if (!this.dryRun) {
+        // `lps push` counts this step as one that wrote nothing, for its "Nothing to push".
+        collectInSyncStep()
+        // The inventory still matters to the console when nothing had to change.
+        await this.recordDeployment('success')
+      }
+
       return {...CLEAN, pruneSkipped}
     }
 
