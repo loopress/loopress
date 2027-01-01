@@ -1,4 +1,4 @@
-import {existsSync, mkdtempSync, rmSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -15,6 +15,7 @@ import {readJson} from '../../../helpers/read-json.js'
 type PullInternals = {
   dryRun: boolean
   localConfig: LoopressLocalConfig
+  overwrite: boolean
   siteConfig: EnvironmentConfig
   wpClient: {get: ReturnType<typeof vi.fn>}
 }
@@ -116,5 +117,23 @@ describe('theme style pull', () => {
 
     const written = readJson(dir, 'theme', 'twentytwentyfour-global-styles.json')
     expect(written).toEqual({settings: {}, styles: {}})
+  })
+
+  it('keeps the $schema and version of the file when the styles changed on the site', async () => {
+    const header = {$schema: 'https://schemas.wp.org/trunk/theme.json', version: 3}
+    mkdirSync(join(dir, 'theme'))
+    writeFileSync(join(dir, 'theme', 'twentytwentyfour-global-styles.json'), JSON.stringify({...header, styles: {color: {text: 'red'}}}))
+    const {cmd, get, internals} = make(false, {rootDir: dir})
+    // The file is in no Git repository: the pull only rewrites it when told to.
+    internals.overwrite = true
+    get.mockImplementation(async (path: string) => {
+      if (path === 'wp/v2/themes' || path === 'loopress/v1/capabilities') return answerThemes(path, [activeTheme('twentytwentyfour')])
+      return {settings: {}, styles: {color: {text: 'blue'}}}
+    })
+
+    await cmd.run()
+
+    const written = readJson(dir, 'theme', 'twentytwentyfour-global-styles.json')
+    expect(written).toEqual({...header, settings: {}, styles: {color: {text: 'blue'}}})
   })
 })

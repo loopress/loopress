@@ -55,7 +55,9 @@ export default class Pull extends LoopressCommand {
     // keeps its form in the file (`var:preset|...`).
     const canonical = canonicalGlobalStyles(item)
     const tracked = asRecord(await readJsonIfAny(file))
-    const content = await jsonFileContent(file, keepFileForm(tracked, canonical), (existing) => isDeepStrictEqual(canonicalGlobalStyles(asRecord(existing)), canonical))
+    // `$schema` and `version` only exist in the file: the site's value never removes them.
+    const fileOnly = Object.fromEntries(Object.entries(tracked).filter(([key]) => key === '$schema' || key === 'version'))
+    const content = await jsonFileContent(file, keepFileForm(tracked, {...fileOnly, ...canonical}), (existing) => isDeepStrictEqual(canonicalGlobalStyles(asRecord(existing)), canonical))
     await this.pullFiles(dir, {files: [{content: typeof content === 'string' ? Buffer.from(content) : content, path: fileName}], only: [fileName]})
     // The baseline of the next push's outside-edits guard: what this pull brought in.
     this.recordPulledKeys('theme-style', [stylesheet])
