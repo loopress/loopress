@@ -63,11 +63,27 @@ export function acfFieldChanges(before: unknown, after: unknown): {added: string
   return changes
 }
 
+// The maps whose order shows on the site: choices (and their option groups) and keyed layouts.
+type OrderedMap = 'choices' | 'layouts' | undefined
+
+function orderedMap(name: string, parent: OrderedMap): OrderedMap {
+  if (name === 'choices' || parent === 'choices') return 'choices'
+  return name === 'layouts' ? 'layouts' : undefined
+}
+
+// `value` with its ordered maps turned into entry lists, so that a deep comparison sees their order.
+function withOrder(value: unknown, map: OrderedMap): unknown {
+  if (Array.isArray(value)) return value.map((item: unknown) => withOrder(item, undefined))
+  if (!isRecord(value)) return value
+  const entries = Object.entries(value).map(([name, child]) => [name, withOrder(child, orderedMap(name, map))])
+  return map === undefined ? Object.fromEntries(entries) : entries
+}
+
 // What a pull writes over a file the site no longer matches: the site's object, with every part that
 // did not change kept as the file wrote it, and the defaults the file leaves out still left out.
 // `normalized` is the file as ACF would store it, which tells a default from a real change.
-export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknown): unknown {
-  if (isDeepStrictEqual(normalized, site)) return file
+export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknown, map?: OrderedMap): unknown {
+  if (isDeepStrictEqual(withOrder(normalized, map), withOrder(site, map))) return file
   if (Array.isArray(file) && Array.isArray(normalized) && Array.isArray(site)) {
     return site.map((item: unknown, index) => {
       // Fields and sub fields are matched by key: one added or moved must not shift the others.
@@ -81,7 +97,9 @@ export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknow
   if (!isRecord(file) || !isRecord(normalized) || !isRecord(site)) return site
   const known = Object.keys(file).filter((name) => Object.hasOwn(site, name))
   const added = Object.keys(site).filter((name) => !Object.hasOwn(file, name) && !isDeepStrictEqual(normalized[name], site[name]))
-  return Object.fromEntries([...known, ...added].map((name) => [name, keepAcfFileForm(file[name], normalized[name], site[name])]))
+  // An ordered map follows the site's order, the rest keeps the file's.
+  const names = map === undefined ? [...known, ...added] : Object.keys(site).filter((name) => known.includes(name) || added.includes(name))
+  return Object.fromEntries(names.map((name) => [name, keepAcfFileForm(file[name], normalized[name], site[name], orderedMap(name, map))]))
 }
 
 // SCF stores `allow_in_bindings: false` on a field that does not say, ACF does not know the key.

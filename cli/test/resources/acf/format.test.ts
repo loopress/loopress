@@ -45,6 +45,19 @@ describe('acf-format', () => {
     })
   })
 
+  describe('keepAcfFileForm, ordered maps', () => {
+    it('keeps the site order of choices, option groups and layouts', () => {
+      const file = {choices: {b: 'B', c: 'C'}, groups: {choices: {G: {y: 'Y', z: 'Z'}}}, layouts: {two: {label: 'Two'}}}
+      const site = {choices: {a: 'A', b: 'B', c: 'C'}, groups: {choices: {G: {z: 'Z', y: 'Y'}}}, layouts: {one: {label: 'One'}, two: {label: 'Two'}}}
+
+      const kept = keepAcfFileForm(file, file, site) as typeof site
+
+      expect(Object.keys(kept.choices)).toEqual(['a', 'b', 'c'])
+      expect(Object.keys(kept.groups.choices.G)).toEqual(['z', 'y'])
+      expect(Object.keys(kept.layouts)).toEqual(['one', 'two'])
+    })
+  })
+
   describe('withDefaultBindings', () => {
     it('treats an absent allow_in_bindings as false on fields, sub fields and layouts', () => {
       const group = {fields: [{key: 'field_a', type: 'repeater', sub_fields: [{key: 'field_b', type: 'text'}]}, {allow_in_bindings: true, key: 'field_c', type: 'text'}], key: 'group_x'}
