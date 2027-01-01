@@ -45,6 +45,23 @@ async function findOrphanedFiles(dir: string, keepKeys: Set<string>): Promise<st
 }
 
 describe('acf pull helpers', () => {
+  it('writes a reorder of choices made only on the site into the file', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lps-acf-pull-order-'))
+    const file = join(dir, 'group_abc.json')
+    writeFileSync(file, JSON.stringify({choices: {a: 'A', b: 'B'}, key: 'group_abc'}))
+    const command = new Pull([], fakeOclifConfig)
+    Object.assign(command, {wpClient: {}})
+    const {fileContent} = command as unknown as {fileContent(type: string, file: string, object: unknown): Promise<string>}
+
+    const site = {choices: {b: 'B', a: 'A'}, key: 'group_abc'}
+
+    const content = await fileContent.call(command, 'field-groups', file, site)
+
+    const written = JSON.parse(content) as {choices: Record<string, string>}
+    expect(Object.keys(written.choices)).toEqual(['b', 'a'])
+    rmSync(dir, {force: true, recursive: true})
+  })
+
   describe('findOrphanedFiles', () => {
     let dir: string
 

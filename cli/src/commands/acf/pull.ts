@@ -1,6 +1,5 @@
 import {Args, Flags} from '@oclif/core'
 import {join} from 'node:path'
-import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
 import {fileInside} from '../../adapters/files/file-tree.js'
@@ -9,7 +8,7 @@ import {asRecord, jsonFileContent, readJsonIfAny} from '../../adapters/files/wri
 import {LoopressCommand} from '../../core/base.js'
 import {basenameKey} from '../../core/find-orphaned-files.js'
 import {ACF} from '../../resources/acf/descriptor.js'
-import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey, keepAcfFileForm} from '../../resources/acf/format.js'
+import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey, isSameAcf, keepAcfFileForm} from '../../resources/acf/format.js'
 import {canonicalAcf, normalizeAcf} from '../../resources/acf/state.js'
 
 type AcfPullResult = {path: string; status: 'dry-run' | 'success'; types: AcfObjectType[]}
@@ -54,12 +53,12 @@ export default class Pull extends LoopressCommand {
     const site = canonicalAcf(object)
     const [normalized] = await normalizeAcf(this.wp, type, [tracked])
     if (normalized === undefined) return jsonFileContent(file, object)
-    if (isDeepStrictEqual(canonicalAcf(normalized), site)) return jsonFileContent(file, object, () => true)
+    if (isSameAcf(canonicalAcf(normalized), site)) return jsonFileContent(file, object, () => true)
 
     const kept = asRecord(keepAcfFileForm(tracked, canonicalAcf(normalized), site))
     // Written only when ACF reads it as the site's own object: anything else gets the full export.
     const [check] = await normalizeAcf(this.wp, type, [kept])
-    return jsonFileContent(file, check !== undefined && isDeepStrictEqual(canonicalAcf(check), site) ? kept : object, () => false)
+    return jsonFileContent(file, check !== undefined && isSameAcf(canonicalAcf(check), site) ? kept : object, () => false)
   }
 
   private async pullType(type: AcfObjectType, basePath: string): Promise<void> {

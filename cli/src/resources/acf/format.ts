@@ -79,11 +79,16 @@ function withOrder(value: unknown, map: OrderedMap): unknown {
   return map === undefined ? Object.fromEntries(entries) : entries
 }
 
+// Deep equality that also sees a reorder of `choices` or keyed `layouts`.
+export function isSameAcf(a: unknown, b: unknown, map?: OrderedMap): boolean {
+  return isDeepStrictEqual(withOrder(a, map), withOrder(b, map))
+}
+
 // What a pull writes over a file the site no longer matches: the site's object, with every part that
 // did not change kept as the file wrote it, and the defaults the file leaves out still left out.
 // `normalized` is the file as ACF would store it, which tells a default from a real change.
 export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknown, map?: OrderedMap): unknown {
-  if (isDeepStrictEqual(withOrder(normalized, map), withOrder(site, map))) return file
+  if (isSameAcf(normalized, site, map)) return file
   if (Array.isArray(file) && Array.isArray(normalized) && Array.isArray(site)) {
     return site.map((item: unknown, index) => {
       // Fields and sub fields are matched by key: one added or moved must not shift the others.
