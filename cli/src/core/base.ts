@@ -389,6 +389,14 @@ export abstract class LoopressCommand extends Command {
     this.pendingSeen.set(resource, {extraStateIds: new Set(), keys: new Set(keys), ...(seenOnly && {seenOnly: new Set(seenOnly)})})
   }
 
+  // A field the pull kept as the file had it: the baseline records what the site holds instead.
+  protected recordReadState(resource: string, id: string, fields: Record<string, unknown>): void {
+    const pending = this.pendingSeen.get(resource)
+    if (!pending) return
+    pending.asRead ??= new Map()
+    pending.asRead.set(id, fields)
+  }
+
   // A state id the pull wrote without it being a file key (the menu locations): its written
   // content joins the baseline too.
   protected recordWrittenStateId(resource: string, id: string): void {

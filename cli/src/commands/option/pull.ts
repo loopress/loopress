@@ -13,7 +13,7 @@ import {isNotFoundError, protectedReason, SITE_REQUEST_CONCURRENCY, unprocessabl
 import {LoopressCommand} from '../../core/base.js'
 import {OPTION} from '../../resources/option/descriptor.js'
 import {defaultRefsFor, type LocalOption, optionEndpoint, optionFileName, parseLocalOption, protectedOptionWarning, type RemoteOption, toLocalOption} from '../../resources/option/format.js'
-import {matchEmptySidebars} from '../../resources/option/state.js'
+import {isSameAutoload, matchEmptySidebars} from '../../resources/option/state.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 export default class Pull extends LoopressCommand {
@@ -76,6 +76,11 @@ export default class Pull extends LoopressCommand {
     // the kept orphans, and the orphans whose removal was declined.
     const refreshedNames = refreshed.map((option) => option.name)
     this.recordPulledKeys('option', refreshedNames, [...plan.seenKeys, ...(removed ? [] : plan.orphanKeys)])
+    // The file may keep `auto`: the baseline holds the site's choice, or the next push reads it as an outside edit.
+    for (const {result} of pulled) {
+      if (result !== null && result !== 'skipped') this.recordReadState('option', result.local.name, {autoload: result.siteAutoload})
+    }
+
     await this.commitLastSeen(dir)
 
     this.log(`Pulled ${pluralize(refreshed.length, 'option')}`)
@@ -87,7 +92,7 @@ export default class Pull extends LoopressCommand {
   // readonly and refs are local declarations with no WordPress counterpart, always preserved
   // from the existing file rather than overwritten by the pulled value. 'skipped' when a page
   // reference can't be resolved (422): never written as a raw ID, and the other options still refresh.
-  private async pullOption(dir: string, option: LocalOption): Promise<'skipped' | null | {file: PlannedFile; local: LocalOption}> {
+  private async pullOption(dir: string, option: LocalOption): Promise<'skipped' | null | {file: PlannedFile; local: LocalOption; siteAutoload: string}> {
     const refs = option.refs ?? defaultRefsFor(option.name)
     let remote: RemoteOption
     try {
@@ -107,7 +112,9 @@ export default class Pull extends LoopressCommand {
     }
 
     // The tracked name, never the site's echo of it: an older plugin answers with it percent-encoded.
-    const local = {...toLocalOption(matchEmptySidebars(option.name, remote, option), option.readonly, refs), name: option.name}
+    // `auto` in the file leaves the autoload to WordPress: its choice is no change, as in `lps diff`.
+    const autoload = isSameAutoload(option.autoload, remote.autoload) ? option.autoload : remote.autoload
+    const local = {...toLocalOption(matchEmptySidebars(option.name, remote, option), option.readonly, refs), autoload, name: option.name}
     // A file that already says the same keeps its bytes, `revision` key included. Compared as JSON:
     // a key left undefined (`readonly`) is not in the file.
     const path = optionFileName(option.name)
@@ -115,6 +122,6 @@ export default class Pull extends LoopressCommand {
       const rest = Object.fromEntries(Object.entries(asRecord(existing)).filter(([key]) => key !== 'revision'))
       return isDeepStrictEqual(rest, Object.fromEntries(Object.entries(local).filter(([, value]) => value !== undefined)))
     })
-    return {file: {content: typeof content === 'string' ? Buffer.from(content) : content, path}, local}
+    return {file: {content: typeof content === 'string' ? Buffer.from(content) : content, path}, local, siteAutoload: remote.autoload}
   }
 }

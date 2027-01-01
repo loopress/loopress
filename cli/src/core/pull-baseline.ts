@@ -4,13 +4,15 @@ import type {CommandContext} from '../ports/command-context.js'
 import type {ResourceState} from './diff-state.js'
 
 import {readLastSeen, writeLastSeen} from '../adapters/state/last-seen.js'
+import {isRecord} from '../utils/narrow.js'
 import {getResourceStateProvider} from './resource-state.js'
 
 // Keys to record as last seen once the pull has written its files, per resource.
 // `seenOnly`: keys the site still has, or had, that this pull did not write (a declined orphan
 // removal, a skipped option): kept in the recorded keys for orphan detection, never read back
-// into the state baseline.
-export type PendingSeen = Map<string, {extraStateIds: Set<string>; keys: Set<string>; scope?: string; seenOnly?: Set<string>}>
+// into the state baseline. `asRead`: fields of a written entry where the file deliberately differs
+// from the site, recorded with the value the pull read there.
+export type PendingSeen = Map<string, {asRead?: Map<string, Record<string, unknown>>; extraStateIds: Set<string>; keys: Set<string>; scope?: string; seenOnly?: Set<string>}>
 
 export type BaselineContext = Pick<CommandContext, 'rootDir' | 'warn' | 'wp'> & {
   envName: string
@@ -25,9 +27,9 @@ const noWarn = (): void => {/* warned by the pull itself */}
 export async function commitLastSeen(ctx: BaselineContext, pending: PendingSeen, dir: string): Promise<void> {
   const rootDir = resolve(process.cwd(), ctx.rootDir)
   await Promise.all(
-    [...pending].map(async ([resource, {extraStateIds, keys, scope, seenOnly}]) => {
+    [...pending].map(async ([resource, {asRead, extraStateIds, keys, scope, seenOnly}]) => {
       try {
-        const state = await writtenState(ctx, rootDir, resource, {dir, extraStateIds, keys, scope})
+        const state = await writtenState(ctx, rootDir, resource, {asRead, dir, extraStateIds, keys, scope})
         await writeLastSeen(rootDir, resource, ctx.envName, {keys: [...keys, ...(seenOnly ?? [])], state, ...(scope && {scope})})
       } catch (error) {
         ctx.warn(`Could not record what ${ctx.siteUrl} holds for ${resource}: ${error instanceof Error ? error.message : String(error)}`)
@@ -45,7 +47,7 @@ async function writtenState(
   ctx: BaselineContext,
   rootDir: string,
   resource: string,
-  pulled: {dir: string; extraStateIds: Set<string>; keys: Set<string>; scope: string | undefined},
+  pulled: {asRead: Map<string, Record<string, unknown>> | undefined; dir: string; extraStateIds: Set<string>; keys: Set<string>; scope: string | undefined},
 ): Promise<ResourceState> {
   const {dir} = pulled
   const provider = getResourceStateProvider(resource)
@@ -66,7 +68,8 @@ async function writtenState(
     listed.flatMap(([id, value]): Array<[string, unknown]> => {
       const pulledId = pulled.keys.has(id) || pulled.extraStateIds.has(id)
       const mine = pulledId ? written.get(id) : undefined
-      if (mine !== undefined) return [[id, mine]]
+      const read = pulled.asRead?.get(id)
+      if (mine !== undefined) return [[id, read && isRecord(mine) ? {...mine, ...read} : mine]]
       if (pulledId && emptyIsWritten) return []
       return [[id, previous?.get(id) ?? value]]
     }),

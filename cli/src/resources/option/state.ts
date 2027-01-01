@@ -17,7 +17,7 @@ const AUTOLOAD_BEFORE_6_6 = new Map([
 
 const currentAutoload = (autoload: string) => AUTOLOAD_BEFORE_6_6.get(autoload) ?? autoload
 
-function isSameAutoload(file: unknown, site: unknown): boolean {
+export function isSameAutoload(file: unknown, site: unknown): boolean {
   if (typeof file !== 'string' || typeof site !== 'string') return false
   return WORDPRESS_DECIDED_AUTOLOAD.has(file) || currentAutoload(file) === currentAutoload(site)
 }
