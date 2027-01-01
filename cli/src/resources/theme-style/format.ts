@@ -166,8 +166,10 @@ function expandVarReferences(value: unknown): unknown {
 export function keepFileForm(file: unknown, site: unknown, key = ''): unknown {
   const canonical = expandVarReferences(unwrapPresets({[key]: file}))
   if (isDeepStrictEqual(canonical, {[key]: site})) return file
-  if (Array.isArray(file) && Array.isArray(site)) return site.map((item, index) => keepFileForm(file[index], item))
-  if (!isRecord(file) || !isRecord(site)) return site
+  const items = isOnlyCustom(file) ? file.custom : file
+  if (Array.isArray(items) && Array.isArray(site)) return site.map((item, index) => keepFileForm(items[index], item))
+  // isRecord accepts arrays: merging one with an object would write it as {"0": ...}.
+  if (Array.isArray(file) || Array.isArray(site) || !isRecord(file) || !isRecord(site)) return site
   const known = Object.keys(file).filter((name) => Object.hasOwn(site, name))
   const added = Object.keys(site).filter((name) => !Object.hasOwn(file, name))
   return Object.fromEntries([...known, ...added].map((name) => [name, keepFileForm(file[name], site[name], name)]))

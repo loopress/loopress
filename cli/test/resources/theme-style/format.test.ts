@@ -272,6 +272,21 @@ describe('theme-styles-format', () => {
       expect(keepFileForm(file, site)).toEqual({settings: {color: {palette}}, styles: {spacing: {blockGap: '1rem'}}})
     })
 
+    it('writes an array when a palette keyed by "custom" changed, keeping its unchanged references', () => {
+      const file = {settings: {color: {palette: {custom: [{color: reference, slug: 'cream'}, ink]}}}}
+      const site = {settings: {color: {palette: [{color: expanded, slug: 'cream'}, {...ink, color: '#222222'}]}}}
+
+      expect(keepFileForm(file, site)).toEqual({
+        settings: {color: {palette: [{color: reference, slug: 'cream'}, {...ink, color: '#222222'}]}},
+      })
+    })
+
+    it('writes an empty array when a palette keyed by "custom" was emptied', () => {
+      const file = {settings: {color: {palette: {custom: [cream]}}}}
+
+      expect(keepFileForm(file, {settings: {color: {palette: []}}})).toEqual({settings: {color: {palette: []}}})
+    })
+
     it('drops a palette entry removed on the site', () => {
       const file = {settings: {color: {palette: [cream, ink]}}}
 
