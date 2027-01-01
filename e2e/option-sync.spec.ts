@@ -102,6 +102,11 @@ test('a pull keeps an "auto" autoload the site answers with its own choice', asy
   const changed = await runCli(['option', 'pull', '--overwrite'])
   expect(changed.exitCode, output(changed)).toBe(0)
   expect(readOption(projectDir, name)).toMatchObject({autoload: 'auto', value: 'v2'})
+
+  // The baseline holds the site's autoload, not the file's: nothing changed outside Loopress.
+  writeOption(projectDir, {autoload: 'auto', name, value: 'v3'})
+  const pushed = await runCli(['option', 'push'])
+  expect(pushed.exitCode, output(pushed)).toBe(0)
 })
 
 // WordPress hands the route's raw path segment over: an encoded name must not become a second option.

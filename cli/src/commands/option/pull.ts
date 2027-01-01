@@ -76,6 +76,11 @@ export default class Pull extends LoopressCommand {
     // the kept orphans, and the orphans whose removal was declined.
     const refreshedNames = refreshed.map((option) => option.name)
     this.recordPulledKeys('option', refreshedNames, [...plan.seenKeys, ...(removed ? [] : plan.orphanKeys)])
+    // The file may keep `auto`: the baseline holds the site's choice, or the next push reads it as an outside edit.
+    for (const {result} of pulled) {
+      if (result !== null && result !== 'skipped') this.recordReadState('option', result.local.name, {autoload: result.siteAutoload})
+    }
+
     await this.commitLastSeen(dir)
 
     this.log(`Pulled ${pluralize(refreshed.length, 'option')}`)
@@ -87,7 +92,7 @@ export default class Pull extends LoopressCommand {
   // readonly and refs are local declarations with no WordPress counterpart, always preserved
   // from the existing file rather than overwritten by the pulled value. 'skipped' when a page
   // reference can't be resolved (422): never written as a raw ID, and the other options still refresh.
-  private async pullOption(dir: string, option: LocalOption): Promise<'skipped' | null | {file: PlannedFile; local: LocalOption}> {
+  private async pullOption(dir: string, option: LocalOption): Promise<'skipped' | null | {file: PlannedFile; local: LocalOption; siteAutoload: string}> {
     const refs = option.refs ?? defaultRefsFor(option.name)
     let remote: RemoteOption
     try {
@@ -117,6 +122,6 @@ export default class Pull extends LoopressCommand {
       const rest = Object.fromEntries(Object.entries(asRecord(existing)).filter(([key]) => key !== 'revision'))
       return isDeepStrictEqual(rest, Object.fromEntries(Object.entries(local).filter(([, value]) => value !== undefined)))
     })
-    return {file: {content: typeof content === 'string' ? Buffer.from(content) : content, path}, local}
+    return {file: {content: typeof content === 'string' ? Buffer.from(content) : content, path}, local, siteAutoload: remote.autoload}
   }
 }
