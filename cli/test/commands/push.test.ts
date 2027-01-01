@@ -588,6 +588,18 @@ describe('push', () => {
       expect(logs.warn).toHaveBeenCalledWith(expect.stringContaining('ACF: ACF is not active on staging. Install and activate advanced-custom-fields (or secure-custom-fields) in wp-admin'))
     })
 
+    it.each([
+      {expected: '\nNothing to push, every checked resource is in sync, the others are skipped.', wouldWrite: undefined},
+      {expected: '\nWould push: pages. The other checked resources are in sync, the rest are skipped.', wouldWrite: 'page:push'},
+    ])('with --skip-unsupported, a dry run only calls the checked resources in sync ($wouldWrite)', async ({expected, wouldWrite}) => {
+      vi.mocked(fakeOclifConfig.runCommand).mockImplementation(async (id) => ({changes: [{id: 'a', status: id === wouldWrite ? 'update' : 'unchanged'}], status: 'dry-run'}))
+      const {cmd, logs} = make({argv: ['--skip-unsupported'], capabilities: makeCapabilities({integrations: {acf: false}}), dryRun: true})
+
+      await cmd.run()
+
+      expect(logs.log).toHaveBeenCalledWith(expected)
+    })
+
     it('does not warn with --skip-unsupported when the site holds everything', async () => {
       vi.mocked(fakeOclifConfig.runCommand).mockResolvedValue({})
       const {cmd, logs} = make({argv: ['--skip-unsupported']})

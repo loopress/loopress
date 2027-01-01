@@ -125,9 +125,15 @@ export default class Push extends LoopressCommand {
     const inSync = ran > 0 && (this.dryRun ? wouldPush.length === 0 : collected.inSync === ran)
     await record('success')
     const narrowed = selected.size < PUSH_IDS.length
+    // --skip-unsupported held some back: nothing was compared for them, so no claim covers them.
+    const partial = this.unsupported.length > 0
     let done = this.doneMessage(narrowed)
-    if (inSync) done = this.inSyncMessage(narrowed)
-    else if (this.dryRun && wouldPush.length < ran) done = `\nWould push: ${wouldPush.join(', ')}. ${narrowed ? 'The other selected resources are in sync, the rest are skipped.' : 'The rest is in sync.'}`
+    if (inSync) done = this.inSyncMessage(narrowed, partial)
+    else if (this.dryRun && wouldPush.length < ran) {
+      let rest = narrowed ? 'The other selected resources are in sync, the rest are skipped.' : 'The rest is in sync.'
+      if (partial) rest = 'The other checked resources are in sync, the rest are skipped.'
+      done = `\nWould push: ${wouldPush.join(', ')}. ${rest}`
+    }
     // No step had anything to send: a folder with no resource in it, or the wrong folder.
     else if (ran === 0 && this.unsupported.length === 0) done = '\nNothing to push here.'
     this.log(done)
@@ -208,7 +214,8 @@ export default class Push extends LoopressCommand {
     })
   }
 
-  private inSyncMessage(narrowed: boolean): string {
+  private inSyncMessage(narrowed: boolean, partial: boolean): string {
+    if (partial) return '\nNothing to push, every checked resource is in sync, the others are skipped.'
     if (narrowed && this.dryRun) return '\nNothing to push, every selected resource is in sync, the others are skipped.'
     return '\nNothing to push, everything is in sync.'
   }
