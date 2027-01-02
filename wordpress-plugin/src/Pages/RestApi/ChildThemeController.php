@@ -689,7 +689,8 @@ final class ChildThemeController
         return array_map(function (string $path) use ($meta): array {
             $slug = basename($path, '.html');
             // Local file of the child theme Loopress itself wrote, not a remote URL.
-            $html = (string) file_get_contents($path); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
+            // An unreadable file has no content to give, its hash already says so.
+            $html = is_readable($path) ? (string) file_get_contents($path) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file under wp-content/, read outside wp-admin where WP_Filesystem is not set up
 
             $extra = $meta[$slug] ?? null;
 
