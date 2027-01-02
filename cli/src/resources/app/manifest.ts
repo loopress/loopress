@@ -173,6 +173,11 @@ export function parseAppConfig(raw: string, appDir: string): AppConfigFile {
   }
 
   const config = parsed as AppConfigFile
+  // APP_NAME_PATTERN would coerce 123 to "123", a name another folder may declare as a string.
+  if (typeof (config.name ?? '') !== 'string') {
+    throw new TypeError(`${join(appDir, APP_CONFIG_FILENAME)}: name must be a string`)
+  }
+
   if (config.routing !== undefined && config.routing !== 'hash') {
     throw new Error(
       `${join(appDir, APP_CONFIG_FILENAME)}: routing "${config.routing}" is not supported, only "hash" works without a server rewrite`,

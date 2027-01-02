@@ -1,6 +1,6 @@
 import {confirm} from '@inquirer/prompts'
 import {Buffer} from 'node:buffer'
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
@@ -253,6 +253,19 @@ describe('app pull', () => {
 
       expect(existsSync(join(dir, 'folder', 'dist'))).toBe(false)
       expect(readFileSync(join(dir, second, 'loopress.app.json'), 'utf8')).toBe(config)
+    })
+
+    // A link stands for the case-insensitive filesystem, where `search` opens the folder `SEARCH`.
+    it('refuses, and writes nothing, when the folder it would use is another spelling of one that holds another app', async () => {
+      localApp('held', '{"name": "other"}')
+      symlinkSync(join(dir, 'held'), join(dir, 'search'), 'junction')
+      const {cmd, internals} = makeCmd([dir])
+      internals.wpClient = {get: remote([{committed: true, name: 'other'}, {committed: true, name: 'search'}], {other: {'app.js': 'run()'}, search: {'app.js': 'run()'}})}
+
+      await expect(cmd.run()).rejects.toThrow('the folder search holds the app "other"')
+
+      expect(existsSync(join(dir, 'held', 'dist'))).toBe(false)
+      expect(readFileSync(join(dir, 'held', 'loopress.app.json'), 'utf8')).toBe('{"name": "other"}')
     })
 
     it('keeps the crossOrigin the site reports, so a later push does not drop it', async () => {

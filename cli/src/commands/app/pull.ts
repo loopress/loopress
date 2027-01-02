@@ -2,7 +2,7 @@ import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
-import {readFile} from 'node:fs/promises'
+import {readFile, stat} from 'node:fs/promises'
 import {join, posix, resolve, sep} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
@@ -15,7 +15,7 @@ import {writeLastSeen} from '../../adapters/state/last-seen.js'
 import {LoopressCommand} from '../../core/base.js'
 import {appFolders, sharedNameMessage} from '../../resources/app/folders.js'
 import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, deriveEntry, parseAppConfig} from '../../resources/app/manifest.js'
-import {errorMessage} from '../../utils/narrow.js'
+import {errorCode, errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type RemoteManifest = {
@@ -69,7 +69,7 @@ export default class Pull extends LoopressCommand {
     // from here is removed.
     const keyed = local.entries().map(([name, folder]) => ({file: folder, key: name})).toArray()
     const keep = new Set(pullable.map((app) => app.name))
-    const targets = pullable.map(({name}) => ({folder: this.folderFor(local, name), name}))
+    const targets = await Promise.all(pullable.map(async ({name}) => ({folder: await this.folderFor(path, local, name), name})))
     const apps = this.dryRun ? [] : await pMap(targets, async ({folder, name}) => this.planApp(path, folder, name), {concurrency: 1})
     const plan = await this.pullFiles(path, {
       files: this.dryRun ? undefined : apps.flatMap(({files}) => files),
@@ -117,11 +117,14 @@ export default class Pull extends LoopressCommand {
   }
 
   // Where an app of the site is written: the folder that declares it, one of its own name when none does.
-  private folderFor(local: ReadonlyMap<string, string>, name: string): string {
+  private async folderFor(path: string, local: ReadonlyMap<string, string>, name: string): Promise<string> {
     const folder = local.get(name)
     if (folder !== undefined) return folder
-    const holder = local.entries().find(([, taken]) => taken === name)
-    if (holder) this.error(`Cannot pull the app "${name}": the folder ${name} holds the app "${holder[0]}" (its ${APP_CONFIG_FILENAME}). Nothing was changed. Rename that folder, then pull again.`)
+    // Compared on disk, not by spelling: on a case-insensitive filesystem `BETA` is `beta` too.
+    const wanted = await identityOf(join(path, name))
+    const held = wanted === undefined ? [] : await Promise.all(local.entries().map(async ([app, taken]) => ({app, identity: await identityOf(join(path, taken))})))
+    const holder = held.find(({identity}) => identity === wanted)
+    if (holder) this.error(`Cannot pull the app "${name}": the folder ${name} holds the app "${holder.app}" (its ${APP_CONFIG_FILENAME}). Nothing was changed. Rename that folder, then pull again.`)
     return name
   }
 
@@ -184,4 +187,15 @@ export default class Pull extends LoopressCommand {
 function buildDirOf(name: string, assetsDir: string, files: AppFile[]): string | undefined {
   const dir = posix.join(name, assetsDir.split(sep).join('/')).replace(/\/$/u, '')
   return files.length > 0 && dir.startsWith(`${name}/`) ? dir : undefined
+}
+
+// What a path points to on disk, undefined when it does not exist.
+async function identityOf(path: string): Promise<string | undefined> {
+  try {
+    const {dev, ino} = await stat(path, {bigint: true})
+    return `${dev}:${ino}`
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return undefined
+    throw error
+  }
 }

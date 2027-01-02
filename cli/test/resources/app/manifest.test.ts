@@ -153,6 +153,10 @@ describe('app-manifest', () => {
       expect(parseAppConfig('{}', dir).routing).toBeUndefined()
     })
 
+    it('rejects a name that is not a string', () => {
+      expect(() => parseAppConfig(JSON.stringify({name: 123}), dir)).toThrow('name must be a string')
+    })
+
     it('accepts a supported crossOrigin and rejects anything else', () => {
       expect(parseAppConfig(JSON.stringify({crossOrigin: 'same-origin'}), dir).crossOrigin).toBe('same-origin')
       expect(() => parseAppConfig(JSON.stringify({crossOrigin: 'cross-origin'}), dir)).toThrow('not supported')
