@@ -425,6 +425,23 @@ describe('app pull', () => {
       expect(logs.log).toHaveBeenCalledWith('Removed 1 file the build on the site does not have: search/build/assets/old.js')
     })
 
+    it('keeps the build files on disk when an asset download fails', async () => {
+      mkdirSync(join(dir, 'search', 'dist'), {recursive: true})
+      writeFileSync(join(dir, 'search', 'dist', 'a.js'), 'old a')
+      writeFileSync(join(dir, 'search', 'dist', 'b.js'), 'old b')
+      const {cmd, internals} = makeCmd([dir])
+      const get = remote([{committed: true, name: 'search'}], {search: {'a.js': 'new a', 'b.js': 'new b'}})
+      internals.wpClient = {get: vi.fn(async (path: string) => {
+        if (path.includes('/asset?')) throw new Error('download failed')
+        return get(path)
+      })}
+
+      await expect(cmd.run()).rejects.toThrow('download failed')
+
+      expect(readFileSync(join(dir, 'search', 'dist', 'a.js'), 'utf8')).toBe('old a')
+      expect(readFileSync(join(dir, 'search', 'dist', 'b.js'), 'utf8')).toBe('old b')
+    })
+
     it.each([
       ['the app folder itself', '.', 'search/main.ts', {'new.js': 'new'}],
       ['a folder outside the app', '../shared', 'shared/main.ts', {'new.js': 'new'}],

@@ -170,8 +170,7 @@ export async function pullFiles(ctx: PullApplyContext, dir: string, pull: FilesP
   if (ctx.planOnly) return plan
 
   // A replaced folder gets new files, never writes through a link that was there.
-  await Promise.all(plan.changes.filter(({path}) => isUnder(path, pull.replace)).map(async ({path}) => rm(join(dir, path), {force: true})))
-  await pMap(plan.changes, async (change) => writePlanned(dir, change), {concurrency: 1})
+  await pMap(plan.changes, async (change) => writePlanned(dir, change, isUnder(change.path, pull.replace)), {concurrency: 1})
   await Promise.all(plan.removals.map(async (path) => rm(join(dir, path), {force: true})))
   return plan
 }
@@ -321,10 +320,12 @@ function refusePull({names, outsideGit}: {names: string[]; outsideGit: boolean},
 }
 
 // Writes one change of a plan: a path can hold '/' (a nested route, invoice-pdf/[order_id].php,
-// an app asset), its parent directories are created.
-async function writePlanned(dir: string, change: PlannedWrite): Promise<void> {
+// an app asset), its parent directories are created. `unlink`: the file there is removed first,
+// once the content is read, so that a failed download leaves it as it was.
+async function writePlanned(dir: string, change: PlannedWrite, unlink = false): Promise<void> {
   const file = join(dir, change.path)
   const content = 'read' in change ? await change.read() : change.content
+  if (unlink) await rm(file, {force: true})
   await mkdir(dirname(file), {recursive: true})
   await writeFile(file, content)
 }
