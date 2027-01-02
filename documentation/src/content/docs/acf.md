@@ -41,7 +41,7 @@ Files round-trip ACF's own export format untouched, the CLI only reads the `key`
 ## Behavior
 
 - **Pull mirrors the site.** Local files with a `key` no longer present on WordPress are removed on pull, so the directory always mirrors the site. See [pull mirrors the site](/concepts/#pull-mirrors-the-site) for the confirmation asked first.
-- **Pull keeps your file's form.** In a file you already have, only what changed on the site changes: the settings you left out stay out. A change the CLI cannot apply this way writes ACF's full export instead.
+- **Pull keeps your file's form.** In a file you already have, only what changed on the site changes: the settings you left out stay out, and the indentation stays yours. A change the CLI cannot apply this way writes ACF's full export instead.
 - **Push creates or updates by `key`.** Each object has its own stable `key`, so there is no id or slug matching step like snippets.
 - **An object edited while the push runs is not overwritten.** Right before writing each object, the push compares it with the object it read when it started (the one saved for rollback), and WordPress refuses the write if it changes between that read and the write. An object edited on the site meanwhile fails with "changed while this push ran", the others are written. `--overwrite` skips the comparison.
 - **A file without a `key` is refused.** `lps acf push` fails that file with `missing or invalid "key"`: the `key` (for example `group_abc123`) is what identifies the object, add it back from `lps acf pull`.
