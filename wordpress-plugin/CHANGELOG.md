@@ -1,5 +1,12 @@
 # @loopress/wordpress-plugin
 
+## 2027.0.1
+
+### Patch Changes
+
+- 0bed42a: Reading a child theme that holds a template or part the server cannot read no longer raises PHP warnings.
+- c640805: Pushing the `home` page again no longer rewrites it when nothing changed, so its modified date stays the same. The front-page setting is still restored.
+
 ## 2027.0.0
 
 ### Major Changes

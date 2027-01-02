@@ -1,5 +1,22 @@
 # @loopress/cli
 
+## 0.42.1
+
+### Patch Changes
+
+- 9505ae5: `lps acf pull` now changes only what changed on the site in a hand-written ACF file. One renamed label no longer rewrites the whole field group with every default ACF stores.
+- d9f0514: `lps acf pull` keeps the layouts of a flexible content field as a list when your file writes them as a list. A change on the site used to turn the list into an object with `"0"`, `"1"` keys.
+- fb39554: `lps diff` reports an app whose files on the site are not those of its build, edited on the server or left by an interrupted push, with `intact: false`. It used to answer "in sync" while `lps app push --dry-run` had files to upload.
+- e3c6539: `lps app pull` writes the `entry` of an app into its `loopress.app.json` when the build's `index.html` does not give the same one. It used to drop an explicit `entry`, so on another machine `lps diff` showed drift right after the pull and the next push failed, or changed the files the page loads.
+- 2c2c828: `lps app pull` removes from the build folder (`dist/`) the files the site's build no longer has, and lists them. They used to stay next to the pulled ones, so `lps diff` showed drift right after the pull, and the next push without a build step shipped a mix of two builds.
+- 0f43d7c: `lps cpt pull`, `lps taxonomy pull`, `lps meta pull` and `lps role pull` no longer rewrite a file that already says what the site says: a hand-written layout or key order stays as it is, so Git shows no diff.
+- 8d416a6: `lps push --dry-run` no longer says that every resource would push when the site already holds everything: a step with nothing to write says "nothing to push", and the summary says everything is in sync, or names the steps that would write.
+- 0f90cf5: `lps theme style pull` now keeps the parts of a Global Styles file that did not change as you wrote them: changing one color on the site no longer expands every `var:preset|...` reference of the file.
+- 24631c9: `lps pull` no longer rewrites a menu file that `lps diff` reads as in sync, such as one that still holds an old `"warnings"` key or a hand-written custom item.
+- 1b8ae2b: `lps pull` no longer rewrites an option file that says `"autoload": "auto"` with the autoload WordPress chose: like `lps diff`, it reads that choice as no change.
+- 4056ef7: `lps push` now says "Nothing to push, everything is in sync." when the pinned plugins are already installed as `loopress.json` asks and no other step had anything to write.
+- 344d652: The CLI now sends at most six requests at once to one site. Before, a command handling several resource types, such as `lps diff`, could send more.
+
 ## 0.42.0
 
 ### Minor Changes

@@ -1,5 +1,9 @@
 # @loopress/php-attributes
 
+## 2027.0.1
+
+No changes in this release.
+
 ## 2027.0.0
 
 ### Minor Changes
