@@ -254,6 +254,7 @@ test.describe('ACF plugin inactive', () => {
 })
 
 // One label changed on the site is a one-line change in the file, not ACF's full export of every field.
+// The file is indented with tabs, which the pull keeps.
 test('a pull brings only what changed on the site into a hand-written field group', async ({projectDir, request, runCli, wp}) => {
   const key = `group_e2e_form_${Date.now()}`
   const dir = join(projectDir, 'acf', 'field-groups')
@@ -268,7 +269,7 @@ test('a pull brings only what changed on the site into a hand-written field grou
     location: [[{param: 'post_type', operator: '==', value: 'post'}]],
   })
   mkdirSync(dir, {recursive: true})
-  writeFileSync(file, JSON.stringify(group('Before'), null, 2) + '\n')
+  writeFileSync(file, JSON.stringify(group('Before'), null, '\t') + '\n')
   expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
 
   const remote = (await (await restGet(request, wp, 'loopress/v1/acf/field-groups')).json()) as Array<{fields: Array<{label: string}>; key: string}>
@@ -279,7 +280,7 @@ test('a pull brings only what changed on the site into a hand-written field grou
 
   const pull = await runCli(['acf', 'pull', '--overwrite'])
   expect(pull.exitCode, output(pull)).toBe(0)
-  expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(group('After'), null, 2) + '\n')
+  expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(group('After'), null, '\t') + '\n')
   const diff = await runCli(['acf', 'diff'])
   expect(diff.exitCode, output(diff)).toBe(0)
 })

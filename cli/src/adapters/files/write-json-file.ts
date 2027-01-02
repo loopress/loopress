@@ -26,10 +26,16 @@ export function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}
 }
 
+// The indentation of a JSON file, two spaces when it is missing or on one line.
+async function indentOf(file: string): Promise<string> {
+  const text = await readFile(file, 'utf8').catch(() => '')
+  return /^[{[]\r?\n([\t ]+)/u.exec(text)?.[1] ?? '  '
+}
+
 // What a pull writes to a tracked JSON file, same rule as writeJsonFile: the file's own bytes
-// when it already says what the site says, the value as JSON otherwise.
+// when it already says what the site says, the value as JSON otherwise, indented like the file.
 export async function jsonFileContent(file: string, value: unknown, same: (existing: unknown) => boolean | Promise<boolean> = (existing) => isDeepStrictEqual(existing, value)): Promise<string | Uint8Array> {
   const existing = await readJsonIfAny(file)
   if (existing !== undefined && (await same(existing))) return readFile(file)
-  return JSON.stringify(value, null, 2) + '\n'
+  return JSON.stringify(value, null, await indentOf(file)) + '\n'
 }
