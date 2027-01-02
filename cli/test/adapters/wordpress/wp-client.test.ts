@@ -67,6 +67,30 @@ describe('WpClient', () => {
     return {client: new WpClient(siteUrl, 'user:pass', {name: 'local', type: 'local'}), siteUrl}
   }
 
+  it('never has more than six requests in flight to one site, whatever the pools and clients above it', async () => {
+    let active = 0
+    let peak = 0
+    const {client, siteUrl} = await serve((req, res) => {
+      peak = Math.max(peak, ++active)
+      setTimeout(() => {
+        active--
+        // A refused request must give its slot back too.
+        res.writeHead(req.url?.endsWith('/3') ? 404 : 200, {'Content-Type': 'application/json'})
+        res.end(JSON.stringify(req.url))
+      }, 30)
+    })
+    const other = new WpClient(`${siteUrl}/`, 'user:pass', {name: 'local', type: 'local'})
+
+    const pool = (wp: WpClient, name: string) => Array.from({length: 8}, async (_, i) => wp.get<string>(`${name}/${i}`).catch(() => 'refused'))
+    const results = await Promise.all([...pool(client, 'acf'), ...pool(other, 'option'), client.probe('probe').then(({status}) => String(status))])
+
+    expect(peak).toBe(6)
+    expect(results[0]).toBe('/wp-json/acf/0')
+    expect(results[3]).toBe('refused')
+    expect(results[15]).toContain('/wp-json/option/7')
+    expect(results[16]).toBe('200')
+  })
+
   it('GETs a wp-json path with basic auth and parses the JSON response', async () => {
     let seenUrl = ''
     let seenAuth = ''
