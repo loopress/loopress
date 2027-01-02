@@ -281,6 +281,24 @@ describe('app pull', () => {
       expect(readFileSync(join(dir, 'held', 'loopress.app.json'), 'utf8')).toBe('{"name": "other"}')
     })
 
+    it('refuses, and writes nothing, when two apps would write different bytes into one file', async () => {
+      localApp('folder', '{"name": "renamed", "assetsDir": "../search/dist"}')
+      const {cmd, internals} = makeCmd([dir])
+      const built: Record<string, Record<string, string>> = {renamed: {'app.js': 'one()'}, search: {'app.js': 'two()'}}
+      const site = remote([{committed: true, name: 'renamed'}, {committed: true, name: 'search'}], built)
+      internals.wpClient = {
+        get: vi.fn(async (path: string) => {
+          const answer = (await site(path)) as {files?: Array<{path: string; sha256: string}>; name?: string}
+          for (const file of answer.files ?? []) file.sha256 = sha256(built[answer.name ?? '']?.[file.path] ?? '')
+          return answer
+        }),
+      }
+
+      await expect(cmd.run()).rejects.toThrow('several apps would write search/dist/app.js')
+
+      expect(existsSync(join(dir, 'search'))).toBe(false)
+    })
+
     it('keeps the crossOrigin the site reports, so a later push does not drop it', async () => {
       const {cmd, internals} = makeCmd([dir])
       const get = remote([{committed: true, name: 'search'}], {search: {'index.html': '<!doctype html>'}})

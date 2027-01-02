@@ -72,6 +72,7 @@ export default class Pull extends LoopressCommand {
     const targets = await Promise.all(pullable.map(async ({name}) => ({folder: await this.folderFor(path, local, name), name})))
     const apps = this.dryRun ? [] : await pMap(targets, async ({folder, name}) => this.planApp(path, folder, name), {concurrency: 1})
     this.refuseAssetsInRemovedFolders(local, keep, apps.flatMap(({files}) => files))
+    this.refuseConflictingWrites(apps.flatMap(({files}) => files))
     const plan = await this.pullFiles(path, {
       files: this.dryRun ? undefined : apps.flatMap(({files}) => files),
       noun: 'local app',
@@ -188,6 +189,20 @@ export default class Pull extends LoopressCommand {
       if (keep.has(app)) continue
       const file = files.find(({path}) => path.startsWith(`${folder}/`))
       if (file) this.error(`Cannot pull: ${file.path} would go into the folder ${folder}, which holds the app "${app}", not on the site. Nothing was changed. Change the assetsDir that points there, then pull again.`)
+    }
+  }
+
+  // Two apps whose `assetsDir` lead to one file are written one after the other: unless both have
+  // the same bytes there, one of them would silently get the other's.
+  private refuseConflictingWrites(files: PlannedFile[]): void {
+    const written = new Map<string, string | undefined>()
+    for (const file of files) {
+      const sha256 = 'sha256' in file ? file.sha256 : undefined
+      if (written.has(file.path) && (sha256 === undefined || written.get(file.path) !== sha256)) {
+        this.error(`Cannot pull: several apps would write ${file.path} with different content. Nothing was changed. Give each app its own assetsDir, then pull again.`)
+      }
+
+      written.set(file.path, sha256)
     }
   }
 }

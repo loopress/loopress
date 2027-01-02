@@ -141,7 +141,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 ### `lps app pull`
 
-Pull every committed app into `apps/<name>/dist/`, writing a `loopress.app.json` alongside. An app whose `name` a local folder already declares goes into that folder, whatever the folder is called. When the app already has a `loopress.app.json`, its files go into its `assetsDir` and its local-only settings (`assetsDir`, `entry`) are kept: only `name`, `mountSelector`, `routing` and `crossOrigin` are refreshed from the site. When it has no `entry`, the site's is written if the build's `index.html` does not give the same one. The pull is refused when an `assetsDir` points into the folder of a local app the site does not have, since that folder may be removed.
+Pull every committed app into `apps/<name>/dist/`, writing a `loopress.app.json` alongside. An app whose `name` a local folder already declares goes into that folder, whatever the folder is called. When the app already has a `loopress.app.json`, its files go into its `assetsDir` and its local-only settings (`assetsDir`, `entry`) are kept: only `name`, `mountSelector`, `routing` and `crossOrigin` are refreshed from the site. When it has no `entry`, the site's is written if the build's `index.html` does not give the same one. The pull is refused when an `assetsDir` points into the folder of a local app the site does not have, since that folder may be removed, or when two apps would write different content into the same file.
 
 ```bash
 lps app pull [path]
