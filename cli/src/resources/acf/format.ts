@@ -63,6 +63,51 @@ export function acfFieldChanges(before: unknown, after: unknown): {added: string
   return changes
 }
 
+// The maps whose order shows on the site: choices (and their option groups) and keyed layouts.
+type OrderedMap = 'choices' | 'layouts' | undefined
+
+function orderedMap(name: string, parent: OrderedMap): OrderedMap {
+  if (name === 'choices' || parent === 'choices') return 'choices'
+  return name === 'layouts' ? 'layouts' : undefined
+}
+
+// `value` with its ordered maps turned into wrapped entry lists, so that a deep comparison sees their
+// order. The wrapper keeps a map different from a real list of pairs.
+function withOrder(value: unknown, map: OrderedMap): unknown {
+  if (Array.isArray(value)) return value.map((item: unknown) => withOrder(item, undefined))
+  if (!isRecord(value)) return value
+  const entries = Object.entries(value).map(([name, child]) => [name, withOrder(child, orderedMap(name, map))])
+  return map === undefined ? Object.fromEntries(entries) : {ordered: entries}
+}
+
+// Deep equality that also sees a reorder of `choices` or keyed `layouts`.
+export function isSameAcf(a: unknown, b: unknown, map?: OrderedMap): boolean {
+  return isDeepStrictEqual(withOrder(a, map), withOrder(b, map))
+}
+
+// What a pull writes over a file the site no longer matches: the site's object, with every part that
+// did not change kept as the file wrote it, and the defaults the file leaves out still left out.
+// `normalized` is the file as ACF would store it, which tells a default from a real change.
+export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknown, map?: OrderedMap): unknown {
+  if (isSameAcf(normalized, site, map)) return file
+  if (Array.isArray(file) && Array.isArray(normalized) && Array.isArray(site)) {
+    return site.map((item: unknown, index) => {
+      // Fields and sub fields are matched by key: one added or moved must not shift the others.
+      const key = isRecord(item) ? item.key : undefined
+      const at = typeof key === 'string' ? file.findIndex((other) => isRecord(other) && other.key === key) : index
+      const from = typeof key === 'string' ? normalized.findIndex((other) => isRecord(other) && other.key === key) : index
+      return at === -1 || from === -1 ? item : keepAcfFileForm(file[at], normalized[from], item)
+    })
+  }
+
+  if (!isRecord(file) || !isRecord(normalized) || !isRecord(site)) return site
+  const known = Object.keys(file).filter((name) => Object.hasOwn(site, name))
+  const added = Object.keys(site).filter((name) => !Object.hasOwn(file, name) && !isDeepStrictEqual(normalized[name], site[name]))
+  // An ordered map follows the site's order, the rest keeps the file's.
+  const names = map === undefined ? [...known, ...added] : Object.keys(site).filter((name) => known.includes(name) || added.includes(name))
+  return Object.fromEntries(names.map((name) => [name, keepAcfFileForm(file[name], normalized[name], site[name], orderedMap(name, map))]))
+}
+
 // SCF stores `allow_in_bindings: false` on a field that does not say, ACF does not know the key.
 // An absent key is that default: comparisons add it to every field, on both sides, so a file
 // written without it reads the same as the site's copy.

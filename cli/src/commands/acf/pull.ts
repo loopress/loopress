@@ -1,17 +1,15 @@
 import {Args, Flags} from '@oclif/core'
 import {join} from 'node:path'
-import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
 import {fileInside} from '../../adapters/files/file-tree.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
-import {asRecord, jsonFileContent} from '../../adapters/files/write-json-file.js'
+import {asRecord, jsonFileContent, readJsonIfAny} from '../../adapters/files/write-json-file.js'
 import {LoopressCommand} from '../../core/base.js'
 import {basenameKey} from '../../core/find-orphaned-files.js'
-import {omit} from '../../core/resource-state.js'
 import {ACF} from '../../resources/acf/descriptor.js'
-import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey} from '../../resources/acf/format.js'
-import {ACF_VOLATILE_KEYS, normalizeAcf} from '../../resources/acf/state.js'
+import {ACF_OBJECT_TYPES, acfEndpoint, type AcfObjectType, getAcfKey, isSameAcf, keepAcfFileForm} from '../../resources/acf/format.js'
+import {canonicalAcf, normalizeAcf} from '../../resources/acf/state.js'
 
 type AcfPullResult = {path: string; status: 'dry-run' | 'success'; types: AcfObjectType[]}
 
@@ -45,6 +43,24 @@ export default class Pull extends LoopressCommand {
     return {path, status: this.dryRun ? 'dry-run' : 'success', types}
   }
 
+  // A file that ACF would store as the site has it (defaults filled in) keeps its bytes. Otherwise
+  // only what changed on the site changes in the file.
+  private async fileContent(type: AcfObjectType, file: string, object: Record<string, unknown>): Promise<string | Uint8Array> {
+    const existing = await readJsonIfAny(file)
+    if (existing === undefined) return jsonFileContent(file, object)
+
+    const tracked = asRecord(existing)
+    const site = canonicalAcf(object)
+    const [normalized] = await normalizeAcf(this.wp, type, [tracked])
+    if (normalized === undefined) return jsonFileContent(file, object)
+    if (isSameAcf(canonicalAcf(normalized), site)) return jsonFileContent(file, object, () => true)
+
+    const kept = asRecord(keepAcfFileForm(tracked, canonicalAcf(normalized), site))
+    // Written only when ACF reads it as the site's own object: anything else gets the full export.
+    const [check] = await normalizeAcf(this.wp, type, [kept])
+    return jsonFileContent(file, check !== undefined && isSameAcf(canonicalAcf(check), site) ? kept : object, () => false)
+  }
+
   private async pullType(type: AcfObjectType, basePath: string): Promise<void> {
     const dir = join(basePath, type)
     const remoteList = await this.wp.get<Array<Record<string, unknown>>>(acfEndpoint(type))
@@ -60,14 +76,7 @@ export default class Pull extends LoopressCommand {
     await this.pullDirectory(dir, withKey, {
       dryRunMessage: `Would pull ${withKey.length} ${type} to ${dir}`,
       // The local file goes to the site to be normalized: never one outside `dir`.
-      // A file that ACF would store as the site has it (defaults filled in) keeps its bytes.
-      files: async ({key, object}) => [{
-        content: await jsonFileContent(fileInside(dir, `${key}.json`), object, async (existing) => {
-          const [normalized] = await normalizeAcf(this.wp, type, [asRecord(existing)])
-          return normalized !== undefined && isDeepStrictEqual(omit(normalized, ACF_VOLATILE_KEYS), omit(object, ACF_VOLATILE_KEYS))
-        }),
-        path: `${key}.json`,
-      }],
+      files: async ({key, object}) => [{content: await this.fileContent(type, fileInside(dir, `${key}.json`), object), path: `${key}.json`}],
       orphanReason: `in ${dir} no longer present on WordPress`,
       orphans: {keep: new Set(withKey.map(({key}) => key)), matcher: {extensions: ['.json'], key: basenameKey}, resource: 'acf', scope: `${type}/`},
       pulledMessage: `Pulled ${withKey.length} ${type} to ${dir}`,

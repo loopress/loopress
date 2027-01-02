@@ -1,8 +1,69 @@
 import {describe, expect, it} from 'vitest'
 
-import {acfEndpoint, acfFieldChanges, acfObjectEndpoint, getAcfKey, withDefaultBindings} from '../../../src/resources/acf/format.js'
+import {acfEndpoint, acfFieldChanges, acfObjectEndpoint, getAcfKey, isSameAcf, keepAcfFileForm, withDefaultBindings} from '../../../src/resources/acf/format.js'
 
 describe('acf-format', () => {
+  describe('keepAcfFileForm', () => {
+    // What ACF fills in on a field the file wrote short.
+    const full = (field: Record<string, unknown>) => ({required: 0, instructions: '', ...field})
+    const a = {key: 'field_a', label: 'A'}
+    const b = {key: 'field_b', label: 'B'}
+    const keep = (file: Array<Record<string, unknown>>, site: unknown[]) => {
+      const stored = file.map((field) => full(field))
+      return keepAcfFileForm({fields: file}, {fields: stored, menu_order: 0}, {fields: site, menu_order: 0})
+    }
+
+    it('leaves the defaults out of the parts the file wrote', () => {
+      expect(keep([a, b], [full({...a, label: 'New'}), full(b)])).toEqual({fields: [{...a, label: 'New'}, b]})
+    })
+
+    it('writes an added field in full without touching the others', () => {
+      const added = full({key: 'field_c', label: 'C'})
+
+      expect(keep([a, b], [added, full(a), full(b)])).toEqual({fields: [added, a, b]})
+    })
+
+    it('drops a removed field and follows a moved one by its key', () => {
+      expect(keep([a, b], [full(b)])).toEqual({fields: [b]})
+      expect(keep([a, b], [full(b), full(a)])).toEqual({fields: [b, a]})
+    })
+
+    it('writes a default changed on the site', () => {
+      expect(keep([a], [full({...a, required: 1})])).toEqual({fields: [{...a, required: 1}]})
+    })
+
+    it('goes down into sub fields and keyed flexible content layouts', () => {
+      const group = (child: Record<string, unknown>) => ({
+        fields: [{key: 'field_r', sub_fields: [child]}, {key: 'field_f', layouts: {layout_x: {key: 'layout_x', sub_fields: [child]}}}],
+      })
+
+      const renamed = {...a, label: 'New'}
+      const stored = full(a)
+      const onSite = full(renamed)
+
+      expect(keepAcfFileForm(group(a), group(stored), group(onSite))).toEqual(group(renamed))
+    })
+  })
+
+  describe('keepAcfFileForm, ordered maps', () => {
+    it('keeps the site order of choices, option groups and layouts', () => {
+      const file = {choices: {b: 'B', c: 'C'}, groups: {choices: {G: {y: 'Y', z: 'Z'}}}, layouts: {two: {label: 'Two'}}}
+      const site = {choices: {a: 'A', b: 'B', c: 'C'}, groups: {choices: {G: {z: 'Z', y: 'Y'}}}, layouts: {one: {label: 'One'}, two: {label: 'Two'}}}
+
+      const kept = keepAcfFileForm(file, file, site) as typeof site
+
+      expect(Object.keys(kept.choices)).toEqual(['a', 'b', 'c'])
+      expect(Object.keys(kept.groups.choices.G)).toEqual(['z', 'y'])
+      expect(Object.keys(kept.layouts)).toEqual(['one', 'two'])
+    })
+  })
+
+  describe('isSameAcf', () => {
+    it('tells a choices map from a list of the same pairs', () => {
+      expect(isSameAcf({choices: {a: 'A'}}, {choices: [['a', 'A']]})).toBe(false)
+    })
+  })
+
   describe('withDefaultBindings', () => {
     it('treats an absent allow_in_bindings as false on fields, sub fields and layouts', () => {
       const group = {fields: [{key: 'field_a', type: 'repeater', sub_fields: [{key: 'field_b', type: 'text'}]}, {allow_in_bindings: true, key: 'field_c', type: 'text'}], key: 'group_x'}
