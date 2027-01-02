@@ -107,6 +107,7 @@ class RouteContractTest extends BrainMonkeyTestCase
                     [
                         'namespace' => ['required' => true, 'validate_callback' => self::CLOSURE],
                         'prune' => ['type' => 'array', 'items' => ['type' => 'string'], 'default' => []],
+                        'restore' => ['type' => 'boolean', 'default' => false],
                     ],
                 ],
             ],],

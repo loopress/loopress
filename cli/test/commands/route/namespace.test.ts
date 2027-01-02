@@ -46,7 +46,7 @@ describe('route namespace', () => {
       expect(await run(cmd)).toBe('old-api/v1')
 
       await (cmd as unknown as {restoreNamespace(previous: string): Promise<void>}).restoreNamespace('old-api/v1')
-      expect(wp.put).toHaveBeenLastCalledWith('loopress/v1/api-namespace', {namespace: 'old-api/v1'})
+      expect(wp.put).toHaveBeenLastCalledWith('loopress/v1/api-namespace', {namespace: 'old-api/v1', restore: true})
     })
 
     it('puts the previous namespace back when the site refuses the routes', async () => {
@@ -65,7 +65,7 @@ describe('route namespace', () => {
         expect(post).toHaveBeenCalledWith('loopress/v1/api-files/batch', expect.anything())
         expect(wp.put.mock.calls).toEqual([
           ['loopress/v1/api-namespace', {namespace: 'my-api/v2'}],
-          ['loopress/v1/api-namespace', {namespace: 'old-api/v1'}],
+          ['loopress/v1/api-namespace', {namespace: 'old-api/v1', restore: true}],
         ])
       } finally {
         rmSync(root, {force: true, recursive: true})

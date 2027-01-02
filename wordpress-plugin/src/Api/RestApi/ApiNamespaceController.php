@@ -49,6 +49,11 @@ final readonly class ApiNamespaceController
                         'items'   => ['type' => 'string'],
                         'default' => [],
                     ],
+                    // Set by the CLI when a failed push puts the previous namespace back.
+                    'restore' => [
+                        'type'    => 'boolean',
+                        'default' => false,
+                    ],
                 ],
             ],
         ]);
@@ -65,7 +70,10 @@ final readonly class ApiNamespaceController
 
         $pruned = array_filter((array) $request->get_param('prune'), is_string(...));
 
-        return $this->mapServiceExceptions(function () use ($namespace, $pruned): WP_REST_Response {
+        $restore = (bool) $request->get_param('restore');
+
+        // Under the route files' lock: no push may add a file between the check and the write.
+        return $this->mapServiceExceptions(fn(): WP_REST_Response => $this->directory->exclusively(function () use ($namespace, $pruned, $restore): WP_REST_Response {
             $server = rest_get_server();
             if (
                 ApiNamespace::takenByOthers($namespace, $server->get_namespaces())
@@ -76,23 +84,23 @@ final readonly class ApiNamespaceController
 
             $current = ApiNamespace::current();
             if ($namespace !== $current) {
-                $this->assertRouteFilesFit($namespace, $pruned);
+                $this->assertRouteFilesFit($namespace, $pruned, $restore);
                 update_option(ApiNamespace::PREVIOUS_OPTION, $current, false);
             }
             update_option(ApiNamespace::OPTION, $namespace);
 
             return new WP_REST_Response(['namespace' => $namespace], 200);
-        });
+        }));
     }
 
     // A push only sends changed files: those that stay on the site move with the namespace
     // without going through ApiFilesController's push-time checks again.
     /** @param array<string> $pruned */
-    private function assertRouteFilesFit(string $wanted, array $pruned): void
+    private function assertRouteFilesFit(string $wanted, array $pruned, bool $restore): void
     {
         $server = rest_get_server();
         // A failed push puts the previous namespace back, whoever registered around it since.
-        $restoring = $wanted === get_option(ApiNamespace::PREVIOUS_OPTION);
+        $restoring = $restore && $wanted === get_option(ApiNamespace::PREVIOUS_OPTION);
         $routes    = [];
 
         foreach (array_diff($this->directory->listSlugs(), $pruned) as $slug) {

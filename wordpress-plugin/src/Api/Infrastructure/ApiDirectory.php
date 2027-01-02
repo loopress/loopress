@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Api\Infrastructure;
 
+use Loopress\Api\ApiNamespace;
 use Loopress\Shared\AbstractFilesDirectory;
 
 /**
@@ -21,6 +22,19 @@ class ApiDirectory extends AbstractFilesDirectory
     // without any separate "resolved" state to track. Read by ApiFilesController::list_files()
     // to annotate the "API Routes" view with per-file load failures.
     public const string LOAD_ERRORS_OPTION = 'loopress_api_load_errors';
+
+    // WordPress loaded the options before this request waited for the lock: drop them, so a push
+    // and a namespace change each check against what the other has just written.
+    public function exclusively(callable $work): mixed
+    {
+        return parent::exclusively(static function () use ($work): mixed {
+            wp_cache_delete('alloptions', 'options');
+            wp_cache_delete('notoptions', 'options');
+            wp_cache_delete(ApiNamespace::OPTION, 'options');
+
+            return $work();
+        });
+    }
 
     // Only the root index.php is the anti-listing guard; a nested one is a route file.
     protected function isIgnoredFile(string $relativePath): bool

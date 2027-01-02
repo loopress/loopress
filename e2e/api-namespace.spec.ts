@@ -83,6 +83,7 @@ test('a ".vN" file name serves a second version of a route next to the first', a
     `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${className}\n{\n    public function get(): array\n    {\n        return ['version' => ${version}];\n    }\n}\n`
   const answer = async (namespace: string) =>
     (await request.get(`${wp.url}/wp-json/${namespace}/versioned/42`, {headers: auth})).json()
+  const site = (await (await request.get(`${wp.url}/wp-json/loopress/v1/api-namespace`, {headers: auth})).json()) as {namespace: string}
 
   mkdirSync(join(projectDir, 'routes', 'versioned'), {recursive: true})
   writeFileSync(join(projectDir, 'routes', 'versioned', '[id].php'), route('VersionedFirst', 1))
@@ -112,5 +113,6 @@ test('a ".vN" file name serves a second version of a route next to the first', a
   } finally {
     await runCli(['route', 'rm', 'versioned/[id]', '--yes'])
     await runCli(['route', 'rm', 'versioned/[id].v2', '--yes'])
+    await request.put(`${wp.url}/wp-json/loopress/v1/api-namespace`, {data: {namespace: site.namespace}, headers: auth})
   }
 })

@@ -227,7 +227,7 @@ describe('push', () => {
 
       await expect(cmd.run()).rejects.toThrow('boom')
 
-      expect(put.mock.calls).toEqual([[NAMESPACE, {namespace: 'loopress-api/v1'}], [NAMESPACE, {namespace: 'old/v1'}]])
+      expect(put.mock.calls).toEqual([[NAMESPACE, {namespace: 'loopress-api/v1'}], [NAMESPACE, {namespace: 'old/v1', restore: true}]])
       expect(warnings()).toEqual(['The routes were not pushed: API namespace restored to old/v1'])
     })
 

@@ -418,7 +418,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
 
     private async restoreNamespace(previous: string): Promise<void> {
       try {
-        await this.wp.put(API_NAMESPACE_ENDPOINT, {namespace: previous})
+        await this.wp.put(API_NAMESPACE_ENDPOINT, {namespace: previous, restore: true})
         this.warn(`The routes were not pushed: API namespace restored to ${previous}`)
       } catch {
         this.warn(`The routes were not pushed and the API namespace could not be restored: it is still set by this push, run \`lps route push\` again or set it back to ${previous}`)

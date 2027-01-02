@@ -24,6 +24,7 @@ class ApiDirectoryTest extends BrainMonkeyTestCase
         // Default: filters are a passthrough, so maxFileBytes()/maxTotalBytes() return their
         // constants. The size-limit tests below override this.
         Functions\when('apply_filters')->alias(static fn (string $hook, mixed $value = null): mixed => $value);
+        Functions\when('wp_cache_delete')->justReturn(true);
 
         $this->tmpDir = sys_get_temp_dir() . '/loopress-api-test-' . uniqid();
         mkdir($this->tmpDir, 0755, true);

@@ -77,6 +77,24 @@ class ApiNamespaceControllerTest extends BrainMonkeyTestCase
         $this->assertSame(200, $this->controller->update_namespace(RestRequest::with(['namespace' => 'wc/v3']))->status);
     }
 
+    /** @return iterable<string, array{bool, int}> */
+    public static function returnsToThePreviousNamespace(): iterable
+    {
+        yield 'failed push rollback' => [true, 200];
+        yield 'deliberate change back' => [false, 400];
+    }
+
+    #[DataProvider('returnsToThePreviousNamespace')]
+    public function test_only_a_rollback_skips_the_owner_check_of_versioned_route_files(bool $restore, int $status): void
+    {
+        $this->registeredNamespaces(['wp/v2', 'acme/v2', 'wc/v3'], 'vendor/v1', 'wc/v1');
+        Functions\when('update_option')->justReturn(true);
+
+        $request = RestRequest::with(['namespace' => 'wc/v1', 'restore' => $restore]);
+
+        $this->assertSame($status, $this->controllerWithFiles(['search.v3'])->update_namespace($request)->status);
+    }
+
     public function test_update_namespace_accepts_one_only_versioned_route_files_registered(): void
     {
         $this->registeredNamespaces(['wp/v2', 'acme/v1', 'acme/v2'], 'acme/v1');
@@ -124,6 +142,7 @@ class ApiNamespaceControllerTest extends BrainMonkeyTestCase
     {
         $directory = $this->createStub(ApiDirectory::class);
         $directory->method('listSlugs')->willReturn($files);
+        $directory->method('exclusively')->willReturnCallback(static fn(callable $work): mixed => $work());
 
         return new ApiNamespaceController($directory);
     }
