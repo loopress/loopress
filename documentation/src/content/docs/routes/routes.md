@@ -36,8 +36,8 @@ Two things tie everything together:
 
 | Element | Rule | Example |
 |---------|------|---------|
-| Filename | Lowercase kebab-case path segments (letters, digits, hyphens), optionally nested in subdirectories, `.php` extension | `hello-world.php` |
-| Route | The path without extension, under the [namespace](#the-route-namespace). A nested `index.php` answers at its directory's path | `/loopress-api/v1/hello-world` |
+| Filename | Lowercase kebab-case path segments (letters, digits, hyphens), optionally nested in subdirectories, an optional `.vN` [version suffix](#versioning-a-route), `.php` extension | `hello-world.php` |
+| Route | The path without extension and [version suffix](#versioning-a-route), under the [namespace](#the-route-namespace). A nested `index.php` answers at its directory's path | `/loopress-api/v1/hello-world` |
 
 **A nested `index.php` is its directory's route.** `routes/orders/index.php` answers at `/loopress-api/v1/orders`, the same way `routes/orders/[order_id]/index.php` answers at `/loopress-api/v1/orders/482`. It's a convenience for grouping a resource's files in one directory, not a second way to declare a route: `routes/orders.php` and `routes/orders/index.php` resolve to the same path, so pushing both is rejected. At the root, `routes/index.php` is reserved (the directory's own anti-listing guard, and `/loopress-api/v1/` is already the namespace's discovery index): give the file a name instead.
 
@@ -338,6 +338,25 @@ Only string-to-string pairs are applied, anything else in the array is ignored. 
 ### Don't set the same header name in both places
 
 `headers()` is applied after your verb method runs, so if the same header name appears in both a `WP_REST_Response` and `headers()`, `headers()` silently wins, even if the `WP_REST_Response` value was the more specific one. Keep the two non-overlapping: `WP_REST_Response` for whatever varies by verb or request, `headers()` strictly for what must apply route-wide, CORS being the main case.
+
+## Versioning a route
+
+A file name ending in `.vN` serves the same path under version `N` of [the namespace](#the-route-namespace), so a breaking change can go live next to the route your clients still call:
+
+| File | URL |
+|---|---|
+| `routes/search.php` | `/loopress-api/v1/search` |
+| `routes/search.v2.php` | `/loopress-api/v2/search` |
+| `routes/orders/[order_id].v2.php` | `/loopress-api/v2/orders/482` |
+| `routes/orders/index.v2.php` | `/loopress-api/v2/orders` |
+
+- A file without a suffix uses `route.namespace` as written. With one, only its version changes: `acme/v1` gives `acme/v2`.
+- The suffix goes on the file name, not on a folder: `routes/v2/search.php` answers at `/loopress-api/v1/v2/search`.
+- Each file is its own route, with its own class name (`Search`, `SearchV2`).
+- Two files resolving to the same version and path are refused: `search.v1.php` next to `search.php` under a `/v1` namespace.
+- A version whose namespace is reserved, or registered by another plugin, is refused on push.
+- Changing the prefix of `route.namespace` moves every version. Changing only its version moves the files without a suffix.
+- A `route.namespace` change is refused on push when the files on the site no longer fit: two of them on the same URL, or a version whose namespace is reserved or registered by another plugin. Files the same push prunes are left out.
 
 ## The route namespace
 

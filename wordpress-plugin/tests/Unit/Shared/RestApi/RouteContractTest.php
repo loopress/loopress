@@ -102,7 +102,14 @@ class RouteContractTest extends BrainMonkeyTestCase
             ],],
             'ApiNamespaceController' => [ApiNamespaceController::class, [
                 'GET /api-namespace' => ['get_namespace', []],
-                'PUT /api-namespace' => ['update_namespace', ['namespace' => ['required' => true, 'validate_callback' => self::CLOSURE]]],
+                'PUT /api-namespace' => [
+                    'update_namespace',
+                    [
+                        'namespace' => ['required' => true, 'validate_callback' => self::CLOSURE],
+                        'prune' => ['type' => 'array', 'items' => ['type' => 'string'], 'default' => []],
+                        'restore' => ['type' => 'boolean', 'default' => false],
+                    ],
+                ],
             ],],
             'AppsController' => [AppsController::class, [
                 'GET /apps' => ['list_apps', []],

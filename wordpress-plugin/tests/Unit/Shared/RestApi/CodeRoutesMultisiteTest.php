@@ -144,7 +144,7 @@ class CodeRoutesMultisiteTest extends BrainMonkeyTestCase
         $controller = match ($name) {
             'hook files'     => new HookFilesController($this->createStub(HooksDirectory::class)),
             'api files'      => new ApiFilesController($this->createStub(ApiDirectory::class)),
-            'api namespace'  => new ApiNamespaceController(),
+            'api namespace'  => new ApiNamespaceController($this->createStub(ApiDirectory::class)),
             'block files'    => (new \ReflectionClass(BlockFilesController::class))->newInstanceWithoutConstructor(),
             'apps'           => new AppsController($this->createStub(AppsDirectory::class), $this->createStub(AppStore::class), $this->createStub(AppsDiagnostics::class)),
             'composer'       => new ComposerController($this->createStub(ComposerService::class)),

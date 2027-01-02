@@ -318,7 +318,7 @@ describe('planEject, what it takes and leaves', () => {
   ])('routes api/%s.php to %s', async (file, route) => {
     write(`api/${file}.php`, '<?php\n  namespace Acme;\n  class Route {}\n')
 
-    expect(fileOf(await planEject(dir, {}, 'site'), 'bootstrap.php')).toContain(String.raw`['${file}.php', ${php(route)}, \Acme\Route::class],`)
+    expect(fileOf(await planEject(dir, {}, 'site'), 'bootstrap.php')).toContain(String.raw`['${file}.php', 'loopress-api/v1', ${php(route)}, \Acme\Route::class],`)
   })
 
   it('reads a declared type only from a file of its kind at the top of its folder', async () => {

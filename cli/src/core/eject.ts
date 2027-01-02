@@ -7,7 +7,7 @@ import type {LoopressLocalConfig} from '../adapters/files/loopress-config.js'
 import {importsIn, resolveName} from '../adapters/files/hook-warnings.js'
 import {walkFiles} from '../adapters/files/readdir-tolerant.js'
 import {resolveResourceDir, resolveRouteDir, type ResourceDirKind} from '../adapters/files/resource-dirs.js'
-import {localApiNamespace} from '../resources/api-namespace.js'
+import {apiNamespaceProblem, fileNamespace, localApiNamespace} from '../resources/api-namespace.js'
 import {type LocalBlock, readLocalBlocks} from '../resources/block/format.js'
 import {COMPOSER_JSON} from '../resources/dependencies/composer.js'
 import {readLocalPages} from '../resources/page/format.js'
@@ -335,12 +335,13 @@ spl_autoload_register(static function (string $class): void {
 });`
 }
 
-type EjectedRoute = {className: string; content: string; file: string; route: string}
+type EjectedRoute = {className: string; content: string; file: string; namespace: string; route: string}
 
 // Same rule as ApiDirectory::routeSlug() and RouteLoader::segmentToRegex(): a trailing "index"
 // names its folder, a "[id]" segment becomes a named capture group.
 function routeFor(slug: string): string {
   return `/${slug
+    .replace(/\.v[1-9]\d*$/u, '')
     .replace(/\/index$/u, '')
     .split('/')
     .map((segment) => {
@@ -380,10 +381,15 @@ async function readApi(ctx: Context): Promise<EjectedRoute[]> {
       const {className} = readClass(content)
       const slug = file.slice(0, -'.php'.length)
       const route = routeFor(slug)
-      const other = seen.get(route)
+      const configured = localApiNamespace(ctx.config)
+      const namespace = fileNamespace(configured, slug)
+      // The configured namespace is `lps validate`'s to check, a derived one only exists here.
+      const problem = namespace === configured ? undefined : apiNamespaceProblem(namespace, `the namespace of ${file}`)
+      if (problem !== undefined) throw new Error(problem)
+      const other = seen.get(namespace + route)
       if (other !== undefined) throw new Error(`same route as api/${other}`)
-      seen.set(route, file)
-      routes.push({className, content: guardClassFile(content), file, route})
+      seen.set(namespace + route, file)
+      routes.push({className, content: guardClassFile(content), file, namespace, route})
     } catch (error) {
       ctx.unsupported.push(`api/${file}: ${errorMessage(error)}`)
     }
@@ -424,8 +430,8 @@ final class Permission
 `
 
 function apiSection(routes: EjectedRoute[], namespace: string): string {
-  const table = routes.map(({className, file, route}) => `    [${php(file)}, ${php(route)}, ${className}::class],`).join('\n')
-  return String.raw`// REST routes (api/): one REST route per file under ${namespace}, one endpoint per public
+  const table = routes.map(({className, file, namespace: own, route}) => `    [${php(file)}, ${php(own)}, ${php(route)}, ${className}::class],`).join('\n')
+  return String.raw`// REST routes (api/): one REST route per file under ${namespace} (a ".vN" file under version N), one endpoint per public
 // get/post/put/patch/delete method. Permission: #[Permission] on the method, on the class, the file's
 // permission(), else manage_options. A throwing callback answers 500 (permission: denies), never a fatal.
 require_once __DIR__ . '/runtime/api-attributes.php';
@@ -454,7 +460,7 @@ ${table}
     ];
     $verbs = ['get' => 'GET', 'post' => 'POST', 'put' => 'PUT', 'patch' => 'PATCH', 'delete' => 'DELETE'];
 
-    foreach ($files as [$file, $route, $class]) {
+    foreach ($files as [$file, $namespace, $route, $class]) {
         try {
             require_once __DIR__ . '/api/' . $file;
             $instance = new $class();
@@ -504,7 +510,7 @@ ${table}
                 $log("{$file}: no public get/post/put/patch/delete method");
                 continue;
             }
-            register_rest_route(${php(namespace)}, $route, $endpoints);
+            register_rest_route($namespace, $route, $endpoints);
         } catch (\Throwable $e) {
             $log("{$file}: failed to load: " . $e->getMessage());
         }

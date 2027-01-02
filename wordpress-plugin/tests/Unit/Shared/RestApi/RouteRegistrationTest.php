@@ -6,6 +6,7 @@ namespace Loopress\Tests\Unit\Shared\RestApi;
 
 use Brain\Monkey\Functions;
 use Loopress\Acf\AcfController;
+use Loopress\Api\Infrastructure\ApiDirectory;
 use Loopress\Api\RestApi\ApiNamespaceController;
 use Loopress\Blocks\BlockFilesController;
 use Loopress\Capabilities\CapabilitiesController;
@@ -37,7 +38,7 @@ class RouteRegistrationTest extends BrainMonkeyTestCase
 
     public function test_api_namespace_routes_validate_the_namespace_before_it_is_stored(): void
     {
-        (new ApiNamespaceController())->register_routes();
+        (new ApiNamespaceController($this->createStub(ApiDirectory::class)))->register_routes();
 
         $this->assertSame(['GET /api-namespace', 'PUT /api-namespace'], $this->registered());
         $this->assertGuardedByManageOptions();

@@ -62,7 +62,20 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
     public function test_isValidFilename_accepts_a_nested_index(): void
     {
         $this->assertTrue(ApiFilesController::isValidFilename('orders/index'));
+        $this->assertTrue(ApiFilesController::isValidFilename('index/index'));
+        $this->assertTrue(ApiFilesController::isValidFilename('index/index.v2'));
         $this->assertTrue(ApiFilesController::isValidFilename('orders/[order_id]/index'));
+    }
+
+    public function test_isValidFilename_accepts_a_version_suffix_on_the_file_name_only(): void
+    {
+        foreach (['search.v2', 'orders/[order_id].v2', 'orders/index.v10'] as $name) {
+            $this->assertTrue(ApiFilesController::isValidFilename($name), $name);
+        }
+
+        foreach (['index.v2', 'search.v0', 'search.v02', 'search.2', 'search.v2.v3', 'orders.v2/search', 'search..v2'] as $name) {
+            $this->assertFalse(ApiFilesController::isValidFilename($name), $name);
+        }
     }
 
     public function test_isValidFilename_rejects_path_traversal(): void
@@ -1241,5 +1254,68 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
         $response = $this->controller->push_batch(RestRequest::with(['files' => [$this->validFile('moved', 'WP_Post')]]));
 
         $this->assertSame($status, $response->status);
+    }
+
+    // ── version suffix ───────────────────────────────────────────────────────
+
+    public function test_push_file_refuses_two_files_resolving_to_the_same_version_and_path(): void
+    {
+        Functions\when('get_option')->justReturn('loopress-api/v1');
+        $this->directory->method('listSlugs')->willReturn(['search']);
+
+        $response = $this->controller->push_file(RestRequest::with($this->validFile('search.v1', 'SearchOne')));
+
+        $this->assertSame(400, $response->status);
+        $this->assertStringContainsString('resolve to the same route', (string) json_encode($response->get_data()));
+    }
+
+    public function test_push_file_accepts_another_version_of_a_path(): void
+    {
+        $this->restServer(['wp/v2']);
+        $this->directory->method('listSlugs')->willReturn(['search']);
+
+        $this->assertSame(200, $this->controller->push_file(RestRequest::with($this->validFile('search.v2', 'SearchTwo')))->status);
+    }
+
+    public function test_push_file_refuses_a_version_whose_namespace_another_plugin_registered(): void
+    {
+        $this->restServer(['loopress-api/v2']);
+
+        $response = $this->controller->push_file(RestRequest::with($this->validFile('search.v2', 'SearchTwo')));
+
+        $this->assertSame(400, $response->status);
+        $this->assertStringContainsString('already registered on this site', (string) json_encode($response->get_data()));
+    }
+
+    public function test_push_file_refuses_a_version_resolving_to_the_reserved_namespace(): void
+    {
+        Functions\when('get_option')->justReturn('loopress/v2');
+
+        $response = $this->controller->push_file(RestRequest::with($this->validFile('search.v1', 'SearchOne')));
+
+        $this->assertSame(400, $response->status);
+        $this->assertStringContainsString('reserved', (string) json_encode($response->get_data()));
+    }
+
+    /** @param list<string> $namespaces whose routes are not Loopress's */
+    private function restServer(array $namespaces): void
+    {
+        Functions\when('get_option')->justReturn('loopress-api/v1');
+        Functions\when('rest_get_server')->justReturn(new readonly class($namespaces) {
+            /** @param list<string> $namespaces */
+            public function __construct(private array $namespaces) {}
+
+            /** @return list<string> */
+            public function get_namespaces(): array
+            {
+                return $this->namespaces;
+            }
+
+            /** @return array<string, list<array<string, mixed>>> */
+            public function get_routes(string $name): array
+            {
+                return ["/{$name}/other" => [[]]];
+            }
+        });
     }
 }

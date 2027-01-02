@@ -88,6 +88,9 @@ export function phpFileProblems(spec: Pick<PhpFilesResource, 'filenamePattern' |
   return problems
 }
 
+// A kebab-case path segment, or a dynamic one like [order_id].
+const ROUTE_SEGMENT = String.raw`(?:[a-z0-9-]+|\[[A-Za-z_]\w*\])`
+
 export const API_FILES_RESOURCE: PhpFilesResource = {
   cliName: ROUTE.id,
   dirKind: ROUTE.id,
@@ -96,10 +99,10 @@ export const API_FILES_RESOURCE: PhpFilesResource = {
   endpoint: 'loopress/v1/api-files',
   // Mirrors ApiFilesController::isValidFilename(): kebab-case segments or a bracketed dynamic
   // segment like [order_id], joined by '/', and never a root "index" (api/index.php is
-  // reserved; a nested orders/index.php is the /orders route).
-  filenamePattern: /^(?!index$)(?:[a-z0-9-]+|\[[A-Za-z_]\w*\])(?:\/(?:[a-z0-9-]+|\[[A-Za-z_]\w*\]))*$/u,
+  // reserved; a nested orders/index.php is the /orders route). The last segment may end in ".vN".
+  filenamePattern: new RegExp(String.raw`^(?!index(?:\.v\d+)?$)${ROUTE_SEGMENT}(?:/${ROUTE_SEGMENT})*(?:\.v[1-9]\d*)?$`, 'u'),
   invalidFilenameHint:
-    'each path segment must be lowercase letters, digits, and hyphens, or a bracketed dynamic segment like "[order_id]" (e.g. "invoice-pdf/[order_id].php"), and a root "index.php" is reserved: name the file, or nest it (orders/index.php is the /orders route)',
+    'each path segment must be lowercase letters, digits, and hyphens, or a bracketed dynamic segment like "[order_id]" (e.g. "invoice-pdf/[order_id].php"), and a root "index.php" is reserved: name the file, or nest it (orders/index.php is the /orders route). The file name may end in a version suffix, as in "search.v2.php"',
   label: 'REST routes',
   listDescription: 'List REST routes on WordPress',
   noun: 'route file',

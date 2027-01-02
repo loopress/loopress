@@ -96,6 +96,11 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
       `    #[Permission(public: true)]\n    public function get(WP_REST_Request $request): array\n    {\n        return ['hello' => 'from a route', 'echo' => $request->get_param('q')];\n    }\n\n` +
       `    public function post(): array\n    {\n        return ['secret' => true];\n    }\n}\n`,
   )
+  write(
+    projectDir,
+    `routes/${routeSlug}.v2.php`,
+    `<?php\ndeclare(strict_types=1);\n\nuse Loopress\\Api\\Attribute\\Permission;\n\n#[Permission(public: true)]\nfinal class ${routeClass}Two\n{\n    public function get(): array\n    {\n        return ['hello' => 'from version two'];\n    }\n}\n`,
+  )
   write(projectDir, `blocks/${block}/block.json`, JSON.stringify({apiVersion: 3, name: `loopress/${block}`, style: 'file:./style.css', title: 'Ejected card'}))
   write(projectDir, `blocks/${block}/render.php`, `<p class="${block}">card says <?= esc_html($attributes['word'] ?? 'nothing') ?></p>\n`)
   write(projectDir, `blocks/${block}/style.css`, `.${block} { color: rebeccapurple; }\n`)
@@ -128,6 +133,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
   const snapshot = async (): Promise<Record<string, string>> => ({
     page: await blockCss(await (await request.get(pageUrl)).text()),
     route: await (await request.get(`${wp.url}/wp-json/loopress-api/v1/${routeSlug}?q=1`)).text(),
+    routeVersion: await (await request.get(`${wp.url}/wp-json/loopress-api/v2/${routeSlug}`)).text(),
     routeClosed: String((await request.post(`${wp.url}/wp-json/loopress-api/v1/${routeSlug}`)).status()),
     post: await (await request.get(`${wp.url}/wp-json/wp/v2/${type}/${postId}`)).text(),
     user: JSON.stringify(((await (await restGet(request, wp, `wp/v2/users/${userId}?context=edit`)).json()) as {capabilities: unknown}).capabilities),
@@ -141,6 +147,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
   expect(before.post).toContain('400 g')
   expect(before.route).toContain('from a route')
   expect(before.routeClosed).toBe('401')
+  expect(before.routeVersion).toContain('from version two')
 
   const dryRun = await runCli(['eject', '--dry-run'])
   expect(dryRun.exitCode, output(dryRun)).toBe(0)
@@ -174,7 +181,7 @@ test('the ejected plugin serves the same site once Loopress is deactivated', asy
     await restDelete(request, wp, `wp/v2/${type}/${postId}?force=true`)
     const pages = (await (await restGet(request, wp, `wp/v2/pages?slug=${pageSlug}&status=any`)).json()) as Array<{id: number}>
     for (const {id} of pages) await restDelete(request, wp, `wp/v2/pages/${id}?force=true`)
-    for (const args of [['cpt', 'rm', type], ['taxonomy', 'rm', tax], ['meta', 'rm', type], ['role', 'rm', role], ['pattern', 'rm', type], ['hook', 'rm', hookFile], ['route', 'rm', routeSlug], ['block', 'rm', block]]) {
+    for (const args of [['cpt', 'rm', type], ['taxonomy', 'rm', tax], ['meta', 'rm', type], ['role', 'rm', role], ['pattern', 'rm', type], ['hook', 'rm', hookFile], ['route', 'rm', routeSlug], ['route', 'rm', `${routeSlug}.v2`], ['block', 'rm', block]]) {
       await runCli([...args, '--yes'])
     }
   }

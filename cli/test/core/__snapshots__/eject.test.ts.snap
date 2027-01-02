@@ -347,7 +347,7 @@ add_action('init', static function (): void {
     }
 });
 
-// REST routes (api/): one REST route per file under loopress-api/v1, one endpoint per public
+// REST routes (api/): one REST route per file under loopress-api/v1 (a ".vN" file under version N), one endpoint per public
 // get/post/put/patch/delete method. Permission: #[Permission] on the method, on the class, the file's
 // permission(), else manage_options. A throwing callback answers 500 (permission: denies), never a fatal.
 require_once __DIR__ . '/runtime/api-attributes.php';
@@ -372,13 +372,13 @@ add_action('rest_api_init', static function (): void {
         };
     };
     $files = [
-    ['a.b-c.php', '/a\\\\.b\\\\-c', \\Dotted::class],
-    ['books/[id].php', '/books/(?P<id>[^/]+)', \\Book::class],
-    ['books/index.php', '/books', \\Acme\\Api\\Books::class],
+    ['a.b-c.php', 'loopress-api/v1', '/a\\\\.b\\\\-c', \\Dotted::class],
+    ['books/[id].php', 'loopress-api/v1', '/books/(?P<id>[^/]+)', \\Book::class],
+    ['books/index.php', 'loopress-api/v1', '/books', \\Acme\\Api\\Books::class],
     ];
     $verbs = ['get' => 'GET', 'post' => 'POST', 'put' => 'PUT', 'patch' => 'PATCH', 'delete' => 'DELETE'];
 
-    foreach ($files as [$file, $route, $class]) {
+    foreach ($files as [$file, $namespace, $route, $class]) {
         try {
             require_once __DIR__ . '/api/' . $file;
             $instance = new $class();
@@ -428,7 +428,7 @@ add_action('rest_api_init', static function (): void {
                 $log("{$file}: no public get/post/put/patch/delete method");
                 continue;
             }
-            register_rest_route('loopress-api/v1', $route, $endpoints);
+            register_rest_route($namespace, $route, $endpoints);
         } catch (\\Throwable $e) {
             $log("{$file}: failed to load: " . $e->getMessage());
         }

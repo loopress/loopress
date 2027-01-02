@@ -46,7 +46,7 @@ describe('route namespace', () => {
       expect(await run(cmd)).toBe('old-api/v1')
 
       await (cmd as unknown as {restoreNamespace(previous: string): Promise<void>}).restoreNamespace('old-api/v1')
-      expect(wp.put).toHaveBeenLastCalledWith('loopress/v1/api-namespace', {namespace: 'old-api/v1'})
+      expect(wp.put).toHaveBeenLastCalledWith('loopress/v1/api-namespace', {namespace: 'old-api/v1', restore: true})
     })
 
     it('puts the previous namespace back when the site refuses the routes', async () => {
@@ -56,7 +56,7 @@ describe('route namespace', () => {
         const cmd = new Push([root], fakeOclifConfig)
         const {wp} = setup(cmd, 'old-api/v1', {rootDir: root, route: {namespace: 'my-api/v2'}})
         wp.get = vi.fn(async (path: string) => (path === 'loopress/v1/api-namespace' ? {namespace: 'old-api/v1'} : []))
-        const post = vi.fn().mockRejectedValue(new Error('boom'))
+        const post = vi.fn().mockRejectedValue(new Error('boom', {cause: {response: {statusCode: 400}}}))
         Object.assign(wp, {post})
         Object.assign(cmd, {overwrite: true})
 
@@ -65,7 +65,7 @@ describe('route namespace', () => {
         expect(post).toHaveBeenCalledWith('loopress/v1/api-files/batch', expect.anything())
         expect(wp.put.mock.calls).toEqual([
           ['loopress/v1/api-namespace', {namespace: 'my-api/v2'}],
-          ['loopress/v1/api-namespace', {namespace: 'old-api/v1'}],
+          ['loopress/v1/api-namespace', {namespace: 'old-api/v1', restore: true}],
         ])
       } finally {
         rmSync(root, {force: true, recursive: true})
@@ -77,6 +77,13 @@ describe('route namespace', () => {
       const {wp} = setup(cmd, 'my-api/v2', {route: {namespace: 'my-api/v2'}})
       await run(cmd)
       expect(wp.put).not.toHaveBeenCalled()
+    })
+
+    it('tells the site which files the same push prunes', async () => {
+      const cmd = new Push([], fakeOclifConfig)
+      const {wp} = setup(cmd, 'old-api/v1', {route: {namespace: 'my-api/v2'}})
+      await (cmd as unknown as {pushNamespace(pruneList: string[]): Promise<string | undefined>}).pushNamespace(['search'])
+      expect(wp.put).toHaveBeenCalledWith('loopress/v1/api-namespace', {namespace: 'my-api/v2', prune: ['search']})
     })
 
     it('still reads the old api.namespace key', async () => {
