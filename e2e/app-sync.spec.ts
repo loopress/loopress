@@ -243,3 +243,24 @@ test("lps push ships the apps, lps diff sees them, --skip app leaves them out", 
 
 	await runCli(["app", "remove", name, "--yes"]);
 });
+
+test("an explicit entry survives a pull on another machine", async ({projectDir, runCli}) => {
+	const name = `e2e-entry-${Date.now()}`;
+	scaffoldApp(projectDir, name, "export const v = 1");
+	const folder = join(projectDir, "apps", name);
+	// Not what index.html declares: it also has a stylesheet.
+	const entry = {scripts: ["assets/index-abc.js"], styles: []};
+	writeFileSync(join(folder, "loopress.app.json"), JSON.stringify({entry}));
+	const pushed = await runCli(["app", "push"]);
+	expect(pushed.exitCode, pushed.stderr).toBe(0);
+
+	rmSync(folder, {recursive: true});
+	const pulled = await runCli(["app", "pull", "--overwrite"]);
+	expect(pulled.exitCode, pulled.stderr).toBe(0);
+	expect(JSON.parse(readFileSync(join(folder, "loopress.app.json"), "utf8"))).toMatchObject({entry});
+
+	const inSync = await runCli(["diff", "--only", "app"]);
+	expect(inSync.exitCode, inSync.stdout).toBe(0);
+
+	await runCli(["app", "remove", name, "--yes"]);
+});

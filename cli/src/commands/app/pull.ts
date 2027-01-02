@@ -1,8 +1,10 @@
 import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
+import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {readdir, readFile} from 'node:fs/promises'
 import {join, resolve, sep} from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
 
 import type {PlannedFile, PullPlan} from '../../core/pull-plan.js'
@@ -11,7 +13,7 @@ import {fileInside} from '../../adapters/files/file-tree.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {writeLastSeen} from '../../adapters/state/last-seen.js'
 import {LoopressCommand} from '../../core/base.js'
-import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, parseAppConfig} from '../../resources/app/manifest.js'
+import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, deriveEntry, parseAppConfig} from '../../resources/app/manifest.js'
 import {errorCode, errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
@@ -90,6 +92,25 @@ export default class Pull extends LoopressCommand {
     return {orphans, pulled: apps.map(({count, name}) => ({files: count, name})), status: 'success'}
   }
 
+  // The site's entry when a push could not read the same one from the build's index.html: the
+  // config must then name it. Undefined when index.html says it all.
+  private async explicitEntry({entry, files, name}: RemoteManifest, distDir: string): Promise<AppEntry | undefined> {
+    const index = files.find(({path}) => path === 'index.html')
+    if (!index) return entry
+
+    const isBuilt = (content: Uint8Array) => createHash('sha256').update(content).digest('hex') === index.sha256
+    const indexPath = join(distDir, index.path)
+    let html = existsSync(indexPath) ? await readFile(indexPath) : undefined
+    if (!html || !isBuilt(html)) {
+      const {content} = await this.wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${index.path}`)
+      html = Buffer.from(content, 'base64')
+    }
+
+    // Edited on the server: it no longer says what the build it came with declared.
+    if (!isBuilt(html)) return undefined
+    return isDeepStrictEqual(deriveEntry(html.toString('utf8')), {scripts: entry.scripts, styles: entry.styles}) ? undefined : entry
+  }
+
   // The folders holding a loopress.app.json.
   private async localApps(path: string): Promise<string[]> {
     let entries
@@ -110,8 +131,8 @@ export default class Pull extends LoopressCommand {
     const appDir = join(path, name)
     const configPath = join(appDir, APP_CONFIG_FILENAME)
 
-    // WordPress doesn't know where the app builds to (assetsDir) or whether its entry is explicit:
-    // keep what the local config says, only refresh what the server is the source of truth for.
+    // WordPress doesn't know where the app builds to (assetsDir): keep what the local config says,
+    // and its entry when it has one. Only refresh what the server is the source of truth for.
     const local = existsSync(configPath) ? parseAppConfig(await readFile(configPath, 'utf8'), appDir) : {}
     const assetsDir = local.assetsDir ?? 'dist'
     const {wp} = this
@@ -128,6 +149,7 @@ export default class Pull extends LoopressCommand {
       ...local,
       assetsDir,
       crossOrigin: manifest.crossOrigin ?? undefined, // dropped by JSON.stringify when unset
+      entry: local.entry ?? (await this.explicitEntry(manifest, join(appDir, assetsDir))), // same
       mountSelector: manifest.mountSelector,
       name: manifest.name,
       routing: manifest.routing,
