@@ -46,6 +46,35 @@ describe('acf-format', () => {
   })
 
   describe('keepAcfFileForm, ordered maps', () => {
+    // The comparison reads a list of layouts as a map named "0", "1"..., which must not reach the file.
+    it('keeps layouts written as a list', () => {
+      const group = (...labels: string[]) => ({
+        fields: [{key: 'field_f', layouts: labels.map((label, index) => ({key: `layout_${index}`, label})), type: 'flexible_content'}],
+      })
+      const keep = (file: unknown, site: unknown) => keepAcfFileForm(file, withDefaultBindings(file), withDefaultBindings(site))
+
+      expect(keep(group('One', 'Two'), group('One', 'New'))).toEqual(group('One', 'New'))
+      expect(keep(group('One'), group('One', 'Two'))).toEqual(group('One', 'Two'))
+      expect(keep(group('One', 'Two'), group('One'))).toEqual(group('One'))
+    })
+
+    it('matches layouts written as a list by key when one before the end is removed or moved', () => {
+      const layout = (name: string) => ({key: `layout_${name}`, sub_fields: [{key: `field_${name}`, type: 'text'}]})
+      const group = (...names: string[]) => ({fields: [{key: 'field_f', layouts: names.map((name) => layout(name)), type: 'flexible_content'}]})
+      const file = group('a', 'b')
+      // The site's copy holds the defaults the file leaves out.
+      const keep = (site: unknown) => keepAcfFileForm(file, withDefaultBindings(file), withDefaultBindings(site))
+
+      expect(keep(group('b'))).toEqual(group('b'))
+      expect(keep(group('b', 'a'))).toEqual(group('b', 'a'))
+    })
+
+    it('writes choices as a map when the site no longer numbers them from 0', () => {
+      const kept = keepAcfFileForm({choices: ['one', 'two']}, {choices: ['one', 'two']}, {choices: {0: 'one', 2: 'three'}})
+
+      expect(kept).toEqual({choices: {0: 'one', 2: 'three'}})
+    })
+
     it('keeps the site order of choices, option groups and layouts', () => {
       const file = {choices: {b: 'B', c: 'C'}, groups: {choices: {G: {y: 'Y', z: 'Z'}}}, layouts: {two: {label: 'Two'}}}
       const site = {choices: {a: 'A', b: 'B', c: 'C'}, groups: {choices: {G: {z: 'Z', y: 'Y'}}}, layouts: {one: {label: 'One'}, two: {label: 'Two'}}}
