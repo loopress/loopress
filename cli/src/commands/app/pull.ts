@@ -71,6 +71,7 @@ export default class Pull extends LoopressCommand {
     const keep = new Set(pullable.map((app) => app.name))
     const targets = await Promise.all(pullable.map(async ({name}) => ({folder: await this.folderFor(path, local, name), name})))
     const apps = this.dryRun ? [] : await pMap(targets, async ({folder, name}) => this.planApp(path, folder, name), {concurrency: 1})
+    this.refuseAssetsInRemovedFolders(local, keep, apps.flatMap(({files}) => files))
     const plan = await this.pullFiles(path, {
       files: this.dryRun ? undefined : apps.flatMap(({files}) => files),
       noun: 'local app',
@@ -177,6 +178,16 @@ export default class Pull extends LoopressCommand {
       await writeLastSeen(resolve(process.cwd(), this.rootDir), 'app', this.siteConfig.name, {keys: [...plan.seenKeys, ...(removed ? [] : plan.orphanKeys)]})
     } catch (error) {
       this.warn(`Could not record what ${this.siteConfig.url} holds for app: ${errorMessage(error)}`)
+    }
+  }
+
+  // A local app the site does not have may have its folder removed by this pull: assets an
+  // `assetsDir` sends there would be deleted right after being written.
+  private refuseAssetsInRemovedFolders(local: ReadonlyMap<string, string>, keep: ReadonlySet<string>, files: PlannedFile[]): void {
+    for (const [app, folder] of local) {
+      if (keep.has(app)) continue
+      const file = files.find(({path}) => path.startsWith(`${folder}/`))
+      if (file) this.error(`Cannot pull: ${file.path} would go into the folder ${folder}, which holds the app "${app}", not on the site. Nothing was changed. Change the assetsDir that points there, then pull again.`)
     }
   }
 }

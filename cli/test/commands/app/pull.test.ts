@@ -240,6 +240,19 @@ describe('app pull', () => {
       expect(existsSync(join(dir, 'folder'))).toBe(false)
     })
 
+    it('refuses, and writes nothing, when the assets of an app would go into a folder the pull removes', async () => {
+      await seen('renamed', 'retired')
+      localApp('folder', '{"name": "renamed", "assetsDir": "../retired/dist"}')
+      localApp('retired', '{}')
+      const {cmd, internals} = makeCmd([dir])
+      internals.wpClient = {get: remote([{committed: true, name: 'renamed'}], {renamed: {'app.js': 'run()'}})}
+
+      await expect(cmd.run()).rejects.toThrow('into the folder retired')
+
+      expect(existsSync(join(dir, 'retired', 'dist'))).toBe(false)
+      expect(existsSync(join(dir, 'retired', 'loopress.app.json'))).toBe(true)
+    })
+
     it.each([
       ['two folders declare the same name', 'renamed', '{}', 'Several app folders declare the same name: "renamed" (folder, renamed).'],
       ['the folder it would use holds another app', 'search', '{"name": "other"}', 'the folder search holds the app "other"'],
