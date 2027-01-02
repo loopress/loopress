@@ -95,9 +95,11 @@ test('a ".vN" file name serves a second version of a route next to the first', a
     expect(await answer('loopress-api/v1')).toEqual({version: 1})
     expect(await answer('loopress-api/v2')).toEqual({version: 2})
 
-    // A second push goes through: loopress-api/v2 is registered, but by Loopress itself.
+    // A changed file is pushed again: loopress-api/v2 is registered, but by Loopress itself.
+    writeFileSync(join(projectDir, 'routes', 'versioned', '[id].v2.php'), route('VersionedSecond', 3))
     const again = await runCli(['route', 'push'])
     expect(again.exitCode, again.stderr).toBe(0)
+    expect(await answer('loopress-api/v2')).toEqual({version: 3})
 
     // Moving route.namespace to v2 would put both files on the same URL: refused, unless one is pruned.
     const merged = await request.put(`${wp.url}/wp-json/loopress/v1/api-namespace`, {data: {namespace: 'loopress-api/v2'}, headers: auth})

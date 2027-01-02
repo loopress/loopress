@@ -56,7 +56,7 @@ describe('route namespace', () => {
         const cmd = new Push([root], fakeOclifConfig)
         const {wp} = setup(cmd, 'old-api/v1', {rootDir: root, route: {namespace: 'my-api/v2'}})
         wp.get = vi.fn(async (path: string) => (path === 'loopress/v1/api-namespace' ? {namespace: 'old-api/v1'} : []))
-        const post = vi.fn().mockRejectedValue(new Error('boom'))
+        const post = vi.fn().mockRejectedValue(new Error('boom', {cause: {response: {statusCode: 400}}}))
         Object.assign(wp, {post})
         Object.assign(cmd, {overwrite: true})
 

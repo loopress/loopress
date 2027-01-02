@@ -218,7 +218,7 @@ describe('push', () => {
   describe('when the batch fails', () => {
     beforeEach(() => {
       writeRoute('hello')
-      post.mockRejectedValue(new Error('boom'))
+      post.mockRejectedValue(new Error('boom', {cause: {response: {statusCode: 400}}}))
     })
 
     it('restores the namespace it changed', async () => {
@@ -229,6 +229,16 @@ describe('push', () => {
 
       expect(put.mock.calls).toEqual([[NAMESPACE, {namespace: 'loopress-api/v1'}], [NAMESPACE, {namespace: 'old/v1', restore: true}]])
       expect(warnings()).toEqual(['The routes were not pushed: API namespace restored to old/v1'])
+    })
+
+    it('keeps the owner check on the restore when the batch may have landed', async () => {
+      post.mockRejectedValue(new Error('timeout'))
+      site.namespace = 'old/v1'
+      const {cmd} = make(RoutePush, routes())
+
+      await expect(cmd.run()).rejects.toThrow('timeout')
+
+      expect(put).toHaveBeenLastCalledWith(NAMESPACE, {namespace: 'old/v1'})
     })
 
     it('says how to go on when the namespace cannot be restored', async () => {
