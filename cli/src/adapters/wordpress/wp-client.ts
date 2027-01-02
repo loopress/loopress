@@ -6,8 +6,39 @@ import {parseResponseBody} from '../../utils/json-contract.js'
 import {causeOf, errorCode, isRecord} from '../../utils/narrow.js'
 
 export const REQUEST_TIMEOUT_MS = 30_000
-// Most independent requests in flight at once to one site: a loop over every tracked option must not flood a live site.
+// Most requests in flight at once to one site: a loop over every tracked option must not flood a live site.
+// `WpClient` enforces it on every request, so pools nested in each other cannot add up past it. A pool
+// that sizes itself with it only avoids queueing more work than can be sent.
 export const SITE_REQUEST_CONCURRENCY = 6
+
+type Limit = <T>(task: () => Promise<T>) => Promise<T>
+
+// First in, first out. A finished task hands its slot straight to the next one.
+function createLimit(max: number): Limit {
+  let active = 0
+  const waiting: Array<() => void> = []
+  return async (task) => {
+    if (active < max) active++
+    else await new Promise<void>((resolve) => { waiting.push(resolve) })
+    try {
+      return await task()
+    } finally {
+      const next = waiting.shift()
+      if (next) next()
+      else active--
+    }
+  }
+}
+
+// Per site, not per client: one command can build several clients for the same site.
+const siteLimits = new Map<string, Limit>()
+
+function siteLimit(siteUrl: string): Limit {
+  const site = new URL(siteUrl).href.replace(/\/$/u, '')
+  const limit = siteLimits.get(site) ?? createLimit(SITE_REQUEST_CONCURRENCY)
+  siteLimits.set(site, limit)
+  return limit
+}
 
 type HttpMethod = 'delete' | 'get' | 'post' | 'put'
 
@@ -76,6 +107,7 @@ export const SKIP_CHILD_THEME_HEADER = 'X-Loopress-Skip-Child-Theme'
  */
 export class WpClient {
   private client: Got
+  private readonly limit: Limit
   private readonly onChildThemeSkip: (() => void) | undefined
   private readonly secrets: string[]
   private readonly siteUrl: string
@@ -90,6 +122,7 @@ export class WpClient {
     onChildThemeSkip?: () => void,
   ) {
     assertSecureSiteUrl(siteUrl, environment)
+    this.limit = siteLimit(siteUrl)
     this.onChildThemeSkip = onChildThemeSkip
     this.siteUrl = siteUrl
     const basic = Buffer.from(token).toString('base64')
@@ -147,15 +180,18 @@ export class WpClient {
     // Without the query, which can hold a private value: the error goes to a crash report too.
     const url = `${this.siteUrl}/wp-json/${path.split('?', 1)[0]}`
     try {
-      return await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, async () => {
-        const start = performance.now()
-        const {headers, statusCode} = await this.client(path, {followRedirect: false, retry: {limit: 0}, throwHttpErrors: false})
-        const ms = performance.now() - start
-        const header = (value: string | string[] | undefined) => (value === undefined ? undefined : this.redact(String(value)))
-        // The query and the credentials of a redirect target can be secret (a signed URL).
-        const location = header(headers.location)?.split(/[#?]/u, 1)[0]?.replace(/^([a-z]+:)?\/\/[^/]*@/iu, '$1//')
-        return {location, ms, serverTiming: header(headers['server-timing']), status: statusCode}
-      })
+      return await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
+        // The wait for a slot stays out of the measured time.
+        this.limit(async () => {
+          const start = performance.now()
+          const {headers, statusCode} = await this.client(path, {followRedirect: false, retry: {limit: 0}, throwHttpErrors: false})
+          const ms = performance.now() - start
+          const header = (value: string | string[] | undefined) => (value === undefined ? undefined : this.redact(String(value)))
+          // The query and the credentials of a redirect target can be secret (a signed URL).
+          const location = header(headers.location)?.split(/[#?]/u, 1)[0]?.replace(/^([a-z]+:)?\/\/[^/]*@/iu, '$1//')
+          return {location, ms, serverTiming: header(headers['server-timing']), status: statusCode}
+        }),
+      )
     } catch (error) {
       throw new Error(this.redact(formatWpError(error, url)), {cause: error})
     }
@@ -192,7 +228,7 @@ export class WpClient {
     const timeoutMs = options?.timeoutMs ?? REQUEST_TIMEOUT_MS
     try {
       const response = await withSpinner(`Waiting for ${new URL(this.siteUrl).host}`, () =>
-        this.send(method, path, {json, timeout: {request: timeoutMs}, ...(options?.retry && {retry: options.retry})}),
+        this.limit(() => this.send(method, path, {json, timeout: {request: timeoutMs}, ...(options?.retry && {retry: options.retry})})),
       )
       const body = parseResponseBody<T>(response.body)
       const refusal = wpErrorInSuccess(body)
