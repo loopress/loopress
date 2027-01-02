@@ -265,6 +265,28 @@ test("an explicit entry survives a pull on another machine", async ({projectDir,
 	await runCli(["app", "remove", name, "--yes"]);
 });
 
+test("an app whose folder is not its name is pulled into that folder, and its next push stays", async ({projectDir, runCli}) => {
+	const name = `e2e-renamed-${Date.now()}`;
+	const folder = join(projectDir, "apps", "folder");
+	scaffoldApp(projectDir, "folder", "export const v = 1");
+	writeFileSync(join(folder, "loopress.app.json"), JSON.stringify({name}));
+	const pushed = await runCli(["app", "push"]);
+	expect(pushed.exitCode, pushed.stderr).toBe(0);
+
+	const pulled = await runCli(["app", "pull", "--overwrite"]);
+	expect(pulled.exitCode, pulled.stderr).toBe(0);
+	expect(pulled.stdout).not.toContain("not on the site yet");
+	expect(existsSync(join(projectDir, "apps", name))).toBe(false);
+
+	writeFileSync(join(folder, "dist", "assets", "index-abc.js"), "export const v = 2");
+	const repushed = await runCli(["app", "push"]);
+	expect(repushed.exitCode, repushed.stderr).toBe(0);
+	const inSync = await runCli(["diff", "--only", "app"]);
+	expect(inSync.exitCode, inSync.stdout).toBe(0);
+
+	await runCli(["app", "remove", name, "--yes"]);
+});
+
 test("a pull leaves only the files of the site's build, so nothing is left to push", async ({projectDir, runCli}) => {
 	const name = `e2e-stale-${Date.now()}`;
 	scaffoldApp(projectDir, name, "export const v = 1");

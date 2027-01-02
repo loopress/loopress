@@ -67,6 +67,33 @@ describe('app snapshot helpers', () => {
   })
 })
 
+describe('local apps', () => {
+  it('leaves out, with a warning, an app two folders declare', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'lps-app-local-'))
+    try {
+      for (const [folder, config] of [['folder', '{"name": "search"}'], ['search', '{}'], ['other', '{"name": "portal"}'], ['broken', '{']] as const) {
+        mkdirSync(join(root, folder, 'dist'), {recursive: true})
+        writeFileSync(join(root, folder, 'loopress.app.json'), config)
+        writeFileSync(join(root, folder, 'dist', 'index.html'), '<script type="module" src="app.js"></script>')
+        writeFileSync(join(root, folder, 'dist', 'app.js'), folder)
+      }
+
+      const warnings: string[] = []
+      const state = await appProvider.local(root, (message) => {
+        warnings.push(message)
+      })
+
+      expect(state.keys().toArray()).toEqual(['portal'])
+      expect(warnings).toEqual([
+        expect.stringContaining('Several app folders declare the same name: "search" (folder, search).'),
+        expect.stringContaining('is not valid JSON'),
+      ])
+    } finally {
+      rmSync(root, {force: true, recursive: true})
+    }
+  })
+})
+
 describe('appsState', () => {
   it('keys each committed app by name with its manifest, defaults filled in', async () => {
     const get = vi.fn(async (path: string) => {
