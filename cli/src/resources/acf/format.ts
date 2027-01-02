@@ -105,7 +105,10 @@ export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknow
   const added = Object.keys(site).filter((name) => !Object.hasOwn(file, name) && !isDeepStrictEqual(normalized[name], site[name]))
   // An ordered map follows the site's order, the rest keeps the file's.
   const names = map === undefined ? [...known, ...added] : Object.keys(site).filter((name) => known.includes(name) || added.includes(name))
-  return Object.fromEntries(names.map((name) => [name, keepAcfFileForm(file[name], normalized[name], site[name], orderedMap(name, map))]))
+  const kept = names.map((name): [string, unknown] => [name, keepAcfFileForm(file[name], normalized[name], site[name], orderedMap(name, map))])
+  // `layouts` written as a list: withDefaultBindings() gave it "0", "1"... names, the file keeps its list.
+  if (Array.isArray(file) && kept.every(([name], index) => name === String(index))) return kept.map(([, value]) => value)
+  return Object.fromEntries(kept)
 }
 
 // SCF stores `allow_in_bindings: false` on a field that does not say, ACF does not know the key.
