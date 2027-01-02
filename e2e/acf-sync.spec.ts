@@ -76,6 +76,41 @@ test('skips field groups with a malformed or missing-key sidecar instead of bloc
   await expect(row).toBeVisible()
 })
 
+// ACF stops on a PHP error for these files: the whole pull, diff or push failed with a 500, and the
+// post type would have stopped every page of the site once saved.
+test('names the files ACF cannot read, and pushes, pulls and compares the others', async ({projectDir, request, runCli, wp}) => {
+  const groups = join(projectDir, 'acf', 'field-groups')
+  const suffix = Date.now()
+  const broken = `group_e2e_shape_${suffix}`
+  const good = `group_e2e_shape_ok_${suffix}`
+  writeFieldGroup(groups, broken, 'E2E shape')
+  expect((await runCli(['acf', 'push'])).exitCode).toBe(0)
+
+  writeFieldGroup(groups, good, 'E2E shape ok')
+  writeFileSync(join(groups, `${broken}.json`), JSON.stringify({fields: ['x'], key: broken, title: 'E2E shape'}))
+  const types = join(projectDir, 'acf', 'post-types')
+  mkdirSync(types, {recursive: true})
+  const postType = `post_type_e2e_shape_${suffix}`
+  writeFileSync(join(types, `${postType}.json`), JSON.stringify({key: postType, labels: null, post_type: 'e2e_shape', title: 'E2E shape'}))
+
+  const diff = await runCli(['acf', 'diff'])
+  expect(output(diff)).toContain(broken)
+  expect(output(diff)).not.toContain('500')
+
+  const push = await runCli(['acf', 'push'])
+  expect(push.exitCode).not.toBe(0)
+  expect(output(push)).toContain('"fields[0]" must be an object.')
+  expect(output(push)).not.toContain('500')
+  expect(output(push)).toContain('"labels" must be an object.')
+  expect(await (await restGet(request, wp, `loopress/v1/acf/field-groups/${good}`)).json()).toMatchObject({title: 'E2E shape ok'})
+  expect((await request.get(wp.url)).status()).toBe(200)
+
+  rmSync(join(types, `${postType}.json`))
+  const pull = await runCli(['acf', 'pull', '--overwrite'])
+  expect(pull.exitCode, output(pull)).toBe(0)
+  expect(JSON.parse(readFileSync(join(groups, `${broken}.json`), 'utf8'))).toMatchObject({fields: [], key: broken})
+})
+
 test('removes local files for a field group deleted on WordPress, and does not resurrect it on the next push', async ({
   page,
   projectDir,

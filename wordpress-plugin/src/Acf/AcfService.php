@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loopress\Acf;
 
+use Loopress\Shared\InvalidRequestException;
 use Loopress\Shared\Narrow;
 use Loopress\Shared\RestApi\SyncSanitizer;
 use Loopress\Shared\Revision;
@@ -87,6 +88,12 @@ class AcfService
             throw new AcfException('Missing or invalid "key" in the ACF object payload.');
         }
 
+        $problem = AcfShape::problem($postType, $data);
+        if ($problem !== null) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- JSON for the CLI, never HTML: esc_html() would print &quot; (see phpcs.xml.dist).
+            throw new InvalidRequestException($problem);
+        }
+
         if ($expectedRevision !== null) {
             $this->assertRevisionMatches($postType, $key, $expectedRevision);
         }
@@ -131,6 +138,8 @@ class AcfService
     // sanitizing as upsert(), then ACF's own save and load paths, then the same export. A project
     // file only holds what its author wrote (a hand- or agent-written field leaves out `wrapper`,
     // `aria-label`...), so the CLI compares this, not the raw file, against the site.
+    // An object ACF cannot read comes back as sent: it reads as changed, without stopping the others
+    // of the request, and its push says what to fix (upsert()).
     /**
      * @param array<int, array<string, mixed>> $objects
      * @return array<int, array<string, mixed>>
@@ -145,6 +154,9 @@ class AcfService
         // site does not store and get() does not export.
         return $this->withoutCloneFilter(fn(): array => array_map(function (array $post) use ($instance, $postType): array {
             $post = SyncSanitizer::deepArray($post);
+            if (AcfShape::problem($postType, $post) !== null) {
+                return $post;
+            }
             // ACF imports a group's fields one by one, apart from the group itself.
             $fields = $post['fields'] ?? [];
             $post   = $this->roundTrip(
