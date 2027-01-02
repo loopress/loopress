@@ -118,7 +118,8 @@ final class AcfShape
     }
 
     // `location` and `conditional_logic`: a list of groups, each a list of rules. ACF skips an
-    // empty value or group, and only reads the rules of a location while it saves.
+    // empty value or group, and only reads the rules of a location while it saves: it drops a null,
+    // false or 0 rule, but stops on an empty text.
     private static function ruleGroupsProblem(mixed $groups, string $path, bool $readsRules): ?string
     {
         $problem = "\"{$path}\" must be a list of groups, each a list of rules.";
@@ -127,7 +128,7 @@ final class AcfShape
         }
 
         foreach (array_filter($groups, static fn(mixed $group): bool => (bool) $group) as $group) {
-            if (!is_array($group) || ($readsRules && array_filter($group, static fn(mixed $rule): bool => $rule !== null && !is_array($rule)) !== [])) {
+            if (!is_array($group) || ($readsRules && array_filter($group, static fn(mixed $rule): bool => !is_array($rule) && !in_array($rule, [null, false, 0], true)) !== [])) {
                 return $problem;
             }
         }

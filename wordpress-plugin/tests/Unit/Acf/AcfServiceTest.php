@@ -588,6 +588,7 @@ class AcfServiceTest extends BrainMonkeyTestCase
 
         $this->assertSame($malformed, $result[0]);
         $this->assertSame('group_ok', $result[1]['key']);
+        $this->assertTrue($result[1]['active']);
     }
 
     // What upsert() would store is sanitized, so what normalize() compares must be too.
