@@ -67,7 +67,7 @@ Every field is optional.
 
 | Field | Default | Notes |
 |-------|---------|-------|
-| `name` | the directory name | lowercase letters, digits and hyphens |
+| `name` | the directory name | the app's name on the site: lowercase letters, digits and hyphens, one folder per name |
 | `assetsDir` | `dist` | build output directory, relative to the app directory |
 | `mountSelector` | `#loopress-app-<name>` | the element id the shortcode renders and your app mounts on |
 | `routing` | `hash` | only `hash` is supported (see below) |
@@ -141,7 +141,7 @@ Every command below also accepts the [common flags](/cli/common-flags/#common-fl
 
 ### `lps app pull`
 
-Pull every committed app into `apps/<name>/dist/`, writing a `loopress.app.json` alongside. When the app already has a `loopress.app.json`, its files go into its `assetsDir` and its local-only settings (`assetsDir`, `entry`) are kept: only `name`, `mountSelector`, `routing` and `crossOrigin` are refreshed from the site. When it has no `entry`, the site's is written if the build's `index.html` does not give the same one.
+Pull every committed app into `apps/<name>/dist/`, writing a `loopress.app.json` alongside. An app whose `name` a local folder already declares goes into that folder, whatever the folder is called. When the app already has a `loopress.app.json`, its files go into its `assetsDir` and its local-only settings (`assetsDir`, `entry`) are kept: only `name`, `mountSelector`, `routing` and `crossOrigin` are refreshed from the site. When it has no `entry`, the site's is written if the build's `index.html` does not give the same one.
 
 ```bash
 lps app pull [path]
@@ -170,7 +170,7 @@ Apps (1):
 
 ### `lps app push`
 
-Build and push the bundle for one app, or every app in the directory when `name` is omitted.
+Build and push the bundle for one app, or every app in the directory when `name` is omitted. When two folders declare the same `name`, nothing is pushed: each would replace the build of the other. Name one folder to push only that one.
 
 When the app directory has a `package.json` with a `build` script, the push runs it first (`<pm> run build` in the app directory), on a `--dry-run` too so the preview diffs a fresh `dist/`. The package manager comes from the `packageManager` field, else from the nearest lockfile up to the repository root (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `package-lock.json`), else npm. A failing build fails that app with the end of the build output, and nothing is uploaded. Without a `build` script, `dist/` is pushed as is.
 
@@ -182,7 +182,7 @@ lps app push [name]
 
 | Argument | Default | Description |
 |----------|---------|-------------|
-| `name` | every app in `appDir` | Push only this app |
+| `name` | every app in `appDir` | Push only this app, by its folder |
 
 | Flag | Description |
 |------|-------------|

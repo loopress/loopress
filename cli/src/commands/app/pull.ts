@@ -2,7 +2,7 @@ import {Args} from '@oclif/core'
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
-import {readdir, readFile} from 'node:fs/promises'
+import {readFile} from 'node:fs/promises'
 import {join, posix, resolve, sep} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import pMap from 'p-map'
@@ -13,8 +13,9 @@ import {fileInside} from '../../adapters/files/file-tree.js'
 import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {writeLastSeen} from '../../adapters/state/last-seen.js'
 import {LoopressCommand} from '../../core/base.js'
+import {appFolders, sharedNameMessage} from '../../resources/app/folders.js'
 import {APP_CONFIG_FILENAME, type AppEntry, type AppFile, deriveEntry, parseAppConfig} from '../../resources/app/manifest.js'
-import {errorCode, errorMessage} from '../../utils/narrow.js'
+import {errorMessage} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
 
 type RemoteManifest = {
@@ -63,11 +64,13 @@ export default class Pull extends LoopressCommand {
     const remoteApps = await this.wp.get<Array<{committed: boolean; name: string}>>('loopress/v1/apps')
     const pullable = remoteApps.filter((app) => app.committed)
 
+    const local = await this.localApps(path)
     // Every local app is an orphan candidate, a folder: only one the site had at the last pull
     // from here is removed.
-    const keyed = (await this.localApps(path)).map((name) => ({file: name, key: name}))
+    const keyed = local.entries().map(([name, folder]) => ({file: folder, key: name})).toArray()
     const keep = new Set(pullable.map((app) => app.name))
-    const apps = this.dryRun ? [] : await pMap(pullable, async (app) => this.planApp(path, app.name), {concurrency: 1})
+    const targets = pullable.map(({name}) => ({folder: this.folderFor(local, name), name}))
+    const apps = this.dryRun ? [] : await pMap(targets, async ({folder, name}) => this.planApp(path, folder, name), {concurrency: 1})
     const plan = await this.pullFiles(path, {
       files: this.dryRun ? undefined : apps.flatMap(({files}) => files),
       noun: 'local app',
@@ -113,24 +116,27 @@ export default class Pull extends LoopressCommand {
     return isDeepStrictEqual(deriveEntry(html.toString('utf8')), {scripts: entry.scripts, styles: entry.styles}) ? undefined : entry
   }
 
-  // The folders holding a loopress.app.json.
-  private async localApps(path: string): Promise<string[]> {
-    let entries
-    try {
-      entries = await readdir(path, {withFileTypes: true})
-    } catch (error) {
-      if (errorCode(error) === 'ENOENT') return []
-      throw error
-    }
+  // Where an app of the site is written: the folder that declares it, one of its own name when none does.
+  private folderFor(local: ReadonlyMap<string, string>, name: string): string {
+    const folder = local.get(name)
+    if (folder !== undefined) return folder
+    const holder = local.entries().find(([, taken]) => taken === name)
+    if (holder) this.error(`Cannot pull the app "${name}": the folder ${name} holds the app "${holder[0]}" (its ${APP_CONFIG_FILENAME}). Nothing was changed. Rename that folder, then pull again.`)
+    return name
+  }
 
-    return entries.filter((entry) => entry.isDirectory() && existsSync(join(path, entry.name, APP_CONFIG_FILENAME))).map((entry) => entry.name)
+  // The folder of each local app, by the name the site knows it by.
+  private async localApps(path: string): Promise<Map<string, string>> {
+    const {folders, shared} = await appFolders(path)
+    if (shared.size > 0) this.error(`${sharedNameMessage(shared)} Nothing was changed.`)
+    return folders
   }
 
   // The files of one app, relative to the apps directory. Its assets are only fetched to be
   // written, one at a time: one the site has with the same SHA-256 is never downloaded.
-  private async planApp(path: string, name: string): Promise<{buildDir: string | undefined; buildId: string; count: number; files: PlannedFile[]; name: string}> {
+  private async planApp(path: string, folder: string, name: string): Promise<{buildDir: string | undefined; buildId: string; count: number; files: PlannedFile[]; name: string}> {
     const manifest = await this.wp.get<RemoteManifest>(`loopress/v1/apps/${name}/manifest`)
-    const appDir = join(path, name)
+    const appDir = join(path, folder)
     const configPath = join(appDir, APP_CONFIG_FILENAME)
 
     // WordPress doesn't know where the app builds to (assetsDir): keep what the local config says,
@@ -140,7 +146,7 @@ export default class Pull extends LoopressCommand {
     const {wp} = this
     const assets = manifest.files.map((file): PlannedFile => ({
       // Normalized ('./dist' is 'dist'): the plan matches it with Git's paths as they are.
-      path: fileInside(join(name, assetsDir), file.path).split(sep).join('/'),
+      path: fileInside(join(folder, assetsDir), file.path).split(sep).join('/'),
       async read() {
         const {content} = await wp.get<{content: string}>(`loopress/v1/apps/${name}/asset?path=${encodeURIComponent(file.path)}`)
         return Buffer.from(content, 'base64')
@@ -156,8 +162,8 @@ export default class Pull extends LoopressCommand {
       name: manifest.name,
       routing: manifest.routing,
     }
-    const files = [...assets, {content: Buffer.from(JSON.stringify(config, null, 2) + '\n'), path: `${name}/${APP_CONFIG_FILENAME}`}]
-    return {buildDir: buildDirOf(name, assetsDir, manifest.files), buildId: manifest.buildId, count: manifest.files.length, files, name}
+    const files = [...assets, {content: Buffer.from(JSON.stringify(config, null, 2) + '\n'), path: `${folder}/${APP_CONFIG_FILENAME}`}]
+    return {buildDir: buildDirOf(folder, assetsDir, manifest.files), buildId: manifest.buildId, count: manifest.files.length, files, name}
   }
 
   // The apps the site holds, and the orphans whose removal was declined: the next pull's

@@ -94,6 +94,16 @@ describe('app push', () => {
       await expect(internals.appDirNames(join(dir, 'missing'))).rejects.toThrow('Apps directory not found')
     })
 
+    it('refuses two folders that declare the same name, unless one is asked for', async () => {
+      scaffoldApp(dir, 'folder')
+      writeFileSync(join(dir, 'folder', 'loopress.app.json'), '{"name": "search"}')
+      scaffoldApp(dir, 'search')
+      const {internals} = makeCmd()
+
+      await expect(internals.appDirNames(dir)).rejects.toThrow('Several app folders declare the same name: "search" (folder, search).')
+      expect(await internals.appDirNames(dir, 'folder')).toEqual(['folder'])
+    })
+
     it('errors when the directory has no apps at all', async () => {
       const {internals} = makeCmd()
 

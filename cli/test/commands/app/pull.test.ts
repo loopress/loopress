@@ -21,7 +21,7 @@ vi.mock('../../../src/adapters/prompts/interactive.js', () => ({isInteractive: (
 
 type PullInternals = {
   dryRun: boolean
-  localApps(path: string): Promise<string[]>
+  localApps(path: string): Promise<Map<string, string>>
   localConfig: LoopressLocalConfig
   overwrite: boolean
   siteConfig: EnvironmentConfig
@@ -96,6 +96,11 @@ describe('app pull', () => {
     await writeLastSeen(root, 'app', 'staging', {keys: names})
   }
 
+  function localApp(folder: string, config: string): void {
+    mkdirSync(join(dir, folder))
+    writeFileSync(join(dir, folder, 'loopress.app.json'), config)
+  }
+
   describe('localApps', () => {
     it('lists the local app dirs, the ones holding a loopress.app.json', async () => {
       for (const name of ['gone', 'kept']) {
@@ -106,13 +111,13 @@ describe('app pull', () => {
       mkdirSync(join(dir, 'stray'), {recursive: true})
       const {internals} = makeCmd([dir])
 
-      expect((await internals.localApps(dir)).toSorted((a, b) => a.localeCompare(b))).toEqual(['gone', 'kept'])
+      expect(Object.fromEntries(await internals.localApps(dir))).toEqual({gone: 'gone', kept: 'kept'})
     })
 
-    it('returns an empty list when the apps directory does not exist', async () => {
+    it('returns nothing when the apps directory does not exist', async () => {
       const {internals} = makeCmd([dir])
 
-      expect(await internals.localApps(join(dir, 'missing'))).toEqual([])
+      expect((await internals.localApps(join(dir, 'missing'))).size).toBe(0)
     })
   })
 
@@ -210,6 +215,44 @@ describe('app pull', () => {
         writeFileSync(join(dir, 'search', 'dist', 'index.html'), 'older build')
         expect(await pulledEntry(siteWith(explicit, {'index.html': html}))).toEqual(explicit)
       })
+    })
+
+    it('writes an app into the folder that declares its name', async () => {
+      localApp('folder', '{"name": "renamed"}')
+      const {cmd, internals, logs} = makeCmd([dir])
+      internals.wpClient = {get: remote([{committed: true, name: 'renamed'}], {renamed: {'app.js': 'run()'}})}
+
+      await cmd.run()
+
+      expect(readFileSync(join(dir, 'folder', 'dist', 'app.js'), 'utf8')).toBe('run()')
+      expect(readJson(dir, 'folder', 'loopress.app.json')).toMatchObject({name: 'renamed'})
+      expect(existsSync(join(dir, 'renamed'))).toBe(false)
+      expect(logs.log).not.toHaveBeenCalledWith(expect.stringContaining('not on the site yet'))
+    })
+
+    it('removes the folder that declares an app the site no longer has', async () => {
+      await seen('renamed')
+      localApp('folder', '{"name": "renamed"}')
+      const {cmd, internals} = makeCmd([dir])
+      internals.wpClient = {get: remote([], {})}
+
+      expect((await cmd.run()).orphans).toEqual(['folder'])
+      expect(existsSync(join(dir, 'folder'))).toBe(false)
+    })
+
+    it.each([
+      ['two folders declare the same name', 'renamed', '{}', 'Several app folders declare the same name: "renamed" (folder, renamed).'],
+      ['the folder it would use holds another app', 'search', '{"name": "other"}', 'the folder search holds the app "other"'],
+    ])('refuses, and writes nothing, when %s', async (_case, second, config, message) => {
+      localApp('folder', '{"name": "renamed"}')
+      localApp(second, config)
+      const {cmd, internals} = makeCmd([dir])
+      internals.wpClient = {get: remote([{committed: true, name: 'renamed'}, {committed: true, name: 'search'}], {renamed: {'app.js': 'run()'}, search: {'app.js': 'run()'}})}
+
+      await expect(cmd.run()).rejects.toThrow(message)
+
+      expect(existsSync(join(dir, 'folder', 'dist'))).toBe(false)
+      expect(readFileSync(join(dir, second, 'loopress.app.json'), 'utf8')).toBe(config)
     })
 
     it('keeps the crossOrigin the site reports, so a later push does not drop it', async () => {

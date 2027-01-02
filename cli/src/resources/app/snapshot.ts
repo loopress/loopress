@@ -1,6 +1,5 @@
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
-import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
@@ -11,12 +10,12 @@ import type {ResourceState} from '../../core/diff-state.js'
 import type {RollbackRestore} from '../../core/rollback-command.js'
 import type {ResourceStateProvider} from '../../ports/resource-state-provider.js'
 
-import {readdirTolerant} from '../../adapters/files/readdir-tolerant.js'
 import {listSnapshots, readSnapshot, type Snapshot} from '../../adapters/state/snapshot-store.js'
 import {isNotFoundError, type WpClient} from '../../adapters/wordpress/wp-client.js'
 import {errorMessage, isRecord} from '../../utils/narrow.js'
 import {pluralize} from '../../utils/pluralize.js'
-import {APP_CONFIG_FILENAME, type AppManifest, loadAppManifest} from './manifest.js'
+import {appFolders, sharedNameMessage} from './folders.js'
+import {type AppManifest, loadAppManifest} from './manifest.js'
 
 // The snapshot resource of `lps app push`.
 export const APP_RESOURCE = 'app'
@@ -90,13 +89,14 @@ export function matchBrokenApps(expected: ResourceState, current: ResourceState)
 }
 
 // The apps of the directory as `lps app push` would commit them, read from the committed dist/
-// (`lps diff` never runs a build). An app with no build there is left out, with a warning.
+// (`lps diff` never runs a build). An app with no build there is left out, with a warning, and so
+// is one several folders declare: a push refuses them.
 async function localAppsState(dir: string, onWarn: (message: string) => void): Promise<ResourceState> {
   const state: ResourceState = new Map()
-  const entries = await readdirTolerant(dir, {withFileTypes: true})
-  const names = entries.filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, APP_CONFIG_FILENAME))).map((entry) => entry.name)
+  const {folders, shared} = await appFolders(dir)
+  if (shared.size > 0) onWarn(sharedNameMessage(shared))
   const loaded = await Promise.all(
-    names.map(async (dirName) => {
+    folders.values().map(async (dirName) => {
       try {
         return (await loadAppManifest(join(dir, dirName), dirName)).manifest
       } catch (error) {

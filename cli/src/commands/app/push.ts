@@ -13,6 +13,7 @@ import {resolveResourceDir} from '../../adapters/files/resource-dirs.js'
 import {isNotFoundError} from '../../adapters/wordpress/wp-client.js'
 import {PushCommand} from '../../core/push-command.js'
 import {buildApp} from '../../resources/app/build.js'
+import {appFolders, sharedNameMessage} from '../../resources/app/folders.js'
 import {
   APP_CONFIG_FILENAME,
   type AppFile,
@@ -149,6 +150,10 @@ export default class Push extends PushCommand {
     if (names.length === 0) {
       this.error(`No apps found in ${path}. Each app needs a ${APP_CONFIG_FILENAME} and a built dist/ folder.`)
     }
+
+    // One app on the site: each folder would replace the build of the one before it.
+    const {shared} = await appFolders(path)
+    if (shared.size > 0) this.error(`${sharedNameMessage(shared)} Nothing was pushed.`)
 
     return names
   }
