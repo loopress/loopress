@@ -85,18 +85,26 @@ export function isSameAcf(a: unknown, b: unknown, map?: OrderedMap): boolean {
   return isDeepStrictEqual(withOrder(a, map), withOrder(b, map))
 }
 
+// `layouts` written as a list: withDefaultBindings() gave it "0", "1"... names, read it back as a list.
+function asList(value: unknown): unknown {
+  const isNumbered = isRecord(value) && Object.keys(value).every((name, index) => name === String(index))
+  return isNumbered ? Object.values(value) : value
+}
+
 // What a pull writes over a file the site no longer matches: the site's object, with every part that
 // did not change kept as the file wrote it, and the defaults the file leaves out still left out.
 // `normalized` is the file as ACF would store it, which tells a default from a real change.
 export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknown, map?: OrderedMap): unknown {
   if (isSameAcf(normalized, site, map)) return file
-  if (Array.isArray(file) && Array.isArray(normalized) && Array.isArray(site)) {
-    return site.map((item: unknown, index) => {
-      // Fields and sub fields are matched by key: one added or moved must not shift the others.
+  const stored = Array.isArray(file) ? asList(normalized) : normalized
+  const current = Array.isArray(file) ? asList(site) : site
+  if (Array.isArray(file) && Array.isArray(stored) && Array.isArray(current)) {
+    return current.map((item: unknown, index) => {
+      // Fields, sub fields and layouts are matched by key: one added or moved must not shift the others.
       const key = isRecord(item) ? item.key : undefined
       const at = typeof key === 'string' ? file.findIndex((other) => isRecord(other) && other.key === key) : index
-      const from = typeof key === 'string' ? normalized.findIndex((other) => isRecord(other) && other.key === key) : index
-      return at === -1 || from === -1 ? item : keepAcfFileForm(file[at], normalized[from], item)
+      const from = typeof key === 'string' ? stored.findIndex((other) => isRecord(other) && other.key === key) : index
+      return at === -1 || from === -1 ? item : keepAcfFileForm(file[at], stored[from], item)
     })
   }
 
@@ -106,8 +114,6 @@ export function keepAcfFileForm(file: unknown, normalized: unknown, site: unknow
   // An ordered map follows the site's order, the rest keeps the file's.
   const names = map === undefined ? [...known, ...added] : Object.keys(site).filter((name) => known.includes(name) || added.includes(name))
   const kept = names.map((name): [string, unknown] => [name, keepAcfFileForm(file[name], normalized[name], site[name], orderedMap(name, map))])
-  // `layouts` written as a list: withDefaultBindings() gave it "0", "1"... names, the file keeps its list.
-  if (Array.isArray(file) && kept.every(([name], index) => name === String(index))) return kept.map(([, value]) => value)
   return Object.fromEntries(kept)
 }
 

@@ -58,6 +58,17 @@ describe('acf-format', () => {
       expect(keep(group('One', 'Two'), group('One'))).toEqual(group('One'))
     })
 
+    it('matches layouts written as a list by key when one before the end is removed or moved', () => {
+      const layout = (name: string) => ({key: `layout_${name}`, sub_fields: [{key: `field_${name}`, type: 'text'}]})
+      const group = (...names: string[]) => ({fields: [{key: 'field_f', layouts: names.map((name) => layout(name)), type: 'flexible_content'}]})
+      const file = group('a', 'b')
+      // The site's copy holds the defaults the file leaves out.
+      const keep = (site: unknown) => keepAcfFileForm(file, withDefaultBindings(file), withDefaultBindings(site))
+
+      expect(keep(group('b'))).toEqual(group('b'))
+      expect(keep(group('b', 'a'))).toEqual(group('b', 'a'))
+    })
+
     it('writes choices as a map when the site no longer numbers them from 0', () => {
       const kept = keepAcfFileForm({choices: ['one', 'two']}, {choices: ['one', 'two']}, {choices: {0: 'one', 2: 'three'}})
 
