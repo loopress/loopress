@@ -75,6 +75,14 @@ class ApiNamespaceControllerTest extends BrainMonkeyTestCase
         $this->assertSame(200, $this->controller->update_namespace(RestRequest::with(['namespace' => 'wc/v3']))->status);
     }
 
+    public function test_update_namespace_accepts_one_only_versioned_route_files_registered(): void
+    {
+        $this->registeredNamespaces(['wp/v2', 'acme/v1', 'acme/v2'], 'acme/v1');
+        Functions\when('update_option')->justReturn(true);
+
+        $this->assertSame(200, $this->controller->update_namespace(RestRequest::with(['namespace' => 'acme/v2']))->status);
+    }
+
     /** @param list<string> $namespaces */
     private function registeredNamespaces(array $namespaces, string $current = ApiNamespace::DEFAULT, string $previous = ''): void
     {
@@ -87,6 +95,13 @@ class ApiNamespaceControllerTest extends BrainMonkeyTestCase
             public function get_namespaces(): array
             {
                 return $this->namespaces;
+            }
+
+            /** @return array<string, list<array<string, mixed>>> */
+            public function get_routes(string $name): array
+            {
+                // acme/v2 is what a '.v2' route file registers, any other namespace is someone else's.
+                return ["/{$name}/search" => [$name === 'acme/v2' ? [ApiNamespace::ROUTE_MARKER => true] : []]];
             }
         });
     }

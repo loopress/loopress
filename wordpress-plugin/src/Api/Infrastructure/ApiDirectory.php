@@ -28,12 +28,24 @@ class ApiDirectory extends AbstractFilesDirectory
         return $relativePath === 'index.php';
     }
 
-    // The route a slug resolves to, before RouteLoader turns each segment into a regex: a
+    // 'search.v2' serves /search under version 2 of the namespace, see ApiNamespace::forVersion().
+    private const string VERSION_SUFFIX = '/\.v([1-9][0-9]*)$/';
+
+    /** The version the file name asks for, null when it has no '.vN' suffix. */
+    public static function version(string $slug): ?string
+    {
+        return preg_match(self::VERSION_SUFFIX, $slug, $matches) === 1 ? $matches[1] : null;
+    }
+
+    // The route a slug resolves to, before RouteLoader turns each segment into a regex: the
+    // version suffix picks the namespace, not the path, and a
     // trailing 'index' segment names its parent directory, so 'orders/index' and 'orders' are
     // the same route. Shared by RouteLoader (registration) and ApiFilesController (push-time
     // collision check) so both agree on what "the same route" means.
     public static function routeSlug(string $slug): string
     {
-        return preg_replace('#/index$#', '', $slug) ?? $slug;
+        $path = preg_replace(self::VERSION_SUFFIX, '', $slug) ?? $slug;
+
+        return preg_replace('#/index$#', '', $path) ?? $path;
     }
 }

@@ -1,5 +1,6 @@
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {stripVTControlCharacters} from 'node:util'
 
 import {expect, test} from './helpers/environment.js'
 
@@ -73,5 +74,38 @@ test('route.namespace in loopress.json is pushed, diffed, validated and pulled',
     // Leave the shared site as found, even when an assertion above failed.
     setConfig({namespace: before})
     await runCli(['route', 'push'])
+  }
+})
+
+test('a ".vN" file name serves a second version of a route next to the first', async ({projectDir, request, runCli, wp}) => {
+  const auth = {Authorization: `Basic ${Buffer.from(`${wp.username}:${wp.appPassword}`).toString('base64')}`}
+  const route = (className: string, version: number) =>
+    `<?php\n\ndeclare(strict_types=1);\n\nfinal class ${className}\n{\n    public function get(): array\n    {\n        return ['version' => ${version}];\n    }\n}\n`
+  const answer = async (namespace: string) =>
+    (await request.get(`${wp.url}/wp-json/${namespace}/versioned/42`, {headers: auth})).json()
+
+  mkdirSync(join(projectDir, 'routes', 'versioned'), {recursive: true})
+  writeFileSync(join(projectDir, 'routes', 'versioned', '[id].php'), route('VersionedFirst', 1))
+  writeFileSync(join(projectDir, 'routes', 'versioned', '[id].v2.php'), route('VersionedSecond', 2))
+
+  try {
+    const pushed = await runCli(['route', 'push'])
+    expect(pushed.exitCode, pushed.stderr).toBe(0)
+    expect(await answer('loopress-api/v1')).toEqual({version: 1})
+    expect(await answer('loopress-api/v2')).toEqual({version: 2})
+
+    // A second push goes through: loopress-api/v2 is registered, but by Loopress itself.
+    const again = await runCli(['route', 'push'])
+    expect(again.exitCode, again.stderr).toBe(0)
+
+    // ".v1" is the version of route.namespace: the same route as the file without a suffix.
+    writeFileSync(join(projectDir, 'routes', 'versioned', '[id].v1.php'), route('VersionedTwin', 1))
+    const twin = await runCli(['route', 'push'])
+    expect(twin.exitCode).not.toBe(0)
+    // The CLI wraps its error over several lines.
+    expect(stripVTControlCharacters(`${twin.stdout}${twin.stderr}`).replaceAll(/[\s›]+/gu, ' ')).toContain('resolve to the same route')
+  } finally {
+    await runCli(['route', 'rm', 'versioned/[id]', '--yes'])
+    await runCli(['route', 'rm', 'versioned/[id].v2', '--yes'])
   }
 })

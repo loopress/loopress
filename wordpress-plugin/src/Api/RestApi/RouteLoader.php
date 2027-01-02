@@ -16,7 +16,7 @@ use WP_REST_Request;
 
 /**
  * Scans wp-content/loopress/api/*.php, requires each file, and registers what its class
- * declares: one WP REST route under ApiNamespace::current() (loopress-api/v1 by default, not
+ * declares: one WP REST route under ApiNamespace::forVersion() (loopress-api/v1 by default, not
  * loopress/v1, to avoid colliding with ApiFilesController's own management endpoint) per public
  * HTTP-verb method (loadAndRegister(), on rest_api_init). Scheduled/hook-only registration
  * (formerly this class's own #[Cron] support) now lives in Hooks\RestApi\HookLoader, a
@@ -41,7 +41,7 @@ final class RouteLoader extends AbstractFileLoader
     // match any request, with nothing pointing at why.
     private const string DYNAMIC_SEGMENT_PATTERN = '/^\[([A-Za-z_]\w*)\]$/';
 
-    // route => slug that registered it, over one loadAndRegister() pass: 'orders.php' and
+    // namespace + route => slug that registered it, over one loadAndRegister() pass: 'orders.php' and
     // 'orders/index.php' resolve to the same route, and WP would silently merge the second's
     // endpoints into the first's instead of refusing it.
     /** @var array<string, string> */
@@ -110,7 +110,7 @@ final class RouteLoader extends AbstractFileLoader
      * verb the file publicly implements. Kept as pure logic (no WP calls) so it's testable
      * without stubbing register_rest_route().
      *
-     * @return array<int, array{methods: string, callback: callable(WP_REST_Request): mixed, permission_callback: callable(WP_REST_Request): bool, show_in_index?: false, loopress_instance?: object}>
+     * @return array<int, array{methods: string, callback: callable(WP_REST_Request): mixed, permission_callback: callable(WP_REST_Request): bool, loopress_route: true, show_in_index?: false, loopress_instance?: object}>
      */
     public function endpointsFor(object $instance): array
     {
@@ -126,6 +126,7 @@ final class RouteLoader extends AbstractFileLoader
                 'methods'             => $httpMethod,
                 'callback'            => $this->wrapVerbCallback($instance, $method),
                 'permission_callback' => $this->resolvePermission($instance, $method),
+                ApiNamespace::ROUTE_MARKER => true,
             ];
 
             if ($hidden) {
@@ -343,12 +344,19 @@ final class RouteLoader extends AbstractFileLoader
         }
 
         $route = $this->routeFor($slug);
-        if (isset($this->registeredRoutes[$route])) {
-            $this->fail($slug, "route already registered by api/{$this->registeredRoutes[$route]}.php");
+        $namespace = ApiNamespace::forVersion(ApiDirectory::version($slug));
+        if (!ApiNamespace::isValid($namespace)) {
+            $this->fail($slug, "the namespace {$namespace} is reserved");
             return;
         }
 
-        $this->registeredRoutes[$route] = $slug;
-        register_rest_route(ApiNamespace::current(), $route, $endpoints);
+        $key = $namespace . $route;
+        if (isset($this->registeredRoutes[$key])) {
+            $this->fail($slug, "route already registered by api/{$this->registeredRoutes[$key]}.php");
+            return;
+        }
+
+        $this->registeredRoutes[$key] = $slug;
+        register_rest_route($namespace, $route, $endpoints);
     }
 }

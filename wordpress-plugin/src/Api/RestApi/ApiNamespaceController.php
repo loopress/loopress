@@ -54,7 +54,11 @@ final class ApiNamespaceController
         $namespace = Narrow::string($request->get_param('namespace'));
 
         return $this->mapServiceExceptions(static function () use ($namespace): WP_REST_Response {
-            if (ApiNamespace::takenByOthers($namespace, rest_get_server()->get_namespaces())) {
+            $server = rest_get_server();
+            if (
+                ApiNamespace::takenByOthers($namespace, $server->get_namespaces())
+                && !ApiNamespace::servesOnlyLoopress($namespace, $server->get_routes($namespace))
+            ) {
                 throw new InvalidRequestException(sprintf('"%s" is already registered on this site by WordPress or another plugin: routes there would replace its endpoints. Pick another route.namespace.', $namespace));
             }
 

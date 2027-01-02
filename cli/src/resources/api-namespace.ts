@@ -25,6 +25,13 @@ export function apiNamespaceProblem(value: unknown, key = 'route.namespace'): st
 
 type NamespaceConfig = {api?: {namespace?: unknown}; route?: {namespace?: unknown}}
 
+// The namespace a route file registers under: a "search.v2" name replaces the version of the
+// configured one. Mirrors the plugin's ApiDirectory::version() and ApiNamespace::forVersion().
+export function fileNamespace(namespace: string, filename: string): string {
+  const version = /\.v([1-9]\d*)$/u.exec(filename)?.[1]
+  return version === undefined ? namespace : `${namespace.split('/', 1)[0]}/v${version}`
+}
+
 // What loopress.json sets for the namespace, or DEFAULT_API_NAMESPACE when it sets nothing.
 // `api.namespace` was renamed `route.namespace`: still read when the new key is absent, with a warning.
 export function writtenNamespace(config: NamespaceConfig): {key: string; value: unknown} {

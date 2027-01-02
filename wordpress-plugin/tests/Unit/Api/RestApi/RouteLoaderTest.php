@@ -495,6 +495,22 @@ class RouteLoaderTest extends BrainMonkeyTestCase
         $this->addToAssertionCount(1); // Mockery verifies the register_rest_route expectation in tearDown
     }
 
+    public function test_loadAndRegister_serves_two_versions_of_a_path_side_by_side(): void
+    {
+        $this->directory->write('versioned/index', "<?php\nfinal class VersionedOrdersOne\n{\n    public function get(): array { return []; }\n}\n");
+        $this->directory->write('versioned/index.v2', "<?php\nfinal class VersionedOrdersTwo\n{\n    public function get(): array { return []; }\n}\n");
+
+        Functions\when('get_option')->justReturn('acme/v1');
+        Functions\expect('register_rest_route')->once()->with('acme/v1', '/versioned', \Mockery::type('array'))->andReturn(true);
+        Functions\expect('register_rest_route')->once()->with('acme/v2', '/versioned', \Mockery::type('array'))->andReturn(true);
+        Functions\when('add_filter')->justReturn(true);
+        Functions\when('update_option')->justReturn(true);
+
+        (new RouteLoader($this->directory, $this->environment))->loadAndRegister();
+
+        $this->addToAssertionCount(1); // Mockery verifies the register_rest_route expectations in tearDown
+    }
+
     // Deployed outside `lps api push` (Git, rsync), so the push-time check never ran: WP would
     // merge the second file's endpoints into the first's route instead of refusing it.
     public function test_loadAndRegister_skips_a_second_file_resolving_to_the_same_route(): void

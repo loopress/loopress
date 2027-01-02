@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
-import {apiNamespaceProblem, DEFAULT_API_NAMESPACE, localApiNamespace} from '../../src/resources/api-namespace.js'
+import {apiNamespaceProblem, DEFAULT_API_NAMESPACE, fileNamespace, localApiNamespace} from '../../src/resources/api-namespace.js'
+import {API_FILES_RESOURCE, filenameProblems} from '../../src/resources/php-files/spec.js'
 
 describe('apiNamespaceProblem', () => {
   it.each(['loopress-api/v1', 'my-api/v2', 'a/v10'])('accepts %s', (value) => {
@@ -14,6 +15,27 @@ describe('apiNamespaceProblem', () => {
   it('falls back to the default namespace', () => {
     expect(localApiNamespace({})).toBe(DEFAULT_API_NAMESPACE)
     expect(localApiNamespace({api: {namespace: 'my-api/v2'}})).toBe('my-api/v2')
+  })
+})
+
+describe('fileNamespace', () => {
+  it.each([
+    ['search', 'acme/v1'],
+    ['search.v2', 'acme/v2'],
+    ['orders/[order_id].v10', 'acme/v10'],
+    ['orders.v2/search', 'acme/v1'],
+  ])('puts %s under %s', (filename, namespace) => {
+    expect(fileNamespace('acme/v1', filename)).toBe(namespace)
+  })
+})
+
+describe('route file names', () => {
+  it.each(['search.v2', 'orders/[order_id].v2', 'orders/index.v2'])('accepts %s', (filename) => {
+    expect(filenameProblems(API_FILES_RESOURCE, filename)).toEqual([])
+  })
+
+  it.each(['index.v2', 'search.v0', 'search.2', 'orders.v2/search'])('refuses %s', (filename) => {
+    expect(filenameProblems(API_FILES_RESOURCE, filename)).toHaveLength(1)
   })
 })
 

@@ -404,7 +404,7 @@ abstract class AbstractFilesController
             );
         }
 
-        $collision = $this->findCollision($filename, $classes[0], $staged);
+        $collision = $this->filenameRefusal($filename) ?? $this->findCollision($filename, $classes[0], $staged);
         if ($collision !== null) {
             throw new InvalidRequestException($collision);
         }
@@ -485,6 +485,13 @@ abstract class AbstractFilesController
     // Two different slugs the loader would treat as one (see ApiFilesController: 'orders' and
     // 'orders/index' are one route). Default: none, a hook slug is only ever itself.
     protected function pathCollision(string $filename, string $otherSlug): ?string // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- the seam ApiFilesController reads
+    {
+        return null;
+    }
+
+    // Why this file name cannot be pushed to this site, beyond its shape. Default: no reason
+    // (see ApiFilesController, whose version suffix picks a namespace).
+    protected function filenameRefusal(string $filename): ?string // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- the seam ApiFilesController reads
     {
         return null;
     }

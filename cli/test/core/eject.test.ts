@@ -189,13 +189,27 @@ describe('planEject', () => {
     ])
     expect(plan.notes).toHaveLength(1)
     const bootstrap = plan.files.find((file) => file.path === 'bootstrap.php')?.content ?? ''
-    expect(bootstrap).toContain(String.raw`['orders/[id].php', '/orders/(?P<id>[^/]+)', \Acme\Order::class],`)
-    expect(bootstrap).toContain("register_rest_route('acme/v2', $route, $endpoints);")
+    expect(bootstrap).toContain(String.raw`['orders/[id].php', 'acme/v2', '/orders/(?P<id>[^/]+)', \Acme\Order::class],`)
+    expect(bootstrap).toContain('register_rest_route($namespace, $route, $endpoints);')
     expect(bootstrap).toContain("require_once __DIR__ . '/vendor/autoload.php';")
     expect(bootstrap).toContain(String.raw`$prefix = 'LoopressLib\\';`)
     expect(plan.files.find((file) => file.path === 'composer.json')?.content).toContain('monolog/monolog')
     expect(plan.files.find((file) => file.path === 'composer.json')?.content).not.toContain('akismet')
     expect(plan.files.find((file) => file.path === 'composer.json')?.content).toContain('https://example.com/m.git')
+  })
+
+  it('keeps each version of a route under its own namespace', async () => {
+    write('api/search.php', '<?php\nfinal class Search { public function get(): array { return []; } }\n')
+    write('api/search.v2.php', '<?php\nfinal class SearchTwo { public function get(): array { return []; } }\n')
+    write('api/search.v1.php', '<?php\nfinal class SearchOne { public function get(): array { return []; } }\n')
+
+    const plan = await planEject(dir, {route: {namespace: 'acme/v1'}}, 'site')
+
+    const bootstrap = plan.files.find((file) => file.path === 'bootstrap.php')?.content ?? ''
+    expect(bootstrap).toContain(String.raw`['search.php', 'acme/v1', '/search', \Search::class],`)
+    expect(bootstrap).toContain(String.raw`['search.v2.php', 'acme/v2', '/search', \SearchTwo::class],`)
+    // search.v1 and search are one route under acme/v1.
+    expect(plan.unsupported).toEqual([expect.stringContaining('same route as api/')])
   })
 
   it('reads the namespace of a braced namespace block', async () => {
