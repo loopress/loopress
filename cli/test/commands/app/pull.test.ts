@@ -12,6 +12,7 @@ import {type EnvironmentConfig} from '../../../src/types/config.js'
 import {fakeOclifConfig, silenceLogs} from '../../helpers/oclif.js'
 import {makeEnv} from '../../helpers/project-fixtures.js'
 import {readJson} from '../../helpers/read-json.js'
+import {sha256} from '../../helpers/sha256.js'
 
 vi.mock('@inquirer/prompts', () => ({confirm: vi.fn()}))
 
@@ -159,6 +160,55 @@ describe('app pull', () => {
         mountSelector: '#loopress-app-engine',
         name: 'engine',
         routing: 'hash',
+      })
+    })
+
+    describe('the entry of an app with none in its local config', () => {
+      const html = '<link rel="stylesheet" href="./app.css"><script type="module" src="./app.js"></script>'
+      const explicit = {scripts: ['main.js'], styles: []}
+
+      // One app, `search`, whose manifest holds this entry and the hashes of `built`. `served`: what the site gives back.
+      function siteWith(entry: unknown, built: Record<string, string>, served = built) {
+        return vi.fn(async (path: string) => {
+          if (path === 'loopress/v1/apps') return [{committed: true, name: 'search'}]
+          if (path.endsWith('/manifest')) {
+            const files = Object.entries(built).map(([file, content]) => ({path: file, sha256: sha256(content), size: content.length}))
+            return {buildId: 'b1', entry, files, mountSelector: '#app', name: 'search', routing: 'hash'}
+          }
+
+          return {content: b64(served[decodeURIComponent(path.split('path=', 2)[1] ?? '')] ?? '')}
+        })
+      }
+
+      async function pulledEntry(get: ReturnType<typeof siteWith>): Promise<unknown> {
+        const {cmd, internals} = makeCmd([dir])
+        internals.wpClient = {get}
+        await cmd.run()
+        return (readJson(dir, 'search', 'loopress.app.json') as {entry?: unknown}).entry
+      }
+
+      it.each([
+        ['written when the build has no index.html', explicit, {'main.js': 'x'}, explicit],
+        ['written when index.html declares another one', explicit, {'index.html': html, 'main.js': 'x'}, explicit],
+        ['left out when index.html declares the same one', {scripts: ['app.js'], styles: ['app.css']}, {'index.html': html}, undefined],
+      ])('is %s', async (_case, entry, built: Record<string, string>, expected) => {
+        expect(await pulledEntry(siteWith(entry, built))).toEqual(expected)
+      })
+
+      it('is left out when index.html was edited on the server', async () => {
+        expect(await pulledEntry(siteWith({scripts: ['app.js'], styles: ['app.css']}, {'index.html': html}, {'index.html': 'edited'}))).toBeUndefined()
+      })
+
+      it('reads the index.html already on disk, and downloads it again when it is another build', async () => {
+        mkdirSync(join(dir, 'search', 'dist'), {recursive: true})
+        writeFileSync(join(dir, 'search', 'dist', 'index.html'), html)
+        const same = siteWith(explicit, {'index.html': html})
+        expect(await pulledEntry(same)).toEqual(explicit)
+        expect(same).not.toHaveBeenCalledWith(expect.stringContaining('/asset?'))
+
+        rmSync(join(dir, 'search', 'loopress.app.json'))
+        writeFileSync(join(dir, 'search', 'dist', 'index.html'), 'older build')
+        expect(await pulledEntry(siteWith(explicit, {'index.html': html}))).toEqual(explicit)
       })
     })
 
