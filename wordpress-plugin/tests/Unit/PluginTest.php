@@ -41,6 +41,7 @@ class PluginTest extends BrainMonkeyTestCase
         Functions\when('plugin_dir_path')->justReturn('/tmp/loopress/');
         Functions\when('plugin_basename')->justReturn('loopress/loopress.php');
         Functions\when('is_admin')->justReturn(false);
+        Functions\when('wp_doing_cron')->justReturn(false);
         Functions\when('wp_using_themes')->justReturn(false);
         Functions\when('get_option')->justReturn(false);
         Functions\when('wp_get_environment_type')->justReturn('production');

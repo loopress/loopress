@@ -33,8 +33,9 @@ final readonly class ErrorReporter
     // What the last hours sent held. Below FORMAT, those the logs still hold are sent again.
     public const string FORMAT_OPTION = 'loopress_error_report_format';
 
-    // 2: traffic and code, with the errors.
-    private const int FORMAT = 2;
+    // 2: traffic and code, with the errors. 3: 2027.0.0 marked an already connected site as up to
+    // date, so the hours it logged before its first report were never sent.
+    private const int FORMAT = 3;
 
     private const int HOURS_PER_REQUEST = 12;
 
@@ -47,16 +48,19 @@ final readonly class ErrorReporter
 
     public function __construct(private PushLog $pushLog = new PushLog()) {}
 
-    /** False when WordPress could not store the event. */
-    public static function schedule(): bool
+    /**
+     * False when WordPress could not store the event. $connectedBefore is false when a token is
+     * being saved.
+     */
+    public static function schedule(bool $connectedBefore = false): bool
     {
         if (is_multisite()) {
             return true;
         }
-        // Start from the current hour: what an older version logged may lack errors, and sending
-        // those hours as free of errors would be wrong. add_option() keeps a known hour.
-        // A site that had no hour yet has none to send again.
-        if (add_option(self::HOUR_OPTION, self::currentHour(time()) - ReportHours::HOUR, '', false)) {
+        // add_option() keeps a known hour. A new connection starts at the current one: it is marked
+        // as up to date, nothing older is sent. A site connected before is not marked, so that its
+        // first report goes back to the oldest hour the logs hold.
+        if (add_option(self::HOUR_OPTION, self::currentHour(time()) - ReportHours::HOUR, '', false) && !$connectedBefore) {
             add_option(self::FORMAT_OPTION, self::FORMAT, '', false);
         }
         if (wp_next_scheduled(self::CRON_HOOK) !== false) {

@@ -12,6 +12,7 @@ use Loopress\SiteReport\ErrorReporter;
 use Loopress\SiteReport\SiteToken;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ErrorReporterTest extends BrainMonkeyTestCase
 {
@@ -50,7 +51,7 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
         }
 
         // FORMAT_OPTION: nothing to send again after an update, except in the test about that.
-        $this->options = [SiteToken::OPTION => self::TOKEN, ErrorReporter::FORMAT_OPTION => 2];
+        $this->options = [SiteToken::OPTION => self::TOKEN, ErrorReporter::FORMAT_OPTION => 3];
         Functions\when('get_option')->alias(fn(string $name, mixed $fallback = false): mixed => $this->options[$name] ?? $fallback);
         Functions\when('update_option')->alias(function (string $name, mixed $value): bool {
             $this->options[$name] = $value;
@@ -471,6 +472,60 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
         self::assertSame(['2026-12-24T09:00:00Z', '2026-12-24T10:00:00Z', '2026-12-24T11:00:00Z'], array_column($this->hours(), 'hour'));
     }
 
+    public function testSendsTheHoursStillHeldOnceMoreFromTheSecondFormat(): void
+    {
+        $this->options[ErrorReporter::FORMAT_OPTION] = 2;
+        $this->lastSent('2026-12-24T11:00:00Z');
+        $this->request(ProfileLog::logPath(), '2026-12-24T09:30:00Z', ['slow']);
+
+        $this->send();
+        $this->send();
+
+        self::assertCount(1, $this->posted);
+        self::assertSame(['2026-12-24T09:00:00Z', '2026-12-24T10:00:00Z', '2026-12-24T11:00:00Z'], array_column($this->hours(), 'hour'));
+    }
+
+    /** @return array<string, array{bool, list<string>}> */
+    public static function connections(): array
+    {
+        return [
+            // The logs are older than the event: an update from a version without the hourly report.
+            'connected before the update' => [true, ['3 hours ago', '2 hours ago', '1 hour ago']],
+            'a token just saved'          => [false, []],
+        ];
+    }
+
+    /** @param list<string> $sent */
+    #[DataProvider('connections')]
+    public function testSendsTheOlderHoursOfASiteConnectedBeforeOnly(bool $connectedBefore, array $sent): void
+    {
+        unset($this->options[ErrorReporter::FORMAT_OPTION]);
+        Functions\when('add_option')->alias(function (string $name, mixed $value): bool {
+            if (isset($this->options[$name])) {
+                return false;
+            }
+            $this->options[$name] = $value;
+
+            return true;
+        });
+        Functions\when('wp_next_scheduled')->justReturn(self::NOW);
+        $this->request(ProfileLog::logPath(), gmdate('Y-m-d\\TH:i:s\\Z', time() - 3 * self::HOUR), ['slow']);
+        $now = time();
+
+        ErrorReporter::schedule($connectedBefore);
+        (new ErrorReporter())->send($now);
+        (new ErrorReporter())->send($now);
+
+        self::assertCount($sent === [] ? 0 : 1, $this->posted);
+        if ($sent !== []) {
+            $first = $now - $now % self::HOUR - 3 * self::HOUR;
+            self::assertSame(
+                [$first, $first + self::HOUR, $first + 2 * self::HOUR],
+                array_map(static fn(mixed $hour): int|false => strtotime(is_string($hour) ? $hour : ''), array_column($this->hours(), 'hour')),
+            );
+        }
+    }
+
     public function testSendsNothingAgainFromBeforeTheOldestPauseStillKnown(): void
     {
         unset($this->options[ErrorReporter::FORMAT_OPTION]);
@@ -504,6 +559,6 @@ final class ErrorReporterTest extends BrainMonkeyTestCase
 
         unset($this->options[ErrorReporter::HOUR_OPTION]);
         ErrorReporter::schedule();
-        self::assertSame(2, $this->options[ErrorReporter::FORMAT_OPTION]);
+        self::assertSame(3, $this->options[ErrorReporter::FORMAT_OPTION]);
     }
 }
