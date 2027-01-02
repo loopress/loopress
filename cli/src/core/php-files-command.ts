@@ -246,7 +246,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
           const changes = beforeState ? plannedChanges(files, beforeState) : []
           const {write} = splitUnchanged(files, (file) => file.filename, changes)
           await this.saveBeforeWriting([...pruneList, ...write.map((file) => file.filename)])
-          const previousNamespace = spec.syncsNamespace ? await this.pushNamespace() : undefined
+          const previousNamespace = spec.syncsNamespace ? await this.pushNamespace(pruneList) : undefined
           this.countPush(pruneList.length + (previousNamespace === undefined ? 0 : 1))
           await this.writePlannedBatch({
             id: (file) => file.filename,
@@ -352,7 +352,7 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
     }
 
     // Returns the namespace to restore if the routes fail to push, undefined when nothing changed.
-    private async pushNamespace(): Promise<string | undefined> {
+    private async pushNamespace(pruneList: string[] = []): Promise<string | undefined> {
       const wanted = localApiNamespace(this.localConfig)
       const {namespace: current} = await this.wp.get<{namespace: string}>(API_NAMESPACE_ENDPOINT)
       if (current === wanted) return undefined
@@ -363,7 +363,8 @@ export function resourcePushCommand(spec: PhpFilesResource): CommandClass<PushFi
         return undefined
       }
 
-      await this.wp.put(API_NAMESPACE_ENDPOINT, {namespace: wanted})
+      // The site checks the files that stay under the new namespace, not those this push removes.
+      await this.wp.put(API_NAMESPACE_ENDPOINT, {namespace: wanted, ...(pruneList.length > 0 && {prune: pruneList})})
       this.log(`API namespace changed from ${current} to ${wanted}`)
       return current
     }

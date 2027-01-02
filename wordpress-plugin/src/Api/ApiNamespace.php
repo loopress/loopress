@@ -48,10 +48,12 @@ final class ApiNamespace
      * The namespace of a route file: the current one, its version replaced by the file's '.vN'
      * suffix when it has one. The result can be the reserved namespace (loopress/v2 configured,
      * '.v1' suffix), so callers still check isValid().
+     *
+     * @param string|null $base the namespace to derive from, the current one when null
      */
-    public static function forVersion(?string $version): string
+    public static function forVersion(?string $version, ?string $base = null): string
     {
-        $current = self::current();
+        $current = $base ?? self::current();
 
         return $version === null ? $current : explode('/', $current)[0] . '/v' . $version;
     }

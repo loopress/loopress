@@ -62,6 +62,8 @@ class ApiFilesControllerTest extends BrainMonkeyTestCase
     public function test_isValidFilename_accepts_a_nested_index(): void
     {
         $this->assertTrue(ApiFilesController::isValidFilename('orders/index'));
+        $this->assertTrue(ApiFilesController::isValidFilename('index/index'));
+        $this->assertTrue(ApiFilesController::isValidFilename('index/index.v2'));
         $this->assertTrue(ApiFilesController::isValidFilename('orders/[order_id]/index'));
     }
 

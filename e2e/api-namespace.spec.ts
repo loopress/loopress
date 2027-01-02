@@ -98,6 +98,11 @@ test('a ".vN" file name serves a second version of a route next to the first', a
     const again = await runCli(['route', 'push'])
     expect(again.exitCode, again.stderr).toBe(0)
 
+    // Moving route.namespace to v2 would put both files on the same URL: refused, unless one is pruned.
+    const merged = await request.put(`${wp.url}/wp-json/loopress/v1/api-namespace`, {data: {namespace: 'loopress-api/v2'}, headers: auth})
+    expect(merged.status()).toBe(400)
+    expect(((await merged.json()) as {error: string}).error).toContain('resolve to the same route')
+
     // ".v1" is the version of route.namespace: the same route as the file without a suffix.
     writeFileSync(join(projectDir, 'routes', 'versioned', '[id].v1.php'), route('VersionedTwin', 1))
     const twin = await runCli(['route', 'push'])

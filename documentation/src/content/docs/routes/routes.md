@@ -356,6 +356,7 @@ A file name ending in `.vN` serves the same path under version `N` of [the names
 - Two files resolving to the same version and path are refused: `search.v1.php` next to `search.php` under a `/v1` namespace.
 - A version whose namespace is reserved, or registered by another plugin, is refused on push.
 - Changing the prefix of `route.namespace` moves every version. Changing only its version moves the files without a suffix.
+- A `route.namespace` change is refused on push when the files on the site no longer fit: two of them on the same URL, or a version whose namespace is reserved or registered by another plugin. Files the same push prunes are left out.
 
 ## The route namespace
 

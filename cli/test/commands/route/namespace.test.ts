@@ -79,6 +79,13 @@ describe('route namespace', () => {
       expect(wp.put).not.toHaveBeenCalled()
     })
 
+    it('tells the site which files the same push prunes', async () => {
+      const cmd = new Push([], fakeOclifConfig)
+      const {wp} = setup(cmd, 'old-api/v1', {route: {namespace: 'my-api/v2'}})
+      await (cmd as unknown as {pushNamespace(pruneList: string[]): Promise<string | undefined>}).pushNamespace(['search'])
+      expect(wp.put).toHaveBeenCalledWith('loopress/v1/api-namespace', {namespace: 'my-api/v2', prune: ['search']})
+    })
+
     it('still reads the old api.namespace key', async () => {
       const cmd = new Push([], fakeOclifConfig)
       const {wp} = setup(cmd, 'loopress-api/v1', {api: {namespace: 'my-api/v2'}})

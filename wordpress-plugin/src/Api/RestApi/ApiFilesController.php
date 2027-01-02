@@ -47,7 +47,7 @@ final class ApiFilesController extends AbstractFilesController
     // index WP already serves. A nested 'orders/index' is fine, it is the /orders route.
     public static function isValidFilename(mixed $value): bool
     {
-        return parent::isValidFilename($value) && is_string($value) && ApiDirectory::routeSlug($value) !== 'index';
+        return parent::isValidFilename($value) && is_string($value) && preg_match('/^index(\.v[1-9][0-9]*)?\z/', $value) !== 1;
     }
 
     protected function pathCollision(string $filename, string $otherSlug): ?string
