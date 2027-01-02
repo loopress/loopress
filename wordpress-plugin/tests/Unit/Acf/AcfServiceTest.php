@@ -7,6 +7,7 @@ namespace Loopress\Tests\Unit\Acf;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Loopress\Acf\AcfService;
+use Loopress\Shared\InvalidRequestException;
 use Loopress\Shared\StaleRevisionException;
 use Loopress\Tests\Unit\BrainMonkeyTestCase;
 use Loopress\Tests\Unit\DigsIntoArrays;
@@ -263,6 +264,16 @@ class AcfServiceTest extends BrainMonkeyTestCase
             $this->assertStringContainsString('acf_add_options_page()', $e->getMessage());
             $this->assertStringNotContainsString('PRO', $e->getMessage());
         }
+    }
+
+    // ACF would save it, then stop every page of the site on a PHP error.
+    public function test_upsert_refuses_an_object_acf_cannot_read(): void
+    {
+        Functions\when('acf_get_internal_post_type_instance')->justReturn(true);
+        Functions\expect('acf_import_internal_post_type')->never();
+
+        $this->expectExceptionObject(new InvalidRequestException('"labels" must be an object.'));
+        $this->service->upsert('acf-post-type', ['key' => 'post_type_x', 'labels' => null]);
     }
 
     public function test_upsert_creates_when_no_existing_post_is_found_by_key(): void
@@ -566,6 +577,17 @@ class AcfServiceTest extends BrainMonkeyTestCase
         $result = $this->service->normalize('acf-field-group', [['key' => 'group_x', 'fields' => [$field]]]);
 
         $this->assertSame([[$rule]], self::at($result, 0, 'fields', 0, 'conditional_logic'));
+    }
+
+    public function test_normalize_gives_back_an_object_acf_cannot_read_and_goes_on_with_the_others(): void
+    {
+        $this->stubAcfRoundTrip();
+        $malformed = ['key' => 'group_bad', 'fields' => ['x']];
+
+        $result = $this->service->normalize('acf-field-group', [$malformed, ['key' => 'group_ok', 'fields' => []]]);
+
+        $this->assertSame($malformed, $result[0]);
+        $this->assertSame('group_ok', $result[1]['key']);
     }
 
     // What upsert() would store is sanitized, so what normalize() compares must be too.
